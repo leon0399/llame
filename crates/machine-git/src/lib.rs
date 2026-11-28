@@ -129,6 +129,9 @@ impl Drop for ProcessGroup {
 async fn run(directory: &Path, args: &[&str], deadline: Instant) -> Output {
     run_mode(directory, args, deadline, false).await
 }
+async fn run_os(directory: &Path, args: &[std::ffi::OsString], deadline: Instant) -> Output {
+    run_mode(directory, args, deadline, false).await
+}
 async fn run_pinned(directory: &Path, args: &[&str], deadline: Instant) -> Output {
     run_mode(directory, args, deadline, true).await
 }
@@ -137,7 +140,7 @@ async fn run_pinned(directory: &Path, args: &[&str], deadline: Instant) -> Outpu
 /// outlive the child.
 fn git_command(
     directory: &Path,
-    args: &[&str],
+    args: &[impl AsRef<std::ffi::OsStr> + Sync],
     pinned: bool,
 ) -> Result<(Command, tempfile::TempDir), String> {
     let ceiling = directory.parent();
@@ -199,7 +202,12 @@ fn git_command(
     Ok((command, hooks))
 }
 #[allow(clippy::too_many_lines)]
-async fn run_mode(directory: &Path, args: &[&str], deadline: Instant, pinned: bool) -> Output {
+async fn run_mode(
+    directory: &Path,
+    args: &[impl AsRef<std::ffi::OsStr> + Sync],
+    deadline: Instant,
+    pinned: bool,
+) -> Output {
     let (mut command, _hooks) = match git_command(directory, args, pinned) {
         Ok(value) => value,
         Err(message) => {
@@ -381,6 +389,37 @@ fn validate_branch(value: &str) -> bool {
                     .is_none_or(|extension| extension != "lock")
         })
 }
+async fn branch_exists(dir: &Path, branch: &str, deadline: Instant) -> Result<bool, GitFailure> {
+    let reference = format!("refs/heads/{branch}");
+    let out = run(
+        dir,
+        &[
+            "show-ref",
+            "--verify",
+            "--quiet",
+            "--end-of-options",
+            &reference,
+        ],
+        deadline,
+    )
+    .await;
+    if succeed(&out) {
+        Ok(true)
+    } else if out.status == Some(1) && !out.timed_out && !out.bounded {
+        Ok(false)
+    } else {
+        Err(process_failure(&out))
+    }
+}
+async fn reconcile_created_branch(dir: &Path, branch: &str, deadline: Instant) {
+    let reference = format!("refs/heads/{branch}");
+    let _ = run(
+        dir,
+        &["update-ref", "-d", "--end-of-options", &reference],
+        deadline,
+    )
+    .await;
+}
 fn root_result(guard: &machine_core::RootGuard, path: String) -> Result<String, RpcStatus> {
     let p = PathBuf::from(&path);
     if machine_core::guard::is_inside(guard.roots(), &p) {
@@ -470,13 +509,6 @@ fn read_git_metadata_bytes(path: &Path, roots: &[PathBuf]) -> Result<Option<Vec<
 
 fn read_git_metadata(path: &Path, roots: &[PathBuf]) -> Result<Option<String>, GitFailure> {
     read_git_metadata_bytes(path, roots)?
-        .map(|value| String::from_utf8(value).map_err(|_| failure(GitFailureReason::GitFailed, "")))
-        .transpose()
-}
-
-fn read_optional_git_text(path: &Path) -> Result<Option<String>, GitFailure> {
-    read_regular_bytes(path)
-        .map_err(|_| failure(GitFailureReason::GitFailed, ""))?
         .map(|value| String::from_utf8(value).map_err(|_| failure(GitFailureReason::GitFailed, "")))
         .transpose()
 }
@@ -861,7 +893,11 @@ fn status_failure(error: GitFailure) -> Response<GetStatusResponse> {
         result: Some(StatusResult::Failure(error)),
     })
 }
-async fn detect_operation(dir: &Path, deadline: Instant) -> Result<Option<Operation>, GitFailure> {
+async fn detect_operation(
+    dir: &Path,
+    roots: &[PathBuf],
+    deadline: Instant,
+) -> Result<Option<Operation>, GitFailure> {
     for name in [
         "MERGE_HEAD",
         "rebase-merge",
@@ -893,12 +929,12 @@ async fn detect_operation(dir: &Path, deadline: Instant) -> Result<Option<Operat
         };
         let (step, total) = match name {
             "rebase-merge" => (
-                read_optional_git_text(&state_dir.join("msgnum"))?,
-                read_optional_git_text(&state_dir.join("end"))?,
+                read_git_metadata(&state_dir.join("msgnum"), roots)?,
+                read_git_metadata(&state_dir.join("end"), roots)?,
             ),
             "rebase-apply" if kind == OperationKind::Rebase => (
-                read_optional_git_text(&state_dir.join("next"))?,
-                read_optional_git_text(&state_dir.join("last"))?,
+                read_git_metadata(&state_dir.join("next"), roots)?,
+                read_git_metadata(&state_dir.join("last"), roots)?,
             ),
             _ => (None, None),
         };
@@ -1214,7 +1250,7 @@ impl GitService for Git {
                         } else {
                             None
                         };
-                        let operation = match detect_operation(dir, deadline).await {
+                        let operation = match detect_operation(dir, guard.roots(), deadline).await {
                             Ok(operation) => operation,
                             Err(error) => return Ok(status_failure(error)),
                         };
@@ -1263,6 +1299,11 @@ impl GitService for Git {
         request: Request<CreateWorktreeRequest>,
     ) -> Result<Response<CreateWorktreeResponse>, RpcStatus> {
         let input = request.into_inner();
+        if input.request_id.is_empty() {
+            return Ok(Response::new(CreateWorktreeResponse {
+                result: Some(CreateResult::Failure(invalid("request_id is required"))),
+            }));
+        }
         if option_like(&[
             &input.repository,
             &input.branch,
@@ -1297,6 +1338,14 @@ impl GitService for Git {
         let src = source.canonical;
         let copy = copy_source.canonical;
         let dst = directory.canonical.clone();
+        let Some(dest) = dst.to_str().map(str::to_owned) else {
+            return Ok(Response::new(CreateWorktreeResponse {
+                result: Some(CreateResult::Failure(invalid(
+                    "worktree path must be valid UTF-8",
+                ))),
+            }));
+        };
+        let destination = directory.path.clone();
         let requested = PathBuf::from(&input.path);
         let cache_guard = guard.clone();
         let cache_branch = branch.clone();
@@ -1308,34 +1357,44 @@ impl GitService for Git {
                 };
                 let (_, common_dir) = checked_git_data(&entry, cache_guard.roots())?;
                 check_copy_source(&copy, &common_dir, cache_guard.roots())?;
+                match fs::symlink_metadata(&destination) {
+                    Ok(_) => return Err(invalid("worktree destination already exists")),
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                    Err(_) => return Err(invalid("worktree destination cannot be inspected")),
+                }
                 let deadline = Instant::now() + Duration::from_secs(120);
                 repository(&src, &cache_guard, true, deadline).await?;
+                let branch_was_present = branch_exists(&src, &cache_branch, deadline).await?;
                 let mut args = vec![
-                    "worktree",
-                    "add",
-                    "--no-track",
-                    "-b",
-                    cache_branch.as_str(),
-                    "--end-of-options",
+                    std::ffi::OsString::from("worktree"),
+                    std::ffi::OsString::from("add"),
+                    std::ffi::OsString::from("--no-track"),
+                    std::ffi::OsString::from("-b"),
+                    std::ffi::OsString::from(cache_branch.as_str()),
+                    std::ffi::OsString::from("--end-of-options"),
                 ];
-                let dest = dst.to_string_lossy().into_owned();
-                args.push(&dest);
+                args.push(dst.as_os_str().to_os_string());
                 if let Some(ref b) = base {
-                    args.push(b);
+                    args.push(std::ffi::OsString::from(b));
                 }
-                let out = run(&src, &args, deadline).await;
+                let out = run_os(&src, &args, deadline).await;
                 if !succeed(&out) {
+                    if !branch_was_present {
+                        reconcile_created_branch(&src, &cache_branch, deadline).await;
+                    }
                     return Err(process_failure(&out));
                 }
                 include::seed(&copy, &requested, deadline)
                     .await
                     .map_err(include::SeedError::into_failure)?;
-                let hd = run(
-                    &src,
-                    &["-C", &dest, "rev-parse", "--verify", "HEAD"],
-                    deadline,
-                )
-                .await;
+                let head_args = vec![
+                    std::ffi::OsString::from("-C"),
+                    dst.as_os_str().to_os_string(),
+                    std::ffi::OsString::from("rev-parse"),
+                    std::ffi::OsString::from("--verify"),
+                    std::ffi::OsString::from("HEAD"),
+                ];
+                let hd = run_os(&src, &head_args, deadline).await;
                 Ok(Worktree {
                     path: dest,
                     branch: Some(cache_branch),
@@ -1425,6 +1484,11 @@ impl GitService for Git {
         request: Request<DeleteWorktreeRequest>,
     ) -> Result<Response<DeleteWorktreeResponse>, RpcStatus> {
         let input = request.into_inner();
+        if input.request_id.is_empty() {
+            return Ok(Response::new(DeleteWorktreeResponse {
+                result: Some(DeleteResult::Failure(invalid("request_id is required"))),
+            }));
+        }
         if option_like(&[&input.path]) {
             return Ok(Response::new(DeleteWorktreeResponse {
                 result: Some(DeleteResult::Failure(invalid(
@@ -1443,13 +1507,13 @@ impl GitService for Git {
                     return Err(failure(GitFailureReason::NotARepository, ""));
                 };
                 checked_git_data(&entry, &roots)?;
-                let value = p.to_string_lossy().into_owned();
-                let out = run(
-                    &p,
-                    &["worktree", "remove", "--end-of-options", &value],
-                    Instant::now() + Duration::from_secs(120),
-                )
-                .await;
+                let args = vec![
+                    std::ffi::OsString::from("worktree"),
+                    std::ffi::OsString::from("remove"),
+                    std::ffi::OsString::from("--end-of-options"),
+                    p.as_os_str().to_os_string(),
+                ];
+                let out = run_os(&p, &args, Instant::now() + Duration::from_secs(120)).await;
                 if succeed(&out) {
                     Ok(())
                 } else {

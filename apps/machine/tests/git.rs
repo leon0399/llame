@@ -100,6 +100,27 @@ fn failing_git_head_shim(machine: &common::Machine) -> std::path::PathBuf {
     bin
 }
 
+fn failing_git_worktree_add_shim(machine: &common::Machine) -> std::path::PathBuf {
+    let bin = machine.home.path().join("worktree-add-shim");
+    std::fs::create_dir_all(&bin).unwrap();
+    let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|path| path.is_file())
+        .unwrap();
+    let path = bin.join("git");
+    std::fs::write(
+        &path,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'git version 2.39.0'; exit 0; fi\ncase \" $* \" in *' worktree add '*) '{}' \"$@\"; exit 1;; esac\nexec '{}' \"$@\"\n",
+            real_git.display(),
+            real_git.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    bin
+}
+
 fn fixture_git() -> Command {
     let mut command = Command::new("git");
     command.args(["-c", "commit.gpgsign=false"]);
@@ -305,6 +326,129 @@ async fn status_reports_interrupted_am_as_am() {
         panic!("status failed for interrupted am")
     };
     assert_eq!(status.operation.unwrap().kind, OperationKind::Am as i32);
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn status_rejects_rebase_progress_outside_roots() {
+    let machine = common::Machine::new();
+    let repo = machine.root().join("repo");
+    repository(&repo);
+    let outside = tempfile::tempdir().unwrap();
+    let state = repo.join(".git/rebase-merge");
+    std::fs::create_dir_all(&state).unwrap();
+    std::fs::write(outside.path().join("msgnum"), "3\n").unwrap();
+    std::os::unix::fs::symlink(outside.path().join("msgnum"), state.join("msgnum")).unwrap();
+    let (mut child, channel) = machine.attach().await;
+    let mut client = GitServiceClient::new(channel);
+    let response = client
+        .get_status(GetStatusRequest {
+            path: absolute(&repo),
+            git_entry: absolute(&repo.join(".git")),
+            max_entries: 10,
+            submodules: SubmoduleMode::Skip as i32,
+            max_commits: 0,
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_status_response::Result::Failure(failure)) = response.result else {
+        panic!("out-of-root rebase progress was accepted")
+    };
+    assert_eq!(failure.reason, GitFailureReason::OutsideRoots as i32);
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn worktree_mutations_reject_empty_request_ids() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let repo = root.join("repo");
+    repository(&repo);
+    let (mut child, channel) = machine.attach().await;
+    let mut client = GitServiceClient::new(channel);
+    let path = root.join("empty-id");
+    let response = client
+        .create_worktree(CreateWorktreeRequest {
+            request_id: String::new(),
+            repository: absolute(&repo),
+            branch: "empty-id".into(),
+            base: None,
+            path: absolute(&path),
+            copy_source: absolute(&repo),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(create_worktree_response::Result::Failure(failure)) = response.result else {
+        panic!("empty create request id was accepted")
+    };
+    assert_eq!(failure.reason, GitFailureReason::InvalidInput as i32);
+    assert!(!path.exists());
+    assert!(!git(&repo, &["branch", "--list", "empty-id"]).contains("empty-id"));
+
+    let valid_path = root.join("valid");
+    let response = client
+        .create_worktree(CreateWorktreeRequest {
+            request_id: "valid-create".into(),
+            repository: absolute(&repo),
+            branch: "valid".into(),
+            base: None,
+            path: absolute(&valid_path),
+            copy_source: absolute(&repo),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(matches!(
+        response.result,
+        Some(create_worktree_response::Result::Worktree(_))
+    ));
+    let response = client
+        .delete_worktree(DeleteWorktreeRequest {
+            request_id: String::new(),
+            path: absolute(&valid_path),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(delete_worktree_response::Result::Failure(failure)) = response.result else {
+        panic!("empty delete request id was accepted")
+    };
+    assert_eq!(failure.reason, GitFailureReason::InvalidInput as i32);
+    assert!(valid_path.exists());
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn create_rejects_non_utf8_canonical_destination() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let repo = root.join("repo");
+    repository(&repo);
+    let non_utf8 = OsString::from_vec(b"destination-\xff".to_vec());
+    let target = root.join(non_utf8);
+    let link = root.join("destination-link");
+    std::os::unix::fs::symlink(&target, &link).unwrap();
+    let (mut child, channel) = machine.attach().await;
+    let mut client = GitServiceClient::new(channel);
+    let response = client
+        .create_worktree(CreateWorktreeRequest {
+            request_id: "non-utf8-destination".into(),
+            repository: absolute(&repo),
+            branch: "non-utf8-destination".into(),
+            base: None,
+            path: absolute(&link),
+            copy_source: absolute(&repo),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(create_worktree_response::Result::Failure(failure)) = response.result else {
+        panic!("non-UTF-8 destination was accepted")
+    };
+    assert_eq!(failure.reason, GitFailureReason::InvalidInput as i32);
+    assert!(!git(&repo, &["branch", "--list", "non-utf8-destination"]).contains("non-utf8"));
     child.kill().await.unwrap();
 }
 
@@ -517,6 +661,67 @@ async fn worktree_create_list_delete_and_invalid_branch() {
         replay.result,
         Some(delete_worktree_response::Result::Deleted(_))
     ));
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn worktree_creation_preflights_existing_destination() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let repo = root.join("repo");
+    repository(&repo);
+    let path = root.join("existing");
+    std::fs::create_dir(&path).unwrap();
+    let (mut child, channel) = machine.attach().await;
+    let mut client = GitServiceClient::new(channel);
+    let response = client
+        .create_worktree(CreateWorktreeRequest {
+            request_id: "existing-destination".into(),
+            repository: absolute(&repo),
+            branch: "existing-destination".into(),
+            base: None,
+            path: absolute(&path),
+            copy_source: absolute(&repo),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(create_worktree_response::Result::Failure(failure)) = response.result else {
+        panic!("existing destination was accepted")
+    };
+    assert_eq!(failure.reason, GitFailureReason::InvalidInput as i32);
+    assert!(path.is_dir());
+    assert!(!git(&repo, &["branch", "--list", "existing-destination"]).contains("existing"));
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn failed_worktree_add_reconciles_a_new_branch() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let repo = root.join("repo");
+    repository(&repo);
+    let path = root.join("partially-created");
+    let shim = failing_git_worktree_add_shim(&machine);
+    let (mut child, channel) = machine.attach_with_path(Some(&shim)).await;
+    let mut client = GitServiceClient::new(channel);
+    let response = client
+        .create_worktree(CreateWorktreeRequest {
+            request_id: "reconcile-branch".into(),
+            repository: absolute(&repo),
+            branch: "reconcile-branch".into(),
+            base: None,
+            path: absolute(&path),
+            copy_source: absolute(&repo),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(create_worktree_response::Result::Failure(failure)) = response.result else {
+        panic!("failed worktree add was accepted")
+    };
+    assert_eq!(failure.reason, GitFailureReason::GitFailed as i32);
+    assert!(!git(&repo, &["branch", "--list", "reconcile-branch"]).contains("reconcile"));
     child.kill().await.unwrap();
 }
 
