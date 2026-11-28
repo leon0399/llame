@@ -103,6 +103,8 @@ type SessionEntry = {
   idleTimer?: NodeJS.Timeout;
 };
 
+type MachineRefusal = MachineUnavailableError | MachineUpdateRequiredError;
+
 /**
  * The liveness part of one successful handshake's contact. Only a fresh
  * handshake adds `facts`, so a restamp never refreshes their capture time.
@@ -128,7 +130,7 @@ export class MachineConnector {
   private readonly sessions = new Map<string, SessionEntry>();
   private readonly opening = new Map<string, Promise<MachineSession>>();
   private readonly reachability = new Map<string, Promise<boolean>>();
-  private readonly refusals = new Map<string, MachineUnavailableError>();
+  private readonly refusals = new Map<string, MachineRefusal>();
   private readonly mutations = new Map<string, Promise<void>>();
   private readonly requestHandler: MachineConnectorDeps['requestHandler'];
   private readonly streamHandler: MachineConnectorDeps['streamHandler'];
@@ -235,7 +237,7 @@ export class MachineConnector {
    * itself carries the answer: a mismatched identity is a distinct tool result,
    * not a plain unavailability.
    */
-  lastRefusal(name: string): MachineUnavailableError | undefined {
+  lastRefusal(name: string): MachineRefusal | undefined {
     return this.refusals.get(name);
   }
 
@@ -355,7 +357,10 @@ export class MachineConnector {
       // Reachability is a yes/no question to the caller; the refusal itself is
       // what `lastRefusal` answers, because a boolean loses the one reason the
       // tool vocabulary has to name.
-      if (error instanceof MachineUnavailableError)
+      if (
+        error instanceof MachineUnavailableError ||
+        error instanceof MachineUpdateRequiredError
+      )
         this.refusals.set(name, error);
 
       return false;
@@ -500,12 +505,7 @@ export class MachineConnector {
         failure: 'incompatible_version',
       });
 
-      throw new MachineUnavailableError(
-        name,
-        'incompatible_version',
-        false,
-        error.message,
-      );
+      throw error;
     }
 
     throw error;

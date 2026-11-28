@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
 import { timestampDate } from '@bufbuild/protobuf/wkt';
 import {
   create,
@@ -140,12 +141,33 @@ function mapOperation(
 
 function mapChanges(
   changes: ReadonlyArray<Change>,
+  rootRelative: string,
 ): GitStateSuccess['entries'] {
-  return changes.map((change) =>
-    change.from === undefined
-      ? { xy: change.status, path: change.path }
-      : { xy: change.status, path: change.path, from: change.from },
-  );
+  const mapped = changes.map((change, index) => {
+    const relativePath = path.posix.relative(rootRelative, change.path);
+
+    const from =
+      change.from === undefined
+        ? undefined
+        : path.posix.relative(rootRelative, change.from);
+
+    return {
+      index,
+      insideRoot: relativePath !== '..' && !relativePath.startsWith('../'),
+      entry:
+        from === undefined
+          ? { xy: change.status, path: relativePath }
+          : { xy: change.status, path: relativePath, from },
+    };
+  });
+
+  mapped.sort((left, right) => {
+    if (left.insideRoot !== right.insideRoot) return left.insideRoot ? -1 : 1;
+
+    return left.index - right.index;
+  });
+
+  return mapped.map(({ entry }) => entry);
 }
 
 function stateResult(session: MachineSession, state: Status): GitStateResult {
@@ -167,11 +189,11 @@ function stateResult(session: MachineSession, state: Status): GitStateResult {
       untracked: state.counts.untracked,
       conflicted: state.counts.conflicted,
     },
-    entries: mapChanges(state.changes),
+    entries: mapChanges(state.changes, state.relativePath),
     omitted: state.omitted,
     submodules: state.submodules,
     commits: state.commits.map((commit) => ({
-      short: commit.id,
+      short: commit.id.slice(0, 7),
       subject: commit.subject,
     })),
     remotes: state.repository.remotes,

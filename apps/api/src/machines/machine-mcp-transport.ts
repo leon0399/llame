@@ -178,8 +178,12 @@ export class MachineTransport implements MCPTransport {
     this.diagnostics?.flush();
     this.streamController?.abort();
     this.input?.close();
-    await this.reader?.return?.();
-    this.releaseSession();
+
+    try {
+      await this.reader?.return?.();
+    } finally {
+      this.releaseSession();
+    }
   }
 
   private async open(): Promise<void> {
@@ -203,7 +207,14 @@ export class MachineTransport implements MCPTransport {
     const controller = new AbortController();
     this.input = input;
     this.streamController = controller;
-    await this.openStream(session, input, controller);
+
+    try {
+      await this.openStream(session, input, controller);
+    } finally {
+      // `machineSession()` retains the session before opening the stream. A
+      // failed opening has no consumer that can close the transport later.
+      if (!this.published) this.releaseSession();
+    }
   }
 
   private async openStream(
@@ -241,7 +252,14 @@ export class MachineTransport implements MCPTransport {
       await this.openSession(input, reader);
     } catch (error) {
       input.close();
-      await this.reader?.return?.();
+
+      try {
+        await this.reader?.return?.();
+      } catch {
+        // Preserve the opening refusal; `open()` releases the retained session
+        // after this method returns.
+      }
+
       throw session.mapRefusal(error, true);
     } finally {
       clearTimeout(openingTimer);

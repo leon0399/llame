@@ -213,9 +213,8 @@ daemon. A hub newer than the daemon still accepts an old daemon's `edit` and
 that carries `display` drops its `diff`. An old write keeps only `created`,
 `replaced`, and `lineCount`. A hub older than the daemon refuses a status-only
 write or a display-carrying edit, because it still requires the fields this
-protocol revision stopped sending. Those result shapes did not change `PROTOCOL_VERSION`, so only the result
-mapping differs. Protocol version 3, described under Upgrading, is the version
-match the hub requires.
+protocol revision stopped sending. These result shapes share a protocol
+version. The hub still checks the daemon version during the handshake.
 
 ## Machine identity
 
@@ -243,11 +242,12 @@ to answer for the name gets `machine_identity_mismatch`. Set
 
 ## Upgrading
 
-Protocol version 4 is the gRPC contract. Every Machine daemon must report
-exactly that version; a daemon with another version shows as "update required"
-until you replace the binary. Run `llame-machine info` on each box to read the
-release, the build, the protocol version, and the instance id. An older Node
-daemon cannot answer at all and shows as offline.
+The Machine daemon must report the protocol version in
+`packages/machine-protocol/proto/protocol.json` for the hub release you run.
+A daemon with another version shows as "update required" until you replace
+the binary. Run `llame-machine info` on each box to read the release, build,
+protocol version, and instance id. The Node daemon predates the gRPC handshake
+and shows as offline.
 
 The Machines list and the `machine://` listing show each Machine's OS and
 architecture once a handshake reports them.

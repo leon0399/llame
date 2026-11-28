@@ -244,6 +244,20 @@ describe('readJob record listing', () => {
 });
 
 describe('readJob live output redaction', () => {
+  it('selects retained lines beyond the inline bound and redacts their credentials', async () => {
+    const earlierLines = `${'x'.repeat(7000)}\n`.repeat(6);
+
+    const result = await readJob(
+      contextOf(outputAt(`${earlierLines}selected ${SECRET} output\n`)),
+      'read',
+      'job://bash-1/stdout:L7:raw',
+    );
+
+    expect(contentOf(result)).toContain('selected ');
+    expect(contentOf(result)).toContain(' output');
+    expect(contentOf(result)).not.toContain(SECRET);
+  });
+
   it('redacts credentials split across ReadOutput chunks', async () => {
     const result = await readJob(
       contextOf(splitOutput(`before ${SECRET} after`, 12)),

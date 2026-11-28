@@ -123,29 +123,33 @@ export class BashJobRegistry implements OnModuleInit {
 
     this.foregroundJobs.add(row.id);
 
-    const outcome = await this.waitForSettlement({
-      client,
-      callOptions,
-      ended,
-      jobId: daemonJobId,
-      waitMs:
-        Math.min(
-          context.bashBackgroundAfterSeconds ??
-            this.config.config.tools.bash.backgroundAfterSeconds,
-          this.config.config.tools.callTimeoutSeconds,
-        ) * 1000,
-      moveSignal: context.moveSignal,
-      abortSignal: context.abortSignal,
-    });
+    try {
+      const outcome = await this.waitForSettlement({
+        client,
+        callOptions,
+        ended,
+        jobId: daemonJobId,
+        waitMs:
+          Math.min(
+            context.bashBackgroundAfterSeconds ??
+              this.config.config.tools.bash.backgroundAfterSeconds,
+            this.config.config.tools.callTimeoutSeconds,
+          ) * 1000,
+        moveSignal: context.moveSignal,
+        abortSignal: context.abortSignal,
+      });
 
-    return this.finishRunOutcome({
-      context,
-      machine,
-      row,
-      outcome,
-      startedAt,
-      started,
-    });
+      return await this.finishRunOutcome({
+        context,
+        machine,
+        row,
+        outcome,
+        startedAt,
+        started,
+      });
+    } finally {
+      this.foregroundJobs.delete(row.id);
+    }
   }
 
   private async finishRunOutcome(input: {
@@ -161,22 +165,13 @@ export class BashJobRegistry implements OnModuleInit {
   }): Promise<ToolResult> {
     const { context, machine, row, outcome, startedAt, started } = input;
 
-    if (outcome.kind === 'moved')
-      return this.finishMovedRun(
+    if (outcome.kind === 'moved' || outcome.kind === 'disconnected')
+      return this.finishBackgroundedRun(
         context,
         row,
-        outcome.cause,
+        outcome.kind === 'moved' ? outcome.cause : 'disconnect',
         Date.now() - startedAt.getTime(),
       );
-
-    if (outcome.kind === 'disconnected') {
-      this.foregroundJobs.delete(row.id);
-
-      return this.recordNativeResult(
-        context,
-        backgrounded(row, 'disconnect', Date.now() - startedAt.getTime()),
-      );
-    }
 
     if (outcome.kind === 'cancelled')
       return this.settleCancelledJob({ context, ...started, machine });
@@ -190,19 +185,19 @@ export class BashJobRegistry implements OnModuleInit {
     });
   }
 
-  private async finishMovedRun(
+  private async finishBackgroundedRun(
     context: ToolContext,
     row: ChatJob,
-    cause: 'time' | 'message',
+    cause: 'time' | 'message' | 'disconnect',
     wallTimeMs: number,
   ): Promise<ToolResult> {
     context.onHostPromotionStarted?.();
     await this.promoteBackground(row);
-    const result = backgrounded(row, cause, wallTimeMs);
-    const finalResult = await this.recordNativeResult(context, result);
-    this.foregroundJobs.delete(row.id);
 
-    return finalResult;
+    return this.recordNativeResult(
+      context,
+      backgrounded(row, cause, wallTimeMs),
+    );
   }
 
   private async finishSettledRun(input: {
@@ -229,11 +224,10 @@ export class BashJobRegistry implements OnModuleInit {
 
     const finalResult = await this.recordNativeResult(
       context,
-      await spillBashResult(context, result, machine.local),
+      await spillBashResult(context, result, !machine.local),
     );
 
     await this.settleDaemonJob(row, job, output, false);
-    this.foregroundJobs.delete(row.id);
     await this.release(client, callOptions, row);
 
     return finalResult;
@@ -264,8 +258,6 @@ export class BashJobRegistry implements OnModuleInit {
       // A stop without a settled daemon result cannot be proved.
     }
 
-    this.foregroundJobs.delete(row.id);
-
     return this.recordNativeResult(
       context,
       machineUnknownResult(row.machineName),
@@ -289,12 +281,11 @@ export class BashJobRegistry implements OnModuleInit {
 
     const finalResult = await this.recordNativeResult(
       context,
-      await spillBashResult(context, result, machine.local),
+      await spillBashResult(context, result, !machine.local),
     );
 
     await this.settleDaemonJob(row, job, output, false);
     await this.release(client, callOptions, row);
-    this.foregroundJobs.delete(row.id);
 
     return finalResult;
   }

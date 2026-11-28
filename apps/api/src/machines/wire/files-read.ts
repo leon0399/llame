@@ -36,7 +36,12 @@ import {
   renderPath,
   rpc,
 } from './files-common.js';
-import { listDirectory } from './files-read-directory.js';
+import {
+  invalidUtf8Result,
+  listDirectory,
+  readMediaSignature,
+  readRawFile,
+} from './files-read-directory.js';
 import { suggestMissingPath } from './files-read-suggestions.js';
 
 type ReadWindowRequest = { path: string; start: number; limit: number };
@@ -409,6 +414,15 @@ async function readTextFile(
   target: ReadTarget,
   options?: MachineRequestOptions,
 ): Promise<FsReadResult> {
+  if (!target.raw && (await readMediaSignature(session, params.path, options)))
+    return invalidUtf8Result();
+
+  if (target.raw) {
+    const raw = await readRawFile(session, params, target, options);
+
+    if (raw !== undefined) return raw;
+  }
+
   if (target.outline && fileMediaType(params.path) !== 'text/markdown') {
     return {
       status: 'error',
@@ -422,16 +436,7 @@ async function readTextFile(
 
   if ('status' in content) return content;
 
-  return renderTextRead({
-    path: params.path,
-    params,
-    target: content.target,
-    lines: content.lines,
-    ending: content.ending,
-    lineOffset: content.lineOffset,
-    lineCount: content.lineCount,
-    windowTruncated: content.windowTruncated,
-  });
+  return renderTextRead({ ...content, path: params.path, params });
 }
 
 export const readHandler: Handler<'fs.read'> = async (

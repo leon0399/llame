@@ -8,7 +8,7 @@
 # protocol test, and rejects every other SSH command.
 # The test copies the static daemon binary into the container.
 #
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
 COPY forced-command.sh /usr/local/bin/llame-machine-forced-command
 RUN chmod 0755 /usr/local/bin/llame-machine-forced-command

@@ -292,7 +292,7 @@ function sanitizeLiveOutput(
 
   return sanitizeKnownResultAtBound(
     result,
-    { kind: 'code-units', limit: BASH_BOUNDS.outputBound },
+    { kind: 'code-units', limit: raw.length },
     credentials,
     {
       stdout: { endedByLlame: true },

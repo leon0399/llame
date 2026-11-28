@@ -25,7 +25,11 @@ export async function waitForSettlement(deps: {
     deps;
 
   const controller = new AbortController();
-  const signals = createSettlementSignals(waitMs, moveSignal, abortSignal);
+
+  const { promise: timer, resolve: resolveTimer } =
+    Promise.withResolvers<'time'>();
+
+  const timeout = setTimeout(resolveTimer, waitMs, 'time');
 
   try {
     const disconnected = ended.then(() => 'disconnect' as const);
@@ -40,49 +44,33 @@ export async function waitForSettlement(deps: {
 
     const outcome = await Promise.race([
       watch,
-      signals.timer,
-      signals.move,
-      signals.cancel,
+      timer,
+      abortOnSignal(moveSignal, 'message', controller.signal),
+      abortOnSignal(abortSignal, 'cancelled', controller.signal),
       disconnected,
     ]);
 
     return asSettlementWait(outcome);
   } finally {
+    clearTimeout(timeout);
     controller.abort();
   }
-}
-
-type SettlementSignals = {
-  timer: Promise<'time'>;
-  move: Promise<'message'> | Promise<never>;
-  cancel: Promise<'cancelled'> | Promise<never>;
-};
-
-function createSettlementSignals(
-  waitMs: number,
-  moveSignal: AbortSignal | undefined,
-  abortSignal: AbortSignal | undefined,
-): SettlementSignals {
-  const timer = new Promise<'time'>((resolve) =>
-    setTimeout(() => resolve('time'), waitMs),
-  );
-
-  const move = abortOnSignal(moveSignal, 'message');
-  const cancel = abortOnSignal(abortSignal, 'cancelled');
-
-  return { timer, move, cancel };
 }
 
 function abortOnSignal<T extends 'message' | 'cancelled'>(
   signal: AbortSignal | undefined,
   outcome: T,
+  cleanup: AbortSignal,
 ): Promise<T> | Promise<never> {
   if (signal === undefined) return new Promise<never>(() => undefined);
 
   if (signal.aborted) return Promise.resolve(outcome);
 
   return new Promise<T>((resolve) =>
-    signal.addEventListener('abort', () => resolve(outcome), { once: true }),
+    signal.addEventListener('abort', () => resolve(outcome), {
+      once: true,
+      signal: cleanup,
+    }),
   );
 }
 

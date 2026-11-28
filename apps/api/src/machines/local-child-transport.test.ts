@@ -80,6 +80,9 @@ describe('createLocalChildTransportFactory', () => {
         XDG_CONFIG_HOME: '/home/operator/.config',
         POSTGRES_URL: 'postgres://secret@db/llame',
         SENTRY_AUTH_TOKEN: 'release-token',
+        SENTRY_DSN: 'https://example.invalid/42',
+        SENTRY_ENVIRONMENT: 'test',
+        SENTRY_RELEASE: 'test-release',
       },
       runCommand: (_command, _args, options) => {
         calls.push({ env: options.env });
@@ -99,12 +102,14 @@ describe('createLocalChildTransportFactory', () => {
       LOGNAME: 'operator',
       LLAME_MACHINE_CONFIG_DIR: '/srv/llame/machine',
       XDG_CONFIG_HOME: '/home/operator/.config',
+      SENTRY_DSN: 'https://example.invalid/42',
+      SENTRY_ENVIRONMENT: 'test',
+      SENTRY_RELEASE: 'test-release',
       LANG: 'C.UTF-8',
       TERM: 'dumb',
     });
     expect(of(calls[0]).env).not.toHaveProperty('POSTGRES_URL');
     expect(of(calls[0]).env).not.toHaveProperty('SENTRY_AUTH_TOKEN');
-    expect(of(calls[0]).env).not.toHaveProperty('SENTRY_DSN');
   });
 
   it('keeps an unset identity variable unset rather than empty', () => {

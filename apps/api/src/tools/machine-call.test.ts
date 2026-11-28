@@ -11,6 +11,7 @@ import { MachineConnector } from '../machines/machine-connector.service';
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
+  MachineUpdateRequiredError,
 } from '../machines/machine-session-errors';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
@@ -31,6 +32,7 @@ import {
   machineProtocolFailureResult,
   machineReadResult,
   machineUnknownResult,
+  machineUpdateRequiredResult,
   machineUnavailableResult,
   machineUnusableResult,
   readBytesChunk,
@@ -301,7 +303,7 @@ describe('machineProtocolFailureResult', () => {
     });
   });
 
-  it('reports an incompatible version as an unavailable Machine', () => {
+  it('reports an incompatible version as a daemon update requirement', () => {
     expect(
       machineProtocolFailureResult(
         'devl',
@@ -309,9 +311,8 @@ describe('machineProtocolFailureResult', () => {
       ),
     ).toEqual({
       status: 'error',
-      type: 'machine_unavailable',
-      message:
-        'The Machine "devl" is unavailable because its daemon speaks an incompatible protocol version.',
+      type: 'machine_update_required',
+      message: 'The Machine "devl" requires a daemon update.',
     });
   });
 
@@ -378,6 +379,14 @@ describe('machineReadResult', () => {
         Promise.reject(new MachineIdentityMismatchError('devl')),
       ),
     ).resolves.toEqual(machineIdentityMismatchResult('devl'));
+  });
+
+  it('reports a protocol mismatch as a daemon update requirement', async () => {
+    await expect(
+      machineReadResult('devl', () =>
+        Promise.reject(new MachineUpdateRequiredError('devl', 'protocol 6')),
+      ),
+    ).resolves.toEqual(machineUpdateRequiredResult('devl'));
   });
 
   it('maps a protocol refusal onto the settled vocabulary', async () => {

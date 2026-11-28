@@ -13,9 +13,11 @@
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
+  MachineUpdateRequiredError,
 } from '../machines/machine-session-errors';
 import {
   machineIdentityMismatchResult,
+  machineUpdateRequiredResult,
   machineUnavailableResult,
 } from './machine-call';
 import { type ToolContext, type ToolResult } from './types';
@@ -52,6 +54,9 @@ export async function verifyLocalMachine(
     // outcome, and nothing was ever sent.
     if (error instanceof MachineIdentityMismatchError)
       return machineIdentityMismatchResult(name);
+
+    if (error instanceof MachineUpdateRequiredError)
+      return machineUpdateRequiredResult(name);
 
     if (error instanceof MachineUnavailableError)
       return machineUnavailableResult(name, error.reason);

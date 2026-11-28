@@ -73,9 +73,14 @@ type Fixture = {
   readonly responses: AsyncQueue<OpenSessionResponse>;
 };
 
-function fixture(): Fixture {
+type FixtureOptions = {
+  readonly openingFailure?: string;
+  readonly readerReturnFailure?: Error;
+};
+
+function fixture(fixtureOptions: FixtureOptions = {}): Fixture {
   const sent: Array<OpenSessionRequest> = [];
-  const options: Array<CallOptions> = [];
+  const callOptions: Array<CallOptions> = [];
   const diagnostics: Array<string> = [];
   const messages: Array<JSONRPCMessage> = [];
   const responses = new AsyncQueue<OpenSessionResponse>();
@@ -100,10 +105,10 @@ function fixture(): Fixture {
     }),
   );
   vi.spyOn(session.clients.mcp, 'openSession').mockImplementation(
-    (input, callOptions) => {
-      options.push(callOptions ?? {});
+    (input, requestOptions) => {
+      callOptions.push(requestOptions ?? {});
 
-      return (async function* () {
+      const iterator = (async function* () {
         void (async () => {
           for await (const request of input) {
             sent.push(create(OpenSessionRequestSchema, request));
@@ -111,12 +116,19 @@ function fixture(): Fixture {
             switch (request.message?.case) {
               case 'open':
                 responses.push(
-                  create(OpenSessionResponseSchema, {
-                    message: {
-                      case: 'opened',
-                      value: { secrets: { values: [START_SECRET] } },
-                    },
-                  }),
+                  fixtureOptions.openingFailure === undefined
+                    ? create(OpenSessionResponseSchema, {
+                        message: {
+                          case: 'opened',
+                          value: { secrets: { values: [START_SECRET] } },
+                        },
+                      })
+                    : create(OpenSessionResponseSchema, {
+                        message: {
+                          case: 'failure',
+                          value: { message: fixtureOptions.openingFailure },
+                        },
+                      }),
                 );
                 break;
               case 'jsonRpc': {
@@ -170,6 +182,14 @@ function fixture(): Fixture {
           responses.close();
         }
       })();
+
+      const readerReturnFailure = fixtureOptions.readerReturnFailure;
+
+      if (readerReturnFailure !== undefined) {
+        iterator.return = () => Promise.reject(readerReturnFailure);
+      }
+
+      return iterator;
     },
   );
 
@@ -204,7 +224,7 @@ function fixture(): Fixture {
     connector,
     releaseMachineSession,
     sent,
-    options,
+    options: callOptions,
     transport,
     diagnostics,
     messages,
@@ -221,6 +241,26 @@ describe('MachineTransport', () => {
     expect(test.options[0]?.timeoutMs).toBeUndefined();
     await test.transport.close();
     expect(test.options[0]?.signal?.aborted).toBe(true);
+    expect(test.releaseMachineSession).toHaveBeenCalledOnce();
+  });
+
+  it('releases the retained session when closing the reader fails', async () => {
+    const test = fixture({
+      readerReturnFailure: new Error('reader close failed'),
+    });
+
+    await test.transport.start();
+
+    await expect(test.transport.close()).rejects.toThrow('reader close failed');
+    expect(test.releaseMachineSession).toHaveBeenCalledOnce();
+  });
+
+  it('releases the retained session when opening fails', async () => {
+    const test = fixture({ openingFailure: 'server refused to open' });
+
+    await expect(test.transport.start()).rejects.toThrow(
+      'The Machine MCP server is unavailable: server refused to open',
+    );
     expect(test.releaseMachineSession).toHaveBeenCalledOnce();
   });
 

@@ -12,7 +12,10 @@ import {
 import { readFsStatResult } from '../machines/machine-results';
 import { isSshLocator } from '../ssh/ssh-locator';
 import { type MachineConnector } from '../machines/machine-connector.service';
-import { MachineIdentityMismatchError } from '../machines/machine-session-errors';
+import {
+  MachineIdentityMismatchError,
+  MachineUpdateRequiredError,
+} from '../machines/machine-session-errors';
 import {
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
@@ -22,6 +25,7 @@ import {
   machineIdentityMismatchResult,
   machineNotFoundResult,
   machineReadResult,
+  machineUpdateRequiredResult,
   machineUnavailableResult,
   machineUnusableResult,
 } from './machine-call';
@@ -207,10 +211,13 @@ async function canonicalEntryDirectory(
   if (!reachable) {
     const refusal = connector.lastRefusal(target.name);
 
+    if (refusal instanceof MachineIdentityMismatchError)
+      return { result: machineIdentityMismatchResult(target.name) };
+
     return {
       result:
-        refusal instanceof MachineIdentityMismatchError
-          ? machineIdentityMismatchResult(target.name)
+        refusal instanceof MachineUpdateRequiredError
+          ? machineUpdateRequiredResult(target.name)
           : machineUnavailableResult(target.name),
     };
   }

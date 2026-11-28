@@ -101,6 +101,7 @@ function connector(): MachineConnector {
 function registry(
   maxBytes = BUILT_IN_DEFAULTS.tools.artifacts.maxBytes,
   machines = connector(),
+  wakeForChatInTransaction = vi.fn(() => Promise.resolve(false)),
 ): BashJobRegistry {
   const tenantDb = {
     runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
@@ -118,7 +119,7 @@ function registry(
   };
 
   const noticeRuns = { startOnSettlement: () => Promise.resolve() };
-  const runWait = { wakeForChatInTransaction: () => Promise.resolve(false) };
+  const runWait = { wakeForChatInTransaction };
 
   return new BashJobRegistry(
     tenantDb,
@@ -344,6 +345,50 @@ describe('BashJobRegistry result retention', () => {
     expect(result.output?.stdout).not.toContain('secret');
     expect(result.output?.stdout).not.toContain('sec');
   });
+
+  it('bounds the retained UTF-8 bytes after decoding invalid output', async () => {
+    const maxBytes = 4;
+
+    const client = createClient(
+      JobService,
+      createRouterTransport((router) => {
+        router.service(JobService, {
+          async *readOutput(request) {
+            await Promise.resolve();
+
+            if (request.stream !== OutputStream.STDOUT) return;
+            yield create(ReadOutputResponseSchema, {
+              offset: 0n,
+              data: Uint8Array.of(0xff, 0xff, 0xff, 0xff),
+            });
+          },
+        });
+      }),
+    );
+
+    const result = await readBashJobResult({
+      config: {
+        config: {
+          ...BUILT_IN_DEFAULTS,
+          tools: {
+            ...BUILT_IN_DEFAULTS.tools,
+            artifacts: { maxBytes },
+          },
+        },
+      },
+      client,
+      callOptions: () => ({}),
+      row,
+      job: create(JobSchema, { state: JobState.SUCCEEDED }),
+      credentials: [],
+    });
+
+    expect(result.output).toMatchObject({
+      stdout: '\uFFFD',
+      truncated: true,
+      truncatedStreams: { stdout: true, stderr: false },
+    });
+  });
   it('removes an unstarted row and returns retryable limit_reached for job_limit', async () => {
     const machines = connector();
 
@@ -495,6 +540,7 @@ describe('BashJobRegistry result retention', () => {
 
   it('settles lost when CreateJob fails and ListJobs confirms the id is unknown', async () => {
     const machines = connector();
+    const wake = vi.fn(() => Promise.resolve(false));
 
     const rpc = createRouterTransport((router) => {
       router.service(JobService, {
@@ -539,7 +585,7 @@ describe('BashJobRegistry result retention', () => {
     };
 
     await expect(
-      registry(BUILT_IN_DEFAULTS.tools.artifacts.maxBytes, machines).run(
+      registry(BUILT_IN_DEFAULTS.tools.artifacts.maxBytes, machines, wake).run(
         {
           userId: row.ownerUserId,
           chatId: row.chatId,
@@ -557,6 +603,7 @@ describe('BashJobRegistry result retention', () => {
     const settlement = settle.mock.calls[0]?.[3];
     expect(settlement?.state).toBe('lost');
     expect(settlement?.result?.outputUnavailable).toBe(true);
+    expect(wake).not.toHaveBeenCalled();
   });
 
   afterEach(() => vi.restoreAllMocks());

@@ -46,6 +46,12 @@ const MACHINE_CONFIGURATION_NAMES = [
   'XDG_STATE_HOME',
 ] as const;
 
+const MACHINE_TELEMETRY_NAMES = [
+  'SENTRY_DSN',
+  'SENTRY_ENVIRONMENT',
+  'SENTRY_RELEASE',
+] as const;
+
 /**
  * The fixed locale pair every managed child gets: a daemon started under an
  * operator's interactive locale would otherwise pass it on to every tool.
@@ -97,6 +103,7 @@ export function localChildEnvironment(
   for (const name of [
     ...COPIED_ENVIRONMENT_NAMES,
     ...MACHINE_CONFIGURATION_NAMES,
+    ...MACHINE_TELEMETRY_NAMES,
   ]) {
     const value = worker[name];
 

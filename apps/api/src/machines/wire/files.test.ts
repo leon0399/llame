@@ -120,9 +120,7 @@ const session = () => {
       yield create(ReadBytesResponseSchema, {
         result: {
           case: 'chunk',
-          value: new Uint8Array([
-            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
-          ]),
+          value: new Uint8Array(Buffer.from('plain text\n')),
         },
       });
     })(),
@@ -412,6 +410,118 @@ describe('wire file handlers', () => {
     }
   });
 
+  it('keeps an unreadable child directory from failing its parent read', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'entry',
+          value: { name: '/work', kind: EntryKind.DIRECTORY },
+        },
+      }),
+    );
+    vi.mocked(fake.clients.files.listDirectory).mockImplementation(
+      ({ path: directory }) => {
+        if (directory === '/work/private')
+          return Promise.reject(new Error('permission denied'));
+
+        return Promise.resolve(
+          create(ListDirectoryResponseSchema, {
+            result: {
+              case: 'directory',
+              value:
+                directory === '/work'
+                  ? {
+                      entries: [
+                        { name: 'private', kind: EntryKind.DIRECTORY },
+                        { name: 'public', kind: EntryKind.DIRECTORY },
+                      ],
+                      total: 2,
+                    }
+                  : {
+                      entries: [{ name: 'child.md', kind: EntryKind.FILE }],
+                      total: 1,
+                    },
+            },
+          }),
+        );
+      },
+    );
+
+    const result = await readHandler(fake, {
+      envelope,
+      path: '/work',
+      options: display,
+    });
+
+    expect(result).toMatchObject({ status: 'success', kind: 'directory' });
+
+    if (result.status === 'success' && result.kind === 'directory') {
+      expect(result.content).toContain('private/');
+      expect(result.content).toContain('public/');
+      expect(result.content).toContain('child.md');
+    }
+  });
+
+  it('does not mark later siblings over-budget after one large child', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'entry',
+          value: { name: '/work', kind: EntryKind.DIRECTORY },
+        },
+      }),
+    );
+    vi.mocked(fake.clients.files.listDirectory).mockImplementation(
+      ({ path: directory }) =>
+        Promise.resolve(
+          create(ListDirectoryResponseSchema, {
+            result: {
+              case: 'directory',
+              value:
+                directory === '/work'
+                  ? {
+                      entries: [
+                        { name: 'huge', kind: EntryKind.DIRECTORY },
+                        { name: 'later', kind: EntryKind.DIRECTORY },
+                      ],
+                      total: 2,
+                    }
+                  : directory === '/work/huge'
+                    ? { entries: [], total: 10_001 }
+                    : {
+                        entries: [{ name: 'child.md', kind: EntryKind.FILE }],
+                        total: 1,
+                      },
+            },
+          }),
+        ),
+    );
+
+    const result = await readHandler(fake, {
+      envelope,
+      path: '/work',
+      options: display,
+    });
+
+    expect(result).toMatchObject({ status: 'success', kind: 'directory' });
+
+    if (result.status === 'success' && result.kind === 'directory') {
+      expect(result.content).toContain('huge/');
+      expect(result.content).toContain('… 10001 entries');
+      expect(result.content).toContain('later/');
+      expect(result.content).not.toContain('… 1 entries');
+    }
+
+    const childPaths = vi
+      .mocked(fake.clients.files.listDirectory)
+      .mock.calls.map(([request]) => request.path)
+      .filter((path) => path !== '/work');
+
+    expect(childPaths).toEqual(['/work/huge']);
+  });
+
   it('reports the daemon canonical target for a symlink stat', async () => {
     const fake = session();
     vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
@@ -434,6 +544,114 @@ describe('wire file handlers', () => {
       realPath: '/work/target.md',
       isLink: true,
     });
+  });
+
+  it('refuses a UTF-8-valid PDF before the text path decodes it', async () => {
+    const fake = session();
+    const pdf = Buffer.from('%PDF-1.7\nThis is valid UTF-8 text.');
+
+    vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
+      (async function* () {
+        await Promise.resolve();
+
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'size', value: BigInt(pdf.byteLength) },
+        });
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'chunk', value: pdf.subarray(0, 12) },
+        });
+      })(),
+    );
+
+    await expect(
+      readHandler(fake, {
+        envelope,
+        path,
+        options: display,
+      }),
+    ).resolves.toEqual({
+      status: 'error',
+      type: 'invalid_utf8',
+      message: 'The file is not valid UTF-8 text.',
+    });
+    expect(fake.clients.files.readLines).not.toHaveBeenCalled();
+  });
+
+  it('keeps mixed line endings and terminal-newline state for raw reads', async () => {
+    const fake = session();
+    const source = Buffer.from('one\r\ntwo\nthree\r\nfour');
+
+    vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
+      (async function* () {
+        await Promise.resolve();
+
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'size', value: BigInt(source.byteLength) },
+        });
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'chunk', value: source },
+        });
+      })(),
+    );
+
+    const result = await readHandler(fake, {
+      envelope,
+      path,
+      options: { ...display, selector: 'raw' },
+    });
+
+    expect(result).toMatchObject({
+      status: 'success',
+      representation: 'raw',
+      content: 'one\r\ntwo\nthree\r\nfour',
+      lineCount: 4,
+      truncated: false,
+    });
+    expect(fake.clients.files.readLines).not.toHaveBeenCalled();
+  });
+
+  it('paginates a raw byte read at the next logical line', async () => {
+    const fake = session();
+
+    const source = Buffer.from(
+      Array.from({ length: 2001 }, (_, index) =>
+        index === 2000 ? 'tail\r\n' : index % 2 === 0 ? 'x\r\n' : 'x\n',
+      ).join(''),
+    );
+
+    vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
+      (async function* () {
+        await Promise.resolve();
+
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'size', value: BigInt(source.byteLength) },
+        });
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'chunk', value: source },
+        });
+      })(),
+    );
+
+    const result = await readHandler(fake, {
+      envelope,
+      path,
+      options: { ...display, selector: 'raw' },
+    });
+
+    expect(result).toMatchObject({
+      status: 'success',
+      representation: 'raw',
+      lineCount: 2001,
+      truncated: true,
+      nextOffset: 2000,
+    });
+
+    if (result.status !== 'success' || result.kind !== 'file')
+      throw new Error('Expected a raw file read.');
+
+    expect(result.content).toMatch(/x\r\nx\n$/u);
+    expect(result.content).not.toContain('tail');
+    expect(fake.clients.files.readLines).not.toHaveBeenCalled();
   });
 
   it('bounds a selected line read to the selector window', async () => {
@@ -602,9 +820,27 @@ describe('wire file handlers', () => {
   });
 
   it('streams and sniffs fs.bytes chunks', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
+      (async function* () {
+        await Promise.resolve();
+
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'size', value: 12n },
+        });
+        yield create(ReadBytesResponseSchema, {
+          result: {
+            case: 'chunk',
+            value: new Uint8Array([
+              0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+            ]),
+          },
+        });
+      })(),
+    );
     const onNotification = vi.fn();
     await expect(
-      bytesHandler(session(), { envelope, path }, { onNotification }),
+      bytesHandler(fake, { envelope, path }, { onNotification }),
     ).resolves.toEqual({ size: 12, mediaType: 'image/png' });
     expect(onNotification).toHaveBeenCalledWith({
       method: 'bytes',

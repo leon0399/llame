@@ -95,14 +95,13 @@ async function settleInTransaction(
   if (context.backgrounded !== false) {
     await recordJobSettlementNotice(tx, settled);
     await context.noticeRuns.startOnSettlement(tx, settled);
+    await context.wake.wakeForChatInTransaction(tx, {
+      chatId: settled.chatId,
+      userId: settled.ownerUserId,
+      jobId: settled.id,
+      kind: 'settlement',
+    });
   }
-
-  await context.wake.wakeForChatInTransaction(tx, {
-    chatId: settled.chatId,
-    userId: settled.ownerUserId,
-    jobId: settled.id,
-    kind: 'settlement',
-  });
 
   return artifact;
 }

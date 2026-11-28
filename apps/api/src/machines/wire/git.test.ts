@@ -189,10 +189,23 @@ describe('Git wire handlers', () => {
           },
           operation: { kind: OperationKind.REBASE, step: 2, total: 4 },
           counts: { staged: 1, unstaged: 2, untracked: 3, conflicted: 4 },
-          changes: [{ status: ' M', path: 'src/a.ts' }],
+          changes: [
+            { status: ' M', path: 'packages/outside.ts' },
+            { status: '??', path: 'src/inside.ts' },
+            {
+              status: 'R ',
+              path: 'src/renamed.ts',
+              from: 'packages/old-name.ts',
+            },
+          ],
           omitted: 0,
           submodules: [],
-          commits: [{ id: 'abc', subject: 'change' }],
+          commits: [
+            {
+              id: '0123456789abcdef0123456789abcdef01234567',
+              subject: 'change',
+            },
+          ],
         },
       },
     });
@@ -229,6 +242,16 @@ describe('Git wire handlers', () => {
       operation: { kind: 'rebase', step: 2, total: 4 },
       upstream: { updatedAt: '2023-11-14T22:13:20.000Z' },
       counts: { staged: 1, unstaged: 2, untracked: 3, conflicted: 4 },
+      entries: [
+        { xy: '??', path: 'inside.ts' },
+        {
+          xy: 'R ',
+          path: 'renamed.ts',
+          from: '../packages/old-name.ts',
+        },
+        { xy: ' M', path: '../packages/outside.ts' },
+      ],
+      commits: [{ short: '0123456', subject: 'change' }],
     });
   });
 
