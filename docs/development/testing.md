@@ -203,7 +203,19 @@ containers.
   lint run separately. These checks also run on documentation-only changes.
 - Rust runs on changes to the daemon, crates, Cargo configuration, or shared
   protocol inputs. Formatting, Clippy, tests, and the two musl builds run in
-  parallel. Run `pnpm lint:rust` locally for rustfmt and strict Clippy.
+  parallel. Nextest runs unit and integration tests, and Cargo runs doctests.
+  Run `pnpm lint:rust` locally for rustfmt and strict Clippy.
+- Cargo Machete checks for unused direct dependencies. Cargo Deny checks both
+  lockfiles for advisories, licenses, and registry sources. Its weekly run can
+  catch new advisories against an unchanged lockfile.
+- The Rust fuzz workflow uses a pinned nightly to exercise Machine configuration
+  and gRPC request decoding. It starts with the fixtures in `fuzz/seeds/` and
+  uploads failing inputs for replay.
+- Run `cargo bench --locked -p llame-machine --bench file_service` to measure
+  paged search and `ReplaceText` on repeated near-matches. The benchmark uses
+  the file service over loopback and excludes fixture setup. The manual Rust
+  benchmarks workflow uploads the Criterion report. Compare runs on the same
+  host and use shared-runner timings for investigation.
 - API DAST starts independently on relevant changes, on its nightly schedule,
   or by manual dispatch. Schemathesis and ZAP each wait for the API build
   artifact and then start in parallel.

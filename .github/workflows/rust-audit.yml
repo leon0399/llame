@@ -1,0 +1,55 @@
+name: Rust dependency audit
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.*"
+      - "apps/machine/**/Cargo.toml"
+      - "crates/**/Cargo.toml"
+      - "fuzz/Cargo.*"
+      - "deny.toml"
+      - "rust-toolchain.toml"
+      - ".github/workflows/rust-audit.yml"
+  push:
+    branches: [master]
+    paths:
+      - "Cargo.*"
+      - "apps/machine/**/Cargo.toml"
+      - "crates/**/Cargo.toml"
+      - "fuzz/Cargo.*"
+      - "deny.toml"
+      - "rust-toolchain.toml"
+      - ".github/workflows/rust-audit.yml"
+  schedule:
+    - cron: "41 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  audit:
+    name: Cargo Deny (${{ matrix.manifest }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        manifest: [Cargo.toml, fuzz/Cargo.toml]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-deny@0.19.0
+
+      - name: Check advisories, licenses, bans, and sources
+        env:
+          CARGO_MANIFEST: ${{ matrix.manifest }}
+        run: cargo deny --locked --manifest-path "$CARGO_MANIFEST" check --config deny.toml

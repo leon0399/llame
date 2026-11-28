@@ -268,13 +268,28 @@ child=os.fork()
 if child == 0:
  os.setsid()
  os.write(1,b"before")
- time.sleep(2)
+ deadline=time.monotonic()+10
+ while not os.path.exists("release-output-holder") and time.monotonic()<deadline:
+  time.sleep(0.01)
  os.write(1,b"after")
  os._exit(0)
 os._exit(0)' & sleep 30"#,
     )
     .await;
-    tokio::time::sleep(Duration::from_millis(100)).await;
+    let output_path = machine.state_dir().join("jobs").join(id).join("stdout");
+    timeout(Duration::from_secs(10), async {
+        loop {
+            if tokio::fs::read(&output_path)
+                .await
+                .is_ok_and(|bytes| bytes == b"before")
+            {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .expect("escaped child started and is holding stdout");
     let cancelled = client
         .cancel_job(machine_protocol::v1::CancelJobRequest {
             request_id: "cancel-output".into(),
@@ -286,9 +301,10 @@ os._exit(0)' & sleep 30"#,
         .into_inner()
         .job
         .unwrap();
+    std::fs::write(machine.root().join("release-output-holder"), "").unwrap();
     let stdout = cancelled.stdout.unwrap();
     assert!(stdout.truncated);
-    let bytes = std::fs::read(machine.state_dir().join("jobs").join(id).join("stdout")).unwrap();
+    let bytes = std::fs::read(&output_path).unwrap();
     assert_eq!(stdout.bytes, bytes.len() as u64);
 }
 
