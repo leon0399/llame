@@ -56,6 +56,16 @@ pub fn add_ignore_files(dir: &Path, rules: &mut IgnoreRules) {
     add_ignore_file(dir, ".ignore", rules);
 }
 
+/// Rebuild ignore rules at a repository boundary.
+///
+/// `.gitignore` rules belong to the repository that owns them; `.ignore` rules
+/// continue through nested repositories, so `collect_ignores` is used to
+/// rebuild both sets correctly.
+pub fn reset_repository_ignores(root: &Path, registered_root: &Path, rules: &mut IgnoreRules) {
+    rules.clear();
+    collect_ignores(root, registered_root, rules);
+}
+
 fn add_ignore_file(dir: &Path, name: &str, rules: &mut IgnoreRules) {
     let file = dir.join(name);
     let Ok(metadata) = fs::symlink_metadata(&file) else {

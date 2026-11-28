@@ -353,6 +353,46 @@ async fn match_bound_defers_the_unmatched_file_to_the_next_page() {
 }
 
 #[tokio::test]
+async fn file_bound_cursor_starts_at_the_next_unsearched_file() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    std::fs::write(root.join("a.txt"), "needle\n").unwrap();
+    std::fs::write(root.join("b.bin"), b"\0needle\n").unwrap();
+    std::fs::write(root.join("c.txt"), "needle\n").unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.bounds = Some(SearchBounds {
+        files: Some(1),
+        bytes: None,
+        file_bytes: None,
+        matches: None,
+    });
+
+    let mut stream = client.search_files(req.clone()).await.unwrap().into_inner();
+    let mut end = None;
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::End(search_end)) = response.event {
+            end = Some(search_end);
+        }
+    }
+    let position = end.unwrap().position.unwrap();
+    assert_eq!(position.path, "b.bin");
+    assert_eq!(position.line, 0);
+
+    req.after = Some(position);
+    req.bounds = None;
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut matches = Vec::new();
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::Match(found)) = response.event {
+            matches.push(found.path);
+        }
+    }
+    assert_eq!(matches, ["c.txt"]);
+}
+
+#[tokio::test]
 async fn stopped_search_positions_advance_past_the_incoming_cursor() {
     let machine = common::Machine::new();
     let root = machine.root();
@@ -714,6 +754,170 @@ async fn byte_bound_skips_zero_budget_and_stops_between_chunks() {
     assert_eq!(end.files, 1);
     assert_eq!(end.bytes, 1);
     assert_eq!(end.position.unwrap().byte_offset, Some(1));
+}
+
+#[tokio::test]
+async fn zero_byte_resume_preserves_the_incoming_byte_cursor() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    std::fs::write(root.join("file.txt"), "needle\n").unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.after = Some(SearchPosition {
+        path: "file.txt".into(),
+        line: 0,
+        byte_offset: Some(1),
+    });
+    req.bounds = Some(SearchBounds {
+        files: None,
+        bytes: Some(0),
+        file_bytes: None,
+        matches: None,
+    });
+
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut end = None;
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::End(search_end)) = response.event {
+            end = Some(search_end);
+        }
+    }
+    let position = end.unwrap().position.unwrap();
+    assert_eq!(position.path, "file.txt");
+    assert_eq!(position.byte_offset, Some(1));
+}
+
+#[tokio::test]
+async fn resumed_line_cursor_keeps_context_without_rematching_it() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    std::fs::write(root.join("file.txt"), "context\nneedle\nafter\n").unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.context_lines = 1;
+    req.after = Some(SearchPosition {
+        path: "file.txt".into(),
+        line: 1,
+        byte_offset: None,
+    });
+
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut matches = Vec::new();
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::Match(found)) = response.event {
+            matches.push(found);
+        }
+    }
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].line, 2);
+    assert_eq!(
+        matches[0]
+            .lines
+            .iter()
+            .map(|line| (line.number, line.text.as_str(), line.spans.len()))
+            .collect::<Vec<_>>(),
+        vec![(1, "context", 0), (2, "needle", 1), (3, "after", 0)]
+    );
+}
+
+#[tokio::test]
+async fn resumed_byte_cursor_keeps_context_without_rematching_it() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    std::fs::write(root.join("file.txt"), "context\nneedle\nafter\n").unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.context_lines = 1;
+    req.after = Some(SearchPosition {
+        path: "file.txt".into(),
+        line: 1,
+        byte_offset: Some(8),
+    });
+
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut matches = Vec::new();
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::Match(found)) = response.event {
+            matches.push(found);
+        }
+    }
+    assert_eq!(matches.len(), 1);
+    assert_eq!(
+        matches[0]
+            .lines
+            .iter()
+            .map(|line| (line.number, line.text.as_str(), line.spans.len()))
+            .collect::<Vec<_>>(),
+        vec![(1, "context", 0), (2, "needle", 1), (3, "after", 0)]
+    );
+}
+
+#[tokio::test]
+async fn byte_cursor_rechecks_a_line_that_crosses_the_cut() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let mut contents = "x".repeat(65_533);
+    contents.push_str("nee");
+    contents.push_str("dle\n");
+    std::fs::write(root.join("long-line.txt"), contents).unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.bounds = Some(SearchBounds {
+        files: None,
+        bytes: Some(65_536),
+        file_bytes: None,
+        matches: None,
+    });
+
+    let mut after = None;
+    let mut matches = Vec::new();
+    for _ in 0..3 {
+        req.after = after;
+        let mut stream = client.search_files(req.clone()).await.unwrap().into_inner();
+        let mut end = None;
+        while let Some(response) = stream.message().await.unwrap() {
+            match response.event {
+                Some(Event::Match(found)) => matches.push(found),
+                Some(Event::End(search_end)) => end = Some(search_end),
+                _ => {}
+            }
+        }
+        let search_end = end.unwrap();
+        after = search_end.position;
+        if search_end.stop == SearchStop::Complete as i32 {
+            break;
+        }
+    }
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0].line, 1);
+    assert!(after.is_none());
+}
+
+#[tokio::test]
+async fn nested_repository_resets_ancestor_gitignore_but_keeps_ignore_files() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let nested = root.join("nested");
+    std::fs::create_dir_all(nested.join(".git")).unwrap();
+    std::fs::write(root.join(".gitignore"), "secret.txt\n").unwrap();
+    std::fs::write(nested.join("secret.txt"), "needle\n").unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.respect_ignore_files = true;
+
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut matches = Vec::new();
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::Match(found)) = response.event {
+            matches.push(found.path);
+        }
+    }
+    assert_eq!(matches, ["nested/secret.txt"]);
 }
 
 #[tokio::test]

@@ -2,6 +2,8 @@
 mod mutate;
 mod read;
 
+use std::sync::{Arc, LazyLock};
+
 use machine_core::{Context, IdempotencyCache};
 use machine_protocol::v1::{
     GetEntryRequest, GetEntryResponse, ListDirectoryRequest, ListDirectoryResponse,
@@ -10,7 +12,30 @@ use machine_protocol::v1::{
     WriteFileResponse,
     file_service_server::{FileService, FileServiceServer},
 };
+use tokio::sync::Semaphore;
 use tonic::{Request, Response, Status};
+
+const MAX_BLOCKING_FILE_TASKS: usize = 8;
+static BLOCKING_FILE_TASKS: LazyLock<Arc<Semaphore>> =
+    LazyLock::new(|| Arc::new(Semaphore::new(MAX_BLOCKING_FILE_TASKS)));
+
+pub(crate) async fn run_blocking<T, F>(panic_message: &'static str, task: F) -> Result<T, Status>
+where
+    F: FnOnce() -> T + Send + 'static,
+    T: Send + 'static,
+{
+    let permit = BLOCKING_FILE_TASKS
+        .clone()
+        .acquire_owned()
+        .await
+        .map_err(|_| Status::internal("file blocking executor closed"))?;
+    tokio::task::spawn_blocking(move || {
+        let _permit = permit;
+        task()
+    })
+    .await
+    .map_err(|_| Status::internal(panic_message))
+}
 
 pub fn service(context: Context) -> FileServiceServer<Files> {
     FileServiceServer::new(Files {
@@ -45,11 +70,10 @@ impl FileService for Files {
     ) -> Result<Response<ListDirectoryResponse>, Status> {
         let request = request.into_inner();
         let context = self.context.clone();
-        let response = tokio::task::spawn_blocking(move || {
+        let response = run_blocking("directory listing task panicked", move || {
             read::list_directory(&context, &request.path, request.offset, request.limit)
         })
-        .await
-        .map_err(|_| Status::internal("directory listing task panicked"))??;
+        .await??;
         Ok(Response::new(response))
     }
     type ReadBytesStream = Stream<ReadBytesResponse>;
@@ -68,7 +92,7 @@ impl FileService for Files {
     ) -> Result<Response<ReadLinesResponse>, Status> {
         let request = request.into_inner();
         let context = self.context.clone();
-        let response = tokio::task::spawn_blocking(move || {
+        let response = run_blocking("line read task panicked", move || {
             read::read_lines(
                 &context,
                 &request.path,
@@ -77,8 +101,7 @@ impl FileService for Files {
                 request.max_bytes,
             )
         })
-        .await
-        .map_err(|_| Status::internal("line read task panicked"))??;
+        .await??;
         Ok(Response::new(response))
     }
     async fn write_file(

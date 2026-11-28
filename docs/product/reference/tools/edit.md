@@ -97,6 +97,9 @@ the path it names.
 `newText` deletes the match. Missing or ambiguous matches fail without changing
 the file. No previous-read requirement is enforced yet.
 
+The Machine daemon reads at most 16 MiB from the source file. A larger file
+fails with `representation_too_large` before the edit changes any bytes.
+
 An `oldText` copied from a prior `kb://` read must drop the generated
 line-number prefixes, or be taken from a `:raw` read, which omits them; see
 [kb](../locators/kb.md#authority).

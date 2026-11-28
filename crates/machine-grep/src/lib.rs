@@ -17,6 +17,7 @@ use regex::{Regex, RegexBuilder};
 use tonic::{Request, Status};
 use walk_policy::{
     add_ignore_files, collect_ignores, ignored, is_fixed, is_ignore_file, registered_root,
+    reset_repository_ignores,
 };
 
 pub mod walk_policy;
@@ -138,16 +139,115 @@ fn truncate_to_complete_lines(content: &mut Vec<u8>) {
         .map_or(0, |newline| newline + 1);
     content.truncate(complete_len);
 }
-fn seek_after_lines(file: &mut fs::File, lines: usize) -> std::io::Result<u64> {
+fn seek_after_lines(
+    file: &mut fs::File,
+    lines: usize,
+    deadline: Option<Instant>,
+    sender: &tokio::sync::mpsc::Sender<Result<SearchFilesResponse, Status>>,
+) -> std::io::Result<CursorSeek> {
     let mut reader = BufReader::new(file);
-    let mut line = Vec::new();
-    for _ in 0..lines {
-        line.clear();
-        if reader.read_until(b'\n', &mut line)? == 0 {
+    let mut remaining = lines;
+    while remaining > 0 {
+        if sender.is_closed() {
+            return Ok(CursorSeek::Closed);
+        }
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Ok(CursorSeek::Deadline);
+        }
+        let buffer = reader.fill_buf()?;
+        if buffer.is_empty() {
+            break;
+        }
+        let mut consumed = 0;
+        let mut found = false;
+        for byte in buffer {
+            consumed += 1;
+            if *byte == b'\n' {
+                remaining -= 1;
+                if remaining == 0 {
+                    found = true;
+                    break;
+                }
+            }
+        }
+        reader.consume(consumed);
+        if found {
             break;
         }
     }
-    reader.stream_position()
+    Ok(CursorSeek::Position(reader.stream_position()?))
+}
+
+fn seek_line_start(
+    file: &mut fs::File,
+    offset: u64,
+    deadline: Option<Instant>,
+    sender: &tokio::sync::mpsc::Sender<Result<SearchFilesResponse, Status>>,
+) -> std::io::Result<CursorSeek> {
+    const CHUNK: u64 = 65_536;
+    let mut end = offset;
+    let mut buffer = vec![0; CHUNK as usize];
+    while end > 0 {
+        if sender.is_closed() {
+            return Ok(CursorSeek::Closed);
+        }
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Ok(CursorSeek::Deadline);
+        }
+        let start = end.saturating_sub(CHUNK);
+        file.seek(SeekFrom::Start(start))?;
+        let length = (end - start) as usize;
+        file.read_exact(&mut buffer[..length])?;
+        if let Some(newline) = buffer[..length].iter().rposition(|byte| *byte == b'\n') {
+            return Ok(CursorSeek::Position(start + newline as u64 + 1));
+        }
+        end = start;
+    }
+    Ok(CursorSeek::Position(0))
+}
+
+fn seek_context_start(
+    file: &mut fs::File,
+    line_start: u64,
+    context_lines: usize,
+    deadline: Option<Instant>,
+    sender: &tokio::sync::mpsc::Sender<Result<SearchFilesResponse, Status>>,
+) -> std::io::Result<CursorSeek> {
+    const CHUNK: u64 = 65_536;
+    if context_lines == 0 || line_start == 0 {
+        return Ok(CursorSeek::Position(line_start));
+    }
+    let mut end = line_start;
+    let mut remaining = context_lines.saturating_add(1);
+    let mut buffer = vec![0; CHUNK as usize];
+    while end > 0 {
+        if sender.is_closed() {
+            return Ok(CursorSeek::Closed);
+        }
+        if deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            return Ok(CursorSeek::Deadline);
+        }
+        let start = end.saturating_sub(CHUNK);
+        file.seek(SeekFrom::Start(start))?;
+        let length = (end - start) as usize;
+        file.read_exact(&mut buffer[..length])?;
+        if let Some(newline) = buffer[..length].iter().rposition(|byte| *byte == b'\n') {
+            remaining = remaining.saturating_sub(1);
+            if remaining == 0 {
+                return Ok(CursorSeek::Position(start + newline as u64 + 1));
+            }
+            end = start + newline as u64;
+        } else {
+            end = start;
+        }
+    }
+    Ok(CursorSeek::Position(0))
+}
+
+enum CursorSeek {
+    Position(u64),
+    Deadline,
+    Closed,
 }
 
 fn compare_positions(left: &SearchPosition, right: &SearchPosition) -> std::cmp::Ordering {
@@ -173,6 +273,153 @@ fn stopped_position(
         fallback
     }
 }
+
+struct LineScan {
+    matches: u64,
+    last_match: Option<SearchPosition>,
+    stop: Option<(SearchStop, SearchPosition)>,
+    deferred_file: bool,
+}
+
+#[allow(clippy::too_many_arguments, clippy::too_many_lines)]
+fn scan_file(
+    path: &str,
+    text: &str,
+    line_base: usize,
+    start: usize,
+    context_lines: usize,
+    patterns: &[Regex],
+    match_limit: u64,
+    mut matches: u64,
+    mut last_match: Option<SearchPosition>,
+    after: Option<&SearchPosition>,
+    deadline: Option<Instant>,
+    byte_stopped: bool,
+    deadline_stopped: bool,
+    searched_offset: u64,
+    sender: &tokio::sync::mpsc::Sender<Result<SearchFilesResponse, Status>>,
+) -> Option<LineScan> {
+    let lines: Vec<&str> = text.lines().collect();
+    for (index, line) in lines.iter().enumerate().skip(start) {
+        if sender.is_closed() {
+            return None;
+        }
+        if !deadline_stopped && deadline.is_some_and(|deadline| Instant::now() >= deadline) {
+            let position = stopped_position(
+                last_match.take(),
+                after,
+                SearchPosition {
+                    path: path.to_owned(),
+                    line: (line_base + index) as u32,
+                    byte_offset: None,
+                },
+            );
+            return Some(LineScan {
+                matches,
+                last_match: None,
+                stop: Some((SearchStop::Deadline, position)),
+                deferred_file: false,
+            });
+        }
+        let ranges = matching_spans(line, patterns);
+        if ranges.is_empty() {
+            continue;
+        }
+        if matches >= match_limit {
+            let deferred_file = last_match
+                .as_ref()
+                .is_none_or(|position| position.path != path);
+            let position = stopped_position(
+                last_match.take(),
+                after,
+                SearchPosition {
+                    path: path.to_owned(),
+                    line: (line_base + index) as u32,
+                    byte_offset: None,
+                },
+            );
+            return Some(LineScan {
+                matches,
+                last_match: None,
+                stop: Some((SearchStop::Matches, position)),
+                deferred_file,
+            });
+        }
+        let first = index.saturating_sub(context_lines);
+        let last = (index + context_lines).min(lines.len().saturating_sub(1));
+        let match_lines = (first..=last)
+            .map(|line_index| Line {
+                number: (line_base + line_index + 1) as u32,
+                text: lines[line_index].to_owned(),
+                spans: if line_index == index {
+                    ranges
+                        .iter()
+                        .map(|(start, end)| machine_protocol::v1::Span {
+                            start: *start as u32,
+                            end: *end as u32,
+                        })
+                        .collect()
+                } else {
+                    Vec::new()
+                },
+            })
+            .collect();
+        if !emit(
+            sender,
+            SearchFilesResponse {
+                event: Some(Event::Match(Match {
+                    path: path.to_owned(),
+                    line: (line_base + index + 1) as u32,
+                    lines: match_lines,
+                })),
+            },
+        ) {
+            return None;
+        }
+        last_match = Some(SearchPosition {
+            path: path.to_owned(),
+            line: (line_base + index + 1) as u32,
+            byte_offset: None,
+        });
+        matches += 1;
+    }
+    let stop = if deadline_stopped {
+        Some((
+            SearchStop::Deadline,
+            stopped_position(
+                last_match.take(),
+                after,
+                SearchPosition {
+                    path: path.to_owned(),
+                    line: (line_base + lines.len()) as u32,
+                    byte_offset: Some(searched_offset),
+                },
+            ),
+        ))
+    } else if byte_stopped {
+        Some((
+            SearchStop::Bytes,
+            stopped_position(
+                last_match.take(),
+                after,
+                SearchPosition {
+                    path: path.to_owned(),
+                    line: (line_base + lines.len()) as u32,
+                    byte_offset: Some(searched_offset),
+                },
+            ),
+        ))
+    } else {
+        None
+    };
+    Some(LineScan {
+        matches,
+        last_match,
+        stop,
+        deferred_file: false,
+    })
+}
+
 #[allow(clippy::too_many_arguments, clippy::too_many_lines)]
 fn run_search(
     guard: &machine_core::RootGuard,
@@ -201,8 +448,8 @@ fn run_search(
     } else {
         match Walker::directory(root, root) {
             Ok(walker) => walker,
-            Err(status) => {
-                let _ = sender.blocking_send(Err(status));
+            Err(error) => {
+                report_walk_error(sender, error);
                 return;
             }
         }
@@ -216,7 +463,16 @@ fn run_search(
     let mut stop = SearchStop::Complete;
     let mut position = None;
     let mut last_match_position = None;
-    'walk: while let Some(entry) = walker.next() {
+    'walk: while let Some(item) = walker.next() {
+        let entry = match item {
+            Ok(entry) => entry,
+            Err(error) => {
+                if matches!(report_walk_error(sender, error), WalkErrorAction::Stop) {
+                    return;
+                }
+                continue;
+            }
+        };
         if sender.is_closed() {
             return;
         }
@@ -234,6 +490,13 @@ fn run_search(
             break;
         }
         if entry.is_dir {
+            if respect_ignore_files && entry.path.join(".git").exists() {
+                reset_repository_ignores(
+                    &entry.path,
+                    registered_root(guard.roots(), &entry.path),
+                    &mut ignore_rules,
+                );
+            }
             if respect_ignore_files && ignored(&entry.path, true, &ignore_rules) {
                 let before_cursor =
                     after.is_some_and(|position| compare_rel(&entry.rel, &position.path).is_lt());
@@ -245,7 +508,11 @@ fn run_search(
             if respect_ignore_files {
                 add_ignore_files(&entry.path, &mut ignore_rules);
             }
-            walker.descend(&entry);
+            if let Err(error) = walker.descend(&entry)
+                && matches!(report_walk_error(sender, error), WalkErrorAction::Stop)
+            {
+                return;
+            }
             continue;
         }
         if let Some(after) = &after
@@ -274,15 +541,11 @@ fn run_search(
             resume.is_some_and(|position| position.line > 0 || position.byte_offset.is_some());
         if files >= file_limit && !resumed_file {
             stop = SearchStop::Files;
-            position = Some(stopped_position(
-                last_match_position.take(),
-                after,
-                SearchPosition {
-                    path: entry.rel,
-                    line: 0,
-                    byte_offset: None,
-                },
-            ));
+            position = Some(SearchPosition {
+                path: entry.rel,
+                line: 0,
+                byte_offset: None,
+            });
             break;
         }
         let Ok(metadata) = fs::metadata(&entry.path) else {
@@ -305,41 +568,97 @@ fn run_search(
         }
         if bytes >= byte_limit {
             stop = SearchStop::Bytes;
-            position = Some(SearchPosition {
+            position = Some(resume.cloned().unwrap_or_else(|| SearchPosition {
                 path: entry.rel.clone(),
-                line: after
-                    .as_ref()
-                    .filter(|after| after.path == entry.rel)
-                    .map_or(0, |after| after.line),
+                line: 0,
                 byte_offset: None,
-            });
+            }));
             break;
         }
         let resume_line = resume.map_or(0, |position| position.line as usize);
-        let mut resume_offset = resume.and_then(|position| position.byte_offset);
+        let byte_cursor = resume.and_then(|position| position.byte_offset);
         let Ok(mut file) = fs::File::open(&entry.path) else {
             if !skip(sender, &entry.rel, SkipReason::Unreadable) {
                 return;
             }
             continue;
         };
-        if resume_offset.is_none() && resume_line > 0 {
-            let Ok(offset) = seek_after_lines(&mut file, resume_line) else {
-                if !skip(sender, &entry.rel, SkipReason::Unreadable) {
-                    return;
+        let (scan_offset, prefix_len, line_base, start) = if let Some(offset) = byte_cursor {
+            let offset = offset.min(metadata.len());
+            let line_start = match seek_line_start(&mut file, offset, deadline, sender) {
+                Ok(CursorSeek::Position(line_start)) => line_start,
+                Ok(CursorSeek::Deadline) => {
+                    stop = SearchStop::Deadline;
+                    position = after.cloned();
+                    break 'walk;
                 }
-                continue;
+                Ok(CursorSeek::Closed) => return,
+                Err(_) => {
+                    if !skip(sender, &entry.rel, SkipReason::Unreadable) {
+                        return;
+                    }
+                    continue;
+                }
             };
-            resume_offset = Some(offset);
-        }
-        if let Some(offset) = resume_offset
-            && file.seek(SeekFrom::Start(offset)).is_err()
-        {
+            let context_start =
+                match seek_context_start(&mut file, line_start, context_lines, deadline, sender) {
+                    Ok(CursorSeek::Position(context_start)) => context_start,
+                    Ok(CursorSeek::Deadline) => {
+                        stop = SearchStop::Deadline;
+                        position = after.cloned();
+                        break 'walk;
+                    }
+                    Ok(CursorSeek::Closed) => return,
+                    Err(_) => {
+                        if !skip(sender, &entry.rel, SkipReason::Unreadable) {
+                            return;
+                        }
+                        continue;
+                    }
+                };
+            let context_line_base = resume_line.saturating_sub(context_lines);
+            (
+                context_start,
+                offset.saturating_sub(context_start) as usize,
+                context_line_base,
+                resume_line.saturating_sub(context_line_base),
+            )
+        } else {
+            let context_start = resume_line.saturating_sub(context_lines);
+            let offset = match seek_after_lines(&mut file, context_start, deadline, sender) {
+                Ok(CursorSeek::Position(offset)) => offset,
+                Ok(CursorSeek::Deadline) => {
+                    stop = SearchStop::Deadline;
+                    position = after.cloned();
+                    break 'walk;
+                }
+                Ok(CursorSeek::Closed) => return,
+                Err(_) => {
+                    if !skip(sender, &entry.rel, SkipReason::Unreadable) {
+                        return;
+                    }
+                    continue;
+                }
+            };
+            (
+                offset,
+                0,
+                context_start,
+                resume_line.saturating_sub(context_start),
+            )
+        };
+        if file.seek(SeekFrom::Start(scan_offset)).is_err() {
             if !skip(sender, &entry.rel, SkipReason::Unreadable) {
                 return;
             }
             continue;
         }
+        /*
+         * A byte cursor can land in the middle of a line. Read that line from
+         * its start as context, but charge only bytes at and after the cursor
+         * to the current page. A line cursor may similarly rewind for context,
+         * but its prefix is eligible only as context below `start`.
+         */
         let mut content = Vec::new();
         let mut chunk = vec![0; 65_536];
         let mut byte_stopped = false;
@@ -353,13 +672,10 @@ fn run_search(
                 deadline_stopped = true;
                 break;
             }
-            let remaining = byte_limit.saturating_sub(bytes.saturating_add(content.len() as u64));
+            let newly_read = content.len().saturating_sub(prefix_len);
+            let remaining = byte_limit.saturating_sub(bytes.saturating_add(newly_read as u64));
             if remaining == 0 {
-                if resume_offset
-                    .unwrap_or(0)
-                    .saturating_add(content.len() as u64)
-                    < metadata.len()
-                {
+                if scan_offset.saturating_add(content.len() as u64) < metadata.len() {
                     byte_stopped = true;
                 }
                 break;
@@ -378,9 +694,11 @@ fn run_search(
             }
             content.extend_from_slice(&chunk[..read]);
         }
-        let searched_offset = resume_offset
-            .unwrap_or(0)
-            .saturating_add(content.len() as u64);
+        let newly_read = content.len().saturating_sub(prefix_len);
+        let read_bytes = newly_read as u64;
+        let searched_offset = byte_cursor
+            .unwrap_or(scan_offset)
+            .saturating_add(newly_read as u64);
         let binary = content.contains(&0);
         let invalid_utf8 = std::str::from_utf8(&content)
             .err()
@@ -397,7 +715,7 @@ fn run_search(
             if !resumed_file {
                 files += 1;
             }
-            bytes = bytes.saturating_add(content.len() as u64);
+            bytes = bytes.saturating_add(read_bytes);
             if !skip(sender, &entry.rel, SkipReason::Unreadable) {
                 return;
             }
@@ -406,7 +724,7 @@ fn run_search(
         if !resumed_file {
             files += 1;
         }
-        bytes = bytes.saturating_add(searched_offset.saturating_sub(resume_offset.unwrap_or(0)));
+        bytes = bytes.saturating_add(read_bytes);
         if binary {
             if !skip(sender, &entry.rel, SkipReason::Binary) {
                 return;
@@ -441,119 +759,36 @@ fn run_search(
             }
             continue;
         };
-        let lines: Vec<&str> = text.lines().collect();
-        let start = if resume_offset.is_some() {
-            0
-        } else {
-            resume_line
+        let Some(scan) = scan_file(
+            &entry.rel,
+            text,
+            line_base,
+            start,
+            context_lines,
+            patterns,
+            match_limit,
+            matches,
+            last_match_position.take(),
+            after,
+            deadline,
+            byte_stopped,
+            deadline_stopped,
+            searched_offset,
+            sender,
+        ) else {
+            return;
         };
-        let line_base = if resume_offset.is_some() {
-            resume_line
-        } else {
-            0
-        };
-        for (index, line) in lines.iter().enumerate().skip(start) {
-            if sender.is_closed() {
-                return;
+        matches = scan.matches;
+        last_match_position = scan.last_match;
+        if scan.deferred_file {
+            if !resumed_file {
+                files = files.saturating_sub(1);
             }
-            if !deadline_stopped && deadline.is_some_and(|deadline| Instant::now() >= deadline) {
-                stop = SearchStop::Deadline;
-                position = Some(stopped_position(
-                    last_match_position.take(),
-                    after,
-                    SearchPosition {
-                        path: entry.rel.clone(),
-                        line: (line_base + index) as u32,
-                        byte_offset: None,
-                    },
-                ));
-                break 'walk;
-            }
-            let ranges = matching_spans(line, patterns);
-            if ranges.is_empty() {
-                continue;
-            }
-            if matches >= match_limit {
-                let deferred_file = last_match_position
-                    .as_ref()
-                    .is_none_or(|position| position.path != entry.rel);
-                if deferred_file {
-                    if !resumed_file {
-                        files = files.saturating_sub(1);
-                    }
-                    bytes = bytes
-                        .saturating_sub(searched_offset.saturating_sub(resume_offset.unwrap_or(0)));
-                }
-                stop = SearchStop::Matches;
-                position = Some(stopped_position(
-                    last_match_position.take(),
-                    after,
-                    SearchPosition {
-                        path: entry.rel.clone(),
-                        line: (line_base + index) as u32,
-                        byte_offset: None,
-                    },
-                ));
-                break 'walk;
-            }
-            let first = index.saturating_sub(context_lines);
-            let last = (index + context_lines).min(lines.len().saturating_sub(1));
-            let match_lines = (first..=last)
-                .map(|line_index| Line {
-                    number: (line_base + line_index + 1) as u32,
-                    text: lines[line_index].to_owned(),
-                    spans: if line_index == index {
-                        ranges
-                            .iter()
-                            .map(|(start, end)| machine_protocol::v1::Span {
-                                start: *start as u32,
-                                end: *end as u32,
-                            })
-                            .collect()
-                    } else {
-                        Vec::new()
-                    },
-                })
-                .collect();
-            let event = SearchFilesResponse {
-                event: Some(Event::Match(Match {
-                    path: entry.rel.clone(),
-                    line: (line_base + index + 1) as u32,
-                    lines: match_lines,
-                })),
-            };
-            if !emit(sender, event) {
-                return;
-            }
-            last_match_position = Some(SearchPosition {
-                path: entry.rel.clone(),
-                line: (line_base + index + 1) as u32,
-                byte_offset: None,
-            });
-            matches += 1;
+            bytes = bytes.saturating_sub(read_bytes);
         }
-        if deadline_stopped {
-            position = Some(stopped_position(
-                last_match_position.take(),
-                after,
-                SearchPosition {
-                    path: entry.rel.clone(),
-                    line: (line_base + lines.len()) as u32,
-                    byte_offset: Some(searched_offset),
-                },
-            ));
-            break 'walk;
-        }
-        if byte_stopped {
-            position = Some(stopped_position(
-                last_match_position.take(),
-                after,
-                SearchPosition {
-                    path: entry.rel,
-                    line: (line_base + lines.len()) as u32,
-                    byte_offset: Some(searched_offset),
-                },
-            ));
+        if let Some((reason, next_position)) = scan.stop {
+            stop = reason;
+            position = Some(next_position);
             break 'walk;
         }
     }
@@ -626,73 +861,128 @@ fn skip(
     )
 }
 
+fn report_walk_error(
+    sender: &tokio::sync::mpsc::Sender<Result<SearchFilesResponse, Status>>,
+    error: WalkError,
+) -> WalkErrorAction {
+    match error {
+        WalkError::Path(path) => {
+            let _ = skip(sender, &path, SkipReason::Unreadable);
+            WalkErrorAction::Continue
+        }
+        WalkError::Iterator(error) => {
+            let _ = emit(
+                sender,
+                SearchFilesResponse {
+                    event: Some(Event::Failure(FileFailure {
+                        reason: FileFailureReason::Io as i32,
+                        message: error,
+                        details: None,
+                    })),
+                },
+            );
+            WalkErrorAction::Stop
+        }
+    }
+}
+
+enum WalkErrorAction {
+    Continue,
+    Stop,
+}
+
+enum WalkError {
+    Path(String),
+    Iterator(String),
+}
+
 struct Walker {
     root: PathBuf,
-    pending: Vec<Entry>,
+    pending: Vec<Result<Entry, WalkError>>,
 }
 
 impl Walker {
     fn file(path: PathBuf) -> Self {
         Self {
             root: path.clone(),
-            pending: vec![Entry {
+            pending: vec![Ok(Entry {
                 rel: String::new(),
                 path,
                 is_dir: false,
                 is_link: false,
-            }],
+            })],
         }
     }
 
-    fn directory(root: &Path, dir: &Path) -> Result<Self, Status> {
+    fn directory(root: &Path, dir: &Path) -> Result<Self, WalkError> {
         let mut walker = Self {
             root: root.to_path_buf(),
             pending: Vec::new(),
         };
-        walker.push_children(dir, true)?;
+        walker.push_children(dir, None, true)?;
         Ok(walker)
     }
 
-    fn next(&mut self) -> Option<Entry> {
+    fn next(&mut self) -> Option<Result<Entry, WalkError>> {
         self.pending.pop()
     }
 
-    fn descend(&mut self, entry: &Entry) {
-        let _ = self.push_children(&entry.path, false);
+    fn descend(&mut self, entry: &Entry) -> Result<(), WalkError> {
+        self.push_children(&entry.path, Some(entry.rel.clone()), false)
     }
 
-    fn push_children(&mut self, dir: &Path, required: bool) -> Result<(), Status> {
+    fn push_children(
+        &mut self,
+        dir: &Path,
+        error_path: Option<String>,
+        required: bool,
+    ) -> Result<(), WalkError> {
         let iter = match fs::read_dir(dir) {
             Ok(iter) => iter,
-            Err(_) if !required => return Ok(()),
-            Err(_) => return Err(Status::internal("directory could not be read")),
+            Err(_error) if !required => {
+                return Err(WalkError::Path(error_path.unwrap_or_default()));
+            }
+            Err(error) => {
+                return Err(WalkError::Iterator(format!(
+                    "directory could not be read: {error}"
+                )));
+            }
         };
         let mut entries = Vec::new();
-        for item in iter.flatten() {
+        for item in iter {
+            let item = item.map_err(|error| WalkError::Iterator(error.to_string()))?;
             let path = item.path();
             if is_fixed(&path) {
                 continue;
             }
+            let rel = self.relative(&path);
             let Ok(metadata) = fs::symlink_metadata(&path) else {
+                entries.push((rel, Err(WalkError::Path(self.relative(&path)))));
                 continue;
             };
             let is_link = metadata.file_type().is_symlink();
             let is_dir = metadata.is_dir() && !is_link;
-            let rel = path
-                .strip_prefix(&self.root)
-                .map_err(|_| Status::internal("walk escaped search root"))?
-                .to_string_lossy()
-                .replace('\\', "/");
-            entries.push(Entry {
-                rel,
-                path,
-                is_dir,
-                is_link,
-            });
+            entries.push((
+                rel.clone(),
+                Ok(Entry {
+                    rel,
+                    path,
+                    is_dir,
+                    is_link,
+                }),
+            ));
         }
-        entries.sort_by(|left, right| left.rel.as_bytes().cmp(right.rel.as_bytes()));
-        self.pending.extend(entries.into_iter().rev());
+        entries.sort_by(|left, right| left.0.as_bytes().cmp(right.0.as_bytes()));
+        self.pending
+            .extend(entries.into_iter().rev().map(|(_, entry)| entry));
         Ok(())
+    }
+
+    fn relative(&self, path: &Path) -> String {
+        path.strip_prefix(&self.root).map_or_else(
+            |_| path.to_string_lossy().into_owned(),
+            |path| path.to_string_lossy().replace('\\', "/"),
+        )
     }
 }
 
@@ -741,6 +1031,7 @@ fn matching_spans(line: &str, patterns: &[Regex]) -> Vec<(usize, usize)> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::io::Write;
 
     #[test]
     fn deadline_stop_keeps_the_later_reached_position() {
@@ -761,5 +1052,36 @@ mod tests {
         let mut content = b"complete\npartial".to_vec();
         truncate_to_complete_lines(&mut content);
         assert_eq!(content, b"complete\n");
+    }
+
+    #[test]
+    fn line_cursor_resolution_honors_an_expired_deadline() {
+        let mut fixture = tempfile::NamedTempFile::new().unwrap();
+        fixture.write_all(&b"line\n".repeat(100_000)).unwrap();
+        let mut file = fs::File::open(fixture.path()).unwrap();
+        let deadline = Instant::now().checked_sub(Duration::from_secs(1));
+        let (sender, _receiver) = tokio::sync::mpsc::channel(1);
+        assert!(matches!(
+            seek_after_lines(&mut file, 100_000, deadline, &sender).unwrap(),
+            CursorSeek::Deadline
+        ));
+    }
+
+    #[test]
+    fn walker_iterator_errors_are_structured_stream_failures() {
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        assert!(matches!(
+            report_walk_error(
+                &sender,
+                WalkError::Iterator("directory iterator failed".to_owned())
+            ),
+            WalkErrorAction::Stop
+        ));
+        let response = receiver.try_recv().unwrap().unwrap();
+        assert!(matches!(
+            response.event,
+            Some(Event::Failure(failure))
+                if failure.reason == FileFailureReason::Io as i32
+        ));
     }
 }
