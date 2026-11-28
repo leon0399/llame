@@ -121,6 +121,33 @@ fn failing_git_worktree_add_shim(machine: &common::Machine) -> std::path::PathBu
     bin
 }
 
+fn racing_git_switch_shim(
+    machine: &common::Machine,
+    repository: &Path,
+    branch: &str,
+) -> std::path::PathBuf {
+    let bin = machine.home.path().join("switch-race-shim");
+    std::fs::create_dir_all(&bin).unwrap();
+    let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+        .map(|directory| directory.join("git"))
+        .find(|path| path.is_file())
+        .unwrap();
+    let path = bin.join("git");
+    std::fs::write(
+        &path,
+        format!(
+            "#!/bin/sh\nif [ \"$1\" = --version ]; then echo 'git version 2.39.0'; exit 0; fi\ncase \" $* \" in *' switch --no-track --create {branch} -- '*) '{}' -C '{}' branch '{}' HEAD;; esac\nexec '{}' \"$@\"\n",
+            real_git.display(),
+            repository.display(),
+            branch,
+            real_git.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    bin
+}
+
 fn fixture_git() -> Command {
     let mut command = Command::new("git");
     command.args(["-c", "commit.gpgsign=false"]);
@@ -696,7 +723,7 @@ async fn worktree_creation_preflights_existing_destination() {
 }
 
 #[tokio::test]
-async fn failed_worktree_add_reconciles_a_new_branch() {
+async fn failed_detached_worktree_add_does_not_create_a_branch() {
     let machine = common::Machine::new();
     let root = machine.root();
     let repo = root.join("repo");
@@ -722,6 +749,46 @@ async fn failed_worktree_add_reconciles_a_new_branch() {
     };
     assert_eq!(failure.reason, GitFailureReason::GitFailed as i32);
     assert!(!git(&repo, &["branch", "--list", "reconcile-branch"]).contains("reconcile"));
+    child.kill().await.unwrap();
+}
+
+#[tokio::test]
+async fn concurrently_created_branch_survives_failed_switch() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let repo = root.join("repo");
+    repository(&repo);
+    write(&repo.join("advanced.txt"), "advanced\n");
+    git(&repo, &["add", "advanced.txt"]);
+    git(&repo, &["commit", "-m", "advanced"]);
+    let expected_head = git(&repo, &["rev-parse", "HEAD"]).trim().to_owned();
+    let base = git(&repo, &["rev-parse", "HEAD~1"]).trim().to_owned();
+    let branch = "concurrent-ref";
+    let path = root.join("detached");
+    let shim = racing_git_switch_shim(&machine, &repo, branch);
+    let (mut child, channel) = machine.attach_with_path(Some(&shim)).await;
+    let mut client = GitServiceClient::new(channel);
+    let response = client
+        .create_worktree(CreateWorktreeRequest {
+            request_id: "switch-race".into(),
+            repository: absolute(&repo),
+            branch: branch.into(),
+            base: Some(base),
+            path: absolute(&path),
+            copy_source: absolute(&repo),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(create_worktree_response::Result::Failure(failure)) = response.result else {
+        panic!("a branch race was reported as a successful create")
+    };
+    assert_eq!(failure.reason, GitFailureReason::GitFailed as i32);
+    assert!(!path.exists(), "failed switch left a detached worktree");
+    assert_eq!(
+        git(&repo, &["rev-parse", &format!("refs/heads/{branch}")]).trim(),
+        expected_head
+    );
     child.kill().await.unwrap();
 }
 

@@ -389,37 +389,6 @@ fn validate_branch(value: &str) -> bool {
                     .is_none_or(|extension| extension != "lock")
         })
 }
-async fn branch_exists(dir: &Path, branch: &str, deadline: Instant) -> Result<bool, GitFailure> {
-    let reference = format!("refs/heads/{branch}");
-    let out = run(
-        dir,
-        &[
-            "show-ref",
-            "--verify",
-            "--quiet",
-            "--end-of-options",
-            &reference,
-        ],
-        deadline,
-    )
-    .await;
-    if succeed(&out) {
-        Ok(true)
-    } else if out.status == Some(1) && !out.timed_out && !out.bounded {
-        Ok(false)
-    } else {
-        Err(process_failure(&out))
-    }
-}
-async fn reconcile_created_branch(dir: &Path, branch: &str, deadline: Instant) {
-    let reference = format!("refs/heads/{branch}");
-    let _ = run(
-        dir,
-        &["update-ref", "-d", "--end-of-options", &reference],
-        deadline,
-    )
-    .await;
-}
 fn root_result(guard: &machine_core::RootGuard, path: String) -> Result<String, RpcStatus> {
     let p = PathBuf::from(&path);
     if machine_core::guard::is_inside(guard.roots(), &p) {
@@ -587,6 +556,21 @@ fn check_copy_source(
     } else {
         Err(invalid("copy_source must belong to the repository"))
     }
+}
+
+fn verify_created_worktree(
+    destination: &Path,
+    common_dir: &Path,
+    roots: &[PathBuf],
+) -> Result<(), GitFailure> {
+    if fs::canonicalize(destination).ok().as_deref() != Some(destination) {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let (_, destination_common_dir) = checked_git_data(&destination.join(".git"), roots)?;
+    if destination_common_dir != common_dir {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    Ok(())
 }
 fn option_like(values: &[&str]) -> bool {
     values.iter().any(|value| value.starts_with('-'))
@@ -1364,13 +1348,13 @@ impl GitService for Git {
                 }
                 let deadline = Instant::now() + Duration::from_secs(120);
                 repository(&src, &cache_guard, true, deadline).await?;
-                let branch_was_present = branch_exists(&src, &cache_branch, deadline).await?;
+                // Create the checkout detached first. The branch ref is created only after this
+                // succeeds, so a failed checkout cannot leave a ref that this request must guess
+                // ownership of.
                 let mut args = vec![
                     std::ffi::OsString::from("worktree"),
                     std::ffi::OsString::from("add"),
-                    std::ffi::OsString::from("--no-track"),
-                    std::ffi::OsString::from("-b"),
-                    std::ffi::OsString::from(cache_branch.as_str()),
+                    std::ffi::OsString::from("--detach"),
                     std::ffi::OsString::from("--end-of-options"),
                 ];
                 args.push(dst.as_os_str().to_os_string());
@@ -1379,10 +1363,32 @@ impl GitService for Git {
                 }
                 let out = run_os(&src, &args, deadline).await;
                 if !succeed(&out) {
-                    if !branch_was_present {
-                        reconcile_created_branch(&src, &cache_branch, deadline).await;
-                    }
                     return Err(process_failure(&out));
+                }
+                verify_created_worktree(&dst, &common_dir, cache_guard.roots())?;
+                let switch_args = vec![
+                    std::ffi::OsString::from("-C"),
+                    dst.as_os_str().to_os_string(),
+                    std::ffi::OsString::from("switch"),
+                    std::ffi::OsString::from("--no-track"),
+                    std::ffi::OsString::from("--create"),
+                    std::ffi::OsString::from(cache_branch.as_str()),
+                    std::ffi::OsString::from("--"),
+                ];
+                let switched = run_os(&src, &switch_args, deadline).await;
+                if !succeed(&switched) {
+                    // The detached checkout is ours; remove only that worktree. Never delete the
+                    // branch ref because another process may have created or advanced it.
+                    let remove_args = vec![
+                        std::ffi::OsString::from("worktree"),
+                        std::ffi::OsString::from("remove"),
+                        std::ffi::OsString::from("--end-of-options"),
+                        dst.as_os_str().to_os_string(),
+                    ];
+                    if verify_created_worktree(&dst, &common_dir, cache_guard.roots()).is_ok() {
+                        let _ = run_os(&src, &remove_args, Instant::now() + DEFAULT_TIMEOUT).await;
+                    }
+                    return Err(process_failure(&switched));
                 }
                 include::seed(&copy, &requested, deadline)
                     .await
@@ -1543,6 +1549,28 @@ mod tests {
     };
 
     pub static PATH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+    #[test]
+    fn changed_worktree_destination_is_refused_before_switching_branches() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().canonicalize().unwrap();
+        let source_common = root.join("source/.git");
+        let unrelated = root.join("unrelated");
+        let destination = root.join("destination");
+        fs::create_dir_all(&source_common).unwrap();
+        fs::create_dir_all(unrelated.join(".git")).unwrap();
+        std::os::unix::fs::symlink(&unrelated, &destination).unwrap();
+
+        let error =
+            verify_created_worktree(&destination, &source_common, std::slice::from_ref(&root))
+                .unwrap_err();
+        assert_eq!(error.reason(), GitFailureReason::EntryChanged);
+
+        fs::remove_file(&destination).unwrap();
+        fs::rename(&unrelated, &destination).unwrap();
+        let error = verify_created_worktree(&destination, &source_common, &[root]).unwrap_err();
+        assert_eq!(error.reason(), GitFailureReason::EntryChanged);
+    }
 
     async fn assert_alternate_refused_before_git(alternate: impl FnOnce(&Path) -> Vec<u8> + Send) {
         let _path_lock = PATH_LOCK.lock().await;
