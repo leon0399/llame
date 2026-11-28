@@ -33,6 +33,7 @@ concurrency:
 
 env:
   FUZZ_TOOLCHAIN: nightly-2026-11-16
+  FUZZ_BUILD_TARGET: x86_64-unknown-linux-gnu
 
 jobs:
   format:
@@ -59,7 +60,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal
+      - run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal --target "$FUZZ_BUILD_TARGET"
 
       - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
         with:
@@ -68,7 +69,7 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: fuzz -> target
-          key: ${{ env.FUZZ_TOOLCHAIN }}
+          key: ${{ env.FUZZ_TOOLCHAIN }}-${{ env.FUZZ_BUILD_TARGET }}
           save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
 
       - name: Run seeded fuzz target
@@ -77,7 +78,8 @@ jobs:
         run: |
           corpus=$(mktemp -d)
           cargo "+$FUZZ_TOOLCHAIN" metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1 > /dev/null
-          cargo "+$FUZZ_TOOLCHAIN" fuzz run "$FUZZ_TARGET" "$corpus" "fuzz/seeds/$FUZZ_TARGET" -- -max_total_time=60 -max_len=65536
+          cargo "+$FUZZ_TOOLCHAIN" fuzz run --target "$FUZZ_BUILD_TARGET" \
+            "$FUZZ_TARGET" "$corpus" "fuzz/seeds/$FUZZ_TARGET" -- -max_total_time=60 -max_len=65536
           git diff --exit-code -- fuzz/Cargo.lock
 
       - name: Upload failing inputs
