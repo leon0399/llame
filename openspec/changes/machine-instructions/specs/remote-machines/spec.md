@@ -4,7 +4,7 @@
 
 ### Requirement: Registered roots bound every Machine address
 
-The daemon MUST accept a path only when a registered directory root contains it or the exact allowance for the Machine instruction file admits it. The daemon MUST check the lexical path before any probe. It MUST also check the canonical path or its nearest ancestor that exists. The daemon MUST verify the path again after it opens it. For a refusal, it MUST return `path_not_registered` with the same text whether or not the path exists. Directory lists MUST hide link targets outside the roots. Roots bound addresses. They do not provide isolation.
+The daemon MUST accept a path only if a registered directory root or an exact entry admits the path for that operation. The daemon MUST check the lexical path before any probe. It MUST also check the canonical path or its nearest ancestor that exists. The daemon MUST verify the path again after it opens it. For a refusal, it MUST return `path_not_registered` with the same text whether or not the path exists. Directory lists MUST hide link targets outside the roots. Roots bound addresses. They do not provide isolation.
 
 #### Scenario: Path outside the roots is refused even when policy allows it
 
@@ -44,7 +44,7 @@ The hub MUST read the Machine instruction file at the reported path through the 
 
 #### Scenario: A target outside the chain can load Machine guidance
 
-- **WHEN** the Run targets the exact path outside every directory root and the file is eligible for the load
+- **WHEN** the Run targets an exact path outside every directory root and the file is eligible for the load
 - **THEN** the hub loads the Machine instruction file without a directory chain
 
 #### Scenario: A missing Machine instruction file loads no block
@@ -61,3 +61,23 @@ The hub MUST read the Machine instruction file at the reported path through the 
 
 - **WHEN** a permission group rejects the reported path
 - **THEN** the write fails with the recorded permission decision
+
+### Requirement: Machine listings are addressable
+
+A `read` of bare `machine://` MUST list each configured Machine, the host Machine included, on one line. Each line MUST give the name, whether the Machine is reachable, whether its daemon needs an update, its OS, and its architecture. A `read` of `machine://<name>` without a path MUST list the registered roots of that Machine as Machine locators. The list MUST distinguish the exact file entries from the directory roots. It MUST give a Machine locator for each entry. `machine://<name>/` MUST address the absolute path `/`. `edit` and `write` MUST reject the two listing forms without effect.
+
+#### Scenario: Model discovers registered roots
+
+- **WHEN** the model reads `machine://devl`
+- **THEN** the result lists each registered root of `devl` as a `machine://devl/...` locator
+
+#### Scenario: The Machine listing includes the host Machine
+
+- **WHEN** the host Machine is `devl`, `gpu` is a remote Machine, and the model reads `machine://`
+- **THEN** the result has one line for `devl` and one line for `gpu`
+- **AND** each line gives the name, reachability, update state, OS, and architecture
+
+#### Scenario: The Machine list distinguishes exact entries
+
+- **WHEN** `devl` has an exact entry `/srv/notes.md` and the model reads `machine://devl`
+- **THEN** the list gives `machine://devl/srv/notes.md` as an exact entry, not as a directory root

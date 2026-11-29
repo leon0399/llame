@@ -9,15 +9,20 @@ asks for the Machine equivalent of a harness-wide instruction file.
 
 ## What Changes
 
-- Place `LLAME.md` next to the Machine daemon's `config.toml`. There is no
-  configuration key, path override, or setup step beyond creating the file.
+- Replace `roots` in the daemon configuration with one `paths` list. An
+  absolute path admits one file address. A terminal `/**` admits a directory
+  and its descendants. A missing file does not change the reach of its entry.
+  Existing directory roots migrate to recursive entries.
+- Place `LLAME.md` next to the Machine daemon's `config.toml`. No
+  instruction-specific setting or path override is needed.
 - The daemon reports the exact path in its existing root-list response. The
   hub loads it through ordinary audited `read` calls when an existing
   instruction trigger touches the Machine. A missing or empty file contributes
   nothing. No new RPC or directory root is needed.
-- The exact path is addressable through the existing file tools, even before
-  the file exists. Normal tool permissions govern reads and writes. The
-  allowance does not expose `config.toml`, the directory, or any sibling.
+- The daemon adds `LLAME.md` as an exact entry by convention. The file is
+  addressable before it exists. Normal tool permissions govern reads and
+  writes. The entry does not expose the directory or siblings unless the
+  operator registers them separately.
 - The file appears before the directory chain and in the owner-visible
   instruction metadata. It describes the Machine for all owners who work on
   it. It is not a system prompt or a source of permissions.
@@ -30,17 +35,19 @@ None.
 
 ### Modified Capabilities
 
-- `machine-daemon`: name and serve one conventional file at an exact path.
-- `remote-machines`: use the reported path for the Machine tier without
-  changing how directory chains start or where they stop.
+- `machine-daemon`: configure exact and recursive addresses and add the
+  conventional file.
+- `remote-machines`: list both address forms. Directory roots alone still
+  anchor chains.
 - `instruction-files`: add the Machine tier and its scope to the bundle.
 
 ## Impact
 
-- The Machine protocol gains one optional field and the required version bump.
+- The Machine protocol reports address scope and the Machine instruction path.
+  It gains the required version bump.
   The frozen bootstrap service does not change.
 - Operator and reference docs cover the convention, shared audience, and
   permission behavior. The glossary gains **Machine instruction file**.
-- No configuration migration, database change, or new UI. General-purpose
-  single-file registration and a unified `paths` configuration are out of
-  scope. So are per-owner overlays, filename variants, and a Machine facts card.
+- Existing Machines need a one-time configuration migration. No database or
+  new UI. General glob patterns, per-owner overlays, filename variants, and
+  a Machine facts card are out of scope.

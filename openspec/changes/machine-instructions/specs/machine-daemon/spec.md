@@ -2,51 +2,81 @@
 
 ## ADDED Requirements
 
-### Requirement: The daemon reports the Machine instruction file path
+### Requirement: One path list defines exact and recursive addresses
 
-The daemon MUST select `LLAME.md` in the directory it uses for `config.toml`. The daemon MUST report the absolute path in its root-list response even if the file is missing. The daemon MUST omit the path if it cannot resolve the address. The daemon MUST NOT report the target of a symbolic link at that path. The daemon MUST NOT add the path to the list of directory roots.
+The daemon MUST read registered addresses from `paths`. Each entry MUST be an absolute path. A terminal `/**` MUST admit the directory and its descendants. An entry without that suffix MUST admit only its exact path. The daemon MUST NOT change the scope when the path is missing or its kind changes.
 
-#### Scenario: The configuration directory determines the path
+#### Scenario: A single list admits both scopes
 
-- **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `LLAME.md`
-- **THEN** the root-list response reports `/srv/machine/LLAME.md` as the Machine instruction file path
-- **AND** the list of directory roots does not change
+- **WHEN** `paths` contains `/srv/work/**` and `/srv/notes.md`
+- **THEN** the daemon admits `/srv/work` and `/srv/work/project` as directory addresses
+- **AND** it admits `/srv/notes.md` as an exact file address
+- **AND** it refuses `/srv/other.md` if no other entry admits that path
 
-### Requirement: The daemon admits the exact path for file operations
+### Requirement: Migration preserves existing directory scope
 
-The daemon MUST admit only the exact Machine instruction file path for file stat, read, edit, and write outside the directory roots. The daemon MUST admit a write that creates the file if its parent exists. The daemon MUST NOT create the parent directory through this allowance. The daemon MUST NOT treat the path as a directory root.
+A migration command MUST translate old `roots` entries to recursive `paths` entries. The command MUST preserve the limits and replace the file atomically. The daemon MUST refuse a configuration that still uses `roots`. The diagnostic MUST name the migration command.
 
-#### Scenario: An allowed write creates the file
+#### Scenario: Migration preserves directory access
 
-- **WHEN** the parent exists and the model uses `write` to create the missing file
-- **THEN** the daemon creates the file at the selected path
+- **WHEN** the operator migrates `roots = ["/srv/work"]`
+- **THEN** the configuration contains `paths = ["/srv/work/**"]` instead
+- **AND** the daemon admits the same directory tree
+
+### Requirement: Exact entries admit file operations only
+
+The daemon MUST use exact entries for file stat, read, edit, and write. An exact entry MUST admit creation if the parent exists. It MUST NOT admit creation of the parent. It MUST NOT admit a directory list, recursive search, Workspace entry, command working directory, or git operation.
+
+#### Scenario: An allowed write creates a missing file
+
+- **WHEN** `paths` contains `/srv/notes.md`, the parent exists, and the model uses `write` to create the file
+- **THEN** the daemon creates the file at that path
 - **AND** a later `read` returns its content
 
-#### Scenario: The allowance does not expose the configuration directory
+#### Scenario: A directory at an exact entry does not extend access
 
-- **WHEN** the configuration directory is outside every directory root
-- **THEN** a file operation on its `config.toml` returns `path_not_registered`
-- **AND** a directory list of the configuration directory returns `path_not_registered`
-
-#### Scenario: A directory at the exact path does not extend access
-
-- **WHEN** a directory named `LLAME.md` exists outside every directory root
-- **THEN** the daemon does not list that directory through the allowance
+- **WHEN** a directory replaces an exact file and no directory root covers it
+- **THEN** the daemon does not list that directory
 - **AND** a read of a file inside it returns `path_not_registered`
 
-### Requirement: A symbolic link does not extend the exact allowance
+### Requirement: A symbolic link does not extend exact scope
 
-The daemon MUST refuse a symbolic link at the Machine instruction file path if its target is outside every directory root. For an admitted link, the daemon MUST use the existing read and mutation behavior for the resolved target.
+For a file operation through an exact entry, the daemon MUST check that an exact entry or a directory root also admits the resolved target. The daemon MUST NOT admit a target solely because a link points to it.
 
 #### Scenario: A link to an unregistered target is refused
 
-- **WHEN** `LLAME.md` is a symbolic link to a file outside every directory root
+- **WHEN** an exact path is a symbolic link to an unregistered file
 - **THEN** the daemon refuses a read or write through the link with `path_not_registered`
 
 #### Scenario: An allowed edit preserves the link
 
-- **WHEN** `LLAME.md` is a symbolic link to a regular file in a directory root and the model edits it
+- **WHEN** an exact path is a symbolic link to a regular file with its own exact entry and the model edits through the link
 - **THEN** the daemon updates the target and the link stays in place
+
+### Requirement: The daemon reports the scope of each address
+
+The daemon MUST report effective file addresses and directory roots in its root-list response. Each entry MUST identify its scope. The daemon MUST report the selected absolute path for each exact entry, not its link target.
+
+#### Scenario: A missing exact entry appears in the response
+
+- **WHEN** the operator registers `/srv/notes.md` and that file does not exist
+- **THEN** the daemon reports `/srv/notes.md` as an exact entry
+
+### Requirement: The daemon adds the Machine instruction file by convention
+
+The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can resolve the address. It MUST report that address as the Machine instruction file even if the file is missing. It MUST NOT require a setting or write the entry to the configuration file.
+
+#### Scenario: The configuration directory determines the path
+
+- **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `LLAME.md`
+- **THEN** the root-list response reports `/srv/machine/LLAME.md` as an exact entry and the Machine instruction file path
+- **AND** the list of directory roots does not change
+
+#### Scenario: The convention does not register the configuration directory
+
+- **WHEN** the configuration directory is outside every registered directory root and `config.toml` has no exact entry
+- **THEN** a file operation on `config.toml` returns `path_not_registered`
+- **AND** a directory list of the configuration directory returns `path_not_registered`
 
 ## MODIFIED Requirements
 

@@ -11,17 +11,20 @@ master <- machine-instructions/proposal <- machine-instructions/daemon
        <- machine-instructions/hub <- machine-instructions/finalize
 ```
 
-Estimates against each immediate parent: proposal ≈ 390 authored lines,
-daemon ≈ 500, hub ≈ 1,300, finalize ≈ 60. The daemon exposes the path before
-the hub loads it as context. The normal protocol version checks apply to
-mixed versions. The daemon layer closes #2017; the hub layer closes #2018
+Estimates against each immediate parent: proposal ≈ 500 authored lines,
+daemon ≈ 1,750, hub ≈ 1,300, finalize ≈ 60. The daemon layer changes
+registration, ships matching wire consumers, and exposes the conventional
+file before the hub uses it as context. Both sides of the protocol cutover
+ship together. The daemon layer closes #2017; the hub layer closes #2018
 and #2016. Finalize owns spec sync and archive movement only.
 
-## 1. `machine-instructions/daemon` — exact file access and path reporting
+## 1. `machine-instructions/daemon` — mixed addresses, migration, and wire cutover
 
-- [ ] 1.1 Resolve `LLAME.md` beside the daemon's `config.toml`. Add optional `instruction_file` to `ListRootsResponse`, without adding to `roots`. Bump `protocol.json`, regenerate bindings, and verify `proto:check` and `proto:breaking`. Verify the bootstrap service is unchanged and a missing file still has a reported address.
-- [ ] 1.2 Use an exact-path match in the file service. Preserve lexical and canonical checks and the normal native mutation path. Verify file creation under an existing parent, normal reads and edits, and no creation of a missing parent. Check refusal of a sibling, a directory list, a child under a directory named `LLAME.md`, and a link to an unregistered target. Verify a link into a registered root keeps the link on edit. Confirm the allowance does not apply to Workspace, command, or git calls.
-- [ ] 1.3 Document the fixed location and file access in `docs/product/operator/machines.md` and the affected locator and tool reference pages. Create `.changeset/machine-instructions.md`. Run the touched Rust tests, Clippy, `cargo fmt --check`, and the Markdown checks.
+- [ ] 1.1 Replace `roots` with `paths`. Parse the exact and terminal `/**` forms. Update path registration CLI and provisioning callers. Add the offline `paths migrate` command. Verify translation of existing roots including `/`, preservation of limits, rejection of legacy and mixed inputs during normal startup, and unchanged reach after migration.
+- [ ] 1.2 Pass exact entries to the existing file guard only. Verify missing-file creation under an existing parent, allowed read and edit, refusal of siblings and children, and refusal of a directory list, recursive search, Workspace entry, command working directory, and git operation through an exact entry. Verify an admitted link preserves the link on edit and an unregistered target is refused.
+- [ ] 1.3 Add `LLAME.md` beside `config.toml` as a deduplicated exact entry. Report entry scope and optional `instruction_file` in `ListRootsResponse`. Bump `protocol.json`, regenerate bindings, and verify `proto:check` and `proto:breaking`. Verify bootstrap is unchanged and the absent file still has an address.
+- [ ] 1.4 Adapt hub wire consumers to keep exact entries out of directory anchors and status disks. List exact entries and directory roots separately in `read machine://<name>`. Verify both kinds are distinguishable, the locators round-trip, and existing directory consumers retain their behavior.
+- [ ] 1.5 Document CLI, migration and rollback, exact-path behavior, and the fixed file location in operator and reference docs. Create `.changeset/machine-instructions.md`. Run the touched Rust and API tests, Rust format and Clippy, and the Markdown checks.
 
 ## 2. `machine-instructions/hub` — Machine context tier
 

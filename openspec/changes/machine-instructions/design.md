@@ -18,26 +18,37 @@ Use `LLAME.md` next to the daemon's `config.toml`: `LLAME_MACHINE_CONFIG_DIR`,
 then `$XDG_CONFIG_HOME/llame-machine`, then `~/.config/llame-machine`. The hub
 must not guess the Machine's home or expand its environment variables.
 
-Do not add `instructions`, `files`, or `paths` to configuration. A configurable
-list would solve selection and registration problems this feature does not
-have. Keep the existing `roots` key and its directory semantics. If general
-single-file registration ships later, it can use the same exact-path rule.
+Do not add an `instructions` setting. Add the conventional file as an exact
+entry in the daemon's effective path list. Do not write that entry to `paths`
+in `config.toml`. If the operator already lists it, keep one effective entry.
 
-## D2. Exact address, ordinary permission
+## D2. One path list, two scopes
 
-The daemon supplies the selected `LLAME.md` as an exact address to the file
-service. The match adds access for file stat, read, edit, and write on that
-name only. It does not add a directory root, permit a directory listing, or
-expand the scope of Workspace, command, or git operations. It also does not
-create the parent directory. The match remains exact if the file is missing
-or if a directory appears at its name.
+```toml
+paths = [
+  "/home/leo/Projects/**",
+  "/home/leo/.zshrc",
+  "/home/leo/machine-notes.md",
+]
+```
 
-Keep lexical and resolved-path checks and the existing mutation recheck.
-Resolve the config directory as used by the daemon and append `LLAME.md`.
-Report the selected file address, not the target of a link at that name. If
-the file is a symlink, the target must pass the existing directory-root check.
-The exact address does not grant access to an otherwise unregistered target.
-The same normal mutation path keeps the link intact on an allowed edit.
+Parse a terminal `/**` before path normalization. It includes the directory
+itself and its descendants. A bare absolute path is exact. `/**` alone covers
+`/`. There is no glob expansion or filesystem kind inference. A missing exact
+entry is still exact. A directory at an exact address contributes no tree.
+
+Keep lexical checks before probes and resolved-path checks before effects.
+Keep the existing recheck. Directory-root operations use only recursive
+entries. File stat, read, edit, and write can also match an exact entry.
+An exact entry does not admit a directory listing, recursive search, Workspace,
+command working directory, or git operations. A write can create the file under
+an existing parent but does not create the parent through exact admission.
+
+A request through an exact entry must name that entry. Its resolved target
+must also match an exact entry or lie within a registered directory root.
+A symlink does not register its target. Use the ordinary write path so an
+allowed edit through a file symlink updates the target and preserves the link.
+Keep directory-root checks for tree operations and their symlink targets.
 
 The hub's permission mode and applicable tool permission group still govern
 calls. Admission is not an allow rule. On a shared Machine, restrict `edit`
@@ -46,11 +57,17 @@ Framing the file below owner requests does not replace that policy.
 
 ## D3. Discover and read through existing calls
 
-Add optional `instruction_file` to `ListRootsResponse` on `stead.machine.v1`.
-Set it to the selected absolute path even if the file is absent. Leave it unset
-if the daemon cannot obtain an address for the file. Leave `roots` unchanged.
-Bump `protocol.json`; the existing update-required path handles version skew.
-The bootstrap service is unchanged.
+Use the existing `ListRoots` response. Each entry carries an absolute address
+and an `exact` flag (false for a directory root). Keep the existing response
+and repeated field names. Report effective exact paths after dedupe; do not
+include a filesystem-size value for exact entries. Directory-only consumers
+filter out exact entries before use. The `machine://<name>` listing shows both
+forms separately, with copyable locators and no `/**` suffix in the locator.
+
+Add optional `instruction_file` with the selected absolute path even if the
+file is absent. Leave it unset if the daemon cannot obtain an address. Report
+the selected address, not the link target. Bump `protocol.json`; the existing
+update-required path handles version skew. Do not change bootstrap.
 
 Use the cached root-list response. Probe that one path and read a non-empty
 regular file via the same audited page reader used for the directory chain.
@@ -77,7 +94,17 @@ their roles.
 
 ## Rollout and rollback
 
-The daemon layer adds the protocol field and exact-path access. The hub layer
-adds automatic context use. Neither layer changes configuration or database
-state. Removing or emptying the file stops future context loads. It does not
-revoke write access or replace a block already stored in the current epoch.
+Translate each old directory root to the same absolute address plus `/**`.
+Use `/**` for `/`. Provide an offline `llame-machine paths migrate` command
+that validates the old configuration, preserves `limits`, and replaces the
+file atomically. Back up `config.toml` before migration. The normal daemon
+parser accepts only `paths`; a legacy or mixed configuration must fail with
+an actionable diagnostic, never start with an empty or wider address set.
+Update the CLI, provisioning and docs together. Coordinate migration with
+binary replacement: restore the saved config if rolling back the binary.
+
+The daemon and hub must use the same protocol version. The daemon layer also
+updates hub wire consumers, so the merge leaves a matching pair before the
+context layer ships. No database change is required. Removing or emptying
+`LLAME.md` stops future loads. It does not revoke write access or replace a
+block already stored in the current epoch.
