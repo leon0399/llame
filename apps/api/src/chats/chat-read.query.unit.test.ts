@@ -13,6 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatReadRepository } from './chat-read-repository';
+import { MessagesRepository } from './messages-repository';
 
 async function readSqlFixture(stagedName: string, sourcePath: string) {
   const stagedDirectory = process.env.LLAME_STRYKER_SQL_FIXTURE_DIR;
@@ -152,6 +153,41 @@ describe('ChatReadRepository PostgreSQL query', () => {
         )`),
     );
   }
+
+  it.each(['before\u0000after', '\ud800'])(
+    'reads previews and excerpts without rewriting invalid Unicode %j',
+    async (text) => {
+      const owner = await seedUser();
+      const chatId = await seedChat(owner, 'Unicode regression');
+      await seedMessage(owner, chatId, 1, {
+        role: 'user',
+        text: 'safe opening',
+      });
+      await seedMessage(owner, chatId, 2, { role: 'assistant', text });
+
+      const result = await tenantDb.runAs(owner, async (tx) => {
+        const reader = new ChatReadRepository(tx);
+
+        return {
+          previews: await new MessagesRepository(tx).findLatestPerOwnedChat(
+            owner,
+          ),
+          page: await reader.readChatRows(owner, 0, 20),
+          message: await reader.readMessage(chatId, owner, 2),
+        };
+      });
+
+      expect(result.previews).toMatchObject([{ chatId, seq: 1 }]);
+      expect(result.page.rows).toHaveLength(1);
+      expect(result.page.rows[0]).toMatchObject({
+        chatId,
+        openingExcerpt: 'safe opening',
+        messageCount: 2,
+      });
+      expect(result.page.rows[0]?.latestExcerpt).toBeUndefined();
+      expect(result.message?.parts).toEqual([{ type: 'text', text }]);
+    },
+  );
 
   it('renders canonical Workspace affinity without interpreting unsupported stored roots as Machines', async () => {
     const owner = await seedUser();

@@ -7,6 +7,7 @@ import {
 import { type Db } from '../db/tenant-db.service';
 import { findConversationMessage } from './conversation-message-lookup';
 import { eligibleMessagePredicate } from './message-eligibility';
+import { messageJsonb } from './message-json';
 
 export type ChatReadMessage = {
   chatId: string;
@@ -197,10 +198,12 @@ type ChatReadQueryRow = {
 
 /** Joins the text parts of the eligible message in owned chat `o` that matches `message`. */
 function ownedMessageText(message: SQL): SQL {
-  return sql`(SELECT string_agg(p.part ->> 'text', E'\\n\\n' ORDER BY p.ordinality)
+  const part = messageJsonb(sql`p.part`);
+
+  return sql`(SELECT string_agg((${part} ->> 'text'), E'\\n\\n' ORDER BY p.ordinality)
     FROM messages m CROSS JOIN LATERAL json_array_elements(m.parts) WITH ORDINALITY p(part, ordinality)
     WHERE m.chat_id = o.id AND ${message} AND ${eligible}
-      AND p.part ->> 'type' = 'text' AND json_typeof(p.part -> 'text') = 'string')`;
+      AND (${part} ->> 'type') = 'text' AND jsonb_typeof(${part} -> 'text') = 'string')`;
 }
 
 function mapEligibleIndexRows(

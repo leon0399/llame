@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { isContextItemPart } from './context-item';
+import { messageJsonb } from './message-json';
 
 function digestContextPartPredicate(part: SQL): SQL {
   const data = sql`(${part}->'data')`;
@@ -31,15 +32,7 @@ function digestContextPartPredicate(part: SQL): SQL {
 export function digestOnlyHostMessagePredicate(alias: string): SQL {
   const role = sql`${sql.identifier(alias)}.role`;
   const senderUserId = sql`${sql.identifier(alias)}.sender_user_id`;
-  // Stored JSON can contain escapes (such as \u0000) that jsonb rejects.
-  // Select safe text before casting, including during planner constant folding.
-  const storedParts = sql`${sql.identifier(alias)}.parts`;
-
-  const parts = sql`(CASE
-    WHEN pg_input_is_valid((${storedParts})::text, 'jsonb')
-    THEN (${storedParts})::text
-    ELSE 'null'::text
-  END)::jsonb`;
+  const parts = messageJsonb(sql`${sql.identifier(alias)}.parts`);
 
   return sql`(
     ${role} = 'user'
