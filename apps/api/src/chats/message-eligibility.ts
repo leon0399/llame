@@ -31,7 +31,14 @@ function digestContextPartPredicate(part: SQL): SQL {
 export function digestOnlyHostMessagePredicate(alias: string): SQL {
   const role = sql`${sql.identifier(alias)}.role`;
   const senderUserId = sql`${sql.identifier(alias)}.sender_user_id`;
-  const parts = sql`(${sql.identifier(alias)}.parts)::jsonb`;
+  // Stored JSON can contain escapes (such as \u0000) that jsonb rejects.
+  // CASE must guard the cast itself; WHERE/AND evaluation order is not fixed.
+  const storedParts = sql`${sql.identifier(alias)}.parts`;
+  const parts = sql`(CASE
+    WHEN pg_input_is_valid((${storedParts})::text, 'jsonb')
+    THEN (${storedParts})::jsonb
+    ELSE NULL::jsonb
+  END)`;
 
   return sql`(
     ${role} = 'user'
