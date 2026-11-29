@@ -2,77 +2,67 @@
 
 ## ADDED Requirements
 
-### Requirement: File roots admit one path each
+### Requirement: The daemon reports the Machine instruction file path
 
-The daemon configuration MUST accept single files beside directory roots. A file root MUST name one absolute path, existing or not. The file service MUST admit that exact path for every call class. The daemon MUST refuse every other path beside or below it as a path outside every root. The daemon MUST NOT create a parent directory of a file root. A write through a file root MUST rename over the resolved target, so a symbolic link survives it. The daemon MUST report every file root in its root-list response.
+The daemon MUST select `LLAME.md` in the directory it uses for `config.toml`. The daemon MUST report the absolute path in its root-list response even if the file is missing. The daemon MUST omit the path if it cannot resolve the address. The daemon MUST NOT report the target of a symbolic link at that path. The daemon MUST NOT add the path to the list of directory roots.
 
-#### Scenario: A read and a write pass through a file root
+#### Scenario: The configuration directory determines the path
 
-- **WHEN** a file root names `/home/me/notes.md` and the model reads and writes that locator
-- **THEN** both calls pass the root check and serve that file
+- **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `LLAME.md`
+- **THEN** the root-list response reports `/srv/machine/LLAME.md` as the Machine instruction file path
+- **AND** the list of directory roots does not change
 
-#### Scenario: An absent file root is writable when its parent exists
+### Requirement: The daemon admits the exact path for file operations
 
-- **WHEN** a file root names a missing path whose parent exists
-- **THEN** a write creates the file there
+The daemon MUST admit only the exact Machine instruction file path for file stat, read, edit, and write outside the directory roots. The daemon MUST admit a write that creates the file if its parent exists. The daemon MUST NOT create the parent directory through this allowance. The daemon MUST NOT treat the path as a directory root.
 
-#### Scenario: A path below a file root is refused
+#### Scenario: An allowed write creates the file
 
-- **WHEN** the model reads `/home/me/notes.md/inner.txt`
-- **THEN** the read fails with the same refusal as a path outside every root
+- **WHEN** the parent exists and the model uses `write` to create the missing file
+- **THEN** the daemon creates the file at the selected path
+- **AND** a later `read` returns its content
 
-#### Scenario: A write through a symbolic link keeps the link
+#### Scenario: The allowance does not expose the configuration directory
 
-- **WHEN** a file root is a symbolic link to a regular file and the model writes it
-- **THEN** the write updates the target and the link still names that target
+- **WHEN** the configuration directory is outside every directory root
+- **THEN** a file operation on its `config.toml` returns `path_not_registered`
+- **AND** a directory list of the configuration directory returns `path_not_registered`
 
-#### Scenario: The parent of a file root is not created
+#### Scenario: A directory at the exact path does not extend access
 
-- **WHEN** a file root names a missing path whose parent does not exist
-- **THEN** the write fails without creating any directory
+- **WHEN** a directory named `LLAME.md` exists outside every directory root
+- **THEN** the daemon does not list that directory through the allowance
+- **AND** a read of a file inside it returns `path_not_registered`
 
-#### Scenario: The root-list response carries the file roots
+### Requirement: A symbolic link does not extend the exact allowance
 
-- **WHEN** the daemon serves a configured file root
-- **THEN** the root-list response names its configured path as a file root
+The daemon MUST refuse a symbolic link at the Machine instruction file path if its target is outside every directory root. For an admitted link, the daemon MUST use the existing read and mutation behavior for the resolved target.
 
-### Requirement: The daemon reports its Machine instruction file path
+#### Scenario: A link to an unregistered target is refused
 
-The daemon MUST resolve its Machine instruction file path inside its own configuration directory. The file name MUST be `LLAME.md`. The daemon MUST resolve that directory as its configuration file resolves it. The daemon MUST report the selected path in its root-list response. The daemon MUST report no path when it cannot resolve that directory.
+- **WHEN** `LLAME.md` is a symbolic link to a file outside every directory root
+- **THEN** the daemon refuses a read or write through the link with `path_not_registered`
 
-#### Scenario: A missing file still names its path
+#### Scenario: An allowed edit preserves the link
 
-- **WHEN** the configuration directory holds no `LLAME.md`
-- **THEN** the root-list response carries the selected path
-- **AND** a read of that path reports it as absent
+- **WHEN** `LLAME.md` is a symbolic link to a regular file in a directory root and the model edits it
+- **THEN** the daemon updates the target and the link stays in place
 
-#### Scenario: A symlinked file names its selected path
+## MODIFIED Requirements
 
-- **WHEN** `LLAME.md` is a symbolic link to a regular file
-- **THEN** the root-list response carries the selected path, not the link target
-- **AND** a read of that path returns the target body
+### Requirement: Refusals before work are status codes with a reason
 
-#### Scenario: A directory named LLAME.md names its path
+If the daemon does not start a request, it MUST return a gRPC status and a `stead.machine.v1.ErrorDetail` with an `ErrorReason`. The reasons below omit the `ERROR_REASON_` prefix and use lowercase:
 
-- **WHEN** the path that `LLAME.md` names resolves to a directory
-- **THEN** the root-list response carries the selected path
-- **AND** a read of that path returns a listing
+- `invalid_argument` with INVALID_ARGUMENT for a malformed request field.
+- `path_not_registered` with PERMISSION_DENIED for a path that fails the address check.
+- `job_limit` with RESOURCE_EXHAUSTED when the daemon reaches the running-job limit.
+- `job_not_found` with NOT_FOUND for an unknown job or another owner's job.
+- `job_running` with FAILED_PRECONDITION for a release request for a job that has not settled.
 
-### Requirement: The daemon seeds its Machine instruction file as a file root
+The daemon MUST use the same text for every path that fails the address check, whether or not the path exists. The daemon MUST return the outcome of work it starts in the response. When a service declares a typed failure, the daemon MUST return that failure in the response even if it does not start work. For example, `GitService` declares `invalid_input`.
 
-The daemon MUST admit its Machine instruction file path as a configured file root is admitted. The daemon MUST seed that one path of its configuration directory and no other. The daemon MUST report the seeded path as a file root after every configured file root.
+#### Scenario: A path outside the roots is refused without revealing it
 
-#### Scenario: The seeded path serves reads and writes
-
-- **WHEN** the model reads and writes the Machine locator of the seeded path
-- **THEN** both calls behave as calls to a configured file root
-
-#### Scenario: The rest of the configuration directory stays refused
-
-- **WHEN** the model reads another path in that directory
-- **THEN** the read fails with the same refusal as a path outside every root
-
-#### Scenario: The files listing carries the seeded path last
-
-- **WHEN** the daemon serves configured file roots and its own instruction file
-- **THEN** the root-list response lists every file root and carries the seeded path last
+- **WHEN** a call names `/etc/passwd` on a Machine whose only root is `/srv/app`
+- **THEN** the daemon answers PERMISSION_DENIED with reason `path_not_registered` and the fixed message

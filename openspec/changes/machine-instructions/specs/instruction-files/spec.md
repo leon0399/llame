@@ -4,7 +4,7 @@
 
 ### Requirement: The Machine instruction file is the broadest tier
 
-A trigger on a Machine MUST load that Machine's instruction file beside the registered-root chain. The load MUST place the Machine instruction file before every chain file. The file MUST join the seen set by its canonical path, and load once per compaction epoch. A missing or empty file MUST load no block.
+A trigger on a Machine MUST load its Machine instruction file if the file passes the read and selection checks. The load MUST place the Machine instruction file before the directory chain. The load MUST use its canonical Machine locator as its seen key. The file MUST load at most once per compaction epoch.
 
 #### Scenario: Entry loads the Machine file first
 
@@ -18,7 +18,7 @@ A trigger on a Machine MUST load that Machine's instruction file beside the regi
 
 #### Scenario: An epoch dedupes the Machine instruction file
 
-- **WHEN** an earlier instructions item already names the file's canonical path
+- **WHEN** an earlier instructions item already records the file's canonical Machine locator
 - **THEN** a later trigger in the same epoch omits that file
 
 ## MODIFIED Requirements
@@ -29,13 +29,15 @@ Each model step, or accepted turn, whose pending triggers load at least one file
 
 The item MUST name each loaded file in one `<file path="…">` block. The `path` MUST be the identifier at which the walk selected the candidate. For a host-path candidate it is the absolute host path. For a Knowledge candidate it is the logical `kb://` locator. For a Machine instruction file it is the Machine locator.
 
-The item MUST order the blocks as follows. The Machine instruction file MUST render first. Host-path candidates MUST render next, in directory order from broadest to most specific. Knowledge candidates MUST render after every host-path candidate. Within one directory, the base file MUST render before the local file.
+The item MUST order the blocks as follows. The Machine instruction files MUST render before the directory chain files. Host-path candidates MUST render next, in directory order from broadest to most specific. Knowledge candidates MUST render after every host-path candidate. Within one directory, the base file MUST render before the local file.
 
 An imported block MUST follow its importer. Every block loaded through that importer's earlier markers MUST follow it. The chain files that the importer's own directory trigger newly loads MUST follow them. The blocks its own markers import MUST follow them, depth-first in marker order. Each imported block MUST carry an `imported-by="…"` attribute that names its immediate importer.
 
 The payload MUST record each file's canonical path, or its logical locator for a Knowledge candidate, as its seen key. The payload MUST record each imported file's importer.
 
-The item MUST state once that each file applies to work under its own directory. It MUST state that an imported file applies wherever its importer applies. It MUST state that a deeper file takes precedence over a broader one where they conflict. It MUST state that a Machine instruction file applies to work anywhere on its Machine. It MUST name every owner whose Run works on that Machine as the file's audience. It MUST state that the Machine instruction file ranks below the owner's requests. The item MUST carry the precedence statement `context-injection` requires for third-party content. That wording MUST cover repository, Knowledge, and Machine content.
+The item MUST state once that each file applies to work under its own directory. It MUST state that an imported file applies wherever its importer applies. It MUST state that a deeper file takes precedence over a broader one where they conflict. The item MUST carry the precedence statement `context-injection` requires for third-party content.
+
+If the item includes a Machine instruction file, it MUST state that the file applies to work anywhere on its Machine. It MUST name every owner whose Run works on that Machine as the file's audience. It MUST state that the file ranks below the owner's requests. The precedence statement MUST also cover Machine content.
 
 Each file body MUST be neutralized with the reserved-delimiter rules before rendering. Each file body, including every imported file body, larger than 32 KiB MUST be cut at 32 KiB on a UTF-8 character boundary. One line after the cut MUST name the path and the number of bytes omitted, taken from the probed size. There MUST be no aggregate cap per item.
 
