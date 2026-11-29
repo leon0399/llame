@@ -31,9 +31,9 @@ The item MUST name each loaded file in one `<file path="…">` block. The `path`
 
 The item MUST order the blocks as follows. The Machine instruction files MUST render before the directory chain files. Host-path candidates MUST render next, in directory order from broadest to most specific. Knowledge candidates MUST render after every host-path candidate. Within one directory, the base file MUST render before the local file.
 
-An imported block MUST follow its importer. Every block loaded through that importer's earlier markers MUST follow it. The chain files that the importer's own directory trigger newly loads MUST follow them. The blocks its own markers import MUST follow them, depth-first in marker order. Each imported block MUST carry an `imported-by="…"` attribute that names its immediate importer.
+An imported block MUST follow its importer and all blocks from its importer's earlier markers. The chain files that the imported file's own directory trigger newly loads MUST follow that block. The blocks from the imported file's markers MUST follow those chain files in depth-first marker order. Each imported block MUST carry an `imported-by="…"` attribute that names its immediate importer.
 
-The payload MUST record each file's canonical path, or its logical locator for a Knowledge candidate, as its seen key. The payload MUST record each imported file's importer.
+The payload MUST record each file's identity as its seen key. The compaction-epoch requirement defines that identity. The payload MUST record each imported file's importer.
 
 The item MUST state once that each file applies to work under its own directory. It MUST state that an imported file applies wherever its importer applies. It MUST state that a deeper file takes precedence over a broader one where they conflict. The item MUST carry the precedence statement `context-injection` requires for third-party content.
 
@@ -76,7 +76,7 @@ The item MUST NOT name denied or missing candidates. It MUST NOT include line-nu
 #### Scenario: Imported blocks follow the importer subtree
 
 - **WHEN** `/repo/AGENTS.md` imports `foo/doc.md` and that file imports `bar/check.md`
-- **THEN** the item renders `/repo/AGENTS.md`, `/repo/foo/doc.md`, and `/repo/bar/check.md` in depth-first order
+- **THEN** the item renders `/repo/AGENTS.md`, `/repo/foo/doc.md`, and `/repo/foo/bar/check.md` in depth-first order
 - **AND** each imported block carries an `imported-by` attribute naming its immediate importer
 
 #### Scenario: Imported bodies use individual caps
@@ -84,3 +84,99 @@ The item MUST NOT name denied or missing candidates. It MUST NOT include line-nu
 - **WHEN** an imported file exceeds 32 KiB and no aggregate item limit is configured
 - **THEN** that imported block is truncated at 32 KiB with its own omitted-byte notice
 - **AND** other imported files remain eligible for their own per-file cap
+
+### Requirement: A file is loaded once per compaction epoch, derived from effective history
+
+The seen set MUST contain the file identities in the `files` payloads of `instructions` items in the Chat's effective history. The system MUST use these three sources of effective history:
+
+- The rows after the absorbed-through sequence of the active checkpoint.
+- The kept parts of a Continue Run from `turn-actions`.
+- The items that the current attempt stages or emits.
+
+The system MUST NOT store the seen set in a Chat column or other durable state. It MUST NOT include a denied, failed, or empty candidate in the seen set. Files in a stored item MUST stay seen while that item stays in effective history, even when the attempt fails.
+
+Only two dispatch transactions can remove in-Run items of an earlier attempt with its output. A retry dispatch resets the reply of that Run. A follow-up Run dispatch replaces the reply. A Continue Run MUST restore the in-Run items of its kept parts. A retry or follow-up Run MUST read history only through the triggering user message. The seen set MUST NOT include the removed items. If such a Run fails before dispatch, the earlier items MUST stay in place.
+
+An instruction bundle MUST omit a file with an identity in the seen set. A file identity MUST NOT cross a checkpoint. If a checkpoint absorbs an item, its files can load again on the next trigger. If a checkpoint publishes before the first model request, the attempt MUST rebuild the seen set from effective history. The accepted-turn root load MUST use that rebuilt history.
+
+For a Machine file, the identity MUST be its Machine locator with the canonical file path. For a host-path file without a Machine locator, the identity MUST be its canonical path. For a Knowledge candidate, the identity MUST be its logical `kb://` locator. The system MUST use that locator to compare a model read with the Knowledge candidate. A symbolic link and its target on the same Machine MUST share an identity.
+
+An instruction import MUST use the same identity rule in the `files` payload. If an import's identity is in the seen set, the system MUST skip the import and leave its marker literal. An edit MUST NOT cause a file to load again in the same epoch if its identity is already in the seen set.
+
+#### Scenario: Second touch in the same epoch is silent
+
+- **WHEN** `apps/api/AGENTS.md` loaded earlier in the epoch, and the model reads another file under `apps/api`
+- **THEN** that touch makes no instructions item
+
+#### Scenario: Forked Chat inherits the seen set through its copied history
+
+- **WHEN** an owner forks a Chat whose effective history holds instructions items
+- **THEN** the first trigger of the fork omits the files that those items name
+- **AND** the system reads no Chat column for this
+
+#### Scenario: A failed attempt's bundle stays seen
+
+- **WHEN** an attempt emits an accepted-turn or in-Run bundle and then fails, is cancelled, or its worker crashes, and the Run ends with no other attempt
+- **THEN** the bundle stays in history with the output of that attempt
+- **AND** the trigger of the next turn loads nothing for the files that it names
+- **AND** when a retry of the same Run follows instead, the accepted-turn bundle stays in place unchanged
+- **AND** the trigger of the retry loads nothing for its files
+
+#### Scenario: Failed attempt leaves nothing seen
+
+- **WHEN** an attempt emits an in-Run bundle and then fails, and a retry of the same Run dispatches its first model request
+- **THEN** the dispatch transaction of the retry resets the reply
+- **AND** it removes the in-Run bundle of the replaced attempt with the output of that attempt
+- **AND** the retry reads history only through the triggering user message, so it loads those files again on its first trigger for the same directory
+
+#### Scenario: A Continue Run keeps the bundles of its kept steps
+
+- **WHEN** a `failed` reply holds an in-Run bundle for `apps/api/AGENTS.md` after its first settled tool call, and the owner continues the turn
+- **THEN** the Continue Run counts `apps/api/AGENTS.md` as seen
+- **AND** a read under `apps/api` in the Continue Run makes no instructions item
+
+#### Scenario: Symlink and target are one file
+
+- **WHEN** `/home/u/repo/apps/api/AGENTS.md` is a symbolic link to `/home/u/repo/AGENTS.md`, and an earlier trigger loaded the target
+- **THEN** a later touch under `apps/api` makes nothing for `/home/u/repo/apps/api/AGENTS.md`
+
+#### Scenario: An already-seen import stays literal
+
+- **WHEN** an instruction bundle already names `/repo/foo/doc.md`, and a later marker resolves to that canonical path
+- **THEN** the system skips the later import
+- **AND** its marker stays literal, and no second file block is added
+
+#### Scenario: Two Machines can have the same canonical file path
+
+- **WHEN** `devl` and `dev2` each supply a Machine instruction file at `/srv/machine/LLAME.md` in the same compaction epoch
+- **THEN** each file loads once under its own canonical Machine locator
+
+### Requirement: A Machine-path trigger loads the chain from the containing registered root
+
+The directory chain MUST consider each directory on the Machine from the registered directory root that contains `D` down to `D`. It MUST include ancestors above a Workspace or repository boundary inside that root. It MUST NOT read above that root or enter siblings or children of `D`. If no registered directory root contains `D`, the load MUST NOT read any directory-chain file. The trigger MUST still consider the Machine instruction file.
+
+#### Scenario: Entry loads the root and its ancestors
+
+- **WHEN** `/home/u` is a registered root of `devl`, `enter_workspace("machine://devl/home/u/repo/apps/api")` succeeds, and `/home/u/repo/AGENTS.md` and `/home/u/repo/apps/api/AGENTS.md` exist on `devl`
+- **THEN** one bundle carries `machine://devl/home/u/repo/AGENTS.md` then `machine://devl/home/u/repo/apps/api/AGENTS.md`
+
+#### Scenario: File touch outside the Workspace still walks its ancestors
+
+- **WHEN** a Chat bound to `machine://devl/home/u/repo` reads `/home/u/other/src/x.ts`, `/home/u` is a registered root, and `/home/u/other/AGENTS.md` exists
+- **THEN** the bundle carries `machine://devl/home/u/other/AGENTS.md`
+- **AND** that trigger does not load the files of the Workspace root again
+
+#### Scenario: An import trigger walks from its resolved directory
+
+- **WHEN** an admitted import resolves to `machine://devl/home/u/repo/apps/api/doc.md`, and `/home/u/repo/AGENTS.md` and `/home/u/repo/apps/api/AGENTS.md` exist
+- **THEN** the import names `machine://devl/home/u/repo/apps/api` as `D` and loads the chain from the containing registered root down to `D`
+
+#### Scenario: A host chain stops at the registered root
+
+- **WHEN** the host Machine `devl` registers only `/home/u/repo`, `/home/u/AGENTS.md` exists, and the model enters `machine://devl/home/u/repo`
+- **THEN** `/home/u/AGENTS.md` is not loaded
+
+#### Scenario: A trigger outside a directory root loads only Machine guidance
+
+- **WHEN** the model reads an exact file outside every registered directory root and the Machine instruction file passes the read and selection checks
+- **THEN** the bundle contains the Machine instruction file and no directory-chain file for that trigger

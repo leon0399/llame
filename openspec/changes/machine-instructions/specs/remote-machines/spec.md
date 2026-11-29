@@ -8,17 +8,18 @@ The daemon MUST accept a path only if a registered directory root or an exact en
 
 #### Scenario: Path outside the roots is refused even when policy allows it
 
-- **WHEN** hub permission policy allows `machine://devl/home/me/.ssh/id_ed25519` but no registered root contains that path
+- **WHEN** hub permission policy allows `machine://devl/home/me/.ssh/id_ed25519` but neither a directory root nor an exact entry admits that path
 - **THEN** `read` returns `path_not_registered` and the daemon opens no file
 
 #### Scenario: Symbolic link escape is refused
 
-- **WHEN** a registered root contains a symbolic link pointing outside every registered root and the model reads or creates a file through it
+- **WHEN** the model reads or creates a file through a symbolic link inside a directory root
+- **AND** neither a directory root nor an exact entry admits the resolved target
 - **THEN** the operation returns `path_not_registered`
 
 #### Scenario: Refusal does not reveal existence
 
-- **WHEN** the model reads an absent path and an existing path, both outside the roots
+- **WHEN** the model reads an absent path and an existing path, and neither a directory root nor an exact entry admits either path
 - **THEN** both return the identical `path_not_registered` result
 
 ### Requirement: Machine instruction files are discovered within the containing root
