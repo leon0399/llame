@@ -22,10 +22,11 @@ configuration: the Machine daemon.
 
 ## What Changes
 
-- The Machine daemon reads one optional `LLAME.md` from its own configuration
-  directory, the directory `config.toml` already lives in, and serves its
-  content on its main service. A missing file serves nothing, so a fresh box
-  is unchanged.
+- The Machine daemon resolves one optional `LLAME.md` in its own configuration
+  directory, the directory `config.toml` already lives in, reports the
+  resolved path in its root-list response, and admits that one path to reads
+  through its file service; every other path of that directory stays refused.
+  A missing file changes nothing, so a fresh box is unchanged.
 - Every instruction-file load on a Machine — Workspace entry, a native
   file-tool target, an admitted Machine prompt import — also loads that
   Machine's file, before the registered-root chain, under the existing
@@ -53,23 +54,26 @@ None.
 
 ### Modified Capabilities
 
-- `machine-daemon`: the daemon selects and serves an optional instruction
-  file from its configuration directory on its main service.
+- `machine-daemon`: the daemon selects an optional instruction file in its
+  configuration directory, reports its path in the root-list response, and
+  admits that one path to reads through its file service.
 - `remote-machines`: every Machine instruction-file load also loads the
-  Machine instruction file the daemon serves, before the chain; an older
-  daemon that serves none loads nothing for it.
+  Machine instruction file whose path the root list reports, before the
+  chain; a daemon that reports no file loads nothing for it.
 - `instruction-files`: the Machine instruction file is the broadest tier of a
   bundle, with its own scope statement in the item.
 
 ## Impact
 
-- **Rust daemon and protocol** (`apps/machine`, `crates/machine-*`): a new
-  main-service RPC in `stead.machine.v1` plus a protocol version bump; the
-  frozen bootstrap service does not change. The daemon resolves its own
-  configuration directory, so no new path authority exists.
-- **Hub** (`apps/api`): the Machine instruction probe fetches the file once
-  per Machine per attempt, the instructions producer includes it in pending
-  trigger loads, and the item template gains its scope statement.
+- **Rust daemon and protocol** (`apps/machine`, `crates/machine-*`): one
+  additive `instruction_file` field on the existing root-list response in
+  `stead.machine.v1` plus the required protocol version bump; no new RPC and
+  no new message. The guard admits one daemon-resolved path, so no new path
+  authority exists, and the frozen bootstrap service does not change.
+- **Hub** (`apps/api`): the Machine instruction probe receives the reported
+  path with the root list it already fetches, probes it like any chain
+  candidate, and the instructions producer includes it in pending trigger
+  loads; the item template gains its scope statement.
 - **Docs**: `docs/product/reference/instruction-files.md`,
   `docs/product/operator/machines.md`, and the glossary.
 - **No database, migration, or web changes**: the owner chip already renders

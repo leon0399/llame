@@ -6,7 +6,7 @@
 
 The hub MUST discover the instruction-file chain of each Machine target, the host Machine included. The chain MUST start at the registered root that contains the target and end at the target. The hub MUST read the chain through the Machine daemon. The chain MUST keep the ordering, bounds, and disclosure of `instruction-files`, with Machine locators as labels. Entry, file-tool targets, and prompt imports MUST start the load on every Machine.
 
-The hub MUST also load the Machine instruction file that the daemon serves. That file MUST render before every chain file of the same load. When the daemon serves no Machine instruction file, the hub MUST load only the chain.
+The hub MUST also load the Machine instruction file whose path the root list reports. That file MUST render before every chain file of the same load. When the root list reports no file, the hub MUST load only the chain.
 
 #### Scenario: Repository instructions apply on a Machine
 
@@ -23,7 +23,7 @@ The hub MUST also load the Machine instruction file that the daemon serves. That
 - **WHEN** a trigger loads a chain on a Machine whose daemon serves a Machine instruction file
 - **THEN** the load carries that file before every chain file
 
-#### Scenario: An older daemon loads no Machine instruction file
+#### Scenario: A daemon that reports no file loads only the chain
 
-- **WHEN** the daemon main service does not serve the Machine instruction file
+- **WHEN** the root-list response carries no file path
 - **THEN** the load carries only the chain and reports no error

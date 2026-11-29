@@ -56,48 +56,66 @@ No `.local` variant: the whole directory is per-box by nature. Whether the
 file is tracked in dotfiles or hand-written on the box is provenance outside
 llame.
 
-### D2: Transport — a new `GetInstructionFile` RPC on `MachineService`
+### D2: Discovery and reads ride the existing calls — no new procedure
 
-`rpc GetInstructionFile(GetInstructionFileRequest) returns
-(GetInstructionFileResponse)` with `{ exists, path, body, size }`: the
-canonical path after symlink resolution (the hub's seen key and block label),
-the body, and the probed size for the existing 32 KiB cut. Alternatives
-rejected: a field on the bootstrap `GetInfoResponse` (the service is frozen,
-and handshake caching would defeat epoch freshness); reusing the files service
-with a daemon-side allowance outside roots (the files service is the
-audited per-call tool channel with request envelopes; a context load is not a
-tool call, and widening its guard creates an exception with no owner).
+Every instruction body on a Machine is already read through the Run's audited
+read under the read permission group, and discovery already uses the daemon
+`fs.stat` and `fs.list`. The Machine instruction file joins that pipeline
+instead of adding a second one.
 
-Protocol version bump in `packages/machine-protocol/proto/protocol.json`.
-Compatibility both ways: an older hub never calls the RPC; a newer hub
-against an older daemon treats the unimplemented status as absence, per the
-`remote-machines` delta. The existing daemon-replacement machinery
-("An outdated daemon is replaced when it runs no job") upgrades old daemons,
-so the absence path is a transition state, not a permanent one.
+- **Reads.** The file service admits exactly one path outside registered
+  roots: the daemon-resolved `<config_dir>/LLAME.md`, read-class calls only.
+  `RootGuard::resolve` (`crates/machine-core/src/guard.rs`) gains that single
+  admitted file beside its roots. Reads through it behave as reads under a
+  root: symlink resolution, size, kind, and a result that names the absolute
+  host path. Writes keep failing, so the file stays operator-authored — a
+  repository instruction file is model-editable, but this one reaches every
+  owner's Runs on the box, so it is not.
+- **Discovery.** The hub cannot resolve the path by convention, because
+  `LLAME_MACHINE_CONFIG_DIR` and `$XDG_CONFIG_HOME` belong to the box. The
+  daemon reports it: `ListRootsResponse` gains one optional
+  `instruction_file` field, the canonical path or empty. The probe already
+  caches the root list once per Machine per attempt (`cachedRoots`), so
+  discovery costs no call of its own.
+- **Protocol cost.** One additive field on one existing response; no new RPC
+  and no new message. Every change to `stead.machine.v1` bumps
+  `protocol.json`, and the hub then reports mismatched daemons
+  update-required, so rollout is the existing replacement machinery.
+
+Alternatives rejected: a dedicated `GetInstructionFile` RPC (review feedback
+on #2019 — a second content pipeline for one file, buying nothing over the
+read channel every other instruction body already uses); pure convention
+(`~/.config/llame-machine/LLAME.md` — silently wrong on every env-overridden
+box, and the hub cannot learn the daemon OS user's home); registering the
+configuration directory as a root (exposes `config.toml`, `instance.json`,
+and `daemon.log` to every tool); a bootstrap `GetInfo` field (the service is
+frozen).
 
 ### D3: Hub fetch — once per Machine per attempt, inside the probe
 
 `createMachineInstructionProbe` already deduplicates one reachability verdict
-and one root list per Machine per attempt; the file fetch joins that state,
-so any number of same-attempt triggers on one Machine costs one
-`GetInstructionFile` call. The fetch result enters the pending trigger set of
-every Machine-path trigger, and the producer renders it before the chain.
-Dedupe, the once-per-epoch rule, and the `read` allowlist gate are the
-existing requirements, reused unchanged. Alternative rejected: load on every
-Run whose Workspace sits on the Machine — an eager cost on Chats that never
-touch the box, inconsistent with the lazy trigger model.
+and one root list per Machine per attempt; the reported file path arrives with
+that cached root list, so discovery costs no call of its own. The producer
+probes the path with the same `fs.stat` as the chain and reads the body with
+the same page reader, and renders it before the chain. Dedupe, the
+once-per-epoch rule, and the `read` allowlist gate are the existing
+requirements, reused unchanged. Alternative rejected: load on every Run whose
+Workspace sits on the Machine — an eager cost on Chats that never touch the
+box, inconsistent with the lazy trigger model.
 
-Freshness: the daemon reads per request (D2 scenario), and the epoch boundary
-bounds staleness the same way it bounds every chain file.
+Freshness: the page reader reads the file at each first load of a compaction
+epoch, so an edit applies to the next epoch at the latest, like every chain
+file.
 
 ### D4: Label, seen key, and direct reads
 
-The block label is the Machine locator of the selected path,
+The block label is the Machine locator of the reported path,
 `machine://<name>/.config/llame-machine/LLAME.md`; the seen key is the
-canonical path the daemon reported. A later direct `read` of that label fails
-closed outside registered roots, exactly as any path above a root does; the
-item's framing already tells the model the file is operator content, not an
-invitation to edit it.
+canonical path of the read, exactly as for a chain candidate. A later direct
+`read` of that locator succeeds, as a direct read of any instruction file
+does, and a permission group can target the path with a clause like any
+other path. The refused write is what keeps the file operator-authored, not
+an unreachable label.
 
 ### D5: Framing — one scope sentence, the existing precedence sentence
 
@@ -116,9 +134,9 @@ guidance.
 The per-directory chain already follows symlinked candidates
 (`instruction-files`, "Each directory contributes at most one base file and
 one local file"), and the dotfiles delivery mechanism depends on it. The
-daemon resolves symlinks itself and reports the canonical path, so the trust
-stays equal to `config.toml`: the OS user who can write the file can already
-reconfigure the daemon.
+guard's own resolution (`RootGuard::resolve`, with its link-depth bound)
+follows the symlink, so the trust stays equal to `config.toml`: the OS user
+who can write the file can already reconfigure the daemon.
 
 ## Risks / Trade-offs
 
@@ -128,13 +146,14 @@ reconfigure the daemon.
   recorded follow-up if a shared-box need becomes real.
 - [Context budget: one more file on every Machine-touching epoch] → The
   existing per-file 32 KiB cut and the epoch dedupe apply unchanged; a box
-  with no file costs one small RPC per attempt.
-- [Stale environment claims] → Per-request reads (D2) and epoch-bounded
-  staleness; the future facts card is the structural fix for the
-  discoverable half.
-- [Symlink exfiltration via the config path] → The daemon resolves the
-  symlink and serves only that one file; hub tools gain no addressing, and
-  the OS-user trust boundary is unchanged (D6).
+  with no file costs nothing beyond the root list the probe already fetches.
+- [Stale environment claims] → The page reader reads at each first epoch
+  load, so staleness is epoch-bounded like every chain file; the future
+  facts card is the structural fix for the discoverable half.
+- [The guard exception widens addressing by one file] → Read-class calls
+  only, one owned path resolved by the daemon; every other path of the
+  configuration directory and every write keep the outside-root refusal,
+  and the delta's scenarios pin both (D2, D6).
 
 ## Migration Plan
 
