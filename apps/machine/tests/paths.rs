@@ -424,3 +424,19 @@ async fn paths_migrate_converts_legacy_roots_and_preserves_limits() {
         Some(write_file_response::Result::Written(_))
     ));
 }
+
+#[test]
+fn paths_remove_matches_the_canonical_directory() {
+    let machine = common::Machine::new();
+    let real = machine.root().join("real");
+    std::fs::create_dir(&real).unwrap();
+    let link = machine.root().join("link");
+    symlink(&real, &link).unwrap();
+    let canonical = absolute(&real.canonicalize().unwrap());
+
+    machine.cli(&["paths", "add", link.to_str().unwrap(), "--recursive"]);
+    assert!(machine.cli(&["paths", "list"]).contains(&canonical));
+
+    machine.cli(&["paths", "remove", link.to_str().unwrap(), "--recursive"]);
+    assert!(!machine.cli(&["paths", "list"]).contains(&canonical));
+}

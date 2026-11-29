@@ -210,9 +210,21 @@ fn paths_command(action: PathsAction) -> anyhow::Result<ExitCode> {
         PathsAction::Remove { path, recursive } => {
             let text = path_text(&path)?;
             let (raw, recursive) = entry_argument(&text, recursive);
-            let entry = PathEntry {
-                path: PathBuf::from(absolute_path(raw)?),
-                recursive,
+            // `add` stores a directory's canonical path, so match that form
+            // when the directory still exists and fall back when it does not.
+            let entry = if recursive {
+                let canonical = fs::canonicalize(raw)
+                    .map(|value| value.to_string_lossy().into_owned())
+                    .unwrap_or(absolute_path(raw)?);
+                PathEntry {
+                    path: PathBuf::from(canonical),
+                    recursive: true,
+                }
+            } else {
+                PathEntry {
+                    path: PathBuf::from(absolute_path(raw)?),
+                    recursive: false,
+                }
             };
             let before = config.paths.len();
             config
