@@ -87,7 +87,7 @@ The item MUST NOT name denied or missing candidates. It MUST NOT include line-nu
 
 ### Requirement: A file is loaded once per compaction epoch, derived from effective history
 
-The seen set MUST contain the file identities in the `files` payloads of `instructions` items in the Chat's effective history. The system MUST use these three sources of effective history:
+The seen set MUST equal the file identities in the `files` payloads of `instructions` items in the Chat's effective history. The system MUST use these three sources of effective history:
 
 - The rows after the absorbed-through sequence of the active checkpoint.
 - The kept parts of a Continue Run from `turn-actions`.
@@ -97,7 +97,7 @@ The system MUST NOT store the seen set in a Chat column or other durable state. 
 
 Only two dispatch transactions can remove in-Run items of an earlier attempt with its output. A retry dispatch resets the reply of that Run. A follow-up Run dispatch replaces the reply. A Continue Run MUST restore the in-Run items of its kept parts. A retry or follow-up Run MUST read history only through the triggering user message. The seen set MUST NOT include the removed items. If such a Run fails before dispatch, the earlier items MUST stay in place.
 
-An instruction bundle MUST omit a file with an identity in the seen set. A file identity MUST NOT cross a checkpoint. If a checkpoint absorbs an item, its files can load again on the next trigger. If a checkpoint publishes before the first model request, the attempt MUST rebuild the seen set from effective history. The accepted-turn root load MUST use that rebuilt history.
+An instruction bundle MUST omit a file with an identity in the seen set. A file identity MUST NOT cross a checkpoint. If a checkpoint absorbs an item, the next eligible trigger MUST load those files again if they pass the usual read and selection checks. If a checkpoint publishes before the first model request, the attempt MUST rebuild the seen set from effective history. The accepted-turn root load MUST use that rebuilt history.
 
 For a Machine file, the identity MUST be its Machine locator with the canonical file path. For a host-path file without a Machine locator, the identity MUST be its canonical path. For a Knowledge candidate, the identity MUST be its logical `kb://` locator. The system MUST use that locator to compare a model read with the Knowledge candidate. A symbolic link and its target on the same Machine MUST share an identity.
 
