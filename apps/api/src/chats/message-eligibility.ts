@@ -32,13 +32,14 @@ export function digestOnlyHostMessagePredicate(alias: string): SQL {
   const role = sql`${sql.identifier(alias)}.role`;
   const senderUserId = sql`${sql.identifier(alias)}.sender_user_id`;
   // Stored JSON can contain escapes (such as \u0000) that jsonb rejects.
-  // CASE must guard the cast itself; WHERE/AND evaluation order is not fixed.
+  // Select safe text before casting, including during planner constant folding.
   const storedParts = sql`${sql.identifier(alias)}.parts`;
+
   const parts = sql`(CASE
     WHEN pg_input_is_valid((${storedParts})::text, 'jsonb')
-    THEN (${storedParts})::jsonb
-    ELSE NULL::jsonb
-  END)`;
+    THEN (${storedParts})::text
+    ELSE 'null'::text
+  END)::jsonb`;
 
   return sql`(
     ${role} = 'user'
