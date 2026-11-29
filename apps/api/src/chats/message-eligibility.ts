@@ -1,5 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { isContextItemPart } from './context-item';
+import { messageJsonb } from './message-json';
 
 function digestContextPartPredicate(part: SQL): SQL {
   const data = sql`(${part}->'data')`;
@@ -31,7 +32,7 @@ function digestContextPartPredicate(part: SQL): SQL {
 export function digestOnlyHostMessagePredicate(alias: string): SQL {
   const role = sql`${sql.identifier(alias)}.role`;
   const senderUserId = sql`${sql.identifier(alias)}.sender_user_id`;
-  const parts = sql`(${sql.identifier(alias)}.parts)::jsonb`;
+  const parts = messageJsonb(sql`${sql.identifier(alias)}.parts`);
 
   return sql`(
     ${role} = 'user'

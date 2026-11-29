@@ -18,6 +18,24 @@ const part = createRecencyDigestItem({
 const cases = [
   { name: 'strict host carrier', sender: null, parts: [part], carrier: true },
   {
+    name: 'owner text with a NUL character',
+    sender: 'owner',
+    parts: [{ type: 'text', text: 'before\u0000after' }],
+    carrier: false,
+  },
+  {
+    name: 'nested tool output with a NUL character',
+    sender: null,
+    parts: [{ type: 'tool-read', output: { content: 'path\u0000suffix' } }],
+    carrier: false,
+  },
+  {
+    name: 'text with an unpaired Unicode surrogate',
+    sender: null,
+    parts: [{ type: 'text', text: '\ud800' }],
+    carrier: false,
+  },
+  {
     name: 'owner-authored row',
     sender: 'owner',
     parts: [part],
