@@ -237,20 +237,27 @@ function registeredPathLines(
   name: string,
   entries: ReadonlyArray<PathEntry>,
 ): ReadonlyArray<string> {
-  const paths = new Set(boundMachinePaths(entries.map((entry) => entry.path)));
+  const seen = new Set<string>();
+  const lines: Array<string> = [];
 
-  return entries
-    .filter((entry) => paths.has(entry.path))
-    .slice(0, MACHINE_ROOTS_LIMIT)
-    .map((entry) => {
-      const locator =
-        formatMachineLocator(name, entry.path) ??
-        `${machinePrefix(name)}${entry.path}`;
+  for (const entry of entries) {
+    if (lines.length >= MACHINE_ROOTS_LIMIT) break;
+    const path = boundMachinePaths([entry.path])[0];
 
-      const suffix = entry.recursive && !entry.path.endsWith('/') ? '/' : '';
+    if (path === undefined) continue;
+    const key = JSON.stringify([path, entry.recursive]);
 
-      return `- ${locator}${suffix}`;
-    });
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const locator =
+      formatMachineLocator(name, path) ?? `${machinePrefix(name)}${path}`;
+
+    const suffix = entry.recursive && !path.endsWith('/') ? '/' : '';
+    lines.push(`- ${locator}${suffix}`);
+  }
+
+  return lines;
 }
 
 async function mutateMachinePath(

@@ -58,9 +58,13 @@ fn make_entry(
     let metadata = fs::symlink_metadata(path)?;
     let entry_kind = kind(&metadata);
     let (link_target, target_kind) = if metadata.file_type().is_symlink() {
-        let target = path
-            .to_str()
-            .and_then(|exact| context.guard().resolve(exact).ok());
+        let target = path.to_str().and_then(|exact| {
+            if canonical_path.is_some() {
+                context.guard().resolve_file(exact).ok()
+            } else {
+                context.guard().resolve(exact).ok()
+            }
+        });
         let target_kind = target
             .as_ref()
             .and_then(|guarded| fs::metadata(&guarded.canonical).ok())

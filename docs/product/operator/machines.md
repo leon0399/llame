@@ -373,9 +373,15 @@ llame-machine paths migrate
 
 The command turns each root into a recursive entry, preserves `[limits]`, copies
 the old file to `config.toml.bak`, and replaces `config.toml`. It refuses a file
-that has both `roots` and `paths`, and it reports `nothing to migrate` when the
-file has no `roots`. To roll back, stop the daemon, restore `config.toml.bak` as
-`config.toml`, and start the previous release.
+that has both `roots` and `paths` or an existing `config.toml.bak`. Move an
+existing backup aside before retrying. The command reports `nothing to migrate`
+when the file has no `roots`.
+
+Deploy matching hub and daemon releases together because the path-list protocol
+changes. To roll back, stop the hub's API and workers and each affected daemon.
+Restore each daemon's `config.toml.bak` as `config.toml`. Restore the matching
+previous hub and daemon releases, then start them together. Restoring only the
+daemon leaves a protocol mismatch.
 
 ## Machine limits
 

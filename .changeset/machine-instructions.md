@@ -1,6 +1,6 @@
 ---
 "api": minor
-"@workspace/machine-protocol": minor
+"@workspace/machine-protocol": major
 ---
 
 - A Machine registers one `paths` list instead of `roots`. An entry ending in

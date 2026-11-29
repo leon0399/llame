@@ -129,14 +129,14 @@ impl Config {
         }
         let mut paths = Vec::with_capacity(roots.len());
         for root in roots {
-            let Some(entry) = PathEntry::parse(&root) else {
+            if !root.starts_with('/') || root.contains('\0') {
                 return Err(ConfigError::Invalid(format!(
                     "root {root:?} is not an absolute path"
                 )));
-            };
+            }
             paths.push(
                 PathEntry {
-                    path: entry.path,
+                    path: crate::guard::normalize(Path::new(&root)),
                     recursive: true,
                 }
                 .text(),
@@ -290,6 +290,19 @@ mod tests {
                 job_output_bytes: 7,
             }
         );
+    }
+
+    #[test]
+    fn migration_keeps_literal_star_directory_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = config_file(dir.path());
+        for root in ["/srv/**", "/srv/**/", "/srv/work/../**"] {
+            fs::write(&file, format!("roots = [{root:?}]\n")).unwrap();
+            let migrated = Config::migrate(&file).unwrap().unwrap();
+            assert_eq!(migrated.paths, vec!["/srv/**/**"]);
+            let guard = crate::guard::RootGuard::new(&migrated.paths);
+            assert!(guard.resolve("/srv/sibling").is_err());
+        }
     }
 
     #[test]

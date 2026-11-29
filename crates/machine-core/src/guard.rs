@@ -176,7 +176,8 @@ impl RootGuard {
             Ok(meta) => (PathKind::Other, Some(meta.len())),
             Err(_) => (PathKind::Missing, None),
         };
-        let via_exact = exact && !is_inside(&self.roots, &lexical);
+        let via_exact =
+            exact && (!is_inside(&self.roots, &lexical) || !is_inside(&self.roots, &canonical));
         Ok(GuardedPath {
             path: lexical,
             canonical,

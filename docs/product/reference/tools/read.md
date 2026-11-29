@@ -262,10 +262,10 @@ source without line numbers or added context. The full line (including the
 open-ended `N-` and tail `-K` members), raw, and representation grammar is under
 [selectors](../selectors.md#line-selectors).
 
-A read never mutates its source. A read of an absolute path also triggers that
-directory's instruction chain, and a `kb://` read triggers its Space's chain; a
-read on any Machine triggers the chain inside the registered directory root
-containing it. See [instruction files](../instruction-files.md). A `skill://`,
+A read never mutates its source. A `kb://` read triggers its Space's instruction
+chain. A read on any Machine triggers the directory chain only when a
+registered directory root contains its target. An exact path outside all
+directory roots starts no directory chain. See [instruction files](../instruction-files.md). A `skill://`,
 `http(s)://`,
 `media://`, `projects://`, or `bash` call never triggers a load. A Project
 document loads no instruction chain, and no checkout locator printed inside it

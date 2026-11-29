@@ -32,10 +32,11 @@ impl PathEntry {
         if !raw.starts_with('/') || raw.contains('\0') {
             return None;
         }
-        Some(Self {
-            path: normalize(Path::new(raw)),
-            recursive,
-        })
+        let path = normalize(Path::new(raw));
+        if !recursive && path.to_string_lossy().ends_with("/**") {
+            return None;
+        }
+        Some(Self { path, recursive })
     }
 
     /// The configuration spelling of this entry.
@@ -65,6 +66,7 @@ pub fn instruction_file(config_dir: &Path) -> PathBuf {
             .unwrap_or_else(|_| PathBuf::from("/"))
             .join(config_dir)
     };
+    let dir = std::fs::canonicalize(&dir).unwrap_or(dir);
     normalize(&dir.join(INSTRUCTION_FILE_NAME))
 }
 
@@ -126,6 +128,30 @@ fn state_dir_from(
 mod tests {
     use super::state_dir_from;
     use std::path::PathBuf;
+
+    #[test]
+    fn instruction_file_resolves_directory_links_before_parent_components() {
+        let temp = tempfile::tempdir().unwrap();
+        let real = temp.path().join("real");
+        std::fs::create_dir_all(real.join("child")).unwrap();
+        let link = temp.path().join("link");
+        std::os::unix::fs::symlink(real.join("child"), &link).unwrap();
+        assert_eq!(
+            super::instruction_file(&link.join("..")),
+            real.canonicalize().unwrap().join("LLAME.md")
+        );
+    }
+
+    #[test]
+    fn exact_entries_cannot_normalize_to_recursive_serialization() {
+        for text in ["/srv/**/", "/srv/**/.", "/srv/**/child/.."] {
+            assert!(super::PathEntry::parse(text).is_none(), "{text}");
+        }
+        let recursive = super::PathEntry::parse("/srv/**/**").unwrap();
+        assert_eq!(recursive.path, PathBuf::from("/srv/**"));
+        assert!(recursive.recursive);
+        assert_eq!(recursive.text(), "/srv/**/**");
+    }
 
     #[test]
     fn relative_machine_state_override_is_made_absolute() {

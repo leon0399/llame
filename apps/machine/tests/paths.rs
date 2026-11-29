@@ -227,6 +227,19 @@ async fn an_admitted_link_is_edited_in_place_and_an_unregistered_target_is_refus
     let (_child, channel) = machine.attach().await;
     let mut files = FileServiceClient::new(channel);
 
+    let response = files
+        .get_entry(GetEntryRequest {
+            path: absolute(&link),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_entry_response::Result::Entry(entry)) = response.result else {
+        panic!("an exact link must have stat metadata");
+    };
+    assert_eq!(entry.link_target, Some(absolute(&target)));
+    assert_eq!(entry.target_kind, Some(EntryKind::File as i32));
+
     let status = files
         .read_lines(read_request(&secret_link))
         .await
@@ -255,6 +268,90 @@ async fn an_admitted_link_is_edited_in_place_and_an_unregistered_target_is_refus
             .is_symlink()
     );
     assert_eq!(std::fs::read_link(&link).unwrap(), target);
+}
+
+#[tokio::test]
+async fn recursive_links_to_exact_targets_keep_file_admission_and_hide_listing_targets() {
+    let machine = common::Machine::new();
+    let target = machine.home.path().join("target.md");
+    let link = machine.root().join("link.md");
+    std::fs::write(&target, "before\n").unwrap();
+    symlink(&target, &link).unwrap();
+    machine.cli(&["paths", "add", target.to_str().unwrap()]);
+    let (_child, channel) = machine.attach().await;
+    let mut files = FileServiceClient::new(channel);
+    let response = files
+        .get_entry(GetEntryRequest {
+            path: absolute(&link),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_entry_response::Result::Entry(entry)) = response.result else {
+        panic!("an admitted link must have stat metadata");
+    };
+    assert_eq!(entry.link_target, Some(absolute(&target)));
+    assert_eq!(entry.target_kind, Some(EntryKind::File as i32));
+    assert_eq!(read_text(&mut files, &link).await, ["before"]);
+    let response = files
+        .replace_text(ReplaceTextRequest {
+            request_id: "mixed-link-edit".into(),
+            path: absolute(&link),
+            old_text: "before".into(),
+            new_text: "after".into(),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(matches!(
+        response.result,
+        Some(replace_text_response::Result::Replaced(_))
+    ));
+    let response = files
+        .write_file(write_request(
+            "mixed-link-write",
+            &link,
+            b"written\n",
+            WriteMode::Replace,
+        ))
+        .await
+        .unwrap()
+        .into_inner();
+    assert!(matches!(
+        response.result,
+        Some(write_file_response::Result::Written(_))
+    ));
+    assert_eq!(read_text(&mut files, &link).await, ["written"]);
+    assert_eq!(std::fs::read_link(&link).unwrap(), target);
+    assert_eq!(
+        files
+            .search_files(search_request(&link))
+            .await
+            .unwrap_err()
+            .code(),
+        Code::PermissionDenied
+    );
+    let response = files
+        .list_directory(ListDirectoryRequest {
+            path: absolute(machine.root()),
+            offset: 0,
+            limit: 0,
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(machine_protocol::v1::list_directory_response::Result::Directory(directory)) =
+        response.result
+    else {
+        panic!("the recursive root must remain listable");
+    };
+    let entry = directory
+        .entries
+        .iter()
+        .find(|entry| entry.name == "link.md")
+        .unwrap();
+    assert_eq!(entry.link_target, None);
+    assert_eq!(entry.target_kind, Some(EntryKind::Unspecified as i32));
 }
 
 #[tokio::test]
@@ -364,22 +461,6 @@ async fn paths_migrate_converts_legacy_roots_and_preserves_limits() {
             .contains("nothing to migrate")
     );
 
-    std::fs::write(
-        &config,
-        "roots = [\"/srv\"]\npaths = [\"/srv/**\"]\n[limits]\nmax_running_jobs = 7\n",
-    )
-    .unwrap();
-    assert!(
-        machine
-            .cli_failure(&["paths", "list"])
-            .contains("paths migrate")
-    );
-
-    std::fs::write(
-        &config,
-        format!("paths = [\"/**\", \"{root}/**\"]\n[limits]\nmax_running_jobs = 7\n"),
-    )
-    .unwrap();
     let (_child, channel) = machine.attach().await;
     let mut machines = MachineServiceClient::new(channel.clone());
     let response = machines
@@ -423,6 +504,66 @@ async fn paths_migrate_converts_legacy_roots_and_preserves_limits() {
         response.result,
         Some(write_file_response::Result::Written(_))
     ));
+}
+
+#[test]
+fn migration_refuses_to_overwrite_an_existing_backup() {
+    let machine = common::Machine::new();
+    let config = machine.config_dir().join("config.toml");
+    let backup = machine.config_dir().join("config.toml.bak");
+    let original = "roots = [\"/srv\"]\n";
+    std::fs::write(&config, original).unwrap();
+    std::fs::write(&backup, "earlier rollback copy\n").unwrap();
+    let error = machine.cli_failure(&["paths", "migrate"]);
+    assert!(error.contains("backup"), "{error}");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+    assert_eq!(
+        std::fs::read_to_string(&backup).unwrap(),
+        "earlier rollback copy\n"
+    );
+}
+
+#[test]
+fn exact_add_refuses_normalized_recursive_serialization() {
+    let machine = common::Machine::new();
+    let config = machine.config_dir().join("config.toml");
+    let original = std::fs::read_to_string(&config).unwrap();
+    for suffix in ["/**/", "/**/.", "/**/child/.."] {
+        let path = format!("{}{suffix}", machine.home.path().display());
+        let error = machine.cli_failure(&["paths", "add", &path]);
+        assert!(error.contains("recursive"), "{error}");
+        assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+    }
+}
+
+#[test]
+fn recursive_add_and_remove_accept_relative_paths() {
+    let machine = common::Machine::new();
+    let relative = machine.root().strip_prefix("/").unwrap();
+    for operation in ["add", "remove"] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_llame-machine"))
+            .current_dir("/")
+            .env("LLAME_MACHINE_CONFIG_DIR", machine.config_dir())
+            .env("LLAME_MACHINE_STATE_DIR", machine.state_dir())
+            .args([
+                "paths",
+                operation,
+                relative.to_str().unwrap(),
+                "--recursive",
+            ])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    assert!(
+        !machine
+            .cli(&["paths", "list"])
+            .contains(machine.root().to_str().unwrap())
+    );
 }
 
 #[test]

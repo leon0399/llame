@@ -69,9 +69,10 @@ and the stored content is not rendered.
 
 ## Behavior
 
-`write({ path, content, replace? })` creates a new file, creating missing
-intermediate directories beneath the resolved authority root on every scheme, or
-— with `replace: true` — swaps an existing file's entire contents atomically.
+`write({ path, content, replace? })` creates a new file. A directory root or
+Knowledge Space permits creation of missing intermediate directories within
+that root. An exact Machine path requires an existing parent directory.
+With `replace: true`, the tool swaps an existing file's entire contents atomically.
 Create mode refuses every existing target with `file_exists` and an intermediate
 component that exists as a regular file with `not_regular_file`; on an absolute
 path "existing" includes a dangling symbolic link, while a `kb://` locator

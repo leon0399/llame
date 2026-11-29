@@ -3,6 +3,7 @@
 use std::{
     fs,
     io::Write,
+    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -197,6 +198,9 @@ fn paths_command(action: PathsAction) -> anyhow::Result<ExitCode> {
                     recursive: false,
                 }
             };
+            if PathEntry::parse(&entry.text()).as_ref() != Some(&entry) {
+                bail!("an exact path must not normalize to the reserved recursive suffix /**");
+            }
             if !config
                 .paths
                 .iter()
@@ -213,9 +217,10 @@ fn paths_command(action: PathsAction) -> anyhow::Result<ExitCode> {
             // `add` stores a directory's canonical path, so match that form
             // when the directory still exists and fall back when it does not.
             let entry = if recursive {
-                let canonical = fs::canonicalize(raw)
-                    .map(|value| value.to_string_lossy().into_owned())
-                    .unwrap_or(absolute_path(raw)?);
+                let canonical = match fs::canonicalize(raw) {
+                    Ok(value) => value.to_string_lossy().into_owned(),
+                    Err(_) => absolute_path(raw)?,
+                };
                 PathEntry {
                     path: PathBuf::from(canonical),
                     recursive: true,
@@ -249,7 +254,20 @@ fn migrate(file: &Path) -> anyhow::Result<ExitCode> {
     };
     if file.exists() {
         let backup = file.with_file_name("config.toml.bak");
-        fs::copy(file, &backup).with_context(|| format!("cannot back up {}", file.display()))?;
+        let mut source = fs::File::open(file)?;
+        let mut destination = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .open(&backup)
+            .with_context(|| {
+                format!(
+                    "cannot create {}; move an existing backup before migration",
+                    backup.display()
+                )
+            })?;
+        std::io::copy(&mut source, &mut destination)?;
+        destination.sync_all()?;
         out(&format!("backed up {}\n", backup.display()))?;
     }
     config.save(file)?;

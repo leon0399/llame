@@ -524,6 +524,53 @@ describe('Machine listings', () => {
     });
   });
 
+  it('bounds paths and deduplicates address and scope before limiting', async () => {
+    const longPath = `/${'a'.repeat(5000)}`;
+
+    const { connector } = fixture({
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [
+              ...Array.from({ length: 70 }, () => ({
+                path: '/srv/shared',
+                recursive: false,
+              })),
+              { path: '/srv/shared', recursive: true },
+              { path: 'relative', recursive: false },
+              { path: longPath, recursive: false },
+              ...Array.from({ length: 70 }, (_, index) => ({
+                path: `/srv/${index}`,
+                recursive: false,
+              })),
+            ],
+            instructionFile: null,
+          },
+        },
+      },
+    });
+
+    const result = await runTool(
+      nativeReadTool,
+      { path: 'machine://devl' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'success',
+      content: [
+        '- machine://devl/srv/shared',
+        '- machine://devl/srv/shared/',
+        `- machine://devl${longPath.slice(0, 4096)}`,
+        ...Array.from(
+          { length: 61 },
+          (_, index) => `- machine://devl/srv/${index}`,
+        ),
+      ].join('\n'),
+    });
+  });
+
   it('says so when a Machine has no registered paths', async () => {
     const { connector } = fixture({
       answers: {

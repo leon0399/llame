@@ -73,12 +73,12 @@ the full field list and the child daemon.
 A host `read`, `edit`, `write`, or `grep` runs through the host Machine's daemon
 child, so register the host directories you work in before you rely on a host
 path. Run `llame-machine paths add <dir> --recursive` as the daemon's user on
-the host. The daemon answers only inside those directory roots: a host `read`,
-`edit`, `write`, or `grep` outside every root fails with `path_not_registered`,
-and a host daemon that cannot start or answer fails the call with
-`machine_unavailable`. Neither falls back to an in-process operation. Register
-one file instead with `llame-machine paths add <file>`, which admits only its
-stat, read, edit, and write. The same directory roots bound host Workspace
+the host. Directory roots admit file and tree operations within their paths.
+Register one file instead with `llame-machine paths add <file>`, which admits
+only its stat, read, edit, and write. A file outside every registered path
+fails with `path_not_registered`. A host daemon that cannot start or answer
+fails the call with `machine_unavailable`. Neither failure falls back to an
+in-process operation. The same directory roots bound host Workspace
 entry, instruction files, Workspace skills, and Workspace MCP declarations. A
 host prompt import outside every root stays prose. See
 [Machines](machines.md#register-paths) for the path file, the development
