@@ -51,6 +51,9 @@ jobs:
 
       - uses: ./.github/actions/setup
 
+      # `test:mutation` builds `api^...`, which includes the Machine daemon.
+      - uses: ./.github/actions/setup-rust
+
       - env:
           MUTATION_BASE: ${{ github.event.pull_request.base.sha || github.event.before || inputs.base }}
           MUTATION_SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

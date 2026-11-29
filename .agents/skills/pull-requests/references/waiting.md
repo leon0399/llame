@@ -69,7 +69,8 @@ nothing else to do.
 Known flakes and master-red checks, as of late 2026; drop a line once it stops
 recurring:
 
-- `API DAST / Schemathesis` and ZAP fail on `master` (`POST /api/v1/media`).
+- `Schemathesis (…)` and `ZAP` (workflow `API DAST`) fail on `master`
+  (`POST /api/v1/media`).
 - `Tests / machine-protocol`: `ERR_INTERNAL_ASSERTION` in
   `JSStreamSocket.doWrite` during `src/stdio-transport.test.ts`, after every
   test passed.

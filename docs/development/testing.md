@@ -164,12 +164,14 @@ Dockerized scanners, pinned by digest:
   rules, authenticated as the first user. It fails on Medium and High alerts.
 
 Server-sent event streams and session revocation are excluded, and rate limits
-are lifted for the same reason as in Playwright. The jobs run on every push to
-master, nightly with a fresh Schemathesis seed, and on pull requests that
-change the API, a workspace package it imports, the e2e support fixtures, the
-scan, or the lockfile; other pull requests report them as skipped. Pull
-requests and master use a fixed seed, so a finding reproduces on the next push
-and with the `curl` or `st replay` command in the report.
+are lifted for the same reason as in Playwright. The workflow runs nightly with
+a fresh Schemathesis seed, by manual dispatch, and on pull requests and pushes
+to master that change the API, a workspace package it imports, the Machine
+daemon or its Rust inputs, the e2e support fixtures, the Postgres setup under
+`docker/postgres`, the scan, the setup actions, or the workspace manifests and
+lockfile. Other changes do not start it, so its jobs are absent rather than
+skipped. Pull requests and master use a fixed seed, so a finding reproduces on
+the next push and with the `curl` or `st replay` command in the report.
 
 Each job uploads its reports as an artifact. ZAP's native SARIF report is also
 uploaded to code scanning after `scripts/dast/relocate-zap-sarif.jq` anchors
