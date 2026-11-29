@@ -114,16 +114,32 @@ impl MachineService for Machine {
         request: Request<ListRootsRequest>,
     ) -> Result<Response<ListRootsResponse>, Status> {
         crate::metadata::log(&request);
-        let config = self.context.config.current();
-        let roots = config
-            .roots
-            .iter()
-            .map(|root| Root {
-                path: root.clone(),
-                filesystem_bytes: facts::disk_total_bytes(root),
+        let roots = self
+            .context
+            .entries()
+            .into_iter()
+            .map(|entry| {
+                let path = entry.path.to_string_lossy().into_owned();
+                Root {
+                    filesystem_bytes: entry
+                        .recursive
+                        .then(|| facts::disk_total_bytes(&path))
+                        .flatten(),
+                    path,
+                    exact: !entry.recursive,
+                }
             })
             .collect();
-        Ok(Response::new(ListRootsResponse { roots }))
+        let instruction_file = Some(
+            self.context
+                .instruction_file()
+                .to_string_lossy()
+                .into_owned(),
+        );
+        Ok(Response::new(ListRootsResponse {
+            roots,
+            instruction_file,
+        }))
     }
 
     async fn get_limits(

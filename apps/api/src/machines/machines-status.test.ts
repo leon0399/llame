@@ -1,7 +1,7 @@
 import { PROTOCOL_VERSION } from '@workspace/machine-protocol';
 
 import {
-  boundMachineRoots,
+  boundMachinePaths,
   boundMachineVersion,
   deriveMachineStatus,
   isMachineFailureReason,
@@ -100,18 +100,18 @@ describe('deriveMachineStatus', () => {
   });
 });
 
-describe('boundMachineRoots', () => {
+describe('boundMachinePaths', () => {
   it('keeps absolute paths in order, deduplicated', () => {
-    expect(boundMachineRoots(['/srv/app', '/home/me', '/srv/app'])).toEqual([
+    expect(boundMachinePaths(['/srv/app', '/home/me', '/srv/app'])).toEqual([
       '/srv/app',
       '/home/me',
     ]);
   });
 
   it('drops everything a root cannot be', () => {
-    expect(boundMachineRoots(undefined)).toEqual([]);
-    expect(boundMachineRoots([])).toEqual([]);
-    expect(boundMachineRoots(['relative/path', '', '~/home'])).toEqual([]);
+    expect(boundMachinePaths(undefined)).toEqual([]);
+    expect(boundMachinePaths([])).toEqual([]);
+    expect(boundMachinePaths(['relative/path', '', '~/home'])).toEqual([]);
   });
 
   it('bounds the count and each entry length', () => {
@@ -120,9 +120,9 @@ describe('boundMachineRoots', () => {
       (_, i) => `/r/${i}`,
     );
 
-    expect(boundMachineRoots(many)).toHaveLength(MACHINE_ROOTS_LIMIT);
+    expect(boundMachinePaths(many)).toHaveLength(MACHINE_ROOTS_LIMIT);
     const long = `/${'x'.repeat(MACHINE_ROOT_MAX_LENGTH * 2)}`;
-    expect(boundMachineRoots([long])).toEqual([
+    expect(boundMachinePaths([long])).toEqual([
       long.slice(0, MACHINE_ROOT_MAX_LENGTH),
     ]);
   });

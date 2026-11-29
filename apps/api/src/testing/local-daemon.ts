@@ -1,7 +1,7 @@
 /**
  * A real `llame-machine` child for the host file and grep integration suites:
  * the static binary runs through the local child transport with a temporary
- * configuration directory whose roots this helper registers via `roots add`.
+ * configuration directory whose roots this helper registers via `paths add --recursive`.
  * The ordinary hub connector gives each test the same session, identity bind,
  * `fs.*` wire, and failure vocabulary as a running process.
  *
@@ -72,19 +72,23 @@ function daemonLocator(name: string, path: string): string {
   return locator;
 }
 
-function registerRoots(
+function registerPaths(
   roots: ReadonlyArray<string>,
   configDir: string,
   stateDir: string,
 ): void {
   for (const root of roots) {
-    execFileSync(MACHINE_BINARY, ['roots', 'add', realpathSync(root)], {
-      env: {
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+    execFileSync(
+      MACHINE_BINARY,
+      ['paths', 'add', realpathSync(root), '--recursive'],
+      {
+        env: {
+          LLAME_MACHINE_CONFIG_DIR: configDir,
+          LLAME_MACHINE_STATE_DIR: stateDir,
+        },
+        stdio: 'pipe',
       },
-      stdio: 'pipe',
-    });
+    );
   }
 }
 /** Stop the daemon started for one fixture and wait for its lock to release. */
@@ -150,7 +154,7 @@ export function startLocalDaemon(options: LocalDaemonOptions): LocalDaemon {
   const configDir = mkdtempSync(join(tmpdir(), 'llame-machine-test-'));
   const stateDir = mkdtempSync(join(tmpdir(), 'llame-machine-state-test-'));
 
-  registerRoots(options.roots, configDir, stateDir);
+  registerPaths(options.roots, configDir, stateDir);
 
   const connector = new MachineConnector({
     machines: { local: name, default: name, hosts: { [name]: {} } },

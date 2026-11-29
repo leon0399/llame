@@ -25,7 +25,7 @@ import { machinesStatus } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
 
 import {
-  boundMachineRoots,
+  boundMachinePaths,
   boundMachineVersion,
   isMachineFailureReason,
   type MachineContact,
@@ -68,7 +68,7 @@ function contactRow(
     hubProtocolVersion: contact.hubProtocolVersion,
     daemonProtocolVersion: contact.daemonProtocolVersion ?? null,
     daemonVersion: boundMachineVersion(contact.daemonVersion) ?? null,
-    roots: boundMachineRoots(contact.roots),
+    roots: boundMachinePaths(contact.roots),
     // A failure carries no facts: it never refreshed them, so the row keeps
     // whatever the last successful handshake captured.
     facts: contact.facts ?? null,

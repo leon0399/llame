@@ -32,7 +32,7 @@ locator, or a `kb://`
 locator; while a Workspace is entered, a relative path is resolved beneath its
 root on the Workspace's Machine. An absolute path, a `file://` alias, and a
 Workspace-relative path run on the current Machine through its daemon and must
-lie inside that Machine's registered roots. See
+be admitted by that Machine's registered paths. See
 [locators](../locators/index.md) and
 [enter_workspace](enter-workspace.md#bounds).
 
@@ -108,7 +108,7 @@ chain of the directory it touches; see
 an intermediate component that is a regular file. `not_found` reports an absent
 replace target or a refused `kb://` symbolic-link component. `invalid_selector`
 reports a `kb://` locator carrying a selector. A target outside the current
-Machine's registered roots fails with `path_not_registered`, and a daemon that
+Machine's registered paths fails with `path_not_registered`, and a daemon that
 cannot serve before the request is sent fails with `machine_unavailable`. A
 connection lost after the request was sent settles as `outcome_unknown`: the
 write may have committed, so inspect the file before authoring a new attempt

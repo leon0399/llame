@@ -8,7 +8,10 @@ import type {
   MachineSession,
 } from '../machine-session.js';
 
-/** `roots.list`: the Machine's registered roots, as the daemon lists them now. */
+/**
+ * `roots.list`: the Machine's registered paths, split by scope so every caller
+ * reads only the kind it addresses.
+ */
 async function rootsList(
   session: MachineSession,
   _params: MachineMethodParams['roots.list'],
@@ -20,7 +23,14 @@ async function rootsList(
       session.callOptions(options),
     );
 
-    return { roots: response.roots.map((root) => root.path) };
+    const directoryRoots = response.roots.filter((root) => !root.exact);
+    const exactEntries = response.roots.filter((root) => root.exact);
+
+    return {
+      roots: directoryRoots.map((root) => root.path),
+      exactPaths: exactEntries.map((root) => root.path),
+      instructionFile: response.instructionFile ?? null,
+    };
   } catch (error) {
     throw session.mapRefusal(error);
   }

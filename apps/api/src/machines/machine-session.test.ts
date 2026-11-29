@@ -101,9 +101,19 @@ function makeSession(
   return session;
 }
 
+type RouterRoot = {
+  readonly path: string;
+  readonly exact?: boolean;
+  readonly filesystemBytes?: bigint;
+};
+
 function routerSession(
   calls: Array<string>,
   admitIdentity: (instanceId: string) => Promise<void>,
+  rootInfo: {
+    readonly roots?: ReadonlyArray<RouterRoot>;
+    readonly instructionFile?: string;
+  } = {},
 ): MachineSession {
   const rpcTransport = createRouterTransport((router) => {
     router.service(BootstrapService, {
@@ -123,7 +133,8 @@ function routerSession(
         calls.push('ListRoots');
 
         return create(ListRootsResponseSchema, {
-          roots: [{ path: '/srv/workspace' }],
+          roots: [...(rootInfo.roots ?? [{ path: '/srv/workspace' }])],
+          instructionFile: rootInfo.instructionFile,
         });
       },
       getLimits: () => {
@@ -293,6 +304,47 @@ describe('MachineSession Connect-ES adapter', () => {
       'ListRoots',
       'GetLimits',
     ]);
+  });
+
+  it('keeps exact addresses out of hello roots and status disks', async () => {
+    const session = routerSession([], async () => {}, {
+      roots: [
+        { path: '/srv/workspace', filesystemBytes: 7n },
+        { path: '/srv/notes.md', exact: true },
+      ],
+      instructionFile: '/srv/machine/LLAME.md',
+    });
+
+    const result = await session.ready();
+
+    expect(result.roots).toEqual(['/srv/workspace']);
+    expect(result.facts.rootDisks).toEqual([
+      { root: '/srv/workspace', totalBytes: 7 },
+    ]);
+  });
+
+  it('reports directory roots, exact paths, and the instruction file apart', async () => {
+    const session = routerSession([], async () => {}, {
+      roots: [
+        { path: '/srv/workspace' },
+        { path: '/srv/notes.md', exact: true },
+        { path: '/srv/machine/LLAME.md', exact: true },
+      ],
+      instructionFile: '/srv/machine/LLAME.md',
+    });
+
+    await session.ready();
+
+    await expect(
+      session.request({
+        method: 'roots.list',
+        params: { envelope: { budgetMs: 750 } },
+      }),
+    ).resolves.toEqual({
+      roots: ['/srv/workspace'],
+      exactPaths: ['/srv/notes.md', '/srv/machine/LLAME.md'],
+      instructionFile: '/srv/machine/LLAME.md',
+    });
   });
 
   it('does not call roots or limits when identity admission fails', async () => {

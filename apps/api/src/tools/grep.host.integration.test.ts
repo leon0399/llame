@@ -3,7 +3,7 @@
  * (host-as-machine design D8, D12): every scope on the current Machine is a
  * Machine scope, so the walk, its ignore policy, its bounds, and its locators
  * are what `llame-machine` answers over `fs.grep`. The suite starts the built
- * bundle as a child and registers each test root with its own `roots add`.
+ * bundle as a child and registers each test root with its own `paths add --recursive`.
  */
 
 import {

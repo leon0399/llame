@@ -1,6 +1,72 @@
-//! Where the daemon keeps its configuration and its state.
+//! Where the daemon keeps its configuration and its state, and the two address
+//! scopes one `paths` entry can name.
 
-use std::{env, path::PathBuf};
+use std::{
+    env,
+    path::{Path, PathBuf},
+};
+
+use crate::guard::normalize;
+
+/// The Machine instruction file beside `config.toml`.
+pub const INSTRUCTION_FILE_NAME: &str = "LLAME.md";
+
+/// One registered address. A recursive entry admits its directory and every
+/// descendant; an exact entry admits only its own path, whatever its kind.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PathEntry {
+    /// The absolute address and, for a recursive entry, the directory root.
+    pub path: PathBuf,
+    pub recursive: bool,
+}
+
+impl PathEntry {
+    /// Parses one configuration entry. A terminal `/**` is removed before
+    /// normalization, so `/**` alone covers `/`. No other glob syntax exists.
+    pub fn parse(text: &str) -> Option<Self> {
+        let (raw, recursive) = match text.strip_suffix("/**") {
+            Some("") => ("/", true),
+            Some(prefix) => (prefix, true),
+            None => (text, false),
+        };
+        if !raw.starts_with('/') || raw.contains('\0') {
+            return None;
+        }
+        Some(Self {
+            path: normalize(Path::new(raw)),
+            recursive,
+        })
+    }
+
+    /// The configuration spelling of this entry.
+    pub fn text(&self) -> String {
+        let path = self.path.to_string_lossy();
+        if !self.recursive {
+            return path.into_owned();
+        }
+        if self.path == Path::new("/") {
+            "/**".to_owned()
+        } else {
+            format!("{path}/**")
+        }
+    }
+}
+
+/// The Machine instruction file beside `config.toml`: `LLAME.md` in the
+/// selected configuration directory.
+///
+/// A relative override becomes absolute against the working directory, because
+/// every Machine address is absolute.
+pub fn instruction_file(config_dir: &Path) -> PathBuf {
+    let dir = if config_dir.is_absolute() {
+        config_dir.to_path_buf()
+    } else {
+        env::current_dir()
+            .unwrap_or_else(|_| PathBuf::from("/"))
+            .join(config_dir)
+    };
+    normalize(&dir.join(INSTRUCTION_FILE_NAME))
+}
 
 fn home() -> PathBuf {
     env::var_os("HOME").map_or_else(|| PathBuf::from("/"), PathBuf::from)

@@ -41,9 +41,16 @@ async fn attach_starts_one_daemon_and_reports_identity() {
         roots
             .roots
             .iter()
-            .map(|root| root.path.as_str())
+            .map(|root| (root.path.as_str(), root.exact))
             .collect::<Vec<_>>(),
-        vec![machine.root().to_string_lossy().as_ref()]
+        vec![
+            (machine.root().to_string_lossy().as_ref(), false),
+            (machine.instruction_file().to_string_lossy().as_ref(), true),
+        ]
+    );
+    assert_eq!(
+        roots.instruction_file.as_deref(),
+        Some(machine.instruction_file().to_string_lossy().as_ref())
     );
     let limits = client
         .get_limits(GetLimitsRequest::default())
@@ -82,18 +89,29 @@ async fn attach_refuses_a_different_config_directory_for_the_same_state() {
 }
 
 #[tokio::test]
-async fn roots_added_while_running_apply_to_the_next_call() {
+async fn paths_added_while_running_apply_to_the_next_call() {
     let machine = common::Machine::new();
     let (_child, channel) = machine.attach().await;
     let extra = machine.home.path().canonicalize().unwrap().join("extra");
     std::fs::create_dir(&extra).unwrap();
-    machine.cli(&["roots", "add", extra.to_str().unwrap()]);
+    machine.cli(&["paths", "add", extra.to_str().unwrap(), "--recursive"]);
     let roots = MachineServiceClient::new(channel)
         .list_roots(ListRootsRequest::default())
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(roots.roots.len(), 2);
+    assert_eq!(
+        roots
+            .roots
+            .iter()
+            .map(|root| (root.path.as_str(), root.exact))
+            .collect::<Vec<_>>(),
+        vec![
+            (machine.root().to_string_lossy().as_ref(), false),
+            (extra.to_string_lossy().as_ref(), false),
+            (machine.instruction_file().to_string_lossy().as_ref(), true),
+        ]
+    );
 }
 
 #[tokio::test]

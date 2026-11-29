@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stead/machine/v1/machine.proto.
  */
 export const file_stead_machine_v1_machine: GenFile = /*@__PURE__*/
-  fileDesc("Ch5zdGVhZC9tYWNoaW5lL3YxL21hY2hpbmUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiEgoQTGlzdFJvb3RzUmVxdWVzdCI6ChFMaXN0Um9vdHNSZXNwb25zZRIlCgVyb290cxgBIAMoCzIWLnN0ZWFkLm1hY2hpbmUudjEuUm9vdCJICgRSb290EgwKBHBhdGgYASABKAkSHQoQZmlsZXN5c3RlbV9ieXRlcxgCIAEoBEgAiAEBQhMKEV9maWxlc3lzdGVtX2J5dGVzIhIKEEdldExpbWl0c1JlcXVlc3QiPQoRR2V0TGltaXRzUmVzcG9uc2USKAoGbGltaXRzGAEgASgLMhguc3RlYWQubWFjaGluZS52MS5MaW1pdHMiQAoGTGltaXRzEhgKEG1heF9ydW5uaW5nX2pvYnMYASABKA0SHAoUbWF4X2pvYl9vdXRwdXRfYnl0ZXMYAiABKAQyxgEKDk1hY2hpbmVTZXJ2aWNlElkKCUxpc3RSb290cxIiLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFJvb3RzUmVxdWVzdBojLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFJvb3RzUmVzcG9uc2UiA5ACARJZCglHZXRMaW1pdHMSIi5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1Jlc3BvbnNlIgOQAgFiBnByb3RvMw");
+  fileDesc("Ch5zdGVhZC9tYWNoaW5lL3YxL21hY2hpbmUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiEgoQTGlzdFJvb3RzUmVxdWVzdCJuChFMaXN0Um9vdHNSZXNwb25zZRIlCgVyb290cxgBIAMoCzIWLnN0ZWFkLm1hY2hpbmUudjEuUm9vdBIdChBpbnN0cnVjdGlvbl9maWxlGAIgASgJSACIAQFCEwoRX2luc3RydWN0aW9uX2ZpbGUiVwoEUm9vdBIMCgRwYXRoGAEgASgJEh0KEGZpbGVzeXN0ZW1fYnl0ZXMYAiABKARIAIgBARINCgVleGFjdBgDIAEoCEITChFfZmlsZXN5c3RlbV9ieXRlcyISChBHZXRMaW1pdHNSZXF1ZXN0Ij0KEUdldExpbWl0c1Jlc3BvbnNlEigKBmxpbWl0cxgBIAEoCzIYLnN0ZWFkLm1hY2hpbmUudjEuTGltaXRzIkAKBkxpbWl0cxIYChBtYXhfcnVubmluZ19qb2JzGAEgASgNEhwKFG1heF9qb2Jfb3V0cHV0X2J5dGVzGAIgASgEMsYBCg5NYWNoaW5lU2VydmljZRJZCglMaXN0Um9vdHMSIi5zdGVhZC5tYWNoaW5lLnYxLkxpc3RSb290c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkxpc3RSb290c1Jlc3BvbnNlIgOQAgESWQoJR2V0TGltaXRzEiIuc3RlYWQubWFjaGluZS52MS5HZXRMaW1pdHNSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5HZXRMaW1pdHNSZXNwb25zZSIDkAIBYgZwcm90bzM");
 
 /**
  * @generated from message stead.machine.v1.ListRootsRequest
@@ -30,11 +30,19 @@ export const ListRootsRequestSchema: GenMessage<ListRootsRequest> = /*@__PURE__*
  */
 export type ListRootsResponse = Message<"stead.machine.v1.ListRootsResponse"> & {
   /**
-   * In configuration order.
+   * In configuration order, then the Machine instruction file when it is not listed.
    *
    * @generated from field: repeated stead.machine.v1.Root roots = 1;
    */
   roots: Root[];
+
+  /**
+   * Absolute path of `LLAME.md` beside `config.toml`; unset when the daemon cannot
+   * resolve one. It is also reported as an exact entry.
+   *
+   * @generated from field: optional string instruction_file = 2;
+   */
+  instructionFile?: string | undefined;
 };
 
 /**
@@ -45,24 +53,33 @@ export const ListRootsResponseSchema: GenMessage<ListRootsResponse> = /*@__PURE_
   messageDesc(file_stead_machine_v1_machine, 1);
 
 /**
- * A directory tree the daemon serves. Roots bound addressing; they are not a Sandbox.
+ * One registered address: a directory tree or one exact path. Paths bound addressing; they are
+ * not a Sandbox.
  *
  * @generated from message stead.machine.v1.Root
  */
 export type Root = Message<"stead.machine.v1.Root"> & {
   /**
-   * Absolute, canonical.
+   * Absolute.
    *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
-   * Total bytes of the filesystem holding the root; unset when unknown.
+   * Total bytes of the filesystem holding the directory root; unset for an exact
+   * entry and when unknown.
    *
    * @generated from field: optional uint64 filesystem_bytes = 2;
    */
   filesystemBytes?: bigint | undefined;
+
+  /**
+   * True when this entry admits only its exact path.
+   *
+   * @generated from field: bool exact = 3;
+   */
+  exact: boolean;
 };
 
 /**
@@ -129,9 +146,9 @@ export const LimitsSchema: GenMessage<Limits> = /*@__PURE__*/
   messageDesc(file_stead_machine_v1_machine, 5);
 
 /**
- * MachineService reports what this daemon serves: its roots and its limits. Both are set on the
- * Machine with `llame-machine roots` and `llame-machine limits`; the installation never changes
- * them.
+ * MachineService reports what this daemon serves: its registered paths and its limits. Both are
+ * set on the Machine with `llame-machine paths` and `llame-machine limits`; the installation
+ * never changes them.
  *
  * @generated from service stead.machine.v1.MachineService
  */

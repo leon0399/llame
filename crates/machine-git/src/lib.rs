@@ -1492,11 +1492,16 @@ mod tests {
         let config_dir = temp.path().join("config");
         fs::create_dir_all(&config_dir).unwrap();
         let config_file = config_dir.join("config.toml");
-        fs::write(&config_file, format!("roots = [\"{}\"]\n", root.display())).unwrap();
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
         let config = machine_core::ConfigHandle::open(config_file).unwrap();
         let context = Context {
             config: Arc::new(config),
             state_dir: temp.path().join("state"),
+            config_dir,
         };
         let git = Git {
             context,
@@ -1634,12 +1639,17 @@ mod tests {
         let config_dir = temp.path().join("config");
         fs::create_dir_all(&config_dir).unwrap();
         let config_file = config_dir.join("config.toml");
-        fs::write(&config_file, format!("roots = [\"{}\"]\n", root.display())).unwrap();
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
         let config = machine_core::ConfigHandle::open(config_file).unwrap();
         let git = Git {
             context: Context {
                 config: Arc::new(config),
                 state_dir: temp.path().join("state"),
+                config_dir,
             },
             create_cache: IdempotencyCache::default(),
             delete_cache: IdempotencyCache::default(),

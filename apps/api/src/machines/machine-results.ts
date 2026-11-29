@@ -208,13 +208,29 @@ export function isNativeFailure(
   return readNativeFailure(value) !== undefined;
 }
 
+/**
+ * A Machine's registered paths, or undefined when the answer is not the shape
+ * the protocol promises. `roots` is the one field every answer carries; an
+ * answer without the exact list names no exact entry, and one without the
+ * instruction file names none.
+ */
 export function readRootsListResult(
   value: JsonValue,
 ): RootsListResult | undefined {
   if (!isSerializableRecord(value)) return undefined;
-  const { roots } = value;
+  const { roots, exactPaths, instructionFile } = value;
 
-  return isTextList(roots) ? { roots: [...roots] } : undefined;
+  if (!isTextList(roots)) return undefined;
+
+  if (exactPaths !== undefined && !isTextList(exactPaths)) return undefined;
+
+  if (instructionFile != null && !isText(instructionFile)) return undefined;
+
+  return {
+    roots: [...roots],
+    exactPaths: exactPaths === undefined ? [] : [...exactPaths],
+    instructionFile: instructionFile ?? null,
+  };
 }
 
 export function readFsStatResult(value: JsonValue): FsStatResult | undefined {

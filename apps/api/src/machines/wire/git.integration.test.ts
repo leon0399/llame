@@ -51,7 +51,7 @@ describe('Git wire handlers against the real daemon', () => {
     execFileSync('git', ['-C', repository, 'commit', '-m', 'initial']);
     writeFileSync(join(repository, '.env'), 'SECRET=copied\n');
     writeFileSync(join(repository, '.worktreeinclude'), '.env\n');
-    execFileSync(MACHINE_BINARY, ['roots', 'add', root], {
+    execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
         LLAME_MACHINE_CONFIG_DIR: configDir,

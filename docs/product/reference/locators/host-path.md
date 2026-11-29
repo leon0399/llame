@@ -45,8 +45,8 @@ argument of `enter_workspace`; `file://` does not, and `bash` uses its own
 
 An absolute path or alias executes on the current Machine with that Machine's OS
 user authority and records its attempt against the Machine locator; it does not
-bind the Run to a worker. The Machine's daemon serves it, so the path must lie
-inside that Machine's registered roots. A valid alias addresses the same Machine
+bind the Run to a worker. The Machine's daemon serves it, so an exact path or a
+directory root must admit the path. A valid alias addresses the same Machine
 exactly as an absolute path does; Workspace root does not affect them. Every
 result reports the canonical `machine://` locator of the decoded path, never the
 submitted spelling.
@@ -100,7 +100,7 @@ the selector grammar ([selectors](../selectors.md#malformed-selectors)).
 `not_found` reports an absent path or a trailing separator on a file, and
 `directory_too_large` a directory over the traversal budget. `not_regular_file`
 and `file_exists` belong to mutations. `path_not_registered` reports a target
-outside the current Machine's registered roots, and `machine_unavailable` a
+outside the current Machine's registered paths, and `machine_unavailable` a
 Machine that is unreachable. The shared vocabulary is in
 [read](../tools/read.md#errors).
 

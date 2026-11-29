@@ -1073,7 +1073,13 @@ function answerMachineRequest(
 ): MachineAnswer | Promise<MachineAnswer> | undefined {
   switch (call.method) {
     case 'roots.list':
-      return { value: { roots: [...roots] } satisfies RootsListResult };
+      return {
+        value: {
+          roots: [...roots],
+          exactPaths: [],
+          instructionFile: null,
+        } satisfies RootsListResult,
+      };
     case 'fs.stat':
     case 'fs.list':
     case 'fs.read':

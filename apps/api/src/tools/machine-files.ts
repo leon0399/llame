@@ -18,7 +18,7 @@ import {
 import { readRootsListResult } from '../machines/machine-results';
 import { type MachineRequestEnvelope } from '../machines/machine-session';
 import { type MachineConnector } from '../machines/machine-connector.service';
-import { boundMachineRoots } from '../machines/machines-status';
+import { boundMachinePaths } from '../machines/machines-status';
 import {
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
@@ -219,18 +219,24 @@ function machineListing(
     const result = readRootsListResult(raw);
 
     if (result === undefined) return machineUnusableResult(name);
-    const roots = boundMachineRoots(result.roots);
+    const roots = boundMachinePaths(result.roots);
+    const exactPaths = boundMachinePaths(result.exactPaths);
 
-    const lines = roots.map((root) => {
-      const location =
-        formatMachineLocator(name, root) ?? `${machinePrefix(name)}${root}`;
+    const locator = (path: string) =>
+      formatMachineLocator(name, path) ?? `${machinePrefix(name)}${path}`;
 
-      return `- ${location}${root.endsWith('/') ? '' : '/'}`;
-    });
+    // A trailing separator marks a directory root, so an exact entry's locator
+    // stays the address a file tool accepts.
+    const lines = [
+      ...roots.map(
+        (root) => `- ${locator(root)}${root.endsWith('/') ? '' : '/'}`,
+      ),
+      ...exactPaths.map((path) => `- ${locator(path)}`),
+    ];
 
     return listingResult(
       machinePrefix(name),
-      lines.length === 0 ? ['(no registered roots)'] : lines,
+      lines.length === 0 ? ['(no registered paths)'] : lines,
     );
   });
 }

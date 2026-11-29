@@ -90,7 +90,7 @@ read, created, or modified.
 Each scheme's directory or catalog listing is documented on its own page: an
 absolute path and `file://` in [absolute paths](host-path.md), a Space directory in
 [kb](kb.md), a package directory and the catalog in [skill](skill.md), a
-Machine's status and registered roots in [machine](machine.md), an external
+Machine's status and registered paths in [machine](machine.md), an external
 host's directory in [ssh](ssh.md), a Chat collection and message index in
 [Chat locators](chat.md), a Chat's artifacts oldest first and a `bash`
 artifact's streams in [artifact](artifact.md), a Chat's jobs oldest first in
@@ -115,7 +115,7 @@ symbolic-link component on `kb://`, an absent path, a `media://` id the owner
 does not hold, an `artifact://` or `job://` locator of another Chat or a missing
 part, and a missing or foreign [`projects://`](projects.md) UUID. A Project
 mutation is `unsupported_operation`. `path_not_registered` reports a target
-outside the current Machine's registered roots, and `machine_unavailable` an
+outside the current Machine's registered paths, and `machine_unavailable` an
 unreachable Machine. The shared native vocabulary is in
 [read](../tools/read.md#errors).
 

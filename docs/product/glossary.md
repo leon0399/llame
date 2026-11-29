@@ -415,8 +415,18 @@ independent of where that environment runs or how it is confined.
 _Avoid_: image, template
 
 **Machine root**:
-A directory a Machine declares addressable. It bounds addressing, not
-authority.
+A path a Machine declares addressable: a directory root or an exact path. It
+bounds addressing, not authority.
+
+**Directory root**:
+A Machine root that admits its directory and every path below it, written with
+a terminal `/**`.
+_Avoid_: tree root, recursive root
+
+**Exact path**:
+A Machine root that admits only one file, written without a terminal `/**`. It
+admits a file stat, read, edit, and write, and no directory operation.
+_Avoid_: file root, single-file root
 
 **SSH host**:
 A remote computer reached directly through an `ssh://` locator. It is not a

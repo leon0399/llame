@@ -51,7 +51,7 @@ import {
   type MachineSshTransportFactory,
 } from './machine-ssh-transport';
 import {
-  boundMachineRoots,
+  boundMachinePaths,
   boundMachineVersion,
   type MachineContact,
 } from './machines-status';
@@ -112,7 +112,7 @@ function helloContact(hello: HelloResult): Omit<MachineContact, 'name' | 'at'> {
     hubProtocolVersion: PROTOCOL_VERSION,
     daemonProtocolVersion: hello.protocolVersion,
     daemonVersion: boundMachineVersion(hello.daemonVersion),
-    roots: boundMachineRoots(hello.roots),
+    roots: boundMachinePaths(hello.roots),
   };
 }
 

@@ -1,1 +1,1 @@
-export const MACHINE_PROTOCOL_VERSION = 8;
+export const MACHINE_PROTOCOL_VERSION = 9;

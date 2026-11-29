@@ -59,7 +59,14 @@ export type IncompatibleVersionData = {
 
 export type RootsListParams = { readonly envelope: RequestEnvelope };
 
-export type RootsListResult = { readonly roots: ReadonlyArray<string> };
+export type RootsListResult = {
+  /** The directory roots, in configuration order. */
+  readonly roots: ReadonlyArray<string>;
+  /** The exact file addresses, in configuration order. */
+  readonly exactPaths: ReadonlyArray<string>;
+  /** `LLAME.md` beside the daemon's `config.toml`, or null when unreported. */
+  readonly instructionFile: string | null;
+};
 
 export type FsStatKind = "file" | "directory" | "other" | "missing";
 

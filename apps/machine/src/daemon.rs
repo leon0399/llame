@@ -93,10 +93,12 @@ fn serve() -> anyhow::Result<()> {
         bail!("another daemon already runs for {}", state_dir.display());
     };
     let identity = Identity::load()?;
-    let config = ConfigHandle::open(config_file(&paths::config_dir()))?;
+    let config_dir = paths::config_dir();
+    let config = ConfigHandle::open(config_file(&config_dir))?;
     let context = Context {
         config: Arc::new(config),
         state_dir,
+        config_dir,
     };
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async move {

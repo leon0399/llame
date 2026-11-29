@@ -19,16 +19,39 @@ import {
 } from './machine-results';
 
 describe('readRootsListResult', () => {
-  it('accepts and copies the list', () => {
-    expect(readRootsListResult({ roots: ['/a'] })).toEqual({ roots: ['/a'] });
+  it('accepts and copies both kinds and the instruction file', () => {
+    expect(
+      readRootsListResult({
+        roots: ['/a'],
+        exactPaths: ['/a/notes.md'],
+        instructionFile: '/a/LLAME.md',
+      }),
+    ).toEqual({
+      roots: ['/a'],
+      exactPaths: ['/a/notes.md'],
+      instructionFile: '/a/LLAME.md',
+    });
   });
 
-  it.each([[{}], [{ roots: [1] }], [{ roots: null }], ['/a']])(
-    'refuses %j',
-    (value) => {
-      expect(readRootsListResult(value)).toBeUndefined();
-    },
-  );
+  it('reads an answer without the optional fields as directory roots only', () => {
+    expect(readRootsListResult({ roots: ['/a'] })).toEqual({
+      roots: ['/a'],
+      exactPaths: [],
+      instructionFile: null,
+    });
+  });
+
+  it.each([
+    [{}],
+    [{ roots: [1] }],
+    [{ roots: null }],
+    [{ roots: ['/a'], exactPaths: [1] }],
+    [{ roots: ['/a'], exactPaths: null }],
+    [{ roots: ['/a'], instructionFile: 1 }],
+    ['/a'],
+  ])('refuses %j', (value) => {
+    expect(readRootsListResult(value)).toBeUndefined();
+  });
 });
 
 describe('readNativeFailure', () => {

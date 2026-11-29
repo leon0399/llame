@@ -12,6 +12,7 @@ import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { type Db } from '../db/tenant-db.service';
 import { MachineConnector } from '../machines/machine-connector.service';
+import { parseMachineLocator } from '../machines/machine-locator';
 import { type MachineStatusView } from '../machines/machines-status';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
@@ -475,7 +476,42 @@ describe('Machine listings', () => {
     expect(session.requests).toEqual(['roots.list']);
   });
 
-  it('says so when a Machine has no registered roots', async () => {
+  it('lists exact addresses apart from directory roots', async () => {
+    const { connector } = fixture({
+      answers: {
+        'roots.list': {
+          value: {
+            roots: ['/srv/app/'],
+            exactPaths: ['/srv/notes.md', '/srv/machine/LLAME.md'],
+            instructionFile: '/srv/machine/LLAME.md',
+          },
+        },
+      },
+    });
+
+    const result = await runTool(
+      nativeReadTool,
+      { path: 'machine://devl' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'success',
+      path: 'machine://devl',
+      content:
+        '- machine://devl/srv/app/\n' +
+        '- machine://devl/srv/notes.md\n' +
+        '- machine://devl/srv/machine/LLAME.md',
+    });
+    expect(parseMachineLocator('machine://devl/srv/notes.md')).toEqual({
+      kind: 'path',
+      name: 'devl',
+      path: '/srv/notes.md',
+    });
+  });
+
+  it('says so when a Machine has no registered paths', async () => {
     const { connector } = fixture({
       answers: { 'roots.list': { value: { roots: [] } } },
     });
@@ -487,7 +523,7 @@ describe('Machine listings', () => {
         context(connector),
         5,
       ),
-    ).resolves.toMatchObject({ content: '(no registered roots)' });
+    ).resolves.toMatchObject({ content: '(no registered paths)' });
   });
 
   it('refuses an unconfigured Machine root set without a link', async () => {

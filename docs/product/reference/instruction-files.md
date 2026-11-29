@@ -306,7 +306,7 @@ exports, and search projections expose neither the item's text nor its metadata.
 Machine triggers, host triggers included, need the target Machine's registered
 roots. A host walk is bounded by the host Machine's roots; see
 [machine locators](locators/machine.md#configured-by) and
-[register roots](../operator/machines.md#register-roots).
+[register paths](../operator/machines.md#register-paths).
 
 The `read` reject rule that excludes a path from every load is configured under
 [instruction files](../operator/native-files.md#instruction-files).

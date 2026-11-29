@@ -2,9 +2,9 @@ syntax = "proto3";
 
 package stead.machine.v1;
 
-// MachineService reports what this daemon serves: its roots and its limits. Both are set on the
-// Machine with `llame-machine roots` and `llame-machine limits`; the installation never changes
-// them.
+// MachineService reports what this daemon serves: its registered paths and its limits. Both are
+// set on the Machine with `llame-machine paths` and `llame-machine limits`; the installation
+// never changes them.
 service MachineService {
   rpc ListRoots(ListRootsRequest) returns (ListRootsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
@@ -17,16 +17,23 @@ service MachineService {
 message ListRootsRequest {}
 
 message ListRootsResponse {
-  // In configuration order.
+  // In configuration order, then the Machine instruction file when it is not listed.
   repeated Root roots = 1;
+  // Absolute path of `LLAME.md` beside `config.toml`; unset when the daemon cannot
+  // resolve one. It is also reported as an exact entry.
+  optional string instruction_file = 2;
 }
 
-// A directory tree the daemon serves. Roots bound addressing; they are not a Sandbox.
+// One registered address: a directory tree or one exact path. Paths bound addressing; they are
+// not a Sandbox.
 message Root {
-  // Absolute, canonical.
+  // Absolute.
   string path = 1;
-  // Total bytes of the filesystem holding the root; unset when unknown.
+  // Total bytes of the filesystem holding the directory root; unset for an exact
+  // entry and when unknown.
   optional uint64 filesystem_bytes = 2;
+  // True when this entry admits only its exact path.
+  bool exact = 3;
 }
 
 message GetLimitsRequest {}

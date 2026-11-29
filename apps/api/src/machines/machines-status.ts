@@ -109,13 +109,13 @@ export function deriveMachineStatus(
 }
 
 /**
- * The registered roots a Machine reported, bounded and normalized: absolute
- * POSIX paths only, deduplicated in order, at most {@link MACHINE_ROOTS_LIMIT}
- * of them, each at most {@link MACHINE_ROOT_MAX_LENGTH} characters. A Machine
- * is untrusted input, so nothing it sends reaches a column or a response
+ * Registered paths a Machine reported, bounded and normalized: absolute POSIX
+ * paths only, deduplicated in order, at most {@link MACHINE_ROOTS_LIMIT} of
+ * them, each at most {@link MACHINE_ROOT_MAX_LENGTH} characters. A Machine is
+ * untrusted input, so nothing it sends reaches a column or a response
  * unbounded.
  */
-export function boundMachineRoots(
+export function boundMachinePaths(
   roots: ReadonlyArray<string> | undefined,
 ): ReadonlyArray<string> {
   if (roots === undefined) return [];
