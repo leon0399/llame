@@ -22,13 +22,18 @@ configuration: the Machine daemon.
 
 ## What Changes
 
-- The Machine daemon resolves one `LLAME.md` in its own configuration
-  directory, the directory `config.toml` already lives in, reports the
-  selected path in its root-list response, and admits that one path to its
-  file service; every other path of that directory stays refused. Reads and
-  writes there follow the ordinary permission groups, so an owner whose rules
-  allow it can maintain the file from a Run. A missing file changes nothing,
-  so a fresh box is unchanged.
+- The daemon's root model gains single-file roots: the configuration
+  accepts a `files` list beside `roots`, the guard admits each file root at
+  its exact path for every call class, and the root-list response reports
+  them. Reads and writes there follow the ordinary permission groups, so an
+  owner can expose any individual file — a dotfile, a note, a script — to
+  agent maintenance without opening its whole directory.
+- The Machine instruction file is one such file root, seeded by the daemon:
+  it resolves `LLAME.md` in its own configuration directory, the directory
+  `config.toml` already lives in, admits it through the same rule, and marks
+  it with an `instruction_file` field on the root-list response; every other
+  path of that directory stays refused. A missing file still names a
+  writable target, so a fresh box is unchanged.
 - Every instruction-file load on a Machine — Workspace entry, a native
   file-tool target, an admitted Machine prompt import — also loads that
   Machine's file, before the registered-root chain, under the existing
@@ -56,28 +61,29 @@ None.
 
 ### Modified Capabilities
 
-- `machine-daemon`: the daemon selects the instruction-file path in its
-  configuration directory, reports it in the root-list response, and admits
-  that one path to its file service for reads and writes.
-- `remote-machines`: every Machine instruction-file load also loads the
-  Machine instruction file whose path the root list reports, before the
-  chain; a daemon that reports no file loads nothing for it.
+- `machine-daemon`: single files register as file roots beside directory
+  roots; the daemon seeds its instruction file as one and reports both.
+- `remote-machines`: registered roots cover single files, chains anchor
+  only in directory roots, the Machine listing names file roots, and every
+  instruction-file load also loads the reported Machine instruction file
+  before the chain.
 - `instruction-files`: the Machine instruction file is the broadest tier of a
   bundle, with its own scope statement in the item.
 
 ## Impact
 
-- **Rust daemon and protocol** (`apps/machine`, `crates/machine-*`): one
-  additive `instruction_file` field on the existing root-list response in
-  `stead.machine.v1` plus the required protocol version bump; no new RPC and
-  no new message. The guard admits one daemon-resolved path beside its roots;
-  every other path of that directory stays refused, and writes follow the
-  ordinary permission groups. The frozen bootstrap service does not change.
+- **Rust daemon and protocol** (`apps/machine`, `crates/machine-*`): two
+  additive fields on the existing root-list response in `stead.machine.v1`
+  (`files` and `instruction_file`) plus the required protocol version bump;
+  no new RPC and no new message. The configuration gains an optional `files`
+  list and `RootGuard` admits file roots exactly; the seeded instruction
+  file is the only built-in. The frozen bootstrap service does not change.
 - **Hub** (`apps/api`): the Machine instruction probe receives the reported
   path with the root list it already fetches, probes it like any chain
   candidate, and the instructions producer includes it in pending trigger
   loads; the item template gains its scope statement.
 - **Docs**: `docs/product/reference/instruction-files.md`,
-  `docs/product/operator/machines.md`, and the glossary.
+  `docs/product/operator/machines.md`, and the glossary, whose **Machine
+  root** term widens to a directory tree or a single file.
 - **No database, migration, or web changes**: the owner chip already renders
   instruction metadata, so the file appears there without new UI work.

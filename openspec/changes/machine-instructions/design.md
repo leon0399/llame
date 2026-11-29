@@ -21,9 +21,11 @@ proposal.md for motivation.
 
 **Goals:**
 
-- One optional file per Machine, addressed through one admitted path beside
-  the registered roots, with reads and writes decided by the existing
-  permission groups.
+- Single files register as roots beside directory trees, so admission has
+  no special-cased path and reads and writes pass the existing permission
+  groups.
+- One optional file per Machine, seeded by the daemon from the same file-root
+  mechanism, so it costs no addressing concept of its own.
 - Reuse of the existing trigger, epoch, dedupe, permission, bound, and
   disclosure machinery, so the file costs no new context-injection concept
   beyond its tier and its framing sentence.
@@ -36,7 +38,9 @@ proposal.md for motivation.
   mitigation until a real need exists.
 - Auto-discovered environment facts. The daemon reports `Facts` already;
   a rendered facts card is a separate follow-up.
-- Any change to the frozen bootstrap service or to root-guarded addressing.
+- Any change to the frozen bootstrap service. File roots generalize root
+  addressing itself, as a reviewed decision of this change, not a side
+  effect.
 
 ## Decisions
 
@@ -57,48 +61,58 @@ No `.local` variant: the whole directory is per-box by nature. Whether the
 file is tracked in dotfiles or hand-written on the box is provenance outside
 llame.
 
-### D2: Discovery, reads, and writes ride the existing calls — no new procedure
+### D2: File roots generalize admission — no special-cased path
 
-Every instruction body on a Machine is already read through the Run's audited
-read under the read permission group, and discovery already uses the daemon
-`fs.stat` and `fs.list`. The Machine instruction file joins that pipeline
-instead of adding a second one.
+The guard's job is addressing, and it already admits whole directory trees
+(`RootGuard::resolve` over `roots`, `crates/machine-core/src/guard.rs`).
+Single files become a second root kind instead of a hard-coded exception: the
+daemon configuration gains a `files` list beside `roots`
+(`crates/machine-core/src/config.rs`), and the guard admits each file root at
+its exact path for every call class, because it is class-agnostic today. A
+path below or beside a file root keeps the outside-root refusal, and the
+daemon never creates a file root's parent. Calls through a file root behave as
+calls under a root: symlink resolution, kind, size, a result that names the
+absolute host path, and a write that renames over the resolved target, so a
+dotfiles link survives the edit. Reads and writes there pass the ordinary
+permission groups, so an owner whose rules allow it can have an agent maintain
+the file — the general case Leo asked for, and the instruction file is one
+instance of it.
 
-- **Admission.** The file service admits exactly one path outside registered
-  roots: the candidate `<config_dir>/LLAME.md`. `RootGuard::resolve`
-  (`crates/machine-core/src/guard.rs`) gains that single path beside its roots
-  for every call class, because the guard is class-agnostic today. Calls
-  through it behave as calls under a root: symlink resolution, kind, size, a
-  result that names the absolute host path, and a write that renames over the
-  resolved target, so a dotfiles link survives the edit. The rest of the
-  configuration directory keeps the outside-root refusal.
-- **Write authority belongs to the permission group.** Admission decides
-  reach, not permission. A write to the path passes the same group, clauses,
-  and mode as any other path, so an owner whose rules allow writing that
-  directory may have the agent maintain the file, and a box that must stay
-  hand-authored adds a reject clause. There is no new clause type and no
-  write special case.
-- **Discovery.** The hub cannot resolve the path by convention, because
-  `LLAME_MACHINE_CONFIG_DIR` and `$XDG_CONFIG_HOME` belong to the box. The
-  daemon reports the candidate's canonical path in `ListRootsResponse`, one
-  optional `instruction_file` field, whether or not the file exists — an
-  absent file still names a writable target. The hub's existing `fs.stat`
-  decides whether a block renders. The probe already caches the root list
-  once per Machine per attempt (`cachedRoots`), so discovery costs no call of
-  its own.
-- **Protocol cost.** One additive field on one existing response; no new RPC
+- **The Machine instruction file is seeded, not special-cased.** The daemon
+  resolves `<config_dir>/LLAME.md` and seeds it into the same file-root set
+  the configured `files` populate, admitted by the same guard rule. The rest
+  of the configuration directory keeps the outside-root refusal, so the seed
+  is the one built-in, exactly as the host Machine is a configured Machine.
+- **Reporting.** `ListRootsResponse` gains two additive fields: `files`, every
+  admitted single-file root in configuration order with the seeded one last,
+  and `instruction_file`, marking which one is the tier file. Directory roots
+  keep the existing `roots` field untouched, so every existing consumer —
+  chain anchoring, status disks, Workspace entry — is unchanged. The
+  `machine://<name>` listing names the file roots beside the directory roots.
+- **Discovery.** The hub cannot resolve the instruction path by convention,
+  because `LLAME_MACHINE_CONFIG_DIR` and `$XDG_CONFIG_HOME` belong to the box.
+  The daemon reports the selected path whether or not the file exists — an
+  absent file still names a writable target — and the hub's existing
+  `fs.stat` decides whether a block renders. The reported path is the
+  selected path, not a link target, so a read must name it and resolution
+  follows it, as under a root. The probe already caches the root list once
+  per Machine per attempt (`cachedRoots`), so discovery costs no call of its
+  own.
+- **Protocol cost.** Two additive fields on one existing response; no new RPC
   and no new message. Every change to `stead.machine.v1` bumps
   `protocol.json`, and the hub then reports mismatched daemons
   update-required, so rollout is the existing replacement machinery.
 
 Alternatives rejected: a dedicated `GetInstructionFile` RPC (review feedback
 on #2019 — a second content pipeline for one file, buying nothing over the
-read channel every other instruction body already uses); pure convention
-(`~/.config/llame-machine/LLAME.md` — silently wrong on every env-overridden
-box, and the hub cannot learn the daemon OS user's home); registering the
-configuration directory as a root (exposes `config.toml`, `instance.json`,
-and `daemon.log` to every tool); a bootstrap `GetInfo` field (the service is
-frozen).
+read channel every other instruction body already uses); a single hard-coded
+admitted path for `LLAME.md` only (review feedback on #2019 — one special
+case where a general file-root kind serves the same need and every other
+single-file use case besides); pure convention (`~/.config/llame-machine/
+LLAME.md` — silently wrong on every env-overridden box, and the hub cannot
+learn the daemon OS user's home); registering the configuration directory as
+a root (exposes `config.toml`, `instance.json`, and `daemon.log` to every
+tool); a bootstrap `GetInfo` field (the service is frozen).
 
 ### D3: Hub fetch — once per Machine per attempt, inside the probe
 
@@ -155,29 +169,32 @@ store path, fails the write normally.
 
 ## Risks / Trade-offs
 
-- [Shared-box steering: any owner whose Run may write the file reaches every
-  owner's Runs] → Rank, audience, and third-party framing bound what the file
-  can claim, a reject clause is the operator's control, and per-owner overlays
-  are the recorded follow-up if a shared-box need becomes real.
+- [Shared-box steering: any owner whose Run may write an admitted file
+  reaches every owner's Runs] → Rank, audience, and third-party framing bound
+  what the instruction file can claim, a reject clause is the operator's
+  control for any file root, and per-owner overlays are the recorded follow-up
+  if a shared-box need becomes real.
 - [A model-written file drifts or contradicts its box] → The write is an
   ordinary audited call with its permission decision, the diff is reviewable
   in the owner's dotfiles, and the file loses to every deeper file.
+- [File roots widen addressing by operator choice] → Each `files` entry is
+  one deliberate path, invisible to a box that declares none; the seeded
+  instruction file is the only built-in, and the delta's scenarios pin the
+  sibling refusal (D2, D6).
 - [Context budget: one more file on every Machine-touching epoch] → The
   existing per-file 32 KiB cut and the epoch dedupe apply unchanged; a box
   with no file costs nothing beyond the root list the probe already fetches.
 - [Stale environment claims] → The page reader reads at each first epoch
   load, so staleness is epoch-bounded like every chain file; the future
   facts card is the structural fix for the discoverable half.
-- [The guard exception widens addressing by one path] → One owned path
-  resolved by the daemon, under the permission groups; every other path of the
-  configuration directory keeps the outside-root refusal, and the delta's
-  scenarios pin it (D2, D6).
 
 ## Migration Plan
 
-No durable data changes. Rollback is reverting the PRs; a box disables the
-feature by removing or emptying the file. Old daemons simply report nothing
-until the replacement machinery upgrades them.
+No durable data changes. The daemon configuration gains an optional `files`
+list; an absent list means no file roots, so existing boxes are unchanged.
+Rollback is reverting the PRs; a box disables the feature by removing or
+emptying the file. Old daemons simply report nothing until the replacement
+machinery upgrades them.
 
 ## Open Questions
 
