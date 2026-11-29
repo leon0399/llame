@@ -2,7 +2,7 @@
 
 ### Requirement: Fixed transport for a key-only entry
 
-An `opencode-go` provider entry MUST execute the model's resolved wire under `provider-api-selection`. It MUST send each request to the endpoint that llame's code fixes, with the entry's own credential. The entry MUST accept no destination from the operator. It declares a `key` or a `credential`, and no endpoint field. A configuration that supplies an endpoint field MUST fail at boot. A `key` MUST resolve once at startup through the interpolation contract. A `credential` MUST resolve at each request, as `credential-store` defines. The credential MUST NOT appear in a log, an error, a telemetry record, model context, or owner-visible output. A `key` that resolves empty with no `credential` MUST fail startup and name the entry and the field. The gateway authenticates every request, so a keyless Go entry is not a usable configuration. The client MUST reject redirects, so neither the credential nor the session header follows a redirect off the fixed endpoint. Startup MUST contact no endpoint and MUST NOT validate the eligibility of a model. No ambient environment variable MUST move or authenticate a request.
+An `opencode-go` provider entry MUST execute the model's resolved wire under `provider-api-selection`. It MUST send each request to the endpoint that llame's code fixes, with the entry's own credential. The entry MUST accept no destination from the operator. It declares a `key` or a `credential`, and no endpoint field. A configuration that supplies an endpoint field MUST fail at boot. A `key` MUST resolve once at startup through the interpolation contract. A `credential` MUST resolve at each request, as `credential-store` defines. The credential MUST NOT appear in a log, an error, a telemetry record, model context, or owner-visible output. A `key` that resolves empty with no `credential` MUST fail startup and name the entry and the field. The gateway authenticates every request, so a keyless Go entry is not a usable configuration. The client MUST reject redirects, so neither the credential nor the session header follows a redirect off the fixed endpoint. Startup MUST contact no endpoint and MUST NOT validate the eligibility of a model. An ambient environment variable MUST NOT move or authenticate a request.
 
 #### Scenario: An entry boots from its key alone
 
@@ -30,7 +30,7 @@ An `opencode-go` provider entry MUST execute the model's resolved wire under `pr
 
 #### Scenario: No endpoint is contacted at startup
 
-- **WHEN** an instance with a valid `opencode-go` entry starts
+- **WHEN** an installation with a valid `opencode-go` entry starts
 - **THEN** startup completes, and llame does not contact the gateway
 - **AND** an unreachable endpoint or an invalid credential shows at request time, not at boot
 

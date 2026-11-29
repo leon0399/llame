@@ -35,3 +35,17 @@ A header string MUST resolve `{env:…}` and `{path:…}` once at startup under 
 
 - **WHEN** a provider header is `"X-Api-Key": "{credential:gw}"`, and the store holds no `gw` Credential
 - **THEN** the request fails with the failure class `auth` and is not sent
+
+### Requirement: Every language-model request carries the rendered headers
+
+Every language-model request of a provider client MUST carry the effective header map of the entry, rendered for that request. This rule covers streaming requests and structured-generation requests, and also compaction and title generation. llame MUST NOT put rendered headers in model context, persisted message parts, or owner-visible output. Embedding, decision, and rerank requests MUST carry the nonempty headers of the same account map. They MUST render `{credential:…}` per request and MUST omit each header with a session placeholder, because those calls have no Chat identity.
+
+#### Scenario: A configured custom header reaches the provider
+
+- **WHEN** an `openai-completions` entry declares `"headers": { "x-litellm-tags": "llame" }`
+- **THEN** its streaming and structured requests both carry `x-litellm-tags: llame`
+
+#### Scenario: A rerank request renders a Credential header
+
+- **WHEN** a `cohere-rerank` entry declares `"headers": { "X-Api-Key": "{credential:gw}" }`, and the operator imports a new key for `gw` after startup
+- **THEN** the next rerank request carries the new key in `X-Api-Key`

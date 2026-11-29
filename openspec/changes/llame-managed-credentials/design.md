@@ -96,7 +96,11 @@ Columns: `id uuid`, `owner_user_id uuid null` (always null in this change), `nam
 text` (`static` or `openai-codex`), `kind text` (`api_key` or `oauth`), `status text` (`active` or
 `needs_login`), `version bigint`, `key_id text`, `payload_format smallint`, `payload bytea`,
 `expires_at timestamptz null`, `account_label text null`, `refresh_owner text null`,
-`refresh_lease_until timestamptz null`, `exchange_version bigint null`, `created_at`, `updated_at`.
+`refresh_lease_until timestamptz null`, `exchange_version bigint null`, `exchange_started_at timestamptz null`,
+`created_at`, `updated_at`. A payload, `status`, or `key_id` write increments `version`; the lease
+and exchange columns change without an increment, so a refresh does not fence itself out. Every
+version-incrementing write (refresh result, `needs_login`, login, import, rotation) also clears
+`refresh_owner`, `refresh_lease_until`, `exchange_version`, and `exchange_started_at`.
 A partial unique index holds one installation row per `name`.
 
 The only policy is `credential_system`, `for all`, with `owner_user_id is null and
@@ -116,7 +120,8 @@ service (duplicate encryption and rotation); an advisory lock instead of lease c
 ### D2: AES-256-GCM payload bound to the row
 
 Format 1: `payload = nonce(12) || ciphertext || tag(16)` with `node:crypto`. The associated data is
-the UTF-8 JSON array `[payload_format, id, owner_user_id ?? "", service, kind]`. The plain text is JSON:
+the UTF-8 JSON array `[payload_format, id, owner_user_id ?? "", name, service, kind]`. `name` is
+immutable per row, and binding it stops a swap of two rows' names, which #1847 Q4 did not list. The plain text is JSON:
 `{ key }` for `api_key`; `{ accessToken, refreshToken, idToken, accountId }` for Codex. `expires_at`
 and `account_label` (the id token's email) stay plain, as metadata of #1846 Q3.
 
@@ -158,7 +163,11 @@ interpolation library (it would need the database at load time).
 
 ### D4: Startup key check in every process
 
-A `CredentialKeyCheck` provider runs on module init in the API, worker, and command processes. It
+A `CredentialKeyCheck` provider runs on module init in the API, worker, and the decrypting
+commands (`login`, `import`, `rotate-keys`). `status` and `disconnect` skip it: they read metadata
+and delete rows without a decrypt, so the operator can remove a row whose key is lost. Disconnect
+then reports that revocation was not attempted. A login or an import with no configured key fails
+before any write. It
 reads `select distinct key_id from stored_credentials` under the marker and fails startup with the missing
 key id. With no row, it needs no key. This is the only startup read of the store; a declared
 Credential with no row never blocks startup.
@@ -171,18 +180,35 @@ field to the process's protected set (D8), and refreshes first when the token ex
 minutes (D6). A config `key` is wrapped as a fixed source with no store read, so config-only
 providers keep their behavior.
 
-Each client takes a `credentialSource` in place of a string. The four chat wires get a `fetch`
-wrapper that sets `Authorization` (`x-api-key` for Messages) and, for Codex, `ChatGPT-Account-ID` on
-each HTTP call; the SDK `apiKey` becomes the keyless placeholder that the wrapper replaces
-(`openai-model-client.ts:46-57`). `DecisionsService` and the embedding backend call the source per
-request instead of capturing `provider.key`. The header renderer resolves `{credential:…}` through
-the same resolver.
+Each client takes a `credentialSource` in place of a string. The chat wires get a `fetch` wrapper
+that sets `Authorization` (`x-api-key` for Messages) and, for Codex, `ChatGPT-Account-ID` on each HTTP
+send; the SDK `apiKey` becomes the keyless placeholder that the wrapper replaces
+(`openai-model-client.ts:46-57`). The installed SDKs build their auth headers before they call
+`fetch` (`@ai-sdk/openai` 3.0.97, `@ai-sdk/anthropic` 3.0.118, `@ai-sdk/openai-compatible` 2.0.75),
+so the wrapper can replace them. The wrapper records the value it sent on the send, which D7 reads.
 
-An unusable Credential throws a `ProviderFailure` of class `auth` with the owner-visible message
-"Credential `<name>` needs a new login by the operator." before any network call, and logs the name
-and `pnpm --filter api credential:login <name>` (or `import <name>`). It reaches the Run through
-`settleFailedSend` or `failSynchronousThrow` (`run-execution.service.ts:5280-5341,6759-6790`), so it
-is a run-level failure. A database error stays a thrown infrastructure error, which the queue retries.
+The side lanes read the source per request at these sites: `decisions.service.ts:648-700` (with the
+`key === null` skip at `:659`), `decision-client.ts:80-81,85,298`, `rerank-client.ts:116-117,217`,
+`search-embed.worker.ts:111-119`, `chat-search-query-embedder.ts:65`, and
+`openai-embedding-backend.ts:330-341`. `provider-routing.ts:148-151` accepts a `credential` in place
+of a nonblank key. The served-model checks compare against the current key and every earlier member.
+
+Header templates become typed parts (`literal`, `session`, `credential`) in place of the string
+parts joined by the session id (`request-headers.ts:10-12,44-67`). The `fetch` wrapper renders the
+`credential` parts on each HTTP send, on every lane, so a D7 re-send carries the current value.
+
+An unusable Credential on a language-model request throws a `ProviderFailure` of class `auth` with
+the owner-visible message "Credential `<name>` needs a new login by the operator." before any network
+call. The log names the Credential and `pnpm --filter api credential:login <name>` (or
+`credential:import <name>`). It reaches the Run through `settleFailedSend` or `failSynchronousThrow`
+(`run-execution.service.ts:5280-5341,6759-6790`), so it is a run-level failure. A store or database
+error throws `CredentialStoreError`, which `classifiedFailure` and `StreamRecovery.classify` rethrow
+unchanged, as they rethrow `InvalidArgumentError` (`request-recovery.ts:239`,
+`provider-failure-middleware.ts:82-100`). The worker's catch then leaves it to the queue retry
+(`runs-worker.service.ts:429-437`). On the decision and rerank lanes an unusable Credential returns
+`unavailable` with the reason `credential` before the retry loop (`decision-client.ts:166-185,226-239`).
+On the embedding lane it is a transient failure that records nothing, and so is HTTP 401 on a
+stored key.
 
 Rejected: an SDK `headers` function (not every wire takes one); a client rebuilt per request (it
 loses the per-attempt state that `request-recovery.ts` keeps).
@@ -209,10 +235,20 @@ For version `v`:
    'needs_login'`, `version = v + 1`, and clears the lease, `where id = $id and version = $v`.
 
 A waiter polls the row every 500 ms for at most 60 s. A newer version or `needs_login` ends the
-wait. An expired lease with `exchange_version = v` is an unknown outcome, so the waiter applies step 6. An expired lease with no `exchange_version` means no send happened, so the waiter can take the
+wait. Step 3 also writes `exchange_started_at = now()`. A row with `exchange_version = v`, an expired
+lease, and `exchange_started_at` older than 105 s (the exchange timeout plus the write window) is an
+unknown outcome. Any process may then apply step 6 with `where id = $id and version = $v and
+exchange_version = $v and refresh_lease_until < now() and exchange_started_at < now() - interval '105
+seconds'`, so a live holder that renewed its lease is never marked. An expired lease with no `exchange_version` means no send happened, so the waiter can take the
 lease. After 60 s the waiter uses the stored token if it has not expired, else it fails as
 `unreachable`. Lease times use the database clock; the expiry margin uses the token's `exp` and the
 process clock, and the 5-minute margin covers ordinary skew.
+
+The refresh runs detached from every caller signal: a caller abort (Run Stop, the first-token
+deadline of `request-recovery.ts:139-152`, `SendWindow`) only stops that caller's wait for the
+shared promise. The exchange ends at its own 45 s timeout. The lease duration, the renewal interval,
+the exchange timeout, and the waits are constructor parameters, so the two-process test uses short
+real values with the database clock.
 
 Rejected: a pg-boss singleton job (a queue round trip inside a model request, #1849 Q2); one
 `update` that sets both the lease and the exchange start (a crash before the send would then force a
@@ -220,18 +256,28 @@ login).
 
 ### D7: One Credential recovery after HTTP 401
 
-`request-recovery.ts` gets one branch: a failed send with class `auth`, status 401, `canRetry`, a
-`credentialSource`, and no earlier recovery calls `source.recover(rejectedVersion)`. The source
-reads the row. A newer version is returned at once. For Codex with the same version, it runs D6
-ignoring the margin. An `api-key` with the same version throws the original failure. The next send
-uses the returned value and does not count toward `MAX_SENDS`. A second 401 fails as `auth` and
-enters the normal failover rules (`models/model-failover.ts:18-38`).
+A 401 reaches `request-recovery.ts` on three paths: the `open()` catch before a stream exists
+(`:286-293`), an in-stream `failedSend` (`:333-357`), and the `generate()` loop of structured calls
+(`:481-519`). Each path gets one branch. It applies when the class is `auth`, the status is 401, the
+request has a `credentialSource`, no recovery ran, and the send delivered no output and started no
+tool call (`!output.content && !output.completeTool`; the `open()` path has no output). The branch
+calls `source.recover(sent)`, where `sent` is the value that the `fetch` wrapper recorded for that
+send. The source reads the row and compares the stored value with `sent`. A different value returns
+at once. For Codex with the same value, it runs D6 ignoring the margin. An `api-key` with the same
+value throws the original failure. The re-send skips the `sends` increment of `startSend` (`:262`),
+so it does not count toward `MAX_SENDS`. A second 401 fails as `auth` and enters the failover rules
+(`models/model-failover.ts:18-38`). Side lanes get no recovery (D5).
 
 ### D8: An append-only protected set per process
 
-`ProtectedCredentialSet` holds the boot snapshot of `configured-credentials.ts` and an `add()` that
-applies the gate and the trimmed form. Its readers get a function that returns the current members,
-so a value added during a Run protects later sanitization. Nothing is removed while the process
+`ProtectedCredentialSet` owns one append-only array per process, seeded with the boot snapshot of
+`configured-credentials.ts`, and an `add()` that applies the gate and the trimmed form. Readers keep
+their `ReadonlyArray<string>` type and receive that same array, so the 85 fixtures that set
+`ToolContext.configuredCredentials` do not change, and a value added during a Run protects later
+sanitization. `withRedactedFailures` (`model-client-factory.ts:73-77`) and
+`DecisionsService.protectText` (`decisions.service.ts:735-741`) take the live array in place of a
+copy. The resolver, the refresh holder, and the login command add each received value before they
+send, log, or store it. Nothing is removed while the process
 runs, so a value in flight stays protected after a refresh. Every reader of `configuredCredentials`
 in Context moves to it. The Machine still receives no member (`machines/wire/jobs.ts:134-137`).
 Growth is one set of tokens per refresh, about one each hour for each Credential.
@@ -251,11 +297,14 @@ key exchange of the browser flow. The authorize request sends `originator=llame`
 An attempt holds the verifier, the state, the redirect URI, and its start time in memory for 10
 minutes. The loopback listener binds `127.0.0.1` only, serves `/auth/callback`, and answers other
 paths with 404. While it listens, the command reads one line from standard input; a line that parses
-as `http://127.0.0.1:<port>/auth/callback?...` with the attempt's state completes the same attempt.
+as `http://127.0.0.1:<bound port>/auth/callback?...` with the attempt's state completes the same
+attempt. The exchange uses the attempt's stored redirect URI without a query.
 The first valid completion wins and closes the other input. State comparison is constant-time after
 the upstream `.onboarding_entrypoint=life_sciences` suffix rule
 ([`server.rs:372-379`](https://github.com/openai/codex/blob/4999d8167b3c3c3204e3fd2c32779740952c5e9c/codex-rs/login/src/server.rs#L372-L379)).
-`--device` runs the device flow only. The command prints the authorization address or the user code
+`--device` runs the device flow only. Its exchange uses the `code_verifier` of the poll answer and
+the redirect `https://auth.openai.com/deviceauth/callback`
+([`device_code_auth.rs:202-216`](https://github.com/openai/codex/blob/4999d8167b3c3c3204e3fd2c32779740952c5e9c/codex-rs/login/src/device_code_auth.rs#L202-L216)). The command prints the authorization address or the user code
 to its own standard output, never through the Nest logger.
 
 A login writes version `v + 1` over a stored row with a compare-and-swap and retries after a lost
@@ -274,8 +323,11 @@ its end, drops one final newline, and mutes the echo when the input is a termina
 injected `{ out, err }` writers, as `search/operations/cli-commands.ts` does, so tests run them
 without the entry point. The `credential:*` package scripts are added in the consumers layer.
 
-`rotate-keys` reads all rows, re-encrypts each row whose `key_id` is not the first key's id with a
-compare-and-swap per row, and reads a changed row again up to 3 times. It then counts rows on
+`import` refuses a blank key and a key with CR, LF, or NUL before any write.
+
+`rotate-keys` reads all rows. It skips and reports a row with a live lease or a non-null
+`exchange_version`, because a re-encryption would discard that refresh's result. It re-encrypts each
+other row whose `key_id` is not the first key's id with a compare-and-swap per row, and reads a changed row again up to 3 times. It then counts rows on
 another key and exits with status 1 when the count is not zero. No transaction spans rows, so an
 interruption leaves each row whole.
 
@@ -298,8 +350,11 @@ old fields and documents in the same merge. tasks.md holds the graph.
   family, the lost token stays valid until it expires. Moderate confidence that this is rare.
 - [A writer with the old key list runs during rotation] → The compare-and-swap keeps each row whole,
   and the verify step reports the row; rerun after the writers stop.
-- [Losing every Credential key logs out every Credential] → The operator page says so, and that
-  backups need the keys that encrypted them.
+- [A lost Credential key stops every API and worker process] → `credential:status` shows the row
+  as `key missing`, and `credential:disconnect` deletes it without the key (D4). The operator page
+  says this, and that backups need the keys that encrypted them.
+- [A layer touches many fixtures] → D8 keeps the reader type, so the consumers layer changes no
+  `ToolContext` fixture.
 - [Clock skew between hosts] → Leases use the database clock; the 5-minute margin covers ordinary
   skew in the token check.
 - [One read and one decrypt per request] → An indexed read of one row; accepted in #1849 Q1.
@@ -324,4 +379,16 @@ assumptions that follow.
 
 ## Revision history
 
-- Round 0 (initial draft): proposal, design, eight delta specs, tasks.
+- Round 0 (`cbd9932`): proposal, design, eleven delta specs, tasks. Shell-visible names avoid the
+  bare plural domain word so the harness secret guard does not block agents.
+- Round 1: two reviewers (spec consistency 0 P0, 10 P1, 14 P2; feasibility 0 P0, 7 P1, 8 P2). Each
+  P1 was checked against the code or the canonical spec. Fixes: MODIFIED `decision-models` and
+  `rerank-models` wire requirements and the side-lane header requirement; side-lane failure outcomes;
+  the 401 recovery scoped to language-model requests with three seams and a value comparison;
+  `CredentialStoreError` passes to the queue retry; the refresh runs apart from caller aborts; lease
+  writes keep the version, and every versioned write clears the lease; a peer marks an unknown
+  outcome only after 105 s; rotation skips a row in refresh; `name` joins the associated data;
+  status and disconnect work without a key; a write without keys fails; import validation; the live
+  protected array keeps its type; the paste port and the device exchange inputs; STE and glossary
+  wording; the send count in the recovery scenario. None rejected. The `name` binding and the
+  key-free status and disconnect are listed for Leo under Deviation.

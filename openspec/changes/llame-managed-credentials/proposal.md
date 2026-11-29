@@ -85,7 +85,16 @@ packaging, payload format, and bounded timeouts to this proposal):
   domain term, so the command-line secret guard of the development harness never blocks them. A key is 32 bytes in base64; its key id is the first
   8 bytes of its SHA-256 digest, in hex.
 - The table adds `name`, `status`, `key_id`, `payload_format`, and lease and exchange columns to the
-  plain columns of #1846 Q3.
+  plain columns of #1846 Q3. A lease write does not increment the row version; a payload, state, or
+  key write does.
+- A decision or rerank request with an unusable Credential is `unavailable` with the reason
+  `credential` and no retry. An embedding request with an unusable Credential, or with a stored key
+  that gets HTTP 401, is transient, so a later import embeds the waiting documents. The Credential
+  recovery after HTTP 401 covers language-model requests only.
+- A refresh runs apart from the request that started it: a Run Stop or a first-token deadline ends
+  only that request's wait, never the exchange.
+- A peer marks an exchange with an unknown outcome `needs login` only after its lease expired and
+  105 seconds (the 45-second exchange plus the 60-second write window) passed since it started.
 - After the refresh request may have reached the token endpoint, a timeout, a reset connection, or
   an HTTP 5xx answer sets `needs login`. #2005 narrows the transient-retry rule of #1849 Q4 this
   way.
@@ -114,6 +123,13 @@ packaging, payload format, and bounded timeouts to this proposal):
   [`4999d81`](https://github.com/openai/codex/blob/4999d8167b3c3c3204e3fd2c32779740952c5e9c/codex-rs/login/src/server.rs#L702-L707)
   reads only the three tokens and takes expiry from the access token's `exp` claim. This change
   follows the upstream code.
+- #1847 Q4 binds the ciphertext to id, owner, service, and kind. This change also binds `name`,
+  because the resolver looks a Credential up by name, and a swap of two names would otherwise send
+  one provider's key to another endpoint. Please confirm.
+- #1851 Q1 says the commands use the installation's Credential keys. `credential:status` and
+  `credential:disconnect` decrypt nothing, so they start when a key is missing. That lets the
+  operator remove a row that no configured key opens, which otherwise stops every process. Please
+  confirm.
 
 ## Capabilities
 
@@ -138,7 +154,12 @@ packaging, payload format, and bounded timeouts to this proposal):
   a field that remains); "Other settings are not members" (no `accountId` field); "Decision model
   catalog entries name a supported account" (a key or a Credential).
 - `provider-request-headers`: "Header values are templates resolved at startup" (`{credential:…}`
-  renders per request).
+  renders per request); "Every language-model request carries the rendered headers" (side lanes
+  render `{credential:…}` per request).
+- `decision-models`: "The resolved decision wire selects the endpoint" (`system-one` takes a `key`
+  or a `credential`).
+- `rerank-models`: "A cohere-rerank provider speaks the rerank wire" (a `credential` is a key, also
+  at the default endpoint).
 - `opencode-go-provider`: "Fixed transport for a key-only entry" (a `key` or a `credential`).
 - `provider-api-selection`: "Provider failures never carry a configured credential" (its Codex
   scenario names the access token).
@@ -158,11 +179,18 @@ Deliberately unchanged, with the reading under which each holds:
 - `instance-config` "Embedding model catalog configuration": "reuse the existing `providers`"
   includes an entry whose `key` comes from its Credential, as the modified "Provider list
   configuration" defines.
-- `rerank-models` "A cohere-rerank provider speaks the rerank wire": "When the entry has a `key`"
-  includes a stored key, by the same definition.
-- `decision-models` "Served model identities cannot contain the credential" and "Decision calls
-  never expose a secret", and `rerank-models` "A rerank rank call follows the decision-lane secrecy
-  rules": "the provider's resolved key" is the key read for that request.
+- `decision-models` "Served model identities cannot contain the credential", "Decision calls never
+  expose a secret", and "Ranked tools protect the decision key in returned presentation", and
+  `rerank-models` "A rerank rank call follows the decision-lane secrecy rules": "the provider's
+  resolved key" is the key read for that request, and every earlier key of that Credential stays
+  protected through the protected set.
+- `provider-failures` "Every failed model request has one failure class" and "The wire client
+  assigns the failure class": an unusable Credential or a waiter timeout fails before the request
+  reaches a wire, and `credential-store` and `credential-refresh` name its class. A failure that a
+  wire receives keeps the wire order.
+- `search-embeddings` "Terminal failures are recorded so they are neither retried forever nor
+  hidden": an unusable Credential, and HTTP 401 on a stored key, are transient conditions, as
+  `credential-store` "An unusable Credential on a side lane" defines.
 - `available-models` "Authenticated executable models endpoint" (scenario "Missing provider
   credential does not disable configured models"): an unstored Credential leaves its models in the
   catalog. "System model configuration is explicit": the credential still comes from the

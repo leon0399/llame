@@ -11,5 +11,5 @@ A send that fails as `billing`, `model_not_found`, `auth`, `context_overflow`, `
 
 #### Scenario: A Credential recovery is not a request retry
 
-- **WHEN** a request with a stored Credential fails with HTTP 401, recovers, and then fails with HTTP 503 ten times
+- **WHEN** a request with a stored Credential fails with HTTP 401, recovers, and then fails with HTTP 503 eleven times
 - **THEN** the request fails with the failure class `overloaded` after 12 sends

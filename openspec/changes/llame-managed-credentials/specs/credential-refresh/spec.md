@@ -6,7 +6,7 @@ A refreshable Credential stays usable past access-token expiry in every API and 
 
 ### Requirement: A request refreshes a Credential that expires soon
 
-Before a request uses a refreshable Credential, llame MUST read it from the store. If its access token expires within 5 minutes, llame MUST refresh it before the request. llame MUST NOT refresh a Credential that no request needs. No scheduled job MUST refresh a Credential.
+Before a request uses a refreshable Credential, llame MUST read it from the store. If its access token expires within 5 minutes, llame MUST refresh it before the request. llame MUST NOT refresh a Credential that no request needs. A scheduled job MUST NOT refresh a Credential.
 
 #### Scenario: A Run spans the expiry of an access token
 
@@ -21,7 +21,7 @@ Before a request uses a refreshable Credential, llame MUST read it from the stor
 
 ### Requirement: One process exchanges a refresh token at a time
 
-Requests in one process MUST share one refresh of a Credential. Across processes, only the holder of the refresh lease MUST send the refresh request. Another process MUST NOT send it, MUST wait at most 60 seconds, and MUST then read the store again. llame MUST NOT hold a database transaction during the exchange.
+Requests in one process MUST share one refresh of a Credential. A process without the refresh lease MUST NOT send the refresh request. It MUST wait at most 60 seconds and MUST then read the store again. llame MUST NOT hold a database transaction during the exchange.
 
 #### Scenario: Two processes need a refresh at the same time
 
@@ -41,7 +41,7 @@ Requests in one process MUST share one refresh of a Credential. Across processes
 
 ### Requirement: The start of an exchange is durable before the send
 
-Before llame sends a refresh token, it MUST durably record that an exchange started for that Credential version. A failure that llame proves came before the send can retry. After a possible send, llame MUST NOT send that refresh token again. This rule MUST also apply after a lease expiry and after a restart.
+Before llame sends a refresh token, it MUST durably record that an exchange started for that Credential version. A failure that llame proves came before the send can retry, at most 3 times. After a possible send, llame MUST NOT send that refresh token again. This rule MUST also apply after a lease expiry and after a restart.
 
 #### Scenario: The process stops after the send
 
@@ -51,8 +51,15 @@ Before llame sends a refresh token, it MUST durably record that an exchange star
 
 #### Scenario: A refused connection retries
 
-- **WHEN** the connection to the token endpoint is refused before llame sends the request
-- **THEN** llame can send that refresh request again
+- **WHEN** the first connection to the token endpoint is refused before llame sends the request, and the second connection succeeds
+- **THEN** llame sends the refresh request on the second connection
+- **AND** the token endpoint receives one refresh request
+
+#### Scenario: A cancelled request does not force a login
+
+- **WHEN** the owner cancels a Run while its request waits for a refresh that the process already sent
+- **THEN** the refresh continues to its own timeout, and the Credential stores the replacement
+- **AND** the state stays `active`
 
 #### Scenario: A lease expires during a slow exchange
 
@@ -61,7 +68,7 @@ Before llame sends a refresh token, it MUST durably record that an exchange star
 
 ### Requirement: An exchange with an unknown outcome needs login
 
-llame MUST write a received replacement under the row-version rule. That write can retry for at most 60 seconds. If no replacement is written, that Credential version MUST get the state `needs login`. A timeout, a reset connection, or an HTTP 5xx answer after a possible send MUST have the same result.
+llame MUST write a received replacement under the row-version rule. That write can retry for at most 60 seconds. If no replacement is written, that Credential version MUST get the state `needs login`. A peer MUST mark it only after the lease expired and 105 seconds passed since the exchange started. A timeout, a reset connection, or an HTTP 5xx answer after a possible send MUST have the same result.
 
 #### Scenario: A server error after the send needs login
 
@@ -111,7 +118,7 @@ A refresh result MUST NOT overwrite a version that another process, a login, or 
 
 ### Requirement: An authentication rejection gets one Credential recovery
 
-When a request with a stored Credential fails with HTTP 401, llame MUST read the Credential again. If its value differs from the rejected value, llame MUST send the request again with it. Else, for a refreshable Credential, llame MUST refresh once and send again. A request MUST get at most one recovery.
+When a language-model request with a stored Credential fails with HTTP 401, llame MUST read the Credential again. If its value differs from the rejected value, llame MUST send the request again with it. Else, for a refreshable Credential, llame MUST refresh once and send again. A request MUST get at most one recovery.
 
 #### Scenario: A peer already refreshed
 
@@ -135,10 +142,19 @@ When a request with a stored Credential fails with HTTP 401, llame MUST read the
 
 ### Requirement: A recovery never repeats output or a tool call
 
-llame MUST recover a request only when that send has no output and no started tool call. Otherwise the request MUST fail as `auth`. The recovery MUST NOT count as a request retry.
+llame MUST recover a request only when that send delivered no output and started no tool call. Otherwise the request MUST fail as `auth`. The recovery MUST NOT count as a request retry.
 
 #### Scenario: A rejection after output fails as auth
 
 - **WHEN** a streamed request fails with HTTP 401 after its first text delta
 - **THEN** the request fails with the failure class `auth`
 - **AND** llame does not refresh or send it again
+
+### Requirement: A refresh runs apart from the request that needs it
+
+A refresh MUST NOT stop when the request that started it stops. A cancelled Run, a first-token deadline, or another request abort MUST end only the wait of that request. The exchange MUST end only at its own timeout of 45 seconds.
+
+#### Scenario: A first-token deadline during a refresh
+
+- **WHEN** a request reaches its first-token deadline while the refresh that it started waits for the token endpoint
+- **THEN** the request fails under its own rules, and the refresh stores its replacement

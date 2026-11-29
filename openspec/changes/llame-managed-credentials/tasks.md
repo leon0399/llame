@@ -14,7 +14,7 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 
 | Section | Branch                                    | Parent        | Owns                                                                                                                                                                                 | Closes       | Estimate (authored lines) |
 | ------- | ----------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------------------- |
-| 1       | `llame-managed-credentials/proposal`      | `master`      | this change                                                                                                                                                                          | none         | ~1,500                    |
+| 1       | `llame-managed-credentials/proposal`      | `master`      | this change                                                                                                                                                                          | none         | ~2,000                    |
 | 2       | `llame-managed-credentials/store`         | proposal      | the table and its RLS, the cipher, `credentialStore` config, the startup key check, the repository                                                                                   | none         | 1,300-1,800               |
 | 3       | `llame-managed-credentials/refresh`       | store         | the resolver, single-flight, the lease, the durable exchange start, `needs_login`, the Codex refresh client, the protected set                                                       | none         | 900-1,600                 |
 | 4       | `llame-managed-credentials/operations`    | refresh       | Codex login (loopback, paste, device), import, status, disconnect with revocation, `rotate-keys`, the command bootstrap                                                              | none         | 1,000-1,800               |
@@ -22,8 +22,9 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 | 6       | `llame-managed-credentials/codex-cutover` | consumers     | Codex `credential`, removal of `key`, `accountId`, and `auth.json`, the Codex docs, `SPEC.md`                                                                                        | #1826, #1825 | 900-1,400                 |
 | 7       | `llame-managed-credentials/finalize`      | codex-cutover | spec sync and archive                                                                                                                                                                | none         | ~30                       |
 
-- Safe merge boundaries: after each section. Sections 2 to 4 add services that no production path
-  calls, so `master` keeps its behavior. Section 5 adds optional config only. Section 6 is the one
+- Safe merge boundaries: after each section. Section 2 adds one startup read of an empty table;
+  otherwise sections 2 to 4 add services that no production path calls, so `master` keeps its
+  behavior. Section 5 adds optional config only. Section 6 is the one
   breaking change; its removal of the old fields and documents merges with it.
 - No section depends on a sibling, so the stack stays linear. Sections 2 to 6 each change
   `apps/api/src/credential-store/` and the instance config.
@@ -38,7 +39,7 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 
 ## 1. Proposal (`llame-managed-credentials/proposal`)
 
-- [ ] 1.1 Commit the proposal, design, eight delta specs, and tasks; verify with
+- [ ] 1.1 Commit the proposal, design, eleven delta specs, and tasks; verify with
       `pnpm exec openspec validate llame-managed-credentials --strict`, `pnpm lint:markdown`,
       `pnpm format:check`, and `git diff --check`.
 - [ ] 1.2 Run review rounds with `$iterative-review-refinement`; record each round in design.md and
@@ -48,19 +49,20 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 
 - [ ] 2.1 Add the `stored_credentials` table of design D1, its Drizzle migration with the hand-appended
       `FORCE ROW LEVEL SECURITY`, and the marker constant; verify "An owner reads an installation
-      Credential", "A transaction with no identity reads the table", and "An owner writes an
-      installation Credential" in an API integration test that also reads `relrowsecurity` and
+      Credential", "A transaction with no identity reads the table", "An owner inserts an installation
+      Credential", "An owner changes or deletes an installation Credential", and "A request cannot set
+      the system marker" in an API integration test that also reads `relrowsecurity` and
       `relforcerowsecurity`, as `machines-status.integration.test.ts:143-152` does.
 - [ ] 2.2 Add the cipher of design D2 with key parsing and key ids; verify "A copied ciphertext does
       not decrypt" (an installation ciphertext copied into an owner row), the decryption failure of
-      "A changed ciphertext does not decrypt", fresh nonces for two writes of one value, and "A
-      database dump holds no secret" against a `pg_dump` of a seeded table.
+      "A changed ciphertext does not decrypt", fresh nonces for two writes of one value, "A swap of
+      two names does not decrypt", and "A database dump holds no secret" against a `pg_dump` of a seeded table.
 - [ ] 2.3 Add `credentialStore` to `llame.config.schema.json`, `llame-config.ts`, and
       `config-loader.ts`; verify "A declared Credential with no login starts", "An unknown kind fails
-      startup", "A declaration with a secret field fails startup", "A short key fails startup", and
-      "Two keys load in order" in config-loader tests, and that a key appears in no error.
+      startup", "A declaration with a secret field fails startup", and "A short key fails startup"
+      in config-loader tests, and that a key appears in no error.
 - [ ] 2.4 Add the repository with the row-version rule; verify "A stale write changes no row" with two
-      writers against a real database.
+      writers and "Two keys load in order" with a round trip against a real database.
 - [ ] 2.5 Add the startup key check of design D4 to the API and worker graphs; verify "A removed key
       stops startup", "No stored Credential needs no key", and "A stored Credential without keys
       stops startup" in an integration test that boots each module graph.
@@ -75,13 +77,14 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 - [ ] 3.2 Add the resolver of design D5 and the refresh of design D6 with the 5-minute margin; verify
       "An idle Credential is not refreshed", "A reused refresh token needs login" at the resolver,
       "A login replaces the Credential during a refresh" with a login version that the test writes,
-      and "An unknown outcome does not mark a new login".
+      "An unknown outcome does not mark a new login", "A cancelled request does not force a login", and
+      "A first-token deadline during a refresh".
 - [ ] 3.3 Verify the lease and the exchange start with two real Node processes against one database
       and the fake authorization server: "Two processes need a refresh at the same time", "A waiter
       finds no new token", "A waiter uses a token that is still valid", "The process stops after the
       send" (a process killed after the send), "A lease expires during a slow exchange", "A refused
       connection retries", "A server error after the send needs login", "A busy write recovers", and
-      "A write that fails for 60 seconds needs login", with injected clocks instead of real waits.
+      "A write that fails for 60 seconds needs login", with the short lease, renewal, exchange, and wait values that design D6 makes injectable.
 - [ ] 3.4 Add `ProtectedCredentialSet` of design D8 and make the resolver add each read value; verify
       at the resolver that each secret field and the account id are members before the resolver
       returns, and that a replaced value stays a member.
@@ -90,22 +93,23 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 ## 4. Operations (`llame-managed-credentials/operations`)
 
 - [ ] 4.1 Add the Codex login of design D10 with injected endpoints; verify "A local login
-      completes", "A callback with another state is refused", "An expired attempt is refused", "A
-      pasted address completes a remote login", "A pasted address of another attempt is refused", "A
+      completes", "A callback with another state is refused", "An expired attempt is refused", "A pasted address completes a remote login", "A pasted address with another port is refused", "A
+      pasted address of another attempt is refused", "A
       device login completes", "Device login is not enabled", "An answer without an account id fails
       the login", and "A login replaces a Credential that needs login" against the fake
       authorization server and a real loopback listener.
 - [ ] 4.2 Add disconnect and the revocation of a replaced grant; verify "Revocation fails after a
-      local delete" and the local result of "Disconnect during a refresh", with a refresh that the
+      local delete", "Disconnect after a lost key", and the local result of "Disconnect during a refresh", with a refresh that the
       test holds after its send.
-- [ ] 4.3 Add import and status; verify "An import replaces a stored key", "An import cannot write a
-      login", "Status shows a Credential that needs login", and that an imported key appears in no
+- [ ] 4.3 Add import and status; verify "An import replaces a stored key", "An import refuses a blank key",
+      "An import before the keys are configured", "An import cannot write a login", "Status shows a Credential that needs login", and that an imported key appears in no
       argument, log line, or terminal echo.
 - [ ] 4.4 Add `rotate-keys` of design D11; verify "Rotation moves each row to the first key", "An
       interrupted rotation completes on a second run" (a test stops the command after half the rows),
-      and "A row that a stale writer wrote is reported".
+      "A row that a stale writer wrote is reported", and "A rotation during a refresh".
 - [ ] 4.5 Add the command bootstrap of design D11 without a package script; verify "A command starts
-      no worker" and "A failed exchange logs no login material" through a test harness that runs the
+      no worker", "A failed exchange logs no login material", and "A removed key stops startup" and "A
+      stored Credential without keys stops startup" for `login`, through a test harness that runs the
       commands with captured writers and logger.
 - [ ] 4.6 Run one live Codex login, refresh, and revoke against `auth.openai.com` through the
       harness with an account that Leo provides, and record the result in the PR. A refused
@@ -122,10 +126,12 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
       another provider type" in config-loader tests. The existing tests of the unchanged scenarios in
       each modified requirement stay green.
 - [ ] 5.2 Add `{credential:…}` to the header renderer; verify "A header cannot render a login", "A
-      Credential placeholder renders the current key", and "A Credential placeholder without a stored
-      key".
-- [ ] 5.3 Give the four chat wires, `DecisionsService`, and the embedding backend a
-      `credentialSource` per design D5; verify "A replaced key applies to the next step", "A rerank
+      Credential placeholder renders the current key", "A Credential placeholder without a stored
+      key", and "A rerank request renders a Credential header".
+- [ ] 5.3 Give the four chat wires and every side-lane site of design D5 a `credentialSource`;
+      verify `decision-models` "A decision provider with a stored key", `rerank-models` "A rerank
+      provider with a stored key at the default endpoint" and the modified "A self-hosted reranker
+      needs no key" and "The default endpoint needs a key", "An embedding Credential imported later", "A replaced key applies to the next step", "A rerank
       request uses a stored key", "An embedding request uses a stored key", "A decision request uses
       a stored key", `opencode-go-provider` "An entry with a Credential uses the stored key", and the
       request part of "A changed ciphertext does not decrypt", against stubbed endpoints.
@@ -133,12 +139,13 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
       second rejection fails as auth", "A rejection after output fails as auth", and
       `provider-failures` "A Credential recovery is not a request retry" with an imported newer key.
 - [ ] 5.5 Move every reader in design Context from `configuredCredentials` to
-      `ProtectedCredentialSet`; verify "A stored value joins the set before its first use", "A
+      the live array of `ProtectedCredentialSet`, including `withRedactedFailures` and
+      `DecisionsService.protectText`; verify "A stored value joins the set before its first use", "A
       replaced value stays protected", and "An owner uses a provider with a Credential" in the API
       integration suite, and that the existing redaction tests stay green.
 - [ ] 5.6 Register the `credential:*` package scripts; verify "An imported key serves a request" with
       a Run through `pnpm --filter api credential:import`.
-- [ ] 5.7 Add the Credentials operator page (declarations, keys, import, status, disconnect, the
+- [ ] 5.7 Add the glossary terms Credential recovery and refresh lease, and the Credentials operator page (declarations, keys, import, status, disconnect, the
       maintenance window for rotation, key loss, backups), and update `native-files.md`,
       `providers/routing.md`, the example config, and the changeset; verify `pnpm lint:markdown`.
 
@@ -150,7 +157,9 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
       tokens", and "The account ID, session value, and folder ID are not members".
 - [ ] 6.2 Give the Codex client a `credentialSource` with `ChatGPT-Account-ID` per request; verify
       "Operator-chosen provider identity", "Redirect response", "The Codex CLI file is untouched", and
-      `provider-api-selection` "No wire reports an echoed credential".
+      `provider-api-selection` "No wire reports an echoed credential". Replace the 401 message of
+      `openai-codex-model-client.ts:67-70` with the Credential message of design D5, which names no
+      restart.
 - [ ] 6.3 Prove expiry and recovery in an API integration test with a tool-capable Run against a
       stubbed Codex endpoint and the fake authorization server: "A tool-capable Codex Run spans
       expiry", "A Run spans the expiry of an access token", "A peer already refreshed", "A refresh
@@ -177,5 +186,6 @@ master <- llame-managed-credentials/proposal <- llame-managed-credentials/store
 - [ ] 7.3 Verify `pnpm exec openspec validate --specs --strict` and
       `pnpm exec openspec validate --all --strict`.
 
-Archive movement with `$openspec-archive-change`, then publication, self-review, and the GitHub
-review loop of the finalize PR, follow after these tasks under CONTRIBUTING.md.
+The finalize commit records, once and as prose, the readiness evidence read from GitHub. Archive
+movement with `$openspec-archive-change`, then publication, self-review, and the GitHub review loop of
+the finalize PR, follow after these tasks under CONTRIBUTING.md.

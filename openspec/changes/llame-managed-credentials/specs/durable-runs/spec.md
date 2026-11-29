@@ -16,5 +16,5 @@ Runs MUST execute on the `job-queue` substrate. An infrastructure failure MUST g
 
 #### Scenario: A Credential that needs login is terminal
 
-- **WHEN** a Run uses a provider whose Credential has the state `needs login`
+- **WHEN** a Run with an exact model selector uses a provider entry whose Credential has the state `needs login`
 - **THEN** the Run fails with `error.code` `auth`, and the queue job succeeds without a retry

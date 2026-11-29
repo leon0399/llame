@@ -27,7 +27,7 @@ The system MUST execute `openai-codex` models against `https://chatgpt.com/backe
 
 ### Requirement: Codex requests use the managed login
 
-An `openai-codex` provider MUST take its access token and account id from its Credential at each request. llame MUST NOT read or write the Codex CLI `auth.json` file. A Run MUST continue past access-token expiry without a restart. A rejected access token MUST follow the Credential recovery of `credential-refresh`.
+An `openai-codex` provider entry MUST take its access token and account id from its Credential at each request. That provider entry and the Credential commands MUST NOT read or write the Codex CLI `auth.json` file. A Run MUST continue past access-token expiry without a restart. A rejected access token MUST follow the Credential recovery of `credential-refresh`.
 
 #### Scenario: The Codex CLI file is untouched
 
@@ -61,12 +61,17 @@ The login command MUST use PKCE with `S256`, a new state, and the Codex client i
 
 ### Requirement: A remote operator pastes the redirect address
 
-While the login command waits, it MUST accept the full redirect address on standard input. It MUST accept the address only with the loopback host, port, and path, and the state of its own attempt. It MUST then exchange the code with that same redirect address.
+While the login command waits, it MUST accept the full redirect address on standard input. The host, the bound port, the path, and the state MUST be those of its own attempt. The command MUST then exchange the code with the redirect address of the attempt, without a query.
 
 #### Scenario: A pasted address completes a remote login
 
 - **WHEN** the browser of the operator cannot reach the API host, and the operator pastes the redirect address from the browser
 - **THEN** the command exchanges the code and stores the Credential
+
+#### Scenario: A pasted address with another port is refused
+
+- **WHEN** the listener is bound to port 1455, and the operator pastes a redirect address with port 1457
+- **THEN** the command exchanges no code, and the store does not change
 
 #### Scenario: A pasted address of another attempt is refused
 
@@ -75,7 +80,7 @@ While the login command waits, it MUST accept the full redirect address on stand
 
 ### Requirement: The operator can log in with a device code
 
-With the device option, the login command MUST request a user code. It MUST show the user code and the verification address. It MUST poll at the interval of the provider for at most 15 minutes. If the provider says that device login is not enabled, the command MUST stop with that message and MUST NOT start another flow.
+With the device option, the login command MUST request a user code. It MUST show the user code and the verification address. It MUST poll at the interval of the provider for at most 15 minutes. It MUST exchange the code with the verifier of the poll answer and the device redirect address of the provider. If the provider says that device login is not enabled, the command MUST stop with that message and MUST NOT start another flow.
 
 #### Scenario: A device login completes
 
@@ -133,4 +138,4 @@ llame MUST show the authorization address and the user code only in the output o
 #### Scenario: A failed exchange logs no login material
 
 - **WHEN** the token endpoint rejects an authorization code
-- **THEN** the command output and the log hold no code, state, verifier, or token
+- **THEN** the failure message and the log hold no code, state, verifier, or token
