@@ -864,7 +864,14 @@ describe('machineInstructionWorld', () => {
   it('probes the Machine under the attempt envelope', async () => {
     const peer = createProtocolPeer({
       roots: ['/srv'],
-      answers: { 'roots.list': { value: { roots: ['/srv'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [{ path: '/srv', recursive: true }],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     const world = machineInstructionWorld({
@@ -879,7 +886,7 @@ describe('machineInstructionWorld', () => {
     expect(scope?.root).toBe('/srv');
     const session = await peer.session(0);
     expect(session.calls[0]).toEqual({
-      method: 'roots.list',
+      method: 'paths.list',
       params: {
         envelope: {
           runId: RUN_ID,

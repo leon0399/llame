@@ -14,23 +14,23 @@ export type HandshakeInfo = {
   };
 };
 
-export type HandshakeRootInfo = {
-  readonly roots: ReadonlyArray<{
+export type HandshakePathInfo = {
+  readonly paths: ReadonlyArray<{
     readonly path: string;
     readonly filesystemBytes?: bigint;
-    /** True for an exact file address, which is never a directory anchor. */
-    readonly exact?: boolean;
+    /** True for a directory root, which admits its tree and bounds a walk. */
+    readonly recursive: boolean;
   }>;
 };
 
 export function createHelloResult(
   info: HandshakeInfo,
-  rootInfo: HandshakeRootInfo,
+  pathInfo: HandshakePathInfo,
 ): HelloResult {
   const facts = info.facts;
   // Hello roots and status disks are directory anchors: an exact file address
   // is not a directory and never bounds a tree walk.
-  const roots = rootInfo.roots.filter((root) => root.exact !== true);
+  const roots = pathInfo.paths.filter((entry) => entry.recursive === true);
 
   return {
     protocolVersion: Number(info.protocolVersion),

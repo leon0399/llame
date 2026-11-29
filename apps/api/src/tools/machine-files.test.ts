@@ -457,7 +457,17 @@ describe('Machine listings', () => {
 
   it('lists a Machine root set as locators', async () => {
     const { peer, connector } = fixture({
-      answers: { 'roots.list': { value: { roots: ['/srv/app', '/home/me'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [
+              { path: '/srv/app', recursive: true },
+              { path: '/home/me', recursive: true },
+            ],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     const result = await runTool(
@@ -473,16 +483,19 @@ describe('Machine listings', () => {
       content: '- machine://devl/srv/app/\n- machine://devl/home/me/',
     });
     const session = await peer.session(0);
-    expect(session.requests).toEqual(['roots.list']);
+    expect(session.requests).toEqual(['paths.list']);
   });
 
-  it('lists exact addresses apart from directory roots', async () => {
+  it('preserves mixed entry order and marks only directory roots', async () => {
     const { connector } = fixture({
       answers: {
-        'roots.list': {
+        'paths.list': {
           value: {
-            roots: ['/srv/app/'],
-            exactPaths: ['/srv/notes.md', '/srv/machine/LLAME.md'],
+            paths: [
+              { path: '/srv/notes.md', recursive: false },
+              { path: '/srv/app/', recursive: true },
+              { path: '/srv/machine/LLAME.md', recursive: false },
+            ],
             instructionFile: '/srv/machine/LLAME.md',
           },
         },
@@ -500,8 +513,8 @@ describe('Machine listings', () => {
       status: 'success',
       path: 'machine://devl',
       content:
-        '- machine://devl/srv/app/\n' +
         '- machine://devl/srv/notes.md\n' +
+        '- machine://devl/srv/app/\n' +
         '- machine://devl/srv/machine/LLAME.md',
     });
     expect(parseMachineLocator('machine://devl/srv/notes.md')).toEqual({
@@ -513,7 +526,9 @@ describe('Machine listings', () => {
 
   it('says so when a Machine has no registered paths', async () => {
     const { connector } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     await expect(
@@ -556,7 +571,7 @@ describe('Machine listings', () => {
 
   it('reports a Machine refusal for roots as a settled result', async () => {
     const { connector } = fixture({
-      answers: { 'roots.list': { error: 'path_not_registered' } },
+      answers: { 'paths.list': { error: 'path_not_registered' } },
     });
 
     const result = await runTool(
@@ -1728,8 +1743,14 @@ describe('Machine listing rendering', () => {
   it('renders a root the locator grammar cannot encode', async () => {
     const { connector } = fixture({
       answers: {
-        'roots.list': {
-          value: { roots: ['/srv/nu\u0000ll', '/srv/trailing\u0000/'] },
+        'paths.list': {
+          value: {
+            paths: [
+              { path: '/srv/nu\u0000ll', recursive: true },
+              { path: '/srv/trailing\u0000/', recursive: true },
+            ],
+            instructionFile: null,
+          },
         },
       },
     });
@@ -1832,7 +1853,14 @@ describe('Machine request cancellation', () => {
 
   it('carries the call signal on a roots read', async () => {
     const { connector } = fixture({
-      answers: { 'roots.list': { value: { roots: ['/srv/app'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [{ path: '/srv/app', recursive: true }],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     const controller = new AbortController();

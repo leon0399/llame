@@ -34,7 +34,8 @@ import {
   type NativeFileReadResult,
   type NativeLineRange,
   type NativeMediaReadResult,
-  type RootsListResult,
+  type PathEntry,
+  type PathsListResult,
   type SerializableRecord,
   type SerializableValue,
 } from '@workspace/machine-protocol';
@@ -210,27 +211,31 @@ export function isNativeFailure(
 
 /**
  * A Machine's registered paths, or undefined when the answer is not the shape
- * the protocol promises. `roots` is the one field every answer carries; an
- * answer without the exact list names no exact entry, and one without the
- * instruction file names none.
+ * the protocol promises. Every entry carries its absolute address and whether
+ * it admits a tree, and the instruction file is an address or null.
  */
-export function readRootsListResult(
+export function readPathsListResult(
   value: JsonValue,
-): RootsListResult | undefined {
+): PathsListResult | undefined {
   if (!isSerializableRecord(value)) return undefined;
-  const { roots, exactPaths, instructionFile } = value;
+  const { paths, instructionFile } = value;
 
-  if (!isTextList(roots)) return undefined;
+  if (!isUntrustedList(paths)) return undefined;
 
-  if (exactPaths !== undefined && !isTextList(exactPaths)) return undefined;
+  const entries: Array<PathEntry> = [];
 
-  if (instructionFile != null && !isText(instructionFile)) return undefined;
+  for (const entry of paths) {
+    if (!isSerializableRecord(entry)) return undefined;
+    const { path, recursive } = entry;
 
-  return {
-    roots: [...roots],
-    exactPaths: exactPaths === undefined ? [] : [...exactPaths],
-    instructionFile: instructionFile ?? null,
-  };
+    if (!isText(path) || !isFlag(recursive)) return undefined;
+
+    entries.push({ path, recursive });
+  }
+
+  if (instructionFile !== null && !isText(instructionFile)) return undefined;
+
+  return { paths: entries, instructionFile };
 }
 
 export function readFsStatResult(value: JsonValue): FsStatResult | undefined {

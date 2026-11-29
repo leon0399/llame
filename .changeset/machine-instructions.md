@@ -12,6 +12,7 @@
   to `config.toml.bak`, and preserves its limits. A configuration that still has
   `roots` fails startup with a diagnostic naming the command. The daemon reports
   `LLAME.md` beside its `config.toml` as the Machine instruction file, and the
-  root-list response identifies exact entries and carries that path. Protocol
+  `ListPaths` response carries one ordered list with explicit scope and that path.
+  `paths.list` replaces `roots.list` without a legacy payload fallback. Protocol
   version is 9, and the hub keeps exact entries out of Workspace anchors and
   status disks while listing both kinds under `machine://<name>`.

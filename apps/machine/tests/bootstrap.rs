@@ -2,7 +2,7 @@ mod common;
 
 use machine_protocol::{
     bootstrap::v1::{GetInfoRequest, bootstrap_service_client::BootstrapServiceClient},
-    v1::{GetLimitsRequest, ListRootsRequest, machine_service_client::MachineServiceClient},
+    v1::{GetLimitsRequest, ListPathsRequest, machine_service_client::MachineServiceClient},
 };
 use std::{io::Write, os::unix::fs::MetadataExt};
 
@@ -32,24 +32,24 @@ async fn attach_starts_one_daemon_and_reports_identity() {
     assert_eq!(machine.daemon_pid(), Some(pid));
 
     let mut client = MachineServiceClient::new(channel);
-    let roots = client
-        .list_roots(ListRootsRequest::default())
+    let paths = client
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
     assert_eq!(
-        roots
-            .roots
+        paths
+            .paths
             .iter()
-            .map(|root| (root.path.as_str(), root.exact))
+            .map(|root| (root.path.as_str(), root.recursive))
             .collect::<Vec<_>>(),
         vec![
-            (machine.root().to_string_lossy().as_ref(), false),
-            (machine.instruction_file().to_string_lossy().as_ref(), true),
+            (machine.root().to_string_lossy().as_ref(), true),
+            (machine.instruction_file().to_string_lossy().as_ref(), false),
         ]
     );
     assert_eq!(
-        roots.instruction_file.as_deref(),
+        paths.instruction_file.as_deref(),
         Some(machine.instruction_file().to_string_lossy().as_ref())
     );
     let limits = client
@@ -95,21 +95,21 @@ async fn paths_added_while_running_apply_to_the_next_call() {
     let extra = machine.home.path().canonicalize().unwrap().join("extra");
     std::fs::create_dir(&extra).unwrap();
     machine.cli(&["paths", "add", extra.to_str().unwrap(), "--recursive"]);
-    let roots = MachineServiceClient::new(channel)
-        .list_roots(ListRootsRequest::default())
+    let paths = MachineServiceClient::new(channel)
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
     assert_eq!(
-        roots
-            .roots
+        paths
+            .paths
             .iter()
-            .map(|root| (root.path.as_str(), root.exact))
+            .map(|root| (root.path.as_str(), root.recursive))
             .collect::<Vec<_>>(),
         vec![
-            (machine.root().to_string_lossy().as_ref(), false),
-            (extra.to_string_lossy().as_ref(), false),
-            (machine.instruction_file().to_string_lossy().as_ref(), true),
+            (machine.root().to_string_lossy().as_ref(), true),
+            (extra.to_string_lossy().as_ref(), true),
+            (machine.instruction_file().to_string_lossy().as_ref(), false),
         ]
     );
 }

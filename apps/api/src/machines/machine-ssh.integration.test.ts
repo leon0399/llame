@@ -26,6 +26,7 @@ import {
 
 import {
   MACHINE_SSHD_ALIAS,
+  MACHINE_SSHD_INSTRUCTION_FILE,
   MACHINE_SSHD_NAME,
   MACHINE_SSHD_NOTES_CONTENT,
   MACHINE_SSHD_NOTES_FILE,
@@ -43,6 +44,18 @@ import { createMachineSshTransportFactory } from './machine-ssh-transport';
 
 const HUB_VERSION = '0.0.0-machine-ssh-test';
 const ENVELOPE = { budgetMs: 60_000 };
+
+/**
+ * The box registers one directory root, and its daemon adds the instruction
+ * file beside `config.toml` as an exact entry whether or not it exists.
+ */
+const PATHS_LIST = {
+  paths: [
+    { path: MACHINE_SSHD_ROOT, recursive: true },
+    { path: MACHINE_SSHD_INSTRUCTION_FILE, recursive: false },
+  ],
+  instructionFile: MACHINE_SSHD_INSTRUCTION_FILE,
+};
 
 /**
  * The generated safety block allows `ConnectTimeout 10` per hop, so a hop that
@@ -73,15 +86,13 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
     await fixture.dispose();
   });
 
-  it('resolves the included alias through the bastion and runs roots.list, fs.read, and proc.bash', async () => {
+  it('resolves the included alias through the bastion and runs paths.list, fs.read, and proc.bash', async () => {
     const harness = connect(fixture.connection());
 
     try {
       await expect(
-        request(harness, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({
-        roots: [MACHINE_SSHD_ROOT],
-      });
+        request(harness, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual(PATHS_LIST);
 
       const read = readFsReadResult(
         await request(harness, 'fs.read', {
@@ -117,7 +128,7 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
 
     try {
       const error = refusal(
-        await request(harness, 'roots.list', { envelope: ENVELOPE }).catch(
+        await request(harness, 'paths.list', { envelope: ENVELOPE }).catch(
           rejection,
         ),
       );
@@ -138,7 +149,7 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
 
     try {
       const error = refusal(
-        await request(unpinned, 'roots.list', { envelope: ENVELOPE }).catch(
+        await request(unpinned, 'paths.list', { envelope: ENVELOPE }).catch(
           rejection,
         ),
       );
@@ -155,10 +166,8 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
 
     try {
       await expect(
-        request(pinned, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({
-        roots: [MACHINE_SSHD_ROOT],
-      });
+        request(pinned, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual(PATHS_LIST);
       expect(pinned.transports).toHaveLength(1);
       expect(readdirSync(fixture.controlDirectory)).toEqual([]);
     } finally {
@@ -174,7 +183,7 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
       const started = Date.now();
 
       const error = refusal(
-        await request(harness, 'roots.list', { envelope: ENVELOPE }).catch(
+        await request(harness, 'paths.list', { envelope: ENVELOPE }).catch(
           rejection,
         ),
       );
@@ -187,10 +196,8 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
       // The same hub reaches the Machine again once the hop stops dropping.
       await fixture.restorePackets(fixture.bastion);
       await expect(
-        request(harness, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({
-        roots: [MACHINE_SSHD_ROOT],
-      });
+        request(harness, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual(PATHS_LIST);
     } finally {
       harness.dispose();
     }
@@ -201,15 +208,13 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
 
     try {
       await expect(
-        request(harness, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({
-        roots: [MACHINE_SSHD_ROOT],
-      });
+        request(harness, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual(PATHS_LIST);
 
       fixture.stopForRestart(fixture.box);
 
       const error = refusal(
-        await request(harness, 'roots.list', { envelope: ENVELOPE }).catch(
+        await request(harness, 'paths.list', { envelope: ENVELOPE }).catch(
           rejection,
         ),
       );
@@ -223,10 +228,8 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
 
       await fixture.startForRestart(fixture.box);
       await expect(
-        request(harness, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({
-        roots: [MACHINE_SSHD_ROOT],
-      });
+        request(harness, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual(PATHS_LIST);
     } finally {
       harness.dispose();
     }
@@ -274,10 +277,8 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
       });
 
       await expect(
-        request(harness, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({
-        roots: [MACHINE_SSHD_ROOT],
-      });
+        request(harness, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual(PATHS_LIST);
       // The second call did not wait for the first, and did not open a link.
       expect(sshProcessCount()).toBe(1);
       await expect(slow).resolves.toMatchObject({

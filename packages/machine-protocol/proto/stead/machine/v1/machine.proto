@@ -6,7 +6,7 @@ package stead.machine.v1;
 // set on the Machine with `llame-machine paths` and `llame-machine limits`; the installation
 // never changes them.
 service MachineService {
-  rpc ListRoots(ListRootsRequest) returns (ListRootsResponse) {
+  rpc ListPaths(ListPathsRequest) returns (ListPathsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc GetLimits(GetLimitsRequest) returns (GetLimitsResponse) {
@@ -14,26 +14,27 @@ service MachineService {
   }
 }
 
-message ListRootsRequest {}
+message ListPathsRequest {}
 
-message ListRootsResponse {
+message ListPathsResponse {
   // In configuration order, then the Machine instruction file when it is not listed.
-  repeated Root roots = 1;
+  repeated PathEntry paths = 1;
   // Absolute path of `LLAME.md` beside `config.toml`; unset when the daemon cannot
   // resolve one. It is also reported as an exact entry.
   optional string instruction_file = 2;
 }
 
-// One registered address: a directory tree or one exact path. Paths bound addressing; they are
-// not a Sandbox.
-message Root {
+// One registered address: a directory root or one exact path. An address bounds addressing; it
+// is not a Sandbox.
+message PathEntry {
   // Absolute.
   string path = 1;
-  // Total bytes of the filesystem holding the directory root; unset for an exact
-  // entry and when unknown.
-  optional uint64 filesystem_bytes = 2;
-  // True when this entry admits only its exact path.
-  bool exact = 3;
+  // True when the entry admits its directory and every path below it. False admits
+  // only the exact file.
+  bool recursive = 2;
+  // Total bytes of the filesystem holding a directory root; unset for an exact entry
+  // and when unknown.
+  optional uint64 filesystem_bytes = 3;
 }
 
 message GetLimitsRequest {}

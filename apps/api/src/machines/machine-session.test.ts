@@ -6,7 +6,7 @@ import {
   BootstrapService,
   GetInfoResponseSchema,
   GetLimitsResponseSchema,
-  ListRootsResponseSchema,
+  ListPathsResponseSchema,
   MachineService,
   MACHINE_PROTOCOL_VERSION,
   type HelloResult,
@@ -101,17 +101,17 @@ function makeSession(
   return session;
 }
 
-type RouterRoot = {
+type RouterPath = {
   readonly path: string;
-  readonly exact?: boolean;
+  readonly recursive?: boolean;
   readonly filesystemBytes?: bigint;
 };
 
 function routerSession(
   calls: Array<string>,
   admitIdentity: (instanceId: string) => Promise<void>,
-  rootInfo: {
-    readonly roots?: ReadonlyArray<RouterRoot>;
+  pathInfo: {
+    readonly paths?: ReadonlyArray<RouterPath>;
     readonly instructionFile?: string;
   } = {},
 ): MachineSession {
@@ -129,12 +129,16 @@ function routerSession(
       },
     });
     router.service(MachineService, {
-      listRoots: () => {
-        calls.push('ListRoots');
+      listPaths: () => {
+        calls.push('ListPaths');
 
-        return create(ListRootsResponseSchema, {
-          roots: [...(rootInfo.roots ?? [{ path: '/srv/workspace' }])],
-          instructionFile: rootInfo.instructionFile,
+        return create(ListPathsResponseSchema, {
+          paths: [
+            ...(pathInfo.paths ?? [
+              { path: '/srv/workspace', recursive: true },
+            ]),
+          ],
+          instructionFile: pathInfo.instructionFile,
         });
       },
       getLimits: () => {
@@ -194,13 +198,13 @@ describe('MachineSession Connect-ES adapter', () => {
     });
 
     const getInfo = vi.spyOn(session.clients.bootstrap, 'getInfo');
-    const listRoots = vi.spyOn(session.clients.machine, 'listRoots');
+    const listPaths = vi.spyOn(session.clients.machine, 'listPaths');
 
     await expect(session.ready()).rejects.toThrow(
       'The Machine answered an unusable handshake.',
     );
     expect(getInfo).not.toHaveBeenCalled();
-    expect(listRoots).not.toHaveBeenCalled();
+    expect(listPaths).not.toHaveBeenCalled();
   });
 
   it('handshakes with the exact protocol version and exposes identity, facts, and roots', async () => {
@@ -292,7 +296,7 @@ describe('MachineSession Connect-ES adapter', () => {
     });
     expect(handle.channel.closed).toBe(true);
   });
-  it('admits identity after GetInfo and before roots and limits on a Connect router', async () => {
+  it('admits identity after GetInfo and before paths and limits on a Connect router', async () => {
     const calls: Array<string> = [];
     const session = routerSession(calls, async () => {});
 
@@ -301,16 +305,16 @@ describe('MachineSession Connect-ES adapter', () => {
     expect(calls).toEqual([
       'GetInfo',
       'admitIdentity',
-      'ListRoots',
+      'ListPaths',
       'GetLimits',
     ]);
   });
 
   it('keeps exact addresses out of hello roots and status disks', async () => {
     const session = routerSession([], async () => {}, {
-      roots: [
-        { path: '/srv/workspace', filesystemBytes: 7n },
-        { path: '/srv/notes.md', exact: true },
+      paths: [
+        { path: '/srv/workspace', recursive: true, filesystemBytes: 7n },
+        { path: '/srv/notes.md', recursive: false },
       ],
       instructionFile: '/srv/machine/LLAME.md',
     });
@@ -323,12 +327,12 @@ describe('MachineSession Connect-ES adapter', () => {
     ]);
   });
 
-  it('reports directory roots, exact paths, and the instruction file apart', async () => {
+  it('reports every address with its scope and the instruction file', async () => {
     const session = routerSession([], async () => {}, {
-      roots: [
-        { path: '/srv/workspace' },
-        { path: '/srv/notes.md', exact: true },
-        { path: '/srv/machine/LLAME.md', exact: true },
+      paths: [
+        { path: '/srv/workspace', recursive: true },
+        { path: '/srv/notes.md', recursive: false },
+        { path: '/srv/machine/LLAME.md', recursive: false },
       ],
       instructionFile: '/srv/machine/LLAME.md',
     });
@@ -337,17 +341,20 @@ describe('MachineSession Connect-ES adapter', () => {
 
     await expect(
       session.request({
-        method: 'roots.list',
+        method: 'paths.list',
         params: { envelope: { budgetMs: 750 } },
       }),
     ).resolves.toEqual({
-      roots: ['/srv/workspace'],
-      exactPaths: ['/srv/notes.md', '/srv/machine/LLAME.md'],
+      paths: [
+        { path: '/srv/workspace', recursive: true },
+        { path: '/srv/notes.md', recursive: false },
+        { path: '/srv/machine/LLAME.md', recursive: false },
+      ],
       instructionFile: '/srv/machine/LLAME.md',
     });
   });
 
-  it('does not call roots or limits when identity admission fails', async () => {
+  it('does not call paths or limits when identity admission fails', async () => {
     const calls: Array<string> = [];
 
     const session = routerSession(calls, () =>

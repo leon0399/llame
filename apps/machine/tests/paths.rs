@@ -12,7 +12,7 @@ use std::{collections::HashMap, os::unix::fs::symlink, path::Path};
 
 use machine_protocol::v1::{
     CreateJobRequest, EntryKind, FileFailureReason, GetEntryRequest, GetLimitsRequest,
-    GetRepositoryRequest, ListDirectoryRequest, ListRootsRequest, ReadLinesRequest,
+    GetRepositoryRequest, ListDirectoryRequest, ListPathsRequest, ReadLinesRequest,
     ReplaceTextRequest, SearchBounds, SearchFilesRequest, WriteFileRequest, WriteMode,
     file_service_client::FileServiceClient, get_entry_response,
     git_service_client::GitServiceClient, job_service_client::JobServiceClient,
@@ -265,7 +265,7 @@ async fn the_machine_instruction_file_is_a_deduped_exact_entry() {
     let config = machine.config_dir().join("config.toml");
     let mut machines = MachineServiceClient::new(channel.clone());
     let response = machines
-        .list_roots(ListRootsRequest::default())
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
@@ -275,9 +275,9 @@ async fn the_machine_instruction_file_is_a_deduped_exact_entry() {
     );
     assert_eq!(
         response
-            .roots
+            .paths
             .iter()
-            .filter(|root| root.exact)
+            .filter(|root| !root.recursive)
             .map(|root| root.path.as_str())
             .collect::<Vec<_>>(),
         vec![absolute(&instruction)]
@@ -322,13 +322,13 @@ async fn the_machine_instruction_file_is_a_deduped_exact_entry() {
 
     machine.cli(&["paths", "add", instruction.to_str().unwrap()]);
     let response = machines
-        .list_roots(ListRootsRequest::default())
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
     assert_eq!(
         response
-            .roots
+            .paths
             .iter()
             .filter(|root| root.path == absolute(&instruction))
             .count(),
@@ -383,21 +383,21 @@ async fn paths_migrate_converts_legacy_roots_and_preserves_limits() {
     let (_child, channel) = machine.attach().await;
     let mut machines = MachineServiceClient::new(channel.clone());
     let response = machines
-        .list_roots(ListRootsRequest::default())
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
     assert!(
         response
-            .roots
+            .paths
             .iter()
-            .any(|entry| entry.path == "/" && !entry.exact)
+            .any(|entry| entry.path == "/" && entry.recursive)
     );
     assert!(
         response
-            .roots
+            .paths
             .iter()
-            .any(|entry| entry.path == root && !entry.exact)
+            .any(|entry| entry.path == root && entry.recursive)
     );
     let limits = machines
         .get_limits(GetLimitsRequest::default())

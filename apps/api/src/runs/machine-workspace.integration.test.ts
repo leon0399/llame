@@ -21,7 +21,7 @@ import {
   type MachineMethod,
   type MachineMethodParams,
   type McpServerEntry,
-  type RootsListResult,
+  type PathsListResult,
 } from '@workspace/machine-protocol';
 import {
   DIRECTORY_TRAVERSAL_BUDGET,
@@ -93,7 +93,7 @@ type MutableMachinesConfig = {
  * Workspace", "Machine-resolved secrets are redacted on the hub", "Hub-held
  * Chat state stays owner-isolated on shared Machines").
  *
- * The peer stands in for the daemon's own work: it answers `roots.list`,
+ * The peer stands in for the daemon's own work: it answers `paths.list`,
  * `fs.stat`, `fs.list`, and `fs.read` from the temporary directory using the
  * same `readResolvedFile` reader the daemon uses, resolves `mcp.servers` from
  * the Workspace's `.mcp.json`, and relays the JSON-RPC traffic of the scripted
@@ -1072,13 +1072,12 @@ function answerMachineRequest(
   call: PeerCall,
 ): MachineAnswer | Promise<MachineAnswer> | undefined {
   switch (call.method) {
-    case 'roots.list':
+    case 'paths.list':
       return {
         value: {
-          roots: [...roots],
-          exactPaths: [],
+          paths: roots.map((path) => ({ path, recursive: true })),
           instructionFile: null,
-        } satisfies RootsListResult,
+        } satisfies PathsListResult,
       };
     case 'fs.stat':
     case 'fs.list':

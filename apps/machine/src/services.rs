@@ -8,7 +8,8 @@ use machine_protocol::{
         bootstrap_service_server::{BootstrapService, BootstrapServiceServer},
     },
     v1::{
-        GetLimitsRequest, GetLimitsResponse, Limits, ListRootsRequest, ListRootsResponse, Root,
+        GetLimitsRequest, GetLimitsResponse, Limits, ListPathsRequest, ListPathsResponse,
+        PathEntry,
         machine_service_server::{MachineService, MachineServiceServer},
     },
 };
@@ -109,24 +110,24 @@ struct Machine {
 
 #[tonic::async_trait]
 impl MachineService for Machine {
-    async fn list_roots(
+    async fn list_paths(
         &self,
-        request: Request<ListRootsRequest>,
-    ) -> Result<Response<ListRootsResponse>, Status> {
+        request: Request<ListPathsRequest>,
+    ) -> Result<Response<ListPathsResponse>, Status> {
         crate::metadata::log(&request);
-        let roots = self
+        let paths = self
             .context
             .entries()
             .into_iter()
             .map(|entry| {
                 let path = entry.path.to_string_lossy().into_owned();
-                Root {
+                PathEntry {
                     filesystem_bytes: entry
                         .recursive
                         .then(|| facts::disk_total_bytes(&path))
                         .flatten(),
                     path,
-                    exact: !entry.recursive,
+                    recursive: entry.recursive,
                 }
             })
             .collect();
@@ -136,8 +137,8 @@ impl MachineService for Machine {
                 .to_string_lossy()
                 .into_owned(),
         );
-        Ok(Response::new(ListRootsResponse {
-            roots,
+        Ok(Response::new(ListPathsResponse {
+            paths,
             instruction_file,
         }))
     }

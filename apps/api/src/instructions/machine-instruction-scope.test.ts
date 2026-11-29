@@ -2,7 +2,7 @@
  * The Machine instruction world: the registered-root scope one Machine target
  * resolves in, and the instructions producer's Machine groups, which are its
  * only caller. Both live here because they share one in-memory Machine, and the
- * tests then exercise the production path end to end: `roots.list` decides the
+ * tests then exercise the production path end to end: `paths.list` decides the
  * containing root, `fs.stat`/`fs.list` answer as untrusted JSON, and every
  * candidate is labelled by its canonical Machine locator.
  *
@@ -26,7 +26,7 @@ import {
   FS_LIST_METHOD,
   FS_STAT_METHOD,
   MachineProtocolError,
-  ROOTS_LIST_METHOD,
+  PATHS_LIST_METHOD,
   type JsonValue,
   type MachineMethod,
   type MachineMethodParams,
@@ -87,8 +87,8 @@ type MachineTree = {
   readonly failsRequests?: boolean;
   /** A `fs.stat` answer the protocol does not promise. */
   readonly rawStat?: JsonValue;
-  /** A `roots.list` answer the protocol does not promise. */
-  readonly rawRoots?: JsonValue;
+  /** A `paths.list` answer the protocol does not promise. */
+  readonly rawPaths?: JsonValue;
 };
 
 /** The durable identity and budget one request carried, as the hub built it. */
@@ -137,7 +137,7 @@ function requestEnvelope(params: unknown): RecordedEnvelope | undefined {
 }
 
 /**
- * A Machine without SSH: it answers `roots.list`, `fs.stat`, and `fs.list` from
+ * A Machine without SSH: it answers `paths.list`, `fs.stat`, and `fs.list` from
  * the tree the test declares, records every request, and can fail the way an
  * unavailable or refusing Machine does.
  */
@@ -211,8 +211,16 @@ class MachinePeer extends MachineConnector {
       );
     }
 
-    if (method === ROOTS_LIST_METHOD) {
-      return this.tree.rawRoots ?? { roots: [...(this.tree.roots ?? [])] };
+    if (method === PATHS_LIST_METHOD) {
+      return (
+        this.tree.rawPaths ?? {
+          paths: (this.tree.roots ?? []).map((path) => ({
+            path,
+            recursive: true,
+          })),
+          instructionFile: null,
+        }
+      );
     }
 
     if (method === FS_STAT_METHOD) {
@@ -546,7 +554,7 @@ describe('Machine instruction scope', () => {
     // own or one of its children: an ancestor is never named at all.
     expect(connector.recorded[0]).toEqual({
       name: MACHINE,
-      method: ROOTS_LIST_METHOD,
+      method: PATHS_LIST_METHOD,
       path: undefined,
       envelope: machineEnvelope({ runId: RUN_ID, deliverySequence: 1 }),
     });
@@ -616,11 +624,11 @@ describe('Machine instruction scope', () => {
     expect(above.scope).toBeUndefined();
     expect(beside.scope).toBeUndefined();
 
-    // A target outside every root is decided from `roots.list` alone: no
+    // A target outside every root is decided from `paths.list` alone: no
     // stat, no listing, and therefore nothing revealed about the Machine.
     for (const { connector } of [above, beside]) {
       expect(connector.recorded.map((request) => request.method)).toEqual([
-        ROOTS_LIST_METHOD,
+        PATHS_LIST_METHOD,
       ]);
     }
   });
@@ -637,7 +645,7 @@ describe('Machine instruction scope', () => {
 
     for (const { connector } of [bare, trailing]) {
       expect(connector.recorded.map((request) => request.method)).toEqual([
-        ROOTS_LIST_METHOD,
+        PATHS_LIST_METHOD,
       ]);
     }
   });
@@ -652,7 +660,7 @@ describe('Machine instruction scope', () => {
     // directory a chain may start at, however well it prefixes the target.
     expect(scope).toBeUndefined();
     expect(connector.recorded.map((request) => request.method)).toEqual([
-      ROOTS_LIST_METHOD,
+      PATHS_LIST_METHOD,
     ]);
   });
 
@@ -686,10 +694,25 @@ describe('Machine instruction scope', () => {
     expect(unknown.scope).toBeUndefined();
     // An unconfigured or unreachable Machine is refused before anything is
     // asked of it: the reachability verdict alone decides, so no request —
-    // not even `roots.list` — ever leaves the hub.
+    // not even `paths.list` — ever leaves the hub.
     expect(unknown.connector.recorded).toEqual([]);
     expect(unreachable.scope).toBeUndefined();
     expect(unreachable.connector.recorded).toEqual([]);
+  });
+
+  it('never uses an exact entry as a directory-chain anchor', async () => {
+    const { scope } = await scopeOf(
+      {
+        ...tree,
+        rawPaths: {
+          paths: [{ path: ROOT, recursive: false }],
+          instructionFile: null,
+        },
+      },
+      `${ROOT}/src/app.ts`,
+    );
+
+    expect(scope).toBeUndefined();
   });
 
   it('treats a root registered with a trailing separator as the same bound', async () => {
@@ -737,12 +760,12 @@ describe('Machine instruction scope', () => {
     // A session lost after the verdict is one failure for the attempt: the
     // second trigger does not wait out another one.
     expect(connector.recorded.map((request) => request.method)).toEqual([
-      ROOTS_LIST_METHOD,
+      PATHS_LIST_METHOD,
     ]);
   });
 
   it('keeps an answer it could not use, and asks that Machine once', async () => {
-    const connector = new MachinePeer({ ...tree, rawRoots: { roots: 3 } });
+    const connector = new MachinePeer({ ...tree, rawPaths: { roots: 3 } });
 
     const probe = createMachineInstructionProbe({
       connector,
@@ -756,7 +779,7 @@ describe('Machine instruction scope', () => {
       await probe({ name: MACHINE, path: `${ROOT}/AGENTS.md` }),
     ).toBeUndefined();
     expect(connector.recorded.map((request) => request.method)).toEqual([
-      ROOTS_LIST_METHOD,
+      PATHS_LIST_METHOD,
     ]);
   });
 
@@ -1023,7 +1046,7 @@ describe('instructions producer Machine world', () => {
     expect(staged).toEqual([]);
     expect(world.probed).toEqual([{ name: MACHINE, path: '/etc/hostname' }]);
     expect(world.connector.recorded.map((r) => r.method)).toEqual([
-      ROOTS_LIST_METHOD,
+      PATHS_LIST_METHOD,
     ]);
   });
 

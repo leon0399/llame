@@ -8,17 +8,20 @@
  * and a file operation never binds the Run to a worker (design D15).
  */
 
-import { type JsonValue } from '@workspace/machine-protocol';
+import { type JsonValue, type PathEntry } from '@workspace/machine-protocol';
 import {
   formatMachineLocator,
   machinePrefix,
   parseMachineLocator,
   type MachineLocator,
 } from '../machines/machine-locator';
-import { readRootsListResult } from '../machines/machine-results';
+import { readPathsListResult } from '../machines/machine-results';
 import { type MachineRequestEnvelope } from '../machines/machine-session';
 import { type MachineConnector } from '../machines/machine-connector.service';
-import { boundMachinePaths } from '../machines/machines-status';
+import {
+  boundMachinePaths,
+  MACHINE_ROOTS_LIMIT,
+} from '../machines/machines-status';
 import {
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
@@ -206,7 +209,7 @@ function machineListing(
   return machineReadResult(name, async () => {
     const raw = await connector.request(
       name,
-      'roots.list',
+      'paths.list',
       {
         envelope: machineCallEnvelope(
           context,
@@ -216,29 +219,38 @@ function machineListing(
       { signal: context.abortSignal },
     );
 
-    const result = readRootsListResult(raw);
+    const result = readPathsListResult(raw);
 
     if (result === undefined) return machineUnusableResult(name);
-    const roots = boundMachinePaths(result.roots);
-    const exactPaths = boundMachinePaths(result.exactPaths);
 
-    const locator = (path: string) =>
-      formatMachineLocator(name, path) ?? `${machinePrefix(name)}${path}`;
-
-    // A trailing separator marks a directory root, so an exact entry's locator
-    // stays the address a file tool accepts.
-    const lines = [
-      ...roots.map(
-        (root) => `- ${locator(root)}${root.endsWith('/') ? '' : '/'}`,
-      ),
-      ...exactPaths.map((path) => `- ${locator(path)}`),
-    ];
+    const lines = registeredPathLines(name, result.paths);
 
     return listingResult(
       machinePrefix(name),
       lines.length === 0 ? ['(no registered paths)'] : lines,
     );
   });
+}
+
+/** Bound and render registered entries without reordering their scopes. */
+function registeredPathLines(
+  name: string,
+  entries: ReadonlyArray<PathEntry>,
+): ReadonlyArray<string> {
+  const paths = new Set(boundMachinePaths(entries.map((entry) => entry.path)));
+
+  return entries
+    .filter((entry) => paths.has(entry.path))
+    .slice(0, MACHINE_ROOTS_LIMIT)
+    .map((entry) => {
+      const locator =
+        formatMachineLocator(name, entry.path) ??
+        `${machinePrefix(name)}${entry.path}`;
+
+      const suffix = entry.recursive && !entry.path.endsWith('/') ? '/' : '';
+
+      return `- ${locator}${suffix}`;
+    });
 }
 
 async function mutateMachinePath(

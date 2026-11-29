@@ -10,31 +10,31 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stead/machine/v1/machine.proto.
  */
 export const file_stead_machine_v1_machine: GenFile = /*@__PURE__*/
-  fileDesc("Ch5zdGVhZC9tYWNoaW5lL3YxL21hY2hpbmUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiEgoQTGlzdFJvb3RzUmVxdWVzdCJuChFMaXN0Um9vdHNSZXNwb25zZRIlCgVyb290cxgBIAMoCzIWLnN0ZWFkLm1hY2hpbmUudjEuUm9vdBIdChBpbnN0cnVjdGlvbl9maWxlGAIgASgJSACIAQFCEwoRX2luc3RydWN0aW9uX2ZpbGUiVwoEUm9vdBIMCgRwYXRoGAEgASgJEh0KEGZpbGVzeXN0ZW1fYnl0ZXMYAiABKARIAIgBARINCgVleGFjdBgDIAEoCEITChFfZmlsZXN5c3RlbV9ieXRlcyISChBHZXRMaW1pdHNSZXF1ZXN0Ij0KEUdldExpbWl0c1Jlc3BvbnNlEigKBmxpbWl0cxgBIAEoCzIYLnN0ZWFkLm1hY2hpbmUudjEuTGltaXRzIkAKBkxpbWl0cxIYChBtYXhfcnVubmluZ19qb2JzGAEgASgNEhwKFG1heF9qb2Jfb3V0cHV0X2J5dGVzGAIgASgEMsYBCg5NYWNoaW5lU2VydmljZRJZCglMaXN0Um9vdHMSIi5zdGVhZC5tYWNoaW5lLnYxLkxpc3RSb290c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkxpc3RSb290c1Jlc3BvbnNlIgOQAgESWQoJR2V0TGltaXRzEiIuc3RlYWQubWFjaGluZS52MS5HZXRMaW1pdHNSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5HZXRMaW1pdHNSZXNwb25zZSIDkAIBYgZwcm90bzM");
+  fileDesc("Ch5zdGVhZC9tYWNoaW5lL3YxL21hY2hpbmUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiEgoQTGlzdFBhdGhzUmVxdWVzdCJzChFMaXN0UGF0aHNSZXNwb25zZRIqCgVwYXRocxgBIAMoCzIbLnN0ZWFkLm1hY2hpbmUudjEuUGF0aEVudHJ5Eh0KEGluc3RydWN0aW9uX2ZpbGUYAiABKAlIAIgBAUITChFfaW5zdHJ1Y3Rpb25fZmlsZSJgCglQYXRoRW50cnkSDAoEcGF0aBgBIAEoCRIRCglyZWN1cnNpdmUYAiABKAgSHQoQZmlsZXN5c3RlbV9ieXRlcxgDIAEoBEgAiAEBQhMKEV9maWxlc3lzdGVtX2J5dGVzIhIKEEdldExpbWl0c1JlcXVlc3QiPQoRR2V0TGltaXRzUmVzcG9uc2USKAoGbGltaXRzGAEgASgLMhguc3RlYWQubWFjaGluZS52MS5MaW1pdHMiQAoGTGltaXRzEhgKEG1heF9ydW5uaW5nX2pvYnMYASABKA0SHAoUbWF4X2pvYl9vdXRwdXRfYnl0ZXMYAiABKAQyxgEKDk1hY2hpbmVTZXJ2aWNlElkKCUxpc3RQYXRocxIiLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFBhdGhzUmVxdWVzdBojLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFBhdGhzUmVzcG9uc2UiA5ACARJZCglHZXRMaW1pdHMSIi5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1Jlc3BvbnNlIgOQAgFiBnByb3RvMw");
 
 /**
- * @generated from message stead.machine.v1.ListRootsRequest
+ * @generated from message stead.machine.v1.ListPathsRequest
  */
-export type ListRootsRequest = Message<"stead.machine.v1.ListRootsRequest"> & {
+export type ListPathsRequest = Message<"stead.machine.v1.ListPathsRequest"> & {
 };
 
 /**
- * Describes the message stead.machine.v1.ListRootsRequest.
- * Use `create(ListRootsRequestSchema)` to create a new message.
+ * Describes the message stead.machine.v1.ListPathsRequest.
+ * Use `create(ListPathsRequestSchema)` to create a new message.
  */
-export const ListRootsRequestSchema: GenMessage<ListRootsRequest> = /*@__PURE__*/
+export const ListPathsRequestSchema: GenMessage<ListPathsRequest> = /*@__PURE__*/
   messageDesc(file_stead_machine_v1_machine, 0);
 
 /**
- * @generated from message stead.machine.v1.ListRootsResponse
+ * @generated from message stead.machine.v1.ListPathsResponse
  */
-export type ListRootsResponse = Message<"stead.machine.v1.ListRootsResponse"> & {
+export type ListPathsResponse = Message<"stead.machine.v1.ListPathsResponse"> & {
   /**
    * In configuration order, then the Machine instruction file when it is not listed.
    *
-   * @generated from field: repeated stead.machine.v1.Root roots = 1;
+   * @generated from field: repeated stead.machine.v1.PathEntry paths = 1;
    */
-  roots: Root[];
+  paths: PathEntry[];
 
   /**
    * Absolute path of `LLAME.md` beside `config.toml`; unset when the daemon cannot
@@ -46,19 +46,19 @@ export type ListRootsResponse = Message<"stead.machine.v1.ListRootsResponse"> & 
 };
 
 /**
- * Describes the message stead.machine.v1.ListRootsResponse.
- * Use `create(ListRootsResponseSchema)` to create a new message.
+ * Describes the message stead.machine.v1.ListPathsResponse.
+ * Use `create(ListPathsResponseSchema)` to create a new message.
  */
-export const ListRootsResponseSchema: GenMessage<ListRootsResponse> = /*@__PURE__*/
+export const ListPathsResponseSchema: GenMessage<ListPathsResponse> = /*@__PURE__*/
   messageDesc(file_stead_machine_v1_machine, 1);
 
 /**
- * One registered address: a directory tree or one exact path. Paths bound addressing; they are
- * not a Sandbox.
+ * One registered address: a directory root or one exact path. An address bounds addressing; it
+ * is not a Sandbox.
  *
- * @generated from message stead.machine.v1.Root
+ * @generated from message stead.machine.v1.PathEntry
  */
-export type Root = Message<"stead.machine.v1.Root"> & {
+export type PathEntry = Message<"stead.machine.v1.PathEntry"> & {
   /**
    * Absolute.
    *
@@ -67,26 +67,27 @@ export type Root = Message<"stead.machine.v1.Root"> & {
   path: string;
 
   /**
-   * Total bytes of the filesystem holding the directory root; unset for an exact
-   * entry and when unknown.
+   * True when the entry admits its directory and every path below it. False admits
+   * only the exact file.
    *
-   * @generated from field: optional uint64 filesystem_bytes = 2;
+   * @generated from field: bool recursive = 2;
    */
-  filesystemBytes?: bigint | undefined;
+  recursive: boolean;
 
   /**
-   * True when this entry admits only its exact path.
+   * Total bytes of the filesystem holding a directory root; unset for an exact entry
+   * and when unknown.
    *
-   * @generated from field: bool exact = 3;
+   * @generated from field: optional uint64 filesystem_bytes = 3;
    */
-  exact: boolean;
+  filesystemBytes?: bigint | undefined;
 };
 
 /**
- * Describes the message stead.machine.v1.Root.
- * Use `create(RootSchema)` to create a new message.
+ * Describes the message stead.machine.v1.PathEntry.
+ * Use `create(PathEntrySchema)` to create a new message.
  */
-export const RootSchema: GenMessage<Root> = /*@__PURE__*/
+export const PathEntrySchema: GenMessage<PathEntry> = /*@__PURE__*/
   messageDesc(file_stead_machine_v1_machine, 2);
 
 /**
@@ -154,12 +155,12 @@ export const LimitsSchema: GenMessage<Limits> = /*@__PURE__*/
  */
 export const MachineService: GenService<{
   /**
-   * @generated from rpc stead.machine.v1.MachineService.ListRoots
+   * @generated from rpc stead.machine.v1.MachineService.ListPaths
    */
-  listRoots: {
+  listPaths: {
     methodKind: "unary";
-    input: typeof ListRootsRequestSchema;
-    output: typeof ListRootsResponseSchema;
+    input: typeof ListPathsRequestSchema;
+    output: typeof ListPathsResponseSchema;
   },
   /**
    * @generated from rpc stead.machine.v1.MachineService.GetLimits

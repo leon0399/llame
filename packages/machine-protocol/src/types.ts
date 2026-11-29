@@ -1,3 +1,4 @@
+import type { PathsListParams, PathsListResult } from "./paths";
 import type { JsonValue } from "./json-types";
 
 /** The hub's active trace, in the `sentry-trace` and `baggage` header
@@ -55,17 +56,6 @@ export type IncompatibleVersionData = {
   readonly code: "incompatible_version";
   readonly hubProtocolVersion: number;
   readonly daemonProtocolVersion: number;
-};
-
-export type RootsListParams = { readonly envelope: RequestEnvelope };
-
-export type RootsListResult = {
-  /** The directory roots, in configuration order. */
-  readonly roots: ReadonlyArray<string>;
-  /** The exact file addresses, in configuration order. */
-  readonly exactPaths: ReadonlyArray<string>;
-  /** `LLAME.md` beside the daemon's `config.toml`, or null when unreported. */
-  readonly instructionFile: string | null;
 };
 
 export type FsStatKind = "file" | "directory" | "other" | "missing";
@@ -653,7 +643,7 @@ export type GitWorktreeRemoveResult = { readonly status: "ok" } | GitFailure;
 /** Every method's params, keyed by its wire name. */
 export type MachineMethodParams = {
   readonly hello: HelloParams;
-  readonly "roots.list": RootsListParams;
+  readonly "paths.list": PathsListParams;
   readonly "fs.stat": FsStatParams;
   readonly "fs.list": FsListParams;
   readonly "fs.read": FsReadParams;
@@ -675,7 +665,7 @@ export type MachineMethodParams = {
 /** Every method's result, keyed by the same names. */
 export type MachineMethodResults = {
   readonly hello: HelloResult;
-  readonly "roots.list": RootsListResult;
+  readonly "paths.list": PathsListResult;
   readonly "fs.stat": FsStatResult;
   readonly "fs.list": FsListResult;
   readonly "fs.read": FsReadResult;

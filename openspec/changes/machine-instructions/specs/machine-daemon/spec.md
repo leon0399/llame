@@ -55,7 +55,7 @@ For a file operation through an exact entry, the daemon MUST check that an exact
 
 ### Requirement: The daemon reports the scope of each address
 
-The daemon MUST report effective file addresses and directory roots in its root-list response. Each entry MUST identify its scope. The daemon MUST report the selected absolute path for each exact entry, not its link target.
+The daemon MUST report effective file addresses and directory roots in its path-list response. Each entry MUST identify its scope. The daemon MUST report the selected absolute path for each exact entry, not its link target.
 
 #### Scenario: A missing exact entry appears in the response
 
@@ -69,7 +69,7 @@ The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can 
 #### Scenario: The configuration directory determines the path
 
 - **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `LLAME.md`
-- **THEN** the root-list response reports `/srv/machine/LLAME.md` as an exact entry and the Machine instruction file path
+- **THEN** the path-list response reports `/srv/machine/LLAME.md` as an exact entry and the Machine instruction file path
 - **AND** the list of directory roots does not change
 
 #### Scenario: The convention does not register the configuration directory
