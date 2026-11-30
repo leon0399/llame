@@ -353,7 +353,11 @@ describe('credential request integration', () => {
     const changed = Buffer.from(row.payload);
     changed[0] = (changed[0] ?? 0) ^ 1;
 
-    await sql`update stored_credentials set payload = ${changed} where id = ${row.id}`;
+    // Forced row-level security hides the row outside the system context.
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.credential_system', '1', true)`;
+      await tx`update stored_credentials set payload = ${changed} where id = ${row.id}`;
+    });
 
     const sent = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
       Promise.resolve(new Response('ok')),
