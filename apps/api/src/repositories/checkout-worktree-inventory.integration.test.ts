@@ -1,0 +1,273 @@
+import { type IncomingMessage, Server, type ServerResponse } from 'node:http';
+
+import { type INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { z } from 'zod';
+
+import { AppModule } from '../app.module';
+import { configureApp } from '../app.setup';
+import { checkouts, repositories } from '../db/schema';
+import { TenantDbService } from '../db/tenant-db.service';
+import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { type MachinesConfig } from '../instance-config/machines-config';
+import { MachineConnector } from '../machines/machine-connector.service';
+import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
+import { createProtocolPeer } from '../testing/machine-protocol-peer';
+import { cookieOf, expectRegisteredUserId } from '../testing/support';
+
+const MACHINE = 'inventory-test';
+const MAIN = `machine://${MACHINE}/srv/main`;
+const LINKED = `machine://${MACHINE}/srv/linked`;
+const DISCOVERED = `machine://${MACHINE}/srv/discovered`;
+const HEAD = 'a'.repeat(40);
+
+const MACHINES: MachinesConfig = {
+  ssh: { knownHostsFile: '/dev/null' },
+  local: MACHINE,
+  default: MACHINE,
+  hosts: { [MACHINE]: {} },
+};
+
+type HttpServer = Server<typeof IncomingMessage, typeof ServerResponse>;
+
+type Owner = { readonly id: string; readonly cookie: string };
+
+type CheckoutIds = { readonly main: string; readonly child: string };
+
+const entrySchema = z.looseObject({
+  kind: z.enum(['registered', 'discovered']),
+  checkout: z.looseObject({ id: z.guid() }).optional(),
+  observation: z.looseObject({ state: z.string() }),
+});
+
+const treeSchema = z.looseObject({
+  main: entrySchema,
+  entries: z.array(entrySchema),
+  complete: z.boolean(),
+  mainRoot: z.string(),
+});
+
+describe('checkout worktree inventory HTTP isolation', () => {
+  let app: INestApplication;
+  let http: HttpServer;
+  let tenantDb: TenantDbService;
+  let owner: Owner;
+  let foreignOwner: Owner;
+  let owned: CheckoutIds;
+  let foreign: CheckoutIds;
+
+  const peer = createProtocolPeer({
+    roots: ['/srv'],
+    methods: ['git.worktreeList'],
+    answers: {
+      'fs.stat': {
+        value: { kind: 'directory', isLink: false, realPath: '/srv/main' },
+      },
+      'git.worktreeList': {
+        value: {
+          status: 'ok',
+          mainRoot: MAIN,
+          observedAt: '2026-11-30T12:00:00.000Z',
+          expiresAt: '2026-11-30T12:00:05.000Z',
+          complete: true,
+          worktrees: [MAIN, LINKED, DISCOVERED].map((path) => ({
+            path,
+            branch: 'main',
+            head: HEAD,
+            locked: false,
+            prunable: false,
+            pathState: 'present',
+          })),
+        },
+      },
+    },
+  });
+
+  function daemonRequests(): Array<string> {
+    return peer.sessions.flatMap((session) => session.requests);
+  }
+
+  async function registerOwner(): Promise<Owner> {
+    const response = await request(http)
+      .post('/auth/v1/register')
+      .send({
+        email: `inventory-${crypto.randomUUID()}@test.com`,
+        password: 'password123',
+        name: 'Inventory owner',
+      })
+      .expect(201);
+
+    const body: unknown = response.body;
+    expectRegisteredUserId(body);
+
+    return { id: body.user.id, cookie: cookieOf(response) };
+  }
+
+  async function seed(
+    ownerId: string,
+    childPath: string,
+  ): Promise<CheckoutIds> {
+    return tenantDb.runAs(ownerId, async (tx) => {
+      const repositoryId = crypto.randomUUID();
+      const mainId = crypto.randomUUID();
+      const childId = crypto.randomUUID();
+      await tx.insert(repositories).values({
+        id: repositoryId,
+        ownerUserId: ownerId,
+        displayName: 'Inventory repository',
+      });
+      await tx.insert(checkouts).values({
+        id: mainId,
+        ownerUserId: ownerId,
+        repositoryId,
+        executorId: MACHINE,
+        path: MAIN,
+        kind: 'main',
+        origin: 'registered',
+      });
+      await tx.insert(checkouts).values({
+        id: childId,
+        ownerUserId: ownerId,
+        repositoryId,
+        executorId: MACHINE,
+        path: childPath,
+        kind: 'worktree',
+        parentCheckoutId: mainId,
+        origin: 'registered',
+      });
+
+      return { main: mainId, child: childId };
+    });
+  }
+
+  beforeAll(async () => {
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(CanonicalSearchCoverageService)
+      .useValue({ assertReady: () => Promise.resolve() })
+      .overrideProvider(InstanceConfigService)
+      .useValue({
+        config: {
+          ...BUILT_IN_DEFAULTS,
+          machines: MACHINES,
+          tools: {
+            ...BUILT_IN_DEFAULTS.tools,
+            allowed: ['enter_workspace'],
+            permissions: {
+              enter_workspace: {
+                allow: [{ field: 'path', regex: `^machine://${MACHINE}/` }],
+              },
+            },
+          },
+        },
+        productUserAgent: 'llame/test',
+      })
+      .overrideProvider(MachineConnector)
+      .useValue(
+        new MachineConnector({
+          machines: MACHINES,
+          hubVersion: 'llame/test',
+          bindIdentity: () => Promise.resolve('match'),
+          transportFactory: peer.factory,
+          idleCloseMs: 1000,
+        }),
+      )
+      .compile();
+
+    app = moduleRef.createNestApplication();
+    configureApp(app);
+    await app.listen(0);
+    const server: unknown = app.getHttpServer();
+
+    if (!(server instanceof Server)) throw new Error('Expected HTTP server');
+    http = server;
+    tenantDb = app.get(TenantDbService);
+    owner = await registerOwner();
+    foreignOwner = await registerOwner();
+    owned = await seed(owner.id, LINKED);
+    foreign = await seed(foreignOwner.id, DISCOVERED);
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('requires authentication before contacting the Machine', async () => {
+    const before = daemonRequests();
+
+    await request(http)
+      .get(`/api/v1/checkouts/${owned.main}/worktrees`)
+      .expect(401);
+    expect(daemonRequests()).toStrictEqual(before);
+  });
+
+  it('refuses foreign checkout IDs before contacting the Machine', async () => {
+    const before = daemonRequests();
+    await request(http)
+      .get(`/api/v1/checkouts/${foreign.main}/worktrees`)
+      .set('Cookie', owner.cookie)
+      .expect(404);
+    expect(daemonRequests()).toStrictEqual(before);
+  });
+
+  it('refuses linked checkout IDs before contacting the Machine', async () => {
+    const before = daemonRequests();
+    await request(http)
+      .get(`/api/v1/checkouts/${owned.child}/worktrees`)
+      .set('Cookie', owner.cookie)
+      .expect(422);
+    expect(daemonRequests()).toStrictEqual(before);
+  });
+
+  it('uses one listing RPC without joining foreign records or registering discoveries', async () => {
+    const beforeStat = daemonRequests().filter(
+      (method) => method === 'fs.stat',
+    ).length;
+
+    const before = daemonRequests().filter(
+      (method) => method === 'git.worktreeList',
+    ).length;
+
+    const response = await request(http)
+      .get(`/api/v1/checkouts/${owned.main}/worktrees`)
+      .set('Cookie', owner.cookie)
+      .expect(200);
+
+    const tree = treeSchema.parse(response.body);
+    expect(tree.main.checkout?.id).toBe(owned.main);
+    expect(tree.complete).toBe(true);
+    expect(tree.mainRoot).toBe(MAIN);
+    expect(tree.entries).toMatchObject([
+      {
+        kind: 'registered',
+        checkout: { id: owned.child },
+        observation: { state: 'observed' },
+      },
+      {
+        kind: 'discovered',
+        observation: { state: 'observed', path: DISCOVERED },
+      },
+    ]);
+    expect(tree.entries).toHaveLength(2);
+    expect(tree.entries[1]?.checkout).toBeUndefined();
+    expect(
+      daemonRequests().filter((method) => method === 'git.worktreeList'),
+    ).toHaveLength(before + 1);
+    expect(daemonRequests()).not.toContain('git.state');
+    expect(daemonRequests()).not.toContain('git.inspect');
+    expect(
+      daemonRequests().filter((method) => method === 'fs.stat'),
+    ).toHaveLength(beforeStat + 1);
+
+    const durable = await request(http)
+      .get('/api/v1/checkouts')
+      .set('Cookie', owner.cookie)
+      .expect(200);
+
+    const rows = z.array(z.looseObject({ id: z.guid() })).parse(durable.body);
+    expect(rows.map((row) => row.id).sort()).toStrictEqual(
+      [owned.main, owned.child].sort(),
+    );
+  });
+});
