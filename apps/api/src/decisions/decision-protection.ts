@@ -25,10 +25,10 @@ export async function prepareRankProtection(
   providers: ReadonlyArray<ProviderConfig>,
 ): Promise<void> {
   for (const provider of providers) {
-    if (provider.key !== null) protectExactValue(config, provider.key);
+    if ('key' in provider && provider.key !== null)
+      protectExactValue(config, provider.key);
 
     if (resolver === null) continue;
-
     const credential = requestCredentialOf(provider);
 
     const names = new Set([

@@ -4,6 +4,7 @@ import { isString } from '@workspace/runtime-safety';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProviderFailure } from '../../models/provider-failure/provider-failure';
+import type { CredentialResolverPort } from '../../credential-store/credential-request';
 import { asDouble } from '../../testing/support';
 
 import {
@@ -606,6 +607,20 @@ describe('provider failures', () => {
 describe('provider failures through the real clients', () => {
   const secret = 'secret-token';
 
+  const codexCredential = {
+    credentialName: 'codex',
+    resolver: {
+      resolve: () =>
+        Promise.resolve({
+          kind: 'openai-codex' as const,
+          version: 1,
+          accessToken: secret,
+          accountId: 'account-id',
+        }),
+      recover: () => Promise.resolve(null),
+    } satisfies CredentialResolverPort,
+  };
+
   const FAILURES = [
     [401, 'auth'],
     [403, 'auth'],
@@ -663,8 +678,7 @@ describe('provider failures through the real clients', () => {
         const failure = await failureOf(
           'openai-codex',
           createOpenAICodexModelClient({
-            credential: secret,
-            accountId: 'account-id',
+            ...codexCredential,
             providerModelId: 'gpt-test',
             modelId: 'system:codex:gpt-test',
             contextWindowTokens: 128_000,
@@ -744,8 +758,7 @@ describe('provider failures through the real clients', () => {
       await failureOf(
         'openai-codex',
         createOpenAICodexModelClient({
-          credential: secret,
-          accountId: 'account-id',
+          ...codexCredential,
           providerModelId: 'gpt-test',
           modelId: 'system:codex:gpt-test',
           contextWindowTokens: 128_000,

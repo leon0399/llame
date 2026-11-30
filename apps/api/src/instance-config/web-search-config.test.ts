@@ -50,8 +50,7 @@ function hostedModel(
       baseUrl: 'https://provider.example.test/v1',
     }),
     ...(providerType === 'openai-codex' && {
-      key: 'codex-key',
-      accountId: 'codex-account',
+      credential: 'codex',
     }),
   };
 

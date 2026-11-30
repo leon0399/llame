@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { Logger } from '@nestjs/common';
 import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import {
   CredentialRefreshUnavailableError,
@@ -12,6 +13,7 @@ import {
   deferredAuthenticationHeaders,
   deferredRenderedHeaders,
 } from './credential-request';
+import type { CredentialKind, ResolvedCredential } from './credential-resolver';
 
 describe('credential request', () => {
   it('maps unusable credentials to auth failures', () => {
@@ -58,6 +60,164 @@ describe('credential request', () => {
 
     expect(base.mock.calls[0]?.[1]?.headers).toBeInstanceOf(Headers);
     expect(await requestFetch.recover()).toBe(false);
+  });
+
+  it('sends current Codex access token and account id on each send', async () => {
+    const values: Array<ResolvedCredential> = [
+      {
+        kind: 'openai-codex',
+        version: 1,
+        accessToken: 'access-token-one',
+        accountId: 'account-one',
+      },
+      {
+        kind: 'openai-codex',
+        version: 2,
+        accessToken: 'access-token-two',
+        accountId: 'account-two',
+      },
+    ];
+
+    const resolve = vi.fn(
+      (_name: string, _kind: CredentialKind): Promise<ResolvedCredential> => {
+        const value = values.shift();
+
+        if (!value)
+          return Promise.reject(new Error('Expected a Codex resolver value'));
+
+        return Promise.resolve(value);
+      },
+    );
+
+    const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+    const requestFetch = createCredentialFetch({
+      base,
+      resolver: { resolve, recover: vi.fn() },
+      credential: { kind: 'codex', name: 'operator-codex' },
+      authorize: () => {
+        throw new Error('Codex authorization must come from the resolver');
+      },
+    });
+
+    await requestFetch('https://provider.example.test');
+    await requestFetch('https://provider.example.test');
+
+    const first = new Headers(base.mock.calls[0]?.[1]?.headers);
+    const second = new Headers(base.mock.calls[1]?.[1]?.headers);
+    expect(first.get('authorization')).toBe('Bearer access-token-one');
+    expect(first.get('chatgpt-account-id')).toBe('account-one');
+    expect(second.get('authorization')).toBe('Bearer access-token-two');
+    expect(second.get('chatgpt-account-id')).toBe('account-two');
+    expect(resolve).toHaveBeenNthCalledWith(
+      1,
+      'operator-codex',
+      'openai-codex',
+    );
+    expect(resolve).toHaveBeenNthCalledWith(
+      2,
+      'operator-codex',
+      'openai-codex',
+    );
+  });
+
+  it('renders a Codex provider credential header through the resolver', async () => {
+    const resolve = vi.fn(
+      (name: string, kind: CredentialKind): Promise<ResolvedCredential> =>
+        Promise.resolve(
+          name === 'header-secret' && kind === 'api-key'
+            ? { kind: 'api-key', version: 1, key: 'header-value' }
+            : {
+                kind: 'openai-codex',
+                version: 1,
+                accessToken: 'codex-token',
+                accountId: 'codex-account',
+              },
+        ),
+    );
+
+    const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+    const requestFetch = createCredentialFetch({
+      base,
+      resolver: { resolve, recover: vi.fn() },
+      credential: { kind: 'codex', name: 'codex-login' },
+      authorize: () => undefined,
+      deferredHeaders: [
+        { name: 'x-provider-key', parts: [{ credential: 'header-secret' }] },
+      ],
+    });
+
+    await requestFetch('https://provider.example.test');
+
+    const headers = new Headers(base.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('x-provider-key')).toBe('header-value');
+    expect(resolve).toHaveBeenNthCalledWith(1, 'codex-login', 'openai-codex');
+    expect(resolve).toHaveBeenNthCalledWith(2, 'header-secret', 'api-key');
+  });
+
+  it('recovers with the last Codex access token sent', async () => {
+    const recover = vi.fn().mockResolvedValue(null);
+
+    const requestFetch = createCredentialFetch({
+      base: vi.fn<typeof fetch>().mockResolvedValue(new Response('ok')),
+      resolver: {
+        resolve: vi.fn(() =>
+          Promise.resolve({
+            kind: 'openai-codex' as const,
+            version: 1,
+            accessToken: 'last-access-token',
+            accountId: 'account-id',
+          }),
+        ),
+        recover,
+      },
+      credential: { kind: 'codex', name: 'operator-codex' },
+      authorize: () => undefined,
+    });
+
+    await requestFetch('https://provider.example.test');
+
+    expect(await requestFetch.recover()).toBe(false);
+    expect(recover).toHaveBeenCalledWith(
+      'operator-codex',
+      'openai-codex',
+      'last-access-token',
+    );
+  });
+
+  it('fails a needs-login Codex Credential before sending', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+    const requestFetch = createCredentialFetch({
+      base,
+      resolver: {
+        resolve: vi.fn(() =>
+          Promise.reject(
+            new CredentialUnusableError('operator-codex', 'needs_login'),
+          ),
+        ),
+        recover: vi.fn(),
+      },
+      credential: { kind: 'codex', name: 'operator-codex' },
+      authorize: () => undefined,
+    });
+
+    await expect(
+      requestFetch('https://provider.example.test'),
+    ).rejects.toMatchObject({
+      code: 'auth',
+      message: 'Credential `operator-codex` needs a new login by the operator.',
+    });
+    expect(base).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      'Credential operator-codex needs login; run pnpm --filter api credential:login operator-codex',
+    );
+    warn.mockRestore();
   });
 
   it('removes SDK authentication for a keyless provider', async () => {

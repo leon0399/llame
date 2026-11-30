@@ -122,8 +122,7 @@
     // {
     //   "id": "personal-codex",
     //   "type": "openai-codex",
-    //   "key": "{path:/run/secrets/codex-auth.json|json:/tokens/access_token}",
-    //   "accountId": "{path:/run/secrets/codex-auth.json|json:/tokens/account_id}",
+    //   "credential": "personal-codex",
     //   "billing": "subscription"
     // },
     // An OpenCode Go subscription is key-only: the endpoint is fixed in

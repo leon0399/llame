@@ -27,6 +27,7 @@ import { createOpenAICodexModelClient } from './openai-codex-model-client';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
 import { createOpenCodeGoModelClient } from './opencode-go-model-client';
+import type { CredentialResolverPort } from '../credential-store/credential-request';
 
 const ID = '0192f3a4-5b6c-7d8e-9f01-00000000000a';
 const ID2 = '0192f3a4-5b6c-7d8e-9f01-00000000000b';
@@ -143,6 +144,20 @@ const base = {
   requestHeaders: {},
 };
 
+const codexCredential = {
+  credentialName: 'codex',
+  resolver: {
+    resolve: () =>
+      Promise.resolve({
+        kind: 'openai-codex' as const,
+        version: 1,
+        accessToken: 'sk-test',
+        accountId: 'acct',
+      }),
+    recover: () => Promise.resolve(null),
+  } satisfies CredentialResolverPort,
+};
+
 /** An unstored read image the current attempt holds, or does not. */
 const SHOT = { locator: '/work/shot.png', width: 1600, height: 900 };
 
@@ -244,7 +259,11 @@ describe('a replayed read image on each wire', () => {
     [
       'Codex',
       (input: ReadonlyArray<ModelInput>) =>
-        createOpenAICodexModelClient({ ...base, accountId: 'acct', input }),
+        createOpenAICodexModelClient({
+          ...base,
+          ...codexCredential,
+          input,
+        }),
     ],
   ])(
     'sends the text and the image in the function call output on the %s wire',
@@ -427,7 +446,11 @@ describe('an unstored read image on each wire', () => {
     [
       'Codex',
       (input: ReadonlyArray<ModelInput>) =>
-        createOpenAICodexModelClient({ ...base, accountId: 'acct', input }),
+        createOpenAICodexModelClient({
+          ...base,
+          ...codexCredential,
+          input,
+        }),
     ],
   ])(
     "sends the attempt's variant in the function call output on the %s wire",
@@ -624,7 +647,7 @@ describe('an owner PDF attachment on each wire', () => {
     createOpenAIModelClient({ ...base, input });
 
   const codex = (input: ReadonlyArray<ModelInput>) =>
-    createOpenAICodexModelClient({ ...base, accountId: 'acct', input });
+    createOpenAICodexModelClient({ ...base, ...codexCredential, input });
 
   const completions = (input: ReadonlyArray<ModelInput>) =>
     createOpenAICompletionsModelClient({

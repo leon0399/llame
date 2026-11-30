@@ -3,13 +3,9 @@ import { describe, expect, it } from 'vitest';
 import type { OpenAICodexProviderConfig, ProviderConfig } from './llame-config';
 import { collectCredentialReferences } from './credential-references';
 
-const codexCredentialProvider: OpenAICodexProviderConfig & {
-  readonly credential: string;
-} = {
+const codexCredentialProvider: OpenAICodexProviderConfig = {
   id: 'codex',
   type: 'openai-codex',
-  key: 'access-token',
-  accountId: 'account-id',
   credential: 'shared-login',
   headers: {},
 };
@@ -24,6 +20,11 @@ const providerWithCredentialHeader: ProviderConfig = {
 };
 
 describe('collectCredentialReferences', () => {
+  it('Codex credentials resolve at startup', () => {
+    expect(collectCredentialReferences([codexCredentialProvider])).toEqual(
+      new Map([['shared-login', 'openai-codex']]),
+    );
+  });
   it('A header and a Codex provider share a name', () => {
     expect(() =>
       collectCredentialReferences([

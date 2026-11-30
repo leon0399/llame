@@ -85,7 +85,7 @@ const ITEM_TEXT =
   '<system-reminder producer="workspace" form="notice">attempt A item</system-reminder>';
 
 /**
- * One canary per configured credential the five provider wires can echo. The
+ * One canary per configured credential the four provider wires can echo. The
  * header canary is reachable only through the Chat Completions entry's
  * `Authorization` substitution, which proves header values are protected too.
  */
@@ -110,11 +110,10 @@ const WIRE_USER_AGENT = 'llame/0.0.0-test';
 
 /**
  * The five provider entries and the models that dispatch to them, as the
- * operator file spells them: every credential is a `{env:...}` token, so
- * `loadInstanceConfig` — the only producer of a nonempty credential set — is
- * what makes the factory's redaction active.
+ * operator file spells them: the four API keys are `{env:...}` tokens and
+ * Codex uses the managed resolver.
  */
-function fiveWireConfigJson(): string {
+function fiveWireConfigJson() {
   return JSON.stringify({
     providers: [
       {
@@ -140,8 +139,7 @@ function fiveWireConfigJson(): string {
       {
         id: 'codex',
         type: 'openai-codex',
-        key: '{env:CODEX_KEY}',
-        accountId: 'account-id',
+        credential: 'codex',
       },
     ],
     models: [
@@ -420,7 +418,6 @@ describeIfDb(
         HEADER_KEY: CREDENTIAL_CANARY.header,
         GO_KEY: CREDENTIAL_CANARY.go,
         MESSAGES_KEY: CREDENTIAL_CANARY.messages,
-        CODEX_KEY: CREDENTIAL_CANARY.codex,
       });
 
       wireClients = new ModelsService(
@@ -428,7 +425,22 @@ describeIfDb(
           config: wireConfig,
           productUserAgent: WIRE_USER_AGENT,
         },
-        null,
+        {
+          resolve: (name, kind) => {
+            if (name !== 'codex' || kind !== 'openai-codex')
+              return Promise.reject(
+                new Error('Unexpected Credential reference'),
+              );
+
+            return Promise.resolve({
+              kind: 'openai-codex',
+              version: 1,
+              accessToken: CREDENTIAL_CANARY.codex,
+              accountId: 'codex-account-canary',
+            });
+          },
+          recover: () => Promise.resolve(null),
+        },
       );
     });
 
@@ -1048,11 +1060,11 @@ describeIfDb(
       ];
 
       it.each(credentialWires)(
-        'keeps a configured credential out of the run, its stored events, the log, and Sentry on the $wire wire',
+        'No wire reports an echoed credential',
         async ({ modelId, canary, redacts, respond }) => {
-          // Codex and Go capture `globalThis.fetch` when the client is built;
-          // the other wires resolve it per request. Stub before `createClient`
-          // so every transport is the stub and no request leaves the process.
+          // Go captures `globalThis.fetch` when the client is built; the other
+          // wires resolve it per request. Stub before `createClient` so every
+          // transport is the stub and no request leaves the process.
           const fetchStub = vi.fn(() => Promise.resolve(respond()));
           vi.stubGlobal('fetch', fetchStub);
 
@@ -1073,7 +1085,6 @@ describeIfDb(
             await Promise.resolve(result.consumeStream?.()).catch(
               () => undefined,
             );
-            await waitForEvent(failing.runId, 'run.failed');
 
             const failedRun = await tenantDb.runAs(userId, (tx) =>
               new RunsRepository(tx).findById(failing.runId, userId),

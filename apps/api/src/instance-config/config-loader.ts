@@ -3388,7 +3388,7 @@ function resolveCredentialName(entry: {
   );
 }
 
-type RawProviderKey = RawProviderEntry['key'];
+type RawProviderKey = Extract<RawProviderEntry, { key?: unknown }>['key'];
 
 type ResolvedProviderAuth = {
   key: string | null;
@@ -3561,21 +3561,19 @@ function resolveCodexProvider(
   entry: Extract<RawProviderEntry, { type: 'openai-codex' }>,
   { env, credentials }: LoaderContext,
 ): OpenAICodexProviderConfig {
+  const credentialName = resolveCredentialName(entry);
+
+  if (credentialName === null) {
+    throw new InstanceConfigError(
+      `providers[${entry.id}].credential: must be a nonblank name`,
+    );
+  }
+
   return {
     id: entry.id,
     ...(entry.billing !== undefined && { billing: entry.billing }),
     type: entry.type,
-    key: requireNonBlankString(
-      `providers[${entry.id}].key`,
-      entry.key,
-      env,
-      credentials.onSecret,
-    ),
-    accountId: requireNonBlankString(
-      `providers[${entry.id}].accountId`,
-      entry.accountId,
-      env,
-    ),
+    credential: credentialName,
     headers: resolveProviderHeaders(entry.id, entry.type, entry.headers, {
       env,
       credentials,

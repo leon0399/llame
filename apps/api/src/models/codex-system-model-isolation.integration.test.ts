@@ -38,8 +38,7 @@ function configuredCodexModels(): ModelsService {
         {
           id: 'personal-codex',
           type: 'openai-codex',
-          key: 'integration-access-token',
-          accountId: 'integration-account-id',
+          credential: 'personal-codex',
           headers: {},
         },
       ],

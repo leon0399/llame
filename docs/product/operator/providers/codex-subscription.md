@@ -1,21 +1,18 @@
 ---
-summary: "Serving an operator's ChatGPT/Codex subscription through llame's declared models"
+summary: "Use a stored Codex login with manually declared models"
 read_when:
   - you are configuring an openai-codex provider entry and its models
-  - you are re-logging in, disconnecting, or matching a quota failure
+  - you are logging in, checking status, disconnecting, or matching a quota failure
 ---
 
 # Codex subscription provider
 
 `openai-codex` lets one trusted personal llame instance use an operator's
 ChatGPT/Codex subscription for manually declared system models. It does not
-add per-user account linking, refresh tokens, automatic model discovery,
-embeddings, or Claude subscription support.
+add per-user account linking, automatic model discovery, embeddings, or Claude
+subscription support.
 
-Run `codex login` with file credential storage before configuring llame. Set
-`cli_auth_credentials_store = "file"` in Codex configuration so `CODEX_HOME`
-contains `auth.json`; keyring-only login cannot supply llame's startup
-snapshot.
+## Configure a provider
 
 Add a provider and at least one model to the instance configuration named in
 the [operator index](../index.md#operator):
@@ -26,8 +23,7 @@ the [operator index](../index.md#operator):
     {
       "id": "personal-codex",
       "type": "openai-codex",
-      "key": "{path:/run/secrets/codex-auth.json|json:/tokens/access_token}",
-      "accountId": "{path:/run/secrets/codex-auth.json|json:/tokens/account_id}",
+      "credential": "personal-codex",
       "billing": "subscription",
       // Codex has no default provider headers; opt in when a gateway needs it:
       // "headers": { "X-Session-Id": "{session:id}" },
@@ -45,44 +41,69 @@ the [operator index](../index.md#operator):
 }
 ```
 
-`key` and `accountId` must resolve to nonblank strings. `baseUrl` is rejected.
-Codex sends no default provider headers; add
-`"headers": { "X-Session-Id": "{session:id}" }` to opt in when a gateway needs
-session affinity. The fixed transport uses the Codex Responses endpoint.
-At API/worker startup the loader reads this credential file only to build the
-in-memory set of values it redacts from tool output and provider failures. The
-members are the configured `key` and the credential-shaped leaves of the file,
-refresh and ID tokens included. The `accountId` is not a member. The membership
-rules and their size gate are in
-[native files](../native-files.md#credential-redaction-in-bash-output). The
-loader does not log, send, or write those values, and it never writes the
-credential file.
+Codex requires a stored login. Set `credential` to the name that the login
+command uses. `baseUrl` is rejected. Codex sends no default provider headers.
+Add `"headers": { "X-Session-Id": "{session:id}" }` when a gateway needs session
+affinity. The fixed transport uses the Codex Responses endpoint.
 
-Omit `pricingUsdPer1M` when the cost is unknown: completed Run telemetry retains
+## Log in and check status
+
+Run the login command and follow its instructions:
+
+```bash
+pnpm --filter api credential:login personal-codex
+```
+
+The command can open a loopback login, accept a pasted redirect address, or use
+the device-code flow with `--device`. The login is stored in the encrypted
+Credential store. See the [Credential store guide](../credential-store.md).
+
+Check the state, account label, and expiry without exposing tokens:
+
+```bash
+pnpm --filter api credential:status personal-codex
+```
+
+llame refreshes the login before its access token expires. If refresh cannot
+complete safely, the Credential needs a new login. The owner sees:
+`Credential personal-codex needs a new login by the operator.`
+The operator log names `pnpm --filter api credential:login personal-codex`.
+Complete the login before the owner retries the failed request.
+
+## Disconnect
+
+Remove the provider and its model entries, restore any affected defaults, and
+run:
+
+```bash
+pnpm --filter api credential:disconnect personal-codex
+```
+
+The command tries to revoke the Codex grant when its encryption key is
+available, then deletes the stored login. If the key is missing, it deletes
+the row without attempting revocation. Existing Chats and Run history remain.
+
+## Quota failures
+
+Quota failures follow the bounded retry policy. A step request with an
+authoritative usage reset more than 60 seconds away waits durably, up to the
+operator's eight-day default cap. The worker is released and Stop cancels the
+wait. Authentication failures end the Run. llame does not select a paid
+fallback, and disables the SDK's hidden retries. See
+[provider routing](routing.md#diagnosing-failed-model-requests) for the retry
+policy.
+
+## Billing
+
+Omit `pricingUsdPer1M` when the cost is unknown. Completed Run telemetry retains
 token counts and latency with `costUsd: null`.
 
 `billing` accepts `"usage"`, `"subscription"`, or `"free"` on a provider or
-model; the model setting wins, then the provider setting, then the
+model. The model setting wins, then the provider setting, then the
 provider-type default (`"subscription"` for Codex). Each usage record stamps its
 resolved `billing` value at write time. A record stamped
 `billing: "subscription"` or `billing: "free"` marks any declared-price cost as
 notional, not billed per token. Billing never changes cost calculation.
-
-Stop every API and Run worker before re-login. Run `codex login`, replace the
-same credential file atomically, then start every process again. A running
-process retains its startup snapshot after logout or revocation. Quota failures
-follow the bounded retry policy. A step request with an authoritative usage
-reset more than 60 seconds away waits durably, up to the operator's eight-day
-default cap; the worker is released and Stop cancels the wait. Authentication failures end the Run. llame does not refresh
-credentials or select a paid fallback, and disables the SDK's hidden retries.
-See [provider routing](routing.md#diagnosing-failed-model-requests) for the
-retry policy. After re-login and restart, manually retry a request that failed
-authentication. The failure names only its class: response text, headers, and
-body stay out of the Run, its event, and the log, and a configured credential
-the endpoint echoes is replaced with `[REDACTED]`.
-
-To disconnect, remove the provider and its model entries, restore any affected
-defaults, and restart API/workers. Existing Chats and Run history remain.
 
 ## Live verification
 

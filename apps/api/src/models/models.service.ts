@@ -21,6 +21,7 @@ import {
   type SystemModelCatalogEntry,
 } from './model-catalog';
 import { CredentialResolver } from '../credential-store/credential-resolver';
+import type { CredentialResolverPort } from '../credential-store/credential-request';
 import {
   requireModelCredential,
   resolveModelCredential as resolveModelCredentialSeam,
@@ -441,7 +442,7 @@ export class ModelsService {
     private readonly instanceConfig: InstanceConfigReader &
       ProductIdentityReader,
     @Inject(CredentialResolver)
-    private readonly credentialResolver: CredentialResolver | null,
+    private readonly credentialResolver: CredentialResolverPort | null,
     @Optional()
     @Inject(CREATE_MODEL_CLIENT)
     private readonly createModelClientOverride?: typeof createModelClient,

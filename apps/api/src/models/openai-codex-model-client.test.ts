@@ -7,6 +7,7 @@ import { ProviderFailure } from './provider-failure/provider-failure';
 import {
   CODEX_RESPONSES_BASE_URL,
   createOpenAICodexModelClient,
+  rejectRedirects,
 } from './openai-codex-model-client';
 import type { ChatIdentity } from './model-client';
 import { createAssistantPartCollector } from '../runs/assistant-transcript';
@@ -24,6 +25,37 @@ const SEARCH_CHAT: ChatIdentity = { id: 'c1', lane: 'search' };
 
 /** The product token llame's boot-read identity supplies to every client. */
 const USER_AGENT = 'llame/0.0.0-test';
+
+it('Redirect response', async () => {
+  const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+    new Response(null, {
+      status: 302,
+      headers: { location: 'https://redirect.example.test' },
+    }),
+  );
+
+  const transportFetch = rejectRedirects(fetchMock);
+
+  const response = await transportFetch('https://chatgpt.com/codex');
+
+  expect(response.status).toBe(302);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledWith(
+    'https://chatgpt.com/codex',
+    expect.objectContaining({ redirect: 'manual' }),
+  );
+});
+
+const resolver = {
+  resolve: () =>
+    Promise.resolve({
+      kind: 'openai-codex' as const,
+      version: 1,
+      accessToken: 'access-token',
+      accountId: 'account-id',
+    }),
+  recover: () => Promise.resolve(null),
+};
 
 describe('createOpenAICodexModelClient', () => {
   it('discards a broken title send before releasing the recovered text', async () => {
@@ -54,8 +86,8 @@ describe('createOpenAICodexModelClient', () => {
 
     try {
       const client = createOpenAICodexModelClient({
-        credential: 'access-token',
-        accountId: 'account-id',
+        credentialName: 'codex-login',
+        resolver,
         providerModelId: 'gpt-test',
         modelId: 'system:codex:gpt-test',
         contextWindowTokens: 128_000,
@@ -103,8 +135,8 @@ describe('createOpenAICodexModelClient', () => {
 
       try {
         const client = createOpenAICodexModelClient({
-          credential: 'access-token',
-          accountId: 'account-id',
+          credentialName: 'codex-login',
+          resolver,
           providerModelId: 'gpt-test',
           modelId: 'system:codex:gpt-test',
           contextWindowTokens: 128_000,
@@ -156,8 +188,8 @@ describe('createOpenAICodexModelClient', () => {
 
     try {
       const client = createOpenAICodexModelClient({
-        credential: 'access-token',
-        accountId: 'account-id',
+        credentialName: 'codex-login',
+        resolver,
         providerModelId: 'gpt-test',
         modelId: 'system:codex:gpt-test',
         contextWindowTokens: 128_000,
@@ -201,8 +233,8 @@ describe('createOpenAICodexModelClient', () => {
 
     try {
       const client = createOpenAICodexModelClient({
-        credential: 'access-token',
-        accountId: 'account-id',
+        credentialName: 'codex-login',
+        resolver,
         providerModelId: 'gpt-test',
         modelId: 'system:codex:gpt-test',
         contextWindowTokens: 128_000,
@@ -280,8 +312,8 @@ describe('createOpenAICodexModelClient', () => {
 
     try {
       const client = createOpenAICodexModelClient({
-        credential: 'access-token',
-        accountId: 'account-id',
+        credentialName: 'codex-login',
+        resolver,
         providerModelId: 'gpt-5-codex',
         modelId: 'system:codex:gpt-5-codex',
         contextWindowTokens: 128_000,
@@ -364,8 +396,8 @@ describe('createOpenAICodexModelClient', () => {
 
     try {
       const client = createOpenAICodexModelClient({
-        credential: 'access-token',
-        accountId: 'account-id',
+        credentialName: 'codex-login',
+        resolver,
         providerModelId: 'gpt-5-codex',
         modelId: 'system:codex:gpt-5-codex',
         contextWindowTokens: 128_000,
@@ -403,7 +435,7 @@ describe('createOpenAICodexModelClient', () => {
     }
   });
 
-  it('uses the fixed Responses transport with private subscription headers and no remote storage', async () => {
+  it('Operator-chosen provider identity', async () => {
     const providerModel = new MockLanguageModelV3({
       provider: 'openai.responses',
       modelId: 'gpt-test',
@@ -440,8 +472,8 @@ describe('createOpenAICodexModelClient', () => {
     try {
       const client = createOpenAICodexModelClient(
         {
-          credential: 'access-token',
-          accountId: 'account-id',
+          credentialName: 'codex-login',
+          resolver,
           providerModelId: 'gpt-test',
           modelId: 'system:codex:gpt-test',
           contextWindowTokens: 128_000,
@@ -463,7 +495,6 @@ describe('createOpenAICodexModelClient', () => {
           apiKey: KEYLESS_PLACEHOLDER_API_KEY,
           baseURL: CODEX_RESPONSES_BASE_URL,
           headers: {
-            'ChatGPT-Account-ID': 'account-id',
             Accept: 'text/event-stream',
             'OpenAI-Beta': 'responses=experimental',
             Originator: 'llame',
@@ -528,13 +559,17 @@ describe('createOpenAICodexModelClient', () => {
 
     const secret = 'codex-result-error-canary';
     streamTextMock.mockReturnValue({
-      text: Promise.reject(new Error(`provider failure: ${secret}`)),
+      text: Promise.reject(
+        Object.assign(new Error(`provider failure: ${secret}`), {
+          statusCode: 401,
+        }),
+      ),
     });
 
     const client = createOpenAICodexModelClient(
       {
-        credential: 'access-token',
-        accountId: 'account-id',
+        credentialName: 'codex-login',
+        resolver,
         providerModelId: 'gpt-test',
         modelId: 'system:codex:gpt-test',
         contextWindowTokens: 128_000,
@@ -547,7 +582,8 @@ describe('createOpenAICodexModelClient', () => {
     const result = client.streamText({ chat: CHAT, messages });
     await expect(result.text).rejects.toMatchObject({
       name: 'ProviderFailure',
-      message: 'Codex subscription request failed.',
+      code: 'auth',
+      message: 'Credential `codex-login` needs a new login by the operator.',
     });
     await expect(result.text).rejects.toBeInstanceOf(ProviderFailure);
     await expect(result.text).rejects.not.toThrow(secret);
@@ -583,8 +619,8 @@ describe('createOpenAICodexModelClient', () => {
 
       const client = createOpenAICodexModelClient(
         {
-          credential: 'access-token',
-          accountId: 'account-id',
+          credentialName: 'codex-login',
+          resolver,
           providerModelId: 'gpt-test',
           modelId: 'system:codex:gpt-test',
           contextWindowTokens: 128_000,
@@ -678,8 +714,8 @@ describe('createOpenAICodexModelClient', () => {
 
   it('carries the declared input on the client, and no key without one', () => {
     const config = {
-      credential: 'access-token',
-      accountId: 'account-id',
+      credentialName: 'codex-login',
+      resolver,
       providerModelId: 'gpt-test',
       modelId: 'system:codex:gpt-test',
       contextWindowTokens: 128_000,

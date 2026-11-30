@@ -20,6 +20,18 @@ import type { ChatIdentity, ModelClient } from './model-client';
 import { createModelClient } from './model-client-factory';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
+import type { CredentialResolverPort } from '../credential-store/credential-request';
+
+const codexResolver: CredentialResolverPort = {
+  resolve: () =>
+    Promise.resolve({
+      kind: 'openai-codex',
+      version: 1,
+      accessToken: KEY,
+      accountId: 'account-id',
+    }),
+  recover: () => Promise.resolve(null),
+};
 
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 
@@ -102,6 +114,7 @@ function factoryClient(
       model: { ...model, provider: provider.id },
       userAgent: USER_AGENT,
       credentials,
+      resolver: provider.type === 'openai-codex' ? codexResolver : null,
     },
     dependencies,
   );
@@ -359,8 +372,7 @@ describe('createModelClient failure redaction', () => {
       {
         id: 'codex',
         type: 'openai-codex',
-        key: KEY,
-        accountId: 'account-id',
+        credential: 'codex',
         headers: {},
       },
       { createOpenAIModelClient },
@@ -497,8 +509,7 @@ describe('createModelClient failure redaction', () => {
       {
         id: 'codex',
         type: 'openai-codex',
-        key: KEY,
-        accountId: 'account-id',
+        credential: 'codex',
         headers: {},
       },
       { createOpenAIModelClient },

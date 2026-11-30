@@ -1,4 +1,3 @@
-import { requestCredentialOf } from '../credential-store/credential-request';
 import {
   providerBaseUrl,
   resolveModelWire,
@@ -105,13 +104,18 @@ export function resolveEmbeddingBackendConfig(
     `embeddingModels[${model.id}]`,
   );
 
+  const providerKey = 'key' in provider ? provider.key : null;
+
   const config: OpenAIEmbeddingBackendConfig = {
     providerModelId: model.providerModelId,
     dimensions: model.dimensions,
     batchSize: model.batchSize,
     baseUrl: providerBaseUrl(provider),
     headers: provider.headers,
-    credential: requestCredentialOf(provider),
+    credential:
+      provider.type !== 'openai-codex' && provider.credential !== null
+        ? { kind: 'stored', name: provider.credential }
+        : { kind: 'config', key: providerKey },
   };
 
   if (model.documentPrefix !== undefined) {

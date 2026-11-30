@@ -138,6 +138,7 @@ export function createRerankClient(
   resolver: CredentialResolver | null = null,
 ): RerankClient {
   const headers = resolveRerankHeaders(provider);
+  const providerKey = 'key' in provider ? provider.key : null;
 
   const credential = requestCredentialOf(provider);
 
@@ -159,7 +160,7 @@ export function createRerankClient(
     modelId,
     protectedValues:
       dependencies.protectedValues ??
-      (provider.key === null ? [] : [provider.key]),
+      (providerKey === null ? [] : [providerKey]),
     sleep: dependencies.sleep ?? sleepFor,
     now: dependencies.now ?? Date.now,
     attemptTimeoutMs:

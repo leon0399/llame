@@ -232,8 +232,17 @@ describe('a Continue request on the Codex wire', () => {
       (input) =>
         createOpenAICodexModelClient({
           ...base,
-          credential: 'sk-test',
-          accountId: 'acct',
+          credentialName: 'codex',
+          resolver: {
+            resolve: () =>
+              Promise.resolve({
+                kind: 'openai-codex',
+                version: 1,
+                accessToken: 'sk-test',
+                accountId: 'acct',
+              }),
+            recover: () => Promise.resolve(null),
+          },
           input,
         }),
       RESPONSES_STREAM,

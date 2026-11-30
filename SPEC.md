@@ -526,6 +526,16 @@ resumed request. No open wait emits a synthetic SDK tool result. See
 
 ## 14. Provider and model configuration
 
+Installation Credentials use encrypted storage. Typed provider and header
+references determine each Credential name and kind, and `credentialStore.keys`
+encrypts and decrypts their payloads. An `openai-codex` provider requires a
+stored login referenced by `credential`; operators use `credential:login`,
+`credential:status`, and `credential:disconnect`. The store refreshes Codex
+access tokens before expiry, while status never decrypts tokens. See
+[`instance-config`](openspec/specs/instance-config/spec.md),
+[`credential-store.md`](docs/product/operator/credential-store.md), and the
+[Codex subscription guide](docs/product/operator/providers/codex-subscription.md).
+
 Operators configure providers, models, defaults, secret references, and optional whole-file per-model system-prompt overrides in `llame.config.jsonc`. Omitted overrides use the packaged project default; invalid configured files fail startup rather than silently falling back. The optional `knowledge.root` is one absolute operator-owned process-local path; configuration loading validates its shape without probing the filesystem. The API exposes executable model metadata and routes opaque model ids without exposing host prompt paths. User BYOK does not ship. See [`instance-config`](openspec/specs/instance-config/spec.md), [`available-models`](openspec/specs/available-models/spec.md), and [`model-system-prompts`](openspec/specs/model-system-prompts/spec.md).
 
 ## 15. Knowledge

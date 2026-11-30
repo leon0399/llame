@@ -340,8 +340,7 @@ describe('ModelsService', () => {
         {
           id: 'personal-codex',
           type: 'openai-codex',
-          key: 'access-token',
-          accountId: 'account-id',
+          credential: 'personal-codex',
           headers: {},
         },
       ],

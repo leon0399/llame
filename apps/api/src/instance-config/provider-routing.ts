@@ -149,7 +149,7 @@ export function resolveModelWire(
 
   if (
     model.kind === 'decision' &&
-    !provider.key?.trim() &&
+    !('key' in provider && provider.key?.trim()) &&
     !('credential' in provider && provider.credential !== null)
   ) {
     throw new InstanceConfigError(
