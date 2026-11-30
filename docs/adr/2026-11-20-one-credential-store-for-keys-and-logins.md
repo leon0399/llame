@@ -37,6 +37,9 @@ not make owner configuration a prerequisite for operator login.
   the store. An operator's static key may instead stay in configuration through
   `{env:...}` or `{path:...}`. Logins, MCP grants, and owner keys always live
   in the store.
+- Operator config declares only the installation Credentials it references.
+  Owner grants and MCP OAuth grants are created by their own owner or server
+  flow. Those grants need no operator config entry.
 - The store is one Postgres table from the first cut, not a directory of files.
   A single-use refresh token must be spent once across API and worker processes
   that may run on different hosts, and Postgres is the one shared, locking store

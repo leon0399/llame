@@ -30,15 +30,21 @@ start on an unknown key.
 
 ## Consequences
 
-- The row's id, owner, service, and kind are authenticated with the ciphertext,
-  so a ciphertext copied into another row fails to decrypt. Database write
-  access without the key cannot move the operator's token to an owner.
+- The row's id, owner, operator name, service, and kind are authenticated
+  with the ciphertext. A Credential without an operator name binds an empty
+  name. A ciphertext copied into another row fails to decrypt. Database write
+  access without the key cannot swap stored keys between names or move the
+  operator's token to an owner.
 - Rotation uses a maintenance window. Stop API and worker writers, configure
   both keys with the new key first, rotate, and verify before restarting.
   Remove the old key only after verification. Retain it for backups that still
   need it. Removing it early stops startup with the missing key id.
 - A database dump without the keys exposes Credential metadata (service, label,
-  owner, expiry) and no secret. Losing every key logs out every Credential.
+  owner, expiry) and no secret.
+- A stored key id with no configured key stops startup and names that key id.
+  Credential status shows the affected row as `key missing`. Disconnect deletes
+  that row without decrypting it and reports that revocation was not attempted.
+  Backups still need the keys that encrypted them.
 
 This was decided in
 [Encryption of stored credentials](https://github.com/leon0399/llame/issues/1847#issuecomment-7233485322),
