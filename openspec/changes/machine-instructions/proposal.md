@@ -48,6 +48,7 @@ None.
   The frozen bootstrap service does not change.
 - Operator and reference docs cover the convention, shared audience, and
   permission behavior. The glossary gains **Machine instruction file**.
-- Existing Machines need a one-time configuration migration. No database or
+- Existing Machines need a one-time manual configuration migration. The daemon
+  provides no legacy parser, migration command, or automatic repair. No database or
   new UI. General glob patterns, per-owner overlays, filename variants, and
   a Machine facts card are out of scope.

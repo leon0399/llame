@@ -101,14 +101,13 @@ delivery.
 
 ## Rollout and rollback
 
-Translate each old directory root to the same absolute address plus `/**`.
-Use `/**` for `/`. Provide an offline `llame-machine paths migrate` command
-that validates the old configuration, preserves `limits`, and replaces the
-file atomically. Back up `config.toml` before migration. The normal daemon
-parser accepts only `paths`; a legacy or mixed configuration must fail with
-an actionable diagnostic, never start with an empty or wider address set.
-Update the CLI, provisioning and docs together. Coordinate migration with
-binary replacement: restore the saved config if rolling back the binary.
+The operator manually replaces each old directory root with the same absolute
+address plus `/**`. Use `/**` for `/` and preserve `limits`. Back up
+`config.toml` before editing it. The daemon provides no migration command,
+legacy parser, or automatic repair. Its parser accepts only `paths` and rejects
+legacy or mixed configuration. Coordinate the manual configuration change with
+binary replacement. Restore the saved configuration when restoring the old
+binary.
 
 The daemon and hub must use the same protocol version. The daemon layer also
 updates hub wire consumers, so the merge leaves a matching pair before the
