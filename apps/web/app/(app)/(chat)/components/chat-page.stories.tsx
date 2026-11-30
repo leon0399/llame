@@ -4602,6 +4602,76 @@ export const ComposerStopAndEscapeLeaveJobsRunning: Story = {
   },
 };
 
+/** A background job of the Chat, running unless `overrides` settle it. */
+function chatJob(
+  overrides: Partial<ChatJobResponse> & Pick<ChatJobResponse, "id">,
+): ChatJobResponse {
+  return {
+    chatId: CHAT_ID,
+    locator: `job://${overrides.id}`,
+    intent: null,
+    command: null,
+    executor: "bash",
+    state: "running",
+    stoppedBy: null,
+    startedAt: new Date(Date.now() - 95_000).toISOString(),
+    settledAt: null,
+    stopRequestedAt: null,
+    stopRequestedBy: null,
+    outputs: [],
+    truncated: [],
+    exitCode: null,
+    signal: null,
+    outcomeUnknown: false,
+    artifact: null,
+    ...overrides,
+  };
+}
+
+/**
+ * The whole page with several background jobs running: session details head
+ * the Jobs section with Stop all, above each job and its own stop.
+ *
+ * @summary session details with several running jobs
+ */
+export const SessionDetailsWithRunningJobs: Story = {
+  tags: ["ai-generated"],
+  // #232: Stop all's destructive pairing (`bg-destructive/10
+  // text-destructive`, ~3.82:1) is the tracked low-contrast token defect.
+  // Suppress only color-contrast until the token fix lands.
+  parameters: { ...HEADED_CHAT, ...contrastKnownIssue232 },
+  render: (args) => <ChatUnderHeader {...args} />,
+  beforeEach: () => {
+    serveChatCard(false);
+
+    const jobs = [
+      chatJob({ id: "bash-1", intent: "Serving verified Markdown previews" }),
+      chatJob({ id: "bash-2", intent: "Watching the web dev server" }),
+      chatJob({ id: "bash-3" }),
+      chatJob({
+        id: "bash-4",
+        intent: "Running the API integration suite",
+        state: "succeeded",
+        settledAt: new Date().toISOString(),
+        exitCode: 0,
+      }),
+    ];
+
+    routeAlso({
+      [JOBS_ROUTE]: () => Promise.resolve(jsonResponse({ items: jobs })),
+    });
+  },
+  play: async ({ canvasElement }) => {
+    const details = within(
+      within(canvasElement).getByLabelText("Session details"),
+    );
+
+    await expect(
+      await details.findByRole("button", { name: "Stop all 3 jobs" }),
+    ).toBeVisible();
+  },
+};
+
 /** The interrupted notice of an interrupt's delivered message, as the api
  *  stores it ahead of the owner text. */
 const INTERRUPTED_NOTICE = contextPart(

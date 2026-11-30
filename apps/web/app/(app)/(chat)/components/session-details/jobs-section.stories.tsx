@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, userEvent } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
+import { contrastKnownIssue232 } from "@workspace/ui/components/known-a11y-issues";
 import {
   Sidebar,
   SidebarContent,
@@ -64,12 +65,17 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Use when two or more jobs run: Stop all submits every live job id and exposes no Run control.
+ * Use when two or more jobs run: Stop all asks for confirmation, then submits every live job id, closes the dialog, and exposes no Run control.
  *
- * @summary Stop all stops every live job
+ * @summary Stop all confirms, then stops every live job
  */
 export const StopAllWithoutLiveRun: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
     jobs: [
       job({
@@ -84,7 +90,13 @@ export const StopAllWithoutLiveRun: Story = {
   },
   play: async ({ args, canvas }) => {
     await userEvent.click(canvas.getByRole("button", { name: /^Stop all/ }));
+    await expect(args.onStop).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Stop all" }),
+    );
     await expect(args.onStop).toHaveBeenCalledWith(["job-1", "job-2"]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await expect(
       canvas.queryByRole("button", { name: /run|generation/i }),
     ).toBeNull();
@@ -92,12 +104,46 @@ export const StopAllWithoutLiveRun: Story = {
 };
 
 /**
- * The default Jobs section: a running job goes by the intent of its call, and by its locator when the call carried none. Its stop control carries that name.
+ * Shift+click on Stop all skips the confirmation and stops every live job at once.
+ *
+ * @summary Shift+click stops all without the dialog
+ */
+export const StopAllShiftClickSkipsConfirm: Story = {
+  tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
+  args: {
+    jobs: [
+      job({ id: "job-1", locator: "job://bash-1", state: "running" }),
+      job({ id: "job-2", locator: "job://bash-2", state: "running" }),
+    ],
+    onStop: fn(),
+  },
+  play: async ({ args, canvas }) => {
+    const user = userEvent.setup();
+    await user.keyboard("{Shift>}");
+    await user.click(canvas.getByRole("button", { name: /^Stop all/ }));
+    await user.keyboard("{/Shift}");
+    await expect(args.onStop).toHaveBeenCalledWith(["job-1", "job-2"]);
+    await expect(screen.queryByRole("alertdialog")).toBeNull();
+  },
+};
+
+/**
+ * The default Jobs section: a running job goes by the intent of its call, and by its locator when the call carried none. Its stop control carries that name and confirms before it stops.
  *
  * @summary running jobs named by intent
  */
 export const Basic: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
     jobs: [
       job({
@@ -124,7 +170,13 @@ export const Basic: Story = {
         name: "Stop Running the API integration suite against a fresh database",
       }),
     );
+    await expect(args.onStop).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: /^Stop$/ }),
+    );
     await expect(args.onStop).toHaveBeenCalledWith(["job-1"]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   },
 };
 
@@ -248,14 +300,34 @@ export const ReadFailed: Story = {
 };
 
 /**
- * When a stop request fails, the section names the failure above the jobs.
+ * When stops fail, each failed job says so on its own row, with the reason as its tooltip; the jobs whose stop went through are unaffected.
  *
- * @summary stop request failure
+ * @summary a failed stop marks its own job
  */
 export const StopFailed: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
-    jobs: [job({ id: "job-1", locator: "job://bash-1", state: "running" })],
-    stopError: "The request failed (409).",
+    jobs: [
+      job({
+        id: "job-1",
+        locator: "job://bash-1",
+        state: "running",
+        intent: "Watching the web dev server",
+      }),
+      job({ id: "job-2", locator: "job://bash-2", state: "running" }),
+    ],
+    stopFailures: { "job-1": "The request failed (503)." },
+  },
+  play: async ({ canvas }) => {
+    const failure = canvas.getByRole("alert");
+
+    await expect(failure).toHaveTextContent("Stop failed");
+    await expect(failure).toHaveAttribute("title", "The request failed (503).");
+    await expect(canvas.getAllByRole("alert")).toHaveLength(1);
   },
 };

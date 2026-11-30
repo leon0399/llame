@@ -4,6 +4,7 @@ import {
   useCallback,
   useEffect,
   useRef,
+  useState,
   type ReactNode,
   type Ref,
 } from "react";
@@ -16,8 +17,19 @@ import {
   LoaderCircleIcon,
 } from "lucide-react";
 
-import { Alert, AlertDescription } from "@workspace/ui/components/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@workspace/ui/components/alert-dialog";
 import { Button } from "@workspace/ui/components/button";
+import { Tip } from "@workspace/ui/components/custom/tip";
+import { Kbd } from "@workspace/ui/components/kbd";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import {
   SidebarMenu,
@@ -100,11 +112,14 @@ export function useJobsSection(
       summary: jobsSummary(jobs.length - finished.length, finished.length),
       content: (
         <JobsSectionView
+          // A new Chat starts a new section, so an open confirmation never
+          // carries one Chat's jobs into another.
+          key={chatId}
           jobs={jobs}
           loading={jobsQuery.isPending}
           error={jobsQuery.error?.message}
           onRetry={() => void jobsQuery.refetch()}
-          stopError={stopJobs.error?.message}
+          stopFailures={stopJobs.failures}
           stoppingIds={
             stopJobs.isPending ? (stopJobs.variables?.jobIds ?? []) : []
           }
@@ -128,7 +143,8 @@ interface JobsSectionViewProps {
   loading?: boolean;
   error?: string;
   onRetry?: () => void;
-  stopError?: string;
+  /** The reason each failed stop failed, by job id. */
+  stopFailures?: Readonly<Record<string, string>>;
   stoppingIds?: ReadonlyArray<string>;
   stopping?: boolean;
   onStop: (jobIds: Array<string>) => void;
@@ -144,35 +160,43 @@ interface JobsSectionViewProps {
  * that opens the finished jobs in their own panel.
  */
 export function JobsSectionView({
-  jobs,
   loading = false,
   error,
   onRetry,
-  stopError,
-  stoppingIds = [],
-  stopping = false,
-  onStop,
-  ...finished
+  ...view
 }: JobsSectionViewProps) {
   if (loading) return <JobsLoading />;
 
   if (error) return <JobsLoadError error={error} onRetry={onRetry} />;
 
+  return <JobsList {...view} />;
+}
+
+/** The loaded section: its stop controls share one confirmation dialog. */
+function JobsList({
+  jobs,
+  stopFailures = {},
+  stoppingIds = [],
+  stopping = false,
+  onStop,
+  ...finished
+}: Omit<JobsSectionViewProps, "loading" | "error" | "onRetry">) {
+  const { request, dialog } = useStopConfirmation(onStop);
   const liveJobs = jobs.filter(isLiveChatJob);
   const finishedCount = jobs.length - liveJobs.length;
 
   return (
     <div className="flex flex-col gap-1 pb-1">
-      {stopError && <JobsStopError error={stopError} />}
+      <StopAllButton jobs={liveJobs} stopping={stopping} onStop={request} />
       <SidebarMenu>
         <RunningJobs
           jobs={liveJobs}
           emptyLabel={finishedCount === 0 ? "No jobs yet" : "Nothing running"}
           stopping={stopping}
           stoppingIds={stoppingIds}
-          onStop={onStop}
+          stopFailures={stopFailures}
+          onStop={request}
         />
-        <StopAllRow jobs={liveJobs} stopping={stopping} onStop={onStop} />
         {finishedCount === 0 ? null : (
           <FinishedToggle
             count={finishedCount}
@@ -183,35 +207,137 @@ export function JobsSectionView({
           />
         )}
       </SidebarMenu>
+      {dialog}
     </div>
   );
 }
 
-/** One row that stops every running job, shaped like the Finished row. */
-function StopAllRow({
+/** Asks for a stop, or performs it at once when the click held Shift. */
+type StopRequest = (
+  jobs: ReadonlyArray<ChatJobResponse>,
+  skipConfirmation: boolean,
+) => void;
+
+/**
+ * Every stop control asks before it stops, since a stopped job cannot be
+ * resumed; Shift+click skips the question. The targets outlive the close so
+ * the dialog keeps its text while it animates out.
+ */
+function useStopConfirmation(onStop: (jobIds: Array<string>) => void) {
+  const [open, setOpen] = useState(false);
+  const [targets, setTargets] = useState<ReadonlyArray<ChatJobResponse>>([]);
+
+  const stop = (jobs: ReadonlyArray<ChatJobResponse>) =>
+    onStop(jobs.map(({ id }) => id));
+
+  const request: StopRequest = (jobs, skipConfirmation) => {
+    if (skipConfirmation) return stop(jobs);
+
+    setTargets(jobs);
+    setOpen(true);
+  };
+
+  return {
+    request,
+    dialog: (
+      <StopJobsDialog
+        jobs={targets}
+        open={open}
+        onOpenChange={setOpen}
+        onConfirm={() => {
+          // AlertDialogAction does not close on its own. A failed stop shows
+          // on its job's row, so the dialog has nothing left to wait for.
+          setOpen(false);
+          stop(targets);
+        }}
+      />
+    ),
+  };
+}
+
+/**
+ * Stops every running job. It heads the list as a destructive button so it
+ * does not read as one more row.
+ */
+function StopAllButton({
   jobs,
   stopping,
   onStop,
 }: {
   jobs: ReadonlyArray<ChatJobResponse>;
   stopping: boolean;
-  onStop: (jobIds: Array<string>) => void;
+  onStop: StopRequest;
 }) {
   if (jobs.length < 2) return null;
 
+  // Full width and row height, so it lines up with the job rows below it.
   return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        disabled={stopping}
-        onClick={() => onStop(jobs.map(({ id }) => id))}
-      >
-        <CircleStopIcon />
-        <span className="flex-1">Stop all</span>
-        <span className="text-muted-foreground tabular-nums">
-          {jobs.length}
-        </span>
-      </SidebarMenuButton>
-    </SidebarMenuItem>
+    <Button
+      variant="destructive"
+      className="w-full"
+      disabled={stopping}
+      onClick={(event) => onStop(jobs, event.shiftKey)}
+    >
+      <CircleStopIcon aria-hidden="true" />
+      Stop all {jobs.length} jobs
+    </Button>
+  );
+}
+
+/** The dialog's words: one job goes by its name, several by their count. */
+function stopCopy(jobs: ReadonlyArray<ChatJobResponse>) {
+  const [only] = jobs;
+
+  if (jobs.length === 1 && only !== undefined) {
+    return {
+      title: `Stop ${jobName(only)}?`,
+      description:
+        "The job stops and cannot be resumed. Work it has not finished is lost.",
+      action: "Stop",
+    };
+  }
+
+  return {
+    title: `Stop all ${String(jobs.length)} jobs?`,
+    description:
+      "Every running job in this Chat stops and cannot be resumed. Work they have not finished is lost.",
+    action: "Stop all",
+  };
+}
+
+/** The confirmation a stop owes, with the Shift+click shortcut that skips it. */
+function StopJobsDialog({
+  jobs,
+  open,
+  onOpenChange,
+  onConfirm,
+}: {
+  jobs: ReadonlyArray<ChatJobResponse>;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onConfirm: () => void;
+}) {
+  const copy = stopCopy(jobs);
+
+  return (
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>{copy.title}</AlertDialogTitle>
+          <AlertDialogDescription>{copy.description}</AlertDialogDescription>
+        </AlertDialogHeader>
+        <Tip>
+          hold <Kbd>Shift</Kbd> as you click a stop to skip this dialog next
+          time.
+        </Tip>
+        <AlertDialogFooter>
+          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogAction variant="destructive" onClick={onConfirm}>
+            {copy.action}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -220,13 +346,15 @@ function RunningJobs({
   emptyLabel,
   stopping,
   stoppingIds,
+  stopFailures,
   onStop,
 }: {
   jobs: ReadonlyArray<ChatJobResponse>;
   emptyLabel: string;
   stopping: boolean;
   stoppingIds: ReadonlyArray<string>;
-  onStop: (jobIds: Array<string>) => void;
+  stopFailures: Readonly<Record<string, string>>;
+  onStop: StopRequest;
 }) {
   if (jobs.length === 0) {
     // A muted fact row, the shape the Environment section gives an absence.
@@ -246,6 +374,7 @@ function RunningJobs({
       job={job}
       stopping={stopping}
       pending={stoppingIds.includes(job.id)}
+      stopFailure={stopFailures[job.id]}
       onStop={onStop}
     />
   ));
@@ -318,14 +447,6 @@ function JobsLoadError({
   );
 }
 
-function JobsStopError({ error }: { error: string }) {
-  return (
-    <Alert variant="default" className="mb-1">
-      <AlertDescription>Couldn't stop the job. {error}</AlertDescription>
-    </Alert>
-  );
-}
-
 /** The intent fades and scrolls on hover, since all of it is worth reading;
  *  a call without one leaves the job its locator. Either shimmers while the
  *  job runs, as streaming reasoning does. */
@@ -343,17 +464,54 @@ function RunningJobTitle({ job }: { job: ChatJobResponse }) {
   );
 }
 
+/** The time a job has run, or where its stop stands. A failed stop names
+ *  itself on its own row, with the transport's sentence as its tooltip. */
+function RunningJobStatus({
+  job,
+  stopRequested,
+  stopFailure,
+}: {
+  job: ChatJobResponse;
+  stopRequested: boolean;
+  stopFailure?: string;
+}) {
+  if (stopFailure !== undefined && !stopRequested) {
+    return (
+      <span
+        role="alert"
+        title={stopFailure}
+        className="shrink-0 text-xs text-destructive"
+      >
+        Stop failed
+      </span>
+    );
+  }
+
+  return (
+    <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+      {stopRequested ? (
+        "Stopping"
+      ) : (
+        <JobElapsedTime startedAt={job.startedAt} />
+      )}
+    </span>
+  );
+}
+
 /** A running job: a spinner, its name, the time it has run, and its stop. */
 function RunningJobRow({
   job,
   stopping,
   pending,
+  stopFailure,
   onStop,
 }: {
   job: ChatJobResponse;
   stopping: boolean;
   pending: boolean;
-  onStop: (jobIds: Array<string>) => void;
+  /** Why the last stop of this job failed; the row keeps running. */
+  stopFailure?: string;
+  onStop: StopRequest;
 }) {
   const stopRequested = pending || job.stopRequestedAt !== null;
 
@@ -365,19 +523,17 @@ function RunningJobRow({
           className="size-4 shrink-0 animate-spin text-muted-foreground motion-reduce:animate-none"
         />
         <RunningJobTitle job={job} />
-        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-          {stopRequested ? (
-            "Stopping"
-          ) : (
-            <JobElapsedTime startedAt={job.startedAt} />
-          )}
-        </span>
+        <RunningJobStatus
+          job={job}
+          stopRequested={stopRequested}
+          stopFailure={stopFailure}
+        />
         <Button
           aria-label={`Stop ${jobName(job)}`}
           variant="ghost"
           size="icon-xs"
           disabled={stopping || stopRequested}
-          onClick={() => onStop([job.id])}
+          onClick={(event) => onStop([job], event.shiftKey)}
         >
           <CircleStopIcon aria-hidden="true" />
         </Button>

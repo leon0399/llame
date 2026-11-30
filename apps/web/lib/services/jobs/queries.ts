@@ -4,8 +4,11 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
+import { z } from "zod";
 
 import { useOptionalLiveUpdates } from "@/contexts/live-updates-context";
+import { getApiErrorInfo, getApiErrorStatus } from "../../api/errors";
 import {
   listChatJobs,
   readChatJobOutput,
@@ -77,29 +80,74 @@ export function useChatJobOutput(
   });
 }
 
+/** The one field of the API's typed failure envelope a failed stop shows. */
+const failureEnvelope = z.object({ message: z.string().trim().min(1) });
+
+/** The API's own sentence for a failed stop, else the transport's. */
+function stopFailureMessage(error: unknown): string {
+  const parsed = failureEnvelope.safeParse(getApiErrorInfo(error));
+
+  if (parsed.success) return parsed.data.message;
+
+  return error instanceof Error ? error.message : String(error);
+}
+
+/**
+ * Stops each job on its own and names the jobs whose stop failed, by id, with
+ * the reason. A 409 means the job settled before the stop arrived, so it is
+ * no failure; the caller's refetch moves that job to Finished.
+ */
+async function stopJobs({
+  chatId,
+  jobIds,
+}: {
+  chatId: string;
+  jobIds: Array<string>;
+}): Promise<Record<string, string>> {
+  const fetchFn = createAuthenticatedBrowserFetch(globalThis.fetch);
+  const request = { state: ChangeChatJobDtoState.cancelled };
+
+  const failures = await Promise.all(
+    jobIds.map((jobId) =>
+      stopChatJob(chatId, jobId, request, undefined, fetchFn).then(
+        () => [],
+        (error: unknown) =>
+          getApiErrorStatus(error) === 409
+            ? []
+            : [[jobId, stopFailureMessage(error)] as const],
+      ),
+    ),
+  );
+
+  return Object.fromEntries(failures.flat());
+}
+
+/**
+ * Stops jobs. `failures` holds, by job id, why the latest stop of each job
+ * failed: an attempt replaces the entries of the jobs it covers and keeps the
+ * rest, so a later stop of another job does not erase an earlier failure.
+ */
 export function useStopChatJobs() {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: async ({
-      chatId,
-      jobIds,
-    }: {
-      chatId: string;
-      jobIds: Array<string>;
-    }) => {
-      const fetchFn = createAuthenticatedBrowserFetch(globalThis.fetch);
-      const request = { state: ChangeChatJobDtoState.cancelled };
+  const [failures, setFailures] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
 
-      return Promise.all(
-        jobIds.map((jobId) =>
-          stopChatJob(chatId, jobId, request, undefined, fetchFn),
+  const mutation = useMutation({
+    mutationFn: stopJobs,
+    onSuccess: (attempt, { jobIds }) =>
+      setFailures((previous) => ({
+        ...Object.fromEntries(
+          Object.entries(previous).filter(([id]) => !jobIds.includes(id)),
         ),
-      );
-    },
-    onSettled: (_jobs, _error, { chatId }) =>
+        ...attempt,
+      })),
+    onSettled: (_failures, _error, { chatId }) =>
       queryClient.invalidateQueries({
         queryKey: chatJobsQueryKeys.chat(chatId),
       }),
   });
+
+  return { ...mutation, failures };
 }
