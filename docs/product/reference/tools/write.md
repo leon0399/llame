@@ -99,9 +99,10 @@ A `kb://` create builds missing directories one component at a time; see
 [kb](../locators/kb.md#behavior).
 
 A write is fenced by the same attempt record as every native mutation; see
-[mutation recovery](../mutation-recovery.md). It also triggers the instruction
-chain of the directory it touches; see
-[instruction files](../instruction-files.md).
+[mutation recovery](../mutation-recovery.md). A write inside a registered
+directory root triggers that directory's instruction chain. An exact Machine
+path outside every directory root starts no directory chain. A `kb://` write
+triggers its Space's chain. See [instruction files](../instruction-files.md).
 
 ## Errors
 

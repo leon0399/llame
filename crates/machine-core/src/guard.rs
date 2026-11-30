@@ -32,9 +32,8 @@ pub struct GuardedPath {
     pub kind: PathKind,
     pub size: Option<u64>,
     pub is_link: bool,
-    /// True when only an exact entry, not a directory root, admitted it. The
-    /// recheck after an effect uses the same admission.
-    pub exact: bool,
+    /// Whether the caller requested file admission, including exact entries.
+    pub file_operation: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -176,15 +175,13 @@ impl RootGuard {
             Ok(meta) => (PathKind::Other, Some(meta.len())),
             Err(_) => (PathKind::Missing, None),
         };
-        let via_exact =
-            exact && (!is_inside(&self.roots, &lexical) || !is_inside(&self.roots, &canonical));
         Ok(GuardedPath {
             path: lexical,
             canonical,
             kind,
             size,
             is_link,
-            exact: via_exact,
+            file_operation: exact,
         })
     }
 
@@ -197,7 +194,7 @@ impl RootGuard {
     /// Refuses when `path` no longer passes the admission it passed before.
     pub fn verify_unchanged(&self, before: &GuardedPath) -> Result<(), Status> {
         let path = before.path.to_string_lossy();
-        let after = if before.exact {
+        let after = if before.file_operation {
             self.resolve_file(&path)?
         } else {
             self.resolve(&path)?
@@ -325,6 +322,25 @@ mod tests {
     }
 
     #[test]
+    fn rechecks_keep_operation_mode_when_recursive_admission_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let file = root.join("notes.md").to_string_lossy().into_owned();
+        fs::write(&file, "notes").unwrap();
+        let original = RootGuard::new(&[format!("{}/**", root.display()), file.clone()]);
+        let file_operation = original.resolve_file(&file).unwrap();
+        let tree_operation = original.resolve(&file).unwrap();
+        let exact_only = RootGuard::new(&[file]);
+        assert!(exact_only.verify_unchanged(&file_operation).is_ok());
+        assert!(exact_only.verify_unchanged(&tree_operation).is_err());
+        assert!(
+            RootGuard::new(&[])
+                .verify_unchanged(&file_operation)
+                .is_err()
+        );
+    }
+
+    #[test]
     fn exact_entries_admit_only_their_own_file() {
         let dir = tempfile::tempdir().unwrap();
         let base = dir.path().canonicalize().unwrap();
@@ -334,7 +350,7 @@ mod tests {
 
         let admitted = guard.resolve_file(&notes.to_string_lossy()).unwrap();
         assert_eq!(admitted.kind, PathKind::File);
-        assert!(admitted.exact);
+        assert!(admitted.file_operation);
         assert!(denied(
             guard.resolve_file(&base.join("sibling.md").to_string_lossy())
         ));
@@ -382,7 +398,7 @@ mod tests {
         ]);
         let admitted = both.resolve_file(&link.to_string_lossy()).unwrap();
         assert!(admitted.is_link);
-        assert!(admitted.exact);
+        assert!(admitted.file_operation);
         assert_eq!(admitted.canonical, target.canonicalize().unwrap());
     }
 }
