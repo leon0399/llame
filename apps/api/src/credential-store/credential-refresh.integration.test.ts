@@ -882,6 +882,31 @@ describe('CredentialResolver refresh', () => {
     ).rejects.toBeInstanceOf(CredentialRefreshUnavailableError);
   });
 
+  it('A successful exchange may return the rejected token', async () => {
+    const seeded = await seed('recover-same-exchange', 3600);
+
+    if (!seeded.accessToken)
+      throw new Error('Codex fixture token was not created');
+
+    answer.body = JSON.stringify({
+      access_token: seeded.accessToken,
+      refresh_token: refreshedRefreshToken,
+      id_token: refreshedIdToken,
+    });
+
+    const recovered = await makeResolver().recover(
+      'recover-same-exchange',
+      'openai-codex',
+      seeded.accessToken,
+    );
+
+    expect(recovered).toMatchObject({ accessToken: seeded.accessToken });
+    expect((await row('recover-same-exchange')).version).toBe(
+      seeded.version + 1,
+    );
+    expect(requests).toBe(1);
+  });
+
   it('A recovery waiter never returns its rejected stored token', async () => {
     const seeded = await seed('recover-waiter', 3600);
 
