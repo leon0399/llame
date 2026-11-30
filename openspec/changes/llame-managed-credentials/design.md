@@ -135,7 +135,7 @@ load time).
   (`login`, `import`, `rotate-keys`).
 - It reads `select distinct key_id from stored_credentials` under the marker. An unknown key id
   fails startup and names the id. With no row, no key is necessary.
-- `status` and `disconnect` skip the check. `status` decrypts nothing. `disconnect` decrypts a row only when its key is configured, to send the Codex revocation (D10). Without the key it deletes the row, so the operator can remove the row of a referenced name whose key is lost. To remove a row that config no longer references, the operator adds the reference again. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
+- `status` and `disconnect` skip the check. `status` decrypts nothing. `disconnect` decrypts a row only when its key is configured, to send the Codex revocation (D9). Without the key it deletes the row, so the operator can remove the row of a referenced name whose key is lost. To remove a row that config no longer references, the operator adds the reference again. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
 - A login or an import with no configured key fails before it writes.
 - With no config file, the check does not run: `instance-config` boots on defaults, and nothing can reference a Credential.
 - This is the only startup read of the store. A referenced name with no row does not block startup.
@@ -233,8 +233,7 @@ lease and the exchange start (a crash before the send then forces a login).
   `ToolContext.configuredCredentials` do not change.
 - `withRedactedFailures` (`model-client-factory.ts:73-77`) and `DecisionsService.protectText`
   (`decisions.service.ts:713`) take the live array, not a copy.
-- The resolver, the refresh holder, and the login command add each value before they send, log, or
-  store it.
+- The resolver, the refresh holder, the login command, and disconnect add each value before they send, log, or store it.
 - Nothing leaves the array while the process runs. A value in flight stays protected after a
   refresh. Growth is about one set of tokens each hour for each Credential.
 - The Machine still gets no member (`machines/wire/jobs.ts:134-137`).

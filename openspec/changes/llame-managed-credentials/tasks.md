@@ -98,7 +98,7 @@ Rules for all layers:
       fails the login", "A login replaces a Credential that needs login".
 - [ ] 4.2 Add disconnect with the Codex revoke. Proof: "Revocation fails after a local
       delete", "Disconnect with the key revokes the grant", "Disconnect after a lost key", and the local part of "Disconnect during a refresh"
-      (the test holds a refresh after its send).
+      (the test holds a refresh after its send). The decrypted refresh token is a member of the command process's protected set before the revoke send.
 - [ ] 4.3 Add import and status (D11). Proof: "An import replaces a stored key", "An import refuses
       a blank key", "An import before the keys are configured", "An import cannot write a login",
       "Status shows a Credential that needs login", "A stored Credential needs no config reference", "A command refuses a name that config does not reference", and no imported key in an argument, a log line,
