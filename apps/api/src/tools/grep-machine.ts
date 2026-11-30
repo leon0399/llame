@@ -581,12 +581,16 @@ function admitsFile(input: MachineFileAdmission): boolean {
 
 /** One kept passage, in the spelling the call's result carries. */
 function keptPassage(passage: FsGrepPassage, locator: string): GrepPassage {
+  const truncated =
+    passage.truncated === true ||
+    (passage.capped === true && passage.cut !== true);
+
   return {
     locator: formatPassageLocator(locator, passage.startLine, passage.endLine),
     content: passage.content,
     matches: [...passage.matches],
     ...(passage.cut === true && { cut: true as const }),
-    ...(passage.truncated === true && { truncated: true as const }),
+    ...(truncated && { truncated: true as const }),
   };
 }
 

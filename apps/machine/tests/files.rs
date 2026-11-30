@@ -430,6 +430,38 @@ async fn mutations_apply_modes_once_and_report_exact_replacement_results() {
 }
 
 #[tokio::test]
+async fn replace_text_rejects_files_over_the_input_bound() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let file = root.join("oversized.txt");
+    let handle = std::fs::File::create(&file).unwrap();
+    handle.set_len(16 * 1024 * 1024 + 1).unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+
+    let response = client
+        .replace_text(ReplaceTextRequest {
+            request_id: "oversized-replace".into(),
+            path: file.to_string_lossy().into_owned(),
+            old_text: "old".into(),
+            new_text: "new".into(),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+
+    assert!(matches!(
+        response.result,
+        Some(replace_text_response::Result::Failure(failure))
+            if failure.reason == FileFailureReason::FileTooLarge as i32
+    ));
+    assert_eq!(
+        std::fs::metadata(&file).unwrap().len(),
+        16 * 1024 * 1024 + 1
+    );
+}
+
+#[tokio::test]
 async fn refuses_parent_traversal_and_links_outside_roots() {
     let machine = common::Machine::new();
     std::os::unix::fs::symlink("/etc/passwd", machine.root().join("outside-link")).unwrap();

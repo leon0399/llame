@@ -468,7 +468,7 @@ A bare `skill://` scope on a Chat with no effective skill source names zero pack
 
 A `machine://` scope MUST run on the named Machine through the `fs.grep` protocol method. The daemon MUST resolve the prefix through its registered roots. It MUST return `path_not_registered` for a prefix outside them, as `read` does. The daemon MUST walk, match, and bound the search on its Machine under the rules of this capability.
 
-The request carries the file, entry, byte, and file-size bounds that are left for the call. An unset bound MUST travel as `null`, and the daemon then MUST apply no such bound. The daemon MUST stay inside each bound that the request sets. The request also carries whether the call progressed. The response carries whether the daemon walk progressed, as "A stop inside a file before progress names that file" defines progress.
+The `fs.grep` request carries the file, entry, byte, and file-size operator bounds that are left for the call. An unset operator bound MUST travel as `null` and leave that bound unset across the call. The daemon MUST stay inside each configured bound. The lower-level `SearchFiles` RPC batches each response using the smaller of the remaining file bound and the page's file limit. When the file bound is unset, the page's file limit alone bounds that response. The request also carries whether the call progressed. The response carries whether the daemon walk progressed, as "A stop inside a file before progress names that file" defines progress.
 
 The request MUST give the daemon nine tenths of the time left to the call deadline. The daemon answer then arrives before the API stops the request. The API MUST stop the request at the call deadline.
 
@@ -535,7 +535,8 @@ An unreachable or unknown Machine MUST fail the call with the Machine failure re
 
 - **WHEN** `tools.grep` sets no bound and a scope is `machine://build/srv/**`
 - **THEN** the request carries `null` for the file, entry, byte, and file-size bounds
-- **AND** the daemon applies no file, entry, byte, or file-size bound
+- **AND** the call has no file, entry, byte, or file-size operator bound
+- **AND** each `SearchFiles` response still uses the page's file limit
 
 #### Scenario: A daemon that refuses the request is unusable
 

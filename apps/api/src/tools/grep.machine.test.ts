@@ -1465,28 +1465,31 @@ describe('Machine request shape', () => {
     ]);
   });
 
-  it('keeps each passage matches and its truncation flag', async () => {
-    const { connector } = fixture({
-      answers: {
-        'fs.grep': {
-          value: page([
-            passage('a.go', 1, 2, [2]),
-            { ...passage('b.go', 5, 5), truncated: true },
-          ]),
+  it.each(['truncated', 'capped'] as const)(
+    'keeps passage matches and renders a complete %s passage with a marker',
+    async (flag) => {
+      const { connector } = fixture({
+        answers: {
+          'fs.grep': {
+            value: page([
+              passage('a.go', 1, 2, [2]),
+              { ...passage('b.go', 5, 5), [flag]: true },
+            ]),
+          },
         },
-      },
-    });
+      });
 
-    const result = await run(context(connector), {
-      patterns: ['needle'],
-      scopes: ['machine://devl/srv/app/**'],
-    });
+      const result = await run(context(connector), {
+        patterns: ['needle'],
+        scopes: ['machine://devl/srv/app/**'],
+      });
 
-    const [first, second] = passagesOf(result);
-    expect(first?.['matches']).toEqual([2]);
-    expect(Object.hasOwn(first ?? {}, 'truncated')).toBe(false);
-    expect(second).toMatchObject({ truncated: true });
-  });
+      const [first, second] = passagesOf(result);
+      expect(first?.['matches']).toEqual([2]);
+      expect(Object.hasOwn(first ?? {}, 'truncated')).toBe(false);
+      expect(second).toMatchObject({ truncated: true });
+    },
+  );
 });
 
 describe('Machine page bounds', () => {

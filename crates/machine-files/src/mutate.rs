@@ -2,7 +2,7 @@
 
 use std::{
     fs::{self, OpenOptions},
-    io::{self, Write},
+    io::{self, Read, Write},
     os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     path::Path,
     sync::atomic::{AtomicU64, Ordering},
@@ -55,46 +55,114 @@ fn replace_failure(
 /// The most occurrences an ambiguity names, and the widest excerpt line.
 const MAX_OCCURRENCES: usize = 10;
 const MAX_EXCERPT_LINE_BYTES: usize = 200;
+const MAX_EXCERPT_BYTES: usize = 8 * 1024;
+const MAX_EXCERPT_LINES: usize = 256;
+const MAX_REPLACE_INPUT_BYTES: usize = 16 * 1024 * 1024;
+
+fn line_start(text: &str, offset: usize) -> usize {
+    text.as_bytes()[..offset]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |index| index + 1)
+}
+
+fn previous_line_start(text: &str, start: usize) -> usize {
+    if start == 0 {
+        return 0;
+    }
+    text.as_bytes()[..start - 1]
+        .iter()
+        .rposition(|byte| *byte == b'\n')
+        .map_or(0, |index| index + 1)
+}
+
+fn next_line_start(text: &str, start: usize) -> Option<usize> {
+    text.as_bytes()[start..]
+        .iter()
+        .position(|byte| *byte == b'\n')
+        .map(|index| start + index + 1)
+}
+
+fn line_end(text: &str, start: usize) -> usize {
+    next_line_start(text, start).map_or(text.len(), |next| next.saturating_sub(1))
+}
+
+fn excerpt_line(line: &str, budget: usize) -> &str {
+    let line = line.strip_suffix('\r').unwrap_or(line);
+    let limit = MAX_EXCERPT_LINE_BYTES.min(budget);
+    if line.len() <= limit {
+        return line;
+    }
+    let mut end = limit;
+    while end > 0 && !line.is_char_boundary(end) {
+        end -= 1;
+    }
+    &line[..end]
+}
+
+fn occurrence_excerpt(
+    text: &str,
+    position: usize,
+    old_len: usize,
+    bytes_left: &mut usize,
+    lines_left: &mut usize,
+) -> Vec<String> {
+    if *bytes_left == 0 || *lines_left == 0 {
+        return Vec::new();
+    }
+    let first_start = line_start(text, position);
+    let last_start = line_start(text, position + old_len.saturating_sub(1));
+    let mut current = previous_line_start(text, first_start);
+    let mut context_remaining = false;
+    let mut excerpt = Vec::new();
+    loop {
+        if *bytes_left == 0 || *lines_left == 0 {
+            break;
+        }
+        let end = line_end(text, current);
+        let line = excerpt_line(&text[current..end], *bytes_left);
+        *bytes_left -= line.len();
+        *lines_left -= 1;
+        excerpt.push(line.to_owned());
+
+        if context_remaining {
+            break;
+        }
+        if current == last_start {
+            context_remaining = true;
+        }
+        let Some(next) = next_line_start(text, current) else {
+            break;
+        };
+        current = next;
+    }
+    excerpt
+}
 
 /// Where `old` occurs in `text`, each with its lines and one line of context.
 fn ambiguous_text(text: &str, positions: &[usize], old_len: usize, count: usize) -> AmbiguousText {
-    let lines: Vec<&str> = text
-        .split('\n')
-        .map(|line| line.strip_suffix('\r').unwrap_or(line))
-        .collect();
     let line_of = |offset: usize| {
         text.as_bytes()[..offset]
             .split(|byte| *byte == b'\n')
             .count()
             - 1
     };
+    let mut bytes_left = MAX_EXCERPT_BYTES;
+    let mut lines_left = MAX_EXCERPT_LINES;
     let occurrences = positions
         .iter()
         .take(MAX_OCCURRENCES)
         .map(|&position| {
             let first = line_of(position);
-            let last = line_of(position + old_len.saturating_sub(1));
-            let start = first.saturating_sub(1);
-            let end = (last + 1).min(lines.len().saturating_sub(1));
-            let excerpt = lines[start..=end]
-                .iter()
-                .map(|line| {
-                    let end = line
-                        .char_indices()
-                        .map(|(i, _)| i)
-                        .take_while(|i| *i <= MAX_EXCERPT_LINE_BYTES)
-                        .last()
-                        .unwrap_or(0);
-                    if line.len() <= MAX_EXCERPT_LINE_BYTES {
-                        (*line).to_owned()
-                    } else {
-                        line[..end].to_owned()
-                    }
-                })
-                .collect();
             Occurrence {
                 line: first as u32 + 1,
-                excerpt,
+                excerpt: occurrence_excerpt(
+                    text,
+                    position,
+                    old_len,
+                    &mut bytes_left,
+                    &mut lines_left,
+                ),
             }
         })
         .collect();
@@ -114,13 +182,70 @@ fn io_reason(error: &io::Error) -> FileFailureReason {
     }
 }
 
+fn checked_line_count(breaks: usize, terminal_newline: bool) -> Option<u32> {
+    breaks
+        .checked_add(usize::from(!terminal_newline))
+        .and_then(|count| count.try_into().ok())
+}
+
 #[allow(clippy::naive_bytecount)]
-fn line_count(bytes: &[u8]) -> u32 {
+fn line_count(bytes: &[u8]) -> Option<u32> {
     if bytes.is_empty() {
-        return 0;
+        return Some(0);
     }
     let breaks = bytes.iter().filter(|b| **b == b'\n').count();
-    (breaks + usize::from(bytes.last() != Some(&b'\n'))) as u32
+    checked_line_count(breaks, bytes.last() == Some(&b'\n'))
+}
+
+fn find_matches(source: &[u8], pattern: &[u8]) -> (usize, Vec<usize>) {
+    let mut prefix = vec![0; pattern.len()];
+    let mut prefix_length = 0;
+    for index in 1..pattern.len() {
+        while prefix_length > 0 && pattern[index] != pattern[prefix_length] {
+            prefix_length = prefix[prefix_length - 1];
+        }
+        if pattern[index] == pattern[prefix_length] {
+            prefix_length += 1;
+        }
+        prefix[index] = prefix_length;
+    }
+
+    let mut matched = 0;
+    let mut count = 0;
+    let mut positions = Vec::with_capacity(MAX_OCCURRENCES);
+    for (index, byte) in source.iter().copied().enumerate() {
+        while matched > 0 && byte != pattern[matched] {
+            matched = prefix[matched - 1];
+        }
+        if byte == pattern[matched] {
+            matched += 1;
+            if matched == pattern.len() {
+                count += 1;
+                if positions.len() < MAX_OCCURRENCES {
+                    positions.push(index + 1 - pattern.len());
+                }
+                matched = prefix[matched - 1];
+            }
+        }
+    }
+    (count, positions)
+}
+
+enum ReplaceReadError {
+    TooLarge,
+    Io(io::Error),
+}
+
+fn read_replace_source(path: &Path) -> Result<Vec<u8>, ReplaceReadError> {
+    let file = fs::File::open(path).map_err(ReplaceReadError::Io)?;
+    let mut source = Vec::new();
+    file.take(MAX_REPLACE_INPUT_BYTES as u64 + 1)
+        .read_to_end(&mut source)
+        .map_err(ReplaceReadError::Io)?;
+    if source.len() > MAX_REPLACE_INPUT_BYTES {
+        return Err(ReplaceReadError::TooLarge);
+    }
+    Ok(source)
 }
 
 fn create_parents(context: &Context, parent: &Path) -> Result<(), FileFailure> {
@@ -251,9 +376,10 @@ pub async fn write(
     request: WriteFileRequest,
 ) -> Result<WriteFileResponse, Status> {
     let context = context.clone();
-    tokio::task::spawn_blocking(move || write_blocking(&context, &request))
-        .await
-        .map_err(|_| Status::internal("write task panicked"))?
+    crate::run_blocking("write task panicked", move || {
+        write_blocking(&context, &request)
+    })
+    .await?
 }
 
 #[allow(clippy::too_many_lines)]
@@ -364,9 +490,10 @@ pub async fn replace(
     request: ReplaceTextRequest,
 ) -> Result<ReplaceTextResponse, Status> {
     let context = context.clone();
-    tokio::task::spawn_blocking(move || replace_blocking(&context, &request))
-        .await
-        .map_err(|_| Status::internal("replace task panicked"))?
+    crate::run_blocking("replace task panicked", move || {
+        replace_blocking(&context, &request)
+    })
+    .await?
 }
 
 #[allow(clippy::too_many_lines)]
@@ -396,9 +523,25 @@ fn replace_blocking(
             return Ok(replace_failure(io_reason(&error), error.to_string(), None));
         }
     };
-    let source = match fs::read(&guarded.canonical) {
+    if meta.len() > MAX_REPLACE_INPUT_BYTES as u64 {
+        context.guard().verify_unchanged(&guarded)?;
+        return Ok(replace_failure(
+            FileFailureReason::FileTooLarge,
+            "The file exceeds the replacement input bound.",
+            None,
+        ));
+    }
+    let source = match read_replace_source(&guarded.canonical) {
         Ok(bytes) => bytes,
-        Err(error) => {
+        Err(ReplaceReadError::TooLarge) => {
+            context.guard().verify_unchanged(&guarded)?;
+            return Ok(replace_failure(
+                FileFailureReason::FileTooLarge,
+                "The file exceeds the replacement input bound.",
+                None,
+            ));
+        }
+        Err(ReplaceReadError::Io(error)) => {
             context.guard().verify_unchanged(&guarded)?;
             return Ok(replace_failure(io_reason(&error), error.to_string(), None));
         }
@@ -412,16 +555,7 @@ fn replace_blocking(
         ));
     };
     let old = request.old_text.as_bytes();
-    let mut positions = Vec::with_capacity(10);
-    let mut count = 0usize;
-    for (index, window) in source.windows(old.len()).enumerate() {
-        if window == old {
-            count += 1;
-            if positions.len() < 10 {
-                positions.push(index);
-            }
-        }
-    }
+    let (count, positions) = find_matches(&source, old);
     if count == 0 {
         context.guard().verify_unchanged(&guarded)?;
         return Ok(replace_failure(
@@ -448,11 +582,28 @@ fn replace_blocking(
     output.extend_from_slice(&source[..position]);
     output.extend_from_slice(request.new_text.as_bytes());
     output.extend_from_slice(&source[position + old.len()..]);
-    let start_line = text[..position]
+    let Some(start_line) = text[..position]
         .bytes()
         .filter(|byte| *byte == b'\n')
-        .count() as u32
-        + 1;
+        .count()
+        .checked_add(1)
+        .and_then(|line| line.try_into().ok())
+    else {
+        context.guard().verify_unchanged(&guarded)?;
+        return Ok(replace_failure(
+            FileFailureReason::FileTooLarge,
+            "The resulting line number cannot be represented.",
+            None,
+        ));
+    };
+    let Some(output_line_count) = line_count(&output) else {
+        context.guard().verify_unchanged(&guarded)?;
+        return Ok(replace_failure(
+            FileFailureReason::FileTooLarge,
+            "The resulting line count cannot be represented.",
+            None,
+        ));
+    };
     let result = publish(
         &guarded.canonical,
         &output,
@@ -466,7 +617,70 @@ fn replace_blocking(
     Ok(ReplaceTextResponse {
         result: Some(replace_text_response::Result::Replaced(Replaced {
             start_line,
-            line_count: line_count(&output),
+            line_count: output_line_count,
         })),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_overlapping_matches_and_retains_only_the_first_ten_positions() {
+        let (count, positions) = find_matches(b"aaaa", b"aa");
+
+        assert_eq!(count, 3);
+        assert_eq!(positions, [0, 1, 2]);
+    }
+
+    #[test]
+    fn ambiguity_excerpts_keep_counts_within_the_total_budget() {
+        let line = "x".repeat(MAX_EXCERPT_LINE_BYTES);
+        let block = format!("{line}\n").repeat(100);
+        let text = format!("{block}{block}");
+        let ambiguity = ambiguous_text(&text, &[0, block.len()], block.len(), 2);
+        let bytes = ambiguity
+            .occurrences
+            .iter()
+            .flat_map(|occurrence| occurrence.excerpt.iter())
+            .map(String::len)
+            .sum::<usize>();
+
+        assert_eq!(ambiguity.count, 2);
+        assert_eq!(ambiguity.occurrences.len(), 2);
+        assert!(bytes <= MAX_EXCERPT_BYTES);
+        assert!(
+            ambiguity
+                .occurrences
+                .iter()
+                .map(|occurrence| occurrence.excerpt.len())
+                .sum::<usize>()
+                <= MAX_EXCERPT_LINES
+        );
+    }
+
+    #[test]
+    fn line_count_rejects_unrepresentable_values() {
+        assert_eq!(checked_line_count(u32::MAX as usize, false), None);
+        assert_eq!(
+            checked_line_count((u32::MAX - 1) as usize, false),
+            Some(u32::MAX)
+        );
+    }
+
+    #[test]
+    fn bounded_source_read_rejects_input_over_the_replacement_limit()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let directory = tempfile::tempdir()?;
+        let path = directory.path().join("source");
+        let file = fs::File::create(&path)?;
+        file.set_len((MAX_REPLACE_INPUT_BYTES + 1) as u64)?;
+
+        assert!(matches!(
+            read_replace_source(&path),
+            Err(ReplaceReadError::TooLarge)
+        ));
+        Ok(())
+    }
 }

@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::{Read, Seek, SeekFrom},
+    io::{Read, SeekFrom},
     os::unix::fs::MetadataExt,
     path::Path,
 };
@@ -13,6 +13,7 @@ use machine_protocol::v1::{
     list_directory_response, read_bytes_response, read_lines_response,
 };
 use prost_types::Timestamp;
+use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tonic::Status;
 
 const DEFAULT_LINES_BYTES: usize = 4 * 1024 * 1024;
@@ -20,6 +21,23 @@ const MAX_READ_LINES: usize = 50_000;
 const DEFAULT_DIRECTORY_LIMIT: usize = 1000;
 const MAX_DIRECTORY_ENTRIES: usize = 100_000;
 const BYTE_CHUNK: usize = 512 * 1024;
+
+fn metadata_failure_reason(error: &std::io::Error) -> FileFailureReason {
+    if error.kind() == std::io::ErrorKind::NotFound {
+        FileFailureReason::NotFound
+    } else {
+        FileFailureReason::Io
+    }
+}
+
+fn line_response_numbers(first_requested: usize, line_count: usize) -> Option<(u32, u32)> {
+    let start_line = first_requested
+        .min(line_count)
+        .checked_add(1)
+        .and_then(|line| line.try_into().ok())?;
+    let line_count = line_count.try_into().ok()?;
+    Some((start_line, line_count))
+}
 
 fn failure(reason: FileFailureReason, message: impl Into<String>) -> FileFailure {
     FileFailure {
@@ -124,7 +142,7 @@ pub fn list_directory(
     let guarded = context.guard().resolve(path)?;
     let result = (|| {
         let metadata = fs::metadata(&guarded.canonical)
-            .map_err(|e| (FileFailureReason::NotFound, e.to_string()))?;
+            .map_err(|e| (metadata_failure_reason(&e), e.to_string()))?;
         if !metadata.is_dir() {
             return Err((
                 FileFailureReason::WrongKind,
@@ -205,7 +223,7 @@ pub fn read_lines(
     let guarded = context.guard().resolve_file(path)?;
     let result = (|| {
         let metadata = fs::metadata(&guarded.canonical)
-            .map_err(|e| (FileFailureReason::NotFound, e.to_string()))?;
+            .map_err(|e| (metadata_failure_reason(&e), e.to_string()))?;
         if !metadata.is_file() {
             return Err((
                 FileFailureReason::WrongKind,
@@ -331,7 +349,11 @@ pub fn read_lines(
                 } else {
                     line_ends_cr = byte == b'\r';
                     last_was_newline = false;
-                    if line_count >= first_requested && !line_too_large && !output_stopped {
+                    if line_count >= first_requested
+                        && line_count < requested_end
+                        && !line_too_large
+                        && !output_stopped
+                    {
                         let remaining = bound.saturating_sub(used);
                         if line.len() < remaining || (byte == b'\r' && line.len() == remaining) {
                             line.push(byte);
@@ -343,10 +365,17 @@ pub fn read_lines(
                 }
             }
         }
+        let Some((start_line, line_count)) = line_response_numbers(first_requested, line_count)
+        else {
+            return Err((
+                FileFailureReason::FileTooLarge,
+                "The file has too many lines to report.".into(),
+            ));
+        };
         Ok(machine_protocol::v1::Lines {
             lines,
-            start_line: (first_requested.min(line_count) + 1) as u32,
-            line_count: line_count as u32,
+            start_line,
+            line_count,
             truncated,
             line_ending: line_ending.into(),
         })
@@ -370,7 +399,7 @@ pub async fn read_bytes(
 ) -> Result<tokio_stream::wrappers::ReceiverStream<Result<ReadBytesResponse, Status>>, Status> {
     let guarded = context.guard().resolve_file(path)?;
     let (sender, receiver) = tokio::sync::mpsc::channel(4);
-    let metadata = match fs::metadata(&guarded.canonical) {
+    let metadata = match tokio::fs::metadata(&guarded.canonical).await {
         Ok(meta) if meta.is_file() => meta,
         Ok(_) => {
             let _ = sender
@@ -412,7 +441,7 @@ pub async fn read_bytes(
         {
             return;
         }
-        let mut file = match fs::File::open(&guarded.canonical) {
+        let mut file = match tokio::fs::File::open(&guarded.canonical).await {
             Ok(file) => file,
             Err(error) => {
                 let _ = sender
@@ -432,7 +461,7 @@ pub async fn read_bytes(
         } else {
             size.min(start.saturating_add(limit))
         };
-        if let Err(error) = file.seek(SeekFrom::Start(start)) {
+        if let Err(error) = file.seek(SeekFrom::Start(start)).await {
             let _ = sender
                 .send(Ok(ReadBytesResponse {
                     result: Some(read_bytes_response::Result::Failure(failure(
@@ -446,7 +475,7 @@ pub async fn read_bytes(
         let mut remaining = end - start;
         while remaining > 0 {
             let mut buffer = vec![0; BYTE_CHUNK.min(remaining as usize)];
-            let read = match file.read(&mut buffer) {
+            let read = match file.read(&mut buffer).await {
                 Ok(0) => {
                     let _ = sender
                         .send(Ok(ReadBytesResponse {
@@ -488,4 +517,30 @@ pub async fn read_bytes(
         }
     });
     Ok(tokio_stream::wrappers::ReceiverStream::new(receiver))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn metadata_failures_only_map_not_found_to_not_found() {
+        assert_eq!(
+            metadata_failure_reason(&std::io::Error::from(std::io::ErrorKind::NotFound)),
+            FileFailureReason::NotFound
+        );
+        assert_eq!(
+            metadata_failure_reason(&std::io::Error::from(std::io::ErrorKind::PermissionDenied)),
+            FileFailureReason::Io
+        );
+    }
+
+    #[test]
+    fn line_response_numbers_reject_unrepresentable_counts() {
+        assert_eq!(
+            line_response_numbers(0, u32::MAX as usize),
+            Some((1, u32::MAX))
+        );
+        assert_eq!(line_response_numbers(0, u32::MAX as usize + 1), None);
+    }
 }

@@ -10,6 +10,7 @@ import {
   type SearchFilesRequest,
   type SearchFilesResponse,
 } from '@workspace/machine-protocol';
+import { GREP_LIMITS } from '@workspace/native-file-tools';
 import { MachineSession } from '../machine-session.js';
 import { searchHandlers } from './search.js';
 
@@ -121,7 +122,7 @@ describe('wire fs.grep', () => {
     [FileFailureReason.OUTCOME_UNKNOWN, 'outcome_unknown'],
     [FileFailureReason.DIRECTORY_TOO_LARGE, 'directory_too_large'],
     [FileFailureReason.FILE_TOO_LARGE, 'representation_too_large'],
-    [FileFailureReason.IO, 'invalid_path'],
+    [FileFailureReason.IO, 'executor_unavailable'],
     [FileFailureReason.UNSPECIFIED, 'invalid_path'],
   ] as const)('maps search failure reason %s', async (reason, type) => {
     const response = create(SearchFilesResponseSchema, {
@@ -141,7 +142,7 @@ describe('wire fs.grep', () => {
   });
 
   it('merges overlapping context, returns warning and consumed counters', async () => {
-    const { session } = sessionFor([
+    const { session, requests } = sessionFor([
       [
         match('src/a.ts', 2, 'needle one'),
         create(SearchFilesResponseSchema, {
@@ -194,6 +195,8 @@ describe('wire fs.grep', () => {
         },
       ],
     });
+    expect(requests[0]?.bounds?.files).toBe(BASE.bounds.limit);
+    expect(requests[0]?.bounds?.matches).toBe(GREP_LIMITS.passageLines);
   });
   it('caps excluded directory paths while retaining the lower-bound count', async () => {
     const { session } = sessionFor([
@@ -284,6 +287,91 @@ describe('wire fs.grep', () => {
       throw new Error('Expected successful grep results.');
     expect(result.results[19]).toMatchObject({ capped: true });
   });
+
+  it('charges earlier passages against the rendered page budget', async () => {
+    const { session } = sessionFor([
+      [
+        ...['a.ts', 'b.ts', 'c.ts'].map((path) =>
+          match(path, 1, `needle ${'x'.repeat(155)}`),
+        ),
+        ended(),
+      ],
+    ]);
+
+    const result = await searchHandlers['fs.grep']!(session, {
+      ...BASE,
+      bounds: { ...BASE.bounds, pageUnits: 460 },
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      complete: false,
+      results: [{ path: 'a.ts' }],
+    });
+    expect(result).toHaveProperty('cursor');
+  });
+
+  it('batches files at the page limit and keeps multiple matches in a file', async () => {
+    const { session, requests } = sessionFor([
+      [
+        match('a.ts', 1, 'needle first'),
+        match('a.ts', 5, 'needle second'),
+        match('b.ts', 1, 'needle third'),
+        ended(),
+      ],
+    ]);
+
+    const result = await searchHandlers['fs.grep']!(session, {
+      ...BASE,
+      bounds: { ...BASE.bounds, files: 3, limit: 1, pageUnits: 1000 },
+    });
+
+    expect(requests[0]?.bounds?.files).toBe(1);
+    expect(result).toMatchObject({
+      ok: true,
+      complete: false,
+      results: [
+        { path: 'a.ts', matches: [1] },
+        { path: 'a.ts', matches: [5] },
+      ],
+    });
+    expect(result).toHaveProperty('cursor');
+  });
+
+  it('continues from a bounded match batch and clips retained line text', async () => {
+    const { session, requests } = sessionFor([
+      [
+        match('a.ts', 1, 'x'.repeat(GREP_LIMITS.lineCodeUnits + 20)),
+        ended(SearchStop.MATCHES, { path: 'a.ts', line: 1 }, 1),
+      ],
+      [match('a.ts', 2, 'needle second'), ended()],
+    ]);
+
+    const first = await searchHandlers['fs.grep']!(session, {
+      ...BASE,
+      bounds: { ...BASE.bounds, limit: 1, pageUnits: 2000 },
+    });
+
+    expect(requests[0]?.bounds?.matches).toBe(GREP_LIMITS.passageLines);
+    expect(first).toMatchObject({
+      ok: true,
+      complete: false,
+      results: [{ content: `1: ${'x'.repeat(GREP_LIMITS.lineCodeUnits)}…` }],
+    });
+
+    if (!('ok' in first) || !first.ok || first.cursor === undefined)
+      throw new Error('Expected a match-bounded continuation cursor.');
+
+    await expect(
+      searchHandlers['fs.grep']!(session, { ...BASE, cursor: first.cursor }),
+    ).resolves.toMatchObject({
+      ok: true,
+      complete: true,
+      results: [{ matches: [2] }],
+    });
+    expect(requests[1]?.after).toMatchObject({ path: 'a.ts', line: 1 });
+  });
+
   it('round-trips byte offsets through bounded-search cursors', async () => {
     const { session, requests } = sessionFor([
       [

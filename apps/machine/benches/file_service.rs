@@ -33,7 +33,7 @@ impl Fixture {
         let root = directory.path().canonicalize().expect("absolute test root");
         let config_path = root.join("config.toml");
         Config {
-            roots: vec![root.display().to_string()],
+            paths: vec![format!("{}/**", root.display())],
             ..Config::default()
         }
         .save(&config_path)
@@ -42,6 +42,7 @@ impl Fixture {
             config: Arc::new(
                 ConfigHandle::open(config_path).expect("load benchmark configuration"),
             ),
+            config_dir: root.clone(),
             state_dir: root.join("state"),
         };
 
