@@ -228,7 +228,8 @@ Cancel MUST leave all records and files unchanged.
 ### Requirement: Owners can manage all registered repositories in the UI
 
 The UI MUST list every repository of the owner, including repositories outside Projects.
-It MUST show registered checkouts, parent worktrees, Machines, linked Projects, and bound Chats.
+It MUST group main checkouts by repository and show their linked worktrees as children.
+It MUST show Machines, linked Projects, and bound Chats for registered entries.
 It MUST retain offline records in the list.
 The UI MUST NOT show another owner's records.
 
@@ -266,17 +267,17 @@ Metadata removal MUST NOT require daemon access.
 - **THEN** only that Project link and its defaults are removed
 - **AND** the repository remains in the catalog
 
-### Requirement: Current checkout refs come from the daemon
+### Requirement: Checkout trees use one daemon inventory per main checkout
 
-The API MUST read current checkout branch and commit identity from its Machine daemon on request.
-It MUST authorize the owner and canonical path before inspection.
-It MUST verify the registered root and bound each read with a timeout.
-It MUST NOT start a Git network fetch or change checkout records.
+`GET /api/v1/checkouts/:id/worktrees` MUST read one daemon inventory for an owned main checkout.
+It MUST return authorized branch, commit, locked, and prunable observations for the main checkout and its linked worktrees.
+It MUST verify the registered main root and bound the read with a timeout.
+It MUST NOT fetch Git remotes or change records.
 
 #### Scenario: A branch changes outside llame
 
-- **WHEN** another tool switches the branch and the owner refreshes its ref
-- **THEN** the API reports the daemon's current branch and full commit identity
+- **WHEN** another tool switches a branch and the owner refreshes after snapshot expiry
+- **THEN** the tree reports the daemon's observed branch and full commit identity
 
 #### Scenario: HEAD is detached or unborn
 
@@ -285,34 +286,154 @@ It MUST NOT start a Git network fetch or change checkout records.
 
 #### Scenario: A foreign identifier causes no inspection
 
-- **WHEN** an owner requests another owner's checkout ref
+- **WHEN** an owner requests another owner's main checkout tree
 - **THEN** the API returns 404 and makes no daemon call
 
 #### Scenario: Policy refuses inspection
 
-- **WHEN** the current path policy rejects a checkout ref request
+- **WHEN** the current path policy rejects the main checkout root
 - **THEN** the API returns a typed refusal without a Git call
 
 #### Scenario: A removed directory resolves into a parent repository
 
-- **WHEN** inspection reports a worktree root different from the registered root
-- **THEN** the API refuses that observation as the checkout's current ref
+- **WHEN** the daemon reports a main root different from the registered main root
+- **THEN** the API refuses that tree observation
 
-### Requirement: Ref display states its freshness
+#### Scenario: A linked checkout identifier is refused
 
-The UI MUST show the observed branch and commit with an observation time.
+- **WHEN** the owner requests the tree with a linked-worktree checkout identifier
+- **THEN** the API returns 422 without a daemon call
+
+### Requirement: Observed trees preserve ownership boundaries
+
+The API MUST authorize every observed canonical path before it exposes the entry.
+It MUST join only the caller's registered checkouts and Chat associations.
+An authorized unregistered entry MUST appear as discovered.
+Discovery MUST NOT create records or grant removal authority.
+Explicit registration MUST repeat ownership and path checks.
+
+#### Scenario: Another tool creates a worktree
+
+- **WHEN** the daemon lists an authorized worktree without a checkout record for the owner
+- **THEN** the tree marks it discovered and offers explicit registration
+- **AND** it offers no removal action before registration succeeds
+
+#### Scenario: Another owner registered the same path
+
+- **WHEN** a discovered path has a checkout record only for another owner
+- **THEN** the response contains no foreign checkout identifier, lease, or Chat association
+
+#### Scenario: A listed path is denied
+
+- **WHEN** a listed entry fails Machine-root or owner path policy
+- **THEN** the response omits its path and ref and marks the snapshot partial
+- **AND** the response reveals no hidden-entry count
+
+#### Scenario: An owner unregisters a surviving worktree
+
+- **WHEN** an owner unregisters a worktree whose Git registration remains
+- **THEN** a later authorized tree read can show it as discovered
+- **AND** the read does not recreate its checkout record
+
+### Requirement: Tree completeness governs absence claims
+
+The tree MUST preserve every registered child row when live data is partial or unavailable.
+Only a complete successful inventory can mark an absent registered entry as `Git registration missing`.
+That status MUST NOT imply filesystem absence.
+`Directory missing` MUST require daemon path evidence.
+Reads MUST NOT delete checkout records or prune Git metadata.
+
+#### Scenario: A registered child has no Git registration
+
+- **WHEN** a complete successful inventory omits a registered child
+- **THEN** the tree retains its row and marks its Git registration missing
+
+#### Scenario: A partial inventory omits a registered child
+
+- **WHEN** a partial or failed inventory omits a registered child
+- **THEN** the tree retains its row with unknown observation state
+- **AND** it does not mark its registration or directory missing
+
+#### Scenario: Git retains a stale path
+
+- **WHEN** Git lists a path that the daemon confirms absent
+- **THEN** the tree marks the directory missing and preserves the Git registration observation
+
+#### Scenario: A linked directory now contains another repository
+
+- **WHEN** a listed linked directory's Git metadata no longer identifies the queried main checkout
+- **THEN** the tree marks its observation unknown and does not present the old listed ref as current
+
+#### Scenario: Git output exceeds the result bound
+
+- **WHEN** Git output exceeds the daemon result bound
+- **THEN** the API returns a typed inventory-limit failure and preserves registered rows
+- **AND** it does not present a truncated prefix as complete
+
+### Requirement: Tree reads bound aggregate daemon work
+
+Concurrent reads of the same main checkout MUST share in-flight daemon work across API processes.
+The daemon MUST bound concurrent catalog listings and cached snapshot memory.
+Saturation MUST return a typed busy result instead of an unbounded queue.
+Cache hits MUST retain observation time and expiry.
+Each response MUST apply current authorization. Removal MUST NOT use cached tree data as its safety proof.
+
+#### Scenario: Multiple views expand the same main checkout
+
+- **WHEN** multiple views request the same uncached tree concurrently through different API processes
+- **THEN** the daemon executes one shared Git listing
+
+#### Scenario: Distinct tree reads saturate the daemon
+
+- **WHEN** distinct tree requests exceed the daemon concurrency bound
+- **THEN** excess requests receive a typed busy result without another Git subprocess
+
+#### Scenario: One caller cancels a shared read
+
+- **WHEN** one caller cancels while another still awaits the same inventory
+- **THEN** the shared operation continues within its original deadline
+
+#### Scenario: Cached metadata has newly denied paths
+
+- **WHEN** current policy denies an entry in a cached observation
+- **THEN** the response omits that entry and reports a partial snapshot
+
+### Requirement: UI refresh operates on expanded subtrees
+
+The UI MUST fetch one subtree per expanded main checkout rather than one ref per row.
+It MUST bound concurrent subtree requests and stop refresh scheduling on collapse.
+Focus refresh MUST respect snapshot expiry.
+The client MUST NOT automatically retry failed subtree reads.
+The UI MUST preserve registered inventory during partial, busy, and offline states.
+
+#### Scenario: An owner expands a checkout with many worktrees
+
+- **WHEN** the owner expands one main checkout
+- **THEN** one subtree request supplies its main and linked-worktree observations
+- **AND** the UI sends no per-row ref request
+
+#### Scenario: A Machine is offline during expansion
+
+- **WHEN** a subtree read fails because its Machine is offline
+- **THEN** the UI retains registered rows and offers explicit refresh
+- **AND** it does not start automatic retry chains
+
+### Requirement: Tree display states its freshness
+
+The UI MUST show observed branches and commits with the snapshot observation time.
 It MUST distinguish detached HEAD and unborn branches.
-A failed refresh MUST show a typed reason and mark any previous observation as old.
+A failed refresh MUST show a typed reason and mark any previous snapshot as old.
+Partial snapshots MUST show `Some worktrees unavailable`.
 Stored registration metadata MUST NOT appear as current daemon data.
 One failed read MUST NOT hide the repository inventory.
 
 #### Scenario: A refresh fails after a successful read
 
 - **WHEN** a Machine becomes unavailable after a successful observation
-- **THEN** the UI labels the previous observation `Last observed` and shows its time
+- **THEN** the UI labels the previous snapshot `Last observed` and shows its time
 
 #### Scenario: No successful observation exists
 
-- **WHEN** the first ref request fails
-- **THEN** the UI shows `Current ref unavailable` and the reason
+- **WHEN** the first tree request fails
+- **THEN** the UI shows `Current worktrees unavailable` and the reason
 - **AND** it does not substitute the registration branch as current

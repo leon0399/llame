@@ -4,24 +4,25 @@
 
 Use `$gh-stack` for each branch transition and `$openspec-apply-change` for each implementation layer. Create no implementation branch before the published proposal satisfies `CONTRIBUTING.md` approval rules. Scope approval in conversation is recorded in the proposal.
 
-| Layer | Branch                               | Parent                               | Ownership                                                               | Authored estimate | Exit evidence                                  |
-| ----- | ------------------------------------ | ------------------------------------ | ----------------------------------------------------------------------- | ----------------- | ---------------------------------------------- |
-| L0    | `repository-management/proposal`     | `master`                             | Proposal, design, delta, and task plan                                  | 500-700 lines     | Strict validation and independent review       |
-| L1    | `repository-management/live-refs`    | `repository-management/proposal`     | Authorized live ref and Project association reads                       | 700-1,200 lines   | API and protocol tests, foreign-owner refusal  |
-| L2    | `repository-management/safe-removal` | `repository-management/live-refs`    | Durable execution exclusion and explicit force operation                | 1,800-2,800 lines | Concurrent-use, crash, RLS, and Rust Git tests |
-| L3    | `repository-management/catalog-ui`   | `repository-management/safe-removal` | Catalog, live ref display, unregister, unlink, and confirmation dialogs | 1,300-2,000 lines | Stories and focused browser tests              |
-| L4    | `repository-management/finalize`     | `repository-management/catalog-ui`   | Canonical spec sync and archive readiness                               | 300-500 lines     | Full strict spec validation                    |
+| Layer | Branch                               | Parent                               | Ownership                                                                      | Authored estimate | Exit evidence                                              |
+| ----- | ------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------- |
+| L0    | `repository-management/proposal`     | `master`                             | Proposal, design, delta, and task plan                                         | 500-700 lines     | Strict validation and independent review                   |
+| L1    | `repository-management/live-refs`    | `repository-management/proposal`     | Authorized daemon-backed trees, bounded listing, and Project association reads | 1,200-1,900 lines | API and protocol tests, foreign-owner refusal, load bounds |
+| L2    | `repository-management/safe-removal` | `repository-management/live-refs`    | Durable execution exclusion and explicit force operation                       | 1,800-2,800 lines | Concurrent-use, crash, RLS, and Rust Git tests             |
+| L3    | `repository-management/catalog-ui`   | `repository-management/safe-removal` | Catalog, live ref display, unregister, unlink, and confirmation dialogs        | 1,300-2,000 lines | Stories and focused browser tests                          |
+| L4    | `repository-management/finalize`     | `repository-management/catalog-ui`   | Canonical spec sync and archive readiness                                      | 300-500 lines     | Full strict spec validation                                |
 
 Each implementation layer can merge after its parent. L2 must keep reservations, all admission participants, and force removal together. Do not split that safety invariant to meet the review-size target. Generated protocol bindings, OpenAPI, clients, and migration snapshots count separately from authored estimates. No parallel implementation branch is planned.
 
-No GitHub issue is published yet. Before publication, create or confirm the feature issue and cutover issues for L1, L2, and L3. L1 closes live-ref API acceptance, L2 closes safe physical removal acceptance, and L3 closes management UI acceptance and the parent feature. Replace these descriptions with real issue references. L0 and L4 close no feature issue. Do not invent issue numbers or publish without permission.
+Leo requested proposal publication before issue creation. Before implementation publication, create or confirm the feature issue and cutover issues for L1, L2, and L3. L1 closes daemon-tree API acceptance, L2 closes safe physical removal acceptance, and L3 closes management UI acceptance and the parent feature. Replace these descriptions with real issue references. L0 and L4 close no feature issue. Do not invent issue numbers or publish without permission.
 
 ## 1. Live reads: L1
 
-- [ ] 1.1 Add the authenticated per-checkout ref endpoint with bounded daemon inspection and canonical-root verification. Carry deadline and cancellation through canonicalization, inspection, and daemon Git execution. Verify branch changes, detached HEAD, unborn HEAD, replaced roots, timeout results, and child-process termination.
-- [ ] 1.2 Add negative ownership and policy cases. Verify foreign IDs cause 404 and no daemon call, and denied paths never start Git.
+- [ ] 1.1 Add `GET /api/v1/checkouts/:id/worktrees` for owned main checkouts. Extend the daemon list contract with observation time, completeness, and path-state evidence. Reuse its parser and one Git list operation per main checkout. Verify foreign IDs return 404, linked-checkout IDs return 422, changed main roots fail, external branch changes appear, and detached/unborn refs normalize correctly.
+- [ ] 1.2 Reconcile observed entries with owner records and apply per-entry policy before output. Verify discovered registration, foreign-record isolation, denied-path redaction, complete-only absent-registration claims, stale Git paths, replaced linked directories, partial/offline row retention, and over-limit output refusal.
+- [ ] 1.6 Add daemon-side coalescing, five-second snapshot reuse, bounded cache memory, and two-listing admission across API processes. Propagate deadlines/cancellation through root canonicalization and Git execution. Verify one Git process for concurrent identical reads, busy refusal for distinct excess reads, shared-reader cancellation, all-reader cancellation, expiry, root-generation isolation, and add/remove invalidation.
 - [ ] 1.3 Add the owner-scoped repository-to-Project association read. Verify repositories without links and isolation between owners.
-- [ ] 1.4 Regenerate OpenAPI and web clients. Verify OpenAPI lint and a second generation produces no diff.
+- [ ] 1.4 Update protocol version and regenerate protocol bindings, OpenAPI, and web clients. Verify Rust listing tests, protocol checks, OpenAPI lint, and a second generation produces no diff. Verify old daemons return update-required without an incomplete tree masquerading as complete.
 - [ ] 1.5 Update affected API documentation and create `.changeset/repository-management.md`. Verify Markdown lint, relevant workspace lint, typecheck, tests, coverage, build, format, and diff checks.
 
 ## 2. Safe removal: L2
@@ -37,8 +38,9 @@ No GitHub issue is published yet. Before publication, create or confirm the feat
 
 ## 3. Management UI: L3
 
-- [ ] 3.1 Add the authenticated catalog route and navigation entry. Reuse checkout detail components in Project views. Verify linked and unlinked repositories, offline Machines, and main/worktree hierarchy in stories.
-- [ ] 3.2 Add bounded visible-row ref queries with refresh, cancellation, freshness labels, and commit copy. Verify external branch/commit changes, detached/unborn states, failed refresh, and initial unavailable states.
+- [ ] 3.1 Add the authenticated catalog route and navigation entry. Reuse tree/detail components in Project views. Verify repositories with and without Project links, per-Machine main checkouts, registered/discovered children, locked/prunable flags, and complete/partial/offline states in stories.
+- [ ] 3.2 Add bounded expanded-subtree queries with expiry-aware refresh, shared-read cancellation, zero automatic retries, freshness labels, and commit copy. Verify one request supplies many worktrees, collapse stops refresh, external changes appear after expiry, and failed/partial reads never imply empty or missing inventories.
+- [ ] 3.7 Add explicit registration for discovered entries through the existing registration endpoint. Verify reauthorization, successful query invalidation, no removal before registration, no inferred foreign Chat identity, and unregister followed by discovered state without automatic record recreation.
 - [ ] 3.3 Add unregister and discoverable Project unlink actions. Verify confirmation, cancellation, preserved files, child-worktree refusal, and query invalidation across both views.
 - [ ] 3.4 Add separate ordinary and force removal dialogs. Verify target/Machine identification, explicit data-loss text, detached-commit risk, Cancel focus, pending submission, and no automatic force escalation.
 - [ ] 3.5 Run consumer stories and focused product E2E against isolated ports and databases. Verify negative owner access and a live Run that blocks force removal. Return preview URLs for rendered stories.

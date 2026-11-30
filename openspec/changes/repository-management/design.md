@@ -4,7 +4,7 @@
 
 See [proposal.md](proposal.md) for scope and owner decisions.
 
-The API currently lists database checkout metadata. `ExecutorGit.inspect` already returns `branch` and `head` through the daemon. The Rust deletion method runs `git worktree remove` without force. The removal service checks Git state but does not coordinate with Run admission.
+The API currently lists database checkout metadata. `ExecutorGit.worktreeList` already returns paths, branches, commits, locked flags, and prunable flags in one daemon call. The daemon runs `git worktree list --porcelain -z`; it currently fails the whole result when any returned path fails its root guard. The Rust deletion method runs `git worktree remove` without force. The removal service checks Git state but does not coordinate with Run admission.
 
 The inspected stack uses pnpm 12.9.0 and OpenSpec 1.13.1. The existing protocol is in `packages/machine-protocol/proto/stead/machine/v1/git.proto`. No dependency addition is necessary.
 
@@ -56,27 +56,37 @@ Expose `Unlink from project` in the Project repository row menu as well as the d
 
 ### D4: One catalog and shared detail components
 
-Add an authenticated `/repositories` page linked from application navigation. List repositories with their Project associations and registered checkout count. Include repositories with no Project. Expand a repository into its main checkouts and child worktrees. Reuse the same checkout detail/action components inside the Project repository panel.
+Add an authenticated `/repositories` page linked from application navigation. List repositories with their Project associations and registered checkout count. Include repositories with no Project. The tree is Repository, then main checkout on a Machine, then linked worktrees. Each main checkout owns an independently expandable subtree. Reuse the same tree and checkout detail/action components inside the Project repository panel.
 
-Each checkout row shows its kind, Machine, path, current ref observation, and bound Chats. The detail view lists every bound Chat, with the lease Chat identified when present. Use a row action menu for unregister and worktree removal. Keep failure recovery beside the affected row. The layout uses existing shared components and semantic tokens from `DESIGN.md`.
+Each registered checkout row shows its kind, Machine, path, current ref observation, and bound Chats. The detail view lists every bound Chat, with the lease Chat identified when present. Discovered rows show only authorized daemon observations and a `Register checkout` action. They receive no database identity, lease, or removal action until explicit registration succeeds. Use the existing registration endpoint, which inspects and authorizes the target again. Use a row action menu for registered checkout unregister and worktree removal. Keep failure recovery beside the affected subtree. The layout uses existing shared components and semantic tokens from `DESIGN.md`.
 
-The Project link inventory needs an owner-scoped repository-to-Project read. Return only the fields needed for Project links. The catalog does not walk arbitrary Machine directories or automatically adopt daemon worktree-list entries.
+The Project link inventory needs an owner-scoped repository-to-Project read. Return only the fields needed for Project links. The catalog does not walk arbitrary Machine directories or automatically adopt daemon worktree-list entries. Unregister removes owner metadata; a surviving authorized worktree can then appear as discovered after refresh. That does not undo unregister or recreate a record.
 
-### D5: Live refs use a separate bounded read
+### D5: Reconcile one bounded daemon inventory per main checkout
 
-Keep `GET /api/v1/checkouts` as the fast durable inventory. Add `GET /api/v1/checkouts/:id/ref` for a current observation. Resolve the checkout under authenticated ownership before any daemon call. Reuse path admission and canonicalization before `ExecutorGit.inspect`. Verify that the reported worktree is the registered root; do not silently report a parent repository after directory replacement.
+Keep `GET /api/v1/checkouts` as the fast durable inventory. Replace the proposed per-row ref endpoint with `GET /api/v1/checkouts/:id/worktrees`, where `id` names an owned main checkout. Unknown or foreign identifiers return 404 before daemon access; a linked-worktree identifier returns 422. Resolve ownership and authorize the submitted and canonical root before a Git call. One `ExecutorGit.worktreeList` call returns the main checkout and its linked worktrees, including their branch and full commit identity. Verify that the listed main root equals the registered main root. A replaced directory must not silently select its ancestor repository.
 
-Return a discriminated result. Success contains `branch`, full `head`, and `observedAt`. Null branch with a commit means detached HEAD. A branch with null commit means unborn HEAD. Failure contains a typed, redacted reason. Unknown or foreign identifiers return 404 without a daemon call. Never return raw remotes or daemon host paths from this endpoint.
+Extend the typed daemon list result with its observation time, completeness, and entry path-state evidence. Reuse the existing Git parser. Validate and canonicalize listed paths in the daemon, without another Git subprocess or RPC per row. For an absent path, validate its spelling and deepest existing ancestor under the root guard, and retain the listed path as an absent-path observation. A denied or unclassifiable entry makes the snapshot partial. Filter it before output; do not expose its path, ref, or count. Fatal source/root failures still fail the subtree. A result that exceeds the existing 1 MiB Git output bound returns a typed inventory-limit failure and never a complete prefix.
 
-Fetch refs for visible checkout rows after inventory loads. Bound concurrent requests to four per browser view. Give each request a five-second deadline propagated through canonicalization and daemon inspection, and cancel it when its row leaves the view. The current `inspect` wrapper does not expose the signal or budget that `askGit` already supports; extend that wrapper and verify daemon cancellation. Refresh on opening the detail view, window focus, and explicit refresh. No continuous polling or Git network fetch is needed.
+Normalize Git's all-zero unborn HEAD to null; a disposable `git init` probe confirmed that the list emits zeros rather than an absent HEAD field. A null branch with a commit means detached HEAD. For an existing linked path, validate its Git-entry relationship to the queried main checkout through bounded filesystem metadata reads. A replaced directory with unrelated Git metadata yields unknown entry state, not the stale listed ref as a verified checkout ref. This uses the same root guard and does not add one Git inspection per row.
 
-Show the branch and abbreviated commit together; make the full commit available to copy. Show `Detached HEAD` or `No commits` explicitly. Store successful observations only in the query cache. During a refresh, label the previous result with its observation time. After failure, label it `Last observed` and show the reason. A stored registration branch is never a fresh observation. If no successful observation exists, show `Current ref unavailable`.
+The API applies the current path policy to every candidate before exposing its fields, even when the daemon reused an observation. Merge only with this owner's records by Machine instance and canonical path. Return the registered main row and its registered children regardless of observation availability, plus authorized discovered entries. Filtering a candidate makes the visible result partial. Return a discriminated result with complete or partial success, `observedAt`, `expiresAt`, and entries; failures carry a typed, redacted reason. Preserve registered rows separately from observation data. Never expose raw remotes, rejected paths, or another owner's record or Chat identity.
+
+The reconciliation states are explicit. A matched row is registered and observed. An authorized Git entry without an owner row is discovered. A registered row absent from a complete successful inventory has `Git registration missing`; that statement does not claim that its directory is absent. A listed path that the daemon confirms absent has `Directory missing`. Locked and prunable are independent flags. On partial or failed reads, unmatched registered rows have unknown observation state, never missing state. Git registration and filesystem existence are separate evidence. A refresh never deletes records or prunes Git metadata.
+
+Fetch a subtree on expansion, with at most two expanded-subtree requests in flight per browser view. Refresh on focus only after expiry, or on explicit refresh subject to the same bounds. Collapse stops refresh scheduling. Each caller has a five-second end-to-end deadline. Carry the remaining budget through canonicalization and listing. Set client retries to zero for these reads; an offline Machine must not trigger per-row retry chains.
+
+The daemon owns the shared work limits across API processes. Coalesce identical in-flight listings by Machine instance, registered-root configuration generation, and canonical main path. Admit at most two distinct catalog listings concurrently per daemon; return a typed busy result instead of an unbounded queue. Reuse a successful raw inventory for five seconds and retain at most 64 snapshots with the existing byte bound per snapshot. Invalidate affected snapshots after known worktree add/remove operations and clear them on root-configuration change. The API joins owner records and reapplies path policy on every response. Registration/unregister invalidates the client's subtree query; it never requires shared tenant metadata in the daemon cache. Force removal always reads fresh deletion preconditions, never this cache.
+
+One caller disconnect does not cancel a shared listing that still has subscribers. Cancel the underlying work when all subscribers leave or its own deadline expires. A late subscriber cannot extend that deadline. Cache hits retain the original observation time and expiry. Explicit refresh does not bypass the shared five-second reuse window. These are fixed initial bounds, not new operator configuration options.
+
+Show the branch and abbreviated commit together and make the full commit available to copy. Show `Detached HEAD`, `No commits`, locked, and prunable states explicitly. During refresh or after failure, label a previous snapshot `Last observed` with its observation time. If no successful snapshot exists, show `Current worktrees unavailable` beside the registered rows. A partial snapshot shows `Some worktrees unavailable` without hidden-entry counts. Stored registration branches never appear as current daemon data. The tree does not trigger a detail request for each row.
 
 ## Alternatives
 
 - O1: Extend every catalog list with daemon reads. Rejected because a slow Machine delays durable inventory and multiplies work for selectors that need only IDs.
 - O2: Persist live refs to checkout rows. Rejected because a write-on-read adds contention without making the value current after the request.
-- O3: Use the existing inspection operation on demand. Selected. Extend its timeout propagation if necessary; do not create another Git parser.
+- O3: Fetch one ref per visible row. Rejected after Leo's load concern: client concurrency limits do not bound aggregate daemon work. Reuse the existing worktree-list operation per main checkout, with daemon-side coalescing and bounded concurrency instead.
 - O4: Pause all admission on a Machine and hold a session lock during removal. A crashed API releases the lock while the daemon's detached deletion can continue, so this alone does not preserve the safety invariant. A durable Machine-wide maintenance gate can preserve safety but makes removal wait for unrelated Runs and jobs on that Machine. D1 accepts the use-record and RLS cost to coordinate only overlapping paths and retain that exclusion after a crash.
 
 ## Threats and trade-offs
@@ -86,6 +96,8 @@ Show the branch and abbreviated commit together; make the full commit available 
 - R3: A process crash can leave deletion unresolved. Retain the durable reservation and reconcile the recorded operation without mutation replay.
 - R4: Multiple owners can refer to the same physical path. Coordinate physical use across owners and return only a generic conflict.
 - R5: A ref can change after inspection. Timestamp observations and recheck all deletion preconditions at mutation time.
+- R6: A denied entry or stale Git registration can make a tree incomplete. Preserve registered rows, authorize each observed path, and never infer absence from a partial result.
+- R7: Many views can request the same Machine. Bound concurrent daemon listings and cache size, coalesce identical work, and disable automatic client retry chains.
 
 ## Delivery and rollback
 
@@ -93,7 +105,7 @@ Develop in the supplied isolated worktree. Use disposable Git repositories, isol
 
 Ship live reads independently first. Then ship execution reservations and force removal as one safety unit. Ship the management UI after both APIs exist. Additive schema changes, if needed for reservations, require generated migrations and negative isolation tests. Do not apply them to the live database during this task.
 
-The force protocol change requires the repository's protocol-version update and coordinated daemon rollout. Old daemons fail closed. Disable the force UI when the API reports an update requirement. Rollback must keep unresolved reservation records and their admission guard until reconciliation completes.
+The listing and force protocol changes each require the repository's protocol-version update and coordinated daemon rollout in their owning layers. Old daemons fail closed. Show registered inventory with an update-required observation failure when the new listing contract is unavailable. Disable the force UI when the API reports an update requirement. Rollback must keep unresolved reservation records and their admission guard until reconciliation completes.
 
 Before enabling physical removal after deployment, stop new admission and drain existing Runs and background jobs that predate path-use records. Update all workers and API processes before resuming admission. Unknown pre-existing jobs require operator reconciliation. Do not infer absent use from an empty new table. This deployment procedure must never run as part of development checks.
 
@@ -105,3 +117,4 @@ Before enabling physical removal after deployment, stop new admission and drain 
 - v4 (2026-11-30): Added explicit operator recovery for lost execution-path uses so retained job records do not block removal indefinitely.
 - v5 (2026-11-30): Clarified native-attempt release after executor-confirmed settlement, including terminal Runs and caller cancellation. Replaced the pre-publication statement with the proposal PR reference.
 - v6 (2026-11-30): Defined symmetric, segment-aware overlap and the force query parameter. Compared path reservations with Machine-wide maintenance. Corrected the detached/unborn scenario's verb form.
+- v7 (2026-11-30): Replaced per-row ref requests with the owner-approved daemon-backed subtree. Defined discovered and absent-registration states, partial-list authorization, and daemon-wide load bounds.
