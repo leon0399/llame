@@ -8,6 +8,7 @@ import type { PayloadBinding, StoredSecret } from './credential-cipher';
 import { eq, sql as drizzleSql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { z } from 'zod';
 
 import { TenantDbService } from '../db/tenant-db.service';
 import { storedCredentials } from '../db/schema';
@@ -15,9 +16,6 @@ import { pgErrorCode } from '../db/pg-error';
 
 import { parseCredentialKeys } from './credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
-
-const hasDb = !!process.env.POSTGRES_URL;
-const d = hasDb ? describe : describe.skip;
 
 type SqlClient = ReturnType<typeof postgres>;
 
@@ -52,7 +50,7 @@ function sealedRow(name: string, ring = ringA) {
   };
 }
 
-d('stored_credentials repository', () => {
+describe('stored_credentials repository', () => {
   let sql: SqlClient;
   let db: ReturnType<typeof drizzle>;
   let tenantDb: TenantDbService;
@@ -111,7 +109,9 @@ d('stored_credentials repository', () => {
   }
 
   beforeAll(async () => {
-    sql = postgres(process.env.POSTGRES_URL!, { max: 6 });
+    sql = postgres(z.string().min(1).parse(process.env.POSTGRES_URL), {
+      max: 6,
+    });
     db = drizzle({ client: sql });
     tenantDb = new TenantDbService(db);
     repository = new StoredCredentialRepository(db);

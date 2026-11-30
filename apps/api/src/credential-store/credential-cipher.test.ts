@@ -162,4 +162,108 @@ describe('credential payload cipher', () => {
       'unsupported_format',
     );
   });
+  it('binds nullable owner and name as empty strings in authenticated data', () => {
+    const sealed = sealPayload(ringA, binding, plaintext);
+    expect(
+      openStaticKey(ringA, { ...binding, ownerUserId: '' }, sealed),
+    ).toEqual(plaintext);
+
+    const ownerBound = { ...binding, ownerUserId: 'owner-a', name: null };
+    const ownerSealed = sealPayload(ringA, ownerBound, plaintext);
+    expect(
+      openStaticKey(ringA, { ...ownerBound, name: '' }, ownerSealed),
+    ).toEqual(plaintext);
+  });
+
+  it('round trips complete Codex login values', () => {
+    const oauthBinding: PayloadBinding = {
+      ...binding,
+      service: 'openai-codex',
+      kind: 'oauth',
+    };
+
+    const secret = {
+      accessToken: 'access-token',
+      refreshToken: 'refresh-token',
+      idToken: 'identity-token',
+      accountId: 'account-id',
+    };
+
+    const sealed = sealPayload(ringA, oauthBinding, secret);
+
+    expect(openCodexLogin(ringA, oauthBinding, sealed)).toEqual(secret);
+  });
+  it('reports the decryption error name and exact message', () => {
+    const sealed = sealPayload(ringA, binding, plaintext);
+    let caught: unknown;
+
+    try {
+      openStaticKey(ringA, binding, { ...sealed, keyId: 'missing' });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(CredentialDecryptError);
+    expect(caught).toMatchObject({
+      name: 'CredentialDecryptError',
+      message: 'credential payload could not be decrypted (unknown_key_id)',
+    });
+  });
+
+  it('rejects empty secrets for every credential field', () => {
+    const oauthBinding: PayloadBinding = {
+      ...binding,
+      service: 'openai-codex',
+      kind: 'oauth',
+    };
+
+    for (const field of [
+      'accessToken',
+      'refreshToken',
+      'idToken',
+      'accountId',
+    ] as const) {
+      const sealed = sealPayload(ringA, oauthBinding, {
+        accessToken: 'a',
+        refreshToken: 'r',
+        idToken: 'i',
+        accountId: 'c',
+        [field]: '',
+      });
+
+      expectDecryptError(
+        () => openCodexLogin(ringA, oauthBinding, sealed),
+        'authentication_failed',
+      );
+    }
+
+    const emptyKey = sealPayload(ringA, binding, { key: '' });
+    expectDecryptError(
+      () => openStaticKey(ringA, binding, emptyKey),
+      'authentication_failed',
+    );
+  });
+
+  it('rejects truncated payloads and empty key rings with stable errors', () => {
+    const sealed = sealPayload(ringA, binding, plaintext);
+    expectDecryptError(
+      () =>
+        openStaticKey(ringA, binding, { ...sealed, payload: Buffer.alloc(0) }),
+      'authentication_failed',
+    );
+
+    let caught: unknown;
+
+    try {
+      sealPayload(parseCredentialKeys([]), binding, plaintext);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    expect(caught).toMatchObject({
+      name: 'Error',
+      message: 'no credential encryption key is configured',
+    });
+  });
 });

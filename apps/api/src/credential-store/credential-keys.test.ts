@@ -51,4 +51,46 @@ describe('parseCredentialKeys', () => {
     expect(ring.primary).toBeNull();
     expect(ring.byId.size).toBe(0);
   });
+  it('trims surrounding whitespace before validating key material', () => {
+    const value = Buffer.alloc(32, 9).toString('base64');
+
+    expect(parseCredentialKeys([` \n${value}\t `]).primary?.material).toEqual(
+      Buffer.alloc(32, 9),
+    );
+  });
+
+  it('rejects non-canonical base64 and reports the error contract', () => {
+    let caught: unknown;
+
+    try {
+      parseCredentialKeys([`${Buffer.alloc(32, 4).toString('base64')}!`]);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(CredentialKeyError);
+    expect(caught).toMatchObject({
+      name: 'CredentialKeyError',
+      index: 0,
+      reason: 'not_base64_32_bytes',
+      message: 'must be base64 of exactly 32 bytes',
+    });
+  });
+  it('rejects non-canonical padding bits after base64 decoding', () => {
+    const canonical = Buffer.alloc(32).toString('base64');
+    const alternatePaddingBits = `${canonical.slice(0, -2)}B=`;
+
+    try {
+      parseCredentialKeys([alternatePaddingBits]);
+      throw new Error('expected key parsing to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CredentialKeyError);
+      expect(error).toMatchObject({
+        name: 'CredentialKeyError',
+        index: 0,
+        reason: 'not_base64_32_bytes',
+        message: 'must be base64 of exactly 32 bytes',
+      });
+    }
+  });
 });
