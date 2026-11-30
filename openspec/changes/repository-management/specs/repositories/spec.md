@@ -121,7 +121,7 @@ Conflict responses MUST NOT disclose another owner's records.
 
 #### Scenario: Similar path prefixes do not overlap
 
-- **WHEN** a Run uses `/application` and removal targets `/app` on the same Machine
+- **WHEN** a Run uses `/application` and removal targets the physically unrelated `/app` on the same Machine
 - **THEN** that use does not prevent removal of `/app`
 
 #### Scenario: A job survives its originating Run
@@ -145,6 +145,29 @@ Conflict responses MUST NOT disclose another owner's records.
 
 - **WHEN** another owner's live execution uses the same physical worktree
 - **THEN** removal returns a generic conflict without that owner's identifiers
+
+### Requirement: Physical path aliases preserve removal protection
+
+Admission and removal MUST detect equal and ancestor/descendant physical locations through aliases on the same Machine.
+Canonical path spelling alone MUST NOT prove separation.
+The system MUST refuse physical removal if identity or mount-topology evidence is incomplete or changes.
+Force MUST NOT bypass this check.
+Physical identity evidence MUST remain private.
+
+#### Scenario: A Run uses a bind-mounted alias
+
+- **WHEN** a Run uses a bind-mounted alias of the target directory or its ancestor
+- **THEN** both removal modes refuse the conflicting physical removal
+
+#### Scenario: A descendant bind mount has a different spelling
+
+- **WHEN** removal targets a bound descendant of a directory that a Run uses through another path
+- **THEN** the physical ancestry check refuses removal despite different canonical prefixes
+
+#### Scenario: Mount topology changes after admission
+
+- **WHEN** current mount topology differs from the evidence that protects an active use
+- **THEN** physical removal refuses the request and preserves the use
 
 ### Requirement: Operators explicitly resolve unknown execution uses
 
@@ -326,7 +349,7 @@ Explicit registration MUST repeat ownership and path checks.
 #### Scenario: A listed path is denied
 
 - **WHEN** a listed entry fails Machine-root or owner path policy
-- **THEN** the response omits its path and ref and marks the snapshot partial
+- **THEN** the response omits its observed path and ref and marks the snapshot partial
 - **AND** the response reveals no hidden-entry count
 
 #### Scenario: An owner unregisters a surviving worktree
@@ -334,6 +357,27 @@ Explicit registration MUST repeat ownership and path checks.
 - **WHEN** an owner unregisters a worktree whose Git registration remains
 - **THEN** a later authorized tree read can show it as discovered
 - **AND** the read does not recreate its checkout record
+
+### Requirement: Denied observations preserve owner registration metadata
+
+A denied registered entry MUST retain its owner identifiers, kind, Machine, stored locator, and owner Chat associations.
+Its observation MUST report `permission_denied` without observed paths, refs, or path-state evidence.
+The UI MUST clear its previous observed data.
+Stored metadata MUST NOT grant live access.
+A denied unregistered candidate MUST remain omitted.
+A denied main root MUST clear all live observations in its subtree, including discovered entries.
+
+#### Scenario: Policy revokes live access to an owned registration
+
+- **WHEN** current policy denies the path of a registered child
+- **THEN** its owner still sees its stored catalog metadata and a denied observation
+- **AND** neither the response nor UI exposes that entry's observed ref or a newly resolved locator
+
+#### Scenario: Policy revokes access to the main root
+
+- **WHEN** current policy or the tool allowlist denies the main checkout read after a successful snapshot
+- **THEN** the UI clears main and child observations and removes discovered entries
+- **AND** only the owner's stored catalog metadata remains with a denied state
 
 ### Requirement: Tree completeness governs absence claims
 
@@ -396,7 +440,8 @@ Each response MUST apply current authorization. Removal MUST NOT use cached tree
 #### Scenario: Cached metadata has newly denied paths
 
 - **WHEN** current policy denies an entry in a cached observation
-- **THEN** the response omits that entry and reports a partial snapshot
+- **THEN** the response omits its observed data and reports a partial snapshot
+- **AND** a matching owner registration remains as metadata with a denied observation
 
 ### Requirement: UI refresh operates on expanded subtrees
 
@@ -422,7 +467,9 @@ The UI MUST preserve registered inventory during partial, busy, and offline stat
 
 The UI MUST show observed branches and commits with the snapshot observation time.
 It MUST distinguish detached HEAD and unborn branches.
-A failed refresh MUST show a typed reason and mark any previous snapshot as old.
+A failed refresh MUST show a typed reason.
+An availability failure MUST mark any previous snapshot as old.
+An authorization refusal MUST clear the affected observations instead.
 Partial snapshots MUST show `Some worktrees unavailable`.
 Stored registration metadata MUST NOT appear as current daemon data.
 One failed read MUST NOT hide the repository inventory.
