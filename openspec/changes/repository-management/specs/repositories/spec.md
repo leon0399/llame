@@ -23,7 +23,7 @@ After successful removal, the system MUST delete the checkout row. The branch MU
 
 #### Scenario: An unknown upstream fails closed
 
-- **WHEN** ordinary removal has no usable upstream and HEAD differs from its base, or no base exists
+- **WHEN** ordinary removal has no usable upstream, and its recorded base is absent or differs from HEAD
 - **THEN** the request fails, and the directory and row remain
 
 #### Scenario: A fresh worktree with no upstream is removed
@@ -127,12 +127,40 @@ Conflict responses MUST NOT disclose another owner's records.
 The system MUST preserve execution protection until it resolves a removal outcome.
 A timeout or API restart MUST NOT permit mutation replay or new overlapping execution.
 The system MUST delete the checkout row only after confirmed filesystem removal.
+An unknown receipt MUST require explicit operator recovery after proof that the original operation cannot continue.
 
 #### Scenario: The API loses the daemon response
 
 - **WHEN** the daemon starts removal and the API loses the result
 - **THEN** the system retains the checkout record and execution protection
 - **AND** it does not automatically repeat removal
+
+#### Scenario: A daemon restarts before reconciliation
+
+- **WHEN** the daemon cannot report the recorded removal outcome after restart
+- **THEN** the system retains execution protection and reports that operator recovery is required
+
+### Requirement: Operators explicitly resolve unknown removal outcomes
+
+Recovery MUST require operator authority and an explicit attestation that the original removal process cannot continue.
+The system MUST record the attestation and inspect the directory and Git registration before it releases protection.
+An inconsistent result MUST retain protection. Recovery MUST NOT repeat removal.
+An owner UI action MUST NOT release an unknown operation.
+
+#### Scenario: Recovery lacks an attestation
+
+- **WHEN** an operator requests resolution without explicit quiescence attestation
+- **THEN** the system refuses the request and preserves the reservation
+
+#### Scenario: An operator confirms completed removal
+
+- **WHEN** the operator attests quiescence and inspection confirms absent directory and worktree registration
+- **THEN** the system records the resolution, deletes the checkout row, and releases protection
+
+#### Scenario: Recovery finds inconsistent state
+
+- **WHEN** the directory and Git registration disagree after operator attestation
+- **THEN** the system retains protection and reports the mismatch
 
 ### Requirement: Force removal requires explicit UI confirmation
 

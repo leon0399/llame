@@ -18,7 +18,7 @@ No GitHub issue is published yet. Before publication, create or confirm the feat
 
 ## 1. Live reads: L1
 
-- [ ] 1.1 Add the authenticated per-checkout ref endpoint with bounded daemon inspection and canonical-root verification. Verify branch changes, detached HEAD, unborn HEAD, replaced roots, and timeout results.
+- [ ] 1.1 Add the authenticated per-checkout ref endpoint with bounded daemon inspection and canonical-root verification. Carry deadline and cancellation through canonicalization, inspection, and daemon Git execution. Verify branch changes, detached HEAD, unborn HEAD, replaced roots, timeout results, and child-process termination.
 - [ ] 1.2 Add negative ownership and policy cases. Verify foreign IDs cause 404 and no daemon call, and denied paths never start Git.
 - [ ] 1.3 Add the owner-scoped repository-to-Project association read. Verify repositories without links and isolation between owners.
 - [ ] 1.4 Regenerate OpenAPI and web clients. Verify OpenAPI lint and a second generation produces no diff.
@@ -26,9 +26,9 @@ No GitHub issue is published yet. Before publication, create or confirm the feat
 
 ## 2. Safe removal: L2
 
-- [ ] 2.1 Add durable removal reservation and use coordination with RLS. Generate additive migrations and prove repeat application on a disposable database. Verify foreign-owner access fails closed.
-- [ ] 2.2 Integrate Run admission, Workspace changes, explicit native-tool paths, and background-job use with removal ordering. Verify concurrent starts, secondary roots, descendant paths, shared physical paths across owners, and jobs after terminal Runs.
-- [ ] 2.3 Add recorded removal outcomes and read-only reconciliation. Verify process loss, daemon response loss, duplicate requests, and unresolved outcomes never release protection or replay mutations.
+- [ ] 2.1 Add durable removal operations and execution-path uses with forced RLS, Machine advisory locking, and the pinned `app_rls` overlap function. Update provisioning grants and generate additive migrations. Prove repeat application on a disposable database and verify foreign-owner access fails closed.
+- [ ] 2.2 Integrate Run admission, Workspace changes, explicit native-tool paths, and background-job use with removal ordering. Persist canonical job paths at dispatch and promotion; retain prior Run roots and unknown/lost uses. Verify concurrent starts, secondary roots, descendant paths, shared physical paths across owners, and jobs after terminal Runs.
+- [ ] 2.3 Add recorded removal outcomes, the read-only daemon receipt query, and reconciliation. Bind receipts to original path and force inputs. Verify process loss, daemon response loss, cache expiry, duplicate requests, and unresolved outcomes never release protection or replay mutations. Add the operator-only `repositories:resolve-removal` command and test missing attestation, completed removal, intact worktree, and inconsistent state. Document the required Machine maintenance procedure.
 - [ ] 2.4 Add validated force input through API, executor, protobuf, and Rust Git command construction. Update protocol version. Verify ordinary removal retains existing vetoes and force preserves branch, policy, root, and live-use guards.
 - [ ] 2.5 Verify real temporary Git repositories for dirty, unpushed, missing-lease, detached, submodule, locked, and unreadable cases. Assert the row remains on failed or unknown filesystem outcomes.
 - [ ] 2.6 Regenerate protocol bindings and OpenAPI/client outputs. Verify reproducible generation, Rust checks, API lint, typecheck, coverage, build, and isolated integration tests.
