@@ -5,11 +5,12 @@ import type { Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { z } from 'zod';
 import type { Sql } from 'postgres';
 
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { StoredCredentialRepository } from './stored-credential.repository';
-import { CodexLoginService } from './codex-login';
+import { DEFAULT_ATTEMPT_MS, CodexLoginService } from './codex-login';
 import type { CodexLoginIo } from './codex-login';
 import { parseCredentialKeys } from './credential-keys';
 import { openCodexLogin, sealPayload } from './credential-cipher';
@@ -19,8 +20,6 @@ import {
 } from './codex-login-client';
 import { fakeCodexJwt } from '../testing/codex-test-tokens';
 
-const enabled = process.env.POSTGRES_URL !== undefined;
-const suite = enabled ? describe : describe.skip;
 const ring = parseCredentialKeys([Buffer.alloc(32, 21).toString('base64')]);
 
 const accessToken = fakeCodexJwt({
@@ -52,6 +51,7 @@ type LoginInput = {
   readonly attemptMs?: number;
   readonly ports?: ReadonlyArray<number>;
   readonly lines?: LineQueue;
+  readonly now?: () => number;
 };
 
 class LineQueue implements AsyncIterable<string> {
@@ -99,10 +99,22 @@ function tokenServer(
     readonly device?: boolean;
     readonly missingAccount?: boolean;
   } = {},
-): Promise<{ server: Server; issuer: string; requests: Array<string> }> {
+): Promise<{
+  server: Server;
+  issuer: string;
+  requests: Array<string>;
+  tokenBodies: Array<string>;
+}> {
   const requests: Array<string> = [];
+  const tokenBodies: Array<string> = [];
 
   const server = createServer((request, response) => {
+    const chunks: Array<Buffer> = [];
+    request.on('data', (chunk: Buffer) => chunks.push(chunk));
+    request.on('end', () => {
+      if (request.url === '/oauth/token')
+        tokenBodies.push(Buffer.concat(chunks).toString('utf8'));
+    });
     requests.push(request.url ?? '');
     response.setHeader('content-type', 'application/json');
 
@@ -160,6 +172,7 @@ function tokenServer(
           server,
           issuer: `http://127.0.0.1:${address.port}`,
           requests,
+          tokenBodies,
         });
     });
   });
@@ -178,6 +191,9 @@ function loginIo(lines = new LineQueue()) {
         outputs.push(line);
         notify?.();
         notify = undefined;
+      },
+      closeLines: () => {
+        void lines[Symbol.asyncIterator]().return?.();
       },
     } satisfies CodexLoginIo,
     waitOutput: async (count: number) => {
@@ -203,7 +219,7 @@ function callbackFromOutput(output: string): CallbackOutput {
   return { url, state, redirect };
 }
 
-suite('Codex login', () => {
+describe('Codex login', () => {
   let sql: SqlClient;
   let repository: StoredCredentialRepository;
   let service: CodexLoginService;
@@ -211,10 +227,7 @@ suite('Codex login', () => {
   const servers: Array<Server> = [];
 
   beforeAll(() => {
-    const url = process.env.POSTGRES_URL;
-
-    if (url === undefined)
-      throw new Error('POSTGRES_URL is required for the integration suite');
+    const url = z.string().url().parse(process.env.POSTGRES_URL);
     sql = postgres(url, { max: 4 });
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
     service = new CodexLoginService(
@@ -260,6 +273,7 @@ suite('Codex login', () => {
       endpoint: { issuer: input.issuer },
       device: input.device ?? false,
       ports: input.ports ?? [0],
+      now: input.now ?? Date.now,
     };
 
     const promise =
@@ -336,17 +350,56 @@ suite('Codex login', () => {
   it('An expired attempt is refused', async () => {
     const name = `codex-${randomUUID()}`;
     const fake = await issuer();
+    let now = 1000;
 
     const running = start({
       service,
       name,
       issuer: fake.issuer,
-      attemptMs: 50,
+      attemptMs: DEFAULT_ATTEMPT_MS,
+      now: () => now,
     });
 
-    await expect(running.promise).rejects.toThrow(CodexLoginError);
+    await running.waitOutput(1);
+    now += DEFAULT_ATTEMPT_MS;
+    await fetch(firstCallback(running.outputs).url);
+    await expect(running.promise).rejects.toThrow('the login attempt expired');
     expect(fake.requests).not.toContain('/oauth/token');
     expect(await repository.findInstallationByName(name)).toBeUndefined();
+    expect(DEFAULT_ATTEMPT_MS).toBe(600_000);
+  });
+  it('Loopback login uses the fallback port when the first port is occupied', async () => {
+    const occupied = createServer();
+    await new Promise<void>((resolve) =>
+      occupied.listen(0, '127.0.0.1', resolve),
+    );
+    const address = occupied.address();
+
+    if (address === null || isString(address))
+      throw new Error('occupied callback port did not bind');
+
+    const name = `codex-${randomUUID()}`;
+    const fake = await issuer();
+
+    const running = start({
+      service,
+      name,
+      issuer: fake.issuer,
+      ports: [address.port, 0],
+    });
+
+    try {
+      await running.waitOutput(1);
+      const callback = firstCallback(running.outputs);
+      expect(Number(callback.url.port)).not.toBe(address.port);
+      await fetch(callback.url);
+      await running.promise;
+      ids.push(name);
+    } finally {
+      const closed = Promise.withResolvers<void>();
+      occupied.close(() => closed.resolve());
+      await closed.promise;
+    }
   });
 
   it('A pasted address completes a remote login', async () => {
@@ -390,6 +443,20 @@ suite('Codex login', () => {
     await running.promise;
     ids.push(name);
   });
+  it('An error callback with another state is refused', async () => {
+    const name = `codex-${randomUUID()}`;
+    const fake = await issuer();
+    const running = start({ service, name, issuer: fake.issuer });
+    await running.waitOutput(1);
+    const callback = firstCallback(running.outputs);
+    callback.url.searchParams.set('state', 'foreign-state');
+    callback.url.searchParams.set('error', 'access_denied');
+    expect((await fetch(callback.url)).status).toBe(400);
+    expect(fake.requests).not.toContain('/oauth/token');
+    await completeLocal(running.outputs);
+    await running.promise;
+    ids.push(name);
+  });
 
   it('A device login completes', async () => {
     const name = `codex-${randomUUID()}`;
@@ -404,7 +471,12 @@ suite('Codex login', () => {
 
     await running.promise;
     expect(running.outputs.at(0)).toContain('ABCD-EFGH');
-    expect(fake.requests).toContain('/oauth/token');
+    const exchange = new URLSearchParams(fake.tokenBodies.at(0) ?? '');
+    expect(exchange.get('code')).toBe('device-code');
+    expect(exchange.get('code_verifier')).toBe('device-verifier');
+    expect(exchange.get('redirect_uri')).toBe(
+      `${fake.issuer}/deviceauth/callback`,
+    );
     ids.push(name);
   });
 
@@ -475,6 +547,40 @@ suite('Codex login', () => {
     expect((await repository.findInstallationByName(name))?.status).toBe(
       'active',
     );
+  });
+
+  it('Login refuses a stored Credential of another kind', async () => {
+    const name = `codex-${randomUUID()}`;
+    const id = randomUUID();
+
+    const binding = {
+      id,
+      ownerUserId: null,
+      name,
+      service: 'static' as const,
+      kind: 'api_key' as const,
+    };
+
+    const row = await repository.insertInstallation({
+      id,
+      name,
+      service: 'static',
+      kind: 'api_key',
+      ...sealPayload(ring, binding, { key: 'existing-static-key' }),
+      expiresAt: null,
+      accountLabel: null,
+    });
+
+    ids.push(name);
+    const fake = await issuer();
+    const running = start({ service, name, issuer: fake.issuer });
+
+    await running.waitOutput(1);
+    await completeLocal(running.outputs);
+    await expect(running.promise).rejects.toThrow(
+      `${name} holds a api-key Credential; disconnect it first`,
+    );
+    expect(await repository.findById(row.id)).toEqual(row);
   });
 
   it('Login is refused when no keys are configured', async () => {

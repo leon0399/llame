@@ -5,12 +5,13 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { HttpAdapterHost, NestFactory } from '@nestjs/core';
-import { Test } from '@nestjs/testing';
+import { NestFactory } from '@nestjs/core';
 import type { TestingModule } from '@nestjs/testing';
+import { Test } from '@nestjs/testing';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { isString } from '@workspace/runtime-safety';
+import { z } from 'zod';
 
 import { CoreInfraModule } from '../../core-infra.module';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
@@ -34,8 +35,6 @@ import { StoredCredentialRepository } from '../stored-credential.repository';
 
 type SqlClient = ReturnType<typeof postgres>;
 
-const hasDb = Boolean(process.env.POSTGRES_URL);
-const describeWithDb = hasDb ? describe : describe.skip;
 const key = Buffer.alloc(32, 17).toString('base64');
 const alternateKey = Buffer.alloc(32, 18).toString('base64');
 
@@ -105,7 +104,7 @@ async function runLoginFailure(
   return { code: await command, err, out };
 }
 
-describeWithDb('credential CLI commands', () => {
+describe('credential CLI commands', () => {
   let sql: SqlClient;
   let repository: StoredCredentialRepository;
   let originalConfigPath: string | undefined;
@@ -165,11 +164,18 @@ describeWithDb('credential CLI commands', () => {
   }
 
   beforeAll(() => {
-    sql = postgres(process.env.POSTGRES_URL!, { max: 5 });
+    const databaseUrl = z.string().url().parse(process.env.POSTGRES_URL);
+    sql = postgres(databaseUrl, { max: 5 });
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    for (const row of await repository.listInstallation())
+      await repository.deleteById({
+        id: row.id,
+        expectedVersion: row.version,
+      });
+    insertedIds.splice(0);
     originalConfigPath = process.env.LLAME_CONFIG_PATH;
     tempDir = mkdtempSync(join(tmpdir(), 'credential-cli-'));
   });
@@ -200,15 +206,15 @@ describeWithDb('credential CLI commands', () => {
       { logger: false },
     );
 
-    await expect(
-      Promise.resolve().then(() =>
-        app.get(PgBossQueueService, { strict: false }),
-      ),
-    ).rejects.toThrow(Error);
-    await expect(
-      Promise.resolve().then(() => app.get(HttpAdapterHost, { strict: false })),
-    ).rejects.toThrow(Error);
-    await app.close();
+    try {
+      await expect(
+        Promise.resolve().then(() =>
+          app.get(PgBossQueueService, { strict: false }),
+        ),
+      ).rejects.toThrow(Error);
+    } finally {
+      await app.close();
+    }
   });
 
   it('Import prints no key and stores it', async () => {
@@ -237,6 +243,37 @@ describeWithDb('credential CLI commands', () => {
     expect(
       await repository.findInstallationByName('static-name'),
     ).toBeDefined();
+    await moduleRef.close();
+  });
+  it('An import refuses a login before reading standard input', async () => {
+    await seed('login-import', 'openai-codex');
+
+    const moduleRef = await maintenanceModule(
+      new Map([['login-import', 'openai-codex']]),
+      [key],
+    );
+
+    await moduleRef.init();
+    let read = false;
+    const err: Array<string> = [];
+
+    const code = await runCredentialCommand(['import', 'login-import'], {
+      operations: moduleRef.get(CredentialOperations),
+      login: moduleRef.get(CodexLoginService),
+      endpoint: { issuer: CODEX_ISSUER },
+      readAll: () => {
+        read = true;
+
+        return Promise.resolve('secret-value');
+      },
+      lines: (async function* () {})(),
+      out: () => undefined,
+      err: (line) => err.push(line),
+    });
+
+    expect(code).toBe(1);
+    expect(read).toBe(false);
+    expect(err).toEqual(['login-import is a openai-codex Credential']);
     await moduleRef.close();
   });
 
@@ -307,6 +344,49 @@ describeWithDb('credential CLI commands', () => {
     expect(out.join('\n')).not.toContain('refresh-secret');
     await moduleRef.close();
   });
+  it('Rotation skips undecryptable rows and exits unsuccessfully', async () => {
+    await seed('broken-rotation', 'static');
+    await seed('healthy-rotation', 'static');
+    const broken = await repository.findInstallationByName('broken-rotation');
+
+    if (broken === undefined)
+      throw new Error('seeded Credential was not stored');
+    const payload = Buffer.from(broken.payload);
+    payload[0] = (payload[0] ?? 0) ^ 1;
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.credential_system', '1', true)`;
+      await tx`update stored_credentials set payload = ${payload} where id = ${broken.id}`;
+    });
+
+    const moduleRef = await maintenanceModule(
+      new Map([
+        ['broken-rotation', 'api-key'],
+        ['healthy-rotation', 'api-key'],
+      ]),
+      [alternateKey, key],
+    );
+
+    await moduleRef.init();
+    const out: Array<string> = [];
+
+    const code = await runCredentialCommand(['rotate-keys'], {
+      operations: moduleRef.get(CredentialOperations),
+      login: moduleRef.get(CodexLoginService),
+      endpoint: { issuer: CODEX_ISSUER },
+      readAll: () => Promise.resolve(''),
+      lines: (async function* () {})(),
+      out: (line) => out.push(line),
+      err: () => undefined,
+    });
+
+    expect(code).toBe(1);
+    expect(out).toContain('Rotated 1; skipped 1; remaining 1.');
+    expect(out).toContain('Skipped broken-rotation.');
+    expect(
+      (await repository.findInstallationByName('healthy-rotation'))?.keyId,
+    ).toBe(parseCredentialKeys([alternateKey]).primary?.id);
+    await moduleRef.close();
+  });
 
   it('Disconnect without key works through CredentialMaintenanceModule', async () => {
     await seed('lost-codex', 'openai-codex');
@@ -342,6 +422,9 @@ describeWithDb('credential CLI commands', () => {
 
   it('A removed key stops startup', async () => {
     await seed('removed-login-key', 'static');
+    const row = await repository.findInstallationByName('removed-login-key');
+
+    if (row === undefined) throw new Error('seeded Credential was not stored');
     const path = join(tempDir, 'config.jsonc');
     writeFileSync(
       path,
@@ -356,7 +439,9 @@ describeWithDb('credential CLI commands', () => {
       .useValue(new Map([['removed-login-key', 'api-key']]))
       .compile();
 
-    await expect(moduleRef.init()).rejects.toThrow(Error);
+    await expect(moduleRef.init()).rejects.toThrow(
+      `stored Credential key id ${row.keyId} used by rows removed-login-key has no configured key in credentialStore.keys`,
+    );
     await moduleRef.close();
   });
 
@@ -373,7 +458,9 @@ describeWithDb('credential CLI commands', () => {
       .useValue(new Map([['missing-login-key', 'api-key']]))
       .compile();
 
-    await expect(moduleRef.init()).rejects.toThrow(Error);
+    await expect(moduleRef.init()).rejects.toThrow(
+      'credentialStore.keys: required because the store holds Credentials',
+    );
     await moduleRef.close();
   });
 });

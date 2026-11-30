@@ -5,6 +5,7 @@ import postgres from 'postgres';
 import { Test } from '@nestjs/testing';
 import { isString } from '@workspace/runtime-safety';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { storedCredentials } from '../db/schema';
 import { configuredCredentials } from '../instance-config/configured-credentials';
@@ -36,8 +37,6 @@ type SqlClient = ReturnType<typeof postgres>;
 
 type Row = typeof storedCredentials.$inferSelect;
 
-const hasDb = process.env.POSTGRES_URL !== undefined;
-const d = hasDb ? describe : describe.skip;
 const oldValue = Buffer.alloc(32, 11).toString('base64');
 const newValue = Buffer.alloc(32, 22).toString('base64');
 const oldRing = parseCredentialKeys([oldValue]);
@@ -160,7 +159,7 @@ async function listen(
   return { issuer: `http://127.0.0.1:${address.port}` };
 }
 
-d('credential operations', () => {
+describe('credential operations', () => {
   let sql: SqlClient;
   let repository: StoredCredentialRepository;
   const insertedIds: Array<string> = [];
@@ -185,9 +184,7 @@ d('credential operations', () => {
   }
 
   beforeAll(() => {
-    const databaseUrl = process.env.POSTGRES_URL;
-
-    if (databaseUrl === undefined) throw new Error('POSTGRES_URL is required');
+    const databaseUrl = z.string().url().parse(process.env.POSTGRES_URL);
     sql = postgres(databaseUrl, { max: 6 });
     database = drizzle({ client: sql });
     repository = new StoredCredentialRepository(database);
@@ -245,6 +242,16 @@ d('credential operations', () => {
     await expect(
       operation(repository).importStaticKey('key', ' \t\n'),
     ).rejects.toThrow(CredentialCommandError);
+    expect(await repository.findInstallationByName('key')).toBeUndefined();
+  });
+
+  it('An import refuses line breaks and NUL', async () => {
+    for (const value of ['a\nb', 'a\rb', 'a\0b']) {
+      await expect(
+        operation(repository).importStaticKey('key', value),
+      ).rejects.toThrow(CredentialCommandError);
+      expect(await repository.findInstallationByName('key')).toBeUndefined();
+    }
   });
 
   it('An import before the keys are configured', async () => {
@@ -256,17 +263,17 @@ d('credential operations', () => {
     ).rejects.toThrow('credentialStore.keys is necessary');
   });
 
-  it('An import cannot write a login', async () => {
-    const row = await add('login', 'openai-codex');
+  it('An import refuses a stored Credential of another kind', async () => {
+    const row = await add('key', 'openai-codex');
 
     const service = operation(
       repository,
       activeRing,
-      new Map<string, CredentialKind>([['login', 'openai-codex']]),
+      new Map<string, CredentialKind>([['key', 'api-key']]),
     );
 
-    await expect(service.importStaticKey('login', 'key')).rejects.toThrow(
-      CredentialCommandError,
+    await expect(service.importStaticKey('key', 'new-key')).rejects.toThrow(
+      'key holds a openai-codex Credential; disconnect it first',
     );
     expect(await repository.findById(row.id)).toEqual(row);
   });
@@ -343,6 +350,36 @@ d('credential operations', () => {
     ).disconnect('login', endpoint);
 
     expect(result).toEqual({ deleted: true, revocation: 'confirmed' });
+    expect(await repository.findById(row.id)).toBeUndefined();
+  });
+  it('Disconnect selects revocation from the stored Codex kind', async () => {
+    const row = await add('login', 'openai-codex');
+    const endpoint = await listen((url) => expect(url).toBe('/oauth/revoke'));
+
+    const result = await operation(
+      repository,
+      activeRing,
+      new Map<string, CredentialKind>([['login', 'api-key']]),
+    ).disconnect('login', endpoint);
+
+    expect(result).toEqual({ deleted: true, revocation: 'confirmed' });
+    expect(await repository.findById(row.id)).toBeUndefined();
+  });
+
+  it('Disconnect deletes a stored static key under a Codex reference', async () => {
+    const row = await add('login', 'api-key');
+
+    const endpoint = await listen(() => {
+      throw new Error('a static Credential must not be revoked');
+    });
+
+    const result = await operation(
+      repository,
+      activeRing,
+      new Map<string, CredentialKind>([['login', 'openai-codex']]),
+    ).disconnect('login', endpoint);
+
+    expect(result).toEqual({ deleted: true, revocation: 'not_supported' });
     expect(await repository.findById(row.id)).toBeUndefined();
   });
 

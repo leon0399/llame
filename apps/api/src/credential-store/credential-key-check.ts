@@ -6,6 +6,8 @@ import { CREDENTIAL_KEY_RING } from './credential-key-ring';
 import type { CredentialKeyRing } from './credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
 
+export class CredentialKeyCheckError extends Error {}
+
 type KeyUse = { readonly keyId: string; readonly name: string | null };
 
 export function assertKeysCoverStore(
@@ -13,7 +15,7 @@ export function assertKeysCoverStore(
   ring: CredentialKeyRing,
 ): void {
   if (uses.length > 0 && ring.byId.size === 0) {
-    throw new Error(
+    throw new CredentialKeyCheckError(
       'credentialStore.keys: required because the store holds Credentials',
     );
   }
@@ -28,7 +30,7 @@ export function assertKeysCoverStore(
 
   for (const [keyId, names] of namesByKeyId) {
     if (!ring.byId.has(keyId)) {
-      throw new Error(
+      throw new CredentialKeyCheckError(
         `stored Credential key id ${keyId} used by rows ${names.join(', ')} has no configured key in credentialStore.keys`,
       );
     }

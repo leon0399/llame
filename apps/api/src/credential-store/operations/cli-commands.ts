@@ -1,8 +1,6 @@
 import { CodexLoginService } from '../codex-login';
-import {
-  CodexDeviceLoginDisabledError,
-  CodexLoginError,
-} from '../codex-login-client';
+import { CodexTokenError } from '../codex-oauth';
+import { CodexLoginError } from '../codex-login-client';
 import {
   CredentialCommandError,
   CredentialOperations,
@@ -16,6 +14,7 @@ export type CredentialCommandDependencies = {
   readonly endpoint: CodexOAuthEndpoint;
   readonly readAll: () => Promise<string>;
   readonly lines: AsyncIterable<string>;
+  readonly closeLines?: () => void;
   readonly out: (line: string) => void;
   readonly err: (line: string) => void;
 };
@@ -40,7 +39,7 @@ function knownError(error: unknown): error is Error {
   return (
     error instanceof CredentialCommandError ||
     error instanceof CodexLoginError ||
-    error instanceof CodexDeviceLoginDisabledError
+    error instanceof CodexTokenError
   );
 }
 
@@ -57,11 +56,14 @@ async function runLogin(
   if (name === undefined) return usage(deps.err);
 
   deps.operations.assertReferenced(name, 'openai-codex');
-  await deps.login.login(
-    name,
-    { out: deps.out, lines: deps.lines },
-    { endpoint: deps.endpoint, device },
-  );
+
+  const loginIo = {
+    out: deps.out,
+    lines: deps.lines,
+    closeLines: () => deps.closeLines?.(),
+  };
+
+  await deps.login.login(name, loginIo, { endpoint: deps.endpoint, device });
   deps.out(`Credential ${name} stored.`);
 
   return 0;
@@ -111,7 +113,7 @@ async function runDisconnect(
 
   if (result.revocation === 'failed') deps.out('Revocation not confirmed.');
 
-  if (result.revocation === 'not_attempted')
+  if (result.deleted && result.revocation === 'not_attempted')
     deps.out(
       'Revocation was not attempted: the key that encrypted it is not configured.',
     );
@@ -132,7 +134,7 @@ async function runRotate(
 
   for (const name of result.skipped) deps.out(`Skipped ${name}.`);
 
-  return result.remaining > 0 ? 1 : 0;
+  return result.skipped.length > 0 || result.remaining > 0 ? 1 : 0;
 }
 
 async function dispatch(

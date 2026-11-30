@@ -10,7 +10,9 @@ import {
 
 import type { SealedPayload } from './credential-cipher';
 
-type Row = typeof storedCredentials.$inferSelect;
+export type StoredCredentialRow = typeof storedCredentials.$inferSelect;
+
+type Row = StoredCredentialRow;
 
 const CREDENTIAL_SYSTEM_MARKER = sql`select set_config('app.credential_system', '1', true)`;
 

@@ -1,22 +1,17 @@
 import { Inject, Injectable } from '@nestjs/common';
-import {
-  createHash,
-  randomBytes,
-  randomUUID,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 
 import { isString } from '@workspace/runtime-safety';
+import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { protectStoredValue } from '../instance-config/configured-credentials';
 import { CREDENTIAL_KEY_RING } from './credential-key-ring';
 import type { CredentialKeyRing } from './credential-keys';
-import { sealPayload } from './credential-cipher';
 import { StoredCredentialRepository } from './stored-credential.repository';
 import type { CodexOAuthEndpoint, CodexTokenClaims } from './codex-oauth';
 import { codexTokenClaims } from './codex-oauth';
+import { protectStoredValue } from '../instance-config/configured-credentials';
 import {
   CODEX_CALLBACK_PATH,
   CODEX_DEVICE_REDIRECT_PATH,
@@ -28,10 +23,13 @@ import {
   CodexLoginError,
 } from './codex-login-client';
 import type { CodexLoginTokens } from './codex-login-client';
+import { sealPayload } from './credential-cipher';
+import { writeStoredCredential } from './write-stored-credential';
 
 export type CodexLoginIo = {
   readonly out: (line: string) => void;
   readonly lines: AsyncIterable<string>;
+  readonly closeLines?: () => void;
 };
 
 export type CodexLoginOptions = {
@@ -48,10 +46,8 @@ type Authorization = {
   readonly codeVerifier: string;
 };
 
-type CallbackResult = { readonly code: string };
-
 function protectLoginValues(
-  config: InstanceConfigService,
+  config: InstanceConfigReader,
   answer: CodexLoginTokens,
   accountId: string,
 ): void {
@@ -61,14 +57,50 @@ function protectLoginValues(
   protectStoredValue(config.config, accountId);
 }
 
-const stopNoop = () => {};
-const DEFAULT_ATTEMPT_MS = 600_000;
+function sealLoginPayload(input: {
+  readonly ring: CredentialKeyRing;
+  readonly id: string;
+  readonly name: string;
+  readonly answer: CodexLoginTokens;
+  readonly claims: CodexTokenClaims;
+  readonly accountId: string;
+}) {
+  return {
+    ...sealPayload(
+      input.ring,
+      {
+        id: input.id,
+        ownerUserId: null,
+        name: input.name,
+        service: 'openai-codex',
+        kind: 'oauth',
+      },
+      {
+        accessToken: input.answer.accessToken,
+        refreshToken: input.answer.refreshToken,
+        idToken: input.answer.idToken,
+        accountId: input.accountId,
+      },
+    ),
+    expiresAt: input.claims.expiresAt,
+    accountLabel: input.claims.accountLabel,
+  };
+}
+
+function loginKindMismatch(
+  name: string,
+  current: { readonly service: string },
+): CodexLoginError {
+  const kind = current.service === 'openai-codex' ? 'openai-codex' : 'api-key';
+
+  return new CodexLoginError(
+    `${name} holds a ${kind} Credential; disconnect it first`,
+  );
+}
+
+export const DEFAULT_ATTEMPT_MS = 600_000;
 const DEVICE_ATTEMPT_MS = 15 * 60_000;
 const ONBOARDING_SUFFIX = '.onboarding_entrypoint=life_sciences';
-
-function base64url(bytes: Buffer): string {
-  return bytes.toString('base64url');
-}
 
 function constantStateMatch(actual: string | null, expected: string): boolean {
   if (actual === null) return false;
@@ -94,11 +126,25 @@ function callbackFromRequest(
   request: IncomingMessage,
   response: ServerResponse,
   state: string,
-): CallbackResult | null {
-  const requestUrl = new URL(request.url ?? '/', 'http://127.0.0.1');
+): string | null {
+  let requestUrl: URL;
+
+  try {
+    requestUrl = new URL(request.url ?? '/', 'http://127.0.0.1');
+  } catch {
+    respond(response, 400, 'Invalid authorization callback');
+
+    return null;
+  }
 
   if (request.method !== 'GET' || requestUrl.pathname !== CODEX_CALLBACK_PATH) {
     respond(response, 404, 'Not found');
+
+    return null;
+  }
+
+  if (!constantStateMatch(requestUrl.searchParams.get('state'), state)) {
+    respond(response, 400, 'Invalid authorization callback');
 
     return null;
   }
@@ -109,13 +155,8 @@ function callbackFromRequest(
   }
 
   const code = requestUrl.searchParams.get('code');
-  const receivedState = requestUrl.searchParams.get('state');
 
-  if (
-    !constantStateMatch(receivedState, state) ||
-    code === null ||
-    code === ''
-  ) {
+  if (code === null || code === '') {
     respond(response, 400, 'Invalid authorization callback');
 
     return null;
@@ -123,7 +164,7 @@ function callbackFromRequest(
 
   respond(response, 200, 'Login complete. You may close this window.');
 
-  return { code };
+  return code;
 }
 
 async function bindLoopback(
@@ -168,7 +209,7 @@ type LoginAttempt = {
   readonly now: () => number;
 };
 
-type FinishLogin = (error: Error | null, code?: string) => void;
+type FinishLogin = (result: Error | string) => void;
 
 function listenForCallback(
   server: Server,
@@ -177,13 +218,9 @@ function listenForCallback(
 ): void {
   server.on('request', (request, response) => {
     try {
-      const result = callbackFromRequest(request, response, attempt.state);
+      const code = callbackFromRequest(request, response, attempt.state);
 
-      if (result !== null) {
-        if (attempt.now() - attempt.startedAt >= attempt.attemptMs)
-          finish(new CodexLoginError('the login attempt expired'));
-        else finish(null, result.code);
-      }
+      if (code !== null) finish(code);
     } catch (error) {
       finish(
         error instanceof Error
@@ -201,17 +238,17 @@ async function awaitCallback(
 ): Promise<string> {
   const { promise, resolve, reject } = Promise.withResolvers<string>();
   let settled = false;
-  let stopLines = stopNoop;
 
-  const finish: FinishLogin = (error, code) => {
+  const finish: FinishLogin = (result) => {
     if (settled) return;
     settled = true;
     clearTimeout(expiry);
-    stopLines();
+    io.closeLines?.();
 
-    if (error !== null) reject(error);
-    else if (code !== undefined) resolve(code);
-    else reject(new CodexLoginError('invalid login completion'));
+    if (result instanceof Error) reject(result);
+    else if (attempt.now() - attempt.startedAt >= attempt.attemptMs)
+      reject(new CodexLoginError('the login attempt expired'));
+    else resolve(result);
   };
 
   const expiry = setTimeout(
@@ -220,9 +257,7 @@ async function awaitCallback(
   );
 
   listenForCallback(server, attempt, finish);
-  void readPastedLines(io, attempt, finish, (stop) => {
-    stopLines = stop;
-  });
+  void readPastedLines(io, attempt, finish);
 
   return promise;
 }
@@ -231,35 +266,19 @@ async function readPastedLines(
   io: CodexLoginIo,
   attempt: LoginAttempt,
   finish: FinishLogin,
-  setStop: (stop: () => void) => void,
 ): Promise<void> {
   const expected = new URL(attempt.redirectUri);
-  const iterator = io.lines[Symbol.asyncIterator]();
-  let stopped = false;
-
-  const stop = () => {
-    if (stopped) return;
-    stopped = true;
-    void iterator.return?.();
-  };
-
-  setStop(stop);
 
   try {
-    while (!stopped) {
-      const next = await iterator.next();
-
-      if (next.done) return;
-      const code = pastedCallback(next.value, expected, attempt.state);
+    for await (const line of io.lines) {
+      const code = pastedCallback(line, expected, attempt.state);
 
       if (code === null) {
         io.out('Refused pasted login address: it does not match this attempt.');
         continue;
       }
 
-      if (attempt.now() - attempt.startedAt >= attempt.attemptMs)
-        finish(new CodexLoginError('the login attempt expired'));
-      else finish(null, code);
+      finish(code);
 
       return;
     }
@@ -269,8 +288,6 @@ async function readPastedLines(
         ? error
         : new CodexLoginError('could not read login input'),
     );
-  } finally {
-    stop();
   }
 }
 
@@ -300,70 +317,6 @@ function pastedCallback(
   return code === null || code === '' ? null : code;
 }
 
-async function writeLoginPayload(
-  repository: StoredCredentialRepository,
-  existing: { readonly id: string; readonly version: number } | undefined,
-  name: string,
-  payload: {
-    readonly id: string;
-    readonly keyId: string;
-    readonly payloadFormat: number;
-    readonly payload: Buffer;
-    readonly expiresAt: Date;
-    readonly accountLabel: string | null;
-  },
-): Promise<
-  { readonly version: number; readonly accountLabel: string | null } | undefined
-> {
-  const { id, ...sealedPayload } = payload;
-
-  if (existing === undefined) {
-    const inserted = await repository.insertInstallation({
-      id,
-      name,
-      service: 'openai-codex',
-      kind: 'oauth',
-      ...sealedPayload,
-    });
-
-    return { version: inserted.version, accountLabel: inserted.accountLabel };
-  }
-
-  const replaced = await repository.replacePayload({
-    id: existing.id,
-    expectedVersion: existing.version,
-    ...sealedPayload,
-  });
-
-  return replaced === undefined
-    ? undefined
-    : { version: replaced.version, accountLabel: replaced.accountLabel };
-}
-
-function sealLoginPayload(
-  ring: CredentialKeyRing,
-  target: { readonly id: string; readonly name: string },
-  answer: CodexLoginTokens,
-  accountId: string,
-) {
-  const binding = {
-    ...target,
-    ownerUserId: null,
-    service: 'openai-codex' as const,
-    kind: 'oauth' as const,
-  };
-
-  return {
-    id: target.id,
-    ...sealPayload(ring, binding, {
-      accessToken: answer.accessToken,
-      refreshToken: answer.refreshToken,
-      idToken: answer.idToken,
-      accountId,
-    }),
-  };
-}
-
 @Injectable()
 export class CodexLoginService {
   constructor(
@@ -372,7 +325,7 @@ export class CodexLoginService {
     @Inject(CREDENTIAL_KEY_RING)
     private readonly ring: CredentialKeyRing,
     @Inject(InstanceConfigService)
-    private readonly config: InstanceConfigService,
+    private readonly config: InstanceConfigReader,
   ) {}
 
   async login(
@@ -390,18 +343,11 @@ export class CodexLoginService {
       ? await this.deviceAuthorization(io, options)
       : await this.loopbackAuthorization(io, options);
 
-    const answer = await exchangeCodexCode(options.endpoint, {
-      code: authorization.code,
-      redirectUri: authorization.redirectUri,
-      codeVerifier: authorization.codeVerifier,
-    });
+    const answer = await exchangeCodexCode(options.endpoint, authorization);
 
     const claims = codexTokenClaims(answer.accessToken, answer.idToken);
 
-    if (claims.accountId === null)
-      throw new CodexLoginError('the login answer has no ChatGPT account id');
-
-    return this.store(name, answer, claims, claims.accountId);
+    return this.store(name, answer, claims);
   }
 
   private async deviceAuthorization(
@@ -428,11 +374,17 @@ export class CodexLoginService {
     io: CodexLoginIo,
     options: CodexLoginOptions,
   ): Promise<Authorization> {
-    const startedAt = (options.now ?? Date.now)();
+    const now = options.now ?? Date.now;
+    const startedAt = now();
     const attemptMs = options.attemptMs ?? DEFAULT_ATTEMPT_MS;
-    const verifier = base64url(randomBytes(64));
-    const challenge = base64url(createHash('sha256').update(verifier).digest());
-    const state = base64url(randomBytes(32));
+    const verifier = randomBytes(64).toString('base64url');
+
+    const challenge = createHash('sha256')
+      .update(verifier)
+      .digest()
+      .toString('base64url');
+
+    const state = randomBytes(32).toString('base64url');
 
     const { server, port } = await bindLoopback(
       options.ports ?? CODEX_LOOPBACK_PORTS,
@@ -441,7 +393,7 @@ export class CodexLoginService {
     const redirectUri = `http://127.0.0.1:${port}${CODEX_CALLBACK_PATH}`;
 
     try {
-      if ((options.now ?? Date.now)() - startedAt >= attemptMs)
+      if (now() - startedAt >= attemptMs)
         throw new CodexLoginError('the login attempt expired');
       io.out(
         codexAuthorizeUrl({
@@ -457,7 +409,7 @@ export class CodexLoginService {
         state,
         startedAt,
         attemptMs,
-        now: options.now ?? Date.now,
+        now,
       });
 
       return { code, redirectUri, codeVerifier: verifier };
@@ -470,37 +422,34 @@ export class CodexLoginService {
     name: string,
     answer: CodexLoginTokens,
     claims: CodexTokenClaims,
-    accountId: string,
   ): Promise<{
     readonly version: number;
     readonly accountLabel: string | null;
   }> {
+    if (claims.accountId === null)
+      throw new CodexLoginError('the login answer has no ChatGPT account id');
+    const { accountId } = claims;
     protectLoginValues(this.config, answer, accountId);
 
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const existing = await this.repository.findInstallationByName(name);
-      const id = existing?.id ?? randomUUID();
+    const row = await writeStoredCredential({
+      repository: this.repository,
+      name,
+      service: 'openai-codex',
+      kind: 'oauth',
+      seal: (id) =>
+        sealLoginPayload({
+          ring: this.ring,
+          id,
+          name,
+          answer,
+          claims,
+          accountId,
+        }),
+      onKindMismatch: (current) => loginKindMismatch(name, current),
+    });
 
-      const payload = sealLoginPayload(
-        this.ring,
-        { id, name },
-        answer,
-        accountId,
-      );
-
-      const persisted = await writeLoginPayload(
-        this.repository,
-        existing,
-        name,
-        {
-          ...payload,
-          expiresAt: claims.expiresAt,
-          accountLabel: claims.accountLabel,
-        },
-      );
-
-      if (persisted !== undefined) return persisted;
-    }
+    if (row !== undefined)
+      return { version: row.version, accountLabel: row.accountLabel };
 
     throw new CodexLoginError('the login answer could not be stored');
   }

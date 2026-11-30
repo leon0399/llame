@@ -1,28 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { randomUUID } from 'node:crypto';
-
 import { storedCredentials } from '../db/schema';
 import { protectStoredValue } from '../instance-config/configured-credentials';
-import { pgErrorCode } from '../db/pg-error';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 
 import {
+  CredentialDecryptError,
   openCodexLogin,
   openStaticKey,
   sealPayload,
 } from './credential-cipher';
-import type { PayloadBinding, SealedPayload } from './credential-cipher';
 import { revokeCodexRefreshToken } from './codex-login-client';
 import type { CodexOAuthEndpoint } from './codex-oauth';
 import { CREDENTIAL_KEY_RING } from './credential-key-ring';
 import type { CredentialKeyRing } from './credential-keys';
 import type { CredentialKind } from './credential-resolver';
 import { StoredCredentialRepository } from './stored-credential.repository';
+import { writeStoredCredential } from './write-stored-credential';
 
 type Row = typeof storedCredentials.$inferSelect;
-
-type RowMaybe = Row | undefined;
 
 export const CREDENTIAL_REFERENCES = Symbol('CREDENTIAL_REFERENCES');
 
@@ -48,34 +44,12 @@ export type RevocationResult =
 
 export class CredentialCommandError extends Error {}
 
-function binding(row: Row) {
-  return {
-    id: row.id,
-    ownerUserId: row.ownerUserId,
-    name: row.name ?? '',
-    service: row.service,
-    kind: row.kind,
-  };
-}
-
-function sealed(row: Row) {
-  return {
-    keyId: row.keyId,
-    payloadFormat: row.payloadFormat,
-    payload: row.payload,
-  };
-}
-
 function storedKind(row: Row): CredentialKind {
-  return row.service === 'openai-codex' ? 'openai-codex' : 'api-key';
+  return row.kind === 'oauth' ? 'openai-codex' : 'api-key';
 }
 
 function cleanKey(key: string): string {
-  if (key.endsWith('\r\n')) return key.slice(0, -2);
-
-  if (key.endsWith('\n')) return key.slice(0, -1);
-
-  return key;
+  return key.replace(/\r?\n$/, '');
 }
 
 function assertSingleLine(key: string): void {
@@ -112,8 +86,6 @@ export class CredentialOperations {
     name: string,
     key: string,
   ): Promise<{ readonly version: number }> {
-    this.assertReferenced(name, 'api-key');
-
     if (this.ring.primary === null)
       throw new CredentialCommandError('credentialStore.keys is necessary');
     const value = cleanKey(key);
@@ -132,12 +104,11 @@ export class CredentialOperations {
     }
 
     const rows = await this.repository.listInstallation();
+    const rowsByName = new Map(rows.map((row) => [row.name, row]));
 
-    return [...this.references].map(([reference, kind]) => {
-      const row = rows.find((candidate) => candidate.name === reference);
-
-      return this.statusLine(reference, kind, row);
-    });
+    return [...this.references].map(([reference, kind]) =>
+      this.statusLine(reference, kind, rowsByName.get(reference)),
+    );
   }
 
   async disconnect(
@@ -147,28 +118,29 @@ export class CredentialOperations {
     readonly deleted: boolean;
     readonly revocation: RevocationResult;
   }> {
-    const kind = this.assertReferenced(name, null);
+    this.assertReferenced(name, null);
     const row = await this.repository.findInstallationByName(name);
 
     if (row === undefined)
       return { deleted: false, revocation: 'not_attempted' };
 
-    if (!this.ring.byId.has(row.keyId)) {
+    if (!this.ring.byId.has(row.keyId) || row.kind === 'api_key') {
       const deleted = await this.repository.deleteById({
         id: row.id,
         expectedVersion: row.version,
       });
 
-      return { deleted, revocation: 'not_attempted' };
-    }
+      if (!deleted)
+        throw new CredentialCommandError(
+          'the Credential changed; run disconnect again',
+        );
 
-    if (kind === 'api-key') {
-      const deleted = await this.repository.deleteById({
-        id: row.id,
-        expectedVersion: row.version,
-      });
-
-      return { deleted, revocation: 'not_supported' };
+      return {
+        deleted: true,
+        revocation: this.ring.byId.has(row.keyId)
+          ? 'not_supported'
+          : 'not_attempted',
+      };
     }
 
     return this.disconnectCodex(row, endpoint);
@@ -181,6 +153,8 @@ export class CredentialOperations {
   }> {
     if (this.ring.primary === null)
       throw new CredentialCommandError('credentialStore.keys is necessary');
+
+    const primary = this.ring.primary;
     const skipped: Array<string> = [];
     let rotated = 0;
 
@@ -189,11 +163,11 @@ export class CredentialOperations {
 
       if (outcome === 'rotated') rotated += 1;
 
-      if (outcome === 'skipped' && row.name !== null) skipped.push(row.name);
+      if (outcome === 'skipped') skipped.push(row.name ?? '(unnamed)');
     }
 
-    const remaining = (await this.repository.listInstallation()).filter(
-      (row) => row.keyId !== this.ring.primary?.id,
+    const remaining = (await this.repository.keyIdsInUse()).filter(
+      (row) => row.keyId !== primary.id,
     ).length;
 
     return { rotated, skipped, remaining };
@@ -202,7 +176,7 @@ export class CredentialOperations {
   private statusLine(
     name: string,
     kind: CredentialKind,
-    row: RowMaybe,
+    row: Row | undefined,
   ): CredentialStatusLine {
     if (row === undefined)
       return {
@@ -232,62 +206,31 @@ export class CredentialOperations {
     name: string,
     key: string,
   ): Promise<{ readonly version: number }> {
-    for (let attempt = 0; attempt < 3; attempt += 1) {
-      const current = await this.repository.findInstallationByName(name);
-      const id = current?.id ?? randomUUID();
-
-      const bindingValue: PayloadBinding = {
-        id,
-        ownerUserId: null,
-        name,
-        service: 'static',
-        kind: 'api_key',
-      };
-
-      const payload = sealPayload(this.ring, bindingValue, { key });
-
-      if (current === undefined) {
-        const inserted = await this.insertStaticKey(bindingValue, payload);
-
-        if (inserted !== undefined) return { version: inserted.version };
-        continue;
-      }
-
-      const replaced = await this.repository.replacePayload({
-        id: current.id,
-        expectedVersion: current.version,
-        ...payload,
+    const row = await writeStoredCredential({
+      repository: this.repository,
+      name,
+      service: 'static',
+      kind: 'api_key',
+      seal: (id) => ({
+        ...sealPayload(
+          this.ring,
+          { id, ownerUserId: null, name, service: 'static', kind: 'api_key' },
+          { key },
+        ),
         expiresAt: null,
         accountLabel: null,
-      });
+      }),
+      onKindMismatch: (current) =>
+        new CredentialCommandError(
+          `${name} holds a ${storedKind(current)} Credential; disconnect it first`,
+        ),
+    });
 
-      if (replaced !== undefined) return { version: replaced.version };
-    }
+    if (row !== undefined) return { version: row.version };
 
     throw new CredentialCommandError(
       'the Credential changed; run import again',
     );
-  }
-
-  private async insertStaticKey(
-    bindingValue: PayloadBinding,
-    payload: SealedPayload,
-  ): Promise<Row | undefined> {
-    try {
-      return await this.repository.insertInstallation({
-        id: bindingValue.id,
-        name: bindingValue.name ?? '',
-        service: 'static',
-        kind: 'api_key',
-        ...payload,
-        expiresAt: null,
-        accountLabel: null,
-      });
-    } catch (error) {
-      if (pgErrorCode(error) !== '23505') throw error;
-
-      return undefined;
-    }
   }
 
   private async disconnectCodex(
@@ -297,7 +240,7 @@ export class CredentialOperations {
     readonly deleted: boolean;
     readonly revocation: RevocationResult;
   }> {
-    const login = openCodexLogin(this.ring, binding(row), sealed(row));
+    const login = openCodexLogin(this.ring, row, row);
     protectStoredValue(this.instanceConfig.config, login.refreshToken);
 
     const deleted = await this.repository.deleteById({
@@ -320,32 +263,36 @@ export class CredentialOperations {
     const primary = this.ring.primary;
 
     if (primary === null) return 'skipped';
-    let row: RowMaybe = initial;
+    let row: Row | undefined = initial;
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (row === undefined || row.keyId === primary.id) return 'primary';
 
       if (row.refreshOwner !== null || row.exchangeVersion !== null)
         return 'skipped';
-      const key = this.ring.byId.get(row.keyId);
 
-      if (key === undefined) return 'skipped';
-      const rowBinding = binding(row);
-      const oldRing: CredentialKeyRing = { primary: key, byId: this.ring.byId };
+      if (!this.ring.byId.has(row.keyId)) return 'skipped';
 
-      const secret =
-        storedKind(row) === 'api-key'
-          ? openStaticKey(oldRing, rowBinding, sealed(row))
-          : openCodexLogin(oldRing, rowBinding, sealed(row));
+      try {
+        const secret =
+          storedKind(row) === 'api-key'
+            ? openStaticKey(this.ring, row, row)
+            : openCodexLogin(this.ring, row, row);
 
-      const result = await this.repository.reencrypt({
-        id: row.id,
-        expectedVersion: row.version,
-        ...sealPayload(this.ring, rowBinding, secret),
-      });
+        const result = await this.repository.reencrypt({
+          id: row.id,
+          expectedVersion: row.version,
+          ...sealPayload(this.ring, row, secret),
+        });
 
-      if (result !== undefined) return 'rotated';
-      row = await this.repository.findInstallationByName(row.name ?? '');
+        if (result !== undefined) return 'rotated';
+      } catch (error) {
+        if (error instanceof CredentialDecryptError) return 'skipped';
+
+        throw error;
+      }
+
+      row = await this.repository.findById(row.id);
     }
 
     return 'skipped';

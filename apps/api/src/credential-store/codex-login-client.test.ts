@@ -1,8 +1,5 @@
-import { createServer, type IncomingMessage, type Server } from 'node:http';
-
-import { isString } from '@workspace/runtime-safety';
-
-import { afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { describe, expect, it } from 'vitest';
 
 import { CODEX_CLIENT_ID, type CodexOAuthEndpoint } from './codex-oauth';
 import {
@@ -18,94 +15,49 @@ import {
   revokeCodexRefreshToken,
 } from './codex-login-client';
 
-const servers: Array<Server> = [];
+function requestUrl(input: RequestInfo | URL): string {
+  if (input instanceof Request) return input.url;
 
-async function listen(server: Server): Promise<string> {
-  servers.push(server);
-  const { promise, resolve, reject } = Promise.withResolvers<void>();
-  server.once('error', reject);
-  server.listen(0, '127.0.0.1', () => {
-    server.off('error', reject);
-    resolve();
-  });
-  await promise;
-  const address = server.address();
+  if (input instanceof URL) return input.href;
 
-  if (address === null || isString(address)) {
-    throw new Error('The test server did not bind a TCP port.');
-  }
-
-  return `http://127.0.0.1:${address.port}`;
+  return input;
 }
 
-async function endpointFor(
+type RequestInspector = (url: string, init: RequestInit) => void;
+
+function endpointFor(
   status: number,
   body: string,
-  inspect?: (request: IncomingMessage, text: string) => void,
-): Promise<string> {
-  const server = createServer((request, response) => {
-    const chunks: Array<Buffer> = [];
-    request.on('data', (chunk: Buffer) => chunks.push(chunk));
-    request.on('end', () => {
-      inspect?.(request, Buffer.concat(chunks).toString('utf8'));
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end(body);
-    });
-  });
+  inspect?: RequestInspector,
+): CodexOAuthEndpoint {
+  return {
+    issuer: 'https://issuer.example',
+    fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+      inspect?.(requestUrl(input), init ?? {});
 
-  return listen(server);
-}
-
-type PollingServer = {
-  readonly server: Server;
-  readonly calls: () => number;
-};
-
-function pollingServer(): PollingServer {
-  let count = 0;
-
-  const server = createServer((request, response) => {
-    const chunks: Array<Buffer> = [];
-    request.on('data', (chunk: Buffer) => chunks.push(chunk));
-    request.on('end', () => {
-      expect(request.url).toBe('/api/accounts/deviceauth/token');
-      expect(JSON.parse(Buffer.concat(chunks).toString('utf8'))).toEqual({
-        device_auth_id: 'device-id',
-        user_code: 'USER-CODE',
-      });
-      count += 1;
-      const status = count < 3 ? (count === 1 ? 403 : 404) : 200;
-      response.writeHead(status, { 'content-type': 'application/json' });
-      response.end(
-        status === 200
-          ? JSON.stringify({
-              authorization_code: 'auth-code',
-              code_verifier: 'verifier',
-              code_challenge: 'ignored',
-            })
-          : '{}',
+      return Promise.resolve(
+        new Response(body, {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
       );
-    });
-  });
-
-  return { server, calls: () => count };
+    },
+  };
 }
 
-afterEach(async () => {
-  await Promise.all(
-    servers.splice(0).map((server) => {
-      const { promise, resolve } = Promise.withResolvers<void>();
+function requestBody(init: RequestInit): string {
+  const body = z
+    .union([z.string(), z.instanceof(URLSearchParams)])
+    .parse(init.body);
 
-      if (!server.listening) {
-        resolve();
-      } else {
-        server.close(() => resolve());
-      }
+  if (body instanceof URLSearchParams) return body.toString();
 
-      return promise;
-    }),
-  );
-});
+  return body;
+}
+
+function requestHeaders(init: RequestInit): Headers {
+  return new Headers(init.headers);
+}
 
 describe('Codex OAuth login flows', () => {
   it('Builds the authorize URL with exact parameters and originator=llame', () => {
@@ -140,19 +92,19 @@ describe('Codex OAuth login flows', () => {
   });
 
   it('Exchanges an authorization code and sends the form fields', async () => {
-    const issuer = await endpointFor(
+    const endpoint = endpointFor(
       200,
       JSON.stringify({
         access_token: 'access',
         refresh_token: 'refresh',
         id_token: 'identity',
       }),
-      (request, text) => {
-        expect(request.url).toBe('/oauth/token');
-        expect(request.headers['content-type']).toContain(
+      (url, init) => {
+        expect(new URL(url).pathname).toBe('/oauth/token');
+        expect(requestHeaders(init).get('content-type')).toContain(
           'application/x-www-form-urlencoded',
         );
-        expect(new URLSearchParams(text)).toEqual(
+        expect(new URLSearchParams(requestBody(init))).toEqual(
           new URLSearchParams({
             grant_type: 'authorization_code',
             client_id: CODEX_CLIENT_ID,
@@ -165,14 +117,11 @@ describe('Codex OAuth login flows', () => {
     );
 
     await expect(
-      exchangeCodexCode(
-        { issuer },
-        {
-          code: 'authorization-code',
-          redirectUri: 'http://127.0.0.1:1455/auth/callback',
-          codeVerifier: 'secret-verifier',
-        },
-      ),
+      exchangeCodexCode(endpoint, {
+        code: 'authorization-code',
+        redirectUri: 'http://127.0.0.1:1455/auth/callback',
+        codeVerifier: 'secret-verifier',
+      }),
     ).resolves.toEqual({
       accessToken: 'access',
       refreshToken: 'refresh',
@@ -181,19 +130,16 @@ describe('Codex OAuth login flows', () => {
   });
 
   it('A failed exchange logs no login material', async () => {
-    const issuer = await endpointFor(400, '{}');
+    const endpoint = endpointFor(400, '{}');
     const code = 'private-authorization-code';
     const verifier = 'private-verifier';
 
     try {
-      await exchangeCodexCode(
-        { issuer },
-        {
-          code,
-          redirectUri: 'http://127.0.0.1/callback',
-          codeVerifier: verifier,
-        },
-      );
+      await exchangeCodexCode(endpoint, {
+        code,
+        redirectUri: 'http://127.0.0.1/callback',
+        codeVerifier: verifier,
+      });
       throw new Error('Expected code exchange to fail.');
     } catch (error) {
       expect(error).toBeInstanceOf(CodexLoginError);
@@ -206,50 +152,49 @@ describe('Codex OAuth login flows', () => {
   });
 
   it('Rejects an incomplete token answer', async () => {
-    const issuer = await endpointFor(
+    const endpoint = endpointFor(
       200,
       JSON.stringify({ access_token: 'access', id_token: 'id' }),
     );
 
     await expect(
-      exchangeCodexCode(
-        { issuer },
-        {
-          code: 'code',
-          redirectUri: 'http://127.0.0.1/callback',
-          codeVerifier: 'verifier',
-        },
-      ),
+      exchangeCodexCode(endpoint, {
+        code: 'code',
+        redirectUri: 'http://127.0.0.1/callback',
+        codeVerifier: 'verifier',
+      }),
     ).rejects.toThrow(CodexLoginError);
   });
 
   it('Requests a device code with the usercode alias and string interval', async () => {
-    const issuer = await endpointFor(
+    const endpoint = endpointFor(
       200,
       JSON.stringify({
         device_auth_id: 'device-id',
         usercode: 'USER-CODE',
         interval: '7',
       }),
-      (request, text) => {
-        expect(request.url).toBe('/api/accounts/deviceauth/usercode');
-        expect(JSON.parse(text)).toEqual({ client_id: CODEX_CLIENT_ID });
+      (url, init) => {
+        expect(new URL(url).pathname).toBe('/api/accounts/deviceauth/usercode');
+        expect(JSON.parse(requestBody(init))).toEqual({
+          client_id: CODEX_CLIENT_ID,
+        });
       },
     );
 
-    await expect(requestCodexDeviceCode({ issuer })).resolves.toEqual({
+    await expect(requestCodexDeviceCode(endpoint)).resolves.toEqual({
       deviceAuthId: 'device-id',
       userCode: 'USER-CODE',
       intervalMs: 7000,
-      verificationUrl: `${issuer}/codex/device`,
+      verificationUrl: `${endpoint.issuer}/codex/device`,
     });
   });
 
   it('Device login is not enabled', async () => {
-    const issuer = await endpointFor(404, '{}');
+    const endpoint = endpointFor(404, '{}');
 
     try {
-      await requestCodexDeviceCode({ issuer });
+      await requestCodexDeviceCode(endpoint);
       throw new Error('Expected device login to be disabled.');
     } catch (error) {
       expect(error).toBeInstanceOf(CodexDeviceLoginDisabledError);
@@ -263,8 +208,34 @@ describe('Codex OAuth login flows', () => {
   });
 
   it('A device login completes', async () => {
-    const polling = pollingServer();
-    const issuer = await listen(polling.server);
+    let calls = 0;
+
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: (input: RequestInfo | URL, init?: RequestInit) => {
+        expect(new URL(requestUrl(input)).pathname).toBe(
+          '/api/accounts/deviceauth/token',
+        );
+        expect(JSON.parse(requestBody(init ?? {}))).toEqual({
+          device_auth_id: 'device-id',
+          user_code: 'USER-CODE',
+        });
+
+        const status = calls < 2 ? 403 : 200;
+
+        const body =
+          calls === 2
+            ? JSON.stringify({
+                authorization_code: 'auth-code',
+                code_verifier: 'verifier',
+              })
+            : '{}';
+
+        calls++;
+
+        return Promise.resolve(new Response(body, { status }));
+      },
+    };
 
     const sleeps: Array<number> = [];
     let clock = 100;
@@ -273,11 +244,11 @@ describe('Codex OAuth login flows', () => {
       deviceAuthId: 'device-id',
       userCode: 'USER-CODE',
       intervalMs: 2000,
-      verificationUrl: `${issuer}/codex/device`,
+      verificationUrl: `${endpoint.issuer}/codex/device`,
     };
 
     await expect(
-      pollCodexDeviceCode({ issuer }, device, {
+      pollCodexDeviceCode(endpoint, device, {
         deadline: 10_000,
         now: () => clock,
         sleep: (ms) => {
@@ -292,7 +263,7 @@ describe('Codex OAuth login flows', () => {
       codeVerifier: 'verifier',
     });
     expect(sleeps).toEqual([2000, 2000]);
-    expect(polling.calls()).toBe(3);
+    expect(calls).toBe(3);
   });
 
   it('Rejects a device code past its deadline', async () => {
@@ -316,10 +287,12 @@ describe('Codex OAuth login flows', () => {
   });
 
   it('Revokes a refresh token with the required request shape', async () => {
-    const issuer = await endpointFor(200, '{}', (request, text) => {
-      expect(request.url).toBe('/oauth/revoke');
-      expect(request.headers['content-type']).toContain('application/json');
-      expect(JSON.parse(text)).toEqual({
+    const endpoint = endpointFor(200, '{}', (url, init) => {
+      expect(new URL(url).pathname).toBe('/oauth/revoke');
+      expect(requestHeaders(init).get('content-type')).toContain(
+        'application/json',
+      );
+      expect(JSON.parse(requestBody(init))).toEqual({
         token: 'refresh-token',
         token_type_hint: 'refresh_token',
         client_id: CODEX_CLIENT_ID,
@@ -327,12 +300,12 @@ describe('Codex OAuth login flows', () => {
     });
 
     await expect(
-      revokeCodexRefreshToken({ issuer }, 'refresh-token'),
+      revokeCodexRefreshToken(endpoint, 'refresh-token'),
     ).resolves.toBe(true);
   });
 
   it('Returns false when revocation fails or fetch rejects', async () => {
-    const issuer = await endpointFor(500, '{}');
+    const endpoint = endpointFor(500, '{}');
 
     const rejected: CodexOAuthEndpoint = {
       issuer: 'https://issuer.example',
@@ -340,7 +313,7 @@ describe('Codex OAuth login flows', () => {
     };
 
     await expect(
-      revokeCodexRefreshToken({ issuer }, 'refresh-token'),
+      revokeCodexRefreshToken(endpoint, 'refresh-token'),
     ).resolves.toBe(false);
     await expect(
       revokeCodexRefreshToken(rejected, 'refresh-token'),

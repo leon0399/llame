@@ -1,10 +1,10 @@
 import { createInterface } from 'node:readline';
 import { config } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
-import { z } from 'zod';
 
 import { CODEX_ISSUER } from '../codex-oauth';
 import { CodexLoginService } from '../codex-login';
+import { CredentialKeyCheckError } from '../credential-key-check';
 import { CredentialOperations } from '../credential-operations';
 import { runCredentialCommand } from './cli-commands';
 import {
@@ -14,25 +14,76 @@ import {
 
 config({ path: '.env.local' });
 
-async function readAll(): Promise<string> {
-  const chunks: Array<Buffer> = [];
+function consumeImportByte(
+  byte: number,
+  input: Uint8Array,
+  size: number,
+  terminal: boolean,
+): number {
+  if (terminal && byte === 3) throw new Error('import cancelled');
 
-  for await (const chunk of process.stdin) {
-    const bytes = z.instanceof(Buffer).or(z.string()).parse(chunk);
-    chunks.push(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes));
-  }
+  if (terminal && (byte === 4 || byte === 10 || byte === 13)) return -1;
 
-  return Buffer.concat(chunks).toString('utf8');
+  if (terminal && (byte === 8 || byte === 127)) return Math.max(size - 1, 0);
+
+  if (size === input.length) throw new Error('the key is too long');
+
+  input[size] = byte;
+
+  return size + 1;
 }
 
-async function* readLines(): AsyncIterable<string> {
-  const input = createInterface({ input: process.stdin });
+type ImportProgress = {
+  readonly size: number;
+  readonly finished: boolean;
+};
+
+function consumeImportChunk(
+  bytes: Uint8Array,
+  input: Uint8Array,
+  start: number,
+  terminal: boolean,
+): ImportProgress {
+  let size = start;
+
+  for (const byte of bytes) {
+    const next = consumeImportByte(byte, input, size, terminal);
+
+    if (next < 0) return { size, finished: true };
+
+    size = next;
+  }
+
+  return { size, finished: false };
+}
+
+async function readAll(): Promise<string> {
+  const input: Buffer = Buffer.alloc(65_536);
+  let size = 0;
+  const terminal = process.stdin.isTTY === true;
+
+  if (terminal) process.stdin.setRawMode(true);
 
   try {
-    for await (const line of input) yield line;
+    for await (const chunk of process.stdin) {
+      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      const progress = consumeImportChunk(bytes, input, size, terminal);
+
+      size = progress.size;
+
+      if (progress.finished) break;
+    }
   } finally {
-    input.close();
+    if (terminal) process.stdin.setRawMode(false);
   }
+
+  return input.toString('utf8', 0, size);
+}
+
+function createLineInput() {
+  const input = createInterface({ input: process.stdin });
+
+  return { lines: input, close: () => input.close() };
 }
 
 async function main(): Promise<number> {
@@ -47,26 +98,32 @@ async function main(): Promise<number> {
     logger: ['error', 'warn'],
   });
 
+  const lines = argv[0] === 'login' ? createLineInput() : undefined;
+
   try {
     return await runCredentialCommand(argv, {
       operations: app.get(CredentialOperations),
       login: app.get(CodexLoginService),
       endpoint: { issuer: CODEX_ISSUER },
       readAll,
-      lines: readLines(),
+      lines: lines?.lines ?? (async function* () {})(),
+      closeLines: () => lines?.close(),
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     });
   } finally {
+    lines?.close();
     await app.close().catch(() => undefined);
   }
 }
 
 main()
-  .then((code) => {
-    process.exitCode = code;
-  })
-  .catch(() => {
-    console.error('credential command failed');
-    process.exitCode = 1;
+  .then((code) => process.exit(code))
+  .catch((error: unknown) => {
+    console.error(
+      error instanceof CredentialKeyCheckError
+        ? error.message
+        : 'credential command failed',
+    );
+    process.exit(1);
   });
