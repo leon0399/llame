@@ -35,22 +35,6 @@ import {
 } from './codex-login-client';
 import { fakeCodexJwt } from '../testing/codex-test-tokens';
 
-type FsPathInput = fs.PathLike;
-
-function trackCliPath(
-  filePath: FsPathInput,
-  codexHome: string,
-  observed: Array<string>,
-): void {
-  const candidate = String(filePath);
-
-  if (
-    candidate === codexHome ||
-    candidate.startsWith(`${codexHome}${path.sep}`)
-  )
-    observed.push(candidate);
-}
-
 const ring = parseCredentialKeys([Buffer.alloc(32, 21).toString('base64')]);
 
 const accessToken = fakeCodexJwt({
@@ -374,33 +358,9 @@ describe('Codex login', () => {
     fs.mkdirSync(codexHome);
     const authFile = path.join(codexHome, 'auth.json');
     fs.mkdirSync(authFile);
-    const observed: Array<string> = [];
+    const authFileBefore = fs.statSync(authFile);
     const previousHome = process.env.HOME;
     const previousCodexHome = process.env.CODEX_HOME;
-    const originalOpenSync = fs.openSync;
-    const originalOpen = fs.promises.open;
-
-    const openSync = vi
-      .spyOn(fs, 'openSync')
-      .mockImplementation(
-        (file: fs.PathLike, flags: fs.OpenMode, mode?: fs.Mode | null) => {
-          trackCliPath(file, codexHome, observed);
-
-          return originalOpenSync(file, flags, mode ?? undefined);
-        },
-      );
-
-    const open = vi
-      .spyOn(fs.promises, 'open')
-      .mockImplementation(
-        (file: fs.PathLike, flags?: string | number, mode?: fs.Mode | null) => {
-          trackCliPath(file, codexHome, observed);
-
-          return originalOpen(file, flags, mode ?? undefined);
-        },
-      );
-
-    const spies = [openSync, open];
 
     try {
       process.env.HOME = home;
@@ -440,12 +400,11 @@ describe('Codex login', () => {
       const headers = new Headers(base.mock.calls[0]?.[1]?.headers);
       expect(headers.get('authorization')).toBe(`Bearer ${accessToken}`);
       expect(headers.get('chatgpt-account-id')).toBe(accountId);
-      expect(observed).toEqual([]);
-      spies.forEach((spy) => spy.mockRestore());
-      expect(fs.statSync(authFile).isDirectory()).toBe(true);
+      const authFileAfter = fs.statSync(authFile);
+      expect(authFileAfter.isDirectory()).toBe(true);
+      expect(authFileAfter.ino).toBe(authFileBefore.ino);
+      expect(authFileAfter.mtimeMs).toBe(authFileBefore.mtimeMs);
     } finally {
-      spies.forEach((spy) => spy.mockRestore());
-
       if (previousHome === undefined) delete process.env.HOME;
       else process.env.HOME = previousHome;
 

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import {
   createServer,
@@ -167,6 +167,7 @@ function bashCallEvents(id: string, callId: string, command: string) {
     {
       type: 'response.function_call_arguments.delta',
       item_id: id,
+      output_index: 0,
       delta: argumentsJson,
     },
     {
@@ -559,7 +560,9 @@ describe('Codex Credential Runs through the worker', () => {
   it('The Codex CLI file is untouched', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'codex-cli-run-'));
     const codexHome = path.join(home, '.codex');
-    mkdirSync(path.join(codexHome, 'auth.json'), { recursive: true });
+    const authFile = path.join(codexHome, 'auth.json');
+    mkdirSync(authFile, { recursive: true });
+    const authFileBefore = statSync(authFile);
     const previousHome = process.env.HOME;
     const previousCodexHome = process.env.CODEX_HOME;
 
@@ -571,6 +574,10 @@ describe('Codex Credential Runs through the worker', () => {
       expect((await settled(runSeed.runId)).status).toBe('completed');
       expect(issuerCalls).toBeGreaterThan(0);
       expect(responseCalls).toBeGreaterThanOrEqual(2);
+      const authFileAfter = statSync(authFile);
+      expect(authFileAfter.isDirectory()).toBe(true);
+      expect(authFileAfter.ino).toBe(authFileBefore.ino);
+      expect(authFileAfter.mtimeMs).toBe(authFileBefore.mtimeMs);
     } finally {
       if (previousHome === undefined) delete process.env.HOME;
       else process.env.HOME = previousHome;
