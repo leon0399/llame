@@ -16,7 +16,7 @@ Prior art starts with the local [OMP](../../../docs/research/harnesses/oh-my-pi.
 
 A one-time active-Run query leaves a race between the query and `git worktree remove`. A creation lease also cannot protect a worktree: it does not represent live use.
 
-Use durable removal reservations keyed by Machine instance identity and canonical checkout root. A reservation covers descendant paths. Use a database transaction to serialize reservation creation with admission of overlapping Workspace roots and tool/job working directories. Compare all Workspace roots, not only the primary root. Protect use across owners that share the same filesystem path. A narrow internal existence check returns a conflict without disclosing another owner's identity or work.
+Use durable removal reservations keyed by Machine instance identity and canonical checkout root. Two canonical paths overlap when they are equal or either is an ancestor of the other on the same Machine instance. Compare path segments, so `/app` does not overlap `/application`. Use a database transaction to serialize reservation creation with admission of overlapping Workspace roots and tool/job working directories. Compare all Workspace roots, not only the primary root. Protect use across owners that share the same filesystem path. A narrow internal existence check returns a conflict without disclosing another owner's identity or work.
 
 Add owner-scoped `checkout_removal_operations` and `execution_path_uses` tables with enabled and forced RLS. Each use records the Machine instance, canonical path, owner, and Run, native attempt, or background job identity. Persist use before effect dispatch. Retain all roots used earlier in a Run when its Workspace changes. Record job paths at initial dispatch and foreground-to-background promotion. A lost or unknown job keeps its use until quiescence is established; terminal database status alone is insufficient.
 
@@ -40,7 +40,7 @@ This protects activity visible to this installation. External shells and other i
 
 ### D2: Explicit force removal retains authorization
 
-Extend `DELETE /api/v1/checkouts/:id/worktree` with a validated `force` boolean, default false. Carry that choice through the typed Machine protocol. The daemon adds one `--force` flag only for the explicit force operation. It must not force-unlock a locked worktree or delete its branch.
+Extend `DELETE /api/v1/checkouts/:id/worktree` with an optional `force` query parameter. Accept only the literal values `true` and `false`, default false, and reject malformed or repeated values with 422. Force removal uses `DELETE /api/v1/checkouts/:id/worktree?force=true`; no request body selects force. Carry that choice through the typed Machine protocol. The daemon adds one `--force` flag only for the explicit force operation. It must not force-unlock a locked worktree or delete its branch.
 
 Both modes verify ownership, configured Machine identity, current path authorization, canonical target identity, and the execution reservation. Both modes require a readable current Git state. Force skips the dirty, unpushed, and missing-base/upstream vetoes only. A failed inspection remains a refusal. A detached HEAD with commits has no branch to retain; the confirmation must state that its commits can become unreachable.
 
@@ -77,6 +77,7 @@ Show the branch and abbreviated commit together; make the full commit available 
 - O1: Extend every catalog list with daemon reads. Rejected because a slow Machine delays durable inventory and multiplies work for selectors that need only IDs.
 - O2: Persist live refs to checkout rows. Rejected because a write-on-read adds contention without making the value current after the request.
 - O3: Use the existing inspection operation on demand. Selected. Extend its timeout propagation if necessary; do not create another Git parser.
+- O4: Pause all admission on a Machine and hold a session lock during removal. A crashed API releases the lock while the daemon's detached deletion can continue, so this alone does not preserve the safety invariant. A durable Machine-wide maintenance gate can preserve safety but makes removal wait for unrelated Runs and jobs on that Machine. D1 accepts the use-record and RLS cost to coordinate only overlapping paths and retain that exclusion after a crash.
 
 ## Threats and trade-offs
 
@@ -103,3 +104,4 @@ Before enabling physical removal after deployment, stop new admission and drain 
 - v3 (2026-11-30): Independent review identified absent durable job paths and undefined cross-owner coordination. Defined use records, the pinned RLS function, upgrade drainage, and an explicit operator-attested recovery command. Rejected the claim that one force flag removes locked worktrees: installed `git help worktree` requires two flags. Retained locked-worktree regression coverage.
 - v4 (2026-11-30): Added explicit operator recovery for lost execution-path uses so retained job records do not block removal indefinitely.
 - v5 (2026-11-30): Clarified native-attempt release after executor-confirmed settlement, including terminal Runs and caller cancellation. Replaced the pre-publication statement with the proposal PR reference.
+- v6 (2026-11-30): Defined symmetric, segment-aware overlap and the force query parameter. Compared path reservations with Machine-wide maintenance. Corrected the detached/unborn scenario's verb form.

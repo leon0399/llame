@@ -4,7 +4,9 @@
 
 Removal MUST start from an owner action. A Run MUST NOT have access to this action.
 The owner MUST use `DELETE /api/v1/checkouts/:id/worktree`.
-The request can set `force` to true. The default MUST be false.
+The optional `force` query parameter MUST accept only `true` or `false`. Its default MUST be false.
+Force removal MUST use `DELETE /api/v1/checkouts/:id/worktree?force=true`.
+Malformed or repeated `force` values MUST return 422. A request body MUST NOT select force.
 Without force, the system MUST refuse uncommitted changes and commits absent from the upstream.
 Without force, an unknown upstream MUST cause refusal unless HEAD equals the recorded base commit.
 Force MUST bypass only these Git-state vetoes.
@@ -64,6 +66,11 @@ After successful removal, the system MUST delete the checkout row. The branch MU
 - **WHEN** the owner requests force removal with another owner's checkout identifier
 - **THEN** the API returns 404 and makes no daemon call
 
+#### Scenario: An invalid force parameter is refused
+
+- **WHEN** the owner submits `force=1` or repeated `force` query parameters
+- **THEN** the API returns 422 and makes no daemon call
+
 ### Requirement: Worktree removal reads a complete worktree state
 
 Both removal modes MUST read the current worktree state before removal.
@@ -97,6 +104,7 @@ Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass thos
 ### Requirement: Worktree removal protects live execution
 
 The system MUST refuse physical removal during overlapping use by a nonterminal Run, unsettled native attempt, or unsettled background job.
+Paths overlap if they are equal or either is an ancestor of the other on the same Machine instance.
 It MUST coordinate removal with new execution admission across owners on the same Machine.
 Force MUST NOT bypass this protection.
 Conflict responses MUST NOT disclose another owner's records.
@@ -105,6 +113,16 @@ Conflict responses MUST NOT disclose another owner's records.
 
 - **WHEN** a nonterminal Run uses the worktree through any Workspace root
 - **THEN** both removal modes refuse the request and preserve its files
+
+#### Scenario: A Run uses an ancestor of the worktree
+
+- **WHEN** a nonterminal Run uses a Workspace root that contains the worktree directory
+- **THEN** both removal modes refuse the request and preserve its files
+
+#### Scenario: Similar path prefixes do not overlap
+
+- **WHEN** a Run uses `/application` and removal targets `/app` on the same Machine
+- **THEN** that use does not prevent removal of `/app`
 
 #### Scenario: A job survives its originating Run
 
@@ -263,7 +281,7 @@ It MUST NOT start a Git network fetch or change checkout records.
 #### Scenario: HEAD is detached or unborn
 
 - **WHEN** the daemon reports a detached HEAD or an unborn branch
-- **THEN** the API preserves that distinction without inventing a branch or commit
+- **THEN** the API preserves that distinction and does not invent a branch or commit
 
 #### Scenario: A foreign identifier causes no inspection
 
