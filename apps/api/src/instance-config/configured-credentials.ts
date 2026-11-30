@@ -23,6 +23,10 @@ const CONFIGURED_CREDENTIALS = new WeakMap<LlameConfig, Array<string>>();
 export function configuredCredentials(
   config: LlameConfig,
 ): ReadonlyArray<string> {
+  return membersFor(config);
+}
+
+function membersFor(config: LlameConfig): Array<string> {
   const existing = CONFIGURED_CREDENTIALS.get(config);
 
   if (existing !== undefined) return existing;
@@ -47,31 +51,17 @@ export function recordConfiguredCredentials(
 
 /** Adds a stored value to the protected set before the value is used. */
 export function protectStoredValue(config: LlameConfig, value: string): void {
-  const members = CONFIGURED_CREDENTIALS.get(config) ?? [];
+  const members = membersFor(config);
   const spellings = value === value.trim() ? [value] : [value, value.trim()];
 
   for (const spelling of spellings) {
-    if (passesGate(spelling)) insertProtectedMember(members, spelling);
+    if (members.includes(spelling) || !passesGate(spelling)) continue;
+    members.splice(
+      0,
+      members.length,
+      ...normalizeProtectedValues([...members, spelling]),
+    );
   }
-
-  CONFIGURED_CREDENTIALS.set(config, members);
-}
-
-function insertProtectedMember(members: Array<string>, value: string): void {
-  let index = 0;
-
-  while (index < members.length) {
-    const existing = members[index];
-
-    if (existing === value) return;
-
-    if (existing.length < value.length) break;
-
-    if (existing.length === value.length && existing > value) break;
-    index += 1;
-  }
-
-  members.splice(index, 0, value);
 }
 
 /**

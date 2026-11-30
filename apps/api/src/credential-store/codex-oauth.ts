@@ -73,7 +73,7 @@ const accountClaimsSchema = z
   .passthrough();
 
 const preSendCodes =
-  /^(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|CERT_.*|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|ERR_TLS_CERT_ALTNAME_INVALID|ERR_SSL_.*)$/;
+  /^(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|CERT_.*|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|ERR_TLS_CERT_ALTNAME_INVALID)$/;
 
 function hasPreSendCause(error: unknown, depth = 0): boolean {
   if (depth >= 5) {
@@ -93,9 +93,8 @@ function hasPreSendCause(error: unknown, depth = 0): boolean {
     );
   }
 
-  if (parsed.data.code !== undefined && preSendCodes.test(parsed.data.code)) {
-    return true;
-  }
+  if (parsed.data.code !== undefined)
+    return preSendCodes.test(parsed.data.code);
 
   return (
     parsed.data.cause !== undefined &&
@@ -104,9 +103,7 @@ function hasPreSendCause(error: unknown, depth = 0): boolean {
 }
 
 async function readBodyText(response: Response): Promise<string> {
-  if (response.body === null) {
-    return '';
-  }
+  if (response.body === null) return '';
 
   const reader = response.body.getReader();
   const chunks: Array<Uint8Array> = [];
@@ -115,30 +112,19 @@ async function readBodyText(response: Response): Promise<string> {
   while (size < 65_536) {
     const part = await reader.read();
 
-    if (part.done) {
-      break;
-    }
+    if (part.done) break;
 
-    const remaining = 65_536 - size;
-    const chunk = part.value.subarray(0, remaining);
+    const chunk = part.value.subarray(0, 65_536 - size);
     chunks.push(chunk);
     size += chunk.byteLength;
 
-    if (chunk.byteLength < part.value.byteLength) {
+    if (size === 65_536) {
       await reader.cancel();
       break;
     }
   }
 
-  const bytes = new Uint8Array(size);
-  let offset = 0;
-
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  return new TextDecoder().decode(bytes);
+  return new TextDecoder().decode(Buffer.concat(chunks));
 }
 
 function errorCode(body: string): string | null {
@@ -234,11 +220,10 @@ async function readSuccessfulAnswer(
   response: Response,
 ): Promise<CodexRefreshResult> {
   try {
-    const parsed = refreshAnswerSchema.safeParse(await response.json());
+    const body = await readBodyText(response);
+    const parsed = refreshAnswerSchema.safeParse(JSON.parse(body));
 
-    if (!parsed.success) {
-      return { outcome: 'unknown' };
-    }
+    if (!parsed.success) return { outcome: 'unknown' };
 
     return {
       outcome: 'refreshed',
@@ -277,61 +262,69 @@ export async function refreshCodexToken(
   }
 }
 
-function jwtPayload(token: string): z.infer<typeof jwtPayloadSchema> | null {
+function jwtPayloadText(token: string): string | null {
   const parts = token.split('.');
 
-  if (parts.length !== 3 || parts[1] === undefined) {
-    return null;
+  if (parts.length !== 3 || parts[1] === undefined) return null;
+
+  return Buffer.from(parts[1], 'base64url').toString('utf8');
+}
+
+function codexIdClaims(
+  token: string,
+): Pick<CodexTokenClaims, 'accountId' | 'accountLabel'> {
+  const text = jwtPayloadText(token);
+  let claims = idPayloadSchema.safeParse(null);
+
+  if (text !== null) {
+    try {
+      const payload: unknown = JSON.parse(text);
+      claims = idPayloadSchema.safeParse(payload);
+    } catch {
+      claims = idPayloadSchema.safeParse(null);
+    }
   }
 
-  try {
-    const parsed = jwtPayloadSchema.safeParse(
-      JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')),
-    );
+  const account = claims.success
+    ? accountClaimsSchema.safeParse(claims.data['https://api.openai.com/auth'])
+    : null;
 
-    return parsed.success ? parsed.data : null;
-  } catch {
-    return null;
-  }
+  const email = claims.success ? z.string().safeParse(claims.data.email) : null;
+
+  return {
+    accountId: account?.success
+      ? (account.data.chatgpt_account_id ?? null)
+      : null,
+    accountLabel: email?.success ? email.data : null,
+  };
 }
 
 export function codexTokenClaims(
   accessToken: string,
   idToken: string | null,
 ): CodexTokenClaims {
-  const accessClaims = jwtPayloadSchema.safeParse(jwtPayload(accessToken));
+  const accessText = jwtPayloadText(accessToken);
+  let accessClaims = jwtPayloadSchema.safeParse(null);
 
-  if (!accessClaims.success || accessClaims.data.exp === undefined) {
-    throw new CodexTokenError('access token has no exp claim');
+  if (accessText !== null) {
+    try {
+      const payload: unknown = JSON.parse(accessText);
+      accessClaims = jwtPayloadSchema.safeParse(payload);
+    } catch {
+      accessClaims = jwtPayloadSchema.safeParse(null);
+    }
   }
+
+  if (!accessClaims.success || accessClaims.data.exp === undefined)
+    throw new CodexTokenError('access token has no exp claim');
 
   const expiresAt = new Date(accessClaims.data.exp * 1000);
 
-  if (!Number.isFinite(expiresAt.getTime())) {
+  if (!Number.isFinite(expiresAt.getTime()))
     throw new CodexTokenError('access token has no exp claim');
-  }
 
-  if (idToken === null) {
+  if (idToken === null)
     return { expiresAt, accountId: null, accountLabel: null };
-  }
 
-  const idClaims = idPayloadSchema.safeParse(jwtPayload(idToken));
-
-  const accountClaims = idClaims.success
-    ? accountClaimsSchema.safeParse(
-        idClaims.data['https://api.openai.com/auth'],
-      )
-    : null;
-
-  const email = idClaims.success
-    ? z.string().safeParse(idClaims.data.email)
-    : null;
-
-  return {
-    expiresAt,
-    accountId: accountClaims?.success
-      ? (accountClaims.data.chatgpt_account_id ?? null)
-      : null,
-    accountLabel: email?.success ? email.data : null,
-  };
+  return { expiresAt, ...codexIdClaims(idToken) };
 }

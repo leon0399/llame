@@ -11,6 +11,7 @@ import {
   CodexTokenError,
   refreshCodexToken,
 } from './codex-oauth';
+import { fakeCodexJwt } from '../testing/codex-test-tokens';
 
 const servers: Array<Server> = [];
 
@@ -154,6 +155,16 @@ describe('refreshCodexToken', () => {
       outcome: 'unknown',
     });
   });
+  it('A successful answer above the body limit is unknown', async () => {
+    const issuer = await endpointFor(
+      200,
+      JSON.stringify({ access_token: 'a'.repeat(70_000) }),
+    );
+
+    await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
+      outcome: 'unknown',
+    });
+  });
 
   it('A connection refused before a response is not sent', async () => {
     await expect(
@@ -170,6 +181,32 @@ describe('refreshCodexToken', () => {
         { issuer: CODEX_ISSUER, fetch: rejectedFetch('ECONNRESET') },
         'refresh',
       ),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+  it('A TLS record failure is not classified as pre-send', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.reject(
+        new TypeError('fetch failed', {
+          cause: { code: 'ERR_SSL_DECRYPTION_FAILED_OR_BAD_RECORD_MAC' },
+        }),
+      );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('An outer non-matching code stops cause classification', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.reject(
+        Object.assign(new Error('reset'), {
+          code: 'ECONNRESET',
+          cause: { code: 'ECONNREFUSED' },
+        }),
+      );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
     ).resolves.toEqual({ outcome: 'unknown' });
   });
 
@@ -239,24 +276,12 @@ describe('refreshCodexToken', () => {
 });
 
 describe('codexTokenClaims', () => {
-  type JwtPayload = {
-    readonly exp?: number;
-    readonly email?: string;
-    readonly 'https://api.openai.com/auth'?: {
-      readonly chatgpt_account_id?: string;
-    };
-  };
-
-  function token(payload: JwtPayload): string {
-    return `header.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.signature`;
-  }
-
   it('Extracts expiry, account id, and email', () => {
     const expiresAt = new Date(1_900_000_000_000);
 
     const result = codexTokenClaims(
-      token({ exp: expiresAt.getTime() / 1000 }),
-      token({
+      fakeCodexJwt({ exp: expiresAt.getTime() / 1000 }),
+      fakeCodexJwt({
         email: 'owner@example.test',
         'https://api.openai.com/auth': { chatgpt_account_id: 'account' },
       }),
@@ -270,7 +295,7 @@ describe('codexTokenClaims', () => {
   });
 
   it('Throws without an expiry claim and does not include the token in the message', () => {
-    const accessToken = token({});
+    const accessToken = fakeCodexJwt({});
 
     try {
       codexTokenClaims(accessToken, null);

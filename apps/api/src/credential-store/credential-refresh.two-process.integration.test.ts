@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { sealPayload } from './credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
+import { fakeExpiringAccessToken } from '../testing/codex-test-tokens';
 
 const enabled = process.env.POSTGRES_URL !== undefined;
 const suite = enabled ? describe : describe.skip;
@@ -29,9 +30,7 @@ const peerOutputSchema = z.object({
 });
 
 function accessToken(): string {
-  const exp = Math.floor(Date.now() / 1000);
-
-  return `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp })).toString('base64url')}.sig`;
+  return fakeExpiringAccessToken(0);
 }
 
 suite('CredentialResolver across processes', () => {
@@ -114,12 +113,15 @@ suite('CredentialResolver across processes', () => {
       received += 1;
       request.resume();
 
+      let answered = false;
+
       const reply = () => {
+        if (answered) return;
+        answered = true;
         response.writeHead(200, { 'content-type': 'application/json' });
-        const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.new-sig`;
         response.end(
           JSON.stringify({
-            access_token: token,
+            access_token: fakeExpiringAccessToken(3600),
             refresh_token: 'rotated-refresh',
           }),
         );
@@ -127,6 +129,7 @@ suite('CredentialResolver across processes', () => {
 
       if (delayMs > 0) {
         releaseIssuer = reply;
+        setTimeout(reply, delayMs);
       } else {
         setTimeout(reply, 0);
       }
@@ -172,7 +175,7 @@ suite('CredentialResolver across processes', () => {
 
   it('Two processes need a refresh at the same time', async () => {
     received = 0;
-    await startIssuer(0);
+    await startIssuer(300);
     const name = `two-process-${randomUUID()}`;
     await seed(name);
     const first = startPeer(name, issuerUrl);

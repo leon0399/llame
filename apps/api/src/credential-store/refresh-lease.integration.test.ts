@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
@@ -12,11 +13,6 @@ const key = Buffer.alloc(32, 23).toString('base64');
 const ring = parseCredentialKeys([key]);
 
 type SqlClient = ReturnType<typeof postgres>;
-
-// PostgreSQL's now() must age in real time for lease expiry assertions.
-function pause(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds));
-}
 
 d('stored credential refresh lease', () => {
   let sql: SqlClient;
@@ -102,7 +98,7 @@ d('stored credential refresh lease', () => {
         leaseMs: 1,
       }),
     ).toBeDefined();
-    await pause(20);
+    await delay(20);
 
     const taken = await repository.takeRefreshLease({
       ...lease,
@@ -129,7 +125,7 @@ d('stored credential refresh lease', () => {
     expect(
       await repository.takeRefreshLease({ ...input, leaseMs: 1 }),
     ).toBeDefined();
-    await pause(20);
+    await delay(20);
     expect(await repository.markExchangeStarted(input)).toBe(false);
 
     expect(
@@ -181,7 +177,7 @@ d('stored credential refresh lease', () => {
       }),
     ).toBeUndefined();
     await repository.renewRefreshLease({ ...lease, leaseMs: 1 });
-    await pause(20);
+    await delay(20);
     expect(
       await repository.markAbandonedExchangeNeedsLogin({
         id: row.id,
@@ -197,7 +193,7 @@ d('stored credential refresh lease', () => {
 
     await repository.takeRefreshLease({ ...lease, leaseMs: 1 });
     await repository.markExchangeStarted(lease);
-    await pause(60);
+    await delay(60);
 
     const abandoned = await repository.markAbandonedExchangeNeedsLogin({
       id: row.id,

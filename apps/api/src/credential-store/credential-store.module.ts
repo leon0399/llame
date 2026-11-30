@@ -4,11 +4,11 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 
 import { CREDENTIAL_KEY_RING as KEY_RING_TOKEN } from './credential-key-ring';
 import { parseCredentialKeys } from './credential-keys';
+import { CredentialResolver } from './credential-resolver';
 import {
   CREDENTIAL_REFRESH_OPTIONS,
-  CredentialResolver,
   DEFAULT_CREDENTIAL_REFRESH_OPTIONS,
-} from './credential-resolver';
+} from './credential-refresh-options';
 import { CredentialKeyCheck } from './credential-key-check';
 import { StoredCredentialRepository } from './stored-credential.repository';
 

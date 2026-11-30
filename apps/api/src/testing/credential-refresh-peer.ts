@@ -5,11 +5,9 @@ import postgres from 'postgres';
 import { z } from 'zod';
 
 import { parseCredentialKeys } from '../credential-store/credential-keys';
-import {
-  CredentialResolver,
-  CredentialUnusableError,
-} from '../credential-store/credential-resolver';
-import type { CredentialRefreshOptions } from '../credential-store/credential-resolver';
+import { CredentialResolver } from '../credential-store/credential-resolver';
+import { CredentialUnusableError } from '../credential-store/credential-refresh-options';
+import type { CredentialRefreshOptions } from '../credential-store/credential-refresh-options';
 import { StoredCredentialRepository } from '../credential-store/stored-credential.repository';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
