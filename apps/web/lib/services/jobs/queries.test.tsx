@@ -44,7 +44,12 @@ function answerStops(statusByJob: Record<string, number>) {
     const url = input instanceof Request ? input.url : String(input);
     const jobId = url.split("/").at(-1) ?? "";
 
-    return Promise.resolve(jsonResponse({}, statusByJob[jobId] ?? 200));
+    const status = statusByJob[jobId] ?? 200;
+
+    const body =
+      status < 400 ? {} : { message: `Refused with ${String(status)}.` };
+
+    return Promise.resolve(jsonResponse(body, status));
   });
 }
 
@@ -57,7 +62,8 @@ describe("useStopChatJobs", () => {
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(Object.keys(result.current.failures)).toEqual(["job-2"]);
-    expect(result.current.failures["job-2"]).toMatch(/503/);
+    // The tooltip carries the API's own sentence, not the request line.
+    expect(result.current.failures["job-2"]).toBe("Refused with 503.");
   });
 
   it("does not report a job that settled before its stop arrived", async () => {
