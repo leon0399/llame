@@ -6,6 +6,7 @@ import {
   ExecutorGit,
   type ExecutorTarget,
 } from '../machines/executor-git.service';
+import { ExecutorGitError } from '../machines/executor-git-error';
 import { type WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import { type PermissionDecision } from '../tools/permissions/types';
 import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
@@ -56,6 +57,7 @@ const observed: GitWorktreeListResult = {
   worktrees: [
     {
       path: MAIN_PATH,
+      canonicalPath: MAIN_PATH,
       branch: 'main',
       head: 'a'.repeat(40),
       locked: false,
@@ -64,6 +66,7 @@ const observed: GitWorktreeListResult = {
     },
     {
       path: CHILD_PATH,
+      canonicalPath: CHILD_PATH,
       branch: 'feature',
       head: 'b'.repeat(40),
       locked: true,
@@ -72,6 +75,7 @@ const observed: GitWorktreeListResult = {
     },
     {
       path: 'machine://host-a/srv/discovered',
+      canonicalPath: 'machine://host-a/srv/discovered',
       branch: null,
       head: null,
       locked: false,
@@ -104,6 +108,9 @@ function makeService(
     readonly rows?: ReadonlyArray<CheckoutSummary>;
     readonly list?: GitWorktreeListResult;
     readonly decide?: (path: string) => PermissionDecision;
+    readonly allowsTool?: boolean;
+    readonly canonical?: ExecutorGit['canonical'];
+    readonly worktreeList?: ExecutorGit['worktreeList'];
   } = {},
 ) {
   const listCheckouts = vi
@@ -114,11 +121,17 @@ function makeService(
     listCheckouts,
   } satisfies Pick<CheckoutsService, 'listCheckouts'>;
 
-  const canonical = vi.fn().mockResolvedValue(MAIN_PATH);
+  const canonical = vi
+    .fn<ExecutorGit['canonical']>()
+    .mockImplementation(
+      options.canonical ?? (() => Promise.resolve(MAIN_PATH)),
+    );
 
   const worktreeList = vi
     .fn<ExecutorGit['worktreeList']>()
-    .mockResolvedValue(options.list ?? observed);
+    .mockImplementation(
+      options.worktreeList ?? (() => Promise.resolve(options.list ?? observed)),
+    );
 
   const executors = {
     locate: vi.fn().mockReturnValue(target),
@@ -131,7 +144,7 @@ function makeService(
   >;
 
   const admission = {
-    allowsTool: vi.fn().mockReturnValue(true),
+    allowsTool: vi.fn().mockReturnValue(options.allowsTool ?? true),
     decide: vi.fn().mockImplementation(options.decide ?? (() => allow)),
   } satisfies Pick<WorkspaceEntryAdmission, 'allowsTool' | 'decide'>;
 
@@ -324,6 +337,215 @@ describe('CheckoutInventoryService', () => {
     expect(worktreeList).not.toHaveBeenCalled();
   });
 
+  it('refuses the whole tool before canonicalization when the tool is not allowed', async () => {
+    const { service, canonical, worktreeList } = makeService({
+      allowsTool: false,
+    });
+
+    await expect(
+      failureOf(service.read('owner-a', MAIN_ID)),
+    ).resolves.toMatchObject({ statusCode: 403, code: 'tool_not_allowed' });
+    expect(canonical).not.toHaveBeenCalled();
+    expect(worktreeList).not.toHaveBeenCalled();
+  });
+
+  it('keeps unmatched registered rows unknown for a partial snapshot', async () => {
+    const { service } = makeService({
+      list: {
+        ...observed,
+        complete: false,
+        worktrees: [observed.worktrees[0]],
+      },
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    expect(result.entries[0]).toMatchObject({
+      checkout: { id: CHILD_ID },
+      observation: { state: 'unknown' },
+    });
+    expect(result.complete).toBe(false);
+  });
+
+  it('makes a filtered snapshot partial and never claims absent rows missing', async () => {
+    const otherChild: Checkout = {
+      ...child,
+      id: '3b6f5499-dde4-43cf-89fe-037998a0fe64',
+      path: 'machine://host-a/srv/other-worktree',
+    };
+
+    const { service } = makeService({
+      rows: [summary(main), summary(child), summary(otherChild)],
+      list: {
+        ...observed,
+        worktrees: [observed.worktrees[0], observed.worktrees[1]],
+      },
+      decide: (path) => (path === CHILD_PATH ? reject : allow),
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    const denied = result.entries.find(
+      (entry) => entry.kind === 'registered' && entry.checkout.id === CHILD_ID,
+    );
+
+    const absent = result.entries.find(
+      (entry) =>
+        entry.kind === 'registered' && entry.checkout.id === otherChild.id,
+    );
+
+    expect(denied).toMatchObject({
+      observation: { state: 'permission_denied' },
+    });
+    expect(absent).toMatchObject({ observation: { state: 'unknown' } });
+    expect(result.complete).toBe(false);
+  });
+
+  it('denies a canonical alias while retaining only owned metadata', async () => {
+    const aliasPath = 'machine://host-a/srv/alias/work';
+    const canonicalPath = 'machine://host-a/srv/private/work';
+
+    const aliasChild: Checkout = {
+      ...child,
+      path: aliasPath,
+    };
+
+    const aliasEntry = {
+      ...observed.worktrees[1],
+      path: aliasPath,
+      canonicalPath,
+    };
+
+    const { service } = makeService({
+      rows: [summary(main), summary(aliasChild)],
+      list: { ...observed, worktrees: [observed.worktrees[0], aliasEntry] },
+      decide: (path) => (path === canonicalPath ? reject : allow),
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    const alias = result.entries.find(
+      (entry) =>
+        entry.kind === 'registered' && entry.checkout.id === aliasChild.id,
+    );
+
+    expect(alias).toMatchObject({
+      checkout: { id: aliasChild.id, path: aliasPath },
+      observation: { state: 'permission_denied' },
+    });
+    expect(result.complete).toBe(false);
+    expect(result.entries).toHaveLength(1);
+  });
+
+  it('matches a missing registered row by listed path, not canonical ancestor', async () => {
+    const listedPath = 'machine://host-a/srv/alias/work';
+    const canonicalPath = 'machine://host-a/srv/private/work';
+    const aliasChild: Checkout = { ...child, path: listedPath };
+
+    const missingEntry = {
+      ...observed.worktrees[1],
+      path: listedPath,
+      canonicalPath,
+      pathState: 'missing' as const,
+    };
+
+    const { service } = makeService({
+      rows: [summary(main), summary(aliasChild)],
+      list: { ...observed, worktrees: [observed.worktrees[0], missingEntry] },
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    const alias = result.entries.find(
+      (entry) =>
+        entry.kind === 'registered' && entry.checkout.id === aliasChild.id,
+    );
+
+    expect(alias).toMatchObject({
+      checkout: { id: aliasChild.id, path: listedPath },
+      observation: { state: 'directory_missing', path: listedPath },
+    });
+  });
+
+  it('cancels the shared Git RPC when the caller aborts', async () => {
+    let rpcAborted = false;
+
+    const worktreeList = vi
+      .fn<ExecutorGit['worktreeList']>()
+      .mockImplementation(
+        (_target, _address, options = {}) =>
+          new Promise<GitWorktreeListResult>((_resolve, reject) => {
+            options.signal?.addEventListener(
+              'abort',
+              () => {
+                rpcAborted = true;
+                reject(new Error('aborted'));
+              },
+              { once: true },
+            );
+          }),
+      );
+
+    const caller = new AbortController();
+
+    const { service } = makeService({ worktreeList });
+
+    const pending = service.read('owner-a', MAIN_ID, {
+      signal: caller.signal,
+    });
+
+    await vi.waitFor(() => expect(worktreeList).toHaveBeenCalledOnce());
+    caller.abort(new Error('client disconnected'));
+
+    await expect(pending).rejects.toMatchObject({
+      message: 'The request was aborted.',
+    });
+    expect(rpcAborted).toBe(true);
+  });
+
+  it('bounds canonicalization by the five-second end-to-end deadline', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const seen: Array<{
+        readonly signal?: AbortSignal;
+        readonly budgetMs?: number;
+      }> = [];
+
+      const canonical = vi
+        .fn<ExecutorGit['canonical']>()
+        .mockImplementation((_target, _address, options = {}) => {
+          seen.push(options);
+
+          return new Promise<string>((_resolve, reject) => {
+            options.signal?.addEventListener(
+              'abort',
+              () => reject(new Error('aborted')),
+              { once: true },
+            );
+          });
+        });
+
+      const { service } = makeService({ canonical });
+      const pending = failureOf(service.read('owner-a', MAIN_ID));
+
+      await vi.advanceTimersByTimeAsync(0);
+      expect(canonical).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      await expect(pending).resolves.toMatchObject({
+        statusCode: 502,
+        code: 'git_failed',
+        message:
+          'The Git worktree inventory exceeded its five-second deadline.',
+      });
+      expect(seen[0]?.budgetMs).toBeLessThanOrEqual(5000);
+      expect(seen[0]?.signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it.each([
     ['busy', 'worktree_inventory_busy', 503],
     ['output_bound', 'worktree_inventory_limit', 502],
@@ -339,6 +561,45 @@ describe('CheckoutInventoryService', () => {
       ).resolves.toMatchObject({
         statusCode: status,
         code,
+        message:
+          type === 'busy'
+            ? 'The Machine is already serving its worktree listing limit.'
+            : 'The worktree inventory exceeded its result limit.',
+      });
+    },
+  );
+
+  it.each([
+    [
+      'machine_unavailable',
+      503,
+      'machine_unavailable',
+      'The Machine is unavailable.',
+    ],
+    [
+      'machine_update_required',
+      503,
+      'machine_update_required',
+      'The Machine daemon requires an update.',
+    ],
+  ] as const)(
+    'maps %s with a fixed redacted message',
+    async (errorCode, statusCode, responseCode, message) => {
+      const canonical = vi
+        .fn<ExecutorGit['canonical']>()
+        .mockRejectedValue(
+          new ExecutorGitError(errorCode, 'secret /srv/private/path'),
+        );
+
+      const { service } = makeService({ canonical });
+
+      await expect(
+        failureOf(service.read('owner-a', MAIN_ID)),
+      ).resolves.toEqual({
+        statusCode,
+        error: 'Service Unavailable',
+        code: responseCode,
+        message,
       });
     },
   );

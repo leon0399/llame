@@ -6,7 +6,11 @@ import {
 } from '@workspace/machine-protocol';
 
 import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
-import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
+import {
+  notFound,
+  repositoryFailure,
+  type RepositoryFailureCode,
+} from './failure';
 import {
   CheckoutWorktreeTreeResponse,
   type CheckoutWorktreeEntry,
@@ -19,7 +23,10 @@ import {
   type ExecutorGitCallOptions,
   type ExecutorTarget,
 } from '../machines/executor-git.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
+import {
+  ExecutorGitError,
+  type ExecutorGitErrorCode,
+} from '../machines/executor-git-error';
 import { type AdmissionMode, OWNER_ROUTE } from '../tools/permissions/admit';
 import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import {
@@ -85,6 +92,48 @@ type ObservationContext = {
   readonly discovered: Array<CheckoutWorktreeEntry>;
 };
 
+const EXECUTOR_FAILURES = {
+  invalid_path: {
+    code: 'invalid_path',
+    message: 'The checkout path is invalid.',
+  },
+  not_a_directory: {
+    code: 'not_a_directory',
+    message: 'The checkout path is not a directory.',
+  },
+  executor_unavailable: {
+    code: 'executor_unavailable',
+    message: 'The executor is unavailable.',
+  },
+  machine_unavailable: {
+    code: 'machine_unavailable',
+    message: 'The Machine is unavailable.',
+  },
+  machine_identity_mismatch: {
+    code: 'machine_identity_mismatch',
+    message: 'The Machine identity does not match its configured identity.',
+  },
+  machine_update_required: {
+    code: 'machine_update_required',
+    message: 'The Machine daemon requires an update.',
+  },
+  path_not_registered: {
+    code: 'permission_denied',
+    message: 'The host access policy does not allow this path.',
+  },
+  permission_denied: {
+    code: 'permission_denied',
+    message: 'The host access policy does not allow this path.',
+  },
+  git_failed: {
+    code: 'git_failed',
+    message: 'The worktree inventory failed on the Machine.',
+  },
+} satisfies Record<
+  ExecutorGitErrorCode,
+  { readonly code: RepositoryFailureCode; readonly message: string }
+>;
+
 @Injectable()
 export class CheckoutInventoryService {
   constructor(
@@ -132,7 +181,7 @@ export class CheckoutInventoryService {
       if (deadline.signal.aborted) throw error;
 
       if (error instanceof ExecutorGitError) {
-        throw repositoryFailure(checkoutFailureCode(error.code), error.message);
+        throw executorFailure(error);
       }
 
       throw error;
@@ -239,20 +288,25 @@ function createDeadline(input: AbortSignal | undefined): Deadline {
   const timeout = Promise.withResolvers<never>();
 
   const timer = setTimeout(() => {
-    controller.abort();
-    timeout.reject(
-      repositoryFailure(
-        'git_failed',
-        'The Git worktree inventory exceeded its five-second deadline.',
-      ),
+    const failure = repositoryFailure(
+      'git_failed',
+      'The Git worktree inventory exceeded its five-second deadline.',
     );
+
+    timeout.reject(failure);
+    controller.abort(failure);
   }, CHECKOUT_INVENTORY_DEADLINE_MS);
 
   const onAbort = () => {
-    if (input?.aborted === true) timeout.reject(input.reason);
+    if (input?.aborted === true) {
+      const reason = new Error('The request was aborted.');
+
+      timeout.reject(reason);
+      controller.abort(reason);
+    }
   };
 
-  if (input?.aborted === true) timeout.reject(input.reason);
+  if (input?.aborted === true) onAbort();
   else input?.addEventListener('abort', onAbort, { once: true });
 
   return {
@@ -302,6 +356,12 @@ function inventoryFailure(failure: GitFailure) {
         'The worktree inventory failed on the Machine.',
       );
   }
+}
+
+function executorFailure(error: ExecutorGitError) {
+  const failure = EXECUTOR_FAILURES[error.code];
+
+  return repositoryFailure(failure.code, failure.message);
 }
 
 function reconcile(input: ReconcileInput): CheckoutWorktreeTreeResponse {
@@ -368,9 +428,13 @@ function observeEntry(
   const entryMachine = machineName(entry.path) ?? input.target.executorId;
   const key = `${entryMachine}\u0000${entry.path}`;
   const row = rowsByKey.get(key);
-  const decision = input.admission.decide(entry.path, OWNER_ROUTE);
 
-  if (decision.decision === 'reject') {
+  const denied =
+    input.admission.decide(entry.path, OWNER_ROUTE).decision === 'reject' ||
+    input.admission.decide(entry.canonicalPath, OWNER_ROUTE).decision ===
+      'reject';
+
+  if (denied) {
     if (row === input.registered.main) {
       throw repositoryFailure(
         'permission_denied',

@@ -175,6 +175,23 @@ export class CheckoutWorktreeUnknownResponse {
   pathState?: 'unknown';
 }
 
+export class CheckoutWorktreeDiscoveredUnknownResponse {
+  @ApiProperty({ enum: ['unknown'] })
+  state!: 'unknown';
+
+  @ApiProperty()
+  path!: string;
+
+  @ApiProperty()
+  locked!: boolean;
+
+  @ApiProperty()
+  prunable!: boolean;
+
+  @ApiProperty({ enum: ['unknown'] })
+  pathState!: 'unknown';
+}
+
 export class RegisteredCheckoutWorktreeEntryResponse {
   @ApiProperty({ enum: ['registered'] })
   kind!: 'registered';
@@ -190,7 +207,22 @@ export class RegisteredCheckoutWorktreeEntryResponse {
       { $ref: getSchemaPath(CheckoutWorktreeRegistrationMissingResponse) },
       { $ref: getSchemaPath(CheckoutWorktreeUnknownResponse) },
     ],
-    discriminator: { propertyName: 'state' },
+    discriminator: {
+      propertyName: 'state',
+      mapping: {
+        observed: getSchemaPath(CheckoutWorktreeObservedResponse),
+        directory_missing: getSchemaPath(
+          CheckoutWorktreeDirectoryMissingResponse,
+        ),
+        permission_denied: getSchemaPath(
+          CheckoutWorktreePermissionDeniedResponse,
+        ),
+        git_registration_missing: getSchemaPath(
+          CheckoutWorktreeRegistrationMissingResponse,
+        ),
+        unknown: getSchemaPath(CheckoutWorktreeUnknownResponse),
+      },
+    },
   })
   observation!: CheckoutWorktreeObservation;
 }
@@ -203,9 +235,18 @@ export class DiscoveredCheckoutWorktreeEntryResponse {
     oneOf: [
       { $ref: getSchemaPath(CheckoutWorktreeObservedResponse) },
       { $ref: getSchemaPath(CheckoutWorktreeDirectoryMissingResponse) },
-      { $ref: getSchemaPath(CheckoutWorktreeUnknownResponse) },
+      { $ref: getSchemaPath(CheckoutWorktreeDiscoveredUnknownResponse) },
     ],
-    discriminator: { propertyName: 'state' },
+    discriminator: {
+      propertyName: 'state',
+      mapping: {
+        observed: getSchemaPath(CheckoutWorktreeObservedResponse),
+        directory_missing: getSchemaPath(
+          CheckoutWorktreeDirectoryMissingResponse,
+        ),
+        unknown: getSchemaPath(CheckoutWorktreeDiscoveredUnknownResponse),
+      },
+    },
   })
   observation!: DiscoveredCheckoutWorktreeEntry['observation'];
 }
@@ -217,6 +258,7 @@ export class DiscoveredCheckoutWorktreeEntryResponse {
   CheckoutWorktreePermissionDeniedResponse,
   CheckoutWorktreeRegistrationMissingResponse,
   CheckoutWorktreeUnknownResponse,
+  CheckoutWorktreeDiscoveredUnknownResponse,
   RegisteredCheckoutWorktreeEntryResponse,
   DiscoveredCheckoutWorktreeEntryResponse,
 )
@@ -225,11 +267,20 @@ export class CheckoutWorktreeTreeResponse {
   main!: RegisteredCheckoutWorktreeEntry;
 
   @ApiProperty({
-    oneOf: [
-      { $ref: getSchemaPath(RegisteredCheckoutWorktreeEntryResponse) },
-      { $ref: getSchemaPath(DiscoveredCheckoutWorktreeEntryResponse) },
-    ],
-    isArray: true,
+    type: 'array',
+    items: {
+      oneOf: [
+        { $ref: getSchemaPath(RegisteredCheckoutWorktreeEntryResponse) },
+        { $ref: getSchemaPath(DiscoveredCheckoutWorktreeEntryResponse) },
+      ],
+      discriminator: {
+        propertyName: 'kind',
+        mapping: {
+          registered: getSchemaPath(RegisteredCheckoutWorktreeEntryResponse),
+          discovered: getSchemaPath(DiscoveredCheckoutWorktreeEntryResponse),
+        },
+      },
+    },
   })
   entries!: Array<CheckoutWorktreeEntry>;
 

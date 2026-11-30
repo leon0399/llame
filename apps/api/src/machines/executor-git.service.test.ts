@@ -1053,6 +1053,7 @@ describe('ExecutorGit.worktreeList', () => {
             worktrees: [
               {
                 path: `${LOCAL_MACHINE}/srv/app`,
+                canonicalPath: `${LOCAL_MACHINE}/srv/app`,
                 branch: 'main',
                 head: 'a'.repeat(40),
                 locked: false,
@@ -1084,6 +1085,7 @@ describe('ExecutorGit.worktreeList', () => {
     worktrees: [
       {
         path: '/srv/app',
+        canonicalPath: '/srv/app',
         branch: 'main',
         head: 'a'.repeat(40),
         locked: false,
@@ -1104,6 +1106,7 @@ describe('ExecutorGit.worktreeList', () => {
             worktrees: LISTED.worktrees.map((entry) => ({
               ...entry,
               path: `${LOCAL_MACHINE}${entry.path}`,
+              canonicalPath: `${LOCAL_MACHINE}${entry.canonicalPath}`,
             })),
           },
         },
@@ -1118,6 +1121,7 @@ describe('ExecutorGit.worktreeList', () => {
       worktrees: LISTED.worktrees.map((entry) => ({
         ...entry,
         path: `${LOCAL_MACHINE}/srv/app`,
+        canonicalPath: `${LOCAL_MACHINE}/srv/app`,
       })),
     });
     const machine = await peer.session(0);
@@ -1143,6 +1147,7 @@ describe('ExecutorGit.worktreeList', () => {
             worktrees: [
               {
                 path: `machine://${NAS}${MACHINE_PATH}`,
+                canonicalPath: `machine://${NAS}${MACHINE_PATH}`,
                 branch: 'main',
                 head: 'a'.repeat(40),
                 locked: false,
@@ -1151,6 +1156,7 @@ describe('ExecutorGit.worktreeList', () => {
               },
               {
                 path: `machine://${NAS}/srv/trees/shop`,
+                canonicalPath: `machine://${NAS}/srv/trees/shop`,
                 branch: null,
                 head: null,
                 locked: true,
@@ -1174,6 +1180,7 @@ describe('ExecutorGit.worktreeList', () => {
       worktrees: [
         {
           path: LOCATOR,
+          canonicalPath: LOCATOR,
           branch: 'main',
           head: 'a'.repeat(40),
           locked: false,
@@ -1182,6 +1189,7 @@ describe('ExecutorGit.worktreeList', () => {
         },
         {
           path: `machine://${NAS}/srv/trees/shop`,
+          canonicalPath: `machine://${NAS}/srv/trees/shop`,
           branch: null,
           head: null,
           locked: true,
@@ -1214,6 +1222,7 @@ describe('ExecutorGit.worktreeList', () => {
             worktrees: [
               {
                 path: 'machine://other/srv/app',
+                canonicalPath: 'machine://other/srv/app',
                 branch: 'main',
                 head: 'a'.repeat(40),
                 locked: false,

@@ -391,6 +391,7 @@ describe('readGitWorktreeListResult', () => {
           worktrees: [
             {
               path: 'machine://devl/srv/app',
+              canonicalPath: 'machine://devl/srv/app',
               branch: 'main',
               head: 'a'.repeat(40),
               locked: false,
@@ -399,6 +400,7 @@ describe('readGitWorktreeListResult', () => {
             },
             {
               path: 'machine://devl/srv/trees/100%',
+              canonicalPath: 'machine://devl/srv/trees/100%',
               branch: null,
               head: '0'.repeat(64),
               locked: true,
@@ -418,6 +420,7 @@ describe('readGitWorktreeListResult', () => {
       worktrees: [
         {
           path: 'machine://devl/srv/app',
+          canonicalPath: 'machine://devl/srv/app',
           branch: 'main',
           head: 'a'.repeat(40),
           locked: false,
@@ -426,6 +429,7 @@ describe('readGitWorktreeListResult', () => {
         },
         {
           path: 'machine://devl/srv/trees/100%25',
+          canonicalPath: 'machine://devl/srv/trees/100%25',
           branch: null,
           head: null,
           locked: true,
@@ -448,6 +452,7 @@ describe('readGitWorktreeListResult', () => {
           worktrees: [
             {
               path: 'machine://host/srv/app',
+              canonicalPath: 'machine://host/srv/app',
               branch: 'main',
               head: null,
               locked: false,
@@ -497,7 +502,64 @@ describe('readGitWorktreeListResult', () => {
       {
         status: 'ok',
         mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [
+          {
+            path: 'machine://devl/srv/app',
+            branch: null,
+            head: null,
+            locked: false,
+            prunable: false,
+            pathState: 'present',
+          },
+        ],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
         observedAt: 'not-a-date',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [
+          {
+            path: 'machine://devl/srv/app',
+            branch: 'main',
+            locked: false,
+            prunable: false,
+            pathState: 'present',
+          },
+        ],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-02-31T12:00:00Z',
         expiresAt: '2026-11-30T12:00:05.000Z',
         complete: true,
         worktrees: [],

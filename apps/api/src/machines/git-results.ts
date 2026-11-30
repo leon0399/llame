@@ -24,6 +24,7 @@ import {
   type JsonValue,
   type SerializableValue,
 } from '@workspace/machine-protocol';
+import { z } from 'zod';
 
 import { formatMachineLocator, MACHINE_SCHEME } from './machine-locator';
 import { isCount, isFlag, isText, isTextList } from './machine-results';
@@ -73,10 +74,25 @@ function readOptionalHead(
 }
 
 function readTimestamp(value: SerializableValue): string | undefined {
-  if (!isText(value) || Number.isNaN(Date.parse(value))) return undefined;
+  if (!isText(value) || !RFC3339_TIMESTAMP.safeParse(value).success)
+    return undefined;
+  const year = Number(value.slice(0, 4));
+  const month = Number(value.slice(5, 7));
+  const day = Number(value.slice(8, 10));
+  const calendar = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    Number.isNaN(Date.parse(value)) ||
+    calendar.getUTCFullYear() !== year ||
+    calendar.getUTCMonth() !== month - 1 ||
+    calendar.getUTCDate() !== day
+  )
+    return undefined;
 
   return value;
 }
+
+const RFC3339_TIMESTAMP = z.string().datetime({ offset: true });
 
 const STDERR_FAILURE_TYPES = [
   'not_a_repository',
@@ -490,7 +506,11 @@ function readGitWorktreeEntry(
 ): GitWorktreeEntry | undefined {
   if (!isSerializableRecord(value)) return undefined;
 
+  if (!Object.hasOwn(value, 'branch') || !Object.hasOwn(value, 'head'))
+    return undefined;
+
   const path = readLocatorPath(machine, value['path']);
+  const canonicalPath = readLocatorPath(machine, value['canonicalPath']);
   const branch = readOptionalText(value['branch']);
   const head = readOptionalHead(value['head']);
   const locked = value['locked'];
@@ -499,6 +519,7 @@ function readGitWorktreeEntry(
 
   if (
     path === undefined ||
+    canonicalPath === undefined ||
     branch === undefined ||
     head === undefined ||
     !isFlag(locked) ||
@@ -511,6 +532,7 @@ function readGitWorktreeEntry(
 
   return {
     path: path.value,
+    canonicalPath: canonicalPath.value,
     branch: branch.value,
     head: head.value,
     locked,
