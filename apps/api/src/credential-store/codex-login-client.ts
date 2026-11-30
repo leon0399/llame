@@ -1,9 +1,6 @@
 import { z } from 'zod';
 
-import {
-  CODEX_CLIENT_ID,
-  type CodexOAuthEndpoint,
-} from './codex-oauth';
+import { CODEX_CLIENT_ID, type CodexOAuthEndpoint } from './codex-oauth';
 
 export const CODEX_LOOPBACK_PORTS: ReadonlyArray<number> = [1455, 1457];
 export const CODEX_CALLBACK_PATH = '/auth/callback';
@@ -14,12 +11,14 @@ const tokenAnswerSchema = z.object({
   refresh_token: z.string().min(1),
   id_token: z.string().min(1),
 });
+
 const deviceCodeAnswerSchema = z.object({
   device_auth_id: z.string().min(1),
   user_code: z.string().min(1).optional(),
   usercode: z.string().min(1).optional(),
   interval: z.union([z.string(), z.number()]).optional(),
 });
+
 const devicePollAnswerSchema = z.object({
   authorization_code: z.string().min(1),
   code_verifier: z.string().min(1),
@@ -35,7 +34,10 @@ export function codexAuthorizeUrl(input: {
     ['response_type', 'code'],
     ['client_id', CODEX_CLIENT_ID],
     ['redirect_uri', input.redirectUri],
-    ['scope', 'openid profile email offline_access api.connectors.read api.connectors.invoke'],
+    [
+      'scope',
+      'openid profile email offline_access api.connectors.read api.connectors.invoke',
+    ],
     ['code_challenge', input.codeChallenge],
     ['code_challenge_method', 'S256'],
     ['id_token_add_organizations', 'true'],
@@ -66,7 +68,9 @@ export async function exchangeCodexCode(
   const response = await sendCodeExchange(endpoint, input);
 
   if (!response.ok) {
-    throw new CodexLoginError('the token endpoint refused the authorization code');
+    throw new CodexLoginError(
+      'the token endpoint refused the authorization code',
+    );
   }
 
   return parseTokenAnswer(response);
@@ -95,7 +99,9 @@ async function sendCodeExchange(
       signal: AbortSignal.timeout(endpoint.timeoutMs ?? 45_000),
     });
   } catch {
-    throw new CodexLoginError('the token endpoint refused the authorization code');
+    throw new CodexLoginError(
+      'the token endpoint refused the authorization code',
+    );
   }
 }
 
@@ -156,7 +162,9 @@ export async function requestCodexDeviceCode(
   return parseDeviceCode(response, endpoint.issuer);
 }
 
-async function sendDeviceCodeRequest(endpoint: CodexOAuthEndpoint): Promise<Response> {
+async function sendDeviceCodeRequest(
+  endpoint: CodexOAuthEndpoint,
+): Promise<Response> {
   try {
     return await (endpoint.fetch ?? fetch)(
       `${endpoint.issuer}/api/accounts/deviceauth/usercode`,
@@ -179,8 +187,9 @@ async function parseDeviceCode(
 ): Promise<CodexDeviceCode> {
   try {
     const answer = deviceCodeAnswerSchema.safeParse(await response.json());
+
     const userCode = answer.success
-      ? answer.data.user_code ?? answer.data.usercode
+      ? (answer.data.user_code ?? answer.data.usercode)
       : undefined;
 
     if (!answer.success || userCode === undefined) {
@@ -210,7 +219,10 @@ export async function pollCodexDeviceCode(
     readonly now?: () => number;
     readonly sleep?: (ms: number) => Promise<void>;
   },
-): Promise<{ readonly authorizationCode: string; readonly codeVerifier: string }> {
+): Promise<{
+  readonly authorizationCode: string;
+  readonly codeVerifier: string;
+}> {
   const now = options.now ?? Date.now;
   const sleep = options.sleep ?? sleepFor;
 
@@ -240,7 +252,10 @@ async function sleepFor(ms: number): Promise<void> {
 async function pollDevice(
   endpoint: CodexOAuthEndpoint,
   device: CodexDeviceCode,
-): Promise<{ readonly authorizationCode: string; readonly codeVerifier: string } | null> {
+): Promise<{
+  readonly authorizationCode: string;
+  readonly codeVerifier: string;
+} | null> {
   const response = await sendDevicePoll(endpoint, device);
 
   if (response.status === 403 || response.status === 404) {
@@ -264,7 +279,10 @@ async function sendDevicePoll(
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ device_auth_id: device.deviceAuthId, user_code: device.userCode }),
+        body: JSON.stringify({
+          device_auth_id: device.deviceAuthId,
+          user_code: device.userCode,
+        }),
         redirect: 'error',
         signal: AbortSignal.timeout(endpoint.timeoutMs ?? 45_000),
       },
@@ -274,9 +292,10 @@ async function sendDevicePoll(
   }
 }
 
-async function parseDevicePoll(
-  response: Response,
-): Promise<{ readonly authorizationCode: string; readonly codeVerifier: string }> {
+async function parseDevicePoll(response: Response): Promise<{
+  readonly authorizationCode: string;
+  readonly codeVerifier: string;
+}> {
   try {
     const answer = devicePollAnswerSchema.safeParse(await response.json());
 
@@ -302,17 +321,20 @@ export async function revokeCodexRefreshToken(
   refreshToken: string,
 ): Promise<boolean> {
   try {
-    const response = await (endpoint.fetch ?? fetch)(`${endpoint.issuer}/oauth/revoke`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        token: refreshToken,
-        token_type_hint: 'refresh_token',
-        client_id: CODEX_CLIENT_ID,
-      }),
-      redirect: 'error',
-      signal: AbortSignal.timeout(10_000),
-    });
+    const response = await (endpoint.fetch ?? fetch)(
+      `${endpoint.issuer}/oauth/revoke`,
+      {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          token: refreshToken,
+          token_type_hint: 'refresh_token',
+          client_id: CODEX_CLIENT_ID,
+        }),
+        redirect: 'error',
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
 
     return response.ok;
   } catch {

@@ -112,10 +112,12 @@ export class StoredCredentialRepository {
       return row;
     });
   }
-  async reencrypt(input: {
-    readonly id: string;
-    readonly expectedVersion: number;
-  } & SealedPayload): Promise<Row | undefined> {
+  async reencrypt(
+    input: {
+      readonly id: string;
+      readonly expectedVersion: number;
+    } & SealedPayload,
+  ): Promise<Row | undefined> {
     return this.systemTransaction(async (tx) => {
       const [row] = await tx
         .update(storedCredentials)
@@ -134,7 +136,6 @@ export class StoredCredentialRepository {
       return row;
     });
   }
-
 
   async markNeedsLogin(input: {
     readonly id: string;

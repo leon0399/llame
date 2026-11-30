@@ -87,31 +87,31 @@ Rules for all layers:
 
 ## 4. Operations
 
-- [ ] 4.1 Add the Codex login with injected endpoints (D10). Until section 5 adds references, the
+- [x] 4.1 Add the Codex login with injected endpoints (D10). Until section 5 adds references, the
       harness injects the referenced names and their kinds. Proof, against the fake server and a
       real loopback listener: "A local login completes", "A callback with another state is refused",
       "An expired attempt is refused", "A pasted address completes a remote login", "A pasted
       address with another port is refused", "A pasted address of another attempt is refused", "A
       device login completes", "Device login is not enabled", "An answer without an account id
       fails the login", "A login replaces a Credential that needs login".
-- [ ] 4.2 Add disconnect with the Codex revoke. Proof: "Revocation fails after a local
+- [x] 4.2 Add disconnect with the Codex revoke. Proof: "Revocation fails after a local
       delete", "Disconnect with the key revokes the grant", "Disconnect after a lost key", and the local part of "Disconnect during a refresh"
       (the test holds a refresh after its send). The decrypted refresh token is a member of the command process's protected set before the revoke send.
-- [ ] 4.3 Add import and status (D11). Proof: "An import replaces a stored key", "An import refuses
+- [x] 4.3 Add import and status (D11). Proof: "An import replaces a stored key", "An import refuses
       a blank key", "An import before the keys are configured", "An import cannot write a login",
       "Status shows a Credential that needs login", "A stored Credential needs no config reference", "A command refuses a name that config does not reference", and no imported key in an argument, a log line,
       or a terminal echo.
-- [ ] 4.4 Add `rotate-keys` (D11). Proof: "Rotation moves each row to the first key", "An
+- [x] 4.4 Add `rotate-keys` (D11). Proof: "Rotation moves each row to the first key", "An
       interrupted rotation completes on a second run" (stop after half the rows), "A row that a
       stale writer wrote is reported", "A rotation during a refresh", also with a refresh that starts between the rotation read and its write.
-- [ ] 4.5 Add the command bootstrap with no package script (D11). Proof, in a harness with captured
+- [x] 4.5 Add the command bootstrap with no package script (D11). Proof, in a harness with captured
       writers and logger: "A command starts no worker", "A failed exchange logs no login material",
       and "A removed key stops startup" and "A stored Credential without keys stops startup" for
       `login`.
 - [ ] 4.6 Do one live Codex login, refresh, and revoke at `auth.openai.com` through the harness,
       with an account from Leo. Record the result in the PR. If the issuer refuses
       `originator=llame` or another detail, stop before section 5 and tell Leo.
-- [ ] 4.7 Amend the changeset. Proof: `pnpm lint:markdown`.
+- [x] 4.7 Amend the changeset. Proof: `pnpm lint:markdown`.
 
 ## 5. Consumers
 

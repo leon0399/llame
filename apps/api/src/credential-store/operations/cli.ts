@@ -1,6 +1,7 @@
 import { createInterface } from 'node:readline';
 import { config } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
+import { z } from 'zod';
 
 import { CODEX_ISSUER } from '../codex-oauth';
 import { CodexLoginService } from '../codex-login';
@@ -17,11 +18,13 @@ async function readAll(): Promise<string> {
   const chunks: Array<Buffer> = [];
 
   for await (const chunk of process.stdin) {
-    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const bytes = z.instanceof(Buffer).or(z.string()).parse(chunk);
+    chunks.push(Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes));
   }
 
   return Buffer.concat(chunks).toString('utf8');
 }
+
 async function* readLines(): AsyncIterable<string> {
   const input = createInterface({ input: process.stdin });
 
@@ -32,19 +35,19 @@ async function* readLines(): AsyncIterable<string> {
   }
 }
 
-
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
-  const module =
+
+  const applicationModule =
     argv[0] === 'status' || argv[0] === 'disconnect'
       ? CredentialMaintenanceModule
       : CredentialCommandModule;
-  const app = await NestFactory.createApplicationContext(module, {
+
+  const app = await NestFactory.createApplicationContext(applicationModule, {
     logger: ['error', 'warn'],
   });
 
   try {
-
     return await runCredentialCommand(argv, {
       operations: app.get(CredentialOperations),
       login: app.get(CodexLoginService),

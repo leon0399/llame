@@ -1,6 +1,12 @@
 import { CodexLoginService } from '../codex-login';
-import { CodexDeviceLoginDisabledError, CodexLoginError } from '../codex-login-client';
-import { CredentialCommandError, CredentialOperations } from '../credential-operations';
+import {
+  CodexDeviceLoginDisabledError,
+  CodexLoginError,
+} from '../codex-login-client';
+import {
+  CredentialCommandError,
+  CredentialOperations,
+} from '../credential-operations';
 import type { CredentialStatusLine } from '../credential-operations';
 import type { CodexOAuthEndpoint } from '../codex-oauth';
 
@@ -26,6 +32,7 @@ function formatStatus(line: CredentialStatusLine): string {
 
 function usage(err: (line: string) => void): number {
   err(USAGE);
+
   return 2;
 }
 
@@ -43,8 +50,10 @@ async function runLogin(
 ): Promise<number> {
   if (argv.length < 2 || argv.length > 3) return usage(deps.err);
   const device = argv[2] === '--device';
+
   if (argv.length === 3 && !device) return usage(deps.err);
   const name = argv[1];
+
   if (name === undefined) return usage(deps.err);
 
   deps.operations.assertReferenced(name, 'openai-codex');
@@ -54,6 +63,7 @@ async function runLogin(
     { endpoint: deps.endpoint, device },
   );
   deps.out(`Credential ${name} stored.`);
+
   return 0;
 }
 
@@ -63,11 +73,13 @@ async function runImport(
 ): Promise<number> {
   if (argv.length !== 2) return usage(deps.err);
   const name = argv[1];
+
   if (name === undefined) return usage(deps.err);
 
   deps.operations.assertReferenced(name, 'api-key');
   await deps.operations.importStaticKey(name, await deps.readAll());
   deps.out(`Credential ${name} imported.`);
+
   return 0;
 }
 
@@ -79,6 +91,7 @@ async function runStatus(
   const lines = await deps.operations.status(argv[1]);
 
   for (const line of lines) deps.out(formatStatus(line));
+
   return 0;
 }
 
@@ -88,14 +101,21 @@ async function runDisconnect(
 ): Promise<number> {
   if (argv.length !== 2) return usage(deps.err);
   const name = argv[1];
+
   if (name === undefined) return usage(deps.err);
   const result = await deps.operations.disconnect(name, deps.endpoint);
 
   deps.out(`Credential ${name} ${result.deleted ? 'deleted.' : 'not stored.'}`);
+
   if (result.revocation === 'confirmed') deps.out('Revocation confirmed.');
+
   if (result.revocation === 'failed') deps.out('Revocation not confirmed.');
+
   if (result.revocation === 'not_attempted')
-    deps.out('Revocation was not attempted: the key that encrypted it is not configured.');
+    deps.out(
+      'Revocation was not attempted: the key that encrypted it is not configured.',
+    );
+
   return result.revocation === 'failed' ? 1 : 0;
 }
 
@@ -106,8 +126,12 @@ async function runRotate(
   if (argv.length !== 1) return usage(deps.err);
   const result = await deps.operations.rotateKeys();
 
-  deps.out(`Rotated ${result.rotated}; skipped ${result.skipped.length}; remaining ${result.remaining}.`);
+  deps.out(
+    `Rotated ${result.rotated}; skipped ${result.skipped.length}; remaining ${result.remaining}.`,
+  );
+
   for (const name of result.skipped) deps.out(`Skipped ${name}.`);
+
   return result.remaining > 0 ? 1 : 0;
 }
 
@@ -116,12 +140,18 @@ async function dispatch(
   deps: CredentialCommandDependencies,
 ): Promise<number> {
   switch (argv[0]) {
-    case 'login': return runLogin(argv, deps);
-    case 'import': return runImport(argv, deps);
-    case 'status': return runStatus(argv, deps);
-    case 'disconnect': return runDisconnect(argv, deps);
-    case 'rotate-keys': return runRotate(argv, deps);
-    default: return usage(deps.err);
+    case 'login':
+      return runLogin(argv, deps);
+    case 'import':
+      return runImport(argv, deps);
+    case 'status':
+      return runStatus(argv, deps);
+    case 'disconnect':
+      return runDisconnect(argv, deps);
+    case 'rotate-keys':
+      return runRotate(argv, deps);
+    default:
+      return usage(deps.err);
   }
 }
 
@@ -134,6 +164,7 @@ export async function runCredentialCommand(
   } catch (error: unknown) {
     if (knownError(error)) deps.err(error.message);
     else deps.err('credential command failed');
+
     return 1;
   }
 }

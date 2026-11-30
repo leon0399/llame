@@ -16,3 +16,8 @@
   token is sent, and an exchange with an unknown outcome is never sent again:
   the Credential then needs a new login. Values read from the store join the
   process's configured credential set before their first use.
+- Operator commands for Credentials run inside the installation, without a
+  llame user session: Codex login through the loopback redirect, a pasted
+  redirect address, or a device code; static key import from standard input;
+  status; disconnect with Codex revocation; and offline key rotation.
+  They are not exposed as package scripts yet.

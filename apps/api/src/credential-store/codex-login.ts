@@ -8,6 +8,7 @@ import {
 import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 
+import { isString } from '@workspace/runtime-safety';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { protectStoredValue } from '../instance-config/configured-credentials';
 import { CREDENTIAL_KEY_RING } from './credential-key-ring';
@@ -49,6 +50,18 @@ type Authorization = {
 
 type CallbackResult = { readonly code: string };
 
+function protectLoginValues(
+  config: InstanceConfigService,
+  answer: CodexLoginTokens,
+  accountId: string,
+): void {
+  protectStoredValue(config.config, answer.accessToken);
+  protectStoredValue(config.config, answer.refreshToken);
+  protectStoredValue(config.config, answer.idToken);
+  protectStoredValue(config.config, accountId);
+}
+
+const stopNoop = () => {};
 const DEFAULT_ATTEMPT_MS = 600_000;
 const DEVICE_ATTEMPT_MS = 15 * 60_000;
 const ONBOARDING_SUFFIX = '.onboarding_entrypoint=life_sciences';
@@ -86,6 +99,7 @@ function callbackFromRequest(
 
   if (request.method !== 'GET' || requestUrl.pathname !== CODEX_CALLBACK_PATH) {
     respond(response, 404, 'Not found');
+
     return null;
   }
 
@@ -97,18 +111,27 @@ function callbackFromRequest(
   const code = requestUrl.searchParams.get('code');
   const receivedState = requestUrl.searchParams.get('state');
 
-  if (!constantStateMatch(receivedState, state) || code === null || code === '') {
+  if (
+    !constantStateMatch(receivedState, state) ||
+    code === null ||
+    code === ''
+  ) {
     respond(response, 400, 'Invalid authorization callback');
+
     return null;
   }
 
   respond(response, 200, 'Login complete. You may close this window.');
+
   return { code };
 }
 
-async function bindLoopback(ports: ReadonlyArray<number>): Promise<{ server: Server; port: number }> {
+async function bindLoopback(
+  ports: ReadonlyArray<number>,
+): Promise<{ server: Server; port: number }> {
   for (const port of ports) {
     const server = createServer();
+
     const bound = await new Promise<number | null>((resolve, reject) => {
       server.once('error', (error: NodeJS.ErrnoException) => {
         if (error.code === 'EADDRINUSE') resolve(null);
@@ -116,10 +139,13 @@ async function bindLoopback(ports: ReadonlyArray<number>): Promise<{ server: Ser
       });
       server.listen(port, '127.0.0.1', () => {
         const address = server.address();
-        if (address === null || typeof address === 'string') {
+
+        if (address === null || isString(address)) {
           reject(new CodexLoginError('could not bind the login callback'));
+
           return;
         }
+
         resolve(address.port);
       });
     }).catch((error: unknown) => {
@@ -152,13 +178,18 @@ function listenForCallback(
   server.on('request', (request, response) => {
     try {
       const result = callbackFromRequest(request, response, attempt.state);
+
       if (result !== null) {
         if (attempt.now() - attempt.startedAt >= attempt.attemptMs)
           finish(new CodexLoginError('the login attempt expired'));
         else finish(null, result.code);
       }
     } catch (error) {
-      finish(error instanceof Error ? error : new CodexLoginError('Codex authorization failed'));
+      finish(
+        error instanceof Error
+          ? error
+          : new CodexLoginError('Codex authorization failed'),
+      );
     }
   });
 }
@@ -170,16 +201,19 @@ async function awaitCallback(
 ): Promise<string> {
   const { promise, resolve, reject } = Promise.withResolvers<string>();
   let settled = false;
-  let stopLines = () => {};
+  let stopLines = stopNoop;
+
   const finish: FinishLogin = (error, code) => {
     if (settled) return;
     settled = true;
     clearTimeout(expiry);
     stopLines();
+
     if (error !== null) reject(error);
     else if (code !== undefined) resolve(code);
     else reject(new CodexLoginError('invalid login completion'));
   };
+
   const expiry = setTimeout(
     () => finish(new CodexLoginError('the login attempt expired')),
     Math.max(0, attempt.attemptMs - (attempt.now() - attempt.startedAt)),
@@ -189,6 +223,7 @@ async function awaitCallback(
   void readPastedLines(io, attempt, finish, (stop) => {
     stopLines = stop;
   });
+
   return promise;
 }
 
@@ -201,36 +236,49 @@ async function readPastedLines(
   const expected = new URL(attempt.redirectUri);
   const iterator = io.lines[Symbol.asyncIterator]();
   let stopped = false;
+
   const stop = () => {
     if (stopped) return;
     stopped = true;
     void iterator.return?.();
   };
+
   setStop(stop);
 
   try {
     while (!stopped) {
       const next = await iterator.next();
+
       if (next.done) return;
       const code = pastedCallback(next.value, expected, attempt.state);
+
       if (code === null) {
         io.out('Refused pasted login address: it does not match this attempt.');
         continue;
       }
+
       if (attempt.now() - attempt.startedAt >= attempt.attemptMs)
         finish(new CodexLoginError('the login attempt expired'));
       else finish(null, code);
+
       return;
     }
   } catch (error) {
-    finish(error instanceof Error ? error : new CodexLoginError('could not read login input'));
+    finish(
+      error instanceof Error
+        ? error
+        : new CodexLoginError('could not read login input'),
+    );
   } finally {
     stop();
   }
 }
 
-
-function pastedCallback(value: string, expected: URL, state: string): string | null {
+function pastedCallback(
+  value: string,
+  expected: URL,
+  state: string,
+): string | null {
   let parsed: URL;
 
   try {
@@ -244,9 +292,11 @@ function pastedCallback(value: string, expected: URL, state: string): string | n
     parsed.port !== expected.port ||
     parsed.pathname !== CODEX_CALLBACK_PATH ||
     !constantStateMatch(parsed.searchParams.get('state'), state)
-  ) return null;
+  )
+    return null;
 
   const code = parsed.searchParams.get('code');
+
   return code === null || code === '' ? null : code;
 }
 
@@ -262,8 +312,11 @@ async function writeLoginPayload(
     readonly expiresAt: Date;
     readonly accountLabel: string | null;
   },
-): Promise<{ readonly version: number; readonly accountLabel: string | null } | undefined> {
+): Promise<
+  { readonly version: number; readonly accountLabel: string | null } | undefined
+> {
   const { id, ...sealedPayload } = payload;
+
   if (existing === undefined) {
     const inserted = await repository.insertInstallation({
       id,
@@ -272,6 +325,7 @@ async function writeLoginPayload(
       kind: 'oauth',
       ...sealedPayload,
     });
+
     return { version: inserted.version, accountLabel: inserted.accountLabel };
   }
 
@@ -280,9 +334,34 @@ async function writeLoginPayload(
     expectedVersion: existing.version,
     ...sealedPayload,
   });
+
   return replaced === undefined
     ? undefined
     : { version: replaced.version, accountLabel: replaced.accountLabel };
+}
+
+function sealLoginPayload(
+  ring: CredentialKeyRing,
+  target: { readonly id: string; readonly name: string },
+  answer: CodexLoginTokens,
+  accountId: string,
+) {
+  const binding = {
+    ...target,
+    ownerUserId: null,
+    service: 'openai-codex' as const,
+    kind: 'oauth' as const,
+  };
+
+  return {
+    id: target.id,
+    ...sealPayload(ring, binding, {
+      accessToken: answer.accessToken,
+      refreshToken: answer.refreshToken,
+      idToken: answer.idToken,
+      accountId,
+    }),
+  };
 }
 
 @Injectable()
@@ -300,18 +379,23 @@ export class CodexLoginService {
     name: string,
     io: CodexLoginIo,
     options: CodexLoginOptions,
-  ): Promise<{ readonly version: number; readonly accountLabel: string | null }> {
+  ): Promise<{
+    readonly version: number;
+    readonly accountLabel: string | null;
+  }> {
     if (this.ring.primary === null)
       throw new CodexLoginError('credentialStore.keys is necessary');
 
     const authorization = options.device
       ? await this.deviceAuthorization(io, options)
       : await this.loopbackAuthorization(io, options);
+
     const answer = await exchangeCodexCode(options.endpoint, {
       code: authorization.code,
       redirectUri: authorization.redirectUri,
       codeVerifier: authorization.codeVerifier,
     });
+
     const claims = codexTokenClaims(answer.accessToken, answer.idToken);
 
     if (claims.accountId === null)
@@ -327,6 +411,7 @@ export class CodexLoginService {
     const device = await requestCodexDeviceCode(options.endpoint);
     io.out(`Enter code ${device.userCode} at ${device.verificationUrl}`);
     const now = options.now ?? Date.now;
+
     const result = await pollCodexDeviceCode(options.endpoint, device, {
       deadline: now() + DEVICE_ATTEMPT_MS,
       now,
@@ -348,18 +433,25 @@ export class CodexLoginService {
     const verifier = base64url(randomBytes(64));
     const challenge = base64url(createHash('sha256').update(verifier).digest());
     const state = base64url(randomBytes(32));
-    const { server, port } = await bindLoopback(options.ports ?? CODEX_LOOPBACK_PORTS);
+
+    const { server, port } = await bindLoopback(
+      options.ports ?? CODEX_LOOPBACK_PORTS,
+    );
+
     const redirectUri = `http://127.0.0.1:${port}${CODEX_CALLBACK_PATH}`;
 
     try {
       if ((options.now ?? Date.now)() - startedAt >= attemptMs)
         throw new CodexLoginError('the login attempt expired');
-      io.out(codexAuthorizeUrl({
-        issuer: options.endpoint.issuer,
-        redirectUri,
-        state,
-        codeChallenge: challenge,
-      }));
+      io.out(
+        codexAuthorizeUrl({
+          issuer: options.endpoint.issuer,
+          redirectUri,
+          state,
+          codeChallenge: challenge,
+        }),
+      );
+
       const code = await awaitCallback(server, io, {
         redirectUri,
         state,
@@ -367,6 +459,7 @@ export class CodexLoginService {
         attemptMs,
         now: options.now ?? Date.now,
       });
+
       return { code, redirectUri, codeVerifier: verifier };
     } finally {
       server.close();
@@ -378,34 +471,34 @@ export class CodexLoginService {
     answer: CodexLoginTokens,
     claims: CodexTokenClaims,
     accountId: string,
-  ): Promise<{ readonly version: number; readonly accountLabel: string | null }> {
-    protectStoredValue(this.config.config, answer.accessToken);
-    protectStoredValue(this.config.config, answer.refreshToken);
-    protectStoredValue(this.config.config, answer.idToken);
-    protectStoredValue(this.config.config, accountId);
+  ): Promise<{
+    readonly version: number;
+    readonly accountLabel: string | null;
+  }> {
+    protectLoginValues(this.config, answer, accountId);
 
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const existing = await this.repository.findInstallationByName(name);
       const id = existing?.id ?? randomUUID();
-      const binding = {
-        id,
-        ownerUserId: null,
-        name,
-        service: 'openai-codex' as const,
-        kind: 'oauth' as const,
-      };
-      const sealed = sealPayload(this.ring, binding, {
-        accessToken: answer.accessToken,
-        refreshToken: answer.refreshToken,
-        idToken: answer.idToken,
+
+      const payload = sealLoginPayload(
+        this.ring,
+        { id, name },
+        answer,
         accountId,
-      });
+      );
+
       const persisted = await writeLoginPayload(
         this.repository,
         existing,
         name,
-        { id, ...sealed, expiresAt: claims.expiresAt, accountLabel: claims.accountLabel },
+        {
+          ...payload,
+          expiresAt: claims.expiresAt,
+          accountLabel: claims.accountLabel,
+        },
       );
+
       if (persisted !== undefined) return persisted;
     }
 

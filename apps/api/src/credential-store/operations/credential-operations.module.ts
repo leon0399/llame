@@ -8,7 +8,10 @@ import { parseCredentialKeys } from '../credential-keys';
 import type { CredentialKind } from '../credential-resolver';
 import { CredentialStoreModule } from '../credential-store.module';
 import { StoredCredentialRepository } from '../stored-credential.repository';
-import { CREDENTIAL_REFERENCES, CredentialOperations } from '../credential-operations';
+import {
+  CREDENTIAL_REFERENCES,
+  CredentialOperations,
+} from '../credential-operations';
 
 @Module({
   imports: [CoreInfraModule, CredentialStoreModule],

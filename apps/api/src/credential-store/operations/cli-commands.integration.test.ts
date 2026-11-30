@@ -10,14 +10,21 @@ import { Test } from '@nestjs/testing';
 import type { TestingModule } from '@nestjs/testing';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { isString } from '@workspace/runtime-safety';
 
 import { CoreInfraModule } from '../../core-infra.module';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { PgBossQueueService } from '../../queue/pgboss-queue.service';
-import { CredentialCommandModule, CredentialMaintenanceModule } from './credential-operations.module';
+import {
+  CredentialCommandModule,
+  CredentialMaintenanceModule,
+} from './credential-operations.module';
 import { runCredentialCommand } from './cli-commands';
-import { CREDENTIAL_REFERENCES, CredentialOperations } from '../credential-operations';
+import {
+  CREDENTIAL_REFERENCES,
+  CredentialOperations,
+} from '../credential-operations';
 import { CODEX_ISSUER } from '../codex-oauth';
 import { CodexLoginService } from '../codex-login';
 import type { PayloadBinding } from '../credential-cipher';
@@ -42,17 +49,20 @@ async function startRejectingIssuer() {
     response.writeHead(400, { 'content-type': 'application/json' });
     response.end(JSON.stringify({ error: 'invalid_grant' }));
   });
+
   const bound = Promise.withResolvers<number>();
   server.once('error', bound.reject);
   server.listen(0, '127.0.0.1', () => {
     const address = server.address();
-    if (address === null || typeof address === 'string') {
+
+    if (address === null || isString(address)) {
       bound.reject(new Error('issuer failed to bind'));
     } else {
       bound.resolve(address.port);
     }
   });
   const port = await bound.promise;
+
   return { server, issuer: `http://127.0.0.1:${port}` };
 }
 
@@ -67,26 +77,31 @@ async function runLoginFailure(
   const out: Array<string> = [];
   const err: Array<string> = [];
   const authorizationReady = Promise.withResolvers<string>();
+
   const command = runCredentialCommand(['login', 'codex-login'], {
     operations: moduleRef.get(CredentialOperations),
     login: moduleRef.get(CodexLoginService),
     endpoint: { issuer: endpoint },
-    readAll: async () => '',
-    lines: [],
+    readAll: () => Promise.resolve(''),
+    lines: (async function* () {})(),
     out: (line) => {
       out.push(line);
       authorizationReady.resolve(line);
     },
     err: (line) => err.push(line),
   });
+
   const authorization = new URL(await authorizationReady.promise);
   const redirect = authorization.searchParams.get('redirect_uri');
   const state = authorization.searchParams.get('state');
-  if (redirect === null || state === null) throw new Error('invalid authorization URL');
+
+  if (redirect === null || state === null)
+    throw new Error('invalid authorization URL');
   const callback = new URL(redirect);
   callback.searchParams.set('code', 'code-secret-value');
   callback.searchParams.set('state', state);
   await fetch(callback);
+
   return { code: await command, err, out };
 }
 
@@ -109,21 +124,43 @@ describeWithDb('credential CLI commands', () => {
       .compile();
   }
 
-  async function seed(name: string, service: 'static' | 'openai-codex'): Promise<string> {
+  async function seed(
+    name: string,
+    service: 'static' | 'openai-codex',
+  ): Promise<string> {
     const id = randomUUID();
     const kind = service === 'static' ? 'api_key' : 'oauth';
-    const binding: PayloadBinding = { id, ownerUserId: null, name, service, kind };
-    const payload = service === 'static'
-      ? { key: 'secret-value' }
-      : { accessToken: 'access-secret', refreshToken: 'refresh-secret', idToken: 'id-secret', accountId: 'acct' };
+
+    const binding: PayloadBinding = {
+      id,
+      ownerUserId: null,
+      name,
+      service,
+      kind,
+    };
+
+    const payload =
+      service === 'static'
+        ? { key: 'secret-value' }
+        : {
+            accessToken: 'access-secret',
+            refreshToken: 'refresh-secret',
+            idToken: 'id-secret',
+            accountId: 'acct',
+          };
+
     const sealed = sealPayload(parseCredentialKeys([key]), binding, payload);
     await repository.insertInstallation({
-      ...binding,
+      id,
+      name,
+      service: binding.service,
+      kind: binding.kind,
       ...sealed,
       expiresAt: null,
       accountLabel: service === 'static' ? null : 'person@example.test',
     });
     insertedIds.push(id);
+
     return id;
   }
 
@@ -140,9 +177,14 @@ describeWithDb('credential CLI commands', () => {
   afterEach(async () => {
     const ids = new Set(insertedIds.splice(0));
     const rows = await repository.listInstallation();
-    await Promise.all(rows.filter((row) => ids.has(row.id)).map((row) =>
-      repository.deleteById({ id: row.id, expectedVersion: row.version }),
-    ));
+    await Promise.all(
+      rows
+        .filter((row) => ids.has(row.id))
+        .map((row) =>
+          repository.deleteById({ id: row.id, expectedVersion: row.version }),
+        ),
+    );
+
     if (originalConfigPath === undefined) delete process.env.LLAME_CONFIG_PATH;
     else process.env.LLAME_CONFIG_PATH = originalConfigPath;
     rmSync(tempDir, { recursive: true, force: true });
@@ -153,23 +195,38 @@ describeWithDb('credential CLI commands', () => {
   });
 
   it('A command starts no worker', async () => {
-    const app = await NestFactory.createApplicationContext(CredentialMaintenanceModule, { logger: false });
-    await expect(Promise.resolve().then(() => app.get(PgBossQueueService, { strict: false }))).rejects.toThrow(Error);
-    await expect(Promise.resolve().then(() => app.get(HttpAdapterHost, { strict: false }))).rejects.toThrow(Error);
+    const app = await NestFactory.createApplicationContext(
+      CredentialMaintenanceModule,
+      { logger: false },
+    );
+
+    await expect(
+      Promise.resolve().then(() =>
+        app.get(PgBossQueueService, { strict: false }),
+      ),
+    ).rejects.toThrow(Error);
+    await expect(
+      Promise.resolve().then(() => app.get(HttpAdapterHost, { strict: false })),
+    ).rejects.toThrow(Error);
     await app.close();
   });
 
   it('Import prints no key and stores it', async () => {
-    const moduleRef = await maintenanceModule(new Map([['static-name', 'api-key']]), [key]);
+    const moduleRef = await maintenanceModule(
+      new Map([['static-name', 'api-key']]),
+      [key],
+    );
+
     await moduleRef.init();
     const out: Array<string> = [];
     const err: Array<string> = [];
+
     const code = await runCredentialCommand(['import', 'static-name'], {
       operations: moduleRef.get(CredentialOperations),
       login: moduleRef.get(CodexLoginService),
       endpoint: { issuer: CODEX_ISSUER },
-      readAll: async () => 'secret-value\n',
-      lines: [],
+      readAll: () => Promise.resolve('secret-value\n'),
+      lines: (async function* () {})(),
       out: (line) => out.push(line),
       err: (line) => err.push(line),
     });
@@ -177,21 +234,29 @@ describeWithDb('credential CLI commands', () => {
     expect(code).toBe(0);
     expect(out).toEqual(['Credential static-name imported.']);
     expect([...out, ...err].join('\n')).not.toContain('secret-value');
-    expect(await repository.findInstallationByName('static-name')).toBeDefined();
+    expect(
+      await repository.findInstallationByName('static-name'),
+    ).toBeDefined();
     await moduleRef.close();
   });
 
   it('A failed exchange logs no login material', async () => {
     const { server, issuer } = await startRejectingIssuer();
+
     const moduleRef = await maintenanceModule(
       new Map([['codex-login', 'openai-codex']]),
       [key],
     );
-    const logger = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
+
+    const logger = vi
+      .spyOn(Logger, 'error')
+      .mockImplementation(() => undefined);
+
     await moduleRef.init();
 
     try {
       const result = await runLoginFailure(moduleRef, issuer);
+
       const output = [
         ...result.out,
         ...result.err,
@@ -203,7 +268,9 @@ describeWithDb('credential CLI commands', () => {
       expect(output).not.toContain('code_verifier');
       expect(output).not.toContain('access_token');
       expect(output).not.toContain('refresh_token');
-      expect(result.err).toEqual(['the token endpoint refused the authorization code']);
+      expect(result.err).toEqual([
+        'the token endpoint refused the authorization code',
+      ]);
     } finally {
       logger.mockRestore();
       await moduleRef.close();
@@ -215,15 +282,21 @@ describeWithDb('credential CLI commands', () => {
 
   it('Status output has no token text', async () => {
     await seed('codex-status', 'openai-codex');
-    const moduleRef = await maintenanceModule(new Map([['codex-status', 'openai-codex']]), [key]);
+
+    const moduleRef = await maintenanceModule(
+      new Map([['codex-status', 'openai-codex']]),
+      [key],
+    );
+
     await moduleRef.init();
     const out: Array<string> = [];
+
     const code = await runCredentialCommand(['status'], {
       operations: moduleRef.get(CredentialOperations),
       login: moduleRef.get(CodexLoginService),
       endpoint: { issuer: CODEX_ISSUER },
-      readAll: async () => '',
-      lines: [],
+      readAll: () => Promise.resolve(''),
+      lines: (async function* () {})(),
       out: (line) => out.push(line),
       err: () => undefined,
     });
@@ -237,32 +310,48 @@ describeWithDb('credential CLI commands', () => {
 
   it('Disconnect without key works through CredentialMaintenanceModule', async () => {
     await seed('lost-codex', 'openai-codex');
-    const moduleRef = await maintenanceModule(new Map([['lost-codex', 'openai-codex']]), []);
+
+    const moduleRef = await maintenanceModule(
+      new Map([['lost-codex', 'openai-codex']]),
+      [],
+    );
+
     await moduleRef.init();
     const out: Array<string> = [];
+
     const code = await runCredentialCommand(['disconnect', 'lost-codex'], {
       operations: moduleRef.get(CredentialOperations),
       login: moduleRef.get(CodexLoginService),
       endpoint: { issuer: CODEX_ISSUER },
-      readAll: async () => '',
-      lines: [],
+      readAll: () => Promise.resolve(''),
+      lines: (async function* () {})(),
       out: (line) => out.push(line),
       err: () => undefined,
     });
 
     expect(code).toBe(0);
     expect(out).toContain('Credential lost-codex deleted.');
-    expect(out).toContain('Revocation was not attempted: the key that encrypted it is not configured.');
-    expect(await repository.findInstallationByName('lost-codex')).toBeUndefined();
+    expect(out).toContain(
+      'Revocation was not attempted: the key that encrypted it is not configured.',
+    );
+    expect(
+      await repository.findInstallationByName('lost-codex'),
+    ).toBeUndefined();
     await moduleRef.close();
   });
 
   it('A removed key stops startup', async () => {
     await seed('removed-login-key', 'static');
     const path = join(tempDir, 'config.jsonc');
-    writeFileSync(path, JSON.stringify({ credentialStore: { keys: [alternateKey] } }));
+    writeFileSync(
+      path,
+      JSON.stringify({ credentialStore: { keys: [alternateKey] } }),
+    );
     process.env.LLAME_CONFIG_PATH = path;
-    const moduleRef = await Test.createTestingModule({ imports: [CoreInfraModule, CredentialCommandModule] })
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [CoreInfraModule, CredentialCommandModule],
+    })
       .overrideProvider(CREDENTIAL_REFERENCES)
       .useValue(new Map([['removed-login-key', 'api-key']]))
       .compile();
@@ -276,7 +365,10 @@ describeWithDb('credential CLI commands', () => {
     const path = join(tempDir, 'config-empty.jsonc');
     writeFileSync(path, JSON.stringify({ credentialStore: { keys: [] } }));
     process.env.LLAME_CONFIG_PATH = path;
-    const moduleRef = await Test.createTestingModule({ imports: [CoreInfraModule, CredentialCommandModule] })
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [CoreInfraModule, CredentialCommandModule],
+    })
       .overrideProvider(CREDENTIAL_REFERENCES)
       .useValue(new Map([['missing-login-key', 'api-key']]))
       .compile();
