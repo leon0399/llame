@@ -11,73 +11,12 @@ import {
   CredentialCommandModule,
   CredentialMaintenanceModule,
 } from './credential-operations.module';
+import { readImportKey } from './read-import-key';
 
 config({ path: '.env.local' });
 
-function consumeImportByte(
-  byte: number,
-  input: Uint8Array,
-  size: number,
-  terminal: boolean,
-): number {
-  if (terminal && byte === 3) throw new Error('import cancelled');
-
-  if (terminal && (byte === 4 || byte === 10 || byte === 13)) return -1;
-
-  if (terminal && (byte === 8 || byte === 127)) return Math.max(size - 1, 0);
-
-  if (size === input.length) throw new Error('the key is too long');
-
-  input[size] = byte;
-
-  return size + 1;
-}
-
-type ImportProgress = {
-  readonly size: number;
-  readonly finished: boolean;
-};
-
-function consumeImportChunk(
-  bytes: Uint8Array,
-  input: Uint8Array,
-  start: number,
-  terminal: boolean,
-): ImportProgress {
-  let size = start;
-
-  for (const byte of bytes) {
-    const next = consumeImportByte(byte, input, size, terminal);
-
-    if (next < 0) return { size, finished: true };
-
-    size = next;
-  }
-
-  return { size, finished: false };
-}
-
 async function readAll(): Promise<string> {
-  const input: Buffer = Buffer.alloc(65_536);
-  let size = 0;
-  const terminal = process.stdin.isTTY === true;
-
-  if (terminal) process.stdin.setRawMode(true);
-
-  try {
-    for await (const chunk of process.stdin) {
-      const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-      const progress = consumeImportChunk(bytes, input, size, terminal);
-
-      size = progress.size;
-
-      if (progress.finished) break;
-    }
-  } finally {
-    if (terminal) process.stdin.setRawMode(false);
-  }
-
-  return input.toString('utf8', 0, size);
+  return readImportKey(process.stdin);
 }
 
 function createLineInput() {
