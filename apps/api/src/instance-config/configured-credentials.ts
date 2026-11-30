@@ -46,10 +46,7 @@ export function recordConfiguredCredentials(
 }
 
 /** Adds a stored value to the protected set before the value is used. */
-export function protectStoredValue(
-  config: LlameConfig,
-  value: string,
-): void {
+export function protectStoredValue(config: LlameConfig, value: string): void {
   const members = CONFIGURED_CREDENTIALS.get(config) ?? [];
   const spellings = value === value.trim() ? [value] : [value, value.trim()];
 

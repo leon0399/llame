@@ -5,19 +5,31 @@ import { hostname } from 'node:os';
 import { storedCredentials } from '../db/schema';
 import { protectStoredValue } from '../instance-config/configured-credentials';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import { CODEX_ISSUER } from './codex-oauth';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { parseCredentialKeys } from './credential-keys';
-import type { CredentialKeyRing } from './credential-keys';
-import { CredentialDecryptError, openCodexLogin, openStaticKey } from './credential-cipher';
+import { CODEX_ISSUER } from './codex-oauth';
+import {
+  CredentialDecryptError,
+  openCodexLogin,
+  openStaticKey,
+} from './credential-cipher';
 import type { CodexLoginSecret } from './credential-cipher';
+import { CREDENTIAL_KEY_RING } from './credential-key-ring';
+import type { CredentialKeyRing } from './credential-keys';
 import { CodexRefresher } from './codex-refresher';
 import { StoredCredentialRepository } from './stored-credential.repository';
 
-function assertCredentialKind(name: string, kind: CredentialKind, row: NonNullable<Row>): void {
+function assertCredentialKind(
+  name: string,
+  kind: CredentialKind,
+  row: NonNullable<Row>,
+): void {
   const matches =
-    (kind === 'api-key' && row.service === 'static' && row.kind === 'api_key') ||
-    (kind === 'openai-codex' && row.service === 'openai-codex' && row.kind === 'oauth');
+    (kind === 'api-key' &&
+      row.service === 'static' &&
+      row.kind === 'api_key') ||
+    (kind === 'openai-codex' &&
+      row.service === 'openai-codex' &&
+      row.kind === 'oauth');
 
   if (!matches) throw new CredentialUnusableError(name, 'wrong_kind');
 }
@@ -29,13 +41,10 @@ function credentialBinding(row: NonNullable<Row>) {
     name: row.name,
     service: row.service,
     kind: row.kind,
-    payloadFormat: row.payloadFormat,
   };
 }
 
 type Row = typeof storedCredentials.$inferSelect | undefined;
-
-type CodexSecrets = CodexLoginSecret;
 
 type OpenedCredential =
   | { readonly kind: 'api-key'; readonly version: number; readonly key: string }
@@ -43,23 +52,42 @@ type OpenedCredential =
       readonly kind: 'openai-codex';
       readonly version: number;
       readonly expiresAt: Date;
-      readonly secrets: CodexSecrets;
       readonly accessToken: string;
       readonly refreshToken: string;
-      readonly idToken: string | null;
+      readonly idToken: string;
       readonly accountId: string;
     };
+
+function codexSecrets(
+  opened: Extract<OpenedCredential, { kind: 'openai-codex' }>,
+): CodexLoginSecret {
+  return {
+    accessToken: opened.accessToken,
+    refreshToken: opened.refreshToken,
+    idToken: opened.idToken,
+    accountId: opened.accountId,
+  };
+}
 
 export type CredentialKind = 'api-key' | 'openai-codex';
 
 export type ResolvedCredential =
   | { readonly kind: 'api-key'; readonly version: number; readonly key: string }
-  | { readonly kind: 'openai-codex'; readonly version: number; readonly accessToken: string; readonly accountId: string };
+  | {
+      readonly kind: 'openai-codex';
+      readonly version: number;
+      readonly accessToken: string;
+      readonly accountId: string;
+    };
 
 export class CredentialUnusableError extends Error {
   constructor(
     readonly credentialName: string,
-    readonly reason: 'not_stored' | 'needs_login' | 'wrong_kind' | 'undecryptable',
+    readonly reason:
+      | 'not_stored'
+      | 'needs_login'
+      | 'wrong_kind'
+      | 'undecryptable',
   ) {
     super(`Credential ${credentialName} is not usable (${reason})`);
     this.name = 'CredentialUnusableError';
@@ -109,21 +137,21 @@ export const DEFAULT_CREDENTIAL_REFRESH_OPTIONS: CredentialRefreshOptions = {
 
 export const CREDENTIAL_REFRESH_OPTIONS = Symbol('CREDENTIAL_REFRESH_OPTIONS');
 
-
 @Injectable()
 export class CredentialResolver {
-  private readonly ring: CredentialKeyRing;
   private readonly owner = `${hostname()}:${process.pid}:${randomUUID()}`;
   private readonly refresher: CodexRefresher;
 
   constructor(
     @Inject(InstanceConfigService)
     private readonly instanceConfig: InstanceConfigReader,
+    @Inject(CREDENTIAL_KEY_RING)
+    private readonly ring: CredentialKeyRing,
+    @Inject(StoredCredentialRepository)
     private readonly repository: StoredCredentialRepository,
     @Inject(CREDENTIAL_REFRESH_OPTIONS)
     private readonly options: CredentialRefreshOptions,
   ) {
-    this.ring = parseCredentialKeys(instanceConfig.config.credentialStore.keys);
     this.refresher = new CodexRefresher({
       config: instanceConfig,
       repository,
@@ -134,7 +162,8 @@ export class CredentialResolver {
       openCurrent: (name, row) => {
         const opened = this.open(name, 'openai-codex', row);
 
-        if (opened.kind !== 'openai-codex') throw new Error('Expected a Codex Credential');
+        if (opened.kind !== 'openai-codex')
+          throw new Error('Expected a Codex Credential');
 
         return this.codexResult(opened);
       },
@@ -142,7 +171,10 @@ export class CredentialResolver {
     });
   }
 
-  async resolve(name: string, kind: CredentialKind): Promise<ResolvedCredential> {
+  async resolve(
+    name: string,
+    kind: CredentialKind,
+  ): Promise<ResolvedCredential> {
     const row = await this.findByName(name);
 
     return this.resolveRow(name, kind, row);
@@ -159,9 +191,9 @@ export class CredentialResolver {
 
     if (value !== rejectedValue) return opened;
 
-    if (kind === 'api-key') return null;
+    if (opened.kind === 'api-key') return null;
 
-    return this.refresher.refreshSingleFlight(name, row, opened.secrets);
+    return this.refresher.refreshSingleFlight(name, row, codexSecrets(opened));
   }
 
   private async findByName(name: string) {
@@ -177,7 +209,6 @@ export class CredentialResolver {
     }
   }
 
-
   private async resolveRow(
     name: string,
     kind: CredentialKind,
@@ -191,7 +222,7 @@ export class CredentialResolver {
       return this.codexResult(opened);
     }
 
-    return this.refresher.refreshSingleFlight(name, row, opened.secrets);
+    return this.refresher.refreshSingleFlight(name, row, codexSecrets(opened));
   }
 
   private open(
@@ -201,10 +232,16 @@ export class CredentialResolver {
   ): OpenedCredential {
     assertCredentialKind(name, kind, row);
 
-    if (row.status === 'needs_login') throw new CredentialUnusableError(name, 'needs_login');
+    if (row.status === 'needs_login')
+      throw new CredentialUnusableError(name, 'needs_login');
 
     const binding = credentialBinding(row);
-    const sealed = { payloadFormat: row.payloadFormat, keyId: row.keyId, payload: row.payload };
+
+    const sealed = {
+      payloadFormat: row.payloadFormat,
+      keyId: row.keyId,
+      payload: row.payload,
+    };
 
     try {
       if (kind === 'api-key') {
@@ -221,7 +258,6 @@ export class CredentialResolver {
         kind,
         version: row.version,
         expiresAt: row.expiresAt ?? new Date(0),
-        secrets,
         ...secrets,
       };
     } catch (error) {
@@ -233,11 +269,11 @@ export class CredentialResolver {
     }
   }
 
-  private protectSecrets(secrets: CodexSecrets): void {
+  private protectSecrets(secrets: CodexLoginSecret): void {
     protectStoredValue(this.instanceConfig.config, secrets.accessToken);
     protectStoredValue(this.instanceConfig.config, secrets.refreshToken);
 
-    if (secrets.idToken !== null) protectStoredValue(this.instanceConfig.config, secrets.idToken);
+    protectStoredValue(this.instanceConfig.config, secrets.idToken);
     protectStoredValue(this.instanceConfig.config, secrets.accountId);
   }
 
@@ -254,4 +290,3 @@ export class CredentialResolver {
     };
   }
 }
-

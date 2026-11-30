@@ -1,17 +1,32 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { Server } from 'node:net';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import postgres from 'postgres';
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import type {
+  StoredCredentialKind,
+  StoredCredentialService,
+} from '../db/schema';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import { sealPayload } from './credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
-import { CredentialRefreshUnavailableError, CredentialResolver } from './credential-resolver';
+import {
+  CredentialRefreshUnavailableError,
+  CredentialResolver,
+} from './credential-resolver';
 import type { CredentialRefreshOptions } from './credential-resolver';
 import { StoredCredentialRepository } from './stored-credential.repository';
 
@@ -46,7 +61,15 @@ suite('CredentialResolver refresh', () => {
   let issuerUrl = '';
   let requests = 0;
   let notifyRequest: (() => void) | undefined;
-  let answer: Answer = { status: 200, body: JSON.stringify({ access_token: jwt(Math.floor(Date.now() / 1000) + 3600), refresh_token: 'rotated-refresh' }) };
+
+  let answer: Answer = {
+    status: 200,
+    body: JSON.stringify({
+      access_token: jwt(Math.floor(Date.now() / 1000) + 3600),
+      refresh_token: 'rotated-refresh',
+    }),
+  };
+
   const names: Array<string> = [];
 
   async function startIssuer(): Promise<void> {
@@ -57,50 +80,69 @@ suite('CredentialResolver refresh', () => {
       const current = answer;
       // The integration exercises independent real HTTP and database clocks.
       setTimeout(() => {
-        response.writeHead(current.status, { 'content-type': 'application/json' });
+        response.writeHead(current.status, {
+          'content-type': 'application/json',
+        });
         response.end(current.body);
       }, current.delayMs ?? 0);
     });
-    await new Promise<void>((resolve) => issuer.listen(0, '127.0.0.1', resolve));
-    const address = z.object({ port: z.number().int().positive() }).parse(issuer.address());
+    await new Promise<void>((resolve) =>
+      issuer.listen(0, '127.0.0.1', resolve),
+    );
+
+    const address = z
+      .object({ port: z.number().int().positive() })
+      .parse(issuer.address());
+
     issuerUrl = `http://127.0.0.1:${address.port}`;
   }
 
-  function makeResolver(repositoryInstance = repository, overrides: Partial<CredentialRefreshOptions> = {}): CredentialResolver {
+  function makeResolver(
+    repositoryInstance = repository,
+    overrides: Partial<CredentialRefreshOptions> = {},
+  ): CredentialResolver {
     const config: InstanceConfigReader = {
       config: { ...BUILT_IN_DEFAULTS, credentialStore: { keys: [key] } },
     };
 
-    return new CredentialResolver(
-      config,
-      repositoryInstance,
-      { ...shortOptions, issuer: issuerUrl, ...overrides },
-    );
+    return new CredentialResolver(config, ring, repositoryInstance, {
+      ...shortOptions,
+      issuer: issuerUrl,
+      ...overrides,
+    });
   }
 
-  async function seed(name: string, expSeconds: number, service = 'openai-codex', kind = 'oauth') {
+  async function seed(
+    name: string,
+    expSeconds: number,
+    service: StoredCredentialService = 'openai-codex',
+    kind: StoredCredentialKind = 'oauth',
+  ) {
     names.push(name);
     const id = randomUUID();
     const accessToken = jwt(Math.floor(Date.now() / 1000) + expSeconds);
     const storedAccessToken = service === 'static' ? null : accessToken;
-    const binding = { id, ownerUserId: null, name, service, kind, payloadFormat: 1 };
+    const binding = { id, ownerUserId: null, name, service, kind } as const;
 
-    const sealed = sealPayload(ring, binding, service === 'static' ? { key: 'integration-static-secret' } : {
-      accessToken,
-      refreshToken: `refresh-${name}`,
-      idToken: null,
-      accountId: `account-${name}`,
-    });
+    const secret =
+      service === 'static'
+        ? { key: 'integration-static-secret' }
+        : {
+            accessToken,
+            refreshToken: `refresh-${name}`,
+            idToken: 'integration-id-token',
+            accountId: `account-${name}`,
+          };
+
+    const sealed = sealPayload(ring, binding, secret);
 
     const inserted = await repository.insertInstallation({
-      id,
-      name,
-      service,
-      kind,
-      keyId: sealed.keyId,
-      payloadFormat: sealed.payloadFormat,
-      payload: sealed.payload,
-      expiresAt: service === 'static' ? null : new Date((Math.floor(Date.now() / 1000) + expSeconds) * 1000),
+      ...binding,
+      ...sealed,
+      expiresAt:
+        service === 'static'
+          ? null
+          : new Date((Math.floor(Date.now() / 1000) + expSeconds) * 1000),
       accountLabel: null,
     });
 
@@ -124,28 +166,25 @@ suite('CredentialResolver refresh', () => {
       name: current.name,
       service: current.service,
       kind: current.kind,
-      payloadFormat: current.payloadFormat,
     };
 
     const sealed = sealPayload(ring, binding, {
       accessToken,
       refreshToken: `login-refresh-${name}`,
-      idToken: null,
+      idToken: 'login-id-token',
       accountId: `login-account-${name}`,
     });
 
     return repository.replacePayload({
       id: current.id,
       expectedVersion: current.version,
-      keyId: sealed.keyId,
-      payloadFormat: sealed.payloadFormat,
-      payload: sealed.payload,
+      ...sealed,
       expiresAt: new Date(Date.now() + 3_600_000),
       accountLabel: null,
     });
   }
 
-  beforeAll(async () => {
+  beforeAll(() => {
     const databaseUrl = z.string().min(1).parse(process.env.POSTGRES_URL);
     sql = postgres(databaseUrl, { max: 8 });
     database = drizzle({ client: sql });
@@ -154,7 +193,13 @@ suite('CredentialResolver refresh', () => {
 
   beforeEach(async () => {
     requests = 0;
-    answer = { status: 200, body: JSON.stringify({ access_token: jwt(Math.floor(Date.now() / 1000) + 3600), refresh_token: 'rotated-refresh' }) };
+    answer = {
+      status: 200,
+      body: JSON.stringify({
+        access_token: jwt(Math.floor(Date.now() / 1000) + 3600),
+        refresh_token: 'rotated-refresh',
+      }),
+    };
     await startIssuer();
   });
 
@@ -164,11 +209,17 @@ suite('CredentialResolver refresh', () => {
     for (const name of names.splice(0)) {
       const current = await repository.findInstallationByName(name);
 
-      if (current) await repository.deleteById({ id: current.id, expectedVersion: current.version });
+      if (current)
+        await repository.deleteById({
+          id: current.id,
+          expectedVersion: current.version,
+        });
     }
   });
 
-  afterAll(async () => { await sql.end(); });
+  afterAll(async () => {
+    await sql.end();
+  });
 
   it('An idle Credential is not refreshed', async () => {
     await seed('idle', 3600);
@@ -177,19 +228,30 @@ suite('CredentialResolver refresh', () => {
   });
 
   it('A reused refresh token needs login', async () => {
-    answer = { status: 400, body: JSON.stringify({ error: 'refresh_token_reused' }) };
+    answer = {
+      status: 400,
+      body: JSON.stringify({ error: 'refresh_token_reused' }),
+    };
     await seed('reused', 0);
     const resolver = makeResolver();
-    await expect(resolver.resolve('reused', 'openai-codex')).rejects.toMatchObject({ reason: 'needs_login' });
+    await expect(
+      resolver.resolve('reused', 'openai-codex'),
+    ).rejects.toMatchObject({ reason: 'needs_login' });
     expect((await row('reused')).status).toBe('needs_login');
-    await expect(resolver.resolve('reused', 'openai-codex')).rejects.toMatchObject({ reason: 'needs_login' });
+    await expect(
+      resolver.resolve('reused', 'openai-codex'),
+    ).rejects.toMatchObject({ reason: 'needs_login' });
     expect(requests).toBe(1);
   });
 
   it('A login replaces the Credential during a refresh', async () => {
     answer.delayMs = 250;
     await seed('login-race', 0);
-    const requestSeen = new Promise<void>((resolve) => { notifyRequest = resolve; });
+
+    const requestSeen = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
     const pending = makeResolver().resolve('login-race', 'openai-codex');
     await requestSeen;
     await replace('login-race', 'new-login-token');
@@ -201,18 +263,28 @@ suite('CredentialResolver refresh', () => {
   it('An unknown outcome does not mark a new login', async () => {
     answer = { status: 503, body: '{}', delayMs: 250 };
     await seed('unknown-race', 0);
-    const requestSeen = new Promise<void>((resolve) => { notifyRequest = resolve; });
+
+    const requestSeen = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
     const pending = makeResolver().resolve('unknown-race', 'openai-codex');
     await requestSeen;
     await replace('unknown-race', 'winning-login-token');
-    await expect(pending).resolves.toMatchObject({ accessToken: 'winning-login-token' });
+    await expect(pending).resolves.toMatchObject({
+      accessToken: 'winning-login-token',
+    });
     expect((await row('unknown-race')).status).toBe('active');
   });
 
   it('A cancelled request does not force a login', async () => {
     answer.delayMs = 120;
     await seed('cancelled', 0);
-    const requestSeen = new Promise<void>((resolve) => { notifyRequest = resolve; });
+
+    const requestSeen = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
     const work = makeResolver().resolve('cancelled', 'openai-codex');
     await requestSeen;
     const controller = new AbortController();
@@ -220,7 +292,9 @@ suite('CredentialResolver refresh', () => {
     const caller = Promise.race([
       work,
       new Promise<null>((resolve) => {
-        controller.signal.addEventListener('abort', () => resolve(null), { once: true });
+        controller.signal.addEventListener('abort', () => resolve(null), {
+          once: true,
+        });
         setTimeout(() => controller.abort(), 30);
       }),
     ]);
@@ -234,7 +308,12 @@ suite('CredentialResolver refresh', () => {
     answer.delayMs = 120;
     await seed('deadline', 0);
     const work = makeResolver().resolve('deadline', 'openai-codex');
-    await expect(Promise.race([work, new Promise<null>((resolve) => setTimeout(() => resolve(null), 30))])).resolves.toBeNull();
+    await expect(
+      Promise.race([
+        work,
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 30)),
+      ]),
+    ).resolves.toBeNull();
     await expect(work).resolves.toMatchObject({ kind: 'openai-codex' });
     expect((await row('deadline')).status).toBe('active');
   });
@@ -243,23 +322,33 @@ suite('CredentialResolver refresh', () => {
     await seed('refused', 0);
     let first = true;
 
-    const fetcher: typeof fetch = async (input, init) => {
+    const fetcher: typeof fetch = async (
+      input: Parameters<typeof fetch>[0],
+      init?: RequestInit,
+    ) => {
       if (first) {
         first = false;
         throw new TypeError('connect', { cause: { code: 'ECONNREFUSED' } });
       }
 
-      return fetch(input, init);
+      return await fetch(input, init);
     };
 
-    await expect(makeResolver(repository, { fetch: fetcher }).resolve('refused', 'openai-codex')).resolves.toMatchObject({ kind: 'openai-codex' });
+    await expect(
+      makeResolver(repository, { fetch: fetcher }).resolve(
+        'refused',
+        'openai-codex',
+      ),
+    ).resolves.toMatchObject({ kind: 'openai-codex' });
     expect(requests).toBe(1);
   });
 
   it('A server error after the send needs login', async () => {
     answer = { status: 503, body: '{}' };
     await seed('server-error', 0);
-    await expect(makeResolver().resolve('server-error', 'openai-codex')).rejects.toMatchObject({ reason: 'needs_login' });
+    await expect(
+      makeResolver().resolve('server-error', 'openai-codex'),
+    ).rejects.toMatchObject({ reason: 'needs_login' });
     expect((await row('server-error')).status).toBe('needs_login');
     expect(requests).toBe(1);
   });
@@ -269,7 +358,9 @@ suite('CredentialResolver refresh', () => {
 
     class BusyRepository extends StoredCredentialRepository {
       failures = 2;
-      override async replacePayload(input: Parameters<StoredCredentialRepository['replacePayload']>[0]) {
+      override async replacePayload(
+        input: Parameters<StoredCredentialRepository['replacePayload']>[0],
+      ) {
         if (this.failures > 0) {
           this.failures -= 1;
           throw new Error('database busy');
@@ -280,7 +371,9 @@ suite('CredentialResolver refresh', () => {
     }
 
     const busy = new BusyRepository(database);
-    await expect(makeResolver(busy).resolve('busy-write', 'openai-codex')).resolves.toMatchObject({ kind: 'openai-codex' });
+    await expect(
+      makeResolver(busy).resolve('busy-write', 'openai-codex'),
+    ).resolves.toMatchObject({ kind: 'openai-codex' });
     expect((await row('busy-write')).status).toBe('active');
   });
 
@@ -288,11 +381,18 @@ suite('CredentialResolver refresh', () => {
     await seed('failed-write', 0);
 
     class FailedRepository extends StoredCredentialRepository {
-      override async replacePayload(): Promise<undefined> { throw new Error('database busy'); }
+      override replacePayload(): Promise<undefined> {
+        throw new Error('database busy');
+      }
     }
 
     const failed = new FailedRepository(database);
-    await expect(makeResolver(failed, { writeRetryMs: 60 }).resolve('failed-write', 'openai-codex')).rejects.toMatchObject({ reason: 'needs_login' });
+    await expect(
+      makeResolver(failed, { writeRetryMs: 60 }).resolve(
+        'failed-write',
+        'openai-codex',
+      ),
+    ).rejects.toMatchObject({ reason: 'needs_login' });
     expect((await row('failed-write')).status).toBe('needs_login');
   });
 
@@ -310,18 +410,36 @@ suite('CredentialResolver refresh', () => {
 
   it('A waiter finds no new token', async () => {
     const current = await seed('expired-waiter', 0);
-    await repository.takeRefreshLease({ id: current.id, version: current.version, owner: 'foreign-owner', leaseMs: 10_000 });
+    await repository.takeRefreshLease({
+      id: current.id,
+      version: current.version,
+      owner: 'foreign-owner',
+      leaseMs: 10_000,
+    });
     const resolver = makeResolver(repository, { waitMs: 100, pollMs: 10 });
-    await expect(resolver.resolve('expired-waiter', 'openai-codex')).rejects.toBeInstanceOf(CredentialRefreshUnavailableError);
+    await expect(
+      resolver.resolve('expired-waiter', 'openai-codex'),
+    ).rejects.toBeInstanceOf(CredentialRefreshUnavailableError);
     expect(requests).toBe(0);
   });
 
   it('A waiter uses a token that is still valid', async () => {
     const current = await seed('valid-waiter', 120);
 
-    if (!current.accessToken) throw new Error('Codex fixture token was not created');
-    await repository.takeRefreshLease({ id: current.id, version: current.version, owner: 'foreign-owner', leaseMs: 10_000 });
-    const result = await makeResolver(repository, { waitMs: 80, pollMs: 10 }).resolve('valid-waiter', 'openai-codex');
+    if (!current.accessToken)
+      throw new Error('Codex fixture token was not created');
+    await repository.takeRefreshLease({
+      id: current.id,
+      version: current.version,
+      owner: 'foreign-owner',
+      leaseMs: 10_000,
+    });
+
+    const result = await makeResolver(repository, {
+      waitMs: 80,
+      pollMs: 10,
+    }).resolve('valid-waiter', 'openai-codex');
+
     expect(result).toMatchObject({ accessToken: current.accessToken });
     expect(requests).toBe(0);
   });
@@ -329,22 +447,41 @@ suite('CredentialResolver refresh', () => {
   it('A peer already refreshed', async () => {
     await seed('peer-refresh', 0);
     await replace('peer-refresh', 'peer-new-token');
-    await expect(makeResolver().recover('peer-refresh', 'openai-codex', 'rejected-token')).resolves.toMatchObject({ accessToken: 'peer-new-token' });
+    await expect(
+      makeResolver().recover('peer-refresh', 'openai-codex', 'rejected-token'),
+    ).resolves.toMatchObject({ accessToken: 'peer-new-token' });
     expect(requests).toBe(0);
   });
 
   it('A refresh after the rejection', async () => {
     await seed('recover-refresh', 3600);
     const current = await row('recover-refresh');
-    const opened = await makeResolver().resolve('recover-refresh', 'openai-codex');
-    await expect(makeResolver().recover('recover-refresh', 'openai-codex', opened.kind === 'openai-codex' ? opened.accessToken : '')).resolves.toMatchObject({ kind: 'openai-codex' });
+
+    const opened = await makeResolver().resolve(
+      'recover-refresh',
+      'openai-codex',
+    );
+
+    await expect(
+      makeResolver().recover(
+        'recover-refresh',
+        'openai-codex',
+        opened.kind === 'openai-codex' ? opened.accessToken : '',
+      ),
+    ).resolves.toMatchObject({ kind: 'openai-codex' });
     expect(requests).toBe(1);
     expect(current.version).toBe(1);
   });
 
   it('A static key with no newer value fails at once', async () => {
     await seed('static-recover', 0, 'static', 'api_key');
-    await expect(makeResolver().recover('static-recover', 'api-key', 'integration-static-secret')).resolves.toBeNull();
+    await expect(
+      makeResolver().recover(
+        'static-recover',
+        'api-key',
+        'integration-static-secret',
+      ),
+    ).resolves.toBeNull();
     expect(requests).toBe(0);
   });
 });

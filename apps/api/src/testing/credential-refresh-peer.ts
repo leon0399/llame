@@ -4,7 +4,11 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { z } from 'zod';
 
-import { CredentialResolver, CredentialUnusableError } from '../credential-store/credential-resolver';
+import { parseCredentialKeys } from '../credential-store/credential-keys';
+import {
+  CredentialResolver,
+  CredentialUnusableError,
+} from '../credential-store/credential-resolver';
 import type { CredentialRefreshOptions } from '../credential-store/credential-resolver';
 import { StoredCredentialRepository } from '../credential-store/stored-credential.repository';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
@@ -25,15 +29,23 @@ const peerInput = z.object({
   CREDENTIAL_ABANDONED_MS: z.coerce.number().int().positive(),
 });
 
-let sql: ReturnType<typeof postgres> | undefined;
+type PeerInput = z.infer<typeof peerInput>;
 
-try {
-  const input = peerInput.parse(processEnvironment());
-  sql = postgres(input.POSTGRES_URL, { max: 2 });
+type SqlClient = ReturnType<typeof postgres>;
+
+function parsePeerInput(): PeerInput {
+  return peerInput.parse(processEnvironment());
+}
+
+function createResolver(input: PeerInput, sql: SqlClient): CredentialResolver {
   const repository = new StoredCredentialRepository(drizzle({ client: sql }));
+  const ring = parseCredentialKeys([input.CREDENTIAL_KEY]);
 
   const config: InstanceConfigReader = {
-    config: { ...BUILT_IN_DEFAULTS, credentialStore: { keys: [input.CREDENTIAL_KEY] } },
+    config: {
+      ...BUILT_IN_DEFAULTS,
+      credentialStore: { keys: [input.CREDENTIAL_KEY] },
+    },
   };
 
   const options: CredentialRefreshOptions = {
@@ -49,13 +61,39 @@ try {
     issuer: input.CREDENTIAL_ISSUER,
   };
 
-  const result = await new CredentialResolver(config, repository, options).resolve(input.CREDENTIAL_NAME, 'openai-codex');
-  const suffix = result.kind === 'openai-codex' ? result.accessToken.slice(-8) : '';
-  process.stdout.write(`${JSON.stringify({ kind: result.kind, accessTokenSuffix: suffix })}\n`);
-} catch (error) {
-  const message = error instanceof CredentialUnusableError ? error.message : 'Credential peer failed';
-  process.stderr.write(`${message}\n`);
-  process.exitCode = 1;
-} finally {
-  await sql?.end();
+  return new CredentialResolver(config, ring, repository, options);
 }
+
+async function main(): Promise<void> {
+  let sql: SqlClient | undefined;
+
+  try {
+    const input = parsePeerInput();
+    sql = postgres(input.POSTGRES_URL, { max: 2 });
+
+    const result = await createResolver(input, sql).resolve(
+      input.CREDENTIAL_NAME,
+      'openai-codex',
+    );
+
+    const suffix =
+      result.kind === 'openai-codex' ? result.accessToken.slice(-8) : '';
+
+    process.stdout.write(
+      `${JSON.stringify({ kind: result.kind, accessTokenSuffix: suffix })}\n`,
+    );
+  } catch (error) {
+    const message =
+      error instanceof CredentialUnusableError
+        ? error.message
+        : 'Credential peer failed';
+
+    process.stderr.write(`${message}\n`);
+    process.exitCode = 1;
+  } finally {
+    await sql?.end();
+  }
+}
+
+// oxlint-disable-next-line unicorn/prefer-top-level-await -- CommonJS output cannot use top-level await
+void main();

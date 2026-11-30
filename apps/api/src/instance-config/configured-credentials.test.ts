@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { interpolateStringWithSubstitutions } from '@workspace/config-interpolation';
+import { BUILT_IN_DEFAULTS, type LlameConfig } from './llame-config';
 import {
   ConfiguredCredentialCollector,
   configuredCredentials,
@@ -18,8 +19,7 @@ import {
 } from './configured-credentials';
 
 function fixtureConfig(): LlameConfig {
-  // SAFETY: This fixture only serves as a WeakMap identity in these unit tests.
-  return {} as LlameConfig;
+  return { ...BUILT_IN_DEFAULTS };
 }
 
 function membersOf(

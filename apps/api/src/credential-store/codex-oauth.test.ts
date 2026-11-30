@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   CODEX_CLIENT_ID,
+  CODEX_ISSUER,
   codexTokenClaims,
   CodexTokenError,
   refreshCodexToken,
@@ -51,6 +52,14 @@ async function endpointFor(
   return listen(server);
 }
 
+function rejectedFetch(code: string): typeof fetch {
+  const cause = Object.assign(new Error(`connect ${code} 127.0.0.1:1`), {
+    code,
+  });
+
+  return () => Promise.reject(new TypeError('fetch failed', { cause }));
+}
+
 afterEach(async () => {
   await Promise.all(
     servers.splice(0).map((server) => {
@@ -69,7 +78,10 @@ afterEach(async () => {
 
 describe('refreshCodexToken', () => {
   it('An answer without a new refresh token', async () => {
-    const issuer = await endpointFor(200, JSON.stringify({ access_token: 'access' }));
+    const issuer = await endpointFor(
+      200,
+      JSON.stringify({ access_token: 'access' }),
+    );
 
     await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
       outcome: 'refreshed',
@@ -80,7 +92,10 @@ describe('refreshCodexToken', () => {
   });
 
   it('An invalid grant is permanent', async () => {
-    const issuer = await endpointFor(400, JSON.stringify({ error: 'invalid_grant' }));
+    const issuer = await endpointFor(
+      400,
+      JSON.stringify({ error: 'invalid_grant' }),
+    );
 
     await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
       outcome: 'permanent',
@@ -95,12 +110,17 @@ describe('refreshCodexToken', () => {
   ] as const) {
     it(`The ${code} code is permanent`, async () => {
       for (const status of [400, 401]) {
-        const issuer = await endpointFor(status, JSON.stringify({ error: code }));
+        const issuer = await endpointFor(
+          status,
+          JSON.stringify({ error: code }),
+        );
 
-        await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
-          outcome: 'permanent',
-          reason: code,
-        });
+        await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual(
+          {
+            outcome: 'permanent',
+            reason: code,
+          },
+        );
       }
     });
   }
@@ -116,24 +136,41 @@ describe('refreshCodexToken', () => {
 
   for (const status of [503, 429]) {
     it(`${status} is unknown`, async () => {
-      const issuer = await endpointFor(status, JSON.stringify({ error: 'temporary' }));
+      const issuer = await endpointFor(
+        status,
+        JSON.stringify({ error: 'temporary' }),
+      );
 
-      await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({ outcome: 'unknown' });
+      await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
+        outcome: 'unknown',
+      });
     });
   }
 
   it('A successful non-JSON answer is unknown', async () => {
     const issuer = await endpointFor(200, 'not-json');
 
-    await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({ outcome: 'unknown' });
+    await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
+      outcome: 'unknown',
+    });
   });
 
   it('A connection refused before a response is not sent', async () => {
-    const server = createServer();
-    const issuer = await listen(server);
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await expect(
+      refreshCodexToken(
+        { issuer: CODEX_ISSUER, fetch: rejectedFetch('ECONNREFUSED') },
+        'refresh',
+      ),
+    ).resolves.toEqual({ outcome: 'not_sent' });
+  });
 
-    await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({ outcome: 'not_sent' });
+  it('A reset connection before a response is unknown', async () => {
+    await expect(
+      refreshCodexToken(
+        { issuer: CODEX_ISSUER, fetch: rejectedFetch('ECONNRESET') },
+        'refresh',
+      ),
+    ).resolves.toEqual({ outcome: 'unknown' });
   });
 
   it('A socket destroyed after accepting the request is unknown', async () => {
@@ -144,7 +181,9 @@ describe('refreshCodexToken', () => {
 
     const issuer = await listen(server);
 
-    await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({ outcome: 'unknown' });
+    await expect(refreshCodexToken({ issuer }, 'refresh')).resolves.toEqual({
+      outcome: 'unknown',
+    });
   });
 
   it('A request timeout is unknown', async () => {
@@ -154,7 +193,9 @@ describe('refreshCodexToken', () => {
 
     const issuer = await listen(server);
 
-    await expect(refreshCodexToken({ issuer, timeoutMs: 50 }, 'refresh')).resolves.toEqual({ outcome: 'unknown' });
+    await expect(
+      refreshCodexToken({ issuer, timeoutMs: 50 }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
   });
 
   it('The refresh request uses the required body and headers', async () => {
@@ -167,7 +208,11 @@ describe('refreshCodexToken', () => {
 
     const issuer = await endpointFor(
       200,
-      JSON.stringify({ access_token: 'access', refresh_token: 'next', id_token: 'identity' }),
+      JSON.stringify({
+        access_token: 'access',
+        refresh_token: 'next',
+        id_token: 'identity',
+      }),
       (request, body) => {
         observed = {
           body,
@@ -181,7 +226,11 @@ describe('refreshCodexToken', () => {
     await refreshCodexToken({ issuer }, 'secret-refresh');
 
     expect(observed).toEqual({
-      body: JSON.stringify({ grant_type: 'refresh_token', client_id: CODEX_CLIENT_ID, refresh_token: 'secret-refresh' }),
+      body: JSON.stringify({
+        grant_type: 'refresh_token',
+        client_id: CODEX_CLIENT_ID,
+        refresh_token: 'secret-refresh',
+      }),
       contentType: 'application/json',
       method: 'POST',
       url: '/oauth/token',
@@ -193,7 +242,9 @@ describe('codexTokenClaims', () => {
   type JwtPayload = {
     readonly exp?: number;
     readonly email?: string;
-    readonly 'https://api.openai.com/auth'?: { readonly chatgpt_account_id?: string };
+    readonly 'https://api.openai.com/auth'?: {
+      readonly chatgpt_account_id?: string;
+    };
   };
 
   function token(payload: JwtPayload): string {
@@ -205,10 +256,17 @@ describe('codexTokenClaims', () => {
 
     const result = codexTokenClaims(
       token({ exp: expiresAt.getTime() / 1000 }),
-      token({ email: 'owner@example.test', 'https://api.openai.com/auth': { chatgpt_account_id: 'account' } }),
+      token({
+        email: 'owner@example.test',
+        'https://api.openai.com/auth': { chatgpt_account_id: 'account' },
+      }),
     );
 
-    expect(result).toEqual({ expiresAt, accountId: 'account', accountLabel: 'owner@example.test' });
+    expect(result).toEqual({
+      expiresAt,
+      accountId: 'account',
+      accountLabel: 'owner@example.test',
+    });
   });
 
   it('Throws without an expiry claim and does not include the token in the message', () => {

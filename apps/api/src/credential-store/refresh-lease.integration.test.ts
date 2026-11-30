@@ -8,6 +8,8 @@ import { StoredCredentialRepository } from './stored-credential.repository';
 
 const hasDb = !!process.env.POSTGRES_URL;
 const d = hasDb ? describe : describe.skip;
+const key = Buffer.alloc(32, 23).toString('base64');
+const ring = parseCredentialKeys([key]);
 
 type SqlClient = ReturnType<typeof postgres>;
 
@@ -31,8 +33,7 @@ d('stored credential refresh lease', () => {
       name,
       service: 'openai-codex',
       kind: 'oauth',
-      payloadFormat: 1,
-    };
+    } as const;
 
     const sealed = sealPayload(ring, binding, {
       accessToken: 'access',
@@ -43,9 +44,7 @@ d('stored credential refresh lease', () => {
 
     const row = await repository.insertInstallation({
       ...binding,
-      keyId: sealed.keyId,
-      payloadFormat: sealed.payloadFormat,
-      payload: sealed.payload,
+      ...sealed,
       expiresAt: null,
       accountLabel: null,
     });
@@ -55,7 +54,7 @@ d('stored credential refresh lease', () => {
     return row;
   }
 
-  beforeAll(async () => {
+  beforeAll(() => {
     sql = postgres(process.env.POSTGRES_URL!, { max: 4 });
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
   });
@@ -64,7 +63,8 @@ d('stored credential refresh lease', () => {
     for (const id of insertedIds.splice(0)) {
       const row = await repository.findById(id);
 
-      if (row) await repository.deleteById({ id, expectedVersion: row.version });
+      if (row)
+        await repository.deleteById({ id, expectedVersion: row.version });
     }
   });
 
@@ -76,8 +76,15 @@ d('stored credential refresh lease', () => {
     const row = await insert();
     const lease = { id: row.id, version: row.version, leaseMs: 10_000 };
 
-    const first = await repository.takeRefreshLease({ ...lease, owner: 'first' });
-    const second = await repository.takeRefreshLease({ ...lease, owner: 'second' });
+    const first = await repository.takeRefreshLease({
+      ...lease,
+      owner: 'first',
+    });
+
+    const second = await repository.takeRefreshLease({
+      ...lease,
+      owner: 'second',
+    });
 
     expect(first?.refreshOwner).toBe('first');
     expect(second).toBeUndefined();
@@ -89,7 +96,11 @@ d('stored credential refresh lease', () => {
     const lease = { id: row.id, version: row.version };
 
     expect(
-      await repository.takeRefreshLease({ ...lease, owner: 'first', leaseMs: 1 }),
+      await repository.takeRefreshLease({
+        ...lease,
+        owner: 'first',
+        leaseMs: 1,
+      }),
     ).toBeDefined();
     await pause(20);
 
@@ -210,7 +221,11 @@ d('stored credential refresh lease', () => {
     await repository.markExchangeStarted(input);
 
     expect(
-      await repository.takeRefreshLease({ ...input, owner: 'second', leaseMs: 10_000 }),
+      await repository.takeRefreshLease({
+        ...input,
+        owner: 'second',
+        leaseMs: 10_000,
+      }),
     ).toBeUndefined();
   });
 });

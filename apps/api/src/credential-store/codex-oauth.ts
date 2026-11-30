@@ -57,7 +57,9 @@ const causeSchema = z.object({
   errors: z.array(z.unknown()).optional(),
 });
 
-const jwtPayloadSchema = z.object({ exp: z.number().finite().optional() }).passthrough();
+const jwtPayloadSchema = z
+  .object({ exp: z.number().finite().optional() })
+  .passthrough();
 
 const idPayloadSchema = z
   .object({
@@ -66,9 +68,12 @@ const idPayloadSchema = z
   })
   .passthrough();
 
-const accountClaimsSchema = z.object({ chatgpt_account_id: z.string().optional() }).passthrough();
+const accountClaimsSchema = z
+  .object({ chatgpt_account_id: z.string().optional() })
+  .passthrough();
 
-const preSendCodes = /^(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|CERT_.*|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|ERR_TLS_CERT_ALTNAME_INVALID|ERR_SSL_.*)$/;
+const preSendCodes =
+  /^(?:ENOTFOUND|EAI_AGAIN|ECONNREFUSED|CERT_.*|UNABLE_TO_VERIFY_LEAF_SIGNATURE|DEPTH_ZERO_SELF_SIGNED_CERT|SELF_SIGNED_CERT_IN_CHAIN|ERR_TLS_CERT_ALTNAME_INVALID|ERR_SSL_.*)$/;
 
 function hasPreSendCause(error: unknown, depth = 0): boolean {
   if (depth >= 5) {
@@ -82,14 +87,20 @@ function hasPreSendCause(error: unknown, depth = 0): boolean {
   }
 
   if (parsed.data.errors !== undefined) {
-    return parsed.data.errors.length > 0 && parsed.data.errors.every((cause) => hasPreSendCause(cause, depth + 1));
+    return (
+      parsed.data.errors.length > 0 &&
+      parsed.data.errors.every((cause) => hasPreSendCause(cause, depth + 1))
+    );
   }
 
   if (parsed.data.code !== undefined && preSendCodes.test(parsed.data.code)) {
     return true;
   }
 
-  return parsed.data.cause !== undefined && hasPreSendCause(parsed.data.cause, depth + 1);
+  return (
+    parsed.data.cause !== undefined &&
+    hasPreSendCause(parsed.data.cause, depth + 1)
+  );
 }
 
 async function readBodyText(response: Response): Promise<string> {
@@ -151,12 +162,20 @@ function errorCode(body: string): string | null {
     return message.data;
   }
 
-  const nestedCode = z.object({ code: z.string() }).safeParse(parsed.data.error);
+  const nestedCode = z
+    .object({ code: z.string() })
+    .safeParse(parsed.data.error);
 
-  return nestedCode.success ? nestedCode.data.code : parsed.data.code ?? null;
+  return nestedCode.success ? nestedCode.data.code : (parsed.data.code ?? null);
 }
 
-function permanentCode(code: string): 'refresh_token_expired' | 'refresh_token_reused' | 'refresh_token_invalidated' | null {
+function permanentCode(
+  code: string,
+):
+  | 'refresh_token_expired'
+  | 'refresh_token_reused'
+  | 'refresh_token_invalidated'
+  | null {
   switch (code) {
     case 'refresh_token_expired':
     case 'refresh_token_reused':
@@ -167,7 +186,10 @@ function permanentCode(code: string): 'refresh_token_expired' | 'refresh_token_r
   }
 }
 
-function permanentResult(status: number, code: string | null): CodexRefreshResult | null {
+function permanentResult(
+  status: number,
+  code: string | null,
+): CodexRefreshResult | null {
   const knownCode = code === null ? null : permanentCode(code);
 
   if (status === 401) {
@@ -202,11 +224,15 @@ async function sendRefreshRequest(
       signal: AbortSignal.timeout(endpoint.timeoutMs ?? 45_000),
     });
   } catch (error) {
-    return hasPreSendCause(error) ? { outcome: 'not_sent' } : { outcome: 'unknown' };
+    return hasPreSendCause(error)
+      ? { outcome: 'not_sent' }
+      : { outcome: 'unknown' };
   }
 }
 
-async function readSuccessfulAnswer(response: Response): Promise<CodexRefreshResult> {
+async function readSuccessfulAnswer(
+  response: Response,
+): Promise<CodexRefreshResult> {
   try {
     const parsed = refreshAnswerSchema.safeParse(await response.json());
 
@@ -240,7 +266,10 @@ export async function refreshCodexToken(
   }
 
   try {
-    const result = permanentResult(response.status, errorCode(await readBodyText(response)));
+    const result = permanentResult(
+      response.status,
+      errorCode(await readBodyText(response)),
+    );
 
     return result ?? { outcome: 'unknown' };
   } catch {
@@ -256,7 +285,9 @@ function jwtPayload(token: string): z.infer<typeof jwtPayloadSchema> | null {
   }
 
   try {
-    const parsed = jwtPayloadSchema.safeParse(JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')));
+    const parsed = jwtPayloadSchema.safeParse(
+      JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')),
+    );
 
     return parsed.success ? parsed.data : null;
   } catch {
@@ -264,7 +295,10 @@ function jwtPayload(token: string): z.infer<typeof jwtPayloadSchema> | null {
   }
 }
 
-export function codexTokenClaims(accessToken: string, idToken: string | null): CodexTokenClaims {
+export function codexTokenClaims(
+  accessToken: string,
+  idToken: string | null,
+): CodexTokenClaims {
   const accessClaims = jwtPayloadSchema.safeParse(jwtPayload(accessToken));
 
   if (!accessClaims.success || accessClaims.data.exp === undefined) {
@@ -284,14 +318,20 @@ export function codexTokenClaims(accessToken: string, idToken: string | null): C
   const idClaims = idPayloadSchema.safeParse(jwtPayload(idToken));
 
   const accountClaims = idClaims.success
-    ? accountClaimsSchema.safeParse(idClaims.data['https://api.openai.com/auth'])
+    ? accountClaimsSchema.safeParse(
+        idClaims.data['https://api.openai.com/auth'],
+      )
     : null;
 
-  const email = idClaims.success ? z.string().safeParse(idClaims.data.email) : null;
+  const email = idClaims.success
+    ? z.string().safeParse(idClaims.data.email)
+    : null;
 
   return {
     expiresAt,
-    accountId: accountClaims?.success ? accountClaims.data.chatgpt_account_id ?? null : null,
+    accountId: accountClaims?.success
+      ? (accountClaims.data.chatgpt_account_id ?? null)
+      : null,
     accountLabel: email?.success ? email.data : null,
   };
 }

@@ -8,8 +8,15 @@ import type { CodexLoginSecret } from './credential-cipher';
 import type { CredentialKeyRing } from './credential-keys';
 import { codexTokenClaims, refreshCodexToken } from './codex-oauth';
 import type { CodexRefreshResult, CodexTokenClaims } from './codex-oauth';
-import { CredentialRefreshUnavailableError, CredentialStoreError, CredentialUnusableError } from './credential-resolver';
-import type { CredentialRefreshOptions, ResolvedCredential } from './credential-resolver';
+import {
+  CredentialRefreshUnavailableError,
+  CredentialStoreError,
+  CredentialUnusableError,
+} from './credential-resolver';
+import type {
+  CredentialRefreshOptions,
+  ResolvedCredential,
+} from './credential-resolver';
 import type { StoredCredentialRepository } from './stored-credential.repository';
 
 type Row = typeof storedCredentials.$inferSelect;
@@ -20,7 +27,10 @@ type Dependencies = {
   readonly options: CredentialRefreshOptions;
   readonly ring: CredentialKeyRing;
   readonly owner: string;
-  readonly resolveCurrent: (name: string, row: Row) => Promise<ResolvedCredential>;
+  readonly resolveCurrent: (
+    name: string,
+    row: Row,
+  ) => Promise<ResolvedCredential>;
   readonly openCurrent: (name: string, row: Row) => ResolvedCredential;
   readonly protectSecrets: (secrets: CodexLoginSecret) => void;
 };
@@ -34,7 +44,6 @@ function payloadBinding(row: Row) {
     name: row.name,
     service: row.service,
     kind: row.kind,
-    payloadFormat: row.payloadFormat,
   };
 }
 
@@ -44,21 +53,31 @@ export class CodexRefresher {
 
   constructor(private readonly deps: Dependencies) {}
 
-  refreshSingleFlight(name: string, row: Row, secrets: CodexLoginSecret): Promise<ResolvedCredential> {
+  refreshSingleFlight(
+    name: string,
+    row: Row,
+    secrets: CodexLoginSecret,
+  ): Promise<ResolvedCredential> {
     const existing = this.flights.get(name);
 
     if (existing) return existing;
 
     const flight = this.refresh(name, row, secrets);
     this.flights.set(name, flight);
-    void flight.finally(() => {
-      if (this.flights.get(name) === flight) this.flights.delete(name);
-    }).catch(() => undefined);
+    void flight
+      .finally(() => {
+        if (this.flights.get(name) === flight) this.flights.delete(name);
+      })
+      .catch(() => undefined);
 
     return flight;
   }
 
-  private async refresh(name: string, row: Row, secrets: CodexLoginSecret): Promise<ResolvedCredential> {
+  private async refresh(
+    name: string,
+    row: Row,
+    secrets: CodexLoginSecret,
+  ): Promise<ResolvedCredential> {
     const startedAt = Date.now();
 
     while (Date.now() - startedAt < this.deps.options.waitMs) {
@@ -73,7 +92,7 @@ export class CodexRefresher {
 
       if (newer) return newer;
 
-      if (current && await this.markAbandoned(row, current)) {
+      if (current && (await this.markAbandoned(row, current))) {
         throw new CredentialUnusableError(name, 'needs_login');
       }
 
@@ -100,7 +119,11 @@ export class CodexRefresher {
     }
   }
 
-  private async newerRow(name: string, oldRow: Row, current: Row | undefined): Promise<ResolvedCredential | null> {
+  private async newerRow(
+    name: string,
+    oldRow: Row,
+    current: Row | undefined,
+  ): Promise<ResolvedCredential | null> {
     if (!current || current.version <= oldRow.version) return null;
 
     return this.deps.resolveCurrent(name, current);
@@ -122,22 +145,32 @@ export class CodexRefresher {
   private async markAbandoned(row: Row, current: Row): Promise<boolean> {
     if (
       current.exchangeVersion !== row.version ||
-      !current.refreshLeaseUntil || current.refreshLeaseUntil.getTime() > Date.now() ||
-      !current.exchangeStartedAt || Date.now() - current.exchangeStartedAt.getTime() <= this.deps.options.abandonedMs
-    ) return false;
+      !current.refreshLeaseUntil ||
+      current.refreshLeaseUntil.getTime() > Date.now() ||
+      !current.exchangeStartedAt ||
+      Date.now() - current.exchangeStartedAt.getTime() <=
+        this.deps.options.abandonedMs
+    )
+      return false;
 
     try {
-      return (await this.deps.repository.markAbandonedExchangeNeedsLogin({
-        id: row.id,
-        version: row.version,
-        abandonedMs: this.deps.options.abandonedMs,
-      })) !== undefined;
+      return (
+        (await this.deps.repository.markAbandonedExchangeNeedsLogin({
+          id: row.id,
+          version: row.version,
+          abandonedMs: this.deps.options.abandonedMs,
+        })) !== undefined
+      );
     } catch (error) {
       throw new CredentialStoreError(error);
     }
   }
 
-  private async exchange(name: string, row: Row, secrets: CodexLoginSecret): Promise<ResolvedCredential | null> {
+  private async exchange(
+    name: string,
+    row: Row,
+    secrets: CodexLoginSecret,
+  ): Promise<ResolvedCredential | null> {
     const renew = setInterval(() => {
       void this.renew(row).catch(() => undefined);
     }, this.deps.options.renewMs);
@@ -167,7 +200,11 @@ export class CodexRefresher {
     row: Row,
     secrets: CodexLoginSecret,
   ): Promise<ResolvedCredential | null> {
-    for (let attempt = 0; attempt < this.deps.options.preSendRetries; attempt += 1) {
+    for (
+      let attempt = 0;
+      attempt < this.deps.options.preSendRetries;
+      attempt += 1
+    ) {
       if (!(await this.markStarted(row))) return this.readCurrent(name, row);
       const outcome = await this.requestRefresh(secrets.refreshToken);
 
@@ -177,7 +214,8 @@ export class CodexRefresher {
         continue;
       }
 
-      if (outcome.outcome === 'refreshed') return this.saveReplacement(name, row, secrets, outcome);
+      if (outcome.outcome === 'refreshed')
+        return this.saveReplacement(name, row, secrets, outcome);
       this.logger.log(`Credential ${name} refresh ${outcome.outcome}`);
 
       return this.markNeedsLogin(name, row);
@@ -187,15 +225,24 @@ export class CodexRefresher {
     throw new CredentialRefreshUnavailableError();
   }
 
-  private async requestRefresh(refreshToken: string): Promise<CodexRefreshResult> {
+  private async requestRefresh(
+    refreshToken: string,
+  ): Promise<CodexRefreshResult> {
     try {
       const endpoint = {
         issuer: this.deps.options.issuer,
         timeoutMs: this.deps.options.exchangeTimeoutMs,
-        ...(this.deps.options.fetch ? { fetch: this.deps.options.fetch } : {}),
       };
 
-      return await refreshCodexToken(endpoint, refreshToken);
+      const fetcher = this.deps.options.fetch;
+
+      if (fetcher === undefined)
+        return await refreshCodexToken(endpoint, refreshToken);
+
+      return await refreshCodexToken(
+        { ...endpoint, fetch: fetcher },
+        refreshToken,
+      );
     } catch {
       return { outcome: 'unknown' };
     }
@@ -203,7 +250,11 @@ export class CodexRefresher {
 
   private async markStarted(row: Row): Promise<boolean> {
     try {
-      return await this.deps.repository.markExchangeStarted({ id: row.id, version: row.version, owner: this.deps.owner });
+      return await this.deps.repository.markExchangeStarted({
+        id: row.id,
+        version: row.version,
+        owner: this.deps.owner,
+      });
     } catch (error) {
       throw new CredentialStoreError(error);
     }
@@ -211,7 +262,11 @@ export class CodexRefresher {
 
   private async clearStarted(row: Row): Promise<void> {
     try {
-      await this.deps.repository.clearExchangeStart({ id: row.id, version: row.version, owner: this.deps.owner });
+      await this.deps.repository.clearExchangeStart({
+        id: row.id,
+        version: row.version,
+        owner: this.deps.owner,
+      });
     } catch (error) {
       throw new CredentialStoreError(error);
     }
@@ -219,25 +274,42 @@ export class CodexRefresher {
 
   private async release(row: Row): Promise<void> {
     try {
-      await this.deps.repository.releaseRefreshLease({ id: row.id, version: row.version, owner: this.deps.owner });
+      await this.deps.repository.releaseRefreshLease({
+        id: row.id,
+        version: row.version,
+        owner: this.deps.owner,
+      });
     } catch (error) {
       throw new CredentialStoreError(error);
     }
   }
 
-  private async readCurrent(name: string, row: Row): Promise<ResolvedCredential | null> {
+  private async readCurrent(
+    name: string,
+    row: Row,
+  ): Promise<ResolvedCredential | null> {
     return this.newerRow(name, row, await this.findById(row.id));
   }
 
-  private async markNeedsLogin(name: string, row: Row): Promise<ResolvedCredential | null> {
+  private async markNeedsLogin(
+    name: string,
+    row: Row,
+  ): Promise<ResolvedCredential | null> {
     try {
-      const changed = await this.deps.repository.markNeedsLogin({ id: row.id, expectedVersion: row.version });
+      const changed = await this.deps.repository.markNeedsLogin({
+        id: row.id,
+        expectedVersion: row.version,
+      });
 
       if (changed) throw new CredentialUnusableError(name, 'needs_login');
 
       return this.newerRow(name, row, await this.findById(row.id));
     } catch (error) {
-      if (error instanceof CredentialUnusableError || error instanceof CredentialStoreError) throw error;
+      if (
+        error instanceof CredentialUnusableError ||
+        error instanceof CredentialStoreError
+      )
+        throw error;
       throw new CredentialStoreError(error);
     }
   }
@@ -255,7 +327,13 @@ export class CodexRefresher {
     const primary = this.deps.ring.primary;
 
     if (!primary) return this.markNeedsLogin(name, row);
-    const sealed = sealPayload(this.deps.ring, payloadBinding(row), replacement.secret);
+
+    const sealed = sealPayload(
+      this.deps.ring,
+      payloadBinding(row),
+      replacement.secret,
+    );
+
     const deadline = Date.now() + this.deps.options.writeRetryMs;
 
     while (true) {
@@ -274,29 +352,37 @@ export class CodexRefresher {
 
         return this.codexResult(saved.version, replacement.secret);
       } catch {
-        if (Date.now() >= deadline) {
-          const newer = await this.markNeedsLogin(name, row);
-
-          if (newer) return newer;
-          throw new CredentialUnusableError(name, 'needs_login');
-        }
+        if (Date.now() >= deadline) return this.failWrite(name, row);
 
         await this.sleep(Math.min(100, Math.max(1, deadline - Date.now())));
       }
     }
   }
 
+  private async failWrite(name: string, row: Row): Promise<ResolvedCredential> {
+    const newer = await this.markNeedsLogin(name, row);
+
+    if (newer) return newer;
+
+    throw new CredentialUnusableError(name, 'needs_login');
+  }
+
   private protectReceived(stored: CodexLoginSecret, outcome: Received) {
     protectStoredValue(this.deps.config.config, outcome.accessToken);
 
-    if (outcome.refreshToken !== null) protectStoredValue(this.deps.config.config, outcome.refreshToken);
+    if (outcome.refreshToken !== null)
+      protectStoredValue(this.deps.config.config, outcome.refreshToken);
 
-    if (outcome.idToken !== null) protectStoredValue(this.deps.config.config, outcome.idToken);
+    if (outcome.idToken !== null)
+      protectStoredValue(this.deps.config.config, outcome.idToken);
 
     let claims: CodexTokenClaims;
 
     try {
-      claims = codexTokenClaims(outcome.accessToken, outcome.idToken ?? stored.idToken);
+      claims = codexTokenClaims(
+        outcome.accessToken,
+        outcome.idToken ?? stored.idToken,
+      );
     } catch {
       return null;
     }
@@ -313,7 +399,10 @@ export class CodexRefresher {
     return { claims, secret };
   }
 
-  private codexResult(version: number, secret: CodexLoginSecret): ResolvedCredential {
+  private codexResult(
+    version: number,
+    secret: CodexLoginSecret,
+  ): ResolvedCredential {
     return {
       kind: 'openai-codex',
       version,

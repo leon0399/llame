@@ -13,8 +13,13 @@ import { StoredCredentialRepository } from './stored-credential.repository';
 
 const enabled = process.env.POSTGRES_URL !== undefined;
 const suite = enabled ? describe : describe.skip;
-const root = resolve(import.meta.dirname, '../../../../');
-const peerScript = resolve(root, 'apps/api/src/testing/credential-refresh-peer.ts');
+const root = resolve(__dirname, '../../../../');
+
+const peerScript = resolve(
+  root,
+  'apps/api/src/testing/credential-refresh-peer.ts',
+);
+
 const key = Buffer.alloc(32, 22).toString('base64');
 const ring = parseCredentialKeys([key]);
 
@@ -35,32 +40,33 @@ suite('CredentialResolver across processes', () => {
   let issuer: ReturnType<typeof createServer>;
   let issuerUrl = '';
   let received = 0;
-  let releaseIssuer: (() => void) | undefined;
+  let releaseIssuer = () => {};
   const inserted: Array<string> = [];
 
   async function seed(name: string) {
     inserted.push(name);
     const id = randomUUID();
 
-    const binding = { id, ownerUserId: null, name, service: 'openai-codex', kind: 'oauth', payloadFormat: 1 };
+    const binding = {
+      id,
+      ownerUserId: null,
+      name,
+      service: 'openai-codex',
+      kind: 'oauth',
+    } as const;
 
     const token = accessToken();
 
     const sealed = sealPayload(ring, binding, {
       accessToken: token,
       refreshToken: `refresh-${name}`,
-      idToken: null,
+      idToken: 'integration-id-token',
       accountId: `account-${name}`,
     });
 
     return repository.insertInstallation({
-      id,
-      name,
-      service: binding.service,
-      kind: binding.kind,
-      keyId: sealed.keyId,
-      payloadFormat: sealed.payloadFormat,
-      payload: sealed.payload,
+      ...binding,
+      ...sealed,
       expiresAt: new Date(Date.now()),
       accountLabel: null,
     });
@@ -89,8 +95,12 @@ suite('CredentialResolver across processes', () => {
     return new Promise((resolveOutput, reject) => {
       let value = '';
       let error = '';
-      child.stdout.setEncoding('utf8').on('data', (chunk: string) => { value += chunk; });
-      child.stderr.setEncoding('utf8').on('data', (chunk: string) => { error += chunk; });
+      child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+        value += chunk;
+      });
+      child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+        error += chunk;
+      });
       child.once('error', reject);
       child.once('close', (code) => {
         if (code === 0) resolveOutput(value.trim());
@@ -107,7 +117,12 @@ suite('CredentialResolver across processes', () => {
       const reply = () => {
         response.writeHead(200, { 'content-type': 'application/json' });
         const token = `${Buffer.from('{}').toString('base64url')}.${Buffer.from(JSON.stringify({ exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.new-sig`;
-        response.end(JSON.stringify({ access_token: token, refresh_token: 'rotated-refresh' }));
+        response.end(
+          JSON.stringify({
+            access_token: token,
+            refresh_token: 'rotated-refresh',
+          }),
+        );
       };
 
       if (delayMs > 0) {
@@ -117,28 +132,43 @@ suite('CredentialResolver across processes', () => {
       }
     });
 
-    await new Promise<void>((resolveListen) => issuer.listen(0, '127.0.0.1', resolveListen));
-    const address = z.object({ port: z.number().int().positive() }).parse(issuer.address());
+    await new Promise<void>((resolveListen) =>
+      issuer.listen(0, '127.0.0.1', resolveListen),
+    );
+
+    const address = z
+      .object({ port: z.number().int().positive() })
+      .parse(issuer.address());
+
     issuerUrl = `http://127.0.0.1:${address.port}`;
   }
 
-  beforeAll(async () => {
+  beforeAll(() => {
     const databaseUrl = z.string().min(1).parse(process.env.POSTGRES_URL);
     sql = postgres(databaseUrl, { max: 10 });
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
   });
 
   afterEach(async () => {
-    if (issuer) await new Promise<void>((resolveClose) => issuer.close(() => resolveClose()));
+    if (issuer)
+      await new Promise<void>((resolveClose) =>
+        issuer.close(() => resolveClose()),
+      );
 
     for (const name of inserted.splice(0)) {
       const row = await repository.findInstallationByName(name);
 
-      if (row) await repository.deleteById({ id: row.id, expectedVersion: row.version });
+      if (row)
+        await repository.deleteById({
+          id: row.id,
+          expectedVersion: row.version,
+        });
     }
   });
 
-  afterAll(async () => { await sql.end(); });
+  afterAll(async () => {
+    await sql.end();
+  });
 
   it('Two processes need a refresh at the same time', async () => {
     received = 0;
@@ -151,7 +181,9 @@ suite('CredentialResolver across processes', () => {
     const results = await Promise.all([output(first), output(second)]);
 
     expect(received).toBe(1);
-    expect(results.map((result) => peerOutputSchema.parse(JSON.parse(result)))).toEqual([
+    expect(
+      results.map((result) => peerOutputSchema.parse(JSON.parse(result))),
+    ).toEqual([
       { kind: 'openai-codex', accessTokenSuffix: '.new-sig' },
       { kind: 'openai-codex', accessTokenSuffix: '.new-sig' },
     ]);
@@ -159,32 +191,48 @@ suite('CredentialResolver across processes', () => {
 
   it('The process stops after the send', async () => {
     received = 0;
-    releaseIssuer = undefined;
+    releaseIssuer = () => {};
+
     await startIssuer(1000);
     const name = `stopped-peer-${randomUUID()}`;
     await seed(name);
     const first = startPeer(name, issuerUrl);
-    const firstOutput = output(first).then(() => null, (error: unknown) => error);
+
+    const firstOutput = output(first).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
     const began = Date.now();
 
-    while (received === 0 && Date.now() - began < 5000) await new Promise((resolveDelay) => setTimeout(resolveDelay, 10));
+    while (received === 0 && Date.now() - began < 5000)
+      await new Promise((resolveDelay) => setTimeout(resolveDelay, 10));
 
     expect(received).toBe(1);
     first.kill('SIGKILL');
-    await new Promise<void>((resolveClose) => first.once('close', () => resolveClose()));
+    await new Promise<void>((resolveClose) =>
+      first.once('close', () => resolveClose()),
+    );
 
     const second = startPeer(name, issuerUrl);
-    const result = output(second).then(() => null, (error: unknown) => error);
+
+    const result = output(second).then(
+      () => null,
+      (error: unknown) => error,
+    );
 
     await new Promise((resolveDelay) => setTimeout(resolveDelay, 500));
-    releaseIssuer?.();
+    releaseIssuer();
 
     const failure = await result;
     expect(failure).toBeInstanceOf(Error);
 
-    if (failure instanceof Error) expect(failure.message).toMatch(/needs_login|not usable/);
+    if (failure instanceof Error)
+      expect(failure.message).toMatch(/needs_login|not usable/);
     expect(await firstOutput).toBeInstanceOf(Error);
     expect(received).toBe(1);
-    expect((await repository.findInstallationByName(name))?.status).toBe('needs_login');
+    expect((await repository.findInstallationByName(name))?.status).toBe(
+      'needs_login',
+    );
   });
 });
