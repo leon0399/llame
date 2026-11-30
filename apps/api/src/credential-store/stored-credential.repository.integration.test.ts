@@ -325,11 +325,26 @@ describe('stored_credentials repository', () => {
       await tx`update stored_credentials set name = 'swap-second' where id = ${first.id}`;
     });
 
+    const swappedFirst = await repository.findInstallationByName('swap-second');
+    const swappedSecond = await repository.findInstallationByName('swap-first');
+
+    if (swappedFirst === undefined || swappedSecond === undefined) {
+      throw new Error('swapped Credentials were not found');
+    }
+
     expect(() =>
-      openStaticKey(ringA, { ...first, name: 'swap-second' }, first),
+      openStaticKey(ringA, swappedFirst, {
+        keyId: swappedFirst.keyId,
+        payloadFormat: swappedFirst.payloadFormat,
+        payload: swappedFirst.payload,
+      }),
     ).toThrow(CredentialDecryptError);
     expect(() =>
-      openStaticKey(ringA, { ...second, name: 'swap-first' }, second),
+      openStaticKey(ringA, swappedSecond, {
+        keyId: swappedSecond.keyId,
+        payloadFormat: swappedSecond.payloadFormat,
+        payload: swappedSecond.payload,
+      }),
     ).toThrow(CredentialDecryptError);
   });
 
