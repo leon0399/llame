@@ -208,6 +208,10 @@ test("a settled background job starts a host Run and the Jobs panel stops a live
 
     await expect(jobStop).toBeVisible({ timeout: 10_000 });
     await jobStop.click();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Stop", exact: true })
+      .click();
 
     await expect
       .poll(async () => {

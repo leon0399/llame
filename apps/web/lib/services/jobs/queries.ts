@@ -6,6 +6,7 @@ import {
 } from "@tanstack/react-query";
 
 import { useOptionalLiveUpdates } from "@/contexts/live-updates-context";
+import { getApiErrorStatus } from "../../api/errors";
 import {
   listChatJobs,
   readChatJobOutput,
@@ -77,6 +78,10 @@ export function useChatJobOutput(
   });
 }
 
+function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 export function useStopChatJobs() {
   const queryClient = useQueryClient();
 
@@ -91,11 +96,22 @@ export function useStopChatJobs() {
       const fetchFn = createAuthenticatedBrowserFetch(globalThis.fetch);
       const request = { state: ChangeChatJobDtoState.cancelled };
 
-      return Promise.all(
+      // Each job settles on its own, so the result names the jobs whose stop
+      // failed, by id, with the reason. A 409 means the job settled before
+      // the stop arrived; the refetch below moves it to Finished.
+      const failures = await Promise.all(
         jobIds.map((jobId) =>
-          stopChatJob(chatId, jobId, request, undefined, fetchFn),
+          stopChatJob(chatId, jobId, request, undefined, fetchFn).then(
+            () => [],
+            (error: unknown) =>
+              getApiErrorStatus(error) === 409
+                ? []
+                : [[jobId, errorMessage(error)] as const],
+          ),
         ),
       );
+
+      return Object.fromEntries(failures.flat());
     },
     onSettled: (_jobs, _error, { chatId }) =>
       queryClient.invalidateQueries({
