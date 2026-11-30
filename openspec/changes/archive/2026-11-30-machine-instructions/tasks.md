@@ -45,7 +45,22 @@ or restore a migration command.
 ## 3. `machine-instructions/finalize` — spec sync and archive
 
 - [x] 3.1 Enter `machine-instructions/finalize` with `$gh-stack` before `$openspec-sync-specs` writes. Verify `pnpm exec openspec validate --specs --strict` and `pnpm exec openspec validate --all --strict`.
-- [ ] 3.2 Confirm all implementation tasks and published-head readiness evidence before archive. Record the GitHub evidence once in the finalize commit.
+- [x] 3.2 Confirm all implementation tasks and published-head readiness evidence before archive. Record the GitHub evidence once in the finalize commit.
+
+### Archive follow-up evidence
+
+The original finalize layer merged before archive. The owner requested this
+archive-only follow-up from `master` after all four layers merged. The follow-up
+branch is `machine-instructions/archive-follow-up`; it changes no runtime code
+or canonical specification.
+
+- Proposal approval is established by [#2019](https://github.com/leon0399/llame/pull/2019) landing on `master` as `cc03032799b5808db54ebf1ba7efb82520542a93`.
+- Leo merged [#2020](https://github.com/leon0399/llame/pull/2020) at published head `dd059130cbb8ac71793cca3f83762668fc9b683d` and [#2028](https://github.com/leon0399/llame/pull/2028) at `00afc33cf74d479f1331879818b0d3af857a7833`. Their implementation CI passed, including all API shards, mutation testing, and product E2E. Cancelled duplicate runs had passing replacements.
+- Codex reported no major issues on both implementation heads. Other review coverage was not complete when Leo merged. Those merge decisions ended monitoring; they do not retrospectively complete missing reviews. Indent lacked credits, Cubic was absent, and CodeRabbit reported a rate limit on the proposal.
+- Leo merged [#2034](https://github.com/leon0399/llame/pull/2034) at `e26880cccaef316a53c85507169bf5716bdb3578` as `86630ea5f6ae612333e7f41465da3fe0ef26a16d`. Its head checks passed, with expected skips and Pullfrog cancelled before completion. Greptile approved that head.
+- The GitHub readback found no unresolved review threads on any of the four PRs. The later `git-ai` checks failed on #2019, #2020, and #2028; their cause remains undiagnosed. The finalize PR's `git-ai` check passed. No claim of fully green historical checks is made.
+- Before archive, all 18 delta requirement blocks matched canonical specifications exactly. Strict validation passed for 71 specifications and all 75 active items.
+- Delivery Project synchronization remains blocked by missing `read:project`. No deployment was performed or inferred from merge.
 
 After readiness, run `$openspec-archive-change` and verify the archive and
 `git diff --check`. Publication, self-review, review monitoring, and merge

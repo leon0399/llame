@@ -8,7 +8,7 @@ caches path discovery per Machine per attempt. Directory chains use `fs.stat`
 and `fs.list` for discovery and the Run's audited `read` for file bodies.
 The chain stops at the containing registered root.
 
-[OpenCode's global instructions](../../../docs/research/tool-harness/2026-11-27-multi-root-workspaces.md#opencode)
+[OpenCode's global instructions](../../../../docs/research/tool-harness/2026-11-27-multi-root-workspaces.md#opencode)
 are prior art for the tier. Here the file belongs to the Machine, not to the
 hub or an owner's profile.
 
