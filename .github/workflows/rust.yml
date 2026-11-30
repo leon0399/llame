@@ -91,7 +91,7 @@ jobs:
         with:
           tool: cargo-machete@0.9.1
 
-      - run: cargo machete --skip-target-dir
+      - run: cargo machete --skip-target-dir apps/machine crates
 
   release:
     name: Machine release (${{ matrix.target }})
