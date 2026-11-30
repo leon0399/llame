@@ -4,6 +4,7 @@ import { AuthModule } from '../auth/auth.module';
 import { MachinesModule } from '../machines/machines.module';
 import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import { CheckoutRegistrationService } from './checkout-registration.service';
+import { CheckoutInventoryService } from './checkout-inventory.service';
 import { CheckoutsController } from './checkouts.controller';
 import { CheckoutsService } from './checkouts.service';
 import { RepositoriesController } from './repositories.controller';
@@ -24,6 +25,7 @@ import { WorktreeRemovalService } from './worktree-removal.service';
   providers: [
     RepositoriesService,
     CheckoutsService,
+    CheckoutInventoryService,
     CheckoutRegistrationService,
     WorktreeRemovalService,
     WorkspaceEntryAdmission,

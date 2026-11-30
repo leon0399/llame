@@ -35,6 +35,8 @@ export const REPOSITORY_FAILURE_CODES = [
   'machine_identity_mismatch',
   'machine_update_required',
   'git_failed',
+  'worktree_inventory_busy',
+  'worktree_inventory_limit',
 ] as const;
 
 export type RepositoryFailureCode = (typeof REPOSITORY_FAILURE_CODES)[number];
@@ -64,6 +66,8 @@ const STATUS: Record<RepositoryFailureCode, HttpStatus> = {
   machine_identity_mismatch: HttpStatus.SERVICE_UNAVAILABLE,
   machine_update_required: HttpStatus.SERVICE_UNAVAILABLE,
   git_failed: HttpStatus.BAD_GATEWAY,
+  worktree_inventory_busy: HttpStatus.SERVICE_UNAVAILABLE,
+  worktree_inventory_limit: HttpStatus.BAD_GATEWAY,
 };
 
 /**

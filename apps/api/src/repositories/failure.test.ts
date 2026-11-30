@@ -56,6 +56,8 @@ const EXPECTED_STATUS: Record<RepositoryFailureCode, number> = {
   machine_identity_mismatch: 503,
   machine_update_required: 503,
   git_failed: 502,
+  worktree_inventory_busy: 503,
+  worktree_inventory_limit: 502,
 };
 
 describe('repositoryFailure', () => {

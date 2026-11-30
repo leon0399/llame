@@ -384,6 +384,10 @@ describe('readGitWorktreeListResult', () => {
       readGitWorktreeListResult(
         {
           status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt: '2026-11-30T12:00:00.000Z',
+          expiresAt: '2026-11-30T12:00:05.000Z',
+          complete: true,
           worktrees: [
             {
               path: 'machine://devl/srv/app',
@@ -391,13 +395,15 @@ describe('readGitWorktreeListResult', () => {
               head: 'a'.repeat(40),
               locked: false,
               prunable: false,
+              pathState: 'present',
             },
             {
               path: 'machine://devl/srv/trees/100%',
               branch: null,
-              head: null,
+              head: '0'.repeat(64),
               locked: true,
               prunable: true,
+              pathState: 'missing',
             },
           ],
         },
@@ -405,6 +411,10 @@ describe('readGitWorktreeListResult', () => {
       ),
     ).toEqual({
       status: 'ok',
+      mainRoot: 'machine://devl/srv/app',
+      observedAt: '2026-11-30T12:00:00.000Z',
+      expiresAt: '2026-11-30T12:00:05.000Z',
+      complete: true,
       worktrees: [
         {
           path: 'machine://devl/srv/app',
@@ -412,6 +422,7 @@ describe('readGitWorktreeListResult', () => {
           head: 'a'.repeat(40),
           locked: false,
           prunable: false,
+          pathState: 'present',
         },
         {
           path: 'machine://devl/srv/trees/100%25',
@@ -419,6 +430,7 @@ describe('readGitWorktreeListResult', () => {
           head: null,
           locked: true,
           prunable: true,
+          pathState: 'missing',
         },
       ],
     });
@@ -429,6 +441,10 @@ describe('readGitWorktreeListResult', () => {
       readGitWorktreeListResult(
         {
           status: 'ok',
+          mainRoot: 'machine://host/srv/app',
+          observedAt: '2026-11-30T12:00:00.000Z',
+          expiresAt: '2026-11-30T12:00:05.000Z',
+          complete: true,
           worktrees: [
             {
               path: 'machine://host/srv/app',
@@ -436,6 +452,7 @@ describe('readGitWorktreeListResult', () => {
               head: null,
               locked: false,
               prunable: false,
+              pathState: 'present',
             },
           ],
         },
@@ -451,24 +468,58 @@ describe('readGitWorktreeListResult', () => {
     [
       {
         status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
         worktrees: [{ path: 'machine://devl/srv/app', branch: 'main' }],
       },
     ],
     [
       {
         status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
         worktrees: [
           {
             path: 'machine://devl/srv/app',
             branch: 'main',
             head: null,
             locked: false,
+            prunable: false,
           },
         ],
       },
     ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: 'not-a-date',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [],
+      },
+    ],
   ])('refuses %j', (value) => {
     expect(readGitWorktreeListResult(value, MACHINE)).toBeUndefined();
+  });
+
+  it('accepts typed busy and output-bound failures', () => {
+    expect(
+      readGitWorktreeListResult(
+        { status: 'error', type: 'busy', stderr: '' },
+        MACHINE,
+      ),
+    ).toEqual({ status: 'error', type: 'busy', stderr: '' });
+    expect(
+      readGitWorktreeListResult(
+        { status: 'error', type: 'output_bound', stderr: '' },
+        MACHINE,
+      ),
+    ).toEqual({ status: 'error', type: 'output_bound', stderr: '' });
   });
 });
 
