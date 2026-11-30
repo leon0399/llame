@@ -37,7 +37,7 @@ Leo subsequently approved A6-A8: reconcile real daemon worktrees with registrati
 - A1: Force removal discards files only after explicit confirmation and preserves the branch. Permission refusals and live-use refusals remain effective.
 - A2: An owner can unregister an eligible checkout and unlink a repository from a Project without filesystem changes.
 - A3: The catalog includes owned repositories without a Project and keeps offline checkout records visible.
-- A4: A branch switch or commit made outside llame appears after refresh. An offline Machine never produces a fresh-looking stored branch.
+- A4: A branch switch or commit made outside llame appears after snapshot expiry and refresh. An offline Machine never produces a fresh-looking stored branch.
 - A5: Tests cover foreign-owner identifiers, concurrent admission/removal, unknown removal outcomes, and Machine read failures.
 - A6: Authorized unregistered worktrees appear as discovered. Registered rows absent from a complete inventory remain visible with absent-registration status. Partial or unavailable reads never prove absence.
 - A7: One expansion fetches the main checkout and its linked worktrees together. Concurrent duplicate reads share bounded daemon work.
