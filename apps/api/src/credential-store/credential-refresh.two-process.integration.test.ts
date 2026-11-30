@@ -245,7 +245,7 @@ describe('CredentialResolver across processes', () => {
     await waitForRefreshPhase(name, (phase) => phase.status === 'needs_login');
     releaseIssuer();
 
-    return { firstFailure: await firstOutput, failure };
+    return { firstFailure: await firstOutput, failure: await failure };
   }
 
   async function stopChildren() {

@@ -41,7 +41,7 @@ type Received = Extract<CodexRefreshResult, { readonly outcome: 'refreshed' }>;
 
 type NotSent = Extract<CodexRefreshResult, { readonly outcome: 'not_sent' }>;
 
-type ExchangeResult = ResolvedCredential | NotSent | null;
+type ExchangeResult = RefreshOutcome | NotSent | null;
 
 type RefreshSingleFlightInput = {
   readonly name: string;
@@ -51,6 +51,11 @@ type RefreshSingleFlightInput = {
   readonly versionHops?: number;
 };
 
+type RefreshOutcome = {
+  readonly credential: ResolvedCredential;
+  readonly exchanged: boolean;
+};
+
 function isNotSent(result: ExchangeResult): result is NotSent {
   return (
     result !== null && 'outcome' in result && result.outcome === 'not_sent'
@@ -58,33 +63,39 @@ function isNotSent(result: ExchangeResult): result is NotSent {
 }
 
 export class CodexRefresher {
-  private readonly flights = new Map<string, Promise<ResolvedCredential>>();
+  private readonly flights = new Map<string, Promise<RefreshOutcome>>();
   private readonly logger = new Logger(CodexRefresher.name);
 
   constructor(private readonly deps: Dependencies) {}
 
-  refreshSingleFlight({
-    name,
-    row,
-    secrets,
-    rejectedValue,
-    versionHops = 0,
-  }: RefreshSingleFlightInput): Promise<ResolvedCredential> {
-    const key = `${row.id}:${row.version}`;
-    const existing = this.flights.get(key);
-
-    const validate = (result: ResolvedCredential) => {
+  refreshSingleFlight(
+    input: RefreshSingleFlightInput,
+  ): Promise<ResolvedCredential> {
+    return this.refreshFlight(input).then((outcome) => {
+      // Only a stored fallback is stale; an exchange may legitimately reuse the token.
       if (
-        rejectedValue !== undefined &&
-        result.kind === 'openai-codex' &&
-        result.accessToken === rejectedValue
+        !outcome.exchanged &&
+        input.rejectedValue !== undefined &&
+        outcome.credential.kind === 'openai-codex' &&
+        outcome.credential.accessToken === input.rejectedValue
       )
         throw new CredentialRefreshUnavailableError();
 
-      return result;
-    };
+      return outcome.credential;
+    });
+  }
 
-    if (existing) return existing.then(validate);
+  private refreshFlight({
+    name,
+    row,
+    secrets,
+    versionHops = 0,
+  }: RefreshSingleFlightInput): Promise<RefreshOutcome> {
+    const key = `${row.id}:${row.version}`;
+    const existing = this.flights.get(key);
+
+    if (existing) return existing;
+
     const flight = this.refresh(name, row, secrets, versionHops);
     this.flights.set(key, flight);
     void flight
@@ -93,7 +104,7 @@ export class CodexRefresher {
       })
       .catch(() => undefined);
 
-    return flight.then(validate);
+    return flight;
   }
 
   private async refresh(
@@ -101,7 +112,7 @@ export class CodexRefresher {
     row: Row,
     secrets: CodexLoginSecret,
     versionHops = 0,
-  ): Promise<ResolvedCredential> {
+  ): Promise<RefreshOutcome> {
     const startedAt = Date.now();
     let current: Row;
 
@@ -132,14 +143,17 @@ export class CodexRefresher {
     name: string,
     row: Row,
     versionHops: number,
-  ): Promise<ResolvedCredential> {
+  ): Promise<RefreshOutcome> {
     const current = await this.findById(name, row.id);
     const newer = await this.newerRow(name, row, current, versionHops);
 
     if (newer) return newer;
 
     if (current.expiresAt && current.expiresAt.getTime() > Date.now())
-      return this.deps.openCurrent(name, current).result;
+      return {
+        credential: this.deps.openCurrent(name, current).result,
+        exchanged: false,
+      };
     throw new CredentialRefreshUnavailableError();
   }
 
@@ -156,7 +170,7 @@ export class CodexRefresher {
     oldRow: Row,
     current: Row,
     versionHops: number,
-  ): Promise<ResolvedCredential | null> {
+  ): Promise<RefreshOutcome | null> {
     if (current.version <= oldRow.version) return null;
 
     if (versionHops >= 3) throw new CredentialRefreshUnavailableError();
@@ -166,9 +180,9 @@ export class CodexRefresher {
       opened.expiresAt.getTime() >
       Date.now() + this.deps.options.expiryMarginMs
     )
-      return opened.result;
+      return { credential: opened.result, exchanged: false };
 
-    return this.refreshSingleFlight({
+    return this.refreshFlight({
       name,
       row: current,
       secrets: opened.secrets,
@@ -290,14 +304,14 @@ export class CodexRefresher {
   private async readCurrent(
     name: string,
     row: Row,
-  ): Promise<ResolvedCredential | null> {
+  ): Promise<RefreshOutcome | null> {
     return this.newerRow(name, row, await this.findById(name, row.id), 0);
   }
 
   private async markNeedsLogin(
     name: string,
     row: Row,
-  ): Promise<ResolvedCredential | null> {
+  ): Promise<RefreshOutcome | null> {
     const changed = await this.store(() =>
       this.deps.repository.markNeedsLogin({
         id: row.id,
@@ -315,7 +329,7 @@ export class CodexRefresher {
     row: Row,
     stored: CodexLoginSecret,
     outcome: Received,
-  ): Promise<ResolvedCredential | null> {
+  ): Promise<RefreshOutcome | null> {
     const replacement = this.protectReceived(stored, outcome);
 
     if (!replacement) return this.markNeedsLogin(name, row);
@@ -338,7 +352,10 @@ export class CodexRefresher {
 
         if (!saved) return this.readCurrent(name, row);
 
-        return codexResult(saved.version, replacement.secret);
+        return {
+          credential: codexResult(saved.version, replacement.secret),
+          exchanged: true,
+        };
       } catch {
         if (Date.now() >= deadline) return this.failWrite(name, row);
         await delay(Math.min(100, Math.max(1, deadline - Date.now())));
@@ -346,7 +363,7 @@ export class CodexRefresher {
     }
   }
 
-  private async failWrite(name: string, row: Row): Promise<ResolvedCredential> {
+  private async failWrite(name: string, row: Row): Promise<RefreshOutcome> {
     const newer = await this.markNeedsLogin(name, row);
 
     if (newer) return newer;
