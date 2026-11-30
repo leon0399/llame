@@ -56,8 +56,8 @@ describe("useStopChatJobs", () => {
     result.current.mutate({ chatId: "chat-1", jobIds: ["job-1", "job-2"] });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(Object.keys(result.current.data ?? {})).toEqual(["job-2"]);
-    expect(result.current.data?.["job-2"]).toMatch(/503/);
+    expect(Object.keys(result.current.failures)).toEqual(["job-2"]);
+    expect(result.current.failures["job-2"]).toMatch(/503/);
   });
 
   it("does not report a job that settled before its stop arrived", async () => {
@@ -67,6 +67,27 @@ describe("useStopChatJobs", () => {
     result.current.mutate({ chatId: "chat-1", jobIds: ["job-1"] });
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data).toEqual({});
+    expect(result.current.failures).toEqual({});
+  });
+
+  it("keeps a job's failure through a stop of another job, until that job's own retry", async () => {
+    answerStops({ "job-1": 503 });
+    const { result } = renderStop();
+
+    result.current.mutate({ chatId: "chat-1", jobIds: ["job-1"] });
+    await waitFor(() =>
+      expect(result.current.failures).toHaveProperty("job-1"),
+    );
+
+    result.current.mutate({ chatId: "chat-1", jobIds: ["job-2"] });
+    await waitFor(() =>
+      expect(result.current.variables?.jobIds).toEqual(["job-2"]),
+    );
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(Object.keys(result.current.failures)).toEqual(["job-1"]);
+
+    answerStops({});
+    result.current.mutate({ chatId: "chat-1", jobIds: ["job-1"] });
+    await waitFor(() => expect(result.current.failures).toEqual({}));
   });
 });

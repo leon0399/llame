@@ -4,6 +4,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useState } from "react";
 
 import { useOptionalLiveUpdates } from "@/contexts/live-updates-context";
 import { getApiErrorStatus } from "../../api/errors";
@@ -82,40 +83,62 @@ function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * Stops each job on its own and names the jobs whose stop failed, by id, with
+ * the reason. A 409 means the job settled before the stop arrived, so it is
+ * no failure; the caller's refetch moves that job to Finished.
+ */
+async function stopJobs({
+  chatId,
+  jobIds,
+}: {
+  chatId: string;
+  jobIds: Array<string>;
+}): Promise<Record<string, string>> {
+  const fetchFn = createAuthenticatedBrowserFetch(globalThis.fetch);
+  const request = { state: ChangeChatJobDtoState.cancelled };
+
+  const failures = await Promise.all(
+    jobIds.map((jobId) =>
+      stopChatJob(chatId, jobId, request, undefined, fetchFn).then(
+        () => [],
+        (error: unknown) =>
+          getApiErrorStatus(error) === 409
+            ? []
+            : [[jobId, errorMessage(error)] as const],
+      ),
+    ),
+  );
+
+  return Object.fromEntries(failures.flat());
+}
+
+/**
+ * Stops jobs. `failures` holds, by job id, why the latest stop of each job
+ * failed: an attempt replaces the entries of the jobs it covers and keeps the
+ * rest, so a later stop of another job does not erase an earlier failure.
+ */
 export function useStopChatJobs() {
   const queryClient = useQueryClient();
 
-  return useMutation({
-    mutationFn: async ({
-      chatId,
-      jobIds,
-    }: {
-      chatId: string;
-      jobIds: Array<string>;
-    }) => {
-      const fetchFn = createAuthenticatedBrowserFetch(globalThis.fetch);
-      const request = { state: ChangeChatJobDtoState.cancelled };
+  const [failures, setFailures] = useState<Readonly<Record<string, string>>>(
+    {},
+  );
 
-      // Each job settles on its own, so the result names the jobs whose stop
-      // failed, by id, with the reason. A 409 means the job settled before
-      // the stop arrived; the refetch below moves it to Finished.
-      const failures = await Promise.all(
-        jobIds.map((jobId) =>
-          stopChatJob(chatId, jobId, request, undefined, fetchFn).then(
-            () => [],
-            (error: unknown) =>
-              getApiErrorStatus(error) === 409
-                ? []
-                : [[jobId, errorMessage(error)] as const],
-          ),
+  const mutation = useMutation({
+    mutationFn: stopJobs,
+    onSuccess: (attempt, { jobIds }) =>
+      setFailures((previous) => ({
+        ...Object.fromEntries(
+          Object.entries(previous).filter(([id]) => !jobIds.includes(id)),
         ),
-      );
-
-      return Object.fromEntries(failures.flat());
-    },
-    onSettled: (_jobs, _error, { chatId }) =>
+        ...attempt,
+      })),
+    onSettled: (_failures, _error, { chatId }) =>
       queryClient.invalidateQueries({
         queryKey: chatJobsQueryKeys.chat(chatId),
       }),
   });
+
+  return { ...mutation, failures };
 }

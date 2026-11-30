@@ -112,11 +112,14 @@ export function useJobsSection(
       summary: jobsSummary(jobs.length - finished.length, finished.length),
       content: (
         <JobsSectionView
+          // A new Chat starts a new section, so an open confirmation never
+          // carries one Chat's jobs into another.
+          key={chatId}
           jobs={jobs}
           loading={jobsQuery.isPending}
           error={jobsQuery.error?.message}
           onRetry={() => void jobsQuery.refetch()}
-          stopFailures={stopJobs.data}
+          stopFailures={stopJobs.failures}
           stoppingIds={
             stopJobs.isPending ? (stopJobs.variables?.jobIds ?? []) : []
           }
