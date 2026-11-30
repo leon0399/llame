@@ -1,0 +1,61 @@
+import { CredentialKeyError, parseCredentialKeys } from './credential-keys';
+
+describe('parseCredentialKeys', () => {
+  it('A short key fails startup without including its value', () => {
+    const shortKey = Buffer.alloc(16, 7).toString('base64');
+
+    try {
+      parseCredentialKeys([shortKey]);
+      throw new Error('expected key parsing to fail');
+    } catch (error) {
+      expect(error).toBeInstanceOf(CredentialKeyError);
+      expect(error).toMatchObject({ index: 0, reason: 'not_base64_32_bytes' });
+      expect(error).toBeInstanceOf(Error);
+
+      if (error instanceof Error) {
+        expect(error.message).toContain('index 0');
+        expect(error.message).not.toContain(shortKey);
+      }
+    }
+  });
+
+  it('accepts URL-safe base64', () => {
+    const material = Buffer.alloc(32, 0xff);
+
+    const urlSafe = material
+      .toString('base64')
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/, '');
+
+    expect(parseCredentialKeys([urlSafe]).primary?.material).toEqual(material);
+  });
+
+  it('rejects garbage', () => {
+    expect(() => parseCredentialKeys(['not a key'])).toThrow(
+      CredentialKeyError,
+    );
+  });
+
+  it('rejects a duplicate key id at the later index', () => {
+    const value = Buffer.alloc(32, 3).toString('base64');
+
+    let caught: unknown;
+
+    try {
+      parseCredentialKeys([value, value]);
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(CredentialKeyError);
+    expect(caught).toMatchObject({ index: 1, reason: 'duplicate_key_id' });
+  });
+
+  it('returns no primary key for an empty list', () => {
+    const ring = parseCredentialKeys([]);
+
+    expect(ring.primary).toBeNull();
+    expect(ring.byId.size).toBe(0);
+  });
+});

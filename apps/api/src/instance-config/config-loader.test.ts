@@ -78,6 +78,7 @@ const ENV_KEYS = [
   'ROLE_MODEL',
   'ROLE_EFFORT',
   'ROLE_UNKNOWN_MODEL',
+  'K',
 ] as const;
 
 let originalEnv: Record<string, string | undefined>;
@@ -5478,7 +5479,7 @@ describe('loadInstanceConfig — configured credential set', () => {
     expect(config).not.toHaveProperty('configuredCredentials');
     expect(
       Object.keys(config).filter((key) => /credential/iu.test(key)),
-    ).toEqual([]);
+    ).toEqual(['credentialStore']);
   });
 
   it('returns a fresh configuration, never the shared built-in defaults', () => {
@@ -5809,5 +5810,60 @@ describe('loadInstanceConfig — configured credential set', () => {
     ],
   ])('takes none of %s', (_title, json, env) => {
     expect(credentialsOf(json, env)).toEqual([]);
+  });
+});
+
+describe('loadInstanceConfig — credentialStore.keys', () => {
+  const keyMaterial = Buffer.from(
+    Array.from({ length: 32 }, (_, index) => index + 1),
+  );
+
+  const key = keyMaterial.toString('base64');
+
+  it('A short key fails startup', () => {
+    const shortKey = Buffer.alloc(16, 23).toString('base64');
+    writeConfig('{ "credentialStore": { "keys": ["{env:K}"] } }');
+
+    let message = '';
+
+    try {
+      loadInstanceConfig({ K: shortKey });
+    } catch (error) {
+      message = errorMessage(error);
+    }
+
+    expect(message).toContain('credentialStore.keys[0]');
+    expect(message).toContain('must be base64 of exactly 32 bytes');
+    expect(message).not.toContain(shortKey);
+  });
+
+  it('loads a valid key via interpolation and adds it to configured credentials', () => {
+    writeConfig('{ "credentialStore": { "keys": ["{env:K}"] } }');
+    const config = loadInstanceConfig({ K: key });
+
+    expect(config.credentialStore.keys).toEqual([key]);
+    expect(configuredCredentials(config)).toContain(key);
+  });
+
+  it('A duplicate key fails startup at the duplicate index', () => {
+    writeConfig(`{ "credentialStore": { "keys": ["${key}", "${key}"] } }`);
+
+    expect(() => loadInstanceConfig()).toThrow(
+      'credentialStore.keys[1]: duplicates an earlier key',
+    );
+  });
+
+  it('uses an empty key list when the section is absent', () => {
+    writeConfig('{}');
+
+    expect(loadInstanceConfig().credentialStore.keys).toEqual([]);
+  });
+
+  it('rejects unknown fields under credentialStore', () => {
+    writeConfig('{ "credentialStore": { "entries": {} } }');
+
+    expect(() => loadInstanceConfig()).toThrow(
+      /credentialStore\/entries: unrecognized key/,
+    );
   });
 });

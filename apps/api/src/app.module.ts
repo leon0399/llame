@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { SentryGlobalFilter, SentryModule } from '@sentry/nestjs/setup';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { CredentialStoreModule } from './credential-store/credential-store.module';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { CoreInfraModule } from './core-infra.module';
@@ -73,6 +74,7 @@ const API_RATE_LIMIT_PER_MINUTE = (() => {
     SkillsModule,
     LiveModule,
     MachinesModule,
+    CredentialStoreModule,
   ],
   controllers: [AppController],
   providers: [
