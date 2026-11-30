@@ -150,25 +150,25 @@ Rules for all layers:
 
 ## 6. Codex cutover
 
-- [ ] 6.1 Require `credential` on `openai-codex`. Remove `key` and `accountId` from the schema, types,
+- [x] 6.1 Require `credential` on `openai-codex`. Remove `key` and `accountId` from the schema, types,
       loader, tests, and fixtures. Proof: "A referenced Credential with no login starts", "Codex
       credentials resolve at startup", "Missing or invalid
       Codex configuration", the modified "A Codex auth document contributes its tokens", "The
       account ID, session value, and folder ID are not members".
-- [ ] 6.2 Give the Codex client a `credentialSource` that sets `ChatGPT-Account-ID` on each send.
+- [x] 6.2 Give the Codex client a `credentialSource` that sets `ChatGPT-Account-ID` on each send.
       Replace the 401 message at `openai-codex-model-client.ts:67-70` with the D5 message, which has
       no restart. Proof: "Operator-chosen provider identity", "Redirect response", "The Codex CLI
       file is untouched", `provider-api-selection` "No wire reports an echoed credential".
-- [ ] 6.3 Prove expiry and recovery in an API integration test: a tool-capable Run, a stub Codex
+- [x] 6.3 Prove expiry and recovery in an API integration test: a tool-capable Run, a stub Codex
       endpoint, and the fake server. Proof: "A tool-capable Codex Run spans expiry", "A Run spans
       the expiry of an access token", "A peer already refreshed", "A refresh after the rejection",
       "A reused refresh token needs login", "A login after needs login", "A refreshed token is
       redacted from a tool result", "An echoed account id is redacted".
-- [ ] 6.4 Prove the failure paths in the same suite. Proof: "A Credential with no login fails only
+- [x] 6.4 Prove the failure paths in the same suite. Proof: "A Credential with no login fails only
       its Runs", "A login after the failure works without a restart", "The owner sees the Credential
       name", "Disconnect during a refresh", `durable-runs` "A Credential that needs login is
       terminal".
-- [ ] 6.5 Rewrite `docs/product/operator/providers/codex-subscription.md`. Remove each `auth.json`,
+- [x] 6.5 Rewrite `docs/product/operator/providers/codex-subscription.md`. Remove each `auth.json`,
       `key`, and `accountId` instruction from the example config and the operator docs. Update
       `SPEC.md` section 14. Mark the changeset **BREAKING** with the steps of design Migration Plan.
       The PR carries `Closes #1826` and `Closes #1825`. Proof: `pnpm lint:markdown`, and
