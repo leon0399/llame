@@ -6,6 +6,25 @@ Loads per-directory project instruction files (`LLAME.md`, `AGENTS.md`, `CLAUDE.
 
 ## Requirements
 
+### Requirement: The Machine instruction file is the broadest tier
+
+A trigger on a Machine MUST load its Machine instruction file if the file passes the read and selection checks. The load MUST place the Machine instruction file before the directory chain. The load MUST use its canonical Machine locator as its seen key. The file MUST load at most once per compaction epoch.
+
+#### Scenario: Entry loads the Machine file first
+
+- **WHEN** the model enters a Workspace on a Machine whose daemon serves a Machine instruction file
+- **THEN** one bundle carries that file before the root chain
+
+#### Scenario: A Chat that never works on a Machine loads nothing from it
+
+- **WHEN** a Chat triggers instruction loads only on other Machines
+- **THEN** no Machine instruction file of the untouched Machine loads
+
+#### Scenario: An epoch dedupes the Machine instruction file
+
+- **WHEN** an earlier instructions item already records the file's canonical Machine locator
+- **THEN** a later trigger in the same epoch omits that file
+
 ### Requirement: Each directory contributes at most one base file and one local file
 
 For a directory `D`, the base candidate SHALL be the first existing regular file among `LLAME.override.md`, `LLAME.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.override.md`, and `CLAUDE.md`, in that order, and the local candidate SHALL be the first existing regular file among `LLAME.local.md`, `AGENTS.local.md`, and `CLAUDE.local.md`, in that order. The two selections SHALL be independent: a directory MAY contribute a base file, a local file, both, or neither. A name earlier in a chain SHALL replace, not merge with, every later name in the same chain and directory. A candidate whose final path component is a symbolic link SHALL be followed and its target loaded; a name that resolves to a non-regular file SHALL NOT be selected and the chain continues; an empty regular file SHALL be selected and contribute nothing, so it suppresses later names. When two selected candidates in one walk resolve to the same canonical file, the first in walk order SHALL be loaded under its own selected path and the later one SHALL contribute nothing. Filename comparison SHALL be exact and case-sensitive.
@@ -38,25 +57,25 @@ For a directory `D`, the base candidate SHALL be the first existing regular file
 
 ### Requirement: A Knowledge locator loads the chain within its Space
 
-A `read`, `edit`, or `write` whose `path` is a `kb://<spaceId>/<relative path>` locator MUST load the same candidate chains, with the same selection rules. The chains run from the root of that Space down to the touched directory, and include it. The load MUST NOT consider a directory above that Space root. It MUST NOT consider the `knowledge.root` directory of the operator, which holds the Spaces of every owner. It MUST NOT consider a host ancestor of that directory or another Space.
+A `read`, `edit`, or `write` with a `kb://<spaceId>/<relative path>` locator MUST load the same candidate chains and selection rules. The chains MUST run from the Space root through the touched directory. The load MUST NOT consider directories above that root, the operator's `knowledge.root`, its host ancestors, or another Space.
 
-The touched directory MUST be the directory of the locator when the locator names an existing directory in that Space. Otherwise, it MUST be the parent directory of the locator path in that Space. When the Knowledge resolver refuses a candidate as a symbolic link, the load MUST NOT select it, and its chain MUST continue.
+If the locator names an existing directory, that directory MUST be the touched directory. Otherwise, the locator's parent directory MUST be the touched directory. If the Knowledge resolver refuses a candidate as a symbolic link, the load MUST skip it and continue its chain.
 
-Space resolution and every candidate probe MUST run under the identity of the Run owner, through the owner-scoped Knowledge resolver. A locator can name the Space of another owner, a Space that does not exist, or a Space that is unavailable. Each of these MUST load nothing, probe nothing, and record no audit event.
+Space resolution and each candidate probe MUST use the Run owner's identity through the owner-scoped Knowledge resolver. Another owner's Space, an absent Space, or an unavailable Space MUST load nothing, probe nothing, and record no audit event.
 
-The load MUST label and key every selected candidate by its logical locator `kb://<spaceId>/<relative path>`. This locator MUST have the percent-encoding that the Knowledge locator formatter gives. It MUST be the `path` of the item and its seen key. A host path MUST NOT appear in the text, payload, metadata, audit events, or owner chip of the item.
+The load MUST label and key each selected candidate by its logical locator `kb://<spaceId>/<relative path>`. The Knowledge locator formatter MUST supply its percent-encoding. The locator MUST be the item's `path` and seen key. Host paths MUST NOT appear in the item's text, payload, metadata, audit events, or owner chip.
 
-The load MUST read each selected candidate through the native `read` tool, with its `kb://` locator and bounded `:raw:L<from>-<to>` pages. These pages MUST use the canonical selector spelling. The reads MUST run under system origin `instructions`. The `read` permission group MUST evaluate them exactly as it evaluates a host candidate.
+The load MUST read each selected candidate through native `read`, with its `kb://` locator and bounded `:raw:L<from>-<to>` pages. These pages MUST use the canonical selector spelling and system origin `instructions`. The `read` permission group MUST evaluate them exactly as it evaluates a host candidate.
 
-The load MUST occur only for a locator whose Space identifier already has the canonical lower-case form that the Knowledge locator formatter gives. A locator whose Space identifier contains an upper-case letter MUST load nothing, probe nothing, and record no event. The read that the model itself asked for MUST continue normally, under the spelling that the model wrote.
+The load MUST occur only if the Space identifier already uses the Knowledge locator formatter's canonical lower-case form. An identifier with an upper-case letter MUST load nothing, probe nothing, and record no event. The model's requested read MUST continue normally with the model's spelling.
 
-Grouping, labels, seen keys, and every candidate page read MUST use that one lower-case Space identifier. Thus the `read` group evaluates the injection under the same locator as a read of that candidate by the model.
+Groups, labels, seen keys, and each candidate page read MUST use that one lower-case Space identifier. The `read` group MUST evaluate the instruction load under the same locator as the model's read of that candidate.
 
-A bundle with at least one Knowledge candidate MUST include the closed Knowledge untrusted-content notice of `knowledge-tools` exactly once. A bundle with only host-path candidates MUST NOT include it.
+A bundle with a Knowledge candidate MUST include the closed Knowledge untrusted-content notice from `knowledge-tools` exactly once. A bundle with only host-path candidates MUST NOT include it.
 
-A model `kb://` trigger MUST NOT cause an accepted-turn load. A Workspace entry MUST NOT cause an accepted-turn load for a Space, because a Space has no Workspace binding. An admitted `kb://` prompt import MUST load its Space chain on its accepted turn. A `kb://` import can name an entry that the Knowledge resolver refuses as a symbolic link. That import MUST load nothing, and its marker MUST stay literal.
+A model `kb://` trigger MUST NOT cause an accepted-turn load. Workspace entry MUST NOT cause an accepted-turn load for a Space, because a Space has no Workspace binding. An admitted `kb://` prompt import MUST load its Space chain on its accepted turn. If the Knowledge resolver refuses that import as a symbolic link, the import MUST load nothing and its marker MUST stay literal.
 
-One step can load candidates from host-path triggers and from `kb://` triggers. These candidates MUST resolve into at most one item. The host files MUST come first and the Knowledge files second. Each group MUST start from its broadest directory, with a base file before its local file.
+One step's host-path and `kb://` triggers MUST resolve into at most one item. The item MUST place Machine instruction files and their import subtrees first. Those subtrees MUST include the directory chains that their imports activate. Independent Knowledge directory chains MUST follow that tier, then independent Machine directory chains. Each directory chain MUST start at its broadest directory, with a base file before its local file.
 
 #### Scenario: A read in a Space loads that Space's chain from its root
 
@@ -66,30 +85,32 @@ One step can load candidates from host-path triggers and from `kb://` triggers. 
 
 #### Scenario: A file above the Space root is never loaded
 
-- **WHEN** the resolver finds a Space under the `knowledge.root` of the operator, and a candidate chain name also exists above the root of that Space
-- **THEN** the bundle carries no file from outside the Space root
+- **WHEN** the resolver finds a Space under the operator's `knowledge.root`
+- **AND** a candidate chain name also exists above that Space root
+- **THEN** the bundle carries no file from outside that Space root
 
 #### Scenario: Another owner's Space loads nothing
 
-- **WHEN** a Run of one owner reads `kb://<other-owner-space>/notes/x.md`, a Space of a different owner
-- **THEN** no instructions item is produced, no candidate in that Space is probed, and no event with origin `instructions` is recorded
+- **WHEN** one owner's Run reads `kb://<other-owner-space>/notes/x.md` in another owner's Space
+- **THEN** the load produces no instructions item, probes no candidate in that Space, and records no event with origin `instructions`
 
 #### Scenario: A search hit does not trigger
 
 - **WHEN** a `knowledge_search` result names a file that holds a candidate chain name
-- **THEN** no instructions item is produced for that result
+- **THEN** the load produces no instructions item for that result
 
 #### Scenario: The bundle names logical locators only
 
 - **WHEN** a step loads candidates from a Space
-- **THEN** the item text and the `files` payload carry `kb://<spaceId>/<relative path>` values
-- **AND** no host path appears in the text, the payload, the metadata, or the audit events
+- **THEN** the item text and `files` payload carry `kb://<spaceId>/<relative path>` values
+- **AND** no host path appears in the text, payload, metadata, or audit events
 
 #### Scenario: An upper-case Space identifier is not a trigger
 
-- **WHEN** the model calls `read("kb://<Space>/notes/x.md")`, where `<Space>` spells the identifier of a Space with upper-case letters, and that Space holds `CLAUDE.md`
-- **THEN** no instructions item is produced, no candidate in that Space is probed, and no event with origin `instructions` is recorded
-- **AND** the read that the model asked for still runs and returns the named file
+- **WHEN** the model calls `read("kb://<Space>/notes/x.md")` with an upper-case Space identifier
+- **AND** that Space holds `CLAUDE.md`
+- **THEN** the load produces no instructions item, probes no candidate in that Space, and records no event with origin `instructions`
+- **AND** the model's requested read still runs and returns the named file
 
 #### Scenario: A Space bundle carries the Knowledge notice once
 
@@ -101,7 +122,7 @@ One step can load candidates from host-path triggers and from `kb://` triggers. 
 
 - **WHEN** an unbound Chat admits a `kb://<space>/notes/lore/x.md` prompt import and `<space>/CLAUDE.md` and `<space>/notes/lore/AGENTS.md` exist
 - **THEN** the Space chain loads on that accepted turn
-- **AND** a model `kb://` trigger or a Workspace entry does not produce an accepted-turn load for that Space
+- **AND** a model `kb://` trigger or Workspace entry does not produce an accepted-turn load for that Space
 
 #### Scenario: A candidate page uses the canonical spelling
 
@@ -192,31 +213,21 @@ A detaching attempt SHALL perform no new prompt imports and SHALL stage no promp
 
 ### Requirement: A file is loaded once per compaction epoch, derived from effective history
 
-The seen set MUST be the set of file identities that the `files` payload of `instructions` items
-names in the Chat's effective history. Effective history has three sources. The first is the rows
-after the absorbed-through sequence of the active checkpoint. The second is the kept parts of a
-Continue Run from `turn-actions`. The third is the items that the current attempt stages or emits. The system MUST NOT store
-the seen set in a Chat
-column or in any other durable state. That payload does not name denied, failed, and empty
-candidates, so they are not seen. An item stored in history MUST stay there, and its files stay
-seen, whatever the outcome of the attempt that stored it. Only two dispatch transactions remove
-the in-Run items of an earlier attempt's reply, together with that attempt's output. The first is
-the dispatch of a retry of the same Run, which resets the reply. The second is the dispatch of a
-follow-up Run, which replaces the reply. A Continue Run puts back the in-Run items of its kept
-parts. A retry and a follow-up Run read history only through the triggering user message. Thus
-removed in-Run items are not in their seen set. A retry or follow-up Run that fails before its own
-dispatch leaves them in place. A bundle MUST omit a file whose identity is in the seen set. A
-file identity MUST NOT cross a checkpoint. Thus a file whose item a checkpoint absorbed is no longer
-seen, and it loads again on its next trigger. A checkpoint published before the first model
-request of a Run MUST reset the seen state of that attempt to the rebuilt effective history. The
-accepted-turn root load MUST use that rebuilt history. Path identity MUST be the canonical
-(`realpath`) path of the loaded file. Thus two spellings, or a symbolic link and its target, count
-as one file. A candidate loaded from a Space MUST use its logical `kb://` locator as its identity.
-The system compares the model's own read of that candidate with that locator. An instruction
-import MUST use the canonical host path or the logical `kb://` locator as its identity in the
-same `files` payload. The system MUST skip an import whose identity is already in the seen set
-and leave its marker literal. An edit to a file that already loaded MUST NOT announce it again in
-the epoch.
+The seen set MUST equal the file identities in the `files` payloads of `instructions` items in the Chat's effective history. The system MUST use these three sources of effective history:
+
+- The rows after the absorbed-through sequence of the active checkpoint.
+- The kept parts of a Continue Run from `turn-actions`.
+- The items that the current attempt stages or emits.
+
+The system MUST NOT store the seen set in a Chat column or other durable state. It MUST NOT include a denied, failed, or empty candidate in the seen set. Files in a stored item MUST stay seen while that item stays in effective history, even when the attempt fails.
+
+Only two dispatch transactions can remove in-Run items of an earlier attempt with its output. A retry dispatch resets the reply of that Run. A follow-up Run dispatch replaces the reply. A Continue Run MUST restore the in-Run items of its kept parts. A retry or follow-up Run MUST read history only through the triggering user message. The seen set MUST NOT include the removed items. If such a Run fails before dispatch, the earlier items MUST stay in place.
+
+An instruction bundle MUST omit a file with an identity in the seen set. A file identity MUST NOT cross a checkpoint. If a checkpoint absorbs an item, the next eligible trigger MUST load those files again if they pass the usual read and selection checks. If a checkpoint publishes before the first model request, the attempt MUST rebuild the seen set from effective history. The accepted-turn root load MUST use that rebuilt history.
+
+For a Machine file, the identity MUST be its Machine locator with the canonical file path. For a host-path file without a Machine locator, the identity MUST be its canonical path. For a Knowledge candidate, the identity MUST be its logical `kb://` locator. The system MUST use that locator to compare a model read with the Knowledge candidate. A symbolic link and its target on the same Machine MUST share an identity.
+
+An instruction import MUST use the same identity rule in the `files` payload. If an import's identity is in the seen set, the system MUST skip the import and leave its marker literal. An edit MUST NOT cause a file to load again in the same epoch if its identity is already in the seen set.
 
 #### Scenario: Second touch in the same epoch is silent
 
@@ -260,6 +271,11 @@ the epoch.
 - **WHEN** an instruction bundle already names `/repo/foo/doc.md`, and a later marker resolves to that canonical path
 - **THEN** the system skips the later import
 - **AND** its marker stays literal, and no second file block is added
+
+#### Scenario: Two Machines can have the same canonical file path
+
+- **WHEN** `devl` and `dev2` each supply a Machine instruction file at `/srv/machine/LLAME.md` in the same compaction epoch
+- **THEN** each file loads once under its own canonical Machine locator
 
 ### Requirement: Each candidate is read with system origin under the read permission group
 
@@ -316,7 +332,42 @@ Candidate existence and size SHALL be probed without a permission decision and w
 
 ### Requirement: A bundle is one persisted-literal notice with bounded file bodies
 
-Each model step, or accepted turn, whose pending triggers load at least one file SHALL produce exactly one rail-resident `instructions` item with form `notice` rendered from a packaged template. The item SHALL name each loaded file in a `<file path="…">` block carrying the identifier at which the candidate was selected in the walk — the absolute host path for a host-path candidate, the logical `kb://` locator for a Knowledge candidate — in directory order from broadest to most specific with a directory's base file before its local file, host-path candidates before Knowledge candidates when one step loads both; an imported block SHALL follow its importer and every block loaded through that importer's earlier markers, the chain files its own directory trigger newly loads SHALL follow it, then the blocks its own markers import, depth-first in marker order, and each imported block SHALL carry an `imported-by="…"` attribute naming its importer; the payload SHALL additionally record each file's canonical path, or its logical locator for a Knowledge candidate, as its seen key and SHALL record each imported file's importer. It SHALL state once that each file applies to work under its own directory, that an imported file applies wherever its importer applies, and that a deeper file takes precedence over a broader one where they conflict, and SHALL carry the precedence statement `context-injection` requires for third-party content, whose wording SHALL cover both repository and Knowledge content rather than repository content alone. Each file body SHALL be neutralized with the reserved-delimiter rules before rendering. Each file body, including every imported file body, larger than 32 KiB SHALL be cut at 32 KiB on a UTF-8 character boundary and followed by one line naming the path and the number of bytes omitted, taken from the probed size; there SHALL be no aggregate cap per item. The item SHALL NOT name denied or missing candidates and SHALL NOT include line-number prefixes. Its metadata SHALL record the loaded, truncated, and denied paths privately for owner display; replay SHALL use only the stored text.
+Each model step, or accepted turn, whose pending triggers load at least one file MUST produce exactly one rail-resident `instructions` item with form `notice`. The item MUST render from a packaged template.
+
+The item MUST name each loaded file in one `<file path="…">` block. The `path` MUST be the identifier at which the walk selected the candidate. For a host-path candidate it is the absolute host path. For a Knowledge candidate it is the logical `kb://` locator. For a Machine instruction file it is the Machine locator.
+
+The item MUST place Machine instruction files and their import subtrees before independent directory chains. Those subtrees MUST include the directory chains that their imports activate, in the depth-first order below. Independent Knowledge directory chains MUST follow that tier. Independent Machine directory chains MUST follow independent Knowledge directory chains in the order of each Machine's first trigger. Within each directory chain, files MUST render from the broadest directory to the most specific directory. Within one directory, the base file MUST render before the local file.
+
+An imported block MUST follow its importer and all blocks from its importer's earlier markers. The chain files that the imported file's own directory trigger newly loads MUST follow that block. The blocks from the imported file's markers MUST follow those chain files in depth-first marker order. Each imported block MUST carry an `imported-by="…"` attribute that names its immediate importer.
+
+The payload MUST record each file's identity as its seen key. The compaction-epoch requirement defines that identity. The payload MUST record each imported file's importer.
+
+The item MUST state once that each file applies to work under its own directory. It MUST state that an imported file applies wherever its importer applies. It MUST state that a deeper file takes precedence over a broader one where they conflict. The item MUST carry the precedence statement `context-injection` requires for third-party content.
+
+If the item includes a Machine instruction file, it MUST state that the file applies to work anywhere on its Machine. It MUST name every owner whose Run works on that Machine as the file's audience. It MUST state that the file ranks below the owner's requests. The precedence statement MUST also cover Machine content.
+
+Each file body MUST be neutralized with the reserved-delimiter rules before rendering. Each file body, including every imported file body, larger than 32 KiB MUST be cut at 32 KiB on a UTF-8 character boundary. One line after the cut MUST name the path and the number of bytes omitted, taken from the probed size. There MUST be no aggregate cap per item.
+
+The item MUST NOT name denied or missing candidates. It MUST NOT include line-number prefixes. Its metadata MUST record the loaded, truncated, and denied paths privately for owner display. Replay MUST use only the stored text.
+
+#### Scenario: The Machine instruction file renders first
+
+- **WHEN** one step loads a Machine instruction file and two chain files
+- **THEN** the item renders the Machine file's block before every other block
+- **AND** the scope and precedence statements appear once
+
+#### Scenario: Knowledge and Machine directory chains keep their order
+
+- **WHEN** one step loads Machine guidance, a Knowledge directory chain, and a Machine directory chain
+- **THEN** the item places the guidance and its import subtree first
+- **AND** the Knowledge directory chain precedes the Machine directory chain
+
+#### Scenario: A guidance import activates a directory chain before its nested import
+
+- **WHEN** the Machine instruction file imports `/repo/notes.md`, which imports `/repo/deep.md`
+- **AND** `/repo/AGENTS.md` is eligible and a separate trigger loads a Knowledge chain
+- **THEN** the item places the Machine instruction file, `/repo/notes.md`, `/repo/AGENTS.md`, and `/repo/deep.md` before the independent Knowledge chain
+- **AND** `/repo/AGENTS.md` belongs to the guidance import subtree, without an `imported-by` attribute
 
 #### Scenario: Two directories render in order
 
@@ -480,7 +531,7 @@ An entry trigger, and a native `read`, `edit`, or `write` whose `path` is on a M
 
 ### Requirement: A Machine-path trigger loads the chain from the containing registered root
 
-The load MUST consider each directory from the registered root that contains `D` down to `D`, in that order, on the Machine of `D`. It MUST include ancestors above a Workspace root or a repository boundary inside that registered root. It MUST NOT read above that registered root. When no registered root contains `D`, the load MUST read no file. The walk MUST NOT go into siblings or children of `D`.
+The directory chain MUST consider each directory on the Machine from the registered directory root that contains `D` down to `D`. It MUST include ancestors above a Workspace or repository boundary inside that root. It MUST NOT read above that root or enter siblings or children of `D`. If no registered directory root contains `D`, the load MUST NOT read any directory-chain file. The trigger MUST still consider the Machine instruction file.
 
 #### Scenario: Entry loads the root and its ancestors
 
@@ -502,3 +553,8 @@ The load MUST consider each directory from the registered root that contains `D`
 
 - **WHEN** the host Machine `devl` registers only `/home/u/repo`, `/home/u/AGENTS.md` exists, and the model enters `machine://devl/home/u/repo`
 - **THEN** `/home/u/AGENTS.md` is not loaded
+
+#### Scenario: A trigger outside a directory root loads only Machine guidance
+
+- **WHEN** the model reads an exact file outside every registered directory root and the Machine instruction file passes the read and selection checks
+- **THEN** the bundle contains the Machine instruction file and no directory-chain file for that trigger

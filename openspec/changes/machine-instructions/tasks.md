@@ -44,7 +44,7 @@ or restore a migration command.
 
 ## 3. `machine-instructions/finalize` — spec sync and archive
 
-- [ ] 3.1 Enter `machine-instructions/finalize` with `$gh-stack` before `$openspec-sync-specs` writes. Verify `pnpm exec openspec validate --specs --strict` and `pnpm exec openspec validate --all --strict`.
+- [x] 3.1 Enter `machine-instructions/finalize` with `$gh-stack` before `$openspec-sync-specs` writes. Verify `pnpm exec openspec validate --specs --strict` and `pnpm exec openspec validate --all --strict`.
 - [ ] 3.2 Confirm all implementation tasks and published-head readiness evidence before archive. Record the GitHub evidence once in the finalize commit.
 
 After readiness, run `$openspec-archive-change` and verify the archive and
