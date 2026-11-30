@@ -24,5 +24,5 @@ A `providers[]` entry of `type: "cohere-rerank"` MUST serve the Cohere v2 rerank
 
 #### Scenario: A rerank provider with a stored key at the default endpoint
 
-- **WHEN** a `cohere-rerank` entry has no `baseUrl` and a `credential` that names a declared `api-key` Credential
+- **WHEN** a `cohere-rerank` entry has no `baseUrl` and a `credential`
 - **THEN** startup succeeds, and each request carries the stored key that the store holds at that request

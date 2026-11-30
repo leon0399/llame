@@ -13,7 +13,7 @@ The store also holds static API keys for every provider lane.
 
 - **Store.** One Postgres table under forced RLS and a system marker. AES-256-GCM payloads bound to
   their row. Each change is conditional on the row version.
-- **Config.** `credentialStore.entries` declares, by name and kind (`api-key` or `openai-codex`), only the installation Credentials that config references. `credentialStore.keys` lists the Credential keys.
+- **Config.** No Credential declaration. A provider `credential` field or a `{credential:<name>}` header names the Credential, and the consumer type sets its kind: `openai-codex` for that provider, `api-key` for every other consumer. `credentialStore.keys` lists the Credential keys.
 - **References.** Each static API-key provider entry accepts `key` or `credential`. The direct `openai-codex` provider accepts only `credential`; there is no dual mode. A provider
   header can use `{credential:<name>}`.
 - **Per-request reads.** Every lane reads the Credential at each request: Run steps, compaction,
@@ -40,16 +40,17 @@ Map decisions (all linked from the [#1825 brief](https://github.com/leon0399/lla
 [operator login](https://github.com/leon0399/llame/issues/1851#issuecomment-7244863215) and its
 [redirect clarification](https://github.com/leon0399/llame/issues/1851#issuecomment-7245158556).
 ADRs in [#1864](https://github.com/leon0399/llame/pull/1864):
-[one store](https://github.com/leon0399/llame/blob/67d82023f129327f4dff2a73de8beb147c5e03c8/docs/adr/2026-11-20-one-credential-store-for-keys-and-logins.md),
-[ordered keys](https://github.com/leon0399/llame/blob/67d82023f129327f4dff2a73de8beb147c5e03c8/docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
+[one store](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-20-one-credential-store-for-keys-and-logins.md),
+[ordered keys](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
 
 Spec grilling, 2026-11-29 ([record](https://github.com/leon0399/llame/issues/1825#issuecomment-7264165851)):
 
-| Code          | Decision                                                                                                                                                                                               |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| grilling Q1 B | A stored `api-key` Credential works on every key-taking provider entry and every lane, also `decisionModels[]`, `rerankModels[]`, `embeddingModels[]`. `{credential:…}` only in `providers[].headers`. |
-| grilling Q2 A | The owner-visible failure names the Credential and says that the operator must renew it. No command, account id, or token.                                                                             |
-| grilling Q3 B | Five implementation layers. Only codex-cutover is breaking.                                                                                                                                            |
+| Code                                                                                    | Decision                                                                                                                                                                                                |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| grilling Q1 B                                                                           | A stored `api-key` Credential works on every key-taking provider entry and every lane, also `decisionModels[]`, `rerankModels[]`, `embeddingModels[]`. `{credential:…}` only in `providers[].headers`.  |
+| grilling Q2 A                                                                           | The owner-visible failure names the Credential and says that the operator must renew it. No command, account id, or token.                                                                              |
+| grilling Q3 B                                                                           | Five implementation layers. Only codex-cutover is breaking.                                                                                                                                             |
+| [#1850 revision](https://github.com/leon0399/llame/issues/1850#issuecomment-7275137067) | Replaces #1850 Q3-A. No declaration registry. Typed references name the Credentials, the consumer type sets the kind, and two kinds for one name fail validation. Commands operate on referenced names. |
 
 Separate rerank and decision provider entries are [#2023](https://github.com/leon0399/llame/issues/2023),
 outside this change.
@@ -57,7 +58,7 @@ outside this change.
 Choices that the brief left to this proposal (details in design.md):
 
 - Config names and shell names avoid the bare plural domain word (D3).
-- Entries are not a registry of the store. A later owner or MCP grant has no name and no entry; it is keyed by scope and server resource or issuer (#1850 Q4, D1).
+- Owner and MCP grants are flow-created, with no name and no config reference. They are keyed by scope and server resource or issuer (#1850 Q4, D1).
 - Key format, key id, and table columns (D1, D2).
 - Side lanes: decision and rerank give `unavailable`; embedding is transient. The 401 recovery is
   for language-model requests only (D5, D7).
@@ -68,31 +69,25 @@ Choices that the brief left to this proposal (details in design.md):
 - No import from `auth.json`. Paste completion is llame's own; Codex has none (D10).
 - `originator=llame`. Task 4.6 proves a live login first (D9).
 
-Deviations from the record. Leo must confirm the last two:
+Deviations from the record:
 
 - #1851 named an installation callback. Its clarification and the brief remove it for Codex: the
   Codex client id accepts only its loopback redirect.
 - The research note says the login reads `expires_in`. Upstream Codex
   [reads only the three tokens](https://github.com/openai/codex/blob/4999d8167b3c3c3204e3fd2c32779740952c5e9c/codex-rs/login/src/server.rs#L702-L707)
   and uses the `exp` claim. This change follows upstream.
-- **Confirm:** `name` joins the associated data of the ciphertext (#1847 Q4 lists id, owner,
-  service, kind). Then a swap of two names cannot send one key to another endpoint.
-- **Confirm:** `credential:status` and `credential:disconnect` decrypt nothing and start without a
-  key (#1851 Q1 says commands use the keys). Then the operator can delete a row whose key is lost.
-
-Option for Leo, not applied (it changes #1850 Q3, which declares names and kinds in config):
-
-- Derive the kind from the typed consumer. An `openai-codex` provider implies `openai-codex`. Each
-  other provider and each header implies `api-key`. Two references of one name with different kinds
-  fail startup. `credentialStore.entries` and its `kind` then go away, and `credential:login <name>`
-  takes the kind from the references. Cost: a name that no consumer references yet cannot be logged
-  in, so an operator adds the reference first.
+- `name` joins the associated data of the ciphertext (#1847 Q4 lists id, owner, service, kind).
+  Then a swap of two names cannot send one key to another endpoint. Leo recorded this in the
+  [encryption ADR](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
+- `credential:status` and `credential:disconnect` decrypt nothing and start without a key (#1851 Q1
+  says commands use the keys). Then the operator can delete a row whose key is lost. The same ADR
+  records it.
 
 ## Capabilities
 
 ### New Capabilities
 
-- `credential-store`: declarations, references, keys, startup key check, system table, encryption,
+- `credential-store`: references and derived kinds, keys, startup key check, system table, encryption,
   row versions, per-request reads, protected values, failures, and the commands.
 - `credential-refresh`: refresh before expiry, lease, durable exchange start, `needs login`,
   stale-write protection, and the 401 recovery.

@@ -18,7 +18,7 @@ The `cohere-rerank` variant MUST accept `{ id, type, key?, credential?, baseUrl?
 
 For `openai-responses`, `openai-completions`, and `anthropic-messages`, `key` and `baseUrl` MUST be strings with `{env:…}` or `{path:…}` interpolation. A `key` that resolves to empty, with no `credential`, MUST mark the provider **keyless**, with no credential. An empty resolution MUST keep the unset meaning.
 
-Outside `openai-codex`, `credential` MUST name an `api-key` Credential of `credential-store`. An entry that sets both `key` and `credential` MUST fail startup and name the entry. An entry with `credential` MUST NOT be keyless. When another requirement names the `key` of an entry, it MUST mean the configured value or the value that `credential-store` reads for that request.
+Outside `openai-codex`, `credential` MUST name an installation Credential of the kind `api-key`, as `credential-store` derives it. An entry that sets both `key` and `credential` MUST fail startup and name the entry. An entry with `credential` MUST NOT be keyless. When another requirement names the `key` of an entry, it MUST mean the configured value or the value that `credential-store` reads for that request.
 
 A duplicate `id` MUST fail startup and name the entry. A `type` outside the schema set MUST fail startup and name the entry.
 
@@ -26,7 +26,7 @@ The optional `billing` key on every variant follows the billing-mode requirement
 
 Resolved `key` values MUST NOT appear in logs, errors, or diagnostics. A load-time error on a provider field MUST name the entry by `id` and the field name, and MUST NOT show the resolved value.
 
-The `openai-codex` variant MUST require `{ id, type, credential }` and can declare `billing` and `headers`. Its `credential` MUST name an `openai-codex` Credential. It MUST reject `key`, `accountId`, and `baseUrl`, and startup MUST name the rejected field.
+The `openai-codex` variant MUST require `{ id, type, credential }` and can declare `billing` and `headers`. Its `credential` MUST name an installation Credential, which then has the kind `openai-codex`. It MUST reject `key`, `accountId`, and `baseUrl`, and startup MUST name the rejected field.
 
 An embedding model entry MUST NOT reference an `openai-codex`, `opencode-go`, or `opencode-zen` provider. Other accounts need a supported embedding default or an explicit embedding wire.
 
@@ -92,7 +92,7 @@ An embedding model entry MUST NOT reference an `openai-codex`, `opencode-go`, or
 
 #### Scenario: Codex credentials resolve at startup
 
-- **WHEN** a Codex provider sets `credential` to a declared `openai-codex` Credential
+- **WHEN** a Codex provider sets `credential` to `codex`
 - **THEN** each API process and worker process loads the entry at startup
 - **AND** its provider is available through the model catalog, with no network authentication probe and no requirement for a stored login
 
@@ -148,7 +148,7 @@ An embedding model entry MUST NOT reference an `openai-codex`, `opencode-go`, or
 
 #### Scenario: A provider with a Credential starts without its key
 
-- **WHEN** an `openrouter` provider sets `credential` to a declared `api-key` Credential that the store does not hold
+- **WHEN** an `openrouter` provider sets `credential` to `gw`, and the store holds no `gw` Credential
 - **THEN** startup succeeds, and the entry is not keyless
 - **AND** a request of that provider fails as `credential-store` defines
 
@@ -248,5 +248,5 @@ Each `decisionModels[].provider` MUST name a `providers[].id`. An unknown provid
 
 #### Scenario: A decision provider with a Credential starts
 
-- **WHEN** a decision entry names an `openrouter` provider whose `credential` names a declared `api-key` Credential
+- **WHEN** a decision entry names an `openrouter` provider whose `credential` is `gw`
 - **THEN** startup succeeds, and no decision request is sent at startup

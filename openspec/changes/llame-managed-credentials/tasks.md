@@ -10,15 +10,15 @@ master <- llame-managed-credentials/proposal <- …/store <- …/refresh <- …/
        <- …/consumers <- …/codex-cutover <- …/finalize
 ```
 
-| #   | Branch (`llame-managed-credentials/…`) | Parent        | Owns                                                                                                                                                   | Closes       | Estimate    |
-| --- | -------------------------------------- | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ----------- |
-| 1   | `proposal`                             | `master`      | This change                                                                                                                                            | —            | ~2,000      |
-| 2   | `store`                                | proposal      | Table, RLS, cipher, `credentialStore` config, startup key check, repository                                                                            | —            | 1,300-1,800 |
-| 3   | `refresh`                              | store         | Resolver, lease, exchange start, `needs_login`, Codex refresh client, protected array                                                                  | —            | 900-1,600   |
-| 4   | `operations`                           | refresh       | Codex login, import, status, disconnect, `rotate-keys`, command bootstrap                                                                              | —            | 1,000-1,800 |
-| 5   | `consumers`                            | operations    | `credential` on non-Codex providers, header placeholders, per-request keys on all lanes, 401 recovery, redaction readers, `credential:*` scripts, docs | —            | 1,400-1,900 |
-| 6   | `codex-cutover`                        | consumers     | Codex `credential`; remove `key`, `accountId`, `auth.json`; Codex docs; `SPEC.md`                                                                      | #1826, #1825 | 900-1,400   |
-| 7   | `finalize`                             | codex-cutover | Spec sync and archive                                                                                                                                  | —            | ~30         |
+| #   | Branch (`llame-managed-credentials/…`) | Parent        | Owns                                                                                                                                                                  | Closes       | Estimate    |
+| --- | -------------------------------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------- |
+| 1   | `proposal`                             | `master`      | This change                                                                                                                                                           | —            | ~2,000      |
+| 2   | `store`                                | proposal      | Table, RLS, cipher, `credentialStore.keys`, startup key check, repository                                                                                             | —            | 1,300-1,800 |
+| 3   | `refresh`                              | store         | Resolver, lease, exchange start, `needs_login`, Codex refresh client, protected array                                                                                 | —            | 900-1,600   |
+| 4   | `operations`                           | refresh       | Codex login, import, status, disconnect, `rotate-keys`, command bootstrap                                                                                             | —            | 1,000-1,800 |
+| 5   | `consumers`                            | operations    | `credential` on non-Codex providers, derived kinds, header placeholders, per-request keys on all lanes, 401 recovery, redaction readers, `credential:*` scripts, docs | —            | 1,400-1,900 |
+| 6   | `codex-cutover`                        | consumers     | Codex `credential`; remove `key`, `accountId`, `auth.json`; Codex docs; `SPEC.md`                                                                                     | #1826, #1825 | 900-1,400   |
+| 7   | `finalize`                             | codex-cutover | Spec sync and archive                                                                                                                                                 | —            | ~30         |
 
 Rules for all layers:
 
@@ -56,10 +56,8 @@ Rules for all layers:
       decrypt", "A swap of two names does not decrypt", the decryption part of "A changed
       ciphertext does not decrypt", "A database dump holds no secret" (`pg_dump` of a seeded table),
       and two writes of one value with different nonces.
-- [ ] 2.3 Add `credentialStore` to the schema, `llame-config.ts`, and `config-loader.ts` (D3).
-      Proof, in config-loader tests: "A declared Credential with no login starts", "An unknown kind
-      fails startup", "A declaration with a secret field fails startup", "A short key fails
-      startup", and no key in any error.
+- [ ] 2.3 Add `credentialStore.keys` to the schema, `llame-config.ts`, and `config-loader.ts` (D3).
+      Proof, in config-loader tests: "A short key fails startup", and no key in any error.
 - [ ] 2.4 Add the repository with the row-version rule (D1). Proof, against a real database: "A
       stale write changes no row" (two writers), "Two keys load in order" (round trip).
 - [ ] 2.5 Add the startup key check to the API and worker graphs (D4). Proof, in a test that starts
@@ -91,7 +89,8 @@ Rules for all layers:
 
 ## 4. Operations
 
-- [ ] 4.1 Add the Codex login with injected endpoints (D10). Proof, against the fake server and a
+- [ ] 4.1 Add the Codex login with injected endpoints (D10). Until section 5 adds references, the
+      harness injects the referenced names and their kinds. Proof, against the fake server and a
       real loopback listener: "A local login completes", "A callback with another state is refused",
       "An expired attempt is refused", "A pasted address completes a remote login", "A pasted
       address with another port is refused", "A pasted address of another attempt is refused", "A
@@ -102,7 +101,7 @@ Rules for all layers:
       (the test holds a refresh after its send).
 - [ ] 4.3 Add import and status (D11). Proof: "An import replaces a stored key", "An import refuses
       a blank key", "An import before the keys are configured", "An import cannot write a login",
-      "Status shows a Credential that needs login", "A stored Credential needs no entry", and no imported key in an argument, a log line,
+      "Status shows a Credential that needs login", "A stored Credential needs no config reference", "A command refuses a name that config does not reference", and no imported key in an argument, a log line,
       or a terminal echo.
 - [ ] 4.4 Add `rotate-keys` (D11). Proof: "Rotation moves each row to the first key", "An
       interrupted rotation completes on a second run" (stop after half the rows), "A row that a
@@ -118,15 +117,16 @@ Rules for all layers:
 
 ## 5. Consumers
 
-- [ ] 5.1 Add `credential` to each non-Codex provider variant. Proof, in config-loader tests: "A
-      provider with a Credential starts without its key", "A key and a Credential on one entry fail
-      startup", "A decision provider with a Credential starts", "An unknown Credential name fails
-      startup", "A login cannot serve another provider type", the modified "OpenCode Go provider
+- [ ] 5.1 Add `credential` to each non-Codex provider variant, and the reference map with derived
+      kinds (D3). Proof, in config-loader tests: "A provider with a Credential starts without its
+      key", "A key and a Credential on one entry fail startup", "A decision provider with a
+      Credential starts", "One name with two kinds fails startup", "A blank Credential name fails
+      startup", the modified "OpenCode Go provider
       requires a non-empty key", "System One provider requires a key and a base URL", and
       `opencode-go-provider` "A missing credential fails at boot". The tests of unchanged scenarios
       stay green.
-- [ ] 5.2 Add typed header parts and `{credential:…}` (D5). Proof: "A header cannot render a
-      login", "A Credential placeholder renders the current key", "A Credential placeholder without
+- [ ] 5.2 Add typed header parts and `{credential:…}` (D5). Proof: "A header and a Codex
+      provider share a name", "A Credential placeholder renders the current key", "A Credential placeholder without
       a stored key", "A rerank request renders a Credential header".
 - [ ] 5.3 Give the four chat wires and each side-lane site of D5 a `credentialSource`. Proof,
       against stub endpoints: "A replaced key applies to the next step", "A decision request uses a
@@ -146,14 +146,15 @@ Rules for all layers:
 - [ ] 5.6 Register the `credential:*` package scripts. Proof: "An imported key serves a request",
       with a Run after `pnpm --filter api credential:import`.
 - [ ] 5.7 Add the glossary terms Credential recovery and refresh lease. Add the Credentials operator
-      page: declarations, keys, import, status, disconnect, the rotation maintenance window, key
+      page: references and derived kinds, keys, import, status, disconnect, the rotation maintenance window, key
       loss, backups. Update `native-files.md`, `providers/routing.md`, the example config, and the
       changeset. Proof: `pnpm lint:markdown`.
 
 ## 6. Codex cutover
 
 - [ ] 6.1 Require `credential` on `openai-codex`. Remove `key` and `accountId` from the schema, types,
-      loader, tests, and fixtures. Proof: "Codex credentials resolve at startup", "Missing or invalid
+      loader, tests, and fixtures. Proof: "A referenced Credential with no login starts", "Codex
+      credentials resolve at startup", "Missing or invalid
       Codex configuration", the modified "A Codex auth document contributes its tokens", "The
       account ID, session value, and folder ID are not members".
 - [ ] 6.2 Give the Codex client a `credentialSource` that sets `ChatGPT-Account-ID` on each send.

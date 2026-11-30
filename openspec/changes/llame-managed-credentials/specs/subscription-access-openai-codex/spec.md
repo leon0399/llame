@@ -21,7 +21,7 @@ The system MUST execute `openai-codex` models against `https://chatgpt.com/backe
 
 **Reason**: llame now owns the Codex login, its storage, and its refresh. The startup snapshot from the Codex CLI's `auth.json` and the restart after reauthentication no longer apply.
 
-**Migration**: Declare an `openai-codex` Credential in `credentialStore.entries`, set the provider's `credential` to its name, remove `key` and `accountId`, and run `pnpm --filter api credential:login <name>`. The requirements "Codex requests use the managed login" through "Disconnect revokes the Codex grant" replace this one.
+**Migration**: Set the provider's `credential` to a Credential name, remove `key` and `accountId`, and run `pnpm --filter api credential:login <name>`. The requirements "Codex requests use the managed login" through "Disconnect revokes the Codex grant" replace this one.
 
 ## ADDED Requirements
 

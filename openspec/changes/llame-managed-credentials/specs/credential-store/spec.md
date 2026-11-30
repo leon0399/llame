@@ -1,53 +1,48 @@
 ## Purpose
 
-The installation keeps the secrets of external services as Credentials in one encrypted store. Operator config names only the installation Credentials that it references. Every request reads them, and operator commands provision and maintain them.
+The installation keeps the secrets of external services as Credentials in one encrypted store. Typed config references name the installation Credentials, and their consumer type sets the kind. Every request reads them, and operator commands provision and maintain them.
 
 ## ADDED Requirements
 
-### Requirement: The operator declares the Credentials that config references
+### Requirement: Config references name the installation Credentials
 
-The config file MUST accept an optional `credentialStore.entries` map. Each entry declares one installation Credential for the `credential` references of provider entries and headers. A Credential that operator config does not reference MUST NOT need an entry. Each key MUST be a nonblank Credential name. Each value MUST set `kind` to `api-key` or `openai-codex`, and MUST accept no other field, so it holds no secret. Startup MUST NOT require a stored Credential for an entry.
+A provider entry `credential` field and a `{credential:<name>}` provider header MUST name an installation Credential. The config file MUST NOT declare Credentials in another place. The consumer type MUST set the kind: an `openai-codex` provider entry gives `openai-codex`, and each other reference gives `api-key`. A name with two kinds MUST fail startup and name both paths. Startup MUST NOT require a stored Credential for a name.
 
-#### Scenario: A declared Credential with no login starts
+#### Scenario: A referenced Credential with no login starts
 
-- **WHEN** `credentialStore.entries` declares `codex` with the kind `openai-codex`, and the store holds no `codex` Credential
+- **WHEN** an `openai-codex` provider entry sets `credential` to `codex`, and the store holds no `codex` Credential
 - **THEN** startup succeeds
-- **AND** the providers that do not use `codex` serve requests
+- **AND** the provider entries that do not use `codex` serve requests
 
-#### Scenario: A stored Credential needs no entry
+#### Scenario: A stored Credential needs no config reference
 
-- **WHEN** the store holds a Credential that no entry of `credentialStore.entries` declares
+- **WHEN** the store holds a Credential that no config reference names
 - **THEN** startup succeeds
 - **AND** `credential:status` does not list that Credential
 
-#### Scenario: An unknown kind fails startup
+#### Scenario: One name with two kinds fails startup
 
-- **WHEN** `credentialStore.entries` declares `gw` with the kind `oauth2`
-- **THEN** startup fails and names `credentialStore.entries.gw.kind`
+- **WHEN** an `openai-codex` provider entry and an `openrouter` provider entry both set `credential` to `shared`
+- **THEN** startup fails and names the `credential` path of each provider entry
 
-#### Scenario: A declaration with a secret field fails startup
+#### Scenario: A header and a Codex provider share a name
 
-- **WHEN** `credentialStore.entries` declares `gw` with the kind `api-key` and a `key` field
-- **THEN** startup fails, names `credentialStore.entries.gw.key`, and shows no value
+- **WHEN** a provider header is `{credential:codex}`, and an `openai-codex` provider entry sets `credential` to `codex`
+- **THEN** startup fails and names the header path and the `credential` path
 
-### Requirement: Credential references are validated at startup
+#### Scenario: A blank Credential name fails startup
 
-A `credential` field and a `{credential:<name>}` placeholder MUST name a key of `credentialStore.entries`. An unknown name MUST fail startup and name the path. An `openai-codex` provider MUST name an `openai-codex` Credential. Every other reference MUST name an `api-key` Credential. Another kind MUST fail startup and name the path.
+- **WHEN** a provider entry sets `credential` to a blank string
+- **THEN** startup fails and names that `credential` path
 
-#### Scenario: An unknown Credential name fails startup
+### Requirement: Owner and MCP grants need no config reference
 
-- **WHEN** a provider sets `credential` to `gw` and `credentialStore.entries` does not declare `gw`
-- **THEN** startup fails and names the `credential` path of that provider
+A Credential that its owner flow or MCP server flow creates MUST NOT need a config reference. Credential commands MUST operate only on names that config references. A command for another name MUST fail and change no row.
 
-#### Scenario: A login cannot serve another provider type
+#### Scenario: A command refuses a name that config does not reference
 
-- **WHEN** an `openrouter` provider sets `credential` to `codex`, which has the kind `openai-codex`
-- **THEN** startup fails and names the `credential` path of that provider
-
-#### Scenario: A header cannot render a login
-
-- **WHEN** a provider header is `{credential:codex}` and `codex` has the kind `openai-codex`
-- **THEN** startup fails and names the header path
+- **WHEN** the operator runs `credential:import gw`, and no config reference names `gw`
+- **THEN** the command fails, says that config does not reference `gw`, and the store does not change
 
 ### Requirement: The operator lists Credential keys
 
@@ -204,7 +199,7 @@ A language-model request MUST fail with the failure class `auth` when its Creden
 
 #### Scenario: A Credential with no login fails only its Runs
 
-- **WHEN** a Run with an exact model selector uses a model whose provider entry names a declared `codex` Credential that the store does not hold
+- **WHEN** a Run with an exact model selector uses a model whose provider entry sets `credential` to `codex`, and the store holds no `codex` Credential
 - **THEN** the Run fails with `error.code` `auth`
 - **AND** a Run on another provider entry completes
 
@@ -254,12 +249,12 @@ The import command MUST read the key of an `api-key` Credential from standard in
 
 #### Scenario: An import cannot write a login
 
-- **WHEN** the operator runs `credential:import codex` and `codex` has the kind `openai-codex`
+- **WHEN** the operator runs `credential:import codex`, and an `openai-codex` provider entry references `codex`
 - **THEN** the command fails, and the store does not change
 
 ### Requirement: The operator reads the Credential status
 
-The status command MUST list each entry of `credentialStore.entries`. Each line MUST show the name, the kind, the state, the account label, and the access-token expiry when they exist. The state MUST be `not stored`, `active`, `needs login`, or `key missing`. Status MUST NOT show a secret, a key, or a provider account id.
+The status command MUST list each Credential name that config references. Each line MUST show the name, the derived kind, the state, the account label, and the access-token expiry when they exist. The state MUST be `not stored`, `active`, `needs login`, or `key missing`. Status MUST NOT show a secret, a key, or a provider account id.
 
 #### Scenario: Status shows a Credential that needs login
 
@@ -269,7 +264,7 @@ The status command MUST list each entry of `credentialStore.entries`. Each line 
 
 ### Requirement: The operator disconnects a Credential
 
-The disconnect command MUST delete the stored installation Credential of an entry under the row-version rule. After the delete, a new request MUST NOT use it. A request that llame already sent can finish under the Run rules. If the provider supports revocation, the command MUST report the revocation result apart from the local result.
+The disconnect command MUST delete the stored installation Credential of a referenced name under the row-version rule. After the delete, a new request MUST NOT use it. A request that llame already sent can finish under the Run rules. If the provider supports revocation, the command MUST report the revocation result apart from the local result.
 
 #### Scenario: Disconnect during a refresh
 

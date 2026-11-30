@@ -48,20 +48,20 @@ Prior art:
 
 Columns:
 
-| Column                                    | Type                              | Note                                                                                                                               |
-| ----------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                      | `uuid`                            |                                                                                                                                    |
-| `owner_user_id`                           | `uuid null`                       | Always null in this change                                                                                                         |
-| `name`                                    | `text null`                       | The `credentialStore.entries` key. Required for `static` and `openai-codex`. Partial unique index on installation rows with a name |
-| `service`                                 | `text`                            | `static` or `openai-codex`                                                                                                         |
-| `kind`                                    | `text`                            | `api_key` or `oauth`                                                                                                               |
-| `status`                                  | `text`                            | `active` or `needs_login`                                                                                                          |
-| `version`                                 | `bigint`                          | Fence for every change                                                                                                             |
-| `key_id`, `payload_format`, `payload`     | `text`, `smallint`, `bytea`       | D2                                                                                                                                 |
-| `expires_at`, `account_label`             | `timestamptz null`, `text null`   | Plain metadata (#1846 Q3)                                                                                                          |
-| `refresh_owner`, `refresh_lease_until`    | `text null`, `timestamptz null`   | Lease (D6)                                                                                                                         |
-| `exchange_version`, `exchange_started_at` | `bigint null`, `timestamptz null` | Durable exchange start (D6)                                                                                                        |
-| `created_at`, `updated_at`                | `timestamptz`                     |                                                                                                                                    |
+| Column                                    | Type                              | Note                                                                                                                             |
+| ----------------------------------------- | --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                      | `uuid`                            |                                                                                                                                  |
+| `owner_user_id`                           | `uuid null`                       | Always null in this change                                                                                                       |
+| `name`                                    | `text null`                       | The name that config references. Required for `static` and `openai-codex`. Partial unique index on installation rows with a name |
+| `service`                                 | `text`                            | `static` or `openai-codex`                                                                                                       |
+| `kind`                                    | `text`                            | `api_key` or `oauth`                                                                                                             |
+| `status`                                  | `text`                            | `active` or `needs_login`                                                                                                        |
+| `version`                                 | `bigint`                          | Fence for every change                                                                                                           |
+| `key_id`, `payload_format`, `payload`     | `text`, `smallint`, `bytea`       | D2                                                                                                                               |
+| `expires_at`, `account_label`             | `timestamptz null`, `text null`   | Plain metadata (#1846 Q3)                                                                                                        |
+| `refresh_owner`, `refresh_lease_until`    | `text null`, `timestamptz null`   | Lease (D6)                                                                                                                       |
+| `exchange_version`, `exchange_started_at` | `bigint null`, `timestamptz null` | Durable exchange start (D6)                                                                                                      |
+| `created_at`, `updated_at`                | `timestamptz`                     |                                                                                                                                  |
 
 Rules:
 
@@ -75,7 +75,7 @@ Rules:
 - The repository sets the marker in each transaction, as `machines-status.repository.ts:139-152`
   does. The marker is a code constant.
 - Config kind `api-key` is service `static`, kind `api_key`. Config kind `openai-codex` is service `openai-codex`, kind `oauth`.
-- `name` identifies only a Credential that operator config references. A later MCP grant (#1844) is an `oauth` row that its owner or server flow creates. It is keyed by scope and server resource or issuer, with no name and no entry, as #1850 Q4 decided. That change adds its own identity columns and unique index.
+- `name` identifies only a Credential that operator config references. A later MCP grant (#1844) is an `oauth` row that its owner or server flow creates. It is keyed by scope and server resource or issuer, with no name and no config reference, as #1850 Q4 decided. That change adds its own identity columns and unique index.
 - A GitHub App key fits a service payload, so no column is specific to one provider.
 
 Rejected: an owner policy now (no writer; #18 adds it). One table for each service (two copies of
@@ -99,13 +99,7 @@ scale). `version` in the associated data (each refresh would re-encrypt for no g
 ### D3: Config shape
 
 ```jsonc
-"credentialStore": {
-  "keys": ["{env:LLAME_CREDENTIAL_KEY}"],
-  "entries": {
-    "codex": { "kind": "openai-codex" },
-    "openrouter": { "kind": "api-key" }
-  }
-},
+"credentialStore": { "keys": ["{env:LLAME_CREDENTIAL_KEY}"] },
 "providers": [
   { "id": "codex", "type": "openai-codex", "credential": "codex" },
   { "id": "openrouter", "type": "openrouter", "credential": "openrouter" },
@@ -114,18 +108,26 @@ scale). `version` in the associated data (each refresh would re-encrypt for no g
 ]
 ```
 
+- No Credential declaration exists ([#1850 revision](https://github.com/leon0399/llame/issues/1850#issuecomment-7275137067),
+  which replaces Q3-A). A provider `credential` field or a `{credential:<name>}` header names the
+  Credential.
+- The consumer type sets the kind: an `openai-codex` provider gives `openai-codex`, and each other
+  provider or header gives `api-key`. `buildInstanceConfig` collects the references into one
+  `name → { kind, paths }` map. A name with two kinds fails startup and names both paths, as the
+  selector checks do (`config-loader.ts:4299-4321`).
+- The commands, status, and the resolver read that map. A name that config does not reference is
+  not a command target. Owner grants and MCP grants (#1844) are flow-created and need no reference.
 - `credentialStore.keys` uses the secret hook of the loader, so each key joins the protected set
   (`config-loader.ts:2240-2270`).
-- `buildInstanceConfig` checks each reference, as it checks selectors (`config-loader.ts:4299-4321`).
 - A provider with `credential` loads with `key: null`. Its consumers ask the resolver (D5).
-- `credentialStore.entries` holds only the installation Credentials that config references. It is not a list of every stored Credential, and `credential:status` lists only its entries.
 - `{credential:…}` is a header variable, as `{session:id}` is. The loader stays synchronous and
   does not read the database.
 - Shell-visible names never use the bare plural domain word, so the harness secret guard does not
   block agents.
 
-Rejected: two top-level keys (one feature in two places). A `{credential:…}` token in the
-interpolation library (it needs the database at load time).
+Rejected: a declaration map with a kind for each name (a second registry of what the references
+already say, #2025). A `{credential:…}` token in the interpolation library (it needs the database at
+load time).
 
 ### D4: Startup key check
 
@@ -133,10 +135,9 @@ interpolation library (it needs the database at load time).
   (`login`, `import`, `rotate-keys`).
 - It reads `select distinct key_id from stored_credentials` under the marker. An unknown key id
   fails startup and names the id. With no row, no key is necessary.
-- `status` and `disconnect` decrypt nothing and skip the check, so the operator can delete the row of an entry whose key is lost. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
+- `status` and `disconnect` decrypt nothing and skip the check, so the operator can delete the row of a referenced name whose key is lost. To remove a row that config no longer references, the operator adds the reference again. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
 - A login or an import with no configured key fails before it writes.
-- This is the only startup read of the store. A declared Credential with no row does not block
-  startup.
+- This is the only startup read of the store. A referenced name with no row does not block startup.
 
 ### D5: One resolution seam for each request
 
@@ -267,7 +268,7 @@ accepts only its loopback redirect, and both belong to MCP OAuth work.
 
 - `apps/api/src/credential-store/operations/cli.ts` starts `CredentialsOperationsModule`
   (`CoreInfraModule` and the Credentials module).
-- Commands: `login <name> [--device]`, `import <name>`, `status [<name>]`, `disconnect <name>`, `rotate-keys`. `<name>` is an entry of `credentialStore.entries`. `rotate-keys` covers every stored row. The consumers layer adds the `credential:*` package scripts.
+- Commands: `login <name> [--device]`, `import <name>`, `status [<name>]`, `disconnect <name>`, `rotate-keys`. `<name>` is a name that config references, with its derived kind: `login` needs `openai-codex`, `import` needs `api-key`. `rotate-keys` covers every stored row. The consumers layer adds the `credential:*` package scripts.
 - The commands use injected `{ out, err }` writers, as `search/operations/cli-commands.ts` does.
 - `import` reads standard input to its end, removes one final newline, and mutes echo on a
   terminal. It refuses a blank key and a key with CR, LF, or NUL.
@@ -318,4 +319,5 @@ None. proposal.md answers each question that the brief left to this proposal.
   data; status and disconnect without a key; writes without keys fail; import checks; the live
   array; paste port and device inputs; wording; the recovery send count.
 - Round 2 (`fc4a9bb`): rewrite of proposal, design, tasks, and the PR body for length and STE. No change to behavior.
-- Round 3 (Leo review): `credentialStore.entries` holds only the Credentials that config references; status lists only entries; `name` is nullable for later owner and MCP grants. Removed the revoke of a replaced grant at login (scope creep). The Codex requirement and the key-or-Credential rule of static providers are unchanged.
+- Round 3 (`eea4ef7`, Leo review): `credentialStore.entries` holds only the Credentials that config references; status lists only entries; `name` is nullable for later owner and MCP grants. Removed the revoke of a replaced grant at login (scope creep). The Codex requirement and the key-or-Credential rule of static providers are unchanged.
+- Round 4 (Leo, [#1850 revision](https://github.com/leon0399/llame/issues/1850#issuecomment-7275137067)): `credentialStore.entries` removed. Names come from typed references, and the consumer type sets the kind. Commands operate on referenced names. The ADR links move to `c56ce8b`, which records the `name` binding and the recovery of a lost key.
