@@ -25,6 +25,7 @@ const peerInput = z.object({
   CREDENTIAL_WAIT_MS: z.coerce.number().int().positive(),
   CREDENTIAL_POLL_MS: z.coerce.number().int().positive(),
   CREDENTIAL_ABANDONED_MS: z.coerce.number().int().positive(),
+  CREDENTIAL_LOG_OCCUPIED_LEASE: z.enum(['0', '1']).default('0'),
 });
 
 type PeerInput = z.infer<typeof peerInput>;
@@ -35,8 +36,32 @@ function parsePeerInput(): PeerInput {
   return peerInput.parse(processEnvironment());
 }
 
+class PeerRepository extends StoredCredentialRepository {
+  constructor(
+    database: ConstructorParameters<typeof StoredCredentialRepository>[0],
+    private readonly logOccupiedLease: boolean,
+  ) {
+    super(database);
+  }
+
+  override async takeRefreshLease(
+    input: Parameters<StoredCredentialRepository['takeRefreshLease']>[0],
+  ) {
+    const lease = await super.takeRefreshLease(input);
+
+    if (this.logOccupiedLease && !lease)
+      process.stderr.write('credential refresh lease occupied\n');
+
+    return lease;
+  }
+}
+
 function createResolver(input: PeerInput, sql: SqlClient): CredentialResolver {
-  const repository = new StoredCredentialRepository(drizzle({ client: sql }));
+  const repository = new PeerRepository(
+    drizzle({ client: sql }),
+    input.CREDENTIAL_LOG_OCCUPIED_LEASE === '1',
+  );
+
   const ring = parseCredentialKeys([input.CREDENTIAL_KEY]);
 
   const config: InstanceConfigReader = {

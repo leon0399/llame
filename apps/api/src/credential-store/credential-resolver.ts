@@ -129,7 +129,12 @@ export class CredentialResolver {
 
     if (opened.kind === 'api-key') return null;
 
-    return this.refresher.refreshSingleFlight(name, row, opened.secrets);
+    return this.refresher.refreshSingleFlight({
+      name,
+      row,
+      secrets: opened.secrets,
+      rejectedValue,
+    });
   }
 
   private async findByName(name: string) {
@@ -158,7 +163,11 @@ export class CredentialResolver {
       return codexResult(opened.version, opened.secrets);
     }
 
-    return this.refresher.refreshSingleFlight(name, row, opened.secrets);
+    return this.refresher.refreshSingleFlight({
+      name,
+      row,
+      secrets: opened.secrets,
+    });
   }
 
   private open(name: string, kind: CredentialKind, row: Row): OpenedCredential {

@@ -46,7 +46,7 @@ const shortOptions = {
   expiryMarginMs: 300_000,
 };
 
-type Answer = { status: number; body: string; delayMs?: number };
+type Answer = { status: number; body: string; hold?: boolean };
 
 describe('CredentialResolver refresh', () => {
   let sql: ReturnType<typeof postgres>;
@@ -56,6 +56,7 @@ describe('CredentialResolver refresh', () => {
   let issuerUrl = '';
   let requests = 0;
   let notifyRequest: (() => void) | undefined;
+  let releaseResponse: (() => void) | undefined;
   let observedConfig: InstanceConfigReader = { config: BUILT_IN_DEFAULTS };
 
   const refreshedAccessToken = fakeCodexJwt({
@@ -89,13 +90,17 @@ describe('CredentialResolver refresh', () => {
       notifyRequest?.();
       notifyRequest = undefined;
       const current = answer;
-      // The integration exercises independent real HTTP and database clocks.
-      setTimeout(() => {
+
+      void (async () => {
+        if (current.hold)
+          await new Promise<void>((resolve) => {
+            releaseResponse = resolve;
+          });
         response.writeHead(current.status, {
           'content-type': 'application/json',
         });
         response.end(current.body);
-      }, current.delayMs ?? 0);
+      })();
     });
     await new Promise<void>((resolve) =>
       issuer.listen(0, '127.0.0.1', resolve),
@@ -180,6 +185,37 @@ describe('CredentialResolver refresh', () => {
     return current;
   }
 
+  async function waitForRefreshPhase(
+    name: string,
+    predicate: (phase: {
+      version: number;
+      refreshOwner: string | null;
+      exchangeVersion: number | null;
+      refreshLeaseUntil: Date | null;
+      status: string;
+    }) => boolean,
+  ) {
+    const deadline = Date.now() + 5000;
+
+    while (Date.now() < deadline) {
+      const current = await row(name);
+
+      if (
+        predicate({
+          version: current.version,
+          refreshOwner: current.refreshOwner,
+          exchangeVersion: current.exchangeVersion,
+          refreshLeaseUntil: current.refreshLeaseUntil,
+          status: current.status,
+        })
+      )
+        return current;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    throw new Error(`Credential ${name} did not reach the expected phase`);
+  }
+
   async function replace(name: string, accessToken: string) {
     const current = await row(name);
 
@@ -216,6 +252,7 @@ describe('CredentialResolver refresh', () => {
 
   beforeEach(async () => {
     requests = 0;
+    releaseResponse = undefined;
     answer = {
       status: 200,
       body: JSON.stringify({
@@ -228,6 +265,7 @@ describe('CredentialResolver refresh', () => {
   });
 
   afterEach(async () => {
+    releaseResponse?.();
     await new Promise<void>((resolve) => issuer.close(() => resolve()));
 
     for (const name of names.splice(0)) {
@@ -298,7 +336,6 @@ describe('CredentialResolver refresh', () => {
     expect(requests).toBe(0);
   });
   it('A newer version that still expires does not hang', async () => {
-    answer.delayMs = 200;
     const seeded = await seed('rotation-expiring', 0);
     await repository.takeRefreshLease({
       id: seeded.id,
@@ -309,7 +346,12 @@ describe('CredentialResolver refresh', () => {
 
     const resolver = makeResolver();
     const pending = resolver.resolve('rotation-expiring', 'openai-codex');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await waitForRefreshPhase(
+      'rotation-expiring',
+      (phase) =>
+        phase.refreshOwner === 'rotation-owner' &&
+        phase.exchangeVersion === null,
+    );
 
     const current = await row('rotation-expiring');
 
@@ -409,7 +451,7 @@ describe('CredentialResolver refresh', () => {
   });
 
   it('A login replaces the Credential during a refresh', async () => {
-    answer.delayMs = 250;
+    answer.hold = true;
     await seed('login-race', 0);
 
     const requestSeen = new Promise<void>((resolve) => {
@@ -418,14 +460,19 @@ describe('CredentialResolver refresh', () => {
 
     const pending = makeResolver().resolve('login-race', 'openai-codex');
     await requestSeen;
+    await waitForRefreshPhase(
+      'login-race',
+      (phase) => phase.exchangeVersion === phase.version,
+    );
     await replace('login-race', 'new-login-token');
+    releaseResponse?.();
     const result = await pending;
     expect(result).toMatchObject({ accessToken: 'new-login-token' });
     expect((await row('login-race')).status).toBe('active');
   });
 
   it('An unknown outcome does not mark a new login', async () => {
-    answer = { status: 503, body: '{}', delayMs: 250 };
+    answer = { status: 503, body: '{}', hold: true };
     await seed('unknown-race', 0);
 
     const requestSeen = new Promise<void>((resolve) => {
@@ -434,15 +481,81 @@ describe('CredentialResolver refresh', () => {
 
     const pending = makeResolver().resolve('unknown-race', 'openai-codex');
     await requestSeen;
+    await waitForRefreshPhase(
+      'unknown-race',
+      (phase) => phase.exchangeVersion === phase.version,
+    );
     await replace('unknown-race', 'winning-login-token');
+    releaseResponse?.();
     await expect(pending).resolves.toMatchObject({
       accessToken: 'winning-login-token',
     });
     expect((await row('unknown-race')).status).toBe('active');
   });
 
+  it('A login after the last not-sent attempt returns the new token', async () => {
+    const seeded = await seed('not-sent-login', 0);
+    const attempted = Promise.withResolvers<void>();
+    const releaseAttempt = Promise.withResolvers<void>();
+
+    const fetcher: typeof fetch = async () => {
+      attempted.resolve();
+      await releaseAttempt.promise;
+      throw new TypeError('fetch failed', {
+        cause: { code: 'ECONNREFUSED' },
+      });
+    };
+
+    const pending = makeResolver(repository, {
+      fetch: fetcher,
+      preSendRetries: 0,
+    }).resolve('not-sent-login', 'openai-codex');
+
+    await attempted.promise;
+    await waitForRefreshPhase(
+      'not-sent-login',
+      (phase) => phase.exchangeVersion === seeded.version,
+    );
+    await replace('not-sent-login', 'new-login-token');
+    releaseAttempt.resolve();
+    await expect(pending).resolves.toMatchObject({
+      accessToken: 'new-login-token',
+    });
+  });
+
+  it('A needs-login change after not-sent fails', async () => {
+    const seeded = await seed('not-sent-needs-login', 0);
+    const attempted = Promise.withResolvers<void>();
+    const releaseAttempt = Promise.withResolvers<void>();
+
+    const fetcher: typeof fetch = async () => {
+      attempted.resolve();
+      await releaseAttempt.promise;
+      throw new TypeError('fetch failed', {
+        cause: { code: 'ECONNREFUSED' },
+      });
+    };
+
+    const pending = makeResolver(repository, {
+      fetch: fetcher,
+      preSendRetries: 0,
+    }).resolve('not-sent-needs-login', 'openai-codex');
+
+    await attempted.promise;
+    await waitForRefreshPhase(
+      'not-sent-needs-login',
+      (phase) => phase.exchangeVersion === seeded.version,
+    );
+    await repository.markNeedsLogin({
+      id: seeded.id,
+      expectedVersion: seeded.version,
+    });
+    releaseAttempt.resolve();
+    await expect(pending).rejects.toMatchObject({ reason: 'needs_login' });
+  });
+
   it('A cancelled request does not force a login', async () => {
-    answer.delayMs = 120;
+    answer.hold = true;
     await seed('cancelled', 0);
 
     const requestSeen = new Promise<void>((resolve) => {
@@ -464,20 +577,28 @@ describe('CredentialResolver refresh', () => {
     ]);
 
     await expect(caller).resolves.toBeNull();
+    releaseResponse?.();
     await expect(work).resolves.toMatchObject({ kind: 'openai-codex' });
     expect((await row('cancelled')).status).toBe('active');
   });
 
   it('A first-token deadline during a refresh', async () => {
-    answer.delayMs = 120;
+    answer.hold = true;
     await seed('deadline', 0);
+
+    const requestSeen = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
     const work = makeResolver().resolve('deadline', 'openai-codex');
+    await requestSeen;
     await expect(
       Promise.race([
         work,
         new Promise<null>((resolve) => setTimeout(() => resolve(null), 30)),
       ]),
     ).resolves.toBeNull();
+    releaseResponse?.();
     await expect(work).resolves.toMatchObject({ kind: 'openai-codex' });
     expect((await row('deadline')).status).toBe('active');
   });
@@ -587,7 +708,7 @@ describe('CredentialResolver refresh', () => {
   });
 
   it('A lease expires during a slow exchange', async () => {
-    answer.delayMs = 500;
+    answer.hold = true;
     await seed('slow-lease', 0);
 
     const leaseOptions = {
@@ -599,11 +720,23 @@ describe('CredentialResolver refresh', () => {
       waitMs: 2500,
     };
 
+    const requestSeen = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
     const first = makeResolver(repository, leaseOptions);
     const second = makeResolver(repository, leaseOptions);
     const firstWork = first.resolve('slow-lease', 'openai-codex');
-    await new Promise((resolve) => setTimeout(resolve, 150));
+    await requestSeen;
+    await waitForRefreshPhase(
+      'slow-lease',
+      (phase) =>
+        phase.exchangeVersion === phase.version &&
+        phase.refreshLeaseUntil !== null &&
+        phase.refreshLeaseUntil.getTime() <= Date.now(),
+    );
     const secondWork = second.resolve('slow-lease', 'openai-codex');
+    releaseResponse?.();
     await Promise.all([firstWork, secondWork]);
     expect((await row('slow-lease')).status).toBe('active');
     expect(requests).toBe(1);
@@ -632,7 +765,12 @@ describe('CredentialResolver refresh', () => {
       leaseMs: 10_000,
     });
     const pending = makeResolver().resolve('deleted-waiter', 'openai-codex');
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await waitForRefreshPhase(
+      'deleted-waiter',
+      (phase) =>
+        phase.refreshOwner === 'foreign-owner' &&
+        phase.exchangeVersion === null,
+    );
     await repository.deleteById({
       id: current.id,
       expectedVersion: current.version,
@@ -663,6 +801,105 @@ describe('CredentialResolver refresh', () => {
 
     expect(result).toMatchObject({ accessToken: current.accessToken });
     expect(requests).toBe(0);
+  });
+
+  it('A recovery for a newer version does not join an older refresh', async () => {
+    answer.hold = true;
+    await seed('refresh-version-flight', 0);
+
+    const requestSeen = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
+    const resolver = makeResolver();
+
+    const olderRefresh = resolver.resolve(
+      'refresh-version-flight',
+      'openai-codex',
+    );
+
+    await requestSeen;
+    await waitForRefreshPhase(
+      'refresh-version-flight',
+      (phase) => phase.exchangeVersion === phase.version,
+    );
+    await replace('refresh-version-flight', 'new-version-token');
+    answer.hold = false;
+
+    const newerRequest = new Promise<void>((resolve) => {
+      notifyRequest = resolve;
+    });
+
+    const recovery = resolver.recover(
+      'refresh-version-flight',
+      'openai-codex',
+      'new-version-token',
+    );
+
+    await newerRequest;
+    await expect(recovery).resolves.toMatchObject({
+      accessToken: refreshedAccessToken,
+    });
+    releaseResponse?.();
+    await expect(olderRefresh).resolves.toMatchObject({
+      accessToken: refreshedAccessToken,
+    });
+    expect(requests).toBe(2);
+  });
+
+  it('A recovery never returns the rejected token after not-sent', async () => {
+    await seed('recover-not-sent', 3600);
+
+    const fetcher: typeof fetch = () =>
+      Promise.reject(
+        new TypeError('fetch failed', {
+          cause: { code: 'ECONNREFUSED' },
+        }),
+      );
+
+    const resolver = makeResolver(repository, {
+      fetch: fetcher,
+      preSendRetries: 0,
+    });
+
+    const rejected = await resolver.resolve('recover-not-sent', 'openai-codex');
+
+    if (rejected.kind !== 'openai-codex')
+      throw new Error('Codex fixture credential expected');
+    await expect(
+      Promise.all([
+        resolver.recover(
+          'recover-not-sent',
+          'openai-codex',
+          rejected.accessToken,
+        ),
+        resolver.recover(
+          'recover-not-sent',
+          'openai-codex',
+          rejected.accessToken,
+        ),
+      ]),
+    ).rejects.toBeInstanceOf(CredentialRefreshUnavailableError);
+  });
+
+  it('A recovery waiter never returns its rejected stored token', async () => {
+    const seeded = await seed('recover-waiter', 3600);
+
+    if (!seeded.accessToken)
+      throw new Error('Codex fixture token was not created');
+    await repository.takeRefreshLease({
+      id: seeded.id,
+      version: seeded.version,
+      owner: 'foreign-owner',
+      leaseMs: 10_000,
+    });
+    await expect(
+      makeResolver(repository, { waitMs: 40, pollMs: 10 }).recover(
+        'recover-waiter',
+        'openai-codex',
+        seeded.accessToken,
+      ),
+    ).rejects.toBeInstanceOf(CredentialRefreshUnavailableError);
   });
 
   it('A peer already refreshed', async () => {

@@ -15,7 +15,11 @@ import { fakeExpiringAccessToken } from '../testing/codex-test-tokens';
 
 const root = resolve(__dirname, '../../../../');
 
-type PeerProcess = ChildProcess & { stdout: Readable; stderr: Readable };
+type PeerProcess = ChildProcess & {
+  stdout: Readable;
+  stderr: Readable;
+  leaseObserved: Promise<void>;
+};
 
 const peerScript = resolve(
   root,
@@ -41,6 +45,7 @@ describe('CredentialResolver across processes', () => {
   let issuerUrl = '';
   let received = 0;
   let releaseIssuer = () => {};
+  let notifyIssuerRequest: (() => void) | undefined;
   const inserted: Array<string> = [];
   const children: Array<PeerProcess> = [];
 
@@ -73,7 +78,11 @@ describe('CredentialResolver across processes', () => {
     });
   }
 
-  function startPeer(name: string, issuer: string): PeerProcess {
+  function startPeer(
+    name: string,
+    issuer: string,
+    observeOccupiedLease = false,
+  ): PeerProcess {
     const child = spawn(process.execPath, ['--import', 'tsx', peerScript], {
       cwd: resolve(root, 'apps/api'),
       env: {
@@ -87,13 +96,35 @@ describe('CredentialResolver across processes', () => {
         CREDENTIAL_WAIT_MS: '5000',
         CREDENTIAL_POLL_MS: '20',
         CREDENTIAL_ABANDONED_MS: '400',
+        CREDENTIAL_LOG_OCCUPIED_LEASE: observeOccupiedLease ? '1' : '0',
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    children.push(child);
+    const observed = Promise.withResolvers<void>();
+    const stdout = child.stdout;
+    const stderr = child.stderr;
 
-    return child;
+    if (!stdout || !stderr) throw new Error('Peer streams are unavailable');
+
+    let errorOutput = '';
+
+    const peer = Object.assign(child, {
+      stdout,
+      stderr,
+      leaseObserved: observed.promise,
+    });
+
+    stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      errorOutput += chunk;
+
+      if (errorOutput.includes('credential refresh lease occupied'))
+        observed.resolve();
+    });
+
+    children.push(peer);
+
+    return peer;
   }
 
   function output(child: PeerProcess): Promise<string> {
@@ -114,34 +145,33 @@ describe('CredentialResolver across processes', () => {
     });
   }
 
-  async function startIssuer(delayMs: number) {
+  async function startIssuer(holdResponse: boolean) {
     issuer = createServer((request, response) => {
       received += 1;
+      notifyIssuerRequest?.();
+      notifyIssuerRequest = undefined;
       request.resume();
 
-      let answered = false;
+      void (async () => {
+        if (holdResponse) {
+          const { promise, resolve } = Promise.withResolvers<void>();
+          releaseIssuer = resolve;
+          await promise;
+        }
 
-      const reply = () => {
-        if (answered) return;
-        answered = true;
-        response.writeHead(200, { 'content-type': 'application/json' });
-        response.end(
-          JSON.stringify({
-            access_token: fakeExpiringAccessToken(3600).replace(
-              'signature',
-              'new-sig',
-            ),
-            refresh_token: 'rotated-refresh',
-          }),
-        );
-      };
-
-      if (delayMs > 0) {
-        releaseIssuer = reply;
-        setTimeout(reply, delayMs);
-      } else {
-        setTimeout(reply, 0);
-      }
+        if (!response.destroyed) {
+          response.writeHead(200, { 'content-type': 'application/json' });
+          response.end(
+            JSON.stringify({
+              access_token: fakeExpiringAccessToken(3600).replace(
+                'signature',
+                'new-sig',
+              ),
+              refresh_token: 'rotated-refresh',
+            }),
+          );
+        }
+      })();
     });
 
     await new Promise<void>((resolveListen) =>
@@ -153,6 +183,69 @@ describe('CredentialResolver across processes', () => {
       .parse(issuer.address());
 
     issuerUrl = `http://127.0.0.1:${address.port}`;
+  }
+
+  async function waitForRefreshPhase(
+    name: string,
+    predicate: (phase: {
+      version: number;
+      refreshOwner: string | null;
+      exchangeVersion: number | null;
+      status: string;
+    }) => boolean,
+  ) {
+    const deadline = Date.now() + 5000;
+
+    while (Date.now() < deadline) {
+      const current = await repository.findInstallationByName(name);
+
+      if (
+        current &&
+        predicate({
+          version: current.version,
+          refreshOwner: current.refreshOwner,
+          exchangeVersion: current.exchangeVersion,
+          status: current.status,
+        })
+      )
+        return current;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    throw new Error(`Credential ${name} did not reach the expected phase`);
+  }
+
+  async function stopPeerAfterSend(
+    name: string,
+    version: number,
+    first: PeerProcess,
+    requestSeen: Promise<void>,
+  ) {
+    const firstOutput = output(first).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    await requestSeen;
+    await waitForRefreshPhase(
+      name,
+      (phase) => phase.exchangeVersion === version,
+    );
+    first.kill('SIGKILL');
+    await new Promise<void>((resolveClose) =>
+      first.once('close', () => resolveClose()),
+    );
+    const second = startPeer(name, issuerUrl);
+
+    const failure = output(second).then(
+      () => null,
+      (error: unknown) => error,
+    );
+
+    await waitForRefreshPhase(name, (phase) => phase.status === 'needs_login');
+    releaseIssuer();
+
+    return { firstFailure: await firstOutput, failure };
   }
 
   async function stopChildren() {
@@ -173,6 +266,7 @@ describe('CredentialResolver across processes', () => {
   });
 
   afterEach(async () => {
+    releaseIssuer();
     await stopChildren();
 
     if (issuer)
@@ -197,13 +291,26 @@ describe('CredentialResolver across processes', () => {
 
   it('Two processes need a refresh at the same time', async () => {
     received = 0;
-    await startIssuer(300);
-    const name = `two-process-${randomUUID()}`;
-    await seed(name);
-    const first = startPeer(name, issuerUrl);
-    const second = startPeer(name, issuerUrl);
+    releaseIssuer = () => {};
 
-    const results = await Promise.all([output(first), output(second)]);
+    const requestSeen = Promise.withResolvers<void>();
+    notifyIssuerRequest = requestSeen.resolve;
+    await startIssuer(true);
+    const name = `two-process-${randomUUID()}`;
+    const seeded = await seed(name);
+    const first = startPeer(name, issuerUrl);
+    const firstOutput = output(first);
+    await requestSeen.promise;
+    await waitForRefreshPhase(
+      name,
+      (phase) =>
+        phase.refreshOwner !== null && phase.exchangeVersion === seeded.version,
+    );
+    const second = startPeer(name, issuerUrl, true);
+    const secondOutput = output(second);
+    await second.leaseObserved;
+    releaseIssuer();
+    const results = await Promise.all([firstOutput, secondOutput]);
 
     expect(received).toBe(1);
     expect(
@@ -218,43 +325,25 @@ describe('CredentialResolver across processes', () => {
     received = 0;
     releaseIssuer = () => {};
 
-    await startIssuer(1000);
+    const requestSeen = Promise.withResolvers<void>();
+    notifyIssuerRequest = requestSeen.resolve;
+    await startIssuer(true);
     const name = `stopped-peer-${randomUUID()}`;
-    await seed(name);
+    const seeded = await seed(name);
     const first = startPeer(name, issuerUrl);
 
-    const firstOutput = output(first).then(
-      () => null,
-      (error: unknown) => error,
+    const { firstFailure, failure } = await stopPeerAfterSend(
+      name,
+      seeded.version,
+      first,
+      requestSeen.promise,
     );
 
-    const began = Date.now();
-
-    while (received === 0 && Date.now() - began < 5000)
-      await new Promise((resolveDelay) => setTimeout(resolveDelay, 10));
-
-    expect(received).toBe(1);
-    first.kill('SIGKILL');
-    await new Promise<void>((resolveClose) =>
-      first.once('close', () => resolveClose()),
-    );
-
-    const second = startPeer(name, issuerUrl);
-
-    const result = output(second).then(
-      () => null,
-      (error: unknown) => error,
-    );
-
-    await new Promise((resolveDelay) => setTimeout(resolveDelay, 500));
-    releaseIssuer();
-
-    const failure = await result;
     expect(failure).toBeInstanceOf(Error);
 
     if (failure instanceof Error)
       expect(failure.message).toMatch(/needs_login|not usable/);
-    expect(await firstOutput).toBeInstanceOf(Error);
+    expect(firstFailure).toBeInstanceOf(Error);
     expect(received).toBe(1);
     expect((await repository.findInstallationByName(name))?.status).toBe(
       'needs_login',

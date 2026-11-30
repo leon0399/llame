@@ -43,6 +43,14 @@ type NotSent = Extract<CodexRefreshResult, { readonly outcome: 'not_sent' }>;
 
 type ExchangeResult = ResolvedCredential | NotSent | null;
 
+type RefreshSingleFlightInput = {
+  readonly name: string;
+  readonly row: Row;
+  readonly secrets: CodexLoginSecret;
+  readonly rejectedValue?: string;
+  readonly versionHops?: number;
+};
+
 function isNotSent(result: ExchangeResult): result is NotSent {
   return (
     result !== null && 'outcome' in result && result.outcome === 'not_sent'
@@ -55,24 +63,37 @@ export class CodexRefresher {
 
   constructor(private readonly deps: Dependencies) {}
 
-  refreshSingleFlight(
-    name: string,
-    row: Row,
-    secrets: CodexLoginSecret,
-  ): Promise<ResolvedCredential> {
-    const existing = this.flights.get(name);
+  refreshSingleFlight({
+    name,
+    row,
+    secrets,
+    rejectedValue,
+    versionHops = 0,
+  }: RefreshSingleFlightInput): Promise<ResolvedCredential> {
+    const key = `${row.id}:${row.version}`;
+    const existing = this.flights.get(key);
 
-    if (existing) return existing;
+    const validate = (result: ResolvedCredential) => {
+      if (
+        rejectedValue !== undefined &&
+        result.kind === 'openai-codex' &&
+        result.accessToken === rejectedValue
+      )
+        throw new CredentialRefreshUnavailableError();
 
-    const flight = this.refresh(name, row, secrets);
-    this.flights.set(name, flight);
+      return result;
+    };
+
+    if (existing) return existing.then(validate);
+    const flight = this.refresh(name, row, secrets, versionHops);
+    this.flights.set(key, flight);
     void flight
       .finally(() => {
-        if (this.flights.get(name) === flight) this.flights.delete(name);
+        if (this.flights.get(key) === flight) this.flights.delete(key);
       })
       .catch(() => undefined);
 
-    return flight;
+    return flight.then(validate);
   }
 
   private async refresh(
@@ -88,7 +109,8 @@ export class CodexRefresher {
       if (await this.takeLease(row)) {
         const refreshed = await this.exchange(name, row, secrets);
 
-        if (isNotSent(refreshed)) return this.fallbackAfterNotSent(name, row);
+        if (isNotSent(refreshed))
+          return this.fallbackAfterWait(name, row, versionHops);
 
         if (refreshed) return refreshed;
       }
@@ -103,19 +125,21 @@ export class CodexRefresher {
       await delay(this.deps.options.pollMs);
     }
 
-    current = await this.findById(name, row.id);
+    return this.fallbackAfterWait(name, row, versionHops);
+  }
+
+  private async fallbackAfterWait(
+    name: string,
+    row: Row,
+    versionHops: number,
+  ): Promise<ResolvedCredential> {
+    const current = await this.findById(name, row.id);
     const newer = await this.newerRow(name, row, current, versionHops);
 
     if (newer) return newer;
 
     if (current.expiresAt && current.expiresAt.getTime() > Date.now())
       return this.deps.openCurrent(name, current).result;
-    throw new CredentialRefreshUnavailableError();
-  }
-
-  private fallbackAfterNotSent(name: string, row: Row): ResolvedCredential {
-    if (row.expiresAt && row.expiresAt.getTime() > Date.now())
-      return this.deps.openCurrent(name, row).result;
     throw new CredentialRefreshUnavailableError();
   }
 
@@ -144,7 +168,12 @@ export class CodexRefresher {
     )
       return opened.result;
 
-    return this.refresh(name, current, opened.secrets, versionHops + 1);
+    return this.refreshSingleFlight({
+      name,
+      row: current,
+      secrets: opened.secrets,
+      versionHops: versionHops + 1,
+    });
   }
 
   private takeLease(row: Row): Promise<boolean> {
