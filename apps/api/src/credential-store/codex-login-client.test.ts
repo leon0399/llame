@@ -70,6 +70,9 @@ describe('Codex OAuth login flows', () => {
       }),
     );
 
+    expect(url.searchParams.get('client_id')).toBe(
+      'app_EMoamEEZ73f0CkXaXp7hrann',
+    );
     expect(url.searchParams.toString()).toBe(
       new URLSearchParams([
         ['response_type', 'code'],
@@ -266,10 +269,49 @@ describe('Codex OAuth login flows', () => {
     expect(calls).toBe(3);
   });
 
-  it('Rejects a device code past its deadline', async () => {
+  it('Caps the device polling sleep at its remaining deadline', async () => {
+    const sleeps: Array<number> = [];
+    let clock = 100;
+
     const endpoint: CodexOAuthEndpoint = {
       issuer: 'https://issuer.example',
-      fetch: () => Promise.reject(new Error('unexpected network request')),
+      fetch: () => Promise.resolve(new Response('{}', { status: 403 })),
+    };
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 3_600_000,
+          verificationUrl: 'https://issuer.example/codex/device',
+        },
+        {
+          deadline: 1000,
+          now: () => clock,
+          sleep: (ms) => {
+            sleeps.push(ms);
+            clock += ms;
+
+            return Promise.resolve();
+          },
+        },
+      ),
+    ).rejects.toThrow('the device code expired');
+    expect(sleeps).toEqual([900]);
+  });
+
+  it('Rejects a device code past its deadline without polling', async () => {
+    const fetches: Array<string> = [];
+
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: (input: RequestInfo | URL) => {
+        fetches.push(requestUrl(input));
+
+        return Promise.reject(new Error('unexpected network request'));
+      },
     };
 
     await expect(
@@ -283,7 +325,8 @@ describe('Codex OAuth login flows', () => {
         },
         { deadline: 10, now: () => 11 },
       ),
-    ).rejects.toThrow(CodexLoginError);
+    ).rejects.toThrow('the device code expired');
+    expect(fetches).toHaveLength(0);
   });
 
   it('Revokes a refresh token with the required request shape', async () => {

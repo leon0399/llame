@@ -162,7 +162,7 @@ function callbackFromRequest(
     return null;
   }
 
-  respond(response, 200, 'Login complete. You may close this window.');
+  respond(response, 200, 'Authorization received. Check the terminal.');
 
   return code;
 }
@@ -271,14 +271,14 @@ async function readPastedLines(
 
   try {
     for await (const line of io.lines) {
-      const code = pastedCallback(line, expected, attempt.state);
+      const callback = pastedCallback(line, expected, attempt.state);
 
-      if (code === null) {
+      if (callback === null) {
         io.out('Refused pasted login address: it does not match this attempt.');
         continue;
       }
 
-      finish(code);
+      finish(callback);
 
       return;
     }
@@ -295,7 +295,7 @@ function pastedCallback(
   value: string,
   expected: URL,
   state: string,
-): string | null {
+): string | Error | null {
   let parsed: URL;
 
   try {
@@ -311,6 +311,9 @@ function pastedCallback(
     !constantStateMatch(parsed.searchParams.get('state'), state)
   )
     return null;
+
+  if (parsed.searchParams.has('error'))
+    return new CodexLoginError('Codex authorization failed');
 
   const code = parsed.searchParams.get('code');
 

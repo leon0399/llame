@@ -119,15 +119,17 @@ function tokenServer(
     response.setHeader('content-type', 'application/json');
 
     if (request.url === '/oauth/token') {
-      response.end(
-        JSON.stringify({
-          access_token: accessToken,
-          refresh_token: refreshToken,
-          id_token: options.missingAccount
-            ? fakeCodexJwt({ email: 'x@example.test' })
-            : idToken,
-        }),
-      );
+      request.on('end', () => {
+        response.end(
+          JSON.stringify({
+            access_token: accessToken,
+            refresh_token: refreshToken,
+            id_token: options.missingAccount
+              ? fakeCodexJwt({ email: 'x@example.test' })
+              : idToken,
+          }),
+        );
+      });
 
       return;
     }
@@ -291,6 +293,7 @@ describe('Codex login', () => {
     const callback = firstCallback(output);
     const response = await fetch(callback.url);
     expect(response.status).toBe(200);
+    expect(await response.text()).toContain('Authorization received');
 
     return callback;
   }
@@ -306,6 +309,7 @@ describe('Codex login', () => {
 
   it('A local login completes', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
     const running = start({ service, name, issuer: fake.issuer });
     await running.waitOutput(1);
@@ -330,11 +334,11 @@ describe('Codex login', () => {
           row,
         ),
       ).toEqual({ accessToken, refreshToken, idToken, accountId });
-    ids.push(name);
   });
 
   it('A callback with another state is refused', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
     const running = start({ service, name, issuer: fake.issuer });
     await running.waitOutput(1);
@@ -344,7 +348,7 @@ describe('Codex login', () => {
     expect(fake.requests).not.toContain('/oauth/token');
     await completeLocal(running.outputs);
     await running.promise;
-    ids.push(name);
+    expect(await repository.findInstallationByName(name)).toBeDefined();
   });
 
   it('An expired attempt is refused', async () => {
@@ -387,6 +391,7 @@ describe('Codex login', () => {
       throw new Error('occupied callback port did not bind');
 
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
 
     const running = start({
@@ -402,7 +407,6 @@ describe('Codex login', () => {
       expect(Number(callback.url.port)).not.toBe(address.port);
       await fetch(callback.url);
       await running.promise;
-      ids.push(name);
     } finally {
       const closed = Promise.withResolvers<void>();
       occupied.close(() => closed.resolve());
@@ -412,6 +416,7 @@ describe('Codex login', () => {
 
   it('A pasted address completes a remote login', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
     const lines = new LineQueue();
     const running = start({ service, name, issuer: fake.issuer, lines });
@@ -419,11 +424,11 @@ describe('Codex login', () => {
     const callback = firstCallback(running.outputs);
     lines.push(callback.url.toString());
     await running.promise;
-    ids.push(name);
   });
 
   it('A pasted address with another port is refused', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
     const lines = new LineQueue();
     const running = start({ service, name, issuer: fake.issuer, lines });
@@ -434,11 +439,11 @@ describe('Codex login', () => {
     await running.waitOutput(2);
     lines.push(firstCallback(running.outputs).url.toString());
     await running.promise;
-    ids.push(name);
   });
 
   it('A pasted address of another attempt is refused', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
     const lines = new LineQueue();
     const running = start({ service, name, issuer: fake.issuer, lines });
@@ -449,10 +454,11 @@ describe('Codex login', () => {
     await running.waitOutput(2);
     lines.push(firstCallback(running.outputs).url.toString());
     await running.promise;
-    ids.push(name);
   });
+
   it('An error callback with another state is refused', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
     const running = start({ service, name, issuer: fake.issuer });
     await running.waitOutput(1);
@@ -463,11 +469,26 @@ describe('Codex login', () => {
     expect(fake.requests).not.toContain('/oauth/token');
     await completeLocal(running.outputs);
     await running.promise;
+  });
+  it('A pasted authorization denial ends the login', async () => {
+    const name = `codex-${randomUUID()}`;
     ids.push(name);
+    const fake = await issuer();
+    const lines = new LineQueue();
+    const running = start({ service, name, issuer: fake.issuer, lines });
+    await running.waitOutput(1);
+    const callback = firstCallback(running.outputs);
+    callback.url.searchParams.set('error', 'access_denied');
+    lines.push(callback.url.toString());
+
+    await expect(running.promise).rejects.toThrow('Codex authorization failed');
+    expect(fake.requests).not.toContain('/oauth/token');
+    expect(await repository.findInstallationByName(name)).toBeUndefined();
   });
 
   it('A device login completes', async () => {
     const name = `codex-${randomUUID()}`;
+    ids.push(name);
     const fake = await issuer();
 
     const running = start({
@@ -485,7 +506,7 @@ describe('Codex login', () => {
     expect(exchange.get('redirect_uri')).toBe(
       `${fake.issuer}/deviceauth/callback`,
     );
-    ids.push(name);
+    expect(await repository.findInstallationByName(name)).toBeDefined();
   });
 
   it('Device login is not enabled', async () => {

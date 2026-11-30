@@ -250,39 +250,46 @@ export async function pollCodexDeviceCode(
   const now = options.now ?? Date.now;
   const pause = options.sleep ?? timerSleep;
 
-  while (now() <= options.deadline) {
-    const answer = await pollDevice(endpoint, device);
+  while (now() < options.deadline) {
+    const remaining = options.deadline - now();
+    let answer: DevicePollAnswer | null;
 
-    if (now() > options.deadline) {
+    try {
+      answer = await pollDevice(endpoint, device, remaining);
+    } catch (error) {
+      if (now() >= options.deadline)
+        throw new CodexLoginError('the device code expired');
+
+      throw error;
+    }
+
+    if (now() >= options.deadline)
       throw new CodexLoginError('the device code expired');
-    }
 
-    if (answer !== null) {
-      return answer;
-    }
+    if (answer !== null) return answer;
 
-    await pause(device.intervalMs);
+    await pause(Math.min(device.intervalMs, options.deadline - now()));
   }
 
   throw new CodexLoginError('the device code expired');
 }
 
+type DevicePollAnswer = {
+  readonly authorizationCode: string;
+  readonly codeVerifier: string;
+};
+
 async function pollDevice(
   endpoint: CodexOAuthEndpoint,
   device: CodexDeviceCode,
-): Promise<{
-  readonly authorizationCode: string;
-  readonly codeVerifier: string;
-} | null> {
-  const response = await sendDevicePoll(endpoint, device);
+  timeoutMs: number,
+): Promise<DevicePollAnswer | null> {
+  const response = await sendDevicePoll(endpoint, device, timeoutMs);
 
-  if (response.status === 403 || response.status === 404) {
-    return null;
-  }
+  if (response.status === 403 || response.status === 404) return null;
 
-  if (!response.ok) {
+  if (!response.ok)
     throw new CodexLoginError('the device code endpoint refused the request');
-  }
 
   return parseDevicePoll(response);
 }
@@ -290,6 +297,7 @@ async function pollDevice(
 async function sendDevicePoll(
   endpoint: CodexOAuthEndpoint,
   device: CodexDeviceCode,
+  timeoutMs: number,
 ): Promise<Response> {
   return postCodex(endpoint, {
     path: '/api/accounts/deviceauth/token',
@@ -298,6 +306,7 @@ async function sendDevicePoll(
       user_code: device.userCode,
     }),
     refusal: 'the device code endpoint refused the request',
+    timeoutMs,
   });
 }
 
