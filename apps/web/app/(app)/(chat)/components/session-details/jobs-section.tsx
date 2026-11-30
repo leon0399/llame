@@ -241,7 +241,12 @@ function useStopConfirmation(onStop: (jobIds: Array<string>) => void) {
         jobs={targets}
         open={open}
         onOpenChange={setOpen}
-        onConfirm={() => stop(targets)}
+        onConfirm={() => {
+          // AlertDialogAction does not close on its own. A failed stop shows
+          // on its job's row, so the dialog has nothing left to wait for.
+          setOpen(false);
+          stop(targets);
+        }}
       />
     ),
   };

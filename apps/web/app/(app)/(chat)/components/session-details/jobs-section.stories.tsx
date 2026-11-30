@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, screen, userEvent, within } from "storybook/test";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 
 import { contrastKnownIssue232 } from "@workspace/ui/components/known-a11y-issues";
 import {
@@ -65,7 +65,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 /**
- * Use when two or more jobs run: Stop all asks for confirmation, then submits every live job id and exposes no Run control.
+ * Use when two or more jobs run: Stop all asks for confirmation, then submits every live job id, closes the dialog, and exposes no Run control.
  *
  * @summary Stop all confirms, then stops every live job
  */
@@ -96,6 +96,7 @@ export const StopAllWithoutLiveRun: Story = {
       within(dialog).getByRole("button", { name: "Stop all" }),
     );
     await expect(args.onStop).toHaveBeenCalledWith(["job-1", "job-2"]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     await expect(
       canvas.queryByRole("button", { name: /run|generation/i }),
     ).toBeNull();
@@ -175,6 +176,7 @@ export const Basic: Story = {
       within(dialog).getByRole("button", { name: /^Stop$/ }),
     );
     await expect(args.onStop).toHaveBeenCalledWith(["job-1"]);
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   },
 };
 
