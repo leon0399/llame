@@ -792,7 +792,7 @@ async fn zero_byte_resume_preserves_the_incoming_byte_cursor() {
 async fn resumed_line_cursor_keeps_context_without_rematching_it() {
     let machine = common::Machine::new();
     let root = machine.root();
-    std::fs::write(root.join("file.txt"), "context\nneedle\nafter\n").unwrap();
+    std::fs::write(root.join("file.txt"), "needle context\nneedle\nafter\n").unwrap();
     let (_child, channel) = machine.attach().await;
     let mut client = FileServiceClient::new(channel);
     let mut req = request(root, &["needle"]);
@@ -802,12 +802,19 @@ async fn resumed_line_cursor_keeps_context_without_rematching_it() {
         line: 1,
         byte_offset: None,
     });
+    req.bounds = Some(SearchBounds {
+        bytes: Some(7),
+        ..SearchBounds::default()
+    });
 
     let mut stream = client.search_files(req).await.unwrap().into_inner();
     let mut matches = Vec::new();
+    let mut end = None;
     while let Some(response) = stream.message().await.unwrap() {
-        if let Some(Event::Match(found)) = response.event {
-            matches.push(found);
+        match response.event {
+            Some(Event::Match(found)) => matches.push(found),
+            Some(Event::End(search_end)) => end = Some(search_end),
+            _ => {}
         }
     }
     assert_eq!(matches.len(), 1);
@@ -818,8 +825,14 @@ async fn resumed_line_cursor_keeps_context_without_rematching_it() {
             .iter()
             .map(|line| (line.number, line.text.as_str(), line.spans.len()))
             .collect::<Vec<_>>(),
-        vec![(1, "context", 0), (2, "needle", 1), (3, "after", 0)]
+        vec![(1, "needle context", 0), (2, "needle", 1)]
     );
+    let end = end.unwrap();
+    assert_eq!(end.bytes, 7);
+    assert_eq!(end.stop, SearchStop::Bytes as i32);
+    let cursor = end.position.unwrap();
+    assert_eq!(cursor.line, 2);
+    assert_eq!(cursor.byte_offset, Some(22));
 }
 
 #[tokio::test]
@@ -853,6 +866,40 @@ async fn resumed_byte_cursor_keeps_context_without_rematching_it() {
             .collect::<Vec<_>>(),
         vec![(1, "context", 0), (2, "needle", 1), (3, "after", 0)]
     );
+}
+
+#[tokio::test]
+async fn resumed_byte_cursor_skips_an_oversized_line() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let prefix = "x".repeat(4 * 1024 * 1024 + 1);
+    let content = format!("{prefix}needle\n");
+    std::fs::write(root.join("oversized.txt"), content).unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.after = Some(SearchPosition {
+        path: "oversized.txt".into(),
+        line: 0,
+        byte_offset: Some(prefix.len() as u64),
+    });
+    req.bounds = Some(SearchBounds {
+        bytes: Some(7),
+        ..SearchBounds::default()
+    });
+
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut skipped = None;
+    while let Some(response) = stream.message().await.unwrap() {
+        match response.event {
+            Some(Event::Skipped(event)) => skipped = Some(event),
+            Some(Event::Match(_)) => panic!("an oversized line must not emit a match"),
+            _ => {}
+        }
+    }
+    let skipped = skipped.unwrap();
+    assert_eq!(skipped.path, "oversized.txt");
+    assert_eq!(skipped.reason, SkipReason::TooLarge as i32);
 }
 
 #[tokio::test]
@@ -898,13 +945,20 @@ async fn byte_cursor_rechecks_a_line_that_crosses_the_cut() {
 }
 
 #[tokio::test]
-async fn nested_repository_resets_ancestor_gitignore_but_keeps_ignore_files() {
+async fn nested_repository_scopes_gitignore_and_keeps_ancestor_ignore_files() {
     let machine = common::Machine::new();
     let root = machine.root();
     let nested = root.join("nested");
+    let sibling = root.join("z-sibling");
+    std::fs::create_dir(root.join(".git")).unwrap();
     std::fs::create_dir_all(nested.join(".git")).unwrap();
+    std::fs::create_dir(&sibling).unwrap();
     std::fs::write(root.join(".gitignore"), "secret.txt\n").unwrap();
+    std::fs::write(root.join(".ignore"), "hidden.txt\n").unwrap();
     std::fs::write(nested.join("secret.txt"), "needle\n").unwrap();
+    std::fs::write(nested.join("hidden.txt"), "needle\n").unwrap();
+    std::fs::write(sibling.join("secret.txt"), "needle\n").unwrap();
+    std::fs::write(sibling.join("visible.txt"), "needle\n").unwrap();
     let (_child, channel) = machine.attach().await;
     let mut client = FileServiceClient::new(channel);
     let mut req = request(root, &["needle"]);
@@ -917,7 +971,7 @@ async fn nested_repository_resets_ancestor_gitignore_but_keeps_ignore_files() {
             matches.push(found.path);
         }
     }
-    assert_eq!(matches, ["nested/secret.txt"]);
+    assert_eq!(matches, ["nested/secret.txt", "z-sibling/visible.txt"]);
 }
 
 #[tokio::test]

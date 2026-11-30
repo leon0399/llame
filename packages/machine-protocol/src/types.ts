@@ -249,9 +249,9 @@ export type FsBytesResult =
   | { readonly size: number; readonly mediaType: string }
   | NativeFailureResult;
 
-/** What is left of one call's search bounds when a request reaches a Machine.
- *  A `null` bound is unset: the daemon applies no file, entry, byte, or
- *  file-size bound for it. */
+/** Operator bounds remaining for the call. A `null` value leaves that
+ *  operator bound unset. The lower-level SearchFiles RPC batches each reply
+ *  within the remaining file bound and the page's file limit. */
 export type FsGrepBounds = {
   readonly files: number | null;
   readonly entries: number | null;

@@ -27,10 +27,11 @@ import {
 } from './search-cursor.js';
 import { makeSearchResult } from './search-result.js';
 
-type MatchEvent = Extract<
-  SearchFilesResponse['event'],
-  { case: 'match' }
->['value'];
+type BufferedMatch = {
+  path: string;
+  line: number;
+  lines: Array<{ number: number; text: string }>;
+};
 
 type PassageGroup = {
   path: string;
@@ -83,6 +84,7 @@ function searchFailureType(
     case FileFailureReason.FILE_TOO_LARGE:
       return 'representation_too_large';
     case FileFailureReason.IO:
+      return 'executor_unavailable';
     case FileFailureReason.UNSPECIFIED:
       return 'invalid_path';
     default:
@@ -90,7 +92,9 @@ function searchFailureType(
   }
 }
 
-function groupsFrom(matches: ReadonlyArray<MatchEvent>): Array<PassageGroup> {
+function groupsFrom(
+  matches: ReadonlyArray<BufferedMatch>,
+): Array<PassageGroup> {
   const groups: Array<PassageGroup> = [];
   let current: PassageGroup | undefined;
 
@@ -133,14 +137,7 @@ function numbered(
   for (let line = from; line <= to; line += 1) {
     const text = group.lines.get(line);
 
-    if (text !== undefined) {
-      const shown =
-        text.length > GREP_LIMITS.lineCodeUnits
-          ? `${text.slice(0, GREP_LIMITS.lineCodeUnits)}…`
-          : text;
-
-      lines.push(`${line}: ${shown}`);
-    }
+    if (text !== undefined) lines.push(`${line}: ${text}`);
   }
 
   return lines.join('\n');
@@ -186,6 +183,9 @@ function encodeSearchRequest(
     respectIgnoreFiles: true,
     ...(after && { after }),
     bounds: {
+      // A page can fill a passage with one hit per line. Keep this bound
+      // independent of the number of files the page may display.
+      matches: GREP_LIMITS.passageLines,
       files: Math.min(
         params.bounds.files ?? params.bounds.limit,
         params.bounds.limit,
@@ -314,7 +314,7 @@ function pageGroups(options: PageGroupsOptions): PageGroupsResult {
 type SearchFailure = Extract<FsGrepResult, { status: 'error' }>;
 
 type SearchCollection = {
-  readonly matches: Array<MatchEvent>;
+  readonly matches: Array<BufferedMatch>;
   readonly warningCounts: Map<FsGrepWarningKind, number>;
   readonly ignoredPaths: Array<string>;
   readonly ignoredAtLeast: boolean;
@@ -322,12 +322,35 @@ type SearchCollection = {
 };
 
 type SearchCollectionState = {
-  matches: Array<MatchEvent>;
+  matches: Array<BufferedMatch>;
   warningCounts: Map<FsGrepWarningKind, number>;
   ignoredPaths: Array<string>;
   ignoredAtLeast: boolean;
   end?: SearchEnd;
 };
+
+function bufferedLine(text: string): string {
+  if (text.length <= GREP_LIMITS.lineCodeUnits) return text;
+
+  // Copy the visible prefix so the retained text cannot keep the full line alive.
+  const prefix = Buffer.from(
+    text.slice(0, GREP_LIMITS.lineCodeUnits),
+    'utf16le',
+  ).toString('utf16le');
+
+  return `${prefix}…`;
+}
+
+function bufferMatch({ path, line, lines }: BufferedMatch): BufferedMatch {
+  return {
+    path,
+    line,
+    lines: lines.map(({ number, text }) => ({
+      number,
+      text: bufferedLine(text),
+    })),
+  };
+}
 
 function consumeResponse(
   state: SearchCollectionState,
@@ -335,9 +358,10 @@ function consumeResponse(
 ): SearchFailure | undefined {
   switch (response.event.case) {
     case 'match':
-      state.matches.push(response.event.value);
+      state.matches.push(bufferMatch(response.event.value));
 
       return undefined;
+
     case 'skipped': {
       const { path, reason } = response.event.value;
       const kind = warningKind(reason);

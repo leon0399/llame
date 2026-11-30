@@ -17,7 +17,6 @@ use regex::{Regex, RegexBuilder};
 use tonic::{Request, Status};
 use walk_policy::{
     add_ignore_files, collect_ignores, ignored, is_fixed, is_ignore_file, registered_root,
-    reset_repository_ignores,
 };
 
 pub mod walk_policy;
@@ -27,6 +26,7 @@ pub type SearchStream = tokio_stream::wrappers::ReceiverStream<Result<SearchFile
 const MAX_PATTERNS: usize = 8;
 const MAX_PATTERN_BYTES: usize = 512;
 const CHANNEL_CAPACITY: usize = 16;
+const MAX_LINE_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Clone)]
 struct Entry {
@@ -139,6 +139,35 @@ fn truncate_to_complete_lines(content: &mut Vec<u8>) {
         .map_or(0, |newline| newline + 1);
     content.truncate(complete_len);
 }
+
+#[derive(Default)]
+struct LineLength {
+    bytes: usize,
+    trailing_cr: bool,
+}
+
+impl LineLength {
+    fn exceeds_bound(&mut self, chunk: &[u8]) -> bool {
+        for part in chunk.split_inclusive(|byte| *byte == b'\n') {
+            let line_end = part.strip_suffix(b"\n");
+            let text = line_end.unwrap_or(part);
+            self.bytes += text.len();
+            if let Some(last) = text.last() {
+                self.trailing_cr = *last == b'\r';
+            }
+            // The CR of a CRLF delimiter does not count as text. If the
+            // chunk ends with CR, the next chunk may supply its LF.
+            if self.bytes > MAX_LINE_BYTES + usize::from(self.trailing_cr) {
+                return true;
+            }
+            if line_end.is_some() {
+                *self = Self::default();
+            }
+        }
+        false
+    }
+}
+
 fn seek_after_lines(
     file: &mut fs::File,
     lines: usize,
@@ -391,7 +420,7 @@ fn scan_file(
                 after,
                 SearchPosition {
                     path: path.to_owned(),
-                    line: (line_base + lines.len()) as u32,
+                    line: (line_base + lines.len().max(start)) as u32,
                     byte_offset: Some(searched_offset),
                 },
             ),
@@ -404,7 +433,7 @@ fn scan_file(
                 after,
                 SearchPosition {
                     path: path.to_owned(),
-                    line: (line_base + lines.len()) as u32,
+                    line: (line_base + lines.len().max(start)) as u32,
                     byte_offset: Some(searched_offset),
                 },
             ),
@@ -443,13 +472,14 @@ fn run_search(
             &mut ignore_rules,
         );
     }
+    let mut repository_ignores = Vec::new();
     let mut walker = if kind == PathKind::File {
         Walker::file(root.to_path_buf())
     } else {
         match Walker::directory(root, root) {
             Ok(walker) => walker,
             Err(error) => {
-                report_walk_error(sender, error);
+                report_walk_error(sender, error, after);
                 return;
             }
         }
@@ -467,7 +497,10 @@ fn run_search(
         let entry = match item {
             Ok(entry) => entry,
             Err(error) => {
-                if matches!(report_walk_error(sender, error), WalkErrorAction::Stop) {
+                if matches!(
+                    report_walk_error(sender, error, after),
+                    WalkErrorAction::Stop
+                ) {
                     return;
                 }
                 continue;
@@ -489,9 +522,20 @@ fn run_search(
             ));
             break;
         }
+        while repository_ignores
+            .last()
+            .is_some_and(|(root, _)| !entry.path.starts_with(root))
+            && let Some((_, parent_rules)) = repository_ignores.pop()
+        {
+            ignore_rules = parent_rules;
+        }
         if entry.is_dir {
-            if respect_ignore_files && entry.path.join(".git").exists() {
-                reset_repository_ignores(
+            let repository = respect_ignore_files && entry.path.join(".git").exists();
+            if repository {
+                // Limit the reset to this subtree. A later sibling still
+                // belongs to its original repository.
+                repository_ignores.push((entry.path.clone(), std::mem::take(&mut ignore_rules)));
+                collect_ignores(
                     &entry.path,
                     registered_root(guard.roots(), &entry.path),
                     &mut ignore_rules,
@@ -505,11 +549,14 @@ fn run_search(
                 }
                 continue;
             }
-            if respect_ignore_files {
+            if respect_ignore_files && !repository {
                 add_ignore_files(&entry.path, &mut ignore_rules);
             }
             if let Err(error) = walker.descend(&entry)
-                && matches!(report_walk_error(sender, error), WalkErrorAction::Stop)
+                && matches!(
+                    report_walk_error(sender, error, after),
+                    WalkErrorAction::Stop
+                )
             {
                 return;
             }
@@ -583,49 +630,29 @@ fn run_search(
             }
             continue;
         };
-        let (scan_offset, prefix_len, line_base, start) = if let Some(offset) = byte_cursor {
-            let offset = offset.min(metadata.len());
-            let line_start = match seek_line_start(&mut file, offset, deadline, sender) {
-                Ok(CursorSeek::Position(line_start)) => line_start,
-                Ok(CursorSeek::Deadline) => {
-                    stop = SearchStop::Deadline;
-                    position = after.cloned();
-                    break 'walk;
-                }
-                Ok(CursorSeek::Closed) => return,
-                Err(_) => {
-                    if !skip(sender, &entry.rel, SkipReason::Unreadable) {
-                        return;
-                    }
-                    continue;
-                }
-            };
-            let context_start =
-                match seek_context_start(&mut file, line_start, context_lines, deadline, sender) {
-                    Ok(CursorSeek::Position(context_start)) => context_start,
-                    Ok(CursorSeek::Deadline) => {
-                        stop = SearchStop::Deadline;
-                        position = after.cloned();
-                        break 'walk;
-                    }
-                    Ok(CursorSeek::Closed) => return,
-                    Err(_) => {
-                        if !skip(sender, &entry.rel, SkipReason::Unreadable) {
-                            return;
-                        }
-                        continue;
-                    }
-                };
-            let context_line_base = resume_line.saturating_sub(context_lines);
-            (
-                context_start,
-                offset.saturating_sub(context_start) as usize,
-                context_line_base,
-                resume_line.saturating_sub(context_line_base),
-            )
+        let byte_cursor = byte_cursor.map(|offset| offset.min(metadata.len()));
+        let line_seek = if let Some(offset) = byte_cursor {
+            seek_line_start(&mut file, offset, deadline, sender)
         } else {
-            let context_start = resume_line.saturating_sub(context_lines);
-            let offset = match seek_after_lines(&mut file, context_start, deadline, sender) {
+            seek_after_lines(&mut file, resume_line, deadline, sender)
+        };
+        let line_start = match line_seek {
+            Ok(CursorSeek::Position(line_start)) => line_start,
+            Ok(CursorSeek::Deadline) => {
+                stop = SearchStop::Deadline;
+                position = after.cloned();
+                break 'walk;
+            }
+            Ok(CursorSeek::Closed) => return,
+            Err(_) => {
+                if !skip(sender, &entry.rel, SkipReason::Unreadable) {
+                    return;
+                }
+                continue;
+            }
+        };
+        let scan_offset =
+            match seek_context_start(&mut file, line_start, context_lines, deadline, sender) {
                 Ok(CursorSeek::Position(offset)) => offset,
                 Ok(CursorSeek::Deadline) => {
                     stop = SearchStop::Deadline;
@@ -640,13 +667,10 @@ fn run_search(
                     continue;
                 }
             };
-            (
-                offset,
-                0,
-                context_start,
-                resume_line.saturating_sub(context_start),
-            )
-        };
+        let resume_offset = byte_cursor.unwrap_or(line_start);
+        let prefix_len = resume_offset.saturating_sub(scan_offset) as usize;
+        let line_base = resume_line.saturating_sub(context_lines);
+        let start = resume_line - line_base;
         if file.seek(SeekFrom::Start(scan_offset)).is_err() {
             if !skip(sender, &entry.rel, SkipReason::Unreadable) {
                 return;
@@ -664,6 +688,8 @@ fn run_search(
         let mut byte_stopped = false;
         let mut deadline_stopped = false;
         let mut read_failed = false;
+        let mut line_length = LineLength::default();
+        let mut oversized = false;
         loop {
             if sender.is_closed() {
                 return;
@@ -674,17 +700,15 @@ fn run_search(
             }
             let newly_read = content.len().saturating_sub(prefix_len);
             let remaining = byte_limit.saturating_sub(bytes.saturating_add(newly_read as u64));
-            if remaining == 0 {
+            let prefix_remaining = prefix_len.saturating_sub(content.len()) as u64;
+            let readable = remaining.saturating_add(prefix_remaining);
+            if readable == 0 {
                 if scan_offset.saturating_add(content.len() as u64) < metadata.len() {
                     byte_stopped = true;
                 }
                 break;
             }
-            let read_limit = if remaining < chunk.len() as u64 {
-                remaining as usize
-            } else {
-                chunk.len()
-            };
+            let read_limit = readable.min(chunk.len() as u64) as usize;
             let Ok(read) = file.read(&mut chunk[..read_limit]) else {
                 read_failed = true;
                 break;
@@ -693,12 +717,14 @@ fn run_search(
                 break;
             }
             content.extend_from_slice(&chunk[..read]);
+            if line_length.exceeds_bound(&chunk[..read]) {
+                oversized = true;
+                break;
+            }
         }
         let newly_read = content.len().saturating_sub(prefix_len);
         let read_bytes = newly_read as u64;
-        let searched_offset = byte_cursor
-            .unwrap_or(scan_offset)
-            .saturating_add(newly_read as u64);
+        let searched_offset = resume_offset.saturating_add(newly_read as u64);
         let binary = content.contains(&0);
         let invalid_utf8 = std::str::from_utf8(&content)
             .err()
@@ -725,6 +751,12 @@ fn run_search(
             files += 1;
         }
         bytes = bytes.saturating_add(read_bytes);
+        if oversized || (!byte_stopped && !deadline_stopped && line_length.bytes > MAX_LINE_BYTES) {
+            if !skip(sender, &entry.rel, SkipReason::TooLarge) {
+                return;
+            }
+            continue;
+        }
         if binary {
             if !skip(sender, &entry.rel, SkipReason::Binary) {
                 return;
@@ -864,10 +896,13 @@ fn skip(
 fn report_walk_error(
     sender: &tokio::sync::mpsc::Sender<Result<SearchFilesResponse, Status>>,
     error: WalkError,
+    after: Option<&SearchPosition>,
 ) -> WalkErrorAction {
     match error {
         WalkError::Path(path) => {
-            let _ = skip(sender, &path, SkipReason::Unreadable);
+            if !after.is_some_and(|position| compare_rel(&path, &position.path).is_lt()) {
+                let _ = skip(sender, &path, SkipReason::Unreadable);
+            }
             WalkErrorAction::Continue
         }
         WalkError::Iterator(error) => {
@@ -1073,7 +1108,8 @@ mod tests {
         assert!(matches!(
             report_walk_error(
                 &sender,
-                WalkError::Iterator("directory iterator failed".to_owned())
+                WalkError::Iterator("directory iterator failed".to_owned()),
+                None,
             ),
             WalkErrorAction::Stop
         ));
@@ -1082,6 +1118,27 @@ mod tests {
             response.event,
             Some(Event::Failure(failure))
                 if failure.reason == FileFailureReason::Io as i32
+        ));
+    }
+
+    #[test]
+    fn unreadable_entry_before_the_cursor_is_silent() {
+        let (sender, mut receiver) = tokio::sync::mpsc::channel(1);
+        let cursor = SearchPosition {
+            path: "b.txt".into(),
+            line: 0,
+            byte_offset: None,
+        };
+        assert!(matches!(
+            report_walk_error(&sender, WalkError::Path("a.txt".into()), Some(&cursor)),
+            WalkErrorAction::Continue
+        ));
+        assert!(receiver.try_recv().is_err());
+        report_walk_error(&sender, WalkError::Path("b.txt".into()), Some(&cursor));
+        let response = receiver.try_recv().unwrap().unwrap();
+        assert!(matches!(
+            response.event,
+            Some(Event::Skipped(skipped)) if skipped.path == "b.txt"
         ));
     }
 }
