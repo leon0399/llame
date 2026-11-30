@@ -48,6 +48,7 @@ not make owner configuration a prerequisite for operator login.
   one encrypted payload beside plain metadata, so a new kind needs no migration.
 - Installation scope describes credential management, not subscriber binding.
   Operator-configured providers remain available to all authenticated users.
+  The provider terms risk of sharing a subscription remains an operator choice.
   Users cannot read the stored secrets through that access.
 
 This was decided while charting

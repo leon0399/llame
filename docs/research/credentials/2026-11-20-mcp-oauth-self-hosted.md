@@ -54,7 +54,7 @@ sources:
     title: "OpenCode pasted redirect URL handling for browsers that cannot reach the callback host"
   - id: opencode-cimd
     resource: "https://opencode.ai/oauth/opencode/client.json"
-    title: "OpenCode client metadata document, fetched 2026-11-20"
+    title: "OpenCode client metadata document, live URL fetched 2026-11-20; the publisher exposes no versioned URL"
   - id: llame-relay
     resource: "https://github.com/leon0399/llame/blob/3cc5b4272f22d8d4541a7dd209fccc9fe5c0ca3c/apps/machine/src/mcp-relay.ts"
     title: "llame Machine relay: StreamableHTTPClientTransport with static headers and no auth provider"
@@ -83,8 +83,8 @@ sources:
     resource: "https://github.com/leon0399/llame/blob/3cc5b4272f22d8d4541a7dd209fccc9fe5c0ca3c/docs/research/tool-harness/2026-08-07-mcp-transport.md"
     title: "Earlier llame study that deferred MCP OAuth by design"
   - id: ext-auth
-    resource: "https://github.com/modelcontextprotocol/ext-auth/tree/main/specification/stable"
-    title: "MCP authorization extensions: enterprise-managed-authorization and oauth-client-credentials, listed 2026-11-20"
+    resource: "https://github.com/modelcontextprotocol/ext-auth/tree/15ca394e00a66434520b9ade26294999295a43ae/specification/stable"
+    title: "MCP authorization extensions at 15ca394: enterprise-managed-authorization and oauth-client-credentials"
 ---
 
 # MCP OAuth from a self-hosted llame installation
@@ -99,22 +99,22 @@ The earlier llame transport study ruled OAuth out of scope for #215 and named th
 
 The spec makes OAuth 2.1 with PKCE the standard path. It lists twelve client obligations that matter here.
 
-| Obligation                    | What the client must do                                                                              | Source              |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------- |
-| Protected resource metadata   | Use the `resource_metadata` URL from `WWW-Authenticate`, else probe the two well-known URIs in order | [^mcp-discovery]    |
-| Authorization server metadata | Try RFC 8414 and both OIDC discovery endpoints in the stated priority                                | [^mcp-discovery]    |
-| Metadata identity             | Reject a metadata document whose `issuer` differs from the URL it was fetched from                   | [^mcp-discovery]    |
-| Client registration           | Obtain a `client_id` by pre-registration, CIMD or DCR, in that priority                              | [^mcp-registration] |
-| DCR body                      | Send `application_type`, `native` for a local app and `web` for a hosted one                         | [^mcp-registration] |
-| PKCE                          | Always `S256`, and refuse to proceed when `code_challenge_methods_supported` is absent               | [^mcp-security]     |
-| Resource indicator            | Send `resource` in the authorization and token requests, whether or not the server supports it       | [^mcp-auth]         |
-| Mix-up defense                | Compare the callback `iss` with the recorded issuer before redeeming the code                        | [^mcp-auth]         |
-| Redirect URI                  | Use `localhost` or HTTPS, and register the exact value                                               | [^mcp-security]     |
-| Authorization server binding  | Keep client credentials and tokens per issuer, never present them to another                         | [^mcp-registration] |
-| Refresh                       | Store refresh tokens confidentially, list `refresh_token` in `grant_types`, expect rotation          | [^mcp-auth]         |
-| Step-up                       | On `403 insufficient_scope`, re-authorize with the union of the granted and challenged scopes        | [^mcp-auth]         |
+| Obligation                    | What the client must do                                                                                                                                                                      | Source              |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
+| Protected resource metadata   | Use the `resource_metadata` URL from `WWW-Authenticate`, else probe the two well-known URIs in order                                                                                         | [^mcp-discovery]    |
+| Authorization server metadata | Try RFC 8414 and both OIDC discovery endpoints in the stated priority                                                                                                                        | [^mcp-discovery]    |
+| Metadata identity             | Reject a metadata document whose `issuer` differs from the issuer identifier used to build the well-known URL                                                                                | [^mcp-discovery]    |
+| Client registration           | Obtain a `client_id` by pre-registration, CIMD or DCR, in that priority                                                                                                                      | [^mcp-registration] |
+| DCR body                      | Send `application_type`, `native` for a locally hosted app reached through `localhost`, and `web` for a remote one                                                                           | [^mcp-registration] |
+| PKCE                          | Always `S256`, and refuse to proceed when `code_challenge_methods_supported` is absent                                                                                                       | [^mcp-security]     |
+| Resource indicator            | Send `resource` in the authorization and token requests, whether or not the server supports it                                                                                               | [^mcp-auth]         |
+| Mix-up defense                | Compare a present callback `iss` with the recorded issuer before redeeming the code. Reject an absent `iss` only when the server advertises `authorization_response_iss_parameter_supported` | [^mcp-auth]         |
+| Redirect URI                  | Use `localhost` or HTTPS, and register the exact value                                                                                                                                       | [^mcp-security]     |
+| Authorization server binding  | Keep client credentials and tokens per issuer, never present them to another                                                                                                                 | [^mcp-registration] |
+| Refresh                       | Store refresh tokens confidentially, list `refresh_token` in `grant_types`, expect rotation                                                                                                  | [^mcp-auth]         |
+| Step-up                       | On `403 insufficient_scope`, re-authorize with the union of the granted and challenged scopes                                                                                                | [^mcp-auth]         |
 
-Two constraints shape every deployment decision. Clients must record the issuer before the redirect and validate `iss` after it.[^mcp-auth] A client with no public URL cannot satisfy the CIMD requirement, which demands an HTTPS document with a path.[^mcp-registration]
+Two constraints shape every deployment decision. Clients must record the issuer before the redirect, compare a present `iss`, and reject an absent `iss` only when the server advertises it.[^mcp-auth] A client with no public URL cannot satisfy the CIMD requirement, which demands an HTTPS document with a path.[^mcp-registration]
 
 ## What the pinned client libraries already do
 
@@ -126,7 +126,7 @@ Their OAuth coverage is not the same, and the difference decides how much llame 
 | --------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | Resource metadata discovery | Yes, with a fallback to the server origin                  | Yes, with the same fallback[^sdk-auth]                                       |
 | Server metadata discovery   | Yes, both families                                         | Yes, both families[^sdk-auth]                                                |
-| Metadata `issuer` check     | No                                                         | No, and the source says so[^sdk-auth]                                        |
+| Metadata `issuer` check     | Yes, in both discovery branches[^ai-sdk-auth]              | No, and the source says so[^sdk-auth]                                        |
 | CIMD                        | No, the provider has no `clientMetadataUrl`[^ai-sdk-types] | Yes, when advertised and the URL is HTTPS with a path[^sdk-auth]             |
 | DCR                         | Yes, without `application_type`[^ai-sdk-auth]              | Yes, without `application_type`[^sdk-auth]                                   |
 | PKCE                        | Yes, `S256`                                                | Yes, `S256`, but only refuses when the field is present and wrong[^sdk-auth] |
@@ -139,7 +139,7 @@ Their OAuth coverage is not the same, and the difference decides how much llame 
 
 Both libraries keep the interactive flow behind the same seam. The provider answers `tokens`, `saveTokens`, `clientInformation`, `saveClientInformation`, `codeVerifier`, `saveCodeVerifier`, `redirectToAuthorization`, `redirectUrl` and `clientMetadata`.[^sdk-auth-types][^ai-sdk-types] That seam is the storage llame's Credential store would fill.
 
-The SDK in llame's pin leaves four gaps against the table above. It omits `resource` when the server publishes no resource metadata.[^sdk-auth] It accepts a server that publishes none. It skips the `iss` check that v2 adds.[^sdk2-auth-types] It sends no `application_type`, though the caller's own `clientMetadata` object can add one.[^sdk-auth]
+The SDK in llame's pin leaves five gaps against the table above. It omits `resource` when the server publishes no resource metadata.[^sdk-auth] It accepts a server that publishes none. It does not reject metadata whose `issuer` differs from the issuer identifier used for discovery, and it does not refuse metadata without `code_challenge_methods_supported`.[^sdk-auth] It skips the `iss` check that v2 adds.[^sdk2-auth-types] It sends no `application_type`, though the caller's own `clientMetadata` object can add one.[^sdk-auth]
 
 The hub's library has a further gap. Its provider interface has no `clientMetadataUrl`, so CIMD is unreachable even against a server that advertises it.[^ai-sdk-types] It also asserts that a `resource_metadata` URL shares the MCP server's origin, which the spec does not require.[^ai-sdk-auth]
 
@@ -175,18 +175,18 @@ Both reserve a manual path. OMP's generic flow can skip its listener and take a 
 
 The spec allows `localhost` or HTTPS, and requires exact registration.[^mcp-security] Four shapes fit llame, and only the first suits a server install.
 
-| Shape                               | When it works                                                                         | Cost                                                                      |
-| ----------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Callback on the installation origin | Always, because the operator's browser already reaches that origin                    | Needs a new HTTP route, and an origin llame can name                      |
-| Loopback listener on the llame host | Only when the browser runs on that host, as on a laptop or a published container port | Not reachable from an operator's desktop when llame runs on a server      |
-| Pasted redirect URL                 | When the browser lands somewhere llame cannot read                                    | One extra operator step, and the same `state` check                       |
-| Device authorization grant          | Never, as things stand                                                                | Absent from the spec, from both pinned libraries, and from both harnesses |
+| Shape                               | When it works                                                                          | Cost                                                                               |
+| ----------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Callback on the installation origin | When the operator's browser reaches that origin and the origin is HTTPS or `localhost` | Needs a new HTTP route, and an origin llame can name                               |
+| Loopback listener on the llame host | Only when the browser runs on that host, as on a laptop or a published container port  | Not reachable from an operator's desktop when llame runs on a server               |
+| Pasted redirect URL                 | When the browser lands somewhere llame cannot read                                     | One extra operator step, and the same `state` check                                |
+| Device authorization grant          | Only with an authorization server that supports it separately                          | The standard MCP flow, both pinned libraries, and both harnesses do not provide it |
 
-The stable authorization extensions are `enterprise-managed-authorization` and `oauth-client-credentials`.[^ext-auth] Neither is a device grant. A device flow would be llame-specific and impossible to negotiate with a server.
+The stable authorization extensions are `enterprise-managed-authorization` and `oauth-client-credentials`.[^ext-auth] Neither is a device grant. A device flow therefore needs server-specific support outside the standard MCP flow.
 
-llame already requires its own origin list in production. `WEB_ORIGIN` is a comma-separated list of bare origins, and `SESSION_COOKIE_DOMAIN` is required in the same environment.[^llame-origin][^llame-cookie] A callback route on that origin needs no new information, only a path.
+llame already requires its own origin list in production. `WEB_ORIGIN` is a comma-separated list of bare origins, and `SESSION_COOKIE_DOMAIN` is required in the same environment.[^llame-origin][^llame-cookie] A callback route on an HTTPS or `localhost` origin needs no new information, only a path.
 
-The install origin is also the natural `clientMetadataUrl` host. An installation whose origin is public can serve CIMD from that origin and skip DCR.
+The install origin is also the natural `clientMetadataUrl` host. An installation whose origin is public HTTPS can serve CIMD from that origin and skip DCR.
 
 Today the token reaches a remote server through an interpolated header.[^llame-mcp-doc] That works for a static token and cannot refresh.
 
@@ -218,13 +218,14 @@ The first option matches the shipped architecture. The other three each need a d
 For a hub-reachable server, the split is small and testable.
 
 1. A provider object backed by the Credential store, holding tokens, client information, the PKCE verifier and the discovery state.
-2. A callback route on the installation origin that reads `code`, `state` and `iss`, then calls `auth()` with the code.
-3. A redirect URI derived from `WEB_ORIGIN`, with `application_type: "web"` in the client metadata.
+2. A callback route on an HTTPS or `localhost` installation origin that reads `code`, `state` and `iss`, then calls `auth()` with the code.
+3. A redirect URI derived from `WEB_ORIGIN`, with `application_type: "native"` for a locally hosted installation reached through `localhost`, and `application_type: "web"` for a remote one.
 4. A `validateResourceURL` that returns the server URL when no resource metadata exists, so `resource` is always sent.[^sdk-auth]
-5. An `iss` comparison at the callback, because 1.32.0 does not do one.[^sdk2-auth-types]
-6. A terminal failure state for an authenticated server, replacing today's reconnect,[^llame-failure] plus a refresh path shared with the rest of the Credential store.
+5. Metadata checks that reject an `issuer` other than the issuer identifier used for discovery and refuse metadata without `code_challenge_methods_supported`.[^mcp-discovery][^mcp-security]
+6. An `iss` check at the callback: compare a present value, and reject an absent value only when the server advertises `iss` support. Version 1.32.0 does not do this.[^mcp-auth][^sdk2-auth-types]
+7. A terminal failure state for an authenticated server, replacing today's reconnect,[^llame-failure] plus a refresh path shared with the rest of the Credential store.
 
-The hub's own library cannot fill items 4 and 5. Driving `auth()` from the pinned SDK next to the guarded fetch is the narrower change, and both harnesses already do that.
+The hub's own library cannot fill items 4 and 6. Driving `auth()` from the pinned SDK next to the guarded fetch is the narrower change, and both harnesses already do that.
 
 ## Open questions
 
@@ -234,7 +235,7 @@ The hub's own library cannot fill items 4 and 5. Driving `auth()` from the pinne
 
 [^mcp-auth]: [MCP authorization, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization): flow steps, resource parameter implementation, authorization response validation, refresh tokens, step-up flow.
 
-[^mcp-discovery]: [MCP authorization server discovery, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery): protected resource metadata discovery requirements, and the rule that metadata `issuer` must equal the URL it was fetched from.
+[^mcp-discovery]: [MCP authorization server discovery, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/authorization-server-discovery): protected resource metadata discovery requirements, and the rule that metadata `issuer` must equal the issuer identifier used to construct the well-known URL.
 
 [^mcp-registration]: [MCP client registration, 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization/client-registration): priority order, CIMD requirements, `application_type` for DCR, authorization server binding.
 
@@ -248,7 +249,7 @@ The hub's own library cannot fill items 4 and 5. Driving `auth()` from the pinne
 
 [^sdk2-auth-types]: [@modelcontextprotocol/client 2.4.0 index.d.mts](https://unpkg.com/@modelcontextprotocol/client@2.4.0/dist/index.d.mts), lines 821-829 and 1193-1198: `iss` is validated per RFC 9207 against the recorded issuer. Line 2164 shows `finishAuth` taking callback parameters.
 
-[^ai-sdk-auth]: [@ai-sdk/mcp 1.0.71 index.js](https://unpkg.com/@ai-sdk/mcp@1.0.71/dist/index.js): `authInternal` at line 1166, registration without `application_type`, `assertResourceMetadataUrlSameOrigin`, `assertAuthorizationServerInformationMatches`, and the single `401` retry near lines 1408-1419.
+[^ai-sdk-auth]: [@ai-sdk/mcp 1.0.71 index.js](https://unpkg.com/@ai-sdk/mcp@1.0.71/dist/index.js): `assertMetadataIssuerMatches` at lines 818 and 847-853, `authInternal` at line 1166, registration without `application_type`, `assertResourceMetadataUrlSameOrigin`, `assertAuthorizationServerInformationMatches`, and the single `401` retry near lines 1408-1419.
 
 [^ai-sdk-types]: [@ai-sdk/mcp 1.0.71 index.d.ts](https://unpkg.com/@ai-sdk/mcp@1.0.71/dist/index.d.ts): `OAuthClientProvider` at lines 155-211 has no `clientMetadataUrl` and no `discoveryState`, and `MCPTransportConfig.authProvider` is at line 295.
 
@@ -260,7 +261,7 @@ The hub's own library cannot fill items 4 and 5. Driving `auth()` from the pinne
 
 [^opencode-redirect]: [OpenCode redirect.ts at cdd0585](https://github.com/anomalyco/opencode/blob/cdd0585e048b08d85df1f854b7deb3fa52b8dac4/packages/core/src/oauth/redirect.ts): the pasted URL path for a browser that cannot reach the callback host, with the same `state` check as the browser route.
 
-[^opencode-cimd]: [OpenCode client metadata document](https://opencode.ai/oauth/opencode/client.json): `client_id` is the document URL, and `redirect_uris` lists only `http://127.0.0.1` and `http://localhost` paths.
+[^opencode-cimd]: [OpenCode client metadata document](https://opencode.ai/oauth/opencode/client.json), live URL fetched 2026-11-20 because the publisher exposes no versioned document: `client_id` is the document URL, and `redirect_uris` lists only `http://127.0.0.1` and `http://localhost` paths.
 
 [^llame-relay]: [llame mcp-relay.ts at 3cc5b42](https://github.com/leon0399/llame/blob/3cc5b4272f22d8d4541a7dd209fccc9fe5c0ca3c/apps/machine/src/mcp-relay.ts): `createHttpTransport` at lines 214-227 passes static headers and no auth provider, and `startFailure` at 305-318 returns an `internal` error with the redacted text.
 
@@ -280,4 +281,4 @@ The hub's own library cannot fill items 4 and 5. Driving `auth()` from the pinne
 
 [^llame-transport-study]: [llame MCP transport study at 3cc5b42](https://github.com/leon0399/llame/blob/3cc5b4272f22d8d4541a7dd209fccc9fe5c0ca3c/docs/research/tool-harness/2026-08-07-mcp-transport.md), lines 311-314: the SDK `authProvider` path was deferred as out of scope.
 
-[^ext-auth]: [MCP authorization extensions](https://github.com/modelcontextprotocol/ext-auth/tree/main/specification/stable): the stable set is `enterprise-managed-authorization` and `oauth-client-credentials`. No device authorization extension is listed.
+[^ext-auth]: [MCP authorization extensions at 15ca394](https://github.com/modelcontextprotocol/ext-auth/tree/15ca394e00a66434520b9ade26294999295a43ae/specification/stable): the stable set is `enterprise-managed-authorization` and `oauth-client-credentials`. No device authorization extension is listed.

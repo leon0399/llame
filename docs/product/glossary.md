@@ -586,8 +586,9 @@ one or more; the first encrypts new data and any listed key can decrypt.
 _Avoid_: master key, encryption key (unqualified)
 
 **Provider entry**:
-One configured account with a model vendor or gateway: its credential
-reference, destination, and headers.
+One configured account with a model vendor or gateway: its configured key or
+stored Credential reference, destination, and headers. Keyless entries have
+neither.
 _Avoid_: provider (for the entry)
 
 **Model entry**:

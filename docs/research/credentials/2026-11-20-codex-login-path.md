@@ -35,34 +35,34 @@ sources:
     title: "App Server external auth bridge: refresh request and timeout"
   - id: codex-auth-doc
     resource: "https://learn.chatgpt.com/docs/auth.md"
-    title: "Codex authentication documentation"
+    title: "Codex authentication documentation, mutable page read 2026-11-20"
   - id: app-server-doc
     resource: "https://learn.chatgpt.com/docs/app-server.md"
-    title: "Codex App Server documentation and auth endpoints"
+    title: "Codex App Server documentation and auth endpoints, mutable page read 2026-11-20"
   - id: siwc-overview
     resource: "https://developers.openai.com/siwc/token-sharing-open-source.md"
-    title: "Sign in with ChatGPT plan usage for open-source apps"
+    title: "Sign in with ChatGPT plan usage for open-source apps, mutable page read 2026-11-20"
   - id: siwc-tokens
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/token-reference.md"
-    title: "Sign in with ChatGPT token response, lifetimes, claims"
+    title: "Sign in with ChatGPT token response, lifetimes, claims, mutable page read 2026-11-20"
   - id: siwc-refresh
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions.md"
-    title: "Sign in with ChatGPT accounts, sessions, and refresh"
+    title: "Sign in with ChatGPT accounts, sessions, and refresh, mutable page read 2026-11-20"
   - id: siwc-errors
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/errors-and-recovery.md"
-    title: "Sign in with ChatGPT refresh errors and recovery"
+    title: "Sign in with ChatGPT refresh errors and recovery, mutable page read 2026-11-20"
   - id: siwc-models
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference.md"
-    title: "Sign in with ChatGPT models and inference"
+    title: "Sign in with ChatGPT models and inference, mutable page read 2026-11-20"
   - id: siwc-app-server
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/codex-app-server.md"
-    title: "Sign in with ChatGPT and Codex App Server"
+    title: "Sign in with ChatGPT and Codex App Server, mutable page read 2026-11-20"
   - id: siwc-sign-in
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/sign-in.md"
-    title: "Sign in with ChatGPT registration and sign-in"
+    title: "Sign in with ChatGPT registration and sign-in, mutable page read 2026-11-20"
   - id: siwc-preview
     resource: "https://developers.openai.com/siwc/token-sharing-open-source/preview-limitations.md"
-    title: "Sign in with ChatGPT preview limitations"
+    title: "Sign in with ChatGPT preview limitations, mutable page read 2026-11-20"
   - id: issue-originator
     resource: "https://github.com/openai/codex/issues/31967"
     title: "Model routing depends on originator and version"
@@ -203,8 +203,8 @@ host receives an `authUrl` or a `verificationUrl` plus `userCode` and waits for
 The credential lands in Codex's store: `auth.json` under `CODEX_HOME` or the OS
 keyring [^codex-auth-doc]. A dedicated `CODEX_HOME` per llame installation would
 keep it separate from the operator's own Codex CLI login. Codex's file lock and
-compare-and-save would then serialize refresh across App Server processes
-[^codex-manager].
+compare-and-save serialize the write after refresh. They do not prevent two
+processes from sending the same refresh token [^codex-manager].
 
 The policy sentence matters. OpenAI says local and open-source applications
 that use App Server authentication "can continue using it", and that App Server
@@ -274,16 +274,17 @@ the provider message while stripping the token from diagnostics
 [^openclaw-token]. OMP maps a failed refresh to an `auth` failure with a
 re-login instruction.
 
-For llame, the mapping is simple. Every permanent code ends the Run as `auth`
-with a re-login message. Network errors and `5xx` are transient. No token value
-appears in the message, the Run event, or the log.
+For llame, every permanent code ends the Run as `auth` with a re-login message.
+A network error or `5xx` before send can retry. After a possible send, llame
+does not resend the refresh token, as #2005 decided. No token value appears in
+the message, the Run event, or the log.
 
 ### Serializing refresh
 
 Codex serializes refresh inside one process with a one-permit semaphore. Across
-processes it takes a write lock, reloads the stored record, checks that the
-expected refresh and access tokens still match, and only then saves
-[^codex-manager].
+processes it can send the network refresh before `persist_tokens` takes its
+write lock. The lock then reloads the stored record and checks that the expected
+refresh and access tokens still match before saving [^codex-manager].
 
 OMP does the cross-process part explicitly. It takes a SQLite lease with a
 15-second TTL, renews it, and saves through a compare-and-set that also checks
@@ -393,10 +394,12 @@ Use direct OAuth with the Codex public client id for the `openai-codex` login.
    #1825 credential store. Key the credential by installation and workspace.
 4. Refresh inside a single-writer lease at expiry minus 60 seconds, and force
    one refresh after a `401`. Save the rotated refresh token under the lease
-   with compare-and-set.
+   with compare-and-set. Record exchange start durably before sending.
 5. Map `refresh_token_reused`, `refresh_token_expired`,
    `refresh_token_invalidated`, and `invalid_grant` to `auth` and ask the
-   operator to log in again. Map transport and `5xx` failures to a retry.
+   operator to log in again. Retry only a failure known to occur before send.
+   After a possible send, retry persistence of a received replacement only.
+   Otherwise require login, as #2005 decided.
 6. Keep the client id, issuer, scopes, and authorize parameters in one place so
    an issued SIWC client or a different route can replace them without touching
    the refresh loop.

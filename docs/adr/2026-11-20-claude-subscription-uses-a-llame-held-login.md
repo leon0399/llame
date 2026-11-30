@@ -34,11 +34,12 @@ subscription.
   and that identity has no contract. Whether llame sends it, and how drift is
   detected, is decided in
   [Claude request identity](https://github.com/leon0399/llame/issues/1855).
-- Third-party use of the Credential bills as extra usage per token, not against
-  the plan's included limits
+- Third-party use of the Credential may bill as extra usage per token rather
+  than against the plan's included limits. llame cannot predict the billing path
+  before a request
   ([research](../research/credentials/2026-11-20-claude-subscription-oauth.md)).
-- The Credential serves only the person who signed in. Sharing one Claude login
-  across owners adds Anthropic's routing prohibition
+- An operator-configured Claude Credential is available at installation scope.
+  Sharing one Claude login across owners adds provider terms risk
   ([research](../research/credentials/2026-11-20-subscription-sharing.md)).
 
 This was decided while charting

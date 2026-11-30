@@ -83,10 +83,10 @@ the operator's `auth.json`. Every Owner can select a `system:codex:*` model, so
 every Owner's Run draws on one person's plan. That is the prohibited pattern.
 [^llame-codex-provider][^llame-available-models]
 
-The compliant rule has two parts. A subscription Credential records the
-identity that signed in, and a Run may use it only when the Run's Chat owner is
-that identity. A second Owner needs a second Credential. llame must fail closed
-rather than fall back to the shared login.
+The sharing rule has two parts. A subscription Credential records the identity
+that signed in, and a Run may use it only when the Run's Chat owner is that
+identity. A second Owner needs a second Credential. llame must fail closed
+rather than fall back to the shared login. This addresses sharing only.
 
 ## OpenAI
 

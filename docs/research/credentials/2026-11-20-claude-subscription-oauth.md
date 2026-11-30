@@ -151,15 +151,18 @@ sources:
   - id: anthropic-usage-credits
     resource: "https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans"
     title: "Anthropic help: manage usage credits for paid Claude plans, read 2026-11-20"
+  - id: anthropic-team-usage-credits
+    resource: "https://support.claude.com/en/articles/12005970-manage-usage-credits-for-team-and-seat-based-enterprise-plans"
+    title: "Anthropic help: manage usage credits for Team and seat-based Enterprise plans, read 2026-11-30"
   - id: anthropic-agent-sdk
     resource: "https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan"
     title: "Anthropic help: Agent SDK and third-party usage still draw from subscription limits, paused 2026-06-15"
   - id: onwatch-145
     resource: "https://github.com/onllm-dev/onWatch/issues/145"
-    title: "onWatch issue 145: refresh without the oauth beta header answered 429, expires_in 28800 observed"
+    title: "onWatch issue 145: a claude-code User-Agent caused 429 on refresh; expires_in 28800 observed"
   - id: claudexbar-auth
-    resource: "https://github.com/ipangdz/claudexbar/blob/main/docs/AUTH.md"
-    title: "ClaudexBar auth notes: rotating refresh token, token prefixes, contradictory redirect findings"
+    resource: "https://github.com/ipangdz/claudexbar/blob/b6b402b67595b390c1b735cda6b9254ad536b71d/docs/AUTH.md"
+    title: "ClaudexBar auth notes at b6b402b: rotating refresh token, token prefixes, contradictory redirect findings"
   - id: magpie-team
     resource: "https://github.com/yetone/magpie/issues/5645"
     title: "magpie issue 5645: Team and Enterprise wording of the third-party extra-usage refusal"
@@ -299,12 +302,11 @@ header and no User-Agent change.[^pi-oauth-flow][^openclaw-oauth-flow] Hermes
 sends a bare `axios/1.7.9` User-Agent, because Anthropic answers 429 to token
 requests whose User-Agent starts with `claude-code/`.[^hermes-credentials]
 
-The beta header on refresh is not cosmetic. A headless client that refreshed
-without it got HTTP 429 from the token endpoint for six consecutive attempts,
-and the same request succeeded with the header present.[^onwatch-145] That
-observation is the clearest evidence that the token endpoint is fingerprint
-sensitive in both directions: it wants the OAuth beta, and it does not want a
-`claude-code/` User-Agent.
+The token endpoint is fingerprint sensitive. One headless client used the legacy
+host, a `claude-code/` User-Agent, and no beta header, then got HTTP 429 from the
+token endpoint. A changed request with the platform host, the beta header, and a
+different User-Agent succeeded. A later probe found that a `claude-code/` User-Agent
+caused the 429 with or without the beta header.[^onwatch-145]
 
 Refresh tokens are single use. Each refresh returns a new refresh token, and the
 old one dies. OMP serialises refreshes with a row lease in its SQLite credential
@@ -452,10 +454,11 @@ OMP reads the same payload, plus the `anthropic-ratelimit-unified-*` response
 headers, and it keys usage per credential.[^omp-usage][^omp-slow-mode]
 
 Extra usage, sold as usage credits, is pay-as-you-go at standard API rates once
-the plan limits are spent. It has a monthly spend limit and a credit balance, and
-it applies to Pro, Max and Ultra as well as Team and Enterprise seats.[^anthropic-usage-credits]
+the plan limits are spent. It has a monthly spend limit and a credit balance.
+Pro, Max and Ultra have one help article, and Team and seat-based Enterprise
+plans have another.[^anthropic-usage-credits][^anthropic-team-usage-credits]
 
-Anthropic's runtime moves a third-party caller onto extra usage. The refusal is a
+Anthropic's runtime can move a third-party caller onto extra usage. The refusal is a
 400 and its wording depends on the plan:
 
 - Pro and Max: `Third-party apps now draw from your extra usage, not your plan limits. Add more at claude.ai/settings/usage and keep going.`
@@ -597,11 +600,13 @@ capacity exists, and reports whether extra usage is serving the account in
 
 [^anthropic-usage-credits]: [Manage usage credits for paid Claude plans](https://support.claude.com/en/articles/12429409-manage-usage-credits-for-paid-claude-plans).
 
+[^anthropic-team-usage-credits]: [Manage usage credits for Team and seat-based Enterprise plans](https://support.claude.com/en/articles/12005970-manage-usage-credits-for-team-and-seat-based-enterprise-plans).
+
 [^anthropic-agent-sdk]: [Use the Claude Agent SDK with your Claude plan](https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan).
 
 [^onwatch-145]: [onWatch issue 145](https://github.com/onllm-dev/onWatch/issues/145).
 
-[^claudexbar-auth]: [ClaudexBar auth notes](https://github.com/ipangdz/claudexbar/blob/main/docs/AUTH.md).
+[^claudexbar-auth]: [ClaudexBar auth notes at b6b402b](https://github.com/ipangdz/claudexbar/blob/b6b402b67595b390c1b735cda6b9254ad536b71d/docs/AUTH.md).
 
 [^coqu-oauth]: [coqu Claude OAuth notes](https://flopsstuff.github.io/coqu/claude-oauth).
 

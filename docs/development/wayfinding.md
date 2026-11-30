@@ -41,8 +41,8 @@ then goes to a new PR from a fresh branch. The PR may also stay open for the
 life of the map, or close unmerged.
 
 A ticket's resolution links a file at a commit (`blob/<sha>/<path>`), never at
-a branch, so the link survives a merge, a rebase, or deletion of the branch.
-GitHub keeps a PR's commits reachable after its branch is gone.
+a branch. Prefer the merge commit after the PR merges. Before then, a force push
+can make a linked commit unreachable.
 
 ## Maps and delivery issues
 

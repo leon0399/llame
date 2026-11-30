@@ -42,8 +42,9 @@ start on an unknown key.
 - A database dump without the keys exposes Credential metadata (service, label,
   owner, expiry) and no secret.
 - A stored key id with no configured key stops startup and names that key id.
-  Credential status shows the affected row as `key missing`. Disconnect deletes
-  that row without decrypting it and reports that revocation was not attempted.
+  Installation-local credential commands serve status and disconnect without
+  decrypting the row. Status shows it as `key missing`. Disconnect deletes it
+  and reports that revocation was not attempted.
   Backups still need the keys that encrypted them.
 
 This was decided in
