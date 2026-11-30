@@ -5,6 +5,8 @@ import { afterEach, vi } from 'vitest';
 import { create } from '@bufbuild/protobuf';
 import {
   EntryKind,
+  FileFailureReason,
+  MachineProtocolError,
   GetEntryResponseSchema,
   ListDirectoryResponseSchema,
   MEDIA_MAX_BYTES,
@@ -135,6 +137,183 @@ const envelope = { budgetMs: 1000 };
 const display = { displayPrefix: 'machine://test' };
 
 describe('wire file handlers', () => {
+  it('keeps not_found when an exact entry cannot list its parent for suggestions', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.NOT_FOUND,
+            message: 'File not found.',
+          },
+        },
+      }),
+    );
+    vi.mocked(fake.clients.files.listDirectory).mockRejectedValue(
+      new MachineProtocolError(
+        'path_not_registered',
+        'Parent is not registered.',
+      ),
+    );
+    await expect(
+      readHandler(fake, { envelope, path, options: display }),
+    ).resolves.toEqual({
+      status: 'error',
+      type: 'not_found',
+      message: 'File not found.',
+    });
+  });
+
+  it('does not reinterpret an entry I/O failure as a missing file', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.IO,
+            message: 'Cannot inspect file.',
+          },
+        },
+      }),
+    );
+    await expect(
+      readHandler(fake, { envelope, path, options: display }),
+    ).resolves.toEqual({
+      status: 'error',
+      type: 'executor_unavailable',
+      message: 'Cannot inspect file.',
+    });
+    expect(fake.clients.files.listDirectory).not.toHaveBeenCalled();
+  });
+
+  it('propagates a parent-list failure other than missing tree admission', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.NOT_FOUND,
+            message: 'File not found.',
+          },
+        },
+      }),
+    );
+    vi.mocked(fake.clients.files.listDirectory).mockRejectedValue(
+      new MachineProtocolError('budget_exhausted', 'Budget exhausted.'),
+    );
+    await expect(
+      readHandler(fake, { envelope, path, options: display }),
+    ).rejects.toMatchObject({ code: 'budget_exhausted' });
+  });
+
+  it('keeps similar-name suggestions inside registered directories', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.NOT_FOUND,
+            message: 'File not found.',
+          },
+        },
+      }),
+    );
+    await expect(
+      readHandler(fake, { envelope, path: '/work/note.md', options: display }),
+    ).resolves.toMatchObject({
+      status: 'error',
+      type: 'not_found',
+      message: 'File not found. Similar names in the same directory: notes.md.',
+    });
+  });
+
+  it.each([
+    [
+      FileFailureReason.NOT_FOUND,
+      'not_found',
+      'File not found. Parent directory does not exist.',
+    ],
+    [FileFailureReason.IO, 'executor_unavailable', 'Cannot list parent.'],
+  ] as const)(
+    'preserves parent suggestion failure %s',
+    async (reason, type, message) => {
+      const fake = session();
+      vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+        create(GetEntryResponseSchema, {
+          result: {
+            case: 'failure',
+            value: {
+              reason: FileFailureReason.NOT_FOUND,
+              message: 'File not found.',
+            },
+          },
+        }),
+      );
+      vi.mocked(fake.clients.files.listDirectory).mockResolvedValue(
+        create(ListDirectoryResponseSchema, {
+          result: {
+            case: 'failure',
+            value: { reason, message: 'Cannot list parent.' },
+          },
+        }),
+      );
+      await expect(
+        readHandler(fake, { envelope, path, options: display }),
+      ).resolves.toMatchObject({ status: 'error', type, message });
+    },
+  );
+
+  it('reports no similar name when the listed entries do not match', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.NOT_FOUND,
+            message: 'File not found.',
+          },
+        },
+      }),
+    );
+    await expect(
+      readHandler(fake, {
+        envelope,
+        path: '/work/completely-different.xyz',
+        options: display,
+      }),
+    ).resolves.toEqual({
+      status: 'error',
+      type: 'not_found',
+      message: 'File not found.',
+    });
+  });
+
+  it('refuses a malformed parent listing instead of inventing suggestions', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.NOT_FOUND,
+            message: 'File not found.',
+          },
+        },
+      }),
+    );
+    vi.mocked(fake.clients.files.listDirectory).mockResolvedValue(
+      create(ListDirectoryResponseSchema),
+    );
+    await expect(
+      readHandler(fake, { envelope, path, options: display }),
+    ).rejects.toThrow('Parent directory response did not contain a listing.');
+  });
+
   it('maps stat and list primitives', async () => {
     const fake = session();
     await expect(statHandler(fake, { envelope, path })).resolves.toEqual({

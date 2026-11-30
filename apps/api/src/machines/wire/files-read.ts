@@ -2,7 +2,6 @@ import {
   applySelectorSuffix,
   fileMediaType,
   outlineReader,
-  similarNames,
   measureReadRendering,
   resolveEndRelativeSelector,
   selectMultiRangeLines,
@@ -18,7 +17,11 @@ import type {
   FsStatResult,
   NativeFailureResult,
 } from '@workspace/machine-protocol';
-import { EntryKind, FileFailureReason } from '@workspace/machine-protocol';
+import {
+  EntryKind,
+  FileFailureReason,
+  MachineProtocolError,
+} from '@workspace/machine-protocol';
 import type { Handler } from './index.js';
 import type {
   MachineRequestOptions,
@@ -34,6 +37,7 @@ import {
   rpc,
 } from './files-common.js';
 import { listDirectory } from './files-read-directory.js';
+import { suggestMissingPath } from './files-read-suggestions.js';
 
 type ReadWindowRequest = { path: string; start: number; limit: number };
 
@@ -177,68 +181,6 @@ export const statHandler: Handler<'fs.stat'> = async (
     ? (stat satisfies FsStatResult)
     : ({ ...stat, size: Number(entry.size) } satisfies FsStatResult);
 };
-
-function missingFileResult(
-  path: string,
-  names: Array<string>,
-): NativeFailureResult {
-  const basename = path.slice(path.lastIndexOf('/') + 1);
-  const suggestions = similarNames(basename, names);
-
-  return {
-    status: 'error',
-    type: 'not_found',
-    message:
-      suggestions.length === 0
-        ? 'File not found.'
-        : `File not found. Similar names in the same directory: ${suggestions.join(', ')}.`,
-  };
-}
-
-async function suggestMissingPath(
-  session: MachineSession,
-  path: string,
-  options?: MachineRequestOptions,
-): Promise<NativeFailureResult> {
-  const parentPath = path.slice(0, path.lastIndexOf('/')) || '/';
-
-  const response = await rpc(
-    session,
-    (files, callOptions) =>
-      files.listDirectory(
-        { path: parentPath, offset: 0, limit: 1000 },
-        callOptions,
-      ),
-    options,
-  );
-
-  if (response.result.case === 'failure') {
-    if (failure(response.result.value)?.type === 'not_found') {
-      return {
-        status: 'error',
-        type: 'not_found',
-        message: 'File not found. Parent directory does not exist.',
-      };
-    }
-
-    return (
-      failure(response.result.value) ?? {
-        status: 'error',
-        type: 'not_found',
-        message: 'File not found.',
-      }
-    );
-  }
-
-  if (response.result.case !== 'directory') {
-    throw new Error('Parent directory response did not contain a listing.');
-  }
-
-  return missingFileResult(
-    path,
-    response.result.value.entries.map((item) => item.name),
-  );
-}
 
 function shiftTarget(target: ReadTarget, offset: number): ReadTarget {
   return {
@@ -511,8 +453,22 @@ export const readHandler: Handler<'fs.read'> = async (
 
   const entry = await getEntry(session, params.path, options);
 
-  if (isNativeFailure(entry))
-    return suggestMissingPath(session, params.path, options);
+  if (isNativeFailure(entry)) {
+    if (entry.type !== 'not_found') return entry;
+
+    return suggestMissingPath(session, params.path, options).catch(
+      (error: unknown) => {
+        // Exact file admission does not admit its parent directory. Suggestions
+        // are optional and must not replace an admitted file's not-found result.
+        if (
+          error instanceof MachineProtocolError &&
+          error.code === 'path_not_registered'
+        )
+          return entry;
+        throw error;
+      },
+    );
+  }
 
   if (entry.kind === EntryKind.DIRECTORY) {
     return listDirectory(session, {
