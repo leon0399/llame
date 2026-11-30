@@ -24,7 +24,7 @@ The daemon MUST accept a path only if a registered directory root or an exact en
 
 ### Requirement: Machine instruction files are discovered within the containing root
 
-The hub MUST discover the instruction chain for each Machine target, on the host Machine as well. The chain MUST start at the registered directory root that contains the target and end at the target. The hub MUST read the chain through the Machine daemon. The chain MUST use Machine locators as labels. It MUST obey the order, bounds, and disclosure rules in `instruction-files`. Workspace entry, native file-tool targets, and admitted Machine prompt imports MUST start the load.
+The hub MUST discover the instruction chain for each Machine target within a registered directory root, on the host Machine as well. The chain MUST start at the most specific registered directory root that contains the target and end at the target. Registration order MUST NOT change the selected root. The hub MUST read the chain through the Machine daemon. The chain MUST use Machine locators as labels. It MUST obey the order, bounds, and disclosure rules in `instruction-files`. Workspace entry, native file-tool targets, and admitted Machine prompt imports MUST start the load.
 
 The hub MUST read the Machine instruction file at the reported path through the same audited `read` as the chain. The hub MUST place it before the chain. It MUST add no block if the path is absent, the file is empty or unusable, or `read` refuses it. It MUST continue the chain in each case. A direct read or mutation MUST obey the usual tool permission rules.
 
@@ -37,6 +37,12 @@ The hub MUST read the Machine instruction file at the reported path through the 
 
 - **WHEN** `/home/me/shop` is the registered root and `/home/me/AGENTS.md` exists on `devl`
 - **THEN** `/home/me/AGENTS.md` is not loaded
+
+#### Scenario: Overlapping roots select the most specific boundary
+
+- **WHEN** `/home/u/**` and `/home/u/repo/**` are registered and a trigger targets `/home/u/repo/src/file.ts`
+- **THEN** the chain starts at `/home/u/repo` regardless of registration order
+- **AND** the chain does not load `/home/u/AGENTS.md`
 
 #### Scenario: The Machine instruction file loads before the chain
 
