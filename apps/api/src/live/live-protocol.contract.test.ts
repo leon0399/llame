@@ -98,7 +98,7 @@ describe('live protocol contract', () => {
           failureReason: 'unreachable',
           daemonProtocolVersion: null,
           daemonVersion: null,
-          roots: [],
+          directoryRoots: [],
         }),
       },
       { type: 'pins.replaced', items: livePinRecords() },

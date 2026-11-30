@@ -122,7 +122,7 @@ describe('MachineConnector configuration surface', () => {
     expect(connector.names()).toEqual([]);
     expect(connector.isConfigured('devl')).toBe(false);
     await expect(
-      connector.request('devl', 'roots.list', { envelope: ENVELOPE }),
+      connector.request('devl', 'paths.list', { envelope: ENVELOPE }),
     ).rejects.toThrow(MachineUnavailableError);
   });
 
@@ -140,7 +140,7 @@ describe('MachineConnector configuration surface', () => {
 
     const error = refusal(
       await connector
-        .request('nope', 'roots.list', { envelope: ENVELOPE })
+        .request('nope', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -154,7 +154,9 @@ describe('MachineConnector configuration surface', () => {
 
   it('refuses a declared host that names no destination', async () => {
     const peer = createProtocolPeer({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     // `null` is what a bare YAML `devl:` (or JSON `"devl": null`) yields. The
@@ -179,7 +181,7 @@ describe('MachineConnector configuration surface', () => {
 
     const error = refusal(
       await connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -211,7 +213,7 @@ describe('MachineConnector configuration surface', () => {
 
     const error = refusal(
       await connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -227,19 +229,29 @@ describe('MachineConnector session lifecycle', () => {
     const { connector, peer, contacts, sessionCount } = fixture({
       roots: ['/srv/app'],
       daemonVersion: '1.2.3',
-      answers: { 'roots.list': { value: { roots: ['/srv/app'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [{ path: '/srv/app', recursive: true }],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     await expect(
       connector.request(
         'devl',
-        'roots.list',
+        'paths.list',
         { envelope: ENVELOPE },
         { budgetMs: 500 },
       ),
-    ).resolves.toEqual({ roots: ['/srv/app'] });
+    ).resolves.toEqual({
+      paths: [{ path: '/srv/app', recursive: true }],
+      instructionFile: null,
+    });
     expect(sessionCount()).toBe(1);
-    expect(peer.sessions[0]?.requests).toEqual(['roots.list']);
+    expect(peer.sessions[0]?.requests).toEqual(['paths.list']);
     expect(contacts).toEqual([
       {
         name: 'devl',
@@ -255,27 +267,29 @@ describe('MachineConnector session lifecycle', () => {
 
   it('opens a second session after the first ended', async () => {
     const { connector, peer, sessionCount, awaitContacts } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
-    await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+    await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
     const first = await peer.session(0);
     first.drop();
     await awaitContacts(2);
-    await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+    await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
     expect(sessionCount()).toBe(2);
   });
 
   it('carries concurrent requests on one session without serializing them', async () => {
     const { connector, peer, sessionCount } = fixture({
-      answers: { 'roots.list': { hold: true } },
+      answers: { 'paths.list': { hold: true } },
     });
 
-    const first = connector.request('devl', 'roots.list', {
+    const first = connector.request('devl', 'paths.list', {
       envelope: ENVELOPE,
     });
 
-    const second = connector.request('devl', 'roots.list', {
+    const second = connector.request('devl', 'paths.list', {
       envelope: ENVELOPE,
     });
 
@@ -283,21 +297,35 @@ describe('MachineConnector session lifecycle', () => {
     await session.awaitRequests(2);
     expect(sessionCount()).toBe(1);
     expect(session.requests).toHaveLength(2);
-    session.release('roots.list', { roots: ['/a'] });
-    session.release('roots.list', { roots: ['/b'] });
-    await expect(first).resolves.toEqual({ roots: ['/a'] });
-    await expect(second).resolves.toEqual({ roots: ['/b'] });
+    session.release('paths.list', {
+      paths: [{ path: '/a', recursive: true }],
+      instructionFile: null,
+    });
+    session.release('paths.list', {
+      paths: [{ path: '/b', recursive: true }],
+      instructionFile: null,
+    });
+    await expect(first).resolves.toEqual({
+      paths: [{ path: '/a', recursive: true }],
+      instructionFile: null,
+    });
+    await expect(second).resolves.toEqual({
+      paths: [{ path: '/b', recursive: true }],
+      instructionFile: null,
+    });
   });
 
   it('shares one open between simultaneous first calls', async () => {
     const { connector, sessionCount } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     await Promise.all([
-      connector.request('devl', 'roots.list', { envelope: ENVELOPE }),
-      connector.request('devl', 'roots.list', { envelope: ENVELOPE }),
-      connector.request('devl', 'roots.list', { envelope: ENVELOPE }),
+      connector.request('devl', 'paths.list', { envelope: ENVELOPE }),
+      connector.request('devl', 'paths.list', { envelope: ENVELOPE }),
+      connector.request('devl', 'paths.list', { envelope: ENVELOPE }),
     ]);
     expect(sessionCount()).toBe(1);
   });
@@ -308,16 +336,18 @@ describe('MachineConnector session lifecycle', () => {
     try {
       const { connector, peer, contacts, sessionCount } = fixture({
         idleCloseMs: 20,
-        answers: { 'roots.list': { value: { roots: [] } } },
+        answers: {
+          'paths.list': { value: { paths: [], instructionFile: null } },
+        },
       });
 
-      await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+      await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
       const session = await peer.session(0);
       expect(session.stopped).toBe(false);
       await vi.advanceTimersByTimeAsync(25);
       expect(session.stopped).toBe(true);
       expect(contacts).toHaveLength(1);
-      await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+      await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
       expect(sessionCount()).toBe(2);
     } finally {
       vi.useRealTimers();
@@ -330,14 +360,16 @@ describe('MachineConnector session lifecycle', () => {
     try {
       const { connector, peer } = fixture({
         idleCloseMs: 20,
-        answers: { 'roots.list': { value: { roots: [] } } },
+        answers: {
+          'paths.list': { value: { paths: [], instructionFile: null } },
+        },
       });
 
-      await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+      await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
       const session = await peer.session(0);
       await vi.advanceTimersByTimeAsync(10);
       // The open armed the close; this request must push it out again.
-      await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+      await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
       await vi.advanceTimersByTimeAsync(15);
       expect(session.stopped).toBe(false);
       await vi.advanceTimersByTimeAsync(10);
@@ -413,7 +445,7 @@ describe('MachineConnector failure classification', () => {
 
     const error = refusal(
       await connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -432,7 +464,7 @@ describe('MachineConnector failure classification', () => {
       silentHello: true,
     });
 
-    const call = connector.request('devl', 'roots.list', {
+    const call = connector.request('devl', 'paths.list', {
       envelope: ENVELOPE,
     });
 
@@ -454,7 +486,7 @@ describe('MachineConnector failure classification', () => {
 
     const error = refusal(
       await connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -474,7 +506,7 @@ describe('MachineConnector failure classification', () => {
       });
 
       const outcome = connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error));
 
       await vi.advanceTimersByTimeAsync(25);
@@ -532,7 +564,9 @@ describe('MachineConnector failure classification', () => {
 
   it('fails a signal aborted before dispatch without reaching the Machine', async () => {
     const { connector, sessionCount } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     const controller = new AbortController();
@@ -540,7 +574,7 @@ describe('MachineConnector failure classification', () => {
     await expect(
       connector.request(
         'devl',
-        'roots.list',
+        'paths.list',
         { envelope: ENVELOPE },
         { signal: controller.signal },
       ),
@@ -586,7 +620,9 @@ describe('MachineConnector reachability', () => {
 
   it('answers the same verdict to concurrent asks in one attempt', async () => {
     const { connector, sessionCount } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     const verdicts = await Promise.all([
@@ -601,7 +637,9 @@ describe('MachineConnector reachability', () => {
 
   it('records one contact for the handshake a probe performed', async () => {
     const { connector, contacts, sessionCount } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     await expect(connector.reachable('devl', 'attempt-1')).resolves.toBe(true);
@@ -613,10 +651,17 @@ describe('MachineConnector reachability', () => {
     const { connector, contacts } = fixture({
       roots: ['/srv/app'],
       daemonVersion: '1.2.3',
-      answers: { 'roots.list': { value: { roots: ['/srv/app'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [{ path: '/srv/app', recursive: true }],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
-    await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+    await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
     expect(contacts).toHaveLength(1);
     // The session is already live, so probing it re-stamps liveness rather
     // than handshaking again: the status writer sees a fresh contact whose
@@ -681,7 +726,14 @@ describe('MachineConnector reachability', () => {
 describe('MachineConnector contact reporting', () => {
   it('logs a contact sink that fails without failing the call', async () => {
     const peer = createProtocolPeer({
-      answers: { 'roots.list': { value: { roots: ['/srv/app'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [{ path: '/srv/app', recursive: true }],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     const logged = vi.fn();
@@ -698,8 +750,11 @@ describe('MachineConnector contact reporting', () => {
     });
 
     await expect(
-      connector.request('devl', 'roots.list', { envelope: ENVELOPE }),
-    ).resolves.toEqual({ roots: ['/srv/app'] });
+      connector.request('devl', 'paths.list', { envelope: ENVELOPE }),
+    ).resolves.toEqual({
+      paths: [{ path: '/srv/app', recursive: true }],
+      instructionFile: null,
+    });
     await vi.waitFor(() => {
       expect(logged).toHaveBeenCalledWith(
         'Recording the contact with Machine devl failed',
@@ -819,10 +874,12 @@ describe('MachineConnector channels', () => {
 describe('MachineConnector shutdown', () => {
   it('closes every session', async () => {
     const { connector, peer } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
-    await connector.request('devl', 'roots.list', { envelope: ENVELOPE });
+    await connector.request('devl', 'paths.list', { envelope: ENVELOPE });
     const session = await peer.session(0);
     connector.onModuleDestroy();
     await session.awaitStop();
@@ -847,19 +904,27 @@ describe('MachineConnector identity binding', () => {
       answer: () => {
         events.push('request');
 
-        return { value: { roots: ['/srv/app'] } };
+        return {
+          value: {
+            paths: [{ path: '/srv/app', recursive: true }],
+            instructionFile: null,
+          },
+        };
       },
       bindIdentity,
     });
 
     await expect(
-      connector.request('devl', 'roots.list', { envelope: ENVELOPE }),
-    ).resolves.toEqual({ roots: ['/srv/app'] });
+      connector.request('devl', 'paths.list', { envelope: ENVELOPE }),
+    ).resolves.toEqual({
+      paths: [{ path: '/srv/app', recursive: true }],
+      instructionFile: null,
+    });
 
     expect(events).toEqual(['bind', 'request']);
     expect(bindIdentity).toHaveBeenCalledTimes(1);
     expect(bindIdentity).toHaveBeenCalledWith('devl', DEFAULT_PEER_INSTANCE_ID);
-    expect((await peer.session(0)).requests).toEqual(['roots.list']);
+    expect((await peer.session(0)).requests).toEqual(['paths.list']);
     // The facts the handshake carried reach the status writer with the
     // contact, so the Machines list can show them without another handshake.
     expect(contacts).toEqual([
@@ -877,13 +942,15 @@ describe('MachineConnector identity binding', () => {
 
   it('refuses a mismatched daemon before any request and reports the reason', async () => {
     const { connector, peer, contacts, awaitContacts } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
       bindIdentity: () => Promise.resolve('mismatch'),
     });
 
     const error = refusal(
       await connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -911,14 +978,16 @@ describe('MachineConnector identity binding', () => {
     const logger = { error: vi.fn() };
 
     const { connector, peer, contacts } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
       bindIdentity: () => Promise.reject(new Error('database unreachable')),
       logger,
     });
 
     const error = refusal(
       await connector
-        .request('devl', 'roots.list', { envelope: ENVELOPE })
+        .request('devl', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 
@@ -947,12 +1016,14 @@ describe('MachineConnector identity binding', () => {
     });
 
     const { connector, peer, contacts, awaitContacts } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
       bindIdentity,
     });
 
     const first = connector
-      .request('devl', 'roots.list', { envelope: ENVELOPE })
+      .request('devl', 'paths.list', { envelope: ENVELOPE })
       .catch((error: unknown) => rejection(error));
 
     // The handshake is answered and the bind has started: the session is
@@ -960,7 +1031,7 @@ describe('MachineConnector identity binding', () => {
     await binding.promise;
 
     const second = connector
-      .request('devl', 'roots.list', { envelope: ENVELOPE })
+      .request('devl', 'paths.list', { envelope: ENVELOPE })
       .catch((error: unknown) => rejection(error));
 
     const probe = connector.reachable('devl', 'attempt-1');
@@ -1013,7 +1084,9 @@ describe('MachineConnector local Machine', () => {
 
   it('opens the local entry without a destination through the local factory', async () => {
     const peer = createProtocolPeer({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     const opened: Array<string> = [];
@@ -1034,8 +1107,8 @@ describe('MachineConnector local Machine', () => {
     });
 
     await expect(
-      connector.request('host-a', 'roots.list', { envelope: ENVELOPE }),
-    ).resolves.toEqual({ roots: [] });
+      connector.request('host-a', 'paths.list', { envelope: ENVELOPE }),
+    ).resolves.toEqual({ paths: [], instructionFile: null });
     expect(opened).toEqual(['host-a']);
     expect(peer.sessions).toHaveLength(1);
   });
@@ -1061,7 +1134,7 @@ describe('MachineConnector local Machine', () => {
 
     const error = refusal(
       await connector
-        .request('gpu', 'roots.list', { envelope: ENVELOPE })
+        .request('gpu', 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => rejection(error)),
     );
 

@@ -8,17 +8,20 @@
  * and a file operation never binds the Run to a worker (design D15).
  */
 
-import { type JsonValue } from '@workspace/machine-protocol';
+import { type JsonValue, type PathEntry } from '@workspace/machine-protocol';
 import {
   formatMachineLocator,
   machinePrefix,
   parseMachineLocator,
   type MachineLocator,
 } from '../machines/machine-locator';
-import { readRootsListResult } from '../machines/machine-results';
+import { readPathsListResult } from '../machines/machine-results';
 import { type MachineRequestEnvelope } from '../machines/machine-session';
 import { type MachineConnector } from '../machines/machine-connector.service';
-import { boundMachineRoots } from '../machines/machines-status';
+import {
+  boundMachinePaths,
+  MACHINE_ROOTS_LIMIT,
+} from '../machines/machines-status';
 import {
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
@@ -206,7 +209,7 @@ function machineListing(
   return machineReadResult(name, async () => {
     const raw = await connector.request(
       name,
-      'roots.list',
+      'paths.list',
       {
         envelope: machineCallEnvelope(
           context,
@@ -216,23 +219,45 @@ function machineListing(
       { signal: context.abortSignal },
     );
 
-    const result = readRootsListResult(raw);
+    const result = readPathsListResult(raw);
 
     if (result === undefined) return machineUnusableResult(name);
-    const roots = boundMachineRoots(result.roots);
 
-    const lines = roots.map((root) => {
-      const location =
-        formatMachineLocator(name, root) ?? `${machinePrefix(name)}${root}`;
-
-      return `- ${location}${root.endsWith('/') ? '' : '/'}`;
-    });
+    const lines = registeredPathLines(name, result.paths);
 
     return listingResult(
       machinePrefix(name),
-      lines.length === 0 ? ['(no registered roots)'] : lines,
+      lines.length === 0 ? ['(no registered paths)'] : lines,
     );
   });
+}
+
+/** Bound and render registered entries without reordering their scopes. */
+function registeredPathLines(
+  name: string,
+  entries: ReadonlyArray<PathEntry>,
+): ReadonlyArray<string> {
+  const seen = new Set<string>();
+  const lines: Array<string> = [];
+
+  for (const entry of entries) {
+    if (lines.length >= MACHINE_ROOTS_LIMIT) break;
+    const path = boundMachinePaths([entry.path])[0];
+
+    if (path === undefined) continue;
+    const key = JSON.stringify([path, entry.recursive]);
+
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    const locator =
+      formatMachineLocator(name, path) ?? `${machinePrefix(name)}${path}`;
+
+    const suffix = entry.recursive && !path.endsWith('/') ? '/' : '';
+    lines.push(`- ${locator}${suffix}`);
+  }
+
+  return lines;
 }
 
 async function mutateMachinePath(

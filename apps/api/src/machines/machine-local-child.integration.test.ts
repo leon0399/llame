@@ -2,7 +2,7 @@
  * The local Machine link end to end (host-as-machine design D4/D12): the real
  * `llame-machine` binary spawned as a child through
  * `createLocalChildTransportFactory`, with a temporary configuration directory
- * whose root the binary's own `roots add` registered. The same session,
+ * whose root the binary's own `paths add --recursive` registered. The same session,
  * version check, and file reads the SSH suite exercises, minus the network.
  *
  * The child's environment is the contract under test: the worker's own
@@ -97,7 +97,7 @@ describe('the local Machine link (host-as-machine)', () => {
     );
     // Register the root with the daemon's own command, exactly as the dev
     // helper and an operator do.
-    execFileSync(MACHINE_BINARY, ['roots', 'add', root], {
+    execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
         LLAME_MACHINE_CONFIG_DIR: configDir,

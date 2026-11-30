@@ -124,6 +124,11 @@ fn line_count(bytes: &[u8]) -> u32 {
 }
 
 fn create_parents(context: &Context, parent: &Path) -> Result<(), FileFailure> {
+    // An exact entry may create its own file under an existing parent; only a
+    // missing parent needs a directory root to create it.
+    if fs::metadata(parent).is_ok_and(|metadata| metadata.is_dir()) {
+        return Ok(());
+    }
     let guard = context.guard();
     let Some(root) = guard
         .roots()
@@ -262,7 +267,7 @@ fn write_blocking(
     {
         return Err(refusal::invalid_argument("Write mode is invalid."));
     }
-    let guarded = context.guard().resolve(&request.path)?;
+    let guarded = context.guard().resolve_file(&request.path)?;
 
     let _lock = MUTATIONS
         .lock()
@@ -372,7 +377,7 @@ fn replace_blocking(
     if request.old_text.is_empty() {
         return Err(refusal::invalid_argument("old_text must not be empty."));
     }
-    let guarded = context.guard().resolve(&request.path)?;
+    let guarded = context.guard().resolve_file(&request.path)?;
     let _lock = MUTATIONS
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);

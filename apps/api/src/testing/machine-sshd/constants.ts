@@ -9,6 +9,10 @@ export const MACHINE_SSHD_ALIAS = 'box';
 export const MACHINE_SSHD_ROOT = '/home/box/work';
 export const MACHINE_SSHD_NOTES_FILE = `${MACHINE_SSHD_ROOT}/notes.txt`;
 
+/** The box's Machine instruction file: the exact entry its daemon reports. */
+export const MACHINE_SSHD_INSTRUCTION_FILE =
+  '/home/box/.config/llame-machine/LLAME.md';
+
 /** The root-only read fixtures the image creates (ssh-locator task 4.1). */
 export const MACHINE_SSHD_FIXTURE_ROOT = `${MACHINE_SSHD_ROOT}/fixture`;
 

@@ -34,7 +34,8 @@ import {
   type NativeFileReadResult,
   type NativeLineRange,
   type NativeMediaReadResult,
-  type RootsListResult,
+  type PathEntry,
+  type PathsListResult,
   type SerializableRecord,
   type SerializableValue,
 } from '@workspace/machine-protocol';
@@ -208,13 +209,33 @@ export function isNativeFailure(
   return readNativeFailure(value) !== undefined;
 }
 
-export function readRootsListResult(
+/**
+ * A Machine's registered paths, or undefined when the answer is not the shape
+ * the protocol promises. Every entry carries its absolute address and whether
+ * it admits a tree, and the instruction file is an address or null.
+ */
+export function readPathsListResult(
   value: JsonValue,
-): RootsListResult | undefined {
+): PathsListResult | undefined {
   if (!isSerializableRecord(value)) return undefined;
-  const { roots } = value;
+  const { paths, instructionFile } = value;
 
-  return isTextList(roots) ? { roots: [...roots] } : undefined;
+  if (!isUntrustedList(paths)) return undefined;
+
+  const entries: Array<PathEntry> = [];
+
+  for (const entry of paths) {
+    if (!isSerializableRecord(entry)) return undefined;
+    const { path, recursive } = entry;
+
+    if (!isText(path) || !isFlag(recursive)) return undefined;
+
+    entries.push({ path, recursive });
+  }
+
+  if (instructionFile !== null && !isText(instructionFile)) return undefined;
+
+  return { paths: entries, instructionFile };
 }
 
 export function readFsStatResult(value: JsonValue): FsStatResult | undefined {

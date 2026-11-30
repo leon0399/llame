@@ -4,7 +4,7 @@
  * own static `llame-machine` binary with `attach --print-socket`, after this
  * helper registers the checkout and temporary directory as roots.
  *
- * Runs the daemon binary's own `roots add`, so canonicalisation and file format
+ * Runs the daemon binary's own `paths add --recursive`, so canonicalisation and file format
  * are the daemon's, and registration is idempotent.
  *
  * `LLAME_MACHINE_EXTRA_ROOTS` adds roots a harness needs beyond the checkout
@@ -51,7 +51,7 @@ mkdirSync(configDir, { recursive: true });
 writeFileSync(resolve(repoRoot, '.llame-dev/.gitignore'), '*\n', 'utf8');
 
 for (const root of [resolve(repoRoot, '..'), tmpdir(), ...extraRoots()]) {
-  execFileSync(binary, ['roots', 'add', root], {
+  execFileSync(binary, ['paths', 'add', root, '--recursive'], {
     env: { ...process.env, LLAME_MACHINE_CONFIG_DIR: configDir },
     stdio: ['ignore', 'ignore', 'inherit'],
   });

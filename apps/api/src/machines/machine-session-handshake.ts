@@ -14,23 +14,28 @@ export type HandshakeInfo = {
   };
 };
 
-export type HandshakeRootInfo = {
-  readonly roots: ReadonlyArray<{
+export type HandshakePathInfo = {
+  readonly paths: ReadonlyArray<{
     readonly path: string;
     readonly filesystemBytes?: bigint;
+    /** True for a directory root, which admits its tree and bounds a walk. */
+    readonly recursive: boolean;
   }>;
 };
 
 export function createHelloResult(
   info: HandshakeInfo,
-  rootInfo: HandshakeRootInfo,
+  pathInfo: HandshakePathInfo,
 ): HelloResult {
   const facts = info.facts;
+  // Hello roots and status disks are directory anchors: an exact file address
+  // is not a directory and never bounds a tree walk.
+  const roots = pathInfo.paths.filter((entry) => entry.recursive === true);
 
   return {
     protocolVersion: Number(info.protocolVersion),
     daemonVersion: info.release,
-    roots: rootInfo.roots.map((root) => root.path),
+    roots: roots.map((root) => root.path),
     instanceId: info.instanceId,
     buildId: info.buildId,
     facts: {
@@ -39,7 +44,7 @@ export function createHelloResult(
       kernel: facts?.kernel ?? '',
       cpuCount: facts?.cpuCount ?? 0,
       totalMemoryBytes: Number(facts?.memoryBytes ?? 0n),
-      rootDisks: rootInfo.roots.map((root) => ({
+      rootDisks: roots.map((root) => ({
         root: root.path,
         totalBytes:
           root.filesystemBytes === undefined

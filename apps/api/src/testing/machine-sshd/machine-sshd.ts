@@ -275,7 +275,7 @@ async function startBox(
     '/bin/sh',
     'box',
     '-c',
-    `${DAEMON_TARGET} roots add ${MACHINE_SSHD_ROOT}`,
+    `${DAEMON_TARGET} paths add ${MACHINE_SSHD_ROOT} --recursive`,
   ]);
 
   if (registeredRoot.exitCode !== 0)

@@ -15,10 +15,10 @@ asks for the Machine equivalent of a harness-wide instruction file.
   Existing directory roots migrate to recursive entries.
 - Place `LLAME.md` next to the Machine daemon's `config.toml`. No
   instruction-specific setting or path override is needed.
-- The daemon reports the exact path in its existing root-list response. The
+- The daemon reports the exact path in its path-list response. The
   hub loads it through ordinary audited `read` calls when an existing
   instruction trigger touches the Machine. A missing or empty file contributes
-  nothing. No new RPC or directory root is needed.
+  nothing. No content-specific RPC or directory root is needed.
 - The daemon adds `LLAME.md` as an exact entry by convention. The file is
   addressable before it exists. Normal tool permissions govern reads and
   writes. The entry does not expose the directory or siblings unless the

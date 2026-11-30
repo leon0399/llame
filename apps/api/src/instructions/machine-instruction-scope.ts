@@ -16,7 +16,7 @@
  * `/home/me/AGENTS.md` above a registered `/home/me/shop` is never probed,
  * listed, or read.
  *
- * Which directories are roots is the Machine's own answer (`roots.list`), never
+ * Which directories are roots is the Machine's own answer (`paths.list`), never
  * the hub's guess: the probe resolves a Machine's roots once per probe instance
  * and reuses them, and a target no registered root contains names no chain at
  * all, so its triggers load nothing. The daemon's own root enforcement stays
@@ -38,7 +38,7 @@ import { posix } from 'node:path';
 import {
   FS_LIST_METHOD,
   FS_STAT_METHOD,
-  ROOTS_LIST_METHOD,
+  PATHS_LIST_METHOD,
   type JsonValue,
   type RequestEnvelope,
 } from '@workspace/machine-protocol';
@@ -49,7 +49,7 @@ import {
   isNativeFailure,
   readFsListResult,
   readFsStatResult,
-  readRootsListResult,
+  readPathsListResult,
 } from '../machines/machine-results';
 import { machineAttemptKey } from '../runs/machine-attempt';
 
@@ -71,7 +71,7 @@ export type MachineInstructionProbe = (input: {
  * The probe one attempt loads Machine instruction files through. The Machine's
  * reachability verdict and its root list are decided once per Machine per probe
  * instance — one attempt, one Machine identity — so a chain walk costs one
- * verdict and one `roots.list`, not one of each per trigger.
+ * verdict and one `paths.list`, not one of each per trigger.
  *
  * The envelope is the durable identity and the budget of every request this
  * probe makes; the caller builds it with `machineEnvelope`, exactly as a tool
@@ -193,12 +193,16 @@ async function loadRoots(
 
     const answer = await input.connector.request(
       input.name,
-      ROOTS_LIST_METHOD,
+      PATHS_LIST_METHOD,
       { envelope: input.envelope },
       { signal: input.signal },
     );
 
-    return readRootsListResult(answer)?.roots;
+    const paths = readPathsListResult(answer)?.paths;
+
+    if (paths === undefined) return undefined;
+
+    return paths.filter((entry) => entry.recursive).map((entry) => entry.path);
   } catch {
     return undefined;
   }

@@ -85,20 +85,25 @@ export function MachineContact({ machine }: { machine: MachineResponse }) {
   );
 }
 
-/** The registered roots, each with the size of the disk that holds it. */
-function Roots({ machine }: { machine: MachineResponse }) {
-  if (machine.roots.length === 0) {
-    return <p className="text-muted-foreground">No roots registered</p>;
+/** Registered directory trees, each with its containing filesystem's capacity. */
+function DirectoryRoots({ machine }: { machine: MachineResponse }) {
+  if (machine.directoryRoots.length === 0) {
+    return (
+      <p className="text-muted-foreground">No directory trees registered</p>
+    );
   }
 
-  const disks = new Map(
-    (machine.facts?.rootDisks ?? []).map((disk) => [disk.root, disk]),
+  const filesystems = new Map(
+    (machine.facts?.directoryFilesystems ?? []).map((filesystem) => [
+      filesystem.directory,
+      filesystem,
+    ]),
   );
 
   return (
     <ul className="space-y-1">
-      {machine.roots.map((root) => {
-        const total = disks.get(root)?.totalBytes ?? undefined;
+      {machine.directoryRoots.map((root) => {
+        const total = filesystems.get(root)?.totalBytes ?? undefined;
 
         return (
           <li
@@ -148,7 +153,8 @@ function MachineDetails({ machine }: { machine: MachineResponse }) {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="space-y-2 pt-1 pb-1 text-xs">
-          <Roots machine={machine} />
+          <p>Registered directory trees</p>
+          <DirectoryRoots machine={machine} />
           <p className="font-mono text-muted-foreground">
             {versionsText(machine)}
           </p>
@@ -206,17 +212,16 @@ function ResourceMeter({
   );
 }
 
-/** The disk the roots live on. Each root reports the size of the filesystem
- *  that holds it, and roots can share one, so the sizes are never added: one
- *  size is shown as is, and differing sizes as the largest. */
-function diskCapacity(
-  rootDisks: ReadonlyArray<{ totalBytes: number | null }>,
+/** Directories can share a filesystem, so capacities are never added.
+ *  One size is shown as is, and differing sizes as the largest. */
+function filesystemCapacity(
+  filesystems: ReadonlyArray<{ totalBytes: number | null }>,
 ): string | null {
   const sizes = new Set(
-    rootDisks.flatMap((disk) =>
-      disk.totalBytes === null || disk.totalBytes === 0
+    filesystems.flatMap((filesystem) =>
+      filesystem.totalBytes === null || filesystem.totalBytes === 0
         ? []
-        : [disk.totalBytes],
+        : [filesystem.totalBytes],
     ),
   );
 
@@ -255,9 +260,9 @@ export function MachineResources({
         capacity={facts === null ? null : formatBytes(facts.totalMemoryBytes)}
       />
       <ResourceMeter
-        label="Disk"
+        label="Filesystem capacity"
         fraction={load?.disk}
-        capacity={diskCapacity(facts?.rootDisks ?? [])}
+        capacity={filesystemCapacity(facts?.directoryFilesystems ?? [])}
       />
     </div>
   );

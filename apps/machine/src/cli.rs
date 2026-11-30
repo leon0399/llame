@@ -9,7 +9,12 @@ use std::{
 
 use anyhow::{Context as _, bail};
 use clap::{Parser, Subcommand};
-use machine_core::{Config, config::config_file, paths};
+use machine_core::{
+    Config,
+    config::config_file,
+    guard::normalize,
+    paths::{self, PathEntry},
+};
 use rustix::fs::{FlockOperation, flock};
 
 #[derive(Parser)]
@@ -34,10 +39,10 @@ enum Command {
     },
     /// Run the daemon in the foreground (normally started by `attach`).
     Daemon,
-    /// Manage the directories this Machine serves.
-    Roots {
+    /// Manage the paths this Machine serves.
+    Paths {
         #[command(subcommand)]
-        action: RootsAction,
+        action: PathsAction,
     },
     /// Manage this Machine's capacity limits.
     Limits {
@@ -49,9 +54,20 @@ enum Command {
 }
 
 #[derive(Subcommand)]
-enum RootsAction {
-    Add { directory: PathBuf },
-    Remove { directory: PathBuf },
+enum PathsAction {
+    /// Register an exact path, or a directory tree with --recursive.
+    Add {
+        path: PathBuf,
+        #[arg(long)]
+        recursive: bool,
+    },
+    /// Remove a registered exact path, or a directory tree with --recursive.
+    Remove {
+        path: PathBuf,
+        #[arg(long)]
+        recursive: bool,
+    },
+    /// List the registered paths in configuration order.
     List,
 }
 
@@ -79,7 +95,7 @@ pub fn run(cli: Cli) -> anyhow::Result<ExitCode> {
         } => crate::attach::run(crate::attach::Mode::PrintSocket),
         Command::Attach { .. } => bail!("attach needs --stdio or --print-socket"),
         Command::Daemon => Ok(crate::daemon::run()),
-        Command::Roots { action } => roots(action),
+        Command::Paths { action } => paths_command(action),
         Command::Limits { action } => limits(action),
         Command::Info => {
             let identity = crate::identity::Identity::load()?;
@@ -123,41 +139,100 @@ fn canonical_directory(directory: &Path) -> anyhow::Result<String> {
     Ok(canonical.to_string_lossy().into_owned())
 }
 
-fn roots(action: RootsAction) -> anyhow::Result<ExitCode> {
+/// One CLI argument as a UTF-8 absolute path, normalized lexically.
+fn absolute_path(raw: &str) -> anyhow::Result<String> {
+    if !raw.starts_with('/') || raw.contains('\0') {
+        bail!("{raw} is not an absolute path");
+    }
+    Ok(normalize(Path::new(raw)).to_string_lossy().into_owned())
+}
+
+/// Splits a terminal `/**` off one argument; `--recursive` does the same.
+fn entry_argument(text: &str, recursive: bool) -> (&str, bool) {
+    match text.strip_suffix("/**") {
+        Some("") => ("/", true),
+        Some(prefix) => (prefix, true),
+        None => (text, recursive),
+    }
+}
+
+fn path_text(path: &Path) -> anyhow::Result<String> {
+    path.to_str()
+        .map(str::to_owned)
+        .ok_or_else(|| anyhow::anyhow!("a Machine path must be valid UTF-8"))
+}
+
+fn paths_command(action: PathsAction) -> anyhow::Result<ExitCode> {
     let file = config_path();
-    let _lock = if matches!(&action, RootsAction::List) {
+    let _lock = if matches!(&action, PathsAction::List) {
         None
     } else {
         Some(config_lock(&file)?)
     };
     let mut config = Config::load(&file)?;
     match action {
-        RootsAction::List => {
-            for root in &config.roots {
-                out(&format!("{root}\n"))?;
+        PathsAction::List => {
+            for path in &config.paths {
+                out(&format!("{path}\n"))?;
             }
             return Ok(ExitCode::SUCCESS);
         }
-        RootsAction::Add { directory } => {
-            let root = canonical_directory(&directory)?;
-            if !config.roots.contains(&root) {
-                config.roots.push(root.clone());
+        PathsAction::Add { path, recursive } => {
+            let text = path_text(&path)?;
+            let (raw, recursive) = entry_argument(&text, recursive);
+            let entry = if recursive {
+                PathEntry {
+                    path: PathBuf::from(canonical_directory(Path::new(raw))?),
+                    recursive: true,
+                }
+            } else {
+                PathEntry {
+                    path: PathBuf::from(absolute_path(raw)?),
+                    recursive: false,
+                }
+            };
+            if PathEntry::parse(&entry.text()).as_ref() != Some(&entry) {
+                bail!("an exact path must not normalize to the reserved recursive suffix /**");
+            }
+            if !config
+                .paths
+                .iter()
+                .any(|existing| PathEntry::parse(existing).as_ref() == Some(&entry))
+            {
+                config.paths.push(entry.text());
             }
             config.save(&file)?;
-            out(&format!("{root}\n"))?;
+            out(&format!("{}\n", entry.text()))?;
         }
-        RootsAction::Remove { directory } => {
-            let text = fs::canonicalize(&directory).map_or_else(
-                |_| directory.to_string_lossy().into_owned(),
-                |path| path.to_string_lossy().into_owned(),
-            );
-            let before = config.roots.len();
-            config.roots.retain(|root| root != &text);
-            if config.roots.len() == before {
-                bail!("{text} is not a registered root");
+        PathsAction::Remove { path, recursive } => {
+            let text = path_text(&path)?;
+            let (raw, recursive) = entry_argument(&text, recursive);
+            // `add` stores a directory's canonical path, so match that form
+            // when the directory still exists and fall back when it does not.
+            let entry = if recursive {
+                let canonical = match fs::canonicalize(raw) {
+                    Ok(value) => value.to_string_lossy().into_owned(),
+                    Err(_) => absolute_path(raw)?,
+                };
+                PathEntry {
+                    path: PathBuf::from(canonical),
+                    recursive: true,
+                }
+            } else {
+                PathEntry {
+                    path: PathBuf::from(absolute_path(raw)?),
+                    recursive: false,
+                }
+            };
+            let before = config.paths.len();
+            config
+                .paths
+                .retain(|existing| PathEntry::parse(existing).as_ref() != Some(&entry));
+            if config.paths.len() == before {
+                bail!("{} is not a registered path", entry.text());
             }
             config.save(&file)?;
-            out(&format!("{text}\n"))?;
+            out(&format!("{}\n", entry.text()))?;
         }
     }
     Ok(ExitCode::SUCCESS)

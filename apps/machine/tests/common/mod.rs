@@ -37,7 +37,12 @@ impl Machine {
             home,
             roots: vec![root],
         };
-        machine.cli(&["roots", "add", machine.roots[0].to_str().unwrap()]);
+        machine.cli(&[
+            "paths",
+            "add",
+            machine.roots[0].to_str().unwrap(),
+            "--recursive",
+        ]);
         machine
     }
 
@@ -47,6 +52,11 @@ impl Machine {
 
     pub fn config_dir(&self) -> PathBuf {
         self.home.path().join("config")
+    }
+
+    /// The conventional Machine instruction file beside `config.toml`.
+    pub fn instruction_file(&self) -> PathBuf {
+        self.config_dir().canonicalize().unwrap().join("LLAME.md")
     }
 
     pub fn state_dir(&self) -> PathBuf {
@@ -160,6 +170,17 @@ impl Machine {
             String::from_utf8_lossy(&output.stderr)
         );
         String::from_utf8(output.stdout).unwrap()
+    }
+
+    /// Runs a CLI command that must fail, returning its standard error.
+    pub fn cli_failure(&self, args: &[&str]) -> String {
+        let output = self.command().args(args).output().unwrap();
+        assert!(
+            !output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stdout)
+        );
+        String::from_utf8(output.stderr).unwrap()
     }
 
     pub fn daemon_pid(&self) -> Option<i32> {

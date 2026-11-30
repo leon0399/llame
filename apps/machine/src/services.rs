@@ -8,7 +8,8 @@ use machine_protocol::{
         bootstrap_service_server::{BootstrapService, BootstrapServiceServer},
     },
     v1::{
-        GetLimitsRequest, GetLimitsResponse, Limits, ListRootsRequest, ListRootsResponse, Root,
+        GetLimitsRequest, GetLimitsResponse, Limits, ListPathsRequest, ListPathsResponse,
+        PathEntry,
         machine_service_server::{MachineService, MachineServiceServer},
     },
 };
@@ -109,21 +110,37 @@ struct Machine {
 
 #[tonic::async_trait]
 impl MachineService for Machine {
-    async fn list_roots(
+    async fn list_paths(
         &self,
-        request: Request<ListRootsRequest>,
-    ) -> Result<Response<ListRootsResponse>, Status> {
+        request: Request<ListPathsRequest>,
+    ) -> Result<Response<ListPathsResponse>, Status> {
         crate::metadata::log(&request);
-        let config = self.context.config.current();
-        let roots = config
-            .roots
-            .iter()
-            .map(|root| Root {
-                path: root.clone(),
-                filesystem_bytes: facts::disk_total_bytes(root),
+        let paths = self
+            .context
+            .entries()
+            .into_iter()
+            .map(|entry| {
+                let path = entry.path.to_string_lossy().into_owned();
+                PathEntry {
+                    filesystem_bytes: entry
+                        .recursive
+                        .then(|| facts::disk_total_bytes(&path))
+                        .flatten(),
+                    path,
+                    recursive: entry.recursive,
+                }
             })
             .collect();
-        Ok(Response::new(ListRootsResponse { roots }))
+        let instruction_file = Some(
+            self.context
+                .instruction_file()
+                .to_string_lossy()
+                .into_owned(),
+        );
+        Ok(Response::new(ListPathsResponse {
+            paths,
+            instruction_file,
+        }))
     }
 
     async fn get_limits(

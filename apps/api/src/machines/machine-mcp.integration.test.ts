@@ -51,7 +51,7 @@ describe('MCP OpenSession on the local daemon', () => {
       LLAME_MACHINE_STATE_DIR: stateDir,
     };
 
-    execFileSync(MACHINE_BINARY, ['roots', 'add', root], {
+    execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: daemonEnv,
       stdio: 'pipe',
     });

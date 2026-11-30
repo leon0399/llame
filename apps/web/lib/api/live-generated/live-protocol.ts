@@ -96,15 +96,19 @@ export const projectDeletedMessageSchema = z
   .strict();
 export type ProjectDeletedMessage = z.infer<typeof projectDeletedMessageSchema>;
 
-export const machineRootDiskResponseSchema = z.object({
-  root: z.string().describe("The registered root this entry measures."),
+export const machineDirectoryFilesystemResponseSchema = z.object({
+  directory: z
+    .string()
+    .describe(
+      "The registered directory root, which need not be a filesystem mount point.",
+    ),
   totalBytes: z
     .number()
     .nullable()
-    .describe("Total bytes of the filesystem holding the root."),
+    .describe("Total bytes of the filesystem containing this directory."),
 });
-export type MachineRootDiskResponse = z.infer<
-  typeof machineRootDiskResponseSchema
+export type MachineDirectoryFilesystemResponse = z.infer<
+  typeof machineDirectoryFilesystemResponseSchema
 >;
 
 export const machineFactsResponseSchema = z.object({
@@ -113,9 +117,11 @@ export const machineFactsResponseSchema = z.object({
   kernel: z.string().describe("The kernel release, as `os.release()`."),
   cpuCount: z.number().describe("The number of usable CPUs."),
   totalMemoryBytes: z.number().describe("The total memory in bytes."),
-  rootDisks: z
-    .array(machineRootDiskResponseSchema)
-    .describe("One entry per registered root, in registration order."),
+  directoryFilesystems: z
+    .array(machineDirectoryFilesystemResponseSchema)
+    .describe(
+      "Filesystem capacity per registered directory root, not a mount-point inventory. Directories can share a filesystem.",
+    ),
 });
 export type MachineFactsResponse = z.infer<typeof machineFactsResponseSchema>;
 
@@ -155,9 +161,11 @@ export const machineResponseSchema = z.object({
     .datetime({ offset: true })
     .nullable()
     .describe("When the facts were captured."),
-  roots: z
+  directoryRoots: z
     .array(z.string())
-    .describe("The Machine's registered roots; addressing, not isolation."),
+    .describe(
+      "The Machine's registered directory roots, not a mount-point inventory. Exact file entries are excluded. Addressing, not isolation.",
+    ),
 });
 export type MachineResponse = z.infer<typeof machineResponseSchema>;
 

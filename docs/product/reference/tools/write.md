@@ -32,7 +32,7 @@ locator, or a `kb://`
 locator; while a Workspace is entered, a relative path is resolved beneath its
 root on the Workspace's Machine. An absolute path, a `file://` alias, and a
 Workspace-relative path run on the current Machine through its daemon and must
-lie inside that Machine's registered roots. See
+be admitted by that Machine's registered paths. See
 [locators](../locators/index.md) and
 [enter_workspace](enter-workspace.md#bounds).
 
@@ -69,9 +69,11 @@ and the stored content is not rendered.
 
 ## Behavior
 
-`write({ path, content, replace? })` creates a new file, creating missing
-intermediate directories beneath the resolved authority root on every scheme, or
-— with `replace: true` — swaps an existing file's entire contents atomically.
+`write({ path, content, replace? })` creates a new file. A directory root or
+Knowledge Space permits creation of missing intermediate directories within
+that root. An exact Machine path requires an existing parent unless a directory
+root also admits creation of that parent.
+With `replace: true`, the tool swaps an existing file's entire contents atomically.
 Create mode refuses every existing target with `file_exists` and an intermediate
 component that exists as a regular file with `not_regular_file`; on an absolute
 path "existing" includes a dangling symbolic link, while a `kb://` locator
@@ -98,9 +100,10 @@ A `kb://` create builds missing directories one component at a time; see
 [kb](../locators/kb.md#behavior).
 
 A write is fenced by the same attempt record as every native mutation; see
-[mutation recovery](../mutation-recovery.md). It also triggers the instruction
-chain of the directory it touches; see
-[instruction files](../instruction-files.md).
+[mutation recovery](../mutation-recovery.md). A write inside a registered
+directory root triggers that directory's instruction chain. An exact Machine
+path outside every directory root starts no directory chain. A `kb://` write
+triggers its Space's chain. See [instruction files](../instruction-files.md).
 
 ## Errors
 
@@ -108,7 +111,7 @@ chain of the directory it touches; see
 an intermediate component that is a regular file. `not_found` reports an absent
 replace target or a refused `kb://` symbolic-link component. `invalid_selector`
 reports a `kb://` locator carrying a selector. A target outside the current
-Machine's registered roots fails with `path_not_registered`, and a daemon that
+Machine's registered paths fails with `path_not_registered`, and a daemon that
 cannot serve before the request is sent fails with `machine_unavailable`. A
 connection lost after the request was sent settles as `outcome_unknown`: the
 write may have committed, so inspect the file before authoring a new attempt

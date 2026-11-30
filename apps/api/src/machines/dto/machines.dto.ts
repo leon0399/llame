@@ -2,9 +2,9 @@
  * The `GET /api/v1/machines` response. Deliberately only what the spec says a
  * user may see: the Machine's name, its derived status, its last successful
  * contact, the last failure reason, the protocol versions, the registered
- * roots, and the static facts the daemon reported. The SSH destination, the
- * jump host, every configured path, and the instance id stay on the hub and
- * are never part of this shape.
+ * directory roots, and the static facts the daemon reported. The SSH destination,
+ * the jump host, every configured path, and the instance id stay on the hub
+ * and are never part of this shape.
  */
 
 import { ApiProperty } from '@nestjs/swagger';
@@ -17,15 +17,18 @@ import {
   type MachineStatusView,
 } from '../machines-status';
 
-/** One registered root's filesystem size, as the daemon reported it. */
-export class MachineRootDiskResponse {
-  @ApiProperty({ description: 'The registered root this entry measures.' })
-  root!: string;
+/** The containing filesystem's capacity for one registered directory root. */
+export class MachineDirectoryFilesystemResponse {
+  @ApiProperty({
+    description:
+      'The registered directory root, which need not be a filesystem mount point.',
+  })
+  directory!: string;
 
   @ApiProperty({
     type: Number,
     nullable: true,
-    description: 'Total bytes of the filesystem holding the root.',
+    description: 'Total bytes of the filesystem containing this directory.',
   })
   totalBytes!: number | null;
 }
@@ -48,10 +51,11 @@ export class MachineFactsResponse {
   totalMemoryBytes!: number;
 
   @ApiProperty({
-    type: () => [MachineRootDiskResponse],
-    description: 'One entry per registered root, in registration order.',
+    type: () => [MachineDirectoryFilesystemResponse],
+    description:
+      'Filesystem capacity per registered directory root, not a mount-point inventory. Directories can share a filesystem.',
   })
-  rootDisks!: Array<MachineRootDiskResponse>;
+  directoryFilesystems!: Array<MachineDirectoryFilesystemResponse>;
 }
 
 export class MachineResponse {
@@ -110,9 +114,10 @@ export class MachineResponse {
 
   @ApiProperty({
     type: [String],
-    description: "The Machine's registered roots; addressing, not isolation.",
+    description:
+      "The Machine's registered directory roots, not a mount-point inventory. Exact file entries are excluded. Addressing, not isolation.",
   })
-  roots!: Array<string>;
+  directoryRoots!: Array<string>;
 }
 
 function toMachineFactsResponse(facts: MachineFacts): MachineFactsResponse {
@@ -122,8 +127,8 @@ function toMachineFactsResponse(facts: MachineFacts): MachineFactsResponse {
     kernel: facts.kernel,
     cpuCount: facts.cpuCount,
     totalMemoryBytes: facts.totalMemoryBytes,
-    rootDisks: facts.rootDisks.map((disk) => ({
-      root: disk.root,
+    directoryFilesystems: facts.rootDisks.map((disk) => ({
+      directory: disk.root,
       totalBytes: disk.totalBytes,
     })),
   };
@@ -140,6 +145,6 @@ export function toMachineResponse(view: MachineStatusView): MachineResponse {
     daemonVersion: view.daemonVersion,
     facts: view.facts === null ? null : toMachineFactsResponse(view.facts),
     factsCapturedAt: view.factsCapturedAt?.toISOString() ?? null,
-    roots: [...view.roots],
+    directoryRoots: [...view.roots],
   };
 }

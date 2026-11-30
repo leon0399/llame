@@ -16,7 +16,7 @@ import {
   McpService,
   GetInfoRequestSchema,
   GetLimitsRequestSchema,
-  ListRootsRequestSchema,
+  ListPathsRequestSchema,
   connectStdio,
   MACHINE_PROTOCOL_VERSION,
   type HelloResult,
@@ -444,9 +444,9 @@ export class MachineSession {
       );
     await this.options.admitIdentity?.(info.instanceId);
 
-    const [rootInfo, limits] = await Promise.all([
-      this.clients.machine.listRoots(
-        create(ListRootsRequestSchema, {}),
+    const [pathInfo, limits] = await Promise.all([
+      this.clients.machine.listPaths(
+        create(ListPathsRequestSchema, {}),
         callOptions,
       ),
       this.clients.machine.getLimits(
@@ -457,7 +457,7 @@ export class MachineSession {
 
     void limits;
 
-    return createHelloResult(info, rootInfo);
+    return createHelloResult(info, pathInfo);
   }
   private finish(
     input:

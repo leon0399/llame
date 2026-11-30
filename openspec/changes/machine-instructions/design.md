@@ -4,7 +4,7 @@
 
 The Machine daemon already chooses the directory that holds `config.toml`
 (`crates/machine-core/src/paths.rs`). The Machine instruction probe already
-caches `ListRoots` per Machine per attempt. Directory chains use `fs.stat`
+caches path discovery per Machine per attempt. Directory chains use `fs.stat`
 and `fs.list` for discovery and the Run's audited `read` for file bodies.
 The chain stops at the containing registered root.
 
@@ -57,19 +57,25 @@ Framing the file below owner requests does not replace that policy.
 
 ## D3. Discover and read through existing calls
 
-Use the existing `ListRoots` response. Each entry carries an absolute address
-and an `exact` flag (false for a directory root). Keep the existing response
-and repeated field names. Report effective exact paths after dedupe; do not
-include a filesystem-size value for exact entries. Directory-only consumers
-filter out exact entries before use. The `machine://<name>` listing shows both
-forms separately, with copyable locators and no `/**` suffix in the locator.
+Replace `ListRoots` with `ListPaths`. `ListPathsResponse.paths` carries one
+ordered list of `PathEntry` values. Each value has an absolute `path` and a
+`recursive` flag that matches the configuration model. Report effective paths
+after dedupe. Include filesystem size only for directory roots.
+Directory-only consumers select recursive entries. The hub uses `paths.list`
+with the same ordered entries and a required nullable `instructionFile`.
+It rejects the old payload instead of supplying compatibility defaults.
+The `machine://<name>` listing preserves entry order and distinguishes directory
+roots with a trailing separator. Locators have no `/**` suffix.
+
+Leo authorized this breaking protocol redesign during daemon implementation.
+The earlier decision to preserve the root-list names no longer applies.
 
 Add optional `instruction_file` with the selected absolute path even if the
 file is absent. Leave it unset if the daemon cannot obtain an address. Report
 the selected address, not the link target. Bump `protocol.json`; the existing
 update-required path handles version skew. Do not change bootstrap.
 
-Use the cached root-list response. Probe that one path and read a non-empty
+Use the cached path-list response. Probe that one path and read a non-empty
 regular file via the same audited page reader used for the directory chain.
 Skip a missing, denied, or unusable file and continue the chain. This needs
 neither a special content RPC nor access to the config directory as a tree.

@@ -6830,20 +6830,20 @@
         },
         "required": ["id", "title", "messages"]
       },
-      "MachineRootDiskResponse": {
+      "MachineDirectoryFilesystemResponse": {
         "type": "object",
         "properties": {
-          "root": {
+          "directory": {
             "type": "string",
-            "description": "The registered root this entry measures."
+            "description": "The registered directory root, which need not be a filesystem mount point."
           },
           "totalBytes": {
             "type": "number",
             "nullable": true,
-            "description": "Total bytes of the filesystem holding the root."
+            "description": "Total bytes of the filesystem containing this directory."
           }
         },
-        "required": ["root", "totalBytes"]
+        "required": ["directory", "totalBytes"]
       },
       "MachineFactsResponse": {
         "type": "object",
@@ -6868,11 +6868,11 @@
             "type": "number",
             "description": "The total memory in bytes."
           },
-          "rootDisks": {
-            "description": "One entry per registered root, in registration order.",
+          "directoryFilesystems": {
+            "description": "Filesystem capacity per registered directory root, not a mount-point inventory. Directories can share a filesystem.",
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/MachineRootDiskResponse"
+              "$ref": "#/components/schemas/MachineDirectoryFilesystemResponse"
             }
           }
         },
@@ -6882,7 +6882,7 @@
           "kernel",
           "cpuCount",
           "totalMemoryBytes",
-          "rootDisks"
+          "directoryFilesystems"
         ]
       },
       "MachineResponse": {
@@ -6944,8 +6944,8 @@
             "nullable": true,
             "description": "When the facts were captured."
           },
-          "roots": {
-            "description": "The Machine's registered roots; addressing, not isolation.",
+          "directoryRoots": {
+            "description": "The Machine's registered directory roots, not a mount-point inventory. Exact file entries are excluded. Addressing, not isolation.",
             "type": "array",
             "items": {
               "type": "string"
@@ -6962,7 +6962,7 @@
           "daemonVersion",
           "facts",
           "factsCapturedAt",
-          "roots"
+          "directoryRoots"
         ]
       },
       "MediaModelVariantResponse": {

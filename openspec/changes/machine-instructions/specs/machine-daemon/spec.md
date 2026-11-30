@@ -55,7 +55,7 @@ For a file operation through an exact entry, the daemon MUST check that an exact
 
 ### Requirement: The daemon reports the scope of each address
 
-The daemon MUST report effective file addresses and directory roots in its root-list response. Each entry MUST identify its scope. The daemon MUST report the selected absolute path for each exact entry, not its link target.
+The daemon MUST report effective file addresses and directory roots in its path-list response. Each entry MUST identify its scope. The daemon MUST report the selected absolute path for each exact entry, not its link target.
 
 #### Scenario: A missing exact entry appears in the response
 
@@ -69,7 +69,7 @@ The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can 
 #### Scenario: The configuration directory determines the path
 
 - **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `LLAME.md`
-- **THEN** the root-list response reports `/srv/machine/LLAME.md` as an exact entry and the Machine instruction file path
+- **THEN** the path-list response reports `/srv/machine/LLAME.md` as an exact entry and the Machine instruction file path
 - **AND** the list of directory roots does not change
 
 #### Scenario: The convention does not register the configuration directory
@@ -79,6 +79,24 @@ The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can 
 - **AND** a directory list of the configuration directory returns `path_not_registered`
 
 ## MODIFIED Requirements
+
+### Requirement: The bootstrap service never breaks
+
+The daemon MUST serve `stead.machine.bootstrap.v1.BootstrapService.GetInfo`. The answer MUST carry the persistent instance id, release version, build id, main-service protocol version, kernel boot id, and daemon start time. It MUST also carry static facts and capabilities as open name and version strings. Static facts MUST include the OS, architecture, kernel release, CPU count, and memory size.
+
+At each successful handshake, the installation MUST record those facts and their capture time. It MUST record the total disk of each registered directory root that `MachineService.ListPaths` reports. Exact entries MUST NOT contribute disk facts.
+
+`llame-machine info` MUST print the instance id, release version, build id, and protocol version. `llame-machine --version` MUST print the release version. During alpha, capabilities MUST remain informational. The exact protocol-version match MUST decide which calls the installation can make. If a main-service method answers UNIMPLEMENTED, the installation MUST report update required. CI MUST refuse a bootstrap package break unless the change records a reviewed exception.
+
+#### Scenario: Facts refresh at each handshake
+
+- **WHEN** the operator adds memory to `devl` and the installation connects again
+- **THEN** the Machines list shows the new memory size, each directory root's total disk, and that handshake's time
+
+#### Scenario: An outdated daemon stays identifiable
+
+- **WHEN** an installation connects to a daemon with another protocol version
+- **THEN** `GetInfo` still answers with the daemon's instance id and protocol version
 
 ### Requirement: Refusals before work are status codes with a reason
 

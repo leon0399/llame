@@ -1,5 +1,28 @@
 # Spec Delta
 
+## ADDED Requirements
+
+### Requirement: Machine status names directory roots and filesystem capacity
+
+Machine REST responses and live records MUST use `directoryRoots` for registered directory roots and MUST exclude exact entries. They MUST use `facts.directoryFilesystems` for capacity per directory root. Each record MUST contain `directory` and nullable `totalBytes`. Public shapes MUST NOT contain the former `roots`, `rootDisks`, or per-record `root` fields.
+
+#### Scenario: Exact entries do not appear as directory roots
+
+- **WHEN** a Machine registers a directory root and an exact instruction file
+- **THEN** the public directory lists MUST contain only the directory root
+- **AND** the lists MUST NOT represent the exact file as a directory or a mount point
+
+### Requirement: Machine status distinguishes directories from mount points
+
+Each `directory` MUST identify the registered directory. Responses MUST NOT imply that each directory is a filesystem mount point. The Machine UI MUST label the directory list "Registered directory trees" and the capacity summary "Filesystem capacity". The UI MUST NOT add capacities across directory roots.
+
+#### Scenario: Multiple directory roots share one filesystem
+
+- **WHEN** two registered directory roots report the same filesystem capacity
+- **THEN** `directoryRoots` MUST contain both directories
+- **AND** `facts.directoryFilesystems` MUST contain one capacity record per directory
+- **AND** the UI MUST show that capacity without addition
+
 ## MODIFIED Requirements
 
 ### Requirement: Registered roots bound every Machine address

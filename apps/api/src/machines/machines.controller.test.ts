@@ -108,10 +108,12 @@ describe('MachinesController.list', () => {
           kernel: '6.8.0-45-generic',
           cpuCount: 8,
           totalMemoryBytes: 16_000_000_000,
-          rootDisks: [{ root: '/srv/work', totalBytes: 500_000_000_000 }],
+          directoryFilesystems: [
+            { directory: '/srv/work', totalBytes: 500_000_000_000 },
+          ],
         },
         factsCapturedAt: '2026-10-19T09:58:30.000Z',
-        roots: ['/srv/work'],
+        directoryRoots: ['/srv/work'],
       },
       {
         name: 'ci',
@@ -123,7 +125,7 @@ describe('MachinesController.list', () => {
         daemonVersion: null,
         facts: null,
         factsCapturedAt: null,
-        roots: [],
+        directoryRoots: [],
       },
     ]);
     expect(list).toHaveBeenCalledWith('user-1');
@@ -167,7 +169,12 @@ describe('MachinesController.list', () => {
       'daemonVersion',
       'facts',
       'factsCapturedAt',
-      'roots',
+      'directoryRoots',
+    ]);
+    expect(response[0]).not.toHaveProperty('roots');
+    expect(response[0]?.facts).not.toHaveProperty('rootDisks');
+    expect(response[0]?.facts?.directoryFilesystems).toEqual([
+      { directory: '/srv/work', totalBytes: null },
     ]);
   });
 });

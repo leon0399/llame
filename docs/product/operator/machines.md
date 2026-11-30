@@ -1,5 +1,5 @@
 ---
-summary: "Configuring Machines: the host entry, SSH routes, the llame-machine daemon, registered roots, permissions, and threats"
+summary: "Configuring Machines: the host entry, SSH routes, the llame-machine daemon, registered paths, permissions, and threats"
 read_when:
   - you are moving the host from tools.nativeExecutorId to machines.local
   - you are adding a remote Machine that Runs reach over SSH
@@ -128,7 +128,7 @@ worker's file access.
 
 Exit status 78 reports `machine_identity_mismatch`. Any other discovery
 failure reports `unreachable`; the next call starts a new daemon connection.
-Before requesting roots or limits, the API checks protocol compatibility and
+Before requesting paths or limits, the API checks protocol compatibility and
 admits the daemon identity. A worker that sets `machines.local` to another
 computer's name therefore fails before any operation runs on the wrong
 computer.
@@ -265,8 +265,10 @@ backup.
 4. Rewrite every `^/` path allow to `^machine://[^/]+/`. A `^/` regex fails
    startup and names the clause. Reject clauses in any spelling keep working,
    because a reject also sees the projected path.
-5. Register the host's roots with `llame-machine roots add`, as described
-   under Register roots.
+5. Register the host's paths with `llame-machine paths add`, as described
+   under [Register paths](#register-paths). A configuration that still has
+   `roots` fails startup. Follow [Migrate from roots](#migrate-from-roots) to
+   replace it manually.
 
 An existing host Chat detaches with `executor_absent` when the configuration has
 no entry named after its stored executor. A Chat that names a Machine the
@@ -291,52 +293,94 @@ every stored bare root to a `machine://` locator. It rewrites one transaction
 and fails on an unknown executor value, so a failed run changes nothing.
 
 Every host path a Run touches, including `bash` and its background jobs, runs
-through the host daemon under its registered roots.
+through the host daemon under its registered paths.
 
-## Register roots
+## Register paths
 
 On the box, as the daemon's user:
 
 ```bash
-llame-machine roots add ~/work/shop
-llame-machine roots list
-llame-machine roots remove ~/work/shop
+llame-machine paths add ~/work/shop --recursive
+llame-machine paths add ~/machine-notes.md
+llame-machine paths list
+llame-machine paths remove ~/work/shop --recursive
 ```
 
-Roots and limits live in `config.toml` in the configuration directory. The
-Rust daemon does not read the Node daemon's `roots.json`; run `roots add` again
-after upgrading. A change applies to the next call without a restart. The daemon
-refuses every path outside the roots with `path_not_registered`. Roots bound
-addressing only: anything running as that user, including Machine `bash` and
-Workspace MCP servers, can edit the file. The hub has no operation that changes
-roots.
+Paths and limits live in `config.toml` in the configuration directory. An entry
+with a terminal `/**` is a directory root: it admits that directory and every
+path below it. Any other entry is an exact path and admits only the file at that
+address. Write `/**` alone to cover `/`. There is no glob expansion: no other
+pattern is interpreted, and a missing path keeps the scope it was registered
+with.
 
-The host Machine needs roots too, registered on the host as the llame process
-user. A host Chat served by another worker over SSH is already root-bounded, so
+An exact path covers file operations only. File stat, read, edit, and write work
+at that address, and a write creates the file when its parent directory already
+exists. A directory list, recursive search, Workspace entry, command working
+directory, and git operation need a directory root that contains the address. A
+symbolic link at an exact path does not extend reach: the resolved target must
+also be an exact path or lie inside a directory root, and an admitted edit
+changes the target and keeps the link.
+
+The daemon also reports `LLAME.md` beside its `config.toml` as the Machine
+instruction file, whether or not the file exists, and adds that address to its
+own path list. Do not add it to `paths`; the duplicate is harmless but
+unnecessary. The configuration directory is `LLAME_MACHINE_CONFIG_DIR`, then
+`$XDG_CONFIG_HOME/llame-machine`, then `~/.config/llame-machine`. No setting and
+no `paths` entry is needed for the file.
+
+The Rust daemon does not read the Node daemon's `roots.json`; register the
+directories again after upgrading. A change applies to the next call without a
+restart. The daemon refuses every other address with `path_not_registered`.
+Paths bound addressing only: anything running as that user, including Machine
+`bash` and Workspace MCP servers, can edit the file. The hub has no operation
+that changes paths.
+
+The host Machine needs paths too, registered on the host as the llame process
+user. A host Chat served by another worker over SSH is already bounded, so
 register the directories you work in before the upgrade. In development,
 `pnpm dev` sets `LLAME_MACHINE_COMMAND` and `LLAME_MACHINE_CONFIG_DIR` and runs
 `apps/api/scripts/dev-machine-host.mts`, which registers the repository's
 parent directory and the operating system's temporary directory. Those cover the
 default `.llame-worktrees` directory beside the clone.
 
-Host Workspace context is bounded by the same roots. A Workspace must lie
-inside a root to be entered. A host instruction file or Workspace skill source
-outside every root contributes nothing, and a host prompt import outside every
-root stays prose. Register every directory that holds a Workspace, an
-instruction file, or a skill package a host Run must see.
+Host Workspace context is bounded by the same directory roots. A Workspace must
+lie inside a root to be entered. A host instruction file or Workspace skill
+source outside every root contributes nothing, and a host prompt import outside
+every root stays prose. Register every directory that holds a Workspace,
+an instruction file, or a skill package a host Run must see. An exact path does
+not make an instruction chain start.
 
-A git worktree on a Machine must lie inside a registered root, because the
-daemon decides the worktree directory before any git call. By default a new
+A git worktree on a Machine must lie inside a registered directory root, because
+the daemon decides the worktree directory before any git call. By default a new
 worktree sits in a sibling `.llame-worktrees` directory of the source clone, so
 register the source clone's parent directory, not only the clone itself;
-`llame-machine roots add ~/work` covers both. If you would rather keep the
-worktrees elsewhere, register that directory too and set `worktree_base` on the
-main checkout inside a root — for example
+`llame-machine paths add ~/work --recursive` covers both. If you would rather
+keep the worktrees elsewhere, register that directory too and set `worktree_base`
+on the main checkout inside a root, for example
 `machine://devl/home/me/work/trees`. A directory no root contains answers
 `path_not_registered` and starts no git command. A git result path outside
-every root — a repository whose toplevel sits above them, as a tracked home
-directory does, or a worktree kept elsewhere — is refused the same way rather
-than reported as a locator.
+every root, such as a repository whose toplevel sits above them or a worktree
+kept elsewhere, is refused the same way rather than reported as a locator.
+
+### Migrate from roots
+
+This release replaces `roots` with `paths`. The daemon rejects the removed key
+as an unknown field. It provides no legacy parser, migration command, or
+automatic repair.
+
+1. Stop the daemon.
+2. Save a copy of its `config.toml` for rollback.
+3. Replace `roots` with `paths` manually. Append `/**` to each old directory
+   address. Use `/**` for `/` and preserve `[limits]`.
+4. Deploy matching hub and daemon releases together, then start them.
+
+For example, replace `roots = ["/srv/work", "/"]` with
+`paths = ["/srv/work/**", "/**"]`.
+
+To roll back, stop the hub's API and workers and each affected daemon. Restore
+each daemon's saved configuration. Restore the matching previous hub and daemon
+releases, then start them together. Restoring only the daemon leaves a protocol
+mismatch.
 
 ## Machine limits
 
@@ -345,7 +389,7 @@ The daemon defaults to 32 running jobs and a 64 MiB output cap for each stream.
 Configure the limits in `config.toml` in the daemon's configuration directory:
 
 ```toml
-roots = ["/home/me/work"]
+paths = ["/home/me/work/**"]
 
 [limits]
 max_running_jobs = 32
@@ -455,7 +499,7 @@ database. The files are owned by uid and gid 1000; set `LLAME_HOST_UID` and
 sidebar list each Machine's state, last seen time, last failure reason
 (`unreachable`, `host_key_mismatch`, `auth_failed`, `incompatible_version`,
 `session_lost`, `identity_mismatch`), versions, the OS and architecture the
-daemon reported, and roots. A probe runs every minute on a `runs` worker. A
+daemon reported, and paths. A probe runs every minute on a `runs` worker. A
 process probes and records status only for an entry it can reach: its
 `machines.local` entry or an entry with a destination. A worker therefore
 records nothing for a host entry of another computer. A
@@ -481,8 +525,8 @@ as expected rather than as evidence the Machine is reachable.
   as the Machine user without a sandbox, the host Machine included.
 - **The host Machine is the worker's computer.** `machines.local` names it, and
   a wrong name fails the identity handshake instead of running the operation.
-  It shares that computer with the worker process, so give its entry the roots
-  and permissions the worker user should reach.
+  It shares that computer with the worker process, so give its entry the
+  registered paths and permissions the worker user should reach.
 - **Shared boxes run repository commands.** Entering a Machine Workspace is the
   trust decision for its `.mcp.json`: any user allowed to enter it starts that
   repository's servers as the Machine user.

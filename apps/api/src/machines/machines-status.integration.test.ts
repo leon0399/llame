@@ -259,8 +259,9 @@ d('machines_status RLS and GET /api/v1/machines', () => {
       hubProtocolVersion: 1,
       daemonProtocolVersion: 1,
       daemonVersion: '0.0.1',
-      roots: ['/srv/app'],
+      directoryRoots: ['/srv/app'],
     });
+    expect(body[0]).not.toHaveProperty('roots');
     expect(body[0]?.lastSeenAt).toMatch(/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/u);
     const serialized = JSON.stringify(body);
 

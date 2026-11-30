@@ -12,6 +12,7 @@ import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { type Db } from '../db/tenant-db.service';
 import { MachineConnector } from '../machines/machine-connector.service';
+import { parseMachineLocator } from '../machines/machine-locator';
 import { type MachineStatusView } from '../machines/machines-status';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
@@ -213,6 +214,67 @@ describe('Machine native reads', () => {
       },
     ]);
   });
+
+  it('reads a selector from an exact entry when the literal filename is unregistered', async () => {
+    const { peer, connector } = fixture({
+      answer: (call) => {
+        if (call.method !== 'fs.read') return undefined;
+
+        if (
+          isRecord(call.params) &&
+          call.params['path'] === '/srv/app/README.md:raw:L1-2000'
+        )
+          return { error: 'path_not_registered' };
+
+        return { value: { ...READ_FILE, content: 'hello' } };
+      },
+    });
+
+    await expect(
+      runTool(
+        nativeReadTool,
+        { path: 'machine://devl/srv/app/README.md:raw:L1-2000' },
+        context(connector),
+        5,
+      ),
+    ).resolves.toMatchObject({ status: 'success', content: 'hello' });
+    const session = await peer.session(0);
+    expect(session.calls.map((call) => call.params)).toMatchObject([
+      {
+        path: '/srv/app/README.md:raw:L1-2000',
+        options: { displayPrefix: 'machine://devl' },
+      },
+      {
+        path: '/srv/app/README.md',
+        options: { displayPrefix: 'machine://devl', selector: 'raw:L1-2000' },
+      },
+    ]);
+  });
+
+  it.each(['path_not_registered', 'internal'] as const)(
+    'does not bypass %s on the selected path',
+    async (error) => {
+      const { peer, connector } = fixture({
+        answers: { 'fs.read': { error } },
+      });
+
+      await expect(
+        runTool(
+          nativeReadTool,
+          { path: 'machine://devl/srv/exact.md:raw:L1-2000' },
+          context(connector),
+          5,
+        ),
+      ).resolves.toMatchObject({
+        status: 'error',
+        type: error === 'internal' ? 'machine_unavailable' : error,
+      });
+      const session = await peer.session(0);
+      expect(session.calls).toHaveLength(
+        error === 'path_not_registered' ? 2 : 1,
+      );
+    },
+  );
 
   it('preserves a selector-shaped suffix as literal path text', async () => {
     const { peer, connector } = fixture({
@@ -456,7 +518,17 @@ describe('Machine listings', () => {
 
   it('lists a Machine root set as locators', async () => {
     const { peer, connector } = fixture({
-      answers: { 'roots.list': { value: { roots: ['/srv/app', '/home/me'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [
+              { path: '/srv/app', recursive: true },
+              { path: '/home/me', recursive: true },
+            ],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     const result = await runTool(
@@ -472,12 +544,99 @@ describe('Machine listings', () => {
       content: '- machine://devl/srv/app/\n- machine://devl/home/me/',
     });
     const session = await peer.session(0);
-    expect(session.requests).toEqual(['roots.list']);
+    expect(session.requests).toEqual(['paths.list']);
   });
 
-  it('says so when a Machine has no registered roots', async () => {
+  it('preserves mixed entry order and marks only directory roots', async () => {
     const { connector } = fixture({
-      answers: { 'roots.list': { value: { roots: [] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [
+              { path: '/srv/notes.md', recursive: false },
+              { path: '/srv/app/', recursive: true },
+              { path: '/srv/machine/LLAME.md', recursive: false },
+            ],
+            instructionFile: '/srv/machine/LLAME.md',
+          },
+        },
+      },
+    });
+
+    const result = await runTool(
+      nativeReadTool,
+      { path: 'machine://devl' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'success',
+      path: 'machine://devl',
+      content:
+        '- machine://devl/srv/notes.md\n' +
+        '- machine://devl/srv/app/\n' +
+        '- machine://devl/srv/machine/LLAME.md',
+    });
+    expect(parseMachineLocator('machine://devl/srv/notes.md')).toEqual({
+      kind: 'path',
+      name: 'devl',
+      path: '/srv/notes.md',
+    });
+  });
+
+  it('bounds paths and deduplicates address and scope before limiting', async () => {
+    const longPath = `/${'a'.repeat(5000)}`;
+
+    const { connector } = fixture({
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [
+              ...Array.from({ length: 70 }, () => ({
+                path: '/srv/shared',
+                recursive: false,
+              })),
+              { path: '/srv/shared', recursive: true },
+              { path: 'relative', recursive: false },
+              { path: longPath, recursive: false },
+              ...Array.from({ length: 70 }, (_, index) => ({
+                path: `/srv/${index}`,
+                recursive: false,
+              })),
+            ],
+            instructionFile: null,
+          },
+        },
+      },
+    });
+
+    const result = await runTool(
+      nativeReadTool,
+      { path: 'machine://devl' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'success',
+      content: [
+        '- machine://devl/srv/shared',
+        '- machine://devl/srv/shared/',
+        `- machine://devl${longPath.slice(0, 4096)}`,
+        ...Array.from(
+          { length: 61 },
+          (_, index) => `- machine://devl/srv/${index}`,
+        ),
+      ].join('\n'),
+    });
+  });
+
+  it('says so when a Machine has no registered paths', async () => {
+    const { connector } = fixture({
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
     });
 
     await expect(
@@ -487,7 +646,7 @@ describe('Machine listings', () => {
         context(connector),
         5,
       ),
-    ).resolves.toMatchObject({ content: '(no registered roots)' });
+    ).resolves.toMatchObject({ content: '(no registered paths)' });
   });
 
   it('refuses an unconfigured Machine root set without a link', async () => {
@@ -520,7 +679,7 @@ describe('Machine listings', () => {
 
   it('reports a Machine refusal for roots as a settled result', async () => {
     const { connector } = fixture({
-      answers: { 'roots.list': { error: 'path_not_registered' } },
+      answers: { 'paths.list': { error: 'path_not_registered' } },
     });
 
     const result = await runTool(
@@ -733,60 +892,103 @@ describe('Machine media', () => {
     ]);
   });
 
-  it('asks the split path when the literal filename does not exist', async () => {
-    const bytes = Buffer.concat([
-      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-      Buffer.alloc(32, 7),
-    ]);
+  it.each(['path_not_registered', 'internal'] as const)(
+    'does not bypass %s on media probes',
+    async (error) => {
+      const { peer, connector } = fixture({
+        answer: (call) => {
+          if (call.method === 'fs.bytes') return { error };
 
-    const { peer, connector } = fixture({
-      answer: (call) => {
-        if (call.method !== 'fs.bytes') return undefined;
-        const path = isRecord(call.params) ? call.params['path'] : undefined;
+          if (call.method !== 'fs.read') return undefined;
 
-        // No literal file ends in the selector: the daemon says so, and the
-        // split path is the file to read.
-        return path === '/srv/shot.png:1'
-          ? { value: { status: 'error', type: 'not_found', message: 'no' } }
-          : undefined;
-      },
-      answers: {
-        'fs.read': {
-          value: { status: 'error', type: 'invalid_utf8', message: 'no' },
+          return isRecord(call.params) &&
+            call.params['path'] === '/srv/shot.png:1'
+            ? { error: 'path_not_registered' }
+            : {
+                value: { status: 'error', type: 'invalid_utf8', message: 'no' },
+              };
         },
-        'fs.bytes': { hold: true },
-      },
-    });
+      });
 
-    const call = runTool(
-      nativeReadTool,
-      { path: 'machine://devl/srv/shot.png:1' },
-      context(connector, { media: mediaStore().store }),
-      5,
-    );
+      await expect(
+        runTool(
+          nativeReadTool,
+          { path: 'machine://devl/srv/shot.png:1' },
+          context(connector, { media: mediaStore().store }),
+          5,
+        ),
+      ).resolves.toMatchObject({
+        status: 'error',
+        type: error === 'internal' ? 'machine_unavailable' : error,
+      });
+      const session = await peer.session(0);
+      const probes = session.calls.filter((call) => call.method === 'fs.bytes');
+      expect(probes).toHaveLength(error === 'internal' ? 1 : 2);
 
-    const session = await peer.session(0);
-    await session.awaitRequests(2);
-    await flushMicrotasks();
-    sendChunks(session, bytes);
-    session.release('fs.bytes', {
-      size: bytes.byteLength,
-      mediaType: 'image/png',
-    });
-    // The missing literal file is no answer to the read: the split path's own
-    // selector refusal is what the call reports.
-    await expect(call).resolves.toMatchObject({
-      status: 'error',
-      type: 'invalid_selector',
-      message: 'An image or PDF is read without a selector.',
-    });
-    expect(session.calls.map((request) => request.method)).toEqual([
-      'fs.read',
-      'fs.bytes',
-      'fs.bytes',
-    ]);
-    expect(session.calls[2]?.params).toMatchObject({ path: '/srv/shot.png' });
-  });
+      if (error === 'path_not_registered')
+        expect(probes[1]?.params).toMatchObject({ path: '/srv/shot.png' });
+    },
+  );
+
+  it.each(['not_found', 'path_not_registered'] as const)(
+    'asks the split media path when the literal filename returns %s',
+    async (failure) => {
+      const bytes = Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        Buffer.alloc(32, 7),
+      ]);
+
+      const { peer, connector } = fixture({
+        answer: (call) => {
+          if (call.method !== 'fs.bytes') return undefined;
+          const path = isRecord(call.params) ? call.params['path'] : undefined;
+
+          // No literal file ends in the selector: the daemon says so, and the
+          // split path is the file to read.
+          if (path !== '/srv/shot.png:1') return undefined;
+
+          return failure === 'path_not_registered'
+            ? { error: failure }
+            : { value: { status: 'error', type: failure, message: 'no' } };
+        },
+        answers: {
+          'fs.read': {
+            value: { status: 'error', type: 'invalid_utf8', message: 'no' },
+          },
+          'fs.bytes': { hold: true },
+        },
+      });
+
+      const call = runTool(
+        nativeReadTool,
+        { path: 'machine://devl/srv/shot.png:1' },
+        context(connector, { media: mediaStore().store }),
+        5,
+      );
+
+      const session = await peer.session(0);
+      await session.awaitRequests(2);
+      await flushMicrotasks();
+      sendChunks(session, bytes);
+      session.release('fs.bytes', {
+        size: bytes.byteLength,
+        mediaType: 'image/png',
+      });
+      // The missing literal file is no answer to the read: the split path's own
+      // selector refusal is what the call reports.
+      await expect(call).resolves.toMatchObject({
+        status: 'error',
+        type: 'invalid_selector',
+        message: 'An image or PDF is read without a selector.',
+      });
+      expect(session.calls.map((request) => request.method)).toEqual([
+        'fs.read',
+        'fs.bytes',
+        'fs.bytes',
+      ]);
+      expect(session.calls[2]?.params).toMatchObject({ path: '/srv/shot.png' });
+    },
+  );
 
   it('refuses non-media bytes with unsupported_media_type', async () => {
     const bytes = Buffer.from([0x00, 0x01, 0x02, 0x03]);
@@ -1692,8 +1894,14 @@ describe('Machine listing rendering', () => {
   it('renders a root the locator grammar cannot encode', async () => {
     const { connector } = fixture({
       answers: {
-        'roots.list': {
-          value: { roots: ['/srv/nu\u0000ll', '/srv/trailing\u0000/'] },
+        'paths.list': {
+          value: {
+            paths: [
+              { path: '/srv/nu\u0000ll', recursive: true },
+              { path: '/srv/trailing\u0000/', recursive: true },
+            ],
+            instructionFile: null,
+          },
         },
       },
     });
@@ -1796,7 +2004,14 @@ describe('Machine request cancellation', () => {
 
   it('carries the call signal on a roots read', async () => {
     const { connector } = fixture({
-      answers: { 'roots.list': { value: { roots: ['/srv/app'] } } },
+      answers: {
+        'paths.list': {
+          value: {
+            paths: [{ path: '/srv/app', recursive: true }],
+            instructionFile: null,
+          },
+        },
+      },
     });
 
     const controller = new AbortController();

@@ -43,7 +43,13 @@ const NAME = 'integration-identity';
 const INSTANCE_A = '00000000-0000-4000-8000-0000000000b1';
 const INSTANCE_B = '00000000-0000-4000-8000-0000000000b2';
 const ENVELOPE = { budgetMs: 30_000 };
-const ROOTS_LIST_ANSWER = { value: { roots: ['/srv/app'] } };
+
+const PATHS_LIST_ANSWER = {
+  value: {
+    paths: [{ path: '/srv/app', recursive: true }],
+    instructionFile: null,
+  },
+};
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
@@ -131,12 +137,12 @@ describe('Machine identity binding over the real bindings table', () => {
 
     const first = createProtocolPeer({
       instanceId: INSTANCE_A,
-      answers: { 'roots.list': ROOTS_LIST_ANSWER },
+      answers: { 'paths.list': PATHS_LIST_ANSWER },
     });
 
     const second = createProtocolPeer({
       instanceId: INSTANCE_B,
-      answers: { 'roots.list': ROOTS_LIST_ANSWER },
+      answers: { 'paths.list': PATHS_LIST_ANSWER },
     });
 
     const connector = new MachineConnector({
@@ -153,11 +159,14 @@ describe('Machine identity binding over the real bindings table', () => {
 
     try {
       await expect(
-        connector.request(NAME, 'roots.list', { envelope: ENVELOPE }),
-      ).resolves.toEqual({ roots: ['/srv/app'] });
+        connector.request(NAME, 'paths.list', { envelope: ENVELOPE }),
+      ).resolves.toEqual({
+        paths: [{ path: '/srv/app', recursive: true }],
+        instructionFile: null,
+      });
 
       const firstSession = await first.session(0);
-      expect(firstSession.requests).toEqual(['roots.list']);
+      expect(firstSession.requests).toEqual(['paths.list']);
       await expect(bindings.bindOrCompare(NAME, INSTANCE_A)).resolves.toBe(
         'match',
       );
@@ -167,7 +176,7 @@ describe('Machine identity binding over the real bindings table', () => {
       await settle();
 
       const error = await connector
-        .request(NAME, 'roots.list', { envelope: ENVELOPE })
+        .request(NAME, 'paths.list', { envelope: ENVELOPE })
         .catch((error: unknown) => error);
 
       expect(error).toBeInstanceOf(MachineIdentityMismatchError);
@@ -194,7 +203,7 @@ describe('Machine identity binding over the real bindings table', () => {
 
     const peer = createProtocolPeer({
       instanceId: INSTANCE_A,
-      answers: { 'roots.list': ROOTS_LIST_ANSWER },
+      answers: { 'paths.list': PATHS_LIST_ANSWER },
     });
 
     let bindCalls = 0;
@@ -223,7 +232,7 @@ describe('Machine identity binding over the real bindings table', () => {
     });
 
     try {
-      const first = connector.request(NAME, 'roots.list', {
+      const first = connector.request(NAME, 'paths.list', {
         envelope: ENVELOPE,
       });
 
@@ -231,7 +240,7 @@ describe('Machine identity binding over the real bindings table', () => {
       // serving.
       await bound.promise;
 
-      const second = connector.request(NAME, 'roots.list', {
+      const second = connector.request(NAME, 'paths.list', {
         envelope: ENVELOPE,
       });
 
@@ -244,10 +253,16 @@ describe('Machine identity binding over the real bindings table', () => {
       const answers: Array<JsonValue> = await Promise.all([first, second]);
 
       expect(answers).toEqual([
-        { roots: ['/srv/app'] },
-        { roots: ['/srv/app'] },
+        {
+          paths: [{ path: '/srv/app', recursive: true }],
+          instructionFile: null,
+        },
+        {
+          paths: [{ path: '/srv/app', recursive: true }],
+          instructionFile: null,
+        },
       ]);
-      expect(session.requests).toEqual(['roots.list', 'roots.list']);
+      expect(session.requests).toEqual(['paths.list', 'paths.list']);
       await expect(bindings.bindOrCompare(NAME, INSTANCE_A)).resolves.toBe(
         'match',
       );

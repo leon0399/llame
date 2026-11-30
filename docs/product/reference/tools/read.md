@@ -262,10 +262,11 @@ source without line numbers or added context. The full line (including the
 open-ended `N-` and tail `-K` members), raw, and representation grammar is under
 [selectors](../selectors.md#line-selectors).
 
-A read never mutates its source. A read of an absolute path also triggers that
-directory's instruction chain, and a `kb://` read triggers its Space's chain; a
-read on any Machine triggers the chain inside the registered root containing it.
-See [instruction files](../instruction-files.md). A `skill://`, `http(s)://`,
+A read never mutates its source. A `kb://` read triggers its Space's instruction
+chain. A read on any Machine triggers the directory chain only when a
+registered directory root contains its target. An exact path outside all
+directory roots starts no directory chain. See [instruction files](../instruction-files.md). A `skill://`,
+`http(s)://`,
 `media://`, `projects://`, or `bash` call never triggers a load. A Project
 document loads no instruction chain, and no checkout locator printed inside it
 triggers one.
@@ -274,14 +275,15 @@ A `machine://` read returns the same contents, listing shape, selectors, and
 bounds as a bare path, with every reported path written as a Machine
 locator; a bare `machine://` lists the configured Machines, the host Machine
 included, with their status and
-`machine://<name>` that Machine's registered roots. The Machine's OS user runs
+`machine://<name>` that Machine's registered paths. The Machine's OS user runs
 it with no sandbox and no isolation between users who share the Machine; see
 [machine](../locators/machine.md#authority).
 
 A bare absolute path, a `file://` alias, and a Workspace-relative path run on
-the current Machine through the same daemon. The path must lie inside that
-Machine's registered roots. A path outside them fails with `path_not_registered`,
-with fixed text whether or not anything exists there. A daemon that cannot start
+the current Machine through the same daemon. The path must be admitted by that
+Machine's registered paths, either as an exact path or inside a directory root.
+Any other path fails with `path_not_registered`, with fixed text whether or not
+anything exists there. A daemon that cannot start
 or answer fails the read with `machine_unavailable`, and the read never falls
 back to the worker process.
 

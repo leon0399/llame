@@ -1,4 +1,4 @@
-export const ROOTS_LIST_METHOD = "roots.list";
+export const PATHS_LIST_METHOD = "paths.list";
 export const FS_STAT_METHOD = "fs.stat";
 export const FS_LIST_METHOD = "fs.list";
 export const FS_GREP_METHOD = "fs.grep";

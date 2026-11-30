@@ -58,9 +58,13 @@ fn make_entry(
     let metadata = fs::symlink_metadata(path)?;
     let entry_kind = kind(&metadata);
     let (link_target, target_kind) = if metadata.file_type().is_symlink() {
-        let target = path
-            .to_str()
-            .and_then(|exact| context.guard().resolve(exact).ok());
+        let target = path.to_str().and_then(|exact| {
+            if canonical_path.is_some() {
+                context.guard().resolve_file(exact).ok()
+            } else {
+                context.guard().resolve(exact).ok()
+            }
+        });
         let target_kind = target
             .as_ref()
             .and_then(|guarded| fs::metadata(&guarded.canonical).ok())
@@ -92,7 +96,7 @@ fn failure_response(reason: FileFailureReason, message: impl Into<String>) -> Ge
 }
 
 pub fn get_entry(context: &Context, path: &str) -> Result<GetEntryResponse, Status> {
-    let guarded = context.guard().resolve(path)?;
+    let guarded = context.guard().resolve_file(path)?;
     let response = match make_entry(
         context,
         &guarded.path,
@@ -198,7 +202,7 @@ pub fn read_lines(
     limit: u32,
     max_bytes: u64,
 ) -> Result<ReadLinesResponse, Status> {
-    let guarded = context.guard().resolve(path)?;
+    let guarded = context.guard().resolve_file(path)?;
     let result = (|| {
         let metadata = fs::metadata(&guarded.canonical)
             .map_err(|e| (FileFailureReason::NotFound, e.to_string()))?;
@@ -364,7 +368,7 @@ pub async fn read_bytes(
     offset: u64,
     limit: u64,
 ) -> Result<tokio_stream::wrappers::ReceiverStream<Result<ReadBytesResponse, Status>>, Status> {
-    let guarded = context.guard().resolve(path)?;
+    let guarded = context.guard().resolve_file(path)?;
     let (sender, receiver) = tokio::sync::mpsc::channel(4);
     let metadata = match fs::metadata(&guarded.canonical) {
         Ok(meta) if meta.is_file() => meta,

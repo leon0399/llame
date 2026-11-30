@@ -37,10 +37,12 @@ function machine(
       kernel: "6.8.0-45-generic",
       cpuCount: 16,
       totalMemoryBytes: 64 * GIB,
-      rootDisks: [{ root: "/srv/projects", totalBytes: 1024 * GIB }],
+      directoryFilesystems: [
+        { directory: "/srv/projects", totalBytes: 1024 * GIB },
+      ],
     },
     factsCapturedAt: LAST_SEEN,
-    roots: ["/srv/projects"],
+    directoryRoots: ["/srv/projects"],
     ...overrides,
   };
 }
@@ -63,7 +65,7 @@ const neverConnected = () =>
     daemonVersion: null,
     facts: null,
     factsCapturedAt: null,
-    roots: [],
+    directoryRoots: [],
   });
 
 const hostKeyChanged = () =>
@@ -183,6 +185,12 @@ export const NeverConnected: Story = {
     await expect(metaLine(builder)).not.toHaveTextContent("daemon");
     await expect(within(builder).getAllByText("Unknown")).toHaveLength(3);
     await expect(builder.querySelector("time")).toBeNull();
+    await userEvent.click(
+      within(builder).getByRole("button", { name: "Details" }),
+    );
+    await expect(
+      await within(builder).findByText("No directory trees registered"),
+    ).toBeVisible();
   },
 };
 
@@ -199,6 +207,10 @@ export const DetailsOpen: Story = {
 
     await userEvent.click(within(gpu).getByRole("button", { name: "Details" }));
     await expect(await within(gpu).findByText("/srv/projects")).toBeVisible();
+    await expect(
+      within(gpu).getByText("Registered directory trees"),
+    ).toBeVisible();
+    await expect(within(gpu).getByText("Filesystem capacity")).toBeVisible();
     await expect(
       within(gpu).getByText("1 TiB", { selector: "span" }),
     ).toBeVisible();
@@ -233,12 +245,12 @@ export const Offline: Story = {
 const sharedFilesystem = () =>
   machine({
     name: "nas",
-    roots: ["/srv/projects", "/srv/data"],
+    directoryRoots: ["/srv/projects", "/srv/data"],
     facts: {
       ...current().facts!,
-      rootDisks: [
-        { root: "/srv/projects", totalBytes: 1024 * GIB },
-        { root: "/srv/data", totalBytes: 1024 * GIB },
+      directoryFilesystems: [
+        { directory: "/srv/projects", totalBytes: 1024 * GIB },
+        { directory: "/srv/data", totalBytes: 1024 * GIB },
       ],
     },
   });
@@ -246,12 +258,12 @@ const sharedFilesystem = () =>
 const twoDisks = () =>
   machine({
     name: "storage",
-    roots: ["/srv/projects", "/mnt/archive"],
+    directoryRoots: ["/srv/projects", "/mnt/archive"],
     facts: {
       ...current().facts!,
-      rootDisks: [
-        { root: "/srv/projects", totalBytes: 1024 * GIB },
-        { root: "/mnt/archive", totalBytes: 4096 * GIB },
+      directoryFilesystems: [
+        { directory: "/srv/projects", totalBytes: 1024 * GIB },
+        { directory: "/mnt/archive", totalBytes: 4096 * GIB },
       ],
     },
   });

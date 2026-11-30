@@ -1,4 +1,4 @@
-//! `config.toml`: the Machine's roots and capacity limits.
+//! `config.toml`: the Machine's registered paths and capacity limits.
 
 use std::{
     fs, io,
@@ -9,6 +9,8 @@ use std::{
 };
 
 use serde::{Deserialize, Serialize};
+
+use crate::paths::PathEntry;
 
 /// The default number of jobs that may run at once. Fan-out protection only;
 /// load control belongs to cgroups.
@@ -35,7 +37,7 @@ impl Default for Limits {
 #[derive(Clone, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
-    pub roots: Vec<String>,
+    pub paths: Vec<String>,
     pub limits: Limits,
 }
 
@@ -77,10 +79,10 @@ impl Config {
     }
 
     fn validate(&self) -> Result<(), ConfigError> {
-        for root in &self.roots {
-            if !root.starts_with('/') || root.contains('\0') {
+        for path in &self.paths {
+            if PathEntry::parse(path).is_none() {
                 return Err(ConfigError::Invalid(format!(
-                    "root {root:?} is not an absolute path"
+                    "path {path:?} is not an absolute path"
                 )));
             }
         }
@@ -172,7 +174,7 @@ mod tests {
         let file = config_file(dir.path());
         assert_eq!(Config::load(&file).unwrap(), Config::default());
         let config = Config {
-            roots: vec!["/srv".into()],
+            paths: vec!["/srv/**".into(), "/srv/notes.md".into()],
             limits: Limits::default(),
         };
         config.save(&file).unwrap();
@@ -180,12 +182,27 @@ mod tests {
     }
 
     #[test]
-    fn refuses_relative_root_and_unknown_keys() {
+    fn refuses_relative_path_and_unknown_keys() {
         let dir = tempfile::tempdir().unwrap();
         let file = config_file(dir.path());
-        fs::write(&file, "roots = [\"rel\"]\n").unwrap();
+        fs::write(&file, "paths = [\"rel\"]\n").unwrap();
         assert!(Config::load(&file).is_err());
         fs::write(&file, "nope = 1\n").unwrap();
         assert!(Config::load(&file).is_err());
+    }
+
+    #[test]
+    fn refuses_removed_roots_without_changing_the_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = config_file(dir.path());
+        for text in [
+            "roots = [\"/srv\"]\n",
+            "roots = [\"/srv\"]\npaths = [\"/srv/**\"]\n",
+        ] {
+            fs::write(&file, text).unwrap();
+            let error = Config::load(&file).unwrap_err().to_string();
+            assert!(error.contains("unknown field `roots`"), "{error}");
+            assert_eq!(fs::read_to_string(&file).unwrap(), text);
+        }
     }
 }

@@ -2,9 +2,23 @@ mod common;
 
 use machine_protocol::{
     bootstrap::v1::{GetInfoRequest, bootstrap_service_client::BootstrapServiceClient},
-    v1::{GetLimitsRequest, ListRootsRequest, machine_service_client::MachineServiceClient},
+    v1::{GetLimitsRequest, ListPathsRequest, machine_service_client::MachineServiceClient},
 };
 use std::{io::Write, os::unix::fs::MetadataExt};
+
+#[test]
+fn instruction_file_fixture_resolves_a_symlinked_config_directory() {
+    let machine = common::Machine::new();
+    let actual = machine
+        .home
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("actual-config");
+    std::fs::rename(machine.config_dir(), &actual).unwrap();
+    std::os::unix::fs::symlink(&actual, machine.config_dir()).unwrap();
+    assert_eq!(machine.instruction_file(), actual.join("LLAME.md"));
+}
 
 #[tokio::test]
 async fn attach_starts_one_daemon_and_reports_identity() {
@@ -32,18 +46,25 @@ async fn attach_starts_one_daemon_and_reports_identity() {
     assert_eq!(machine.daemon_pid(), Some(pid));
 
     let mut client = MachineServiceClient::new(channel);
-    let roots = client
-        .list_roots(ListRootsRequest::default())
+    let paths = client
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
     assert_eq!(
-        roots
-            .roots
+        paths
+            .paths
             .iter()
-            .map(|root| root.path.as_str())
+            .map(|root| (root.path.as_str(), root.recursive))
             .collect::<Vec<_>>(),
-        vec![machine.root().to_string_lossy().as_ref()]
+        vec![
+            (machine.root().to_string_lossy().as_ref(), true),
+            (machine.instruction_file().to_string_lossy().as_ref(), false),
+        ]
+    );
+    assert_eq!(
+        paths.instruction_file.as_deref(),
+        Some(machine.instruction_file().to_string_lossy().as_ref())
     );
     let limits = client
         .get_limits(GetLimitsRequest::default())
@@ -82,18 +103,29 @@ async fn attach_refuses_a_different_config_directory_for_the_same_state() {
 }
 
 #[tokio::test]
-async fn roots_added_while_running_apply_to_the_next_call() {
+async fn paths_added_while_running_apply_to_the_next_call() {
     let machine = common::Machine::new();
     let (_child, channel) = machine.attach().await;
     let extra = machine.home.path().canonicalize().unwrap().join("extra");
     std::fs::create_dir(&extra).unwrap();
-    machine.cli(&["roots", "add", extra.to_str().unwrap()]);
-    let roots = MachineServiceClient::new(channel)
-        .list_roots(ListRootsRequest::default())
+    machine.cli(&["paths", "add", extra.to_str().unwrap(), "--recursive"]);
+    let paths = MachineServiceClient::new(channel)
+        .list_paths(ListPathsRequest::default())
         .await
         .unwrap()
         .into_inner();
-    assert_eq!(roots.roots.len(), 2);
+    assert_eq!(
+        paths
+            .paths
+            .iter()
+            .map(|root| (root.path.as_str(), root.recursive))
+            .collect::<Vec<_>>(),
+        vec![
+            (machine.root().to_string_lossy().as_ref(), true),
+            (extra.to_string_lossy().as_ref(), true),
+            (machine.instruction_file().to_string_lossy().as_ref(), false),
+        ]
+    );
 }
 
 #[tokio::test]

@@ -30,7 +30,7 @@ const DEVL = {
   hubProtocolVersion: 1,
   daemonProtocolVersion: null,
   daemonVersion: null,
-  roots: ["/srv/projects"],
+  directoryRoots: ["/srv/projects"],
 };
 
 let fetchMock: Mock<typeof fetch>;

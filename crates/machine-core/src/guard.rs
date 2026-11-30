@@ -1,5 +1,6 @@
-//! Root enforcement: a path is served only when it, and where it resolves, lie
-//! inside a registered root. Roots bound addressing; they are not a Sandbox.
+//! Address enforcement: a path is served only when a registered directory root
+//! or an exact entry admits it, and where it resolves is admitted too. Paths
+//! bound addressing; they are not a Sandbox.
 
 use std::{
     fs, io,
@@ -8,7 +9,7 @@ use std::{
 
 use tonic::Status;
 
-use crate::refusal;
+use crate::{paths::PathEntry, refusal};
 
 /// How many symbolic-link hops one resolution follows before refusing.
 const MAX_LINK_DEPTH: u32 = 16;
@@ -21,7 +22,7 @@ pub enum PathKind {
     Missing,
 }
 
-/// A path that passed root enforcement.
+/// A path that passed address enforcement.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuardedPath {
     /// The path as submitted, lexically normalised.
@@ -31,11 +32,16 @@ pub struct GuardedPath {
     pub kind: PathKind,
     pub size: Option<u64>,
     pub is_link: bool,
+    /// Whether the caller requested file admission, including exact entries.
+    pub file_operation: bool,
 }
 
 #[derive(Clone, Debug)]
 pub struct RootGuard {
+    /// Recursive entries: the directories a tree operation may address.
     roots: Vec<PathBuf>,
+    /// Exact entries: files a file operation may address.
+    exact: Vec<PathBuf>,
 }
 
 /// `path` with `.` and `..` folded lexically. `..` above `/` stays at `/`.
@@ -95,29 +101,55 @@ fn canonical_target(target: &Path, depth: u32) -> Result<PathBuf, Status> {
 }
 
 impl RootGuard {
-    pub fn new(roots: &[String]) -> Self {
+    pub fn new(paths: &[String]) -> Self {
+        let entries: Vec<PathEntry> = paths
+            .iter()
+            .filter_map(|path| PathEntry::parse(path))
+            .collect();
+        Self::from_entries(&entries)
+    }
+
+    pub fn from_entries(entries: &[PathEntry]) -> Self {
         Self {
-            roots: roots
+            roots: entries
                 .iter()
-                .map(|root| normalize(Path::new(root)))
+                .filter(|entry| entry.recursive)
+                .map(|entry| entry.path.clone())
+                .collect(),
+            exact: entries
+                .iter()
+                .filter(|entry| !entry.recursive)
+                .map(|entry| entry.path.clone())
                 .collect(),
         }
     }
 
+    /// The directory roots: the only entries a tree operation may address.
     pub fn roots(&self) -> &[PathBuf] {
         &self.roots
     }
 
-    /// The guarded form of `path`, or the fixed refusal. Call it again after an
-    /// effect to re-verify that the address still resolves to the same place.
+    /// The guarded form of `path` for a tree operation, or the fixed refusal.
+    /// Exact entries do not admit a directory list, recursive search, Workspace,
+    /// command working directory, or git operation.
     pub fn resolve(&self, path: &str) -> Result<GuardedPath, Status> {
+        self.resolve_against(path, false)
+    }
+
+    /// The guarded form of `path` for a file operation: stat, read, edit, and
+    /// write, which an exact entry may also admit.
+    pub fn resolve_file(&self, path: &str) -> Result<GuardedPath, Status> {
+        self.resolve_against(path, true)
+    }
+
+    fn resolve_against(&self, path: &str, exact: bool) -> Result<GuardedPath, Status> {
         if !path.starts_with('/') || path.contains('\0') {
             return Err(refusal::invalid_argument(
                 "A Machine path must be an absolute POSIX path.",
             ));
         }
         let lexical = normalize(Path::new(path));
-        if !is_inside(&self.roots, &lexical) {
+        if !self.admits(&lexical, exact) {
             return Err(refusal::path_not_registered());
         }
         if (path.ends_with('/')
@@ -132,7 +164,7 @@ impl RootGuard {
             return Err(refusal::path_not_registered());
         }
         let canonical = canonical_target(&lexical, 0)?;
-        if !is_inside(&self.roots, &canonical) {
+        if !self.admits(&canonical, exact) {
             return Err(refusal::path_not_registered());
         }
         let is_link =
@@ -149,12 +181,24 @@ impl RootGuard {
             kind,
             size,
             is_link,
+            file_operation: exact,
         })
     }
 
-    /// Refuses when `path` no longer resolves to `before.canonical`.
+    /// Whether this scope admits `target`: a directory root always, an exact
+    /// entry only for a file operation and only at that exact path.
+    fn admits(&self, target: &Path, exact: bool) -> bool {
+        is_inside(&self.roots, target) || (exact && self.exact.iter().any(|entry| entry == target))
+    }
+
+    /// Refuses when `path` no longer passes the admission it passed before.
     pub fn verify_unchanged(&self, before: &GuardedPath) -> Result<(), Status> {
-        let after = self.resolve(&before.path.to_string_lossy())?;
+        let path = before.path.to_string_lossy();
+        let after = if before.file_operation {
+            self.resolve_file(&path)?
+        } else {
+            self.resolve(&path)?
+        };
         if after.canonical == before.canonical {
             Ok(())
         } else {
@@ -170,7 +214,10 @@ mod tests {
     use super::*;
 
     fn guard(root: &Path) -> RootGuard {
-        RootGuard::new(&[root.canonicalize().unwrap().to_string_lossy().into_owned()])
+        RootGuard::new(&[format!(
+            "{}/**",
+            root.canonicalize().unwrap().to_string_lossy()
+        )])
     }
 
     fn denied(result: Result<GuardedPath, Status>) -> bool {
@@ -272,5 +319,86 @@ mod tests {
                 .resolve("relative")
                 .is_err_and(|s| s.code() == tonic::Code::InvalidArgument)
         );
+    }
+
+    #[test]
+    fn rechecks_keep_operation_mode_when_recursive_admission_is_removed() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        let file = root.join("notes.md").to_string_lossy().into_owned();
+        fs::write(&file, "notes").unwrap();
+        let original = RootGuard::new(&[format!("{}/**", root.display()), file.clone()]);
+        let file_operation = original.resolve_file(&file).unwrap();
+        let tree_operation = original.resolve(&file).unwrap();
+        let exact_only = RootGuard::new(&[file]);
+        assert!(exact_only.verify_unchanged(&file_operation).is_ok());
+        assert!(exact_only.verify_unchanged(&tree_operation).is_err());
+        assert!(
+            RootGuard::new(&[])
+                .verify_unchanged(&file_operation)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn exact_entries_admit_only_their_own_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let notes = base.join("notes.md");
+        fs::write(&notes, "n").unwrap();
+        let guard = RootGuard::new(&[notes.to_string_lossy().into_owned()]);
+
+        let admitted = guard.resolve_file(&notes.to_string_lossy()).unwrap();
+        assert_eq!(admitted.kind, PathKind::File);
+        assert!(admitted.file_operation);
+        assert!(denied(
+            guard.resolve_file(&base.join("sibling.md").to_string_lossy())
+        ));
+        assert!(denied(
+            guard.resolve_file(&base.join("notes.md/child").to_string_lossy())
+        ));
+        // A tree operation never sees an exact entry.
+        assert!(denied(guard.resolve(&base.to_string_lossy())));
+        assert!(denied(guard.resolve(&notes.to_string_lossy())));
+    }
+
+    #[test]
+    fn exact_entries_admit_a_missing_file_and_do_not_list_a_directory() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let missing = base.join("created.md");
+        let directory = base.join("tree");
+        fs::create_dir(&directory).unwrap();
+        let guard = RootGuard::new(&[
+            missing.to_string_lossy().into_owned(),
+            directory.to_string_lossy().into_owned(),
+        ]);
+
+        assert_eq!(
+            guard.resolve_file(&missing.to_string_lossy()).unwrap().kind,
+            PathKind::Missing
+        );
+        assert!(denied(guard.resolve(&directory.to_string_lossy())));
+    }
+
+    #[test]
+    fn a_link_does_not_extend_exact_scope() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let target = base.join("target.md");
+        let link = base.join("link.md");
+        fs::write(&target, "t").unwrap();
+        symlink(&target, &link).unwrap();
+        let unregistered = RootGuard::new(&[link.to_string_lossy().into_owned()]);
+        assert!(denied(unregistered.resolve_file(&link.to_string_lossy())));
+
+        let both = RootGuard::new(&[
+            link.to_string_lossy().into_owned(),
+            target.to_string_lossy().into_owned(),
+        ]);
+        let admitted = both.resolve_file(&link.to_string_lossy()).unwrap();
+        assert!(admitted.is_link);
+        assert!(admitted.file_operation);
+        assert_eq!(admitted.canonical, target.canonicalize().unwrap());
     }
 }

@@ -30,7 +30,7 @@ An absolute path on the current Machine, a `file://` alias, a `machine://`
 locator, or a `kb://`
 locator; see [locators](../locators/index.md). An absolute path, a `file://`
 alias, and a Workspace-relative path run on the current Machine through its
-daemon and must lie inside that Machine's registered roots. The selector
+daemon and must be admitted by that Machine's registered paths. The selector
 grammar is not part of `edit`: a `kb://` locator that carries one is refused
 with
 `invalid_selector`, and on an absolute `path` or `file://` alias a trailing
@@ -111,7 +111,7 @@ chain of the directory it touches; see
 A missing or ambiguous match fails without a change. `not_regular_file` reports
 a target that is not a regular file. `not_found` reports an absent path or a
 refused `kb://` symbolic-link component. A target outside the current Machine's
-registered roots fails with `path_not_registered`, and a daemon that cannot
+registered paths fails with `path_not_registered`, and a daemon that cannot
 serve before the request is sent fails with `machine_unavailable`. A connection
 lost after the request was sent settles as `outcome_unknown`: the edit may have
 committed, so read the file before authoring a new attempt (see

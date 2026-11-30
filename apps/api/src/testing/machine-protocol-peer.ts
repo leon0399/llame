@@ -163,8 +163,16 @@ async function answerCall(
   return (
     override ??
     peerOptions.answers?.[call.method] ??
-    (call.method === 'roots.list'
-      ? { value: wireJson({ roots: peerOptions.roots ?? ['/srv/app'] }) }
+    (call.method === 'paths.list'
+      ? {
+          value: wireJson({
+            paths: (peerOptions.roots ?? ['/srv/app']).map((path) => ({
+              path,
+              recursive: true,
+            })),
+            instructionFile: null,
+          }),
+        }
       : DEFAULT_ANSWER)
   );
 }

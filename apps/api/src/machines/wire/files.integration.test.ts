@@ -35,7 +35,7 @@ describe('wire files against the real Machine daemon', () => {
     root = realpathSync(mkdtempSync(join(tmpdir(), 'llame-wire-files-root-')));
     writeFileSync(join(root, 'notes.txt'), 'alpha\nbeta\n');
     writeFileSync(join(root, 'image.png'), PNG);
-    execFileSync(MACHINE_BINARY, ['roots', 'add', root], {
+    execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
         LLAME_MACHINE_CONFIG_DIR: configDir,

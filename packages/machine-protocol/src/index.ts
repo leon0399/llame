@@ -58,8 +58,9 @@ export {
 export {
   GetLimitsRequestSchema,
   GetLimitsResponseSchema,
-  ListRootsRequestSchema,
-  ListRootsResponseSchema,
+  ListPathsRequestSchema,
+  ListPathsResponseSchema,
+  PathEntrySchema,
 } from "./generated/stead/machine/v1/machine_pb";
 
 export * from "./generated/stead/machine/v1/file_pb";
@@ -86,3 +87,5 @@ export * from "./generated/stead/machine/v1/mcp_pb";
 export type * from "./json-types";
 
 export type * from "./types";
+
+export type * from "./paths";

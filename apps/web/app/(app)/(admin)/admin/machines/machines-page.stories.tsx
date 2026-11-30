@@ -31,10 +31,12 @@ const devl: MachineResponse = {
     kernel: "6.8.0",
     cpuCount: 16,
     totalMemoryBytes: 64 * 1024 ** 3,
-    rootDisks: [{ root: "/srv/projects", totalBytes: 1024 ** 4 }],
+    directoryFilesystems: [
+      { directory: "/srv/projects", totalBytes: 1024 ** 4 },
+    ],
   },
   factsCapturedAt: SEEN,
-  roots: ["/srv/projects"],
+  directoryRoots: ["/srv/projects"],
 };
 
 const meta = {

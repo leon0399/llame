@@ -245,11 +245,11 @@ components:
                 kernel: 6.8.0-45-generic
                 cpuCount: 8
                 totalMemoryBytes: 16000000000
-                rootDisks:
-                  - root: /srv/projects
+                directoryFilesystems:
+                  - directory: /srv/projects
                     totalBytes: 500000000000
               factsCapturedAt: '2026-10-19T09:12:04.118Z'
-              roots:
+              directoryRoots:
                 - /srv/projects
     machineDeleted:
       name: machine.deleted

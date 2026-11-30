@@ -31,7 +31,7 @@ Two forms are listings rather than paths:
 | Form                | Addresses                                    |
 | ------------------- | -------------------------------------------- |
 | `machine://`        | every configured Machine with its status     |
-| `machine://<name>`  | that Machine's registered roots, as locators |
+| `machine://<name>`  | that Machine's registered paths, as locators |
 | `machine://<name>/` | the absolute path `/` on that Machine        |
 
 A result reports the canonical locator, re-encoding only the characters the
@@ -61,11 +61,12 @@ route. There is no isolation between users of a shared Machine: one user's
 files and processes are visible to another's, and hub-held Chat state stays
 owner-scoped.
 
-The Machine's registered roots bound addressing only. They are not a security
-boundary: the Machine user can change them, and anything running as that user,
-including a Machine `bash` command and a Workspace MCP server, can do so. The
-SSH destination, any jump host, and every identity are operator-only and never
-appear in a result, a listing, or a tool description.
+The Machine's registered paths bound addressing only. Each entry is a directory
+root, which admits that tree, or an exact path, which admits one file. They are
+not a security boundary: the Machine user can change them, and anything running
+as that user, including a Machine `bash` command and a Workspace MCP server, can
+do so. The SSH destination, any jump host, and every identity are operator-only
+and never appear in a result, a listing, or a tool description.
 
 A Machine operation runs on that Machine and records its attempt against the
 Machine locator; it does not bind the Run to a worker. A bare absolute path and
@@ -78,6 +79,13 @@ contents, selectors, listing shape, result bounds, error types, and media
 preparation, with every reported path and link target written as a Machine
 locator. An image or PDF is read as an attachment exactly as a bare path's is,
 up to the shared media cap.
+
+An exact path admits file operations only: a file stat, `read`, `edit`, and
+`write` at that address, including creating the file when its parent directory
+exists. A directory list, recursive search, Workspace entry, a `bash` `cwd`, and
+a git operation need a directory root that contains the address. A link at an
+exact path does not extend reach: its resolved target must also be admitted, and
+an admitted edit changes the target and keeps the link.
 
 `edit`, `write`, and Machine `bash` record the durable native attempt before
 the request and its one result after, so an interrupted call settles as
@@ -116,9 +124,11 @@ static facts, the entry also names the OS and architecture, for example
 `- machine://devl (online, linux/x64)`. An incompatible protocol version reads
 `update required` in place of the reason. The listing never names an SSH route,
 an instance id, or the kernel. A read of `machine://<name>` lists that
-Machine's registered roots, each as a `machine://<name>/…` locator. A Machine
+Machine's registered paths. A directory root appears as a `machine://<name>/…`
+locator ending in `/`, and an exact path appears as its plain locator, so the
+two are told apart and each line round-trips to the same address. A Machine
 directory read lists entries as a bare path's does, and a link that points
-outside the registered roots is not named.
+outside the registered paths is not named.
 
 ## Errors
 
@@ -131,8 +141,8 @@ id than the one bound to its Machine name. The handshake is the only request it
 receives, and no mutation can run. `outcome_unknown` for a mutation or command
 sent into a session that then ended: it may have executed, it is not repeated,
 and the result names nothing else. `path_not_registered` for any address
-outside the Machine's registered roots, with fixed text whether or not the path
-exists.
+that no registered path or directory root admits, with fixed text whether or not
+the path exists.
 
 `edit` and `write` refuse the two listing forms with `unsupported_operation`
 and no effect, and a selector on a mutation is `invalid_selector`. A malformed

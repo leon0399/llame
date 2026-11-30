@@ -25,7 +25,7 @@ describe('wire fs.grep with the real daemon', () => {
     root = realpathSync(mkdtempSync(join(tmpdir(), 'llame-search-root-')));
     writeFileSync(join(root, 'a.txt'), `needle ${'a'.repeat(300)}\n`);
     writeFileSync(join(root, 'b.txt'), 'needle second\n');
-    execFileSync(MACHINE_BINARY, ['roots', 'add', root], {
+    execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
         LLAME_MACHINE_CONFIG_DIR: configDir,

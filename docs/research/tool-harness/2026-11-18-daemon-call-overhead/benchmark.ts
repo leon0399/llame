@@ -19,11 +19,15 @@ async function main() {
   const daemonPath = join(root, "apps/machine/dist/llame-machine.cjs");
   const configDir = await mkdtemp(join(tmpdir(), "llame-bench-config-"));
   const env = { ...process.env, LLAME_MACHINE_CONFIG_DIR: configDir };
-  const setup = spawn("node", [daemonPath, "roots", "add", root], {
-    cwd: root,
-    env,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
+  const setup = spawn(
+    "node",
+    [daemonPath, "paths", "add", root, "--recursive"],
+    {
+      cwd: root,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
   const setupResult = await new Promise<{
     code: number | null;
     output: string;

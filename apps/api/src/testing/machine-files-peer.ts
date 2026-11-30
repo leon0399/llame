@@ -394,7 +394,11 @@ async function answerFileCall(
 
   const roots = options.roots ?? ['/'];
 
-  if (call.method === 'roots.list') return wireJson({ roots });
+  if (call.method === 'paths.list')
+    return wireJson({
+      paths: roots.map((path) => ({ path, recursive: true })),
+      instructionFile: null,
+    });
 
   if (call.method === 'mcp.servers') {
     const params = serverParamsSchema.safeParse(call.params);

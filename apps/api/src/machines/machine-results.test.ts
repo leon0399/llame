@@ -15,20 +15,47 @@ import {
   readMcpOpenResult,
   readMcpServersResult,
   readNativeFailure,
-  readRootsListResult,
+  readPathsListResult,
 } from './machine-results';
 
-describe('readRootsListResult', () => {
-  it('accepts and copies the list', () => {
-    expect(readRootsListResult({ roots: ['/a'] })).toEqual({ roots: ['/a'] });
+describe('readPathsListResult', () => {
+  it('copies the ordered entries and the instruction file', () => {
+    const value = {
+      paths: [
+        { path: '/a', recursive: true },
+        { path: '/notes.md', recursive: false },
+      ],
+      instructionFile: '/LLAME.md',
+    };
+
+    const result = readPathsListResult(value);
+
+    expect(result).toEqual(value);
+    expect(result?.paths).not.toBe(value.paths);
+    expect(result?.paths[0]).not.toBe(value.paths[0]);
   });
 
-  it.each([[{}], [{ roots: [1] }], [{ roots: null }], ['/a']])(
-    'refuses %j',
-    (value) => {
-      expect(readRootsListResult(value)).toBeUndefined();
-    },
-  );
+  it('accepts an empty list and no instruction file', () => {
+    expect(readPathsListResult({ paths: [], instructionFile: null })).toEqual({
+      paths: [],
+      instructionFile: null,
+    });
+  });
+
+  it.each([
+    [{}],
+    [{ roots: ['/a'] }],
+    [{ paths: null, instructionFile: null }],
+    [{ paths: [1], instructionFile: null }],
+    [{ paths: [{ path: 1, recursive: true }], instructionFile: null }],
+    [{ paths: [{ path: '/a' }], instructionFile: null }],
+    [{ paths: [{ path: '/a', recursive: 1 }], instructionFile: null }],
+    [{ paths: [] }],
+    [{ paths: [], instructionFile: 1 }],
+    ['/a'],
+  ])('refuses %j', (value) => {
+    expect(readPathsListResult(value)).toBeUndefined();
+  });
 });
 
 describe('readNativeFailure', () => {
