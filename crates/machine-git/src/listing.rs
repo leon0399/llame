@@ -135,7 +135,7 @@ impl ListingCoordinator {
             if let Some(cached) = state.cache.get(&key) {
                 ListingRead::Cached(cached.value.clone())
             } else if let Some(shared) = state.in_flight.get(&key) {
-                if shared.cancellation.is_cancelled() {
+                if shared.epoch != state.epoch || shared.cancellation.is_cancelled() {
                     return Err(busy_failure());
                 }
                 shared.subscribers.fetch_add(1, Ordering::AcqRel);
@@ -529,6 +529,11 @@ mod tests {
             .await
             .unwrap();
         coordinator.invalidate_all().await;
+        let stale = coordinator
+            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .await
+            .unwrap_err();
+        assert_eq!(stale.reason, GitFailureReason::Busy as i32);
         tokio::task::yield_now().await;
         gate.notify_waiters();
         let ListingRead::Shared(subscription) = first else {

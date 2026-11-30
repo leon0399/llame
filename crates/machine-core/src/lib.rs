@@ -34,9 +34,13 @@ impl Context {
     /// The effective entries: the configured ones, then the conventional
     /// Machine instruction file as an exact entry unless one already names it.
     pub fn entries(&self) -> Vec<PathEntry> {
-        let mut entries: Vec<PathEntry> = self
-            .config
-            .current()
+        self.entries_with_generation().0
+    }
+
+    /// The effective entries and the configuration generation read together.
+    pub fn entries_with_generation(&self) -> (Vec<PathEntry>, u64) {
+        let (config, generation) = self.config.current_with_generation();
+        let mut entries: Vec<PathEntry> = config
             .paths
             .iter()
             .filter_map(|path| PathEntry::parse(path))
@@ -48,13 +52,19 @@ impl Context {
                 recursive: false,
             });
         }
-        entries
+        (entries, generation)
     }
 
     /// The guard over the effective entries. The configuration is re-read when
     /// its file changed, so `paths add` applies to the next call.
     pub fn guard(&self) -> RootGuard {
         RootGuard::from_entries(&self.entries())
+    }
+
+    /// The root guard and its configuration generation read together.
+    pub fn guard_with_generation(&self) -> (RootGuard, u64) {
+        let (entries, generation) = self.entries_with_generation();
+        (RootGuard::from_entries(&entries), generation)
     }
 
     pub fn limits(&self) -> Limits {

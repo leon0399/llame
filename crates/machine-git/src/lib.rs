@@ -21,9 +21,7 @@ use machine_protocol::v1::{
 };
 use prost_types::Timestamp;
 use std::{
-    collections::hash_map::DefaultHasher,
     fs,
-    hash::{Hash, Hasher},
     io::Read as _,
     os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
     path::{Path, PathBuf},
@@ -858,28 +856,34 @@ fn push_change(out: &mut Vec<Change>, omitted: &mut u32, max: usize, change: Cha
 }
 #[derive(Default)]
 struct ParsedWorktree {
+    flags: u8,
     path: Option<String>,
     branch: Option<String>,
     head: Option<String>,
-    locked: bool,
-    prunable: bool,
-    malformed: bool,
 }
+const PARSED_SEEN: u8 = 1;
+const PARSED_LOCKED: u8 = 2;
+const PARSED_PRUNABLE: u8 = 4;
+const PARSED_MALFORMED: u8 = 8;
 fn parse_worktrees(value: &[u8]) -> Vec<ParsedWorktree> {
     let mut out = Vec::new();
     let mut current = ParsedWorktree::default();
     for field in value.split(|byte| *byte == b'\0') {
         if field.is_empty() {
-            if current.path.is_some() || current.malformed {
+            if current.flags & PARSED_SEEN != 0 {
                 out.push(current);
             }
             current = ParsedWorktree::default();
         } else if let Some(value) = field.strip_prefix(b"worktree ") {
+            current.flags |= PARSED_SEEN;
             current.path = String::from_utf8(value.to_vec()).ok();
-            current.malformed |= current.path.is_none();
+            if current.path.is_none() {
+                current.flags |= PARSED_MALFORMED;
+            }
         } else if let Some(value) = field.strip_prefix(b"branch ") {
+            current.flags |= PARSED_SEEN;
             let Ok(value) = String::from_utf8(value.to_vec()) else {
-                current.malformed = true;
+                current.flags |= PARSED_MALFORMED;
                 continue;
             };
             current.branch = Some(
@@ -889,18 +893,21 @@ fn parse_worktrees(value: &[u8]) -> Vec<ParsedWorktree> {
                     .to_owned(),
             );
         } else if let Some(value) = field.strip_prefix(b"HEAD ") {
+            current.flags |= PARSED_SEEN;
             let Ok(value) = String::from_utf8(value.to_vec()) else {
-                current.malformed = true;
+                current.flags |= PARSED_MALFORMED;
                 continue;
             };
             current.head = normalize_head(value);
         } else if field == b"locked" || field.starts_with(b"locked ") {
-            current.locked = true;
+            current.flags |= PARSED_SEEN | PARSED_LOCKED;
         } else if field == b"prunable" || field.starts_with(b"prunable ") {
-            current.prunable = true;
+            current.flags |= PARSED_SEEN | PARSED_PRUNABLE;
+        } else {
+            current.flags |= PARSED_SEEN;
         }
     }
-    if current.path.is_some() || current.malformed {
+    if current.flags & PARSED_SEEN != 0 {
         out.push(current);
     }
     out
@@ -909,16 +916,7 @@ fn normalize_head(value: String) -> Option<String> {
     (!matches!(value.len(), 40 | 64) || !value.bytes().all(|byte| byte == b'0')).then_some(value)
 }
 fn root_snapshot(context: &Context) -> (machine_core::RootGuard, u64) {
-    let mut hasher = DefaultHasher::new();
-    let entries = context.entries();
-    for entry in &entries {
-        entry.path.hash(&mut hasher);
-        entry.recursive.hash(&mut hasher);
-    }
-    (
-        machine_core::RootGuard::from_entries(&entries),
-        hasher.finish(),
-    )
+    context.guard_with_generation()
 }
 fn list_deadline() -> Instant {
     Instant::now() + LIST_TIMEOUT
@@ -994,7 +992,7 @@ fn classify_worktrees(
             partial = true;
             continue;
         };
-        if parsed.malformed {
+        if parsed.flags & PARSED_MALFORMED != 0 {
             if index == 0 {
                 return Err(failure(GitFailureReason::EntryChanged, ""));
             }
@@ -1005,8 +1003,8 @@ fn classify_worktrees(
             path,
             branch: parsed.branch,
             head: parsed.head,
-            locked: parsed.locked,
-            prunable: parsed.prunable,
+            locked: parsed.flags & PARSED_LOCKED != 0,
+            prunable: parsed.flags & PARSED_PRUNABLE != 0,
             path_state: WorktreePathState::Unspecified as i32,
         };
         let Ok(guarded) = guard.resolve(&worktree.path) else {

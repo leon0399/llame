@@ -127,7 +127,7 @@ impl Config {
 #[derive(Debug)]
 pub struct ConfigHandle {
     file: PathBuf,
-    cached: Mutex<(Option<SystemTime>, Arc<Config>)>,
+    cached: Mutex<(Option<SystemTime>, Arc<Config>, u64)>,
 }
 
 impl ConfigHandle {
@@ -136,23 +136,33 @@ impl ConfigHandle {
         let config = Config::load(&file)?;
         Ok(Self {
             file,
-            cached: Mutex::new((mtime, Arc::new(config))),
+            cached: Mutex::new((mtime, Arc::new(config), 0)),
         })
     }
 
     /// The current configuration. A file that changed into an invalid one keeps
     /// the last valid configuration.
     pub fn current(&self) -> Arc<Config> {
+        self.current_with_generation().0
+    }
+
+    /// The current configuration and a monotonic generation that changes when
+    /// the configuration file's observed modification time changes, including
+    /// a change to an invalid file that leaves the last valid configuration in
+    /// force.
+    pub fn current_with_generation(&self) -> (Arc<Config>, u64) {
         let mtime = modified(&self.file);
         let Ok(mut cached) = self.cached.lock() else {
-            return Arc::new(Config::default());
+            return (Arc::new(Config::default()), 0);
         };
-        if cached.0 != mtime
-            && let Ok(config) = Config::load(&self.file)
-        {
-            *cached = (mtime, Arc::new(config));
+        if cached.0 != mtime {
+            if let Ok(config) = Config::load(&self.file) {
+                cached.1 = Arc::new(config);
+            }
+            cached.0 = mtime;
+            cached.2 = cached.2.wrapping_add(1);
         }
-        Arc::clone(&cached.1)
+        (Arc::clone(&cached.1), cached.2)
     }
 
     pub fn file(&self) -> &Path {
