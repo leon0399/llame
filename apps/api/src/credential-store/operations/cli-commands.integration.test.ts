@@ -32,6 +32,7 @@ import type { PayloadBinding } from '../credential-cipher';
 import { parseCredentialKeys } from '../credential-keys';
 import { sealPayload } from '../credential-cipher';
 import { StoredCredentialRepository } from '../stored-credential.repository';
+import { CredentialKeyCheckError } from '../credential-key-check';
 
 type SqlClient = ReturnType<typeof postgres>;
 
@@ -444,7 +445,8 @@ describe('credential CLI commands', () => {
     ).rejects.toThrow(
       `stored Credential key id ${row.keyId} used by rows removed-login-key has no configured key in credentialStore.keys`,
     );
-    await moduleRef.close();
+    // Nest's close() awaits the failed initialization and rethrows it.
+    await expect(moduleRef.close()).rejects.toThrow(CredentialKeyCheckError);
   });
 
   it('A stored Credential without keys stops startup', async () => {
@@ -465,6 +467,6 @@ describe('credential CLI commands', () => {
     ).rejects.toThrow(
       'credentialStore.keys: required because the store holds Credentials',
     );
-    await moduleRef.close();
+    await expect(moduleRef.close()).rejects.toThrow(CredentialKeyCheckError);
   });
 });

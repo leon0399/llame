@@ -365,6 +365,7 @@ describe('Codex login', () => {
       (error: unknown) => error,
     );
 
+    await running.waitOutput(1);
     now += DEFAULT_ATTEMPT_MS;
     await fetch(firstCallback(running.outputs).url);
 
