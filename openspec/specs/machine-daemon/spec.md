@@ -19,7 +19,7 @@ The daemon MUST read registered addresses from `paths`. Each entry MUST be an ab
 
 ### Requirement: Migration preserves existing directory scope
 
-A migration command MUST translate old `roots` entries to recursive `paths` entries. The command MUST preserve the limits and replace the file atomically. The daemon MUST refuse a configuration that still uses `roots`. The diagnostic MUST name the migration command.
+The operator MUST manually replace old `roots` entries with recursive `paths` entries and preserve the limits. The daemon MUST refuse a configuration that still uses `roots`. The daemon MUST NOT convert legacy configuration or provide a migration command.
 
 #### Scenario: Migration preserves directory access
 
