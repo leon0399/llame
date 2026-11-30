@@ -9,8 +9,15 @@ import type { CredentialStatusLine } from '../credential-operations';
 import type { CodexOAuthEndpoint } from '../codex-oauth';
 
 export type CredentialCommandDependencies = {
-  readonly operations: CredentialOperations;
-  readonly login: CodexLoginService;
+  readonly operations: Pick<
+    CredentialOperations,
+    | 'assertReferenced'
+    | 'importStaticKey'
+    | 'status'
+    | 'disconnect'
+    | 'rotateKeys'
+  >;
+  readonly login: Pick<CodexLoginService, 'login'>;
   readonly endpoint: CodexOAuthEndpoint;
   readonly readAll: () => Promise<string>;
   readonly lines: AsyncIterable<string>;

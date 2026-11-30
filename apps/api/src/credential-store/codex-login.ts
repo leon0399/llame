@@ -321,7 +321,10 @@ function pastedCallback(
 export class CodexLoginService {
   constructor(
     @Inject(StoredCredentialRepository)
-    private readonly repository: StoredCredentialRepository,
+    private readonly repository: Pick<
+      StoredCredentialRepository,
+      'findInstallationByName' | 'insertInstallation' | 'replacePayload'
+    >,
     @Inject(CREDENTIAL_KEY_RING)
     private readonly ring: CredentialKeyRing,
     @Inject(InstanceConfigService)

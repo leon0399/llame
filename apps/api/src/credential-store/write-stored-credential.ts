@@ -14,7 +14,10 @@ import type {
 type Row = StoredCredentialRow;
 
 type WriteStoredCredentialInput = {
-  readonly repository: StoredCredentialRepository;
+  readonly repository: Pick<
+    StoredCredentialRepository,
+    'insertInstallation' | 'findInstallationByName' | 'replacePayload'
+  >;
   readonly name: string;
   readonly service: StoredCredentialService;
   readonly kind: StoredCredentialKind;

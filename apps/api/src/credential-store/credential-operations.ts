@@ -62,7 +62,18 @@ function assertSingleLine(key: string): void {
 export class CredentialOperations {
   constructor(
     @Inject(StoredCredentialRepository)
-    private readonly repository: StoredCredentialRepository,
+    private readonly repository: Pick<
+      StoredCredentialRepository,
+      | 'findInstallationByName'
+      | 'listInstallation'
+      | 'deleteById'
+      | 'keyIdsInUse'
+      | 'markAbandonedExchangeNeedsLogin'
+      | 'reencrypt'
+      | 'findById'
+      | 'insertInstallation'
+      | 'replacePayload'
+    >,
     @Inject(CREDENTIAL_KEY_RING)
     private readonly ring: CredentialKeyRing,
     @Inject(CREDENTIAL_REFERENCES)
