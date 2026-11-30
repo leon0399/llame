@@ -1,13 +1,28 @@
 import { Readable } from 'node:stream';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { readImportKey } from './read-import-key';
 
+class TerminalInput extends Readable {
+  readonly isTTY = true;
+  rawMode = false;
+  readonly rawModes: Array<boolean> = [];
+
+  constructor(...chunks: Array<Uint8Array>) {
+    super({ read() {} });
+
+    for (const chunk of chunks) this.push(chunk);
+    this.push(null);
+  }
+
+  setRawMode(mode: boolean): void {
+    this.rawMode = mode;
+    this.rawModes.push(mode);
+  }
+}
+
 function terminalInput(...chunks: Array<Uint8Array>) {
-  return Object.assign(Readable.from(chunks), {
-    isTTY: true,
-    setRawMode: vi.fn(),
-  });
+  return new TerminalInput(...chunks);
 }
 
 describe('readImportKey', () => {
@@ -45,15 +60,15 @@ describe('readImportKey', () => {
     const input = terminalInput(Buffer.from([3]));
 
     await expect(readImportKey(input)).rejects.toThrow('import cancelled');
-    expect(input.setRawMode).toHaveBeenNthCalledWith(1, true);
-    expect(input.setRawMode).toHaveBeenNthCalledWith(2, false);
+    expect(input.rawModes).toEqual([true, false]);
+    expect(input.rawMode).toBe(false);
   });
 
   it('Restores raw mode after terminal input succeeds', async () => {
     const input = terminalInput(Buffer.from('key\n'));
 
     await expect(readImportKey(input)).resolves.toBe('key');
-    expect(input.setRawMode).toHaveBeenNthCalledWith(1, true);
-    expect(input.setRawMode).toHaveBeenNthCalledWith(2, false);
+    expect(input.rawModes).toEqual([true, false]);
+    expect(input.rawMode).toBe(false);
   });
 });

@@ -482,6 +482,60 @@ describe('credential operations', () => {
     }
   });
 
+  it('Rotation rotates a row with an expired lease', async () => {
+    const row = await add('expired', 'api-key');
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.credential_system', '1', true)`;
+      await tx`update stored_credentials set refresh_owner = 'stale-owner', refresh_lease_until = now() - interval '1 minute' where id = ${row.id}`;
+    });
+
+    const result = await operation(
+      repository,
+      activeRing,
+      new Map<string, CredentialKind>([['expired', 'api-key']]),
+    ).rotateKeys();
+
+    expect(result).toEqual({ rotated: 1, skipped: [], remaining: 0 });
+    const updated = await repository.findById(row.id);
+
+    if (updated === undefined)
+      throw new Error('rotated Credential was not stored');
+    expect(updated.refreshOwner).toBeNull();
+    expect(updated.refreshLeaseUntil).toBeNull();
+    expect(updated.exchangeVersion).toBeNull();
+    expect(updated.exchangeStartedAt).toBeNull();
+    expectDecrypted(updated, activeRing);
+  });
+
+  it('Rotation marks an abandoned exchange as needing login', async () => {
+    const row = await add('abandoned', 'openai-codex');
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.credential_system', '1', true)`;
+      await tx`update stored_credentials set refresh_owner = 'stale-owner', refresh_lease_until = now() - interval '1 minute', exchange_version = ${row.version}, exchange_started_at = now() - interval '2 minutes' where id = ${row.id}`;
+    });
+
+    const result = await operation(
+      repository,
+      activeRing,
+      new Map<string, CredentialKind>([['abandoned', 'openai-codex']]),
+    ).rotateKeys();
+
+    expect(result).toEqual({
+      rotated: 0,
+      skipped: ['abandoned'],
+      remaining: 1,
+    });
+    const updated = await repository.findById(row.id);
+
+    if (updated === undefined)
+      throw new Error('abandoned Credential was not stored');
+    expect(updated.status).toBe('needs_login');
+    expect(updated.refreshOwner).toBeNull();
+    expect(updated.refreshLeaseUntil).toBeNull();
+    expect(updated.exchangeVersion).toBeNull();
+    expect(updated.exchangeStartedAt).toBeNull();
+  });
+
   it('An interrupted rotation completes on a second run', async () => {
     const rows = await Promise.all(
       ['one', 'two', 'three', 'four'].map((name) => add(name, 'api-key')),
@@ -560,7 +614,7 @@ describe('credential operations', () => {
     expect(result).toEqual({ rotated: 1, skipped: [], remaining: 0 });
   });
 
-  it('A rotation during a refresh', async () => {
+  it('Rotation skips a live lease', async () => {
     const row = await add('key', 'api-key');
     await setRefreshState(row.id);
     const references = new Map<string, CredentialKind>([['key', 'api-key']]);

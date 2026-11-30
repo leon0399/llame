@@ -14,6 +14,7 @@ import { revokeCodexRefreshToken } from './codex-login-client';
 import type { CodexOAuthEndpoint } from './codex-oauth';
 import { CREDENTIAL_KEY_RING } from './credential-key-ring';
 import type { CredentialKeyRing } from './credential-keys';
+import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from './credential-refresh-options';
 import type { CredentialKind } from './credential-resolver';
 import { StoredCredentialRepository } from './stored-credential.repository';
 import { writeStoredCredential } from './write-stored-credential';
@@ -271,33 +272,48 @@ export class CredentialOperations {
     for (let attempt = 0; attempt < 3; attempt += 1) {
       if (row === undefined || row.keyId === primary.id) return 'primary';
 
-      if (row.refreshOwner !== null || row.exchangeVersion !== null)
+      if (row.exchangeVersion !== null) {
+        await this.repository.markAbandonedExchangeNeedsLogin({
+          id: row.id,
+          version: row.version,
+          abandonedMs: DEFAULT_CREDENTIAL_REFRESH_OPTIONS.abandonedMs,
+        });
+
         return 'skipped';
+      }
 
       if (!this.ring.byId.has(row.keyId)) return 'skipped';
 
-      try {
-        const secret =
-          storedKind(row) === 'api-key'
-            ? openStaticKey(this.ring, row, row)
-            : openCodexLogin(this.ring, row, row);
+      const reencrypted = await this.reencryptRow(row);
 
-        const result = await this.repository.reencrypt({
-          id: row.id,
-          expectedVersion: row.version,
-          ...sealPayload(this.ring, row, secret),
-        });
+      if (reencrypted === 'skipped') return 'skipped';
 
-        if (result !== undefined) return 'rotated';
-      } catch (error) {
-        if (error instanceof CredentialDecryptError) return 'skipped';
-
-        throw error;
-      }
+      if (reencrypted) return 'rotated';
 
       row = await this.repository.findById(row.id);
     }
 
     return 'skipped';
+  }
+
+  private async reencryptRow(row: Row): Promise<boolean | 'skipped'> {
+    try {
+      const secret =
+        storedKind(row) === 'api-key'
+          ? openStaticKey(this.ring, row, row)
+          : openCodexLogin(this.ring, row, row);
+
+      return (
+        (await this.repository.reencrypt({
+          id: row.id,
+          expectedVersion: row.version,
+          ...sealPayload(this.ring, row, secret),
+        })) !== undefined
+      );
+    } catch (error) {
+      if (error instanceof CredentialDecryptError) return 'skipped';
+
+      throw error;
+    }
   }
 }

@@ -55,9 +55,8 @@ export async function readImportKey(input: ImportInput): Promise<string> {
   const buffer = Buffer.alloc(MAX_IMPORT_BYTES);
   let size = 0;
   const terminal = input.isTTY === true;
-  const setRawMode = input.setRawMode;
 
-  if (terminal) setRawMode?.(true);
+  if (terminal) input.setRawMode?.(true);
 
   try {
     for await (const chunk of input) {
@@ -68,7 +67,7 @@ export async function readImportKey(input: ImportInput): Promise<string> {
       if (progress.finished) return buffer.toString('utf8', 0, size);
     }
   } finally {
-    if (terminal) setRawMode?.(false);
+    if (terminal) input.setRawMode?.(false);
   }
 
   return buffer.toString('utf8', 0, size);

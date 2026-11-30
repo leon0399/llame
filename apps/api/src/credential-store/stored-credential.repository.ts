@@ -128,11 +128,12 @@ export class StoredCredentialRepository {
           payloadFormat: input.payloadFormat,
           payload: input.payload,
           version: sql`${storedCredentials.version} + 1`,
+          ...CLEAR_REFRESH_STATE,
           updatedAt: sql`now()`,
         })
         .where(sql`${atVersion(input.id, input.expectedVersion)}
-          and ${storedCredentials.refreshOwner} is null
-          and ${storedCredentials.exchangeVersion} is null`)
+          and ${storedCredentials.exchangeVersion} is null
+          and (${storedCredentials.refreshLeaseUntil} is null or ${storedCredentials.refreshLeaseUntil} <= now())`)
         .returning();
 
       return row;
