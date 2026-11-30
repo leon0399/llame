@@ -186,14 +186,16 @@ function encodeSearchRequest(
     respectIgnoreFiles: true,
     ...(after && { after }),
     bounds: {
-      ...(params.bounds.files !== null && { files: params.bounds.files }),
+      files: Math.min(
+        params.bounds.files ?? params.bounds.limit,
+        params.bounds.limit,
+      ),
       ...(params.bounds.bytes !== null && {
         bytes: BigInt(params.bounds.bytes),
       }),
       ...(params.bounds.fileBytes !== null && {
         fileBytes: BigInt(params.bounds.fileBytes),
       }),
-      ...(params.bounds.limit > 0 && { matches: params.bounds.limit }),
     },
   });
 }
@@ -255,35 +257,17 @@ function cutGroup(group: PassageGroup, inputHash: string, pageUnits: number) {
   };
 }
 
-function pageOverflows(options: {
-  readonly previous?: FsGrepPassage;
-  readonly passage: GrepPassage;
-  readonly hasMore: boolean;
-  readonly next: HubCursor;
-  readonly pageUnits: number;
-}): boolean {
-  const previous = options.previous;
-
-  const previousNative =
-    previous === undefined
-      ? undefined
-      : {
-          locator: `${previous.path}:L${previous.startLine}-${previous.endLine}`,
-          content: previous.content,
-          matches: previous.matches,
-        };
-
-  return (
-    grepPassageUnits(previousNative, options.passage) +
-      (options.hasMore ? continuationUnits(options.next) : 0) >
-    options.pageUnits
-  );
+function afterGroup(group: PassageGroup, inputHash: string): HubCursor {
+  return { after: { path: group.path, line: group.endLine }, inputHash };
 }
 
 function pageGroups(options: PageGroupsOptions): PageGroupsResult {
   const { groups, cappedGroups, params, inputHash, daemonHasMore } = options;
   const results: Array<FsGrepPassage> = [];
-  let previous: FsGrepPassage | undefined;
+  let previous: GrepPassage | undefined;
+  let last: PassageGroup | undefined;
+  let units = 0;
+  let files = 0;
 
   for (let index = 0; index < groups.length; index += 1) {
     const group = groups[index];
@@ -292,29 +276,22 @@ function pageGroups(options: PageGroupsOptions): PageGroupsResult {
 
     const passage = asNativePassage(group);
 
-    const next = {
-      after: { path: group.path, line: group.endLine },
-      inputHash,
-    };
-
     const hasMore = index + 1 < groups.length || daemonHasMore;
+    const startsFile = last?.path !== group.path;
+    const added = grepPassageUnits(previous, passage);
+
+    const reserve = hasMore
+      ? continuationUnits(afterGroup(group, inputHash))
+      : 0;
 
     if (
-      pageOverflows({
-        previous,
-        passage,
-        hasMore,
-        next,
-        pageUnits: params.bounds.pageUnits,
-      })
+      units + added + reserve > params.bounds.pageUnits ||
+      (startsFile && files >= params.bounds.limit && last !== undefined)
     ) {
-      if (previous !== undefined) {
+      if (last !== undefined) {
         return {
           results,
-          cursor: cursorEncode({
-            after: { path: previous.path, line: previous.endLine },
-            inputHash,
-          }),
+          cursor: cursorEncode(afterGroup(last, inputHash)),
         };
       }
 
@@ -324,8 +301,11 @@ function pageGroups(options: PageGroupsOptions): PageGroupsResult {
       return { results, cursor: cut.cursor };
     }
 
-    previous = toResultPassage(passage, cappedGroups.has(group));
-    results.push(previous);
+    if (startsFile) files += 1;
+    units += added;
+    last = group;
+    previous = passage;
+    results.push(toResultPassage(passage, cappedGroups.has(group)));
   }
 
   return { results };

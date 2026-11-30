@@ -141,7 +141,7 @@ describe('wire fs.grep', () => {
   });
 
   it('merges overlapping context, returns warning and consumed counters', async () => {
-    const { session } = sessionFor([
+    const { session, requests } = sessionFor([
       [
         match('src/a.ts', 2, 'needle one'),
         create(SearchFilesResponseSchema, {
@@ -194,6 +194,8 @@ describe('wire fs.grep', () => {
         },
       ],
     });
+    expect(requests[0]?.bounds?.files).toBe(BASE.bounds.limit);
+    expect(requests[0]?.bounds).not.toHaveProperty('matches');
   });
   it('caps excluded directory paths while retaining the lower-bound count', async () => {
     const { session } = sessionFor([
@@ -284,6 +286,56 @@ describe('wire fs.grep', () => {
       throw new Error('Expected successful grep results.');
     expect(result.results[19]).toMatchObject({ capped: true });
   });
+
+  it('charges earlier passages against the rendered page budget', async () => {
+    const { session } = sessionFor([
+      [
+        ...['a.ts', 'b.ts', 'c.ts'].map((path) =>
+          match(path, 1, `needle ${'x'.repeat(155)}`),
+        ),
+        ended(),
+      ],
+    ]);
+
+    const result = await searchHandlers['fs.grep']!(session, {
+      ...BASE,
+      bounds: { ...BASE.bounds, pageUnits: 460 },
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      complete: false,
+      results: [{ path: 'a.ts' }],
+    });
+    expect(result).toHaveProperty('cursor');
+  });
+
+  it('limits matched files per page without limiting matches in a file', async () => {
+    const { session } = sessionFor([
+      [
+        match('a.ts', 1, 'needle first'),
+        match('a.ts', 5, 'needle second'),
+        match('b.ts', 1, 'needle third'),
+        ended(),
+      ],
+    ]);
+
+    const result = await searchHandlers['fs.grep']!(session, {
+      ...BASE,
+      bounds: { ...BASE.bounds, limit: 1, pageUnits: 1000 },
+    });
+
+    expect(result).toMatchObject({
+      ok: true,
+      complete: false,
+      results: [
+        { path: 'a.ts', matches: [1] },
+        { path: 'a.ts', matches: [5] },
+      ],
+    });
+    expect(result).toHaveProperty('cursor');
+  });
+
   it('round-trips byte offsets through bounded-search cursors', async () => {
     const { session, requests } = sessionFor([
       [
