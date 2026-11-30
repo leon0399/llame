@@ -89,4 +89,6 @@ export type * from "./json-types";
 
 export type * from "./types";
 
+export type * from "./git-types";
+
 export type * from "./paths";

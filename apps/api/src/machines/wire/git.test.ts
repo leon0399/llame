@@ -110,6 +110,7 @@ describe('Git wire handlers', () => {
           worktrees: [
             {
               path: '/srv/repo',
+              canonicalPath: '/srv/repo',
               branch: 'main',
               head: 'a'.repeat(40),
               locked: false,
@@ -118,6 +119,7 @@ describe('Git wire handlers', () => {
             },
             {
               path: '/srv/missing',
+              canonicalPath: '/srv/real/missing',
               branch: null,
               head: null,
               locked: false,
@@ -145,6 +147,7 @@ describe('Git wire handlers', () => {
       worktrees: [
         {
           path: 'machine://host-a/srv/repo',
+          canonicalPath: 'machine://host-a/srv/repo',
           branch: 'main',
           head: 'a'.repeat(40),
           locked: false,
@@ -153,6 +156,7 @@ describe('Git wire handlers', () => {
         },
         {
           path: 'machine://host-a/srv/missing',
+          canonicalPath: 'machine://host-a/srv/real/missing',
           branch: null,
           head: null,
           locked: false,
@@ -161,6 +165,39 @@ describe('Git wire handlers', () => {
         },
       ],
     });
+  });
+
+  it('redacts malformed daemon paths at the typed inventory boundary', async () => {
+    const listWorktrees = vi.fn().mockResolvedValue({
+      result: {
+        case: 'worktrees',
+        value: {
+          mainRoot: '/srv/repo',
+          observedAt: { seconds: 1_700_000_000n, nanos: 0 },
+          expiresAt: { seconds: 1_700_000_005n, nanos: 0 },
+          complete: true,
+          worktrees: [
+            {
+              path: '/srv/repo',
+              canonicalPath: '',
+              branch: 'main',
+              head: 'a'.repeat(40),
+              locked: false,
+              prunable: false,
+              pathState: WorktreePathState.PRESENT,
+            },
+          ],
+        },
+      },
+    });
+
+    await expect(
+      gitHandlers['git.worktreeList'](
+        sessionWith({ listWorktrees }),
+        { envelope, source: '/srv/repo', options },
+        {},
+      ),
+    ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
   });
 
   it('maps a saturated inventory to a typed busy failure', async () => {

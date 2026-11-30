@@ -253,6 +253,8 @@ message Worktree {
   bool prunable = 5;
   // Filesystem evidence for the listed path. Denied entries are omitted entirely.
   WorktreePathState path_state = 6;
+  // Canonical target or deepest-existing-ancestor path, used for policy checks.
+  string canonical_path = 7;
 }
 
 message DeleteWorktreeRequest {

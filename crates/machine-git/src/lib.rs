@@ -921,16 +921,63 @@ fn root_snapshot(context: &Context) -> (machine_core::RootGuard, u64) {
 fn list_deadline() -> Instant {
     Instant::now() + LIST_TIMEOUT
 }
+enum ListingRootResolution {
+    Ready {
+        guard: machine_core::RootGuard,
+        generation: u64,
+        source: machine_core::GuardedPath,
+    },
+    Failure(GitFailure),
+    Refused(RpcStatus),
+}
+async fn resolve_listing_root(
+    context: Context,
+    coordinator: listing::ListingCoordinator,
+    repository: String,
+    deadline: Instant,
+) -> ListingRootResolution {
+    let cancellation = CancellationToken::new();
+    let operation = coordinator.run_blocking(deadline, &cancellation, move || {
+        let (guard, generation) = root_snapshot(&context);
+        let source = guard.resolve(&repository);
+        (guard, generation, source)
+    });
+    let result = tokio::time::timeout(
+        deadline.saturating_duration_since(Instant::now()),
+        operation,
+    )
+    .await;
+    match result {
+        Ok(Ok((guard, generation, Ok(source)))) => ListingRootResolution::Ready {
+            guard,
+            generation,
+            source,
+        },
+        Ok(Ok((_, _, Err(status)))) => ListingRootResolution::Refused(status),
+        Ok(Err(error)) => ListingRootResolution::Failure(error),
+        Err(_) => ListingRootResolution::Failure(failure(GitFailureReason::TimedOut, "")),
+    }
+}
 async fn list_worktrees_uncached(
+    coordinator: listing::ListingCoordinator,
     guard: machine_core::RootGuard,
     source: PathBuf,
     deadline: Instant,
     cancellation: CancellationToken,
 ) -> Result<Worktrees, GitFailure> {
-    let Some(entry) = nearest_git(&source, guard.roots()) else {
-        return Err(failure(GitFailureReason::NotARepository, ""));
-    };
-    let (_, source_common_dir) = checked_git_data(&entry, guard.roots())?;
+    let preflight_guard = guard.clone();
+    let preflight_source = source.clone();
+    let source_common_dir = coordinator
+        .run_blocking(deadline, &cancellation, move || {
+            let Some(entry) = nearest_git(&preflight_source, preflight_guard.roots()) else {
+                return Err(failure(GitFailureReason::NotARepository, ""));
+            };
+            checked_git_data(&entry, preflight_guard.roots()).map(|(_, common_dir)| common_dir)
+        })
+        .await??;
+    if cancellation.is_cancelled() {
+        return Err(failure(GitFailureReason::TimedOut, ""));
+    }
     let output = run_cancelled(
         &source,
         &["worktree", "list", "--porcelain", "-z"],
@@ -942,29 +989,51 @@ async fn list_worktrees_uncached(
         return Err(process_failure(&output));
     }
 
-    let (worktrees, partial) = classify_worktrees(
-        &guard,
-        &source,
-        &source_common_dir,
-        parse_worktrees(&output.stdout),
-    )?;
+    let classify_guard = guard.clone();
+    let classify_source = source.clone();
+    let classify_common_dir = source_common_dir.clone();
+    let output_stdout = output.stdout;
+    let (worktrees, partial) = coordinator
+        .run_blocking(deadline, &cancellation, move || {
+            classify_worktrees(
+                &classify_guard,
+                &classify_source,
+                &classify_common_dir,
+                parse_worktrees(&output_stdout),
+            )
+        })
+        .await??;
     if worktrees.is_empty() {
         return Err(failure(GitFailureReason::EntryChanged, ""));
     }
-    let source_guarded = guard
-        .resolve(&source.to_string_lossy())
-        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
-    if source_guarded.kind != machine_core::PathKind::Directory {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
-    }
-    let Some(source_entry) = nearest_git(&source, guard.roots()) else {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
-    };
-    let Ok((_, current_common_dir)) = checked_git_data(&source_entry, guard.roots()) else {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
-    };
-    if current_common_dir != source_common_dir {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
+    let revalidate_guard = guard.clone();
+    let revalidate_source = source.clone();
+    let revalidate_common_dir = source_common_dir.clone();
+    coordinator
+        .run_blocking(deadline, &cancellation, move || {
+            let source_guarded = revalidate_guard
+                .resolve(&revalidate_source.to_string_lossy())
+                .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+            if source_guarded.kind != machine_core::PathKind::Directory {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            let Some(source_entry) = nearest_git(&revalidate_source, revalidate_guard.roots())
+            else {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            };
+            let Ok((_, current_common_dir)) =
+                checked_git_data(&source_entry, revalidate_guard.roots())
+            else {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            };
+            if current_common_dir != revalidate_common_dir {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            Ok(())
+        })
+        .await??;
+    if cancellation.is_cancelled() {
+        return Err(failure(GitFailureReason::TimedOut, ""));
     }
     let observed = SystemTime::now();
     let expires = observed + listing::SNAPSHOT_TTL;
@@ -1001,6 +1070,7 @@ fn classify_worktrees(
         }
         let mut worktree = Worktree {
             path,
+            canonical_path: String::new(),
             branch: parsed.branch,
             head: parsed.head,
             locked: parsed.flags & PARSED_LOCKED != 0,
@@ -1015,6 +1085,7 @@ fn classify_worktrees(
             continue;
         };
         let canonical = guarded.canonical.clone();
+        worktree.canonical_path = canonical.to_string_lossy().into_owned();
         let is_main = index == 0;
         if is_main && canonical != source {
             return Err(failure(GitFailureReason::EntryChanged, ""));
@@ -1023,7 +1094,9 @@ fn classify_worktrees(
             return Err(failure(GitFailureReason::EntryChanged, ""));
         }
 
-        worktree.path = canonical.to_string_lossy().into_owned();
+        if guarded.kind != machine_core::PathKind::Missing {
+            worktree.path = canonical.to_string_lossy().into_owned();
+        }
         if guarded.kind == machine_core::PathKind::Missing {
             worktree.path_state = WorktreePathState::Missing as i32;
         } else {
@@ -1044,6 +1117,7 @@ fn classify_worktrees(
                         worktree.path_state = WorktreePathState::Present as i32;
                     }
                     _ => {
+                        partial = true;
                         worktree.path_state = WorktreePathState::Unknown as i32;
                         worktree.branch = None;
                         worktree.head = None;
@@ -1532,88 +1606,104 @@ impl GitService for Git {
         let requested = PathBuf::from(&input.path);
         let cache_guard = guard.clone();
         let cache_branch = branch.clone();
+        let mutation_listings = self.listings.clone();
         let result = self
             .create_cache
-            .run(&input.request_id, || async move {
-                let Some(entry) = nearest_git(&src, cache_guard.roots()) else {
-                    return Err(failure(GitFailureReason::NotARepository, ""));
-                };
-                let (_, common_dir) = checked_git_data(&entry, cache_guard.roots())?;
-                check_copy_source(&copy, &common_dir, cache_guard.roots())?;
-                match fs::symlink_metadata(&destination) {
-                    Ok(_) => return Err(invalid("worktree destination already exists")),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(_) => return Err(invalid("worktree destination cannot be inspected")),
-                }
-                let deadline = Instant::now() + Duration::from_secs(120);
-                repository(&src, &cache_guard, true, deadline).await?;
-                // Create the checkout detached first. The branch ref is created only after this
-                // succeeds, so a failed checkout cannot leave a ref that this request must guess
-                // ownership of.
-                let mut args = vec![
-                    std::ffi::OsString::from("worktree"),
-                    std::ffi::OsString::from("add"),
-                    std::ffi::OsString::from("--detach"),
-                    std::ffi::OsString::from("--end-of-options"),
-                ];
-                args.push(dst.as_os_str().to_os_string());
-                if let Some(ref b) = base {
-                    args.push(std::ffi::OsString::from(b));
-                }
-                let out = run_os(&src, &args, deadline).await;
-                if !succeed(&out) {
-                    return Err(process_failure(&out));
-                }
-                verify_created_worktree(&dst, &common_dir, cache_guard.roots())?;
-                let switch_args = vec![
-                    std::ffi::OsString::from("-C"),
-                    dst.as_os_str().to_os_string(),
-                    std::ffi::OsString::from("switch"),
-                    std::ffi::OsString::from("--no-track"),
-                    std::ffi::OsString::from("--create"),
-                    std::ffi::OsString::from(cache_branch.as_str()),
-                    std::ffi::OsString::from("--"),
-                ];
-                let switched = run_os(&src, &switch_args, deadline).await;
-                if !succeed(&switched) {
-                    // The detached checkout is ours; remove only that worktree. Never delete the
-                    // branch ref because another process may have created or advanced it.
-                    let remove_args = vec![
-                        std::ffi::OsString::from("worktree"),
-                        std::ffi::OsString::from("remove"),
-                        std::ffi::OsString::from("--end-of-options"),
-                        dst.as_os_str().to_os_string(),
-                    ];
-                    if verify_created_worktree(&dst, &common_dir, cache_guard.roots()).is_ok() {
-                        let _ = run_os(&src, &remove_args, Instant::now() + DEFAULT_TIMEOUT).await;
+            .run(&input.request_id, move || {
+                let mutation_listings = mutation_listings.clone();
+                async move {
+                    mutation_listings.invalidate_all().await;
+                    let result = async {
+                        let Some(entry) = nearest_git(&src, cache_guard.roots()) else {
+                            return Err(failure(GitFailureReason::NotARepository, ""));
+                        };
+                        let (_, common_dir) = checked_git_data(&entry, cache_guard.roots())?;
+                        check_copy_source(&copy, &common_dir, cache_guard.roots())?;
+                        match fs::symlink_metadata(&destination) {
+                            Ok(_) => return Err(invalid("worktree destination already exists")),
+                            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                            Err(_) => {
+                                return Err(invalid("worktree destination cannot be inspected"));
+                            }
+                        }
+                        let deadline = Instant::now() + Duration::from_secs(120);
+                        repository(&src, &cache_guard, true, deadline).await?;
+                        // Create the checkout detached first. The branch ref is created only after this
+                        // succeeds, so a failed checkout cannot leave a ref that this request must guess
+                        // ownership of.
+                        let mut args = vec![
+                            std::ffi::OsString::from("worktree"),
+                            std::ffi::OsString::from("add"),
+                            std::ffi::OsString::from("--detach"),
+                            std::ffi::OsString::from("--end-of-options"),
+                        ];
+                        args.push(dst.as_os_str().to_os_string());
+                        if let Some(ref b) = base {
+                            args.push(std::ffi::OsString::from(b));
+                        }
+                        let out = run_os(&src, &args, deadline).await;
+                        if !succeed(&out) {
+                            return Err(process_failure(&out));
+                        }
+                        verify_created_worktree(&dst, &common_dir, cache_guard.roots())?;
+                        let switch_args = vec![
+                            std::ffi::OsString::from("-C"),
+                            dst.as_os_str().to_os_string(),
+                            std::ffi::OsString::from("switch"),
+                            std::ffi::OsString::from("--no-track"),
+                            std::ffi::OsString::from("--create"),
+                            std::ffi::OsString::from(cache_branch.as_str()),
+                            std::ffi::OsString::from("--"),
+                        ];
+                        let switched = run_os(&src, &switch_args, deadline).await;
+                        if !succeed(&switched) {
+                            // The detached checkout is ours; remove only that worktree. Never delete the
+                            // branch ref because another process may have created or advanced it.
+                            let remove_args = vec![
+                                std::ffi::OsString::from("worktree"),
+                                std::ffi::OsString::from("remove"),
+                                std::ffi::OsString::from("--end-of-options"),
+                                dst.as_os_str().to_os_string(),
+                            ];
+                            if verify_created_worktree(&dst, &common_dir, cache_guard.roots())
+                                .is_ok()
+                            {
+                                let _ =
+                                    run_os(&src, &remove_args, Instant::now() + DEFAULT_TIMEOUT)
+                                        .await;
+                            }
+                            return Err(process_failure(&switched));
+                        }
+                        include::seed(&copy, &requested, deadline)
+                            .await
+                            .map_err(include::SeedError::into_failure)?;
+                        let head_args = vec![
+                            std::ffi::OsString::from("-C"),
+                            dst.as_os_str().to_os_string(),
+                            std::ffi::OsString::from("rev-parse"),
+                            std::ffi::OsString::from("--verify"),
+                            std::ffi::OsString::from("HEAD"),
+                        ];
+                        let hd = run_os(&src, &head_args, deadline).await;
+                        Ok(Worktree {
+                            path: dest,
+                            canonical_path: dst.to_string_lossy().into_owned(),
+                            branch: Some(cache_branch),
+                            head: succeed(&hd).then(|| line(&hd)),
+                            locked: false,
+                            prunable: false,
+                            path_state: WorktreePathState::Unspecified as i32,
+                        })
                     }
-                    return Err(process_failure(&switched));
+                    .await;
+                    mutation_listings.invalidate_all().await;
+                    result
                 }
-                include::seed(&copy, &requested, deadline)
-                    .await
-                    .map_err(include::SeedError::into_failure)?;
-                let head_args = vec![
-                    std::ffi::OsString::from("-C"),
-                    dst.as_os_str().to_os_string(),
-                    std::ffi::OsString::from("rev-parse"),
-                    std::ffi::OsString::from("--verify"),
-                    std::ffi::OsString::from("HEAD"),
-                ];
-                let hd = run_os(&src, &head_args, deadline).await;
-                Ok(Worktree {
-                    path: dest,
-                    branch: Some(cache_branch),
-                    head: succeed(&hd).then(|| line(&hd)),
-                    locked: false,
-                    prunable: false,
-                    path_state: WorktreePathState::Unspecified as i32,
-                })
             })
             .await
             .map_err(|_| RpcStatus::internal("idempotent work panicked"))?;
         if result.is_ok() {
             guard.verify_unchanged(&directory)?;
-            self.listings.invalidate_all().await;
         }
         let result = match result {
             Ok(mut w) => {
@@ -1639,18 +1729,38 @@ impl GitService for Git {
             }));
         }
         let deadline = list_deadline();
-        let (guard, generation) = root_snapshot(&self.context);
-        let source = guard.resolve(&request.get_ref().repository)?;
+        let root = resolve_listing_root(
+            self.context.clone(),
+            self.listings.clone(),
+            request.get_ref().repository.clone(),
+            deadline,
+        )
+        .await;
+        let (guard, generation, source) = match root {
+            ListingRootResolution::Ready {
+                guard,
+                generation,
+                source,
+            } => (guard, generation, source),
+            ListingRootResolution::Failure(error) => {
+                return Ok(Response::new(ListWorktreesResponse {
+                    result: Some(ListResult::Failure(error)),
+                }));
+            }
+            ListingRootResolution::Refused(status) => return Err(status),
+        };
         let key = listing::ListingKey {
             generation,
             source: source.canonical.clone(),
         };
         let operation_guard = guard.clone();
         let operation_source = source.canonical.clone();
+        let operation_coordinator = self.listings.clone();
         let read = self
             .listings
             .subscribe(key, move |cancellation| {
                 Box::pin(list_worktrees_uncached(
+                    operation_coordinator,
                     operation_guard,
                     operation_source,
                     deadline,
@@ -1693,31 +1803,41 @@ impl GitService for Git {
         let path = guard.resolve(&input.path)?;
         let roots = guard.roots().to_vec();
         let p = path.canonical.clone();
+        let mutation_listings = self.listings.clone();
         let result = self
             .delete_cache
-            .run(&input.request_id, || async move {
-                let Some(entry) = nearest_git(&p, &roots) else {
-                    return Err(failure(GitFailureReason::NotARepository, ""));
-                };
-                checked_git_data(&entry, &roots)?;
-                let args = vec![
-                    std::ffi::OsString::from("worktree"),
-                    std::ffi::OsString::from("remove"),
-                    std::ffi::OsString::from("--end-of-options"),
-                    p.as_os_str().to_os_string(),
-                ];
-                let out = run_os(&p, &args, Instant::now() + Duration::from_secs(120)).await;
-                if succeed(&out) {
-                    Ok(())
-                } else {
-                    Err(process_failure(&out))
+            .run(&input.request_id, move || {
+                let mutation_listings = mutation_listings.clone();
+                async move {
+                    mutation_listings.invalidate_all().await;
+                    let result = async {
+                        let Some(entry) = nearest_git(&p, &roots) else {
+                            return Err(failure(GitFailureReason::NotARepository, ""));
+                        };
+                        checked_git_data(&entry, &roots)?;
+                        let args = vec![
+                            std::ffi::OsString::from("worktree"),
+                            std::ffi::OsString::from("remove"),
+                            std::ffi::OsString::from("--end-of-options"),
+                            p.as_os_str().to_os_string(),
+                        ];
+                        let out =
+                            run_os(&p, &args, Instant::now() + Duration::from_secs(120)).await;
+                        if succeed(&out) {
+                            Ok(())
+                        } else {
+                            Err(process_failure(&out))
+                        }
+                    }
+                    .await;
+                    mutation_listings.invalidate_all().await;
+                    result
                 }
             })
             .await
             .map_err(|_| RpcStatus::internal("idempotent work panicked"))?;
         if result.is_ok() {
             guard.verify_unchanged(&path)?;
-            self.listings.invalidate_all().await;
         }
         Ok(Response::new(DeleteWorktreeResponse {
             result: Some(match result {
@@ -1770,6 +1890,40 @@ mod tests {
             listings: listing::ListingCoordinator::default(),
         });
         (git, repository)
+    }
+
+    fn commit_fixture(repository: &Path) {
+        fs::write(repository.join("README.md"), "initial\n").unwrap();
+        for args in [
+            vec!["config", "user.name", "Test"],
+            vec!["config", "user.email", "test@example.invalid"],
+            vec!["add", "README.md"],
+            vec!["commit", "-qm", "initial"],
+        ] {
+            assert!(
+                std::process::Command::new("git")
+                    .arg("-C")
+                    .arg(repository)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+    }
+
+    fn install_git_marker(temp: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let marker = temp.path().join("git-started");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!("#!/bin/sh\n: > '{}'\nexit 1\n", marker.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        (bin, marker)
     }
 
     #[test]
@@ -1919,6 +2073,7 @@ mod tests {
 
     #[tokio::test]
     async fn list_worktrees_returns_timestamps_and_path_evidence() {
+        let _path_lock = PATH_LOCK.lock().await;
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("allowed");
         let repository = root.join("repo");
@@ -2077,6 +2232,7 @@ mod tests {
         let Some(ListResult::Worktrees(worktrees)) = response.result else {
             panic!("expected a replaced-directory inventory")
         };
+        assert!(!worktrees.complete);
         let replaced = worktrees
             .worktrees
             .iter()
@@ -2150,7 +2306,7 @@ mod tests {
         fs::write(
             &shim,
             format!(
-                "#!/bin/sh\nprintf '%s\\n' \"$$\" >> '{}'\nsleep 1\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000'\n",
+                "#!/bin/sh\nprintf '%s\\n' \"$$\" >> '{}'\nsleep 3\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000'\n",
                 pids.display(),
                 repository.display()
             ),
@@ -2186,7 +2342,204 @@ mod tests {
             .collect();
         started.sort_unstable();
         started.dedup();
-        assert_eq!(started.len(), 1);
+        assert_eq!(started.len(), 1, "Git process ids: {started:?}");
+    }
+
+    #[tokio::test]
+    async fn blocked_metadata_times_out_without_starting_git_or_releasing_admission() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let (bin, marker) = install_git_marker(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        git.listings
+            .set_test_blocking_delay(Some(Duration::from_millis(5_500)));
+        let request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let task_git = Arc::clone(&git);
+        let started = Instant::now();
+        let first = tokio::spawn(async move { task_git.list_worktrees(request).await });
+        for _ in 0..100 {
+            if git.listings.test_blocking_started() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let second_git = Arc::clone(&git);
+        let second_repository = repository.clone();
+        let second = tokio::spawn(async move {
+            second_git
+                .list_worktrees(Request::new(ListWorktreesRequest {
+                    repository: second_repository.to_string_lossy().into_owned(),
+                }))
+                .await
+        });
+        for _ in 0..100 {
+            if git.listings.test_blocking_started_count() >= 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let response = first.await.unwrap().unwrap().into_inner();
+        let response_elapsed = started.elapsed();
+        let third = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let second = second.await.unwrap().unwrap().into_inner();
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        let blocked_started = git.listings.test_blocking_started_count() >= 2;
+        git.listings.set_test_blocking_delay(None);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(response_elapsed < Duration::from_secs(6));
+        assert!(blocked_started);
+        assert!(!marker.exists());
+        assert!(matches!(
+            response.result,
+            Some(ListResult::Failure(GitFailure {
+                reason,
+                ..
+            })) if reason == GitFailureReason::TimedOut as i32
+        ));
+        assert!(matches!(
+            second.result,
+            Some(ListResult::Failure(GitFailure {
+                reason,
+                ..
+            })) if reason == GitFailureReason::TimedOut as i32
+        ));
+        assert!(matches!(
+            third.result,
+            Some(ListResult::Failure(GitFailure {
+                reason,
+                ..
+            })) if reason == GitFailureReason::Busy as i32
+        ));
+    }
+
+    #[tokio::test]
+    async fn missing_worktree_retains_its_listed_path_through_a_symlink_ancestor() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let root = repository.parent().unwrap();
+        let target = root.join("target");
+        let alias = root.join("alias");
+        fs::create_dir_all(&target).unwrap();
+        std::os::unix::fs::symlink(&target, &alias).unwrap();
+        let listed = alias.join("missing");
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000worktree {}\\000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\000branch refs/heads/missing\\000prunable reason\\000\\000'\n",
+                repository.display(),
+                listed.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a complete inventory with missing path evidence")
+        };
+        let missing = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == listed.to_string_lossy())
+            .unwrap();
+        assert_eq!(
+            missing.canonical_path,
+            target.join("missing").to_string_lossy()
+        );
+        assert_eq!(missing.path_state, WorktreePathState::Missing as i32);
+        assert_eq!(missing.branch.as_deref(), Some("missing"));
+        assert!(worktrees.complete);
+    }
+
+    #[tokio::test]
+    async fn failed_create_invalidates_a_primed_inventory() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        commit_fixture(&repository);
+        let initial = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(initial.result, Some(ListResult::Worktrees(_))));
+
+        let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("git"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\ncase \"$*\" in\n  *' worktree add '*) exec '{}' \"$@\" ;;\n  *' switch --no-track --create '*) exit 1 ;;\n  *' worktree remove '*) exit 1 ;;\n  *) exec '{}' \"$@\" ;;\nesac\n",
+                real_git.display(),
+                real_git.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let destination = repository.parent().unwrap().join("partial");
+        let response = git
+            .create_worktree(Request::new(CreateWorktreeRequest {
+                request_id: "partial-create".into(),
+                repository: repository.to_string_lossy().into_owned(),
+                branch: "partial".into(),
+                base: None,
+                path: destination.to_string_lossy().into_owned(),
+                copy_source: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(matches!(response.result, Some(CreateResult::Failure(_))));
+        assert!(destination.exists());
+
+        let (guard, generation) = git.context.guard_with_generation();
+        let source = guard.resolve(&repository.to_string_lossy()).unwrap();
+        let read = git
+            .listings
+            .subscribe(
+                listing::ListingKey {
+                    generation,
+                    source: source.canonical,
+                },
+                |_| Box::pin(async { Ok(Worktrees::default()) }),
+            )
+            .await
+            .unwrap();
+        let listing::ListingRead::Shared(subscription) = read else {
+            panic!("failed mutation must invalidate the primed inventory")
+        };
+        let _ = subscription
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await;
     }
 
     #[tokio::test]
@@ -2326,6 +2679,7 @@ mod tests {
     }
     #[tokio::test]
     async fn create_worktree_rejects_parent_repository_outside_roots() {
+        let _path_lock = PATH_LOCK.lock().await;
         let temp = tempfile::tempdir().unwrap();
         let outside = temp.path().to_path_buf();
         let root = temp.path().join("root");

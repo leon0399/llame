@@ -1,5 +1,6 @@
 //! Shared, bounded worktree inventory coordination.
 
+use crate::failure;
 use machine_protocol::v1::{GitFailure, GitFailureReason, Worktrees};
 use std::{
     collections::{HashMap, VecDeque},
@@ -12,12 +13,52 @@ use std::{
     },
     time::{Duration, Instant},
 };
-use tokio::sync::{Mutex, Notify};
+use tokio::sync::{Mutex, Notify, Semaphore};
 use tokio_util::sync::CancellationToken;
 
 pub const SNAPSHOT_TTL: Duration = Duration::from_secs(5);
 pub const MAX_SNAPSHOTS: usize = 64;
 pub const MAX_ACTIVE_LISTINGS: usize = 2;
+
+#[cfg(test)]
+use std::sync::atomic::AtomicU64;
+
+#[cfg(test)]
+#[derive(Default)]
+struct TestBlockingControl {
+    delay_ms: AtomicU64,
+    started: AtomicU64,
+}
+
+#[cfg(test)]
+impl TestBlockingControl {
+    fn set_delay(&self, delay: Option<Duration>) {
+        self.started.store(0, Ordering::Release);
+        self.delay_ms.store(
+            delay.map_or(0, |value| {
+                value.as_millis().min(u128::from(u64::MAX)) as u64
+            }),
+            Ordering::Release,
+        );
+    }
+
+    fn started(&self) -> bool {
+        self.started.load(Ordering::Acquire) > 0
+    }
+
+    fn started_count(&self) -> u64 {
+        self.started.load(Ordering::Acquire)
+    }
+
+    fn apply(&self) {
+        let delay = self.delay_ms.load(Ordering::Acquire);
+        if delay == 0 {
+            return;
+        }
+        self.started.fetch_add(1, Ordering::Release);
+        std::thread::sleep(Duration::from_millis(delay));
+    }
+}
 
 pub type ListingResult = Result<Worktrees, GitFailure>;
 type ListingFuture = Pin<Box<dyn Future<Output = ListingResult> + Send>>;
@@ -63,6 +104,30 @@ impl SharedListing {
             notified.await;
         }
     }
+
+    fn try_add_subscriber(&self) -> bool {
+        let mut current = self.subscribers.load(Ordering::Acquire);
+        loop {
+            if current == 0 || self.cancellation.is_cancelled() {
+                return false;
+            }
+            match self.subscribers.compare_exchange_weak(
+                current,
+                current + 1,
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
+                Ok(_) => return true,
+                Err(updated) => current = updated,
+            }
+        }
+    }
+
+    fn remove_subscriber(&self) {
+        if self.subscribers.fetch_sub(1, Ordering::AcqRel) == 1 {
+            self.cancellation.cancel();
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -86,9 +151,7 @@ impl ListingSubscription {
 
 impl Drop for ListingSubscription {
     fn drop(&mut self) {
-        if self.shared.subscribers.fetch_sub(1, Ordering::AcqRel) == 1 {
-            self.shared.cancellation.cancel();
-        }
+        self.shared.remove_subscriber();
     }
 }
 
@@ -106,9 +169,23 @@ struct CoordinatorState {
     order: VecDeque<ListingKey>,
 }
 
-#[derive(Clone, Default)]
+#[derive(Clone)]
 pub struct ListingCoordinator {
     state: Arc<Mutex<CoordinatorState>>,
+    blocking: Arc<Semaphore>,
+    #[cfg(test)]
+    blocking_test: Arc<TestBlockingControl>,
+}
+
+impl Default for ListingCoordinator {
+    fn default() -> Self {
+        Self {
+            state: Arc::new(Mutex::new(CoordinatorState::default())),
+            blocking: Arc::new(Semaphore::new(MAX_ACTIVE_LISTINGS)),
+            #[cfg(test)]
+            blocking_test: Arc::new(TestBlockingControl::default()),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -135,10 +212,9 @@ impl ListingCoordinator {
             if let Some(cached) = state.cache.get(&key) {
                 ListingRead::Cached(cached.value.clone())
             } else if let Some(shared) = state.in_flight.get(&key) {
-                if shared.epoch != state.epoch || shared.cancellation.is_cancelled() {
+                if shared.epoch != state.epoch || !shared.try_add_subscriber() {
                     return Err(busy_failure());
                 }
-                shared.subscribers.fetch_add(1, Ordering::AcqRel);
                 ListingRead::Shared(ListingSubscription {
                     shared: Arc::clone(shared),
                 })
@@ -168,6 +244,71 @@ impl ListingCoordinator {
         state.epoch = state.epoch.wrapping_add(1);
         state.cache.clear();
         state.order.clear();
+    }
+
+    pub async fn run_blocking<F, R>(
+        &self,
+        deadline: Instant,
+        cancellation: &CancellationToken,
+        work: F,
+    ) -> Result<R, GitFailure>
+    where
+        F: FnOnce() -> R + Send + 'static,
+        R: Send + 'static,
+    {
+        let permit = self
+            .blocking
+            .clone()
+            .try_acquire_owned()
+            .map_err(|_| busy_failure())?;
+        if cancellation.is_cancelled() || Instant::now() >= deadline {
+            return Err(timeout_failure());
+        }
+        #[cfg(test)]
+        let blocking_test = Arc::clone(&self.blocking_test);
+        let worker_cancellation = cancellation.clone();
+        let mut operation = tokio::task::spawn_blocking(move || {
+            let _permit = permit;
+            if worker_cancellation.is_cancelled() || Instant::now() >= deadline {
+                return None;
+            }
+            #[cfg(test)]
+            blocking_test.apply();
+            if worker_cancellation.is_cancelled() || Instant::now() >= deadline {
+                return None;
+            }
+            Some(work())
+        });
+        tokio::select! {
+            result = &mut operation => {
+                let Some(result) = result.map_err(|_| failure(GitFailureReason::GitFailed, ""))? else {
+                    return Err(timeout_failure());
+                };
+                if cancellation.is_cancelled() || Instant::now() >= deadline {
+                    return Err(timeout_failure());
+                }
+                Ok(result)
+            }
+            () = cancellation.cancelled() => Err(timeout_failure()),
+            () = tokio::time::sleep(deadline.saturating_duration_since(Instant::now())) => {
+                Err(timeout_failure())
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_test_blocking_delay(&self, delay: Option<Duration>) {
+        self.blocking_test.set_delay(delay);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_blocking_started(&self) -> bool {
+        self.blocking_test.started()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn test_blocking_started_count(&self) -> u64 {
+        self.blocking_test.started_count()
     }
 
     async fn finish(&self, key: ListingKey, shared: Arc<SharedListing>, result: ListingResult) {
@@ -258,6 +399,7 @@ mod tests {
         Worktrees {
             worktrees: vec![Worktree {
                 path: path.into(),
+                canonical_path: path.into(),
                 ..Worktree::default()
             }],
             main_root: path.into(),
@@ -460,6 +602,40 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancellation_during_blocking_stage_skips_work_dispatch() {
+        let coordinator = ListingCoordinator::default();
+        coordinator.set_test_blocking_delay(Some(Duration::from_millis(100)));
+        let token = CancellationToken::new();
+        let dispatched = Arc::new(AtomicUsize::new(0));
+        let work_dispatched = Arc::clone(&dispatched);
+        let worker = {
+            let coordinator = coordinator.clone();
+            let token = token.clone();
+            tokio::spawn(async move {
+                coordinator
+                    .run_blocking(Instant::now() + Duration::from_secs(1), &token, move || {
+                        work_dispatched.fetch_add(1, Ordering::Relaxed);
+                    })
+                    .await
+            })
+        };
+        for _ in 0..100 {
+            if coordinator.test_blocking_started() {
+                break;
+            }
+            sleep(Duration::from_millis(1)).await;
+        }
+        token.cancel();
+        assert_eq!(
+            worker.await.unwrap().unwrap_err().reason,
+            GitFailureReason::TimedOut as i32
+        );
+        sleep(Duration::from_millis(120)).await;
+        assert_eq!(dispatched.load(Ordering::Relaxed), 0);
+        coordinator.set_test_blocking_delay(None);
+    }
+
+    #[tokio::test]
     async fn root_generation_and_invalidation_force_new_work() {
         let coordinator = ListingCoordinator::default();
         let calls = Arc::new(AtomicUsize::new(0));
@@ -583,6 +759,16 @@ mod tests {
             .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
             .await;
         assert_eq!(result.unwrap_err().reason, GitFailureReason::Busy as i32);
+    }
+
+    #[test]
+    fn zero_subscribers_cannot_be_resurrected_before_cancellation_signal() {
+        let shared = SharedListing::new(0);
+        shared.subscribers.store(0, Ordering::Release);
+
+        assert!(!shared.try_add_subscriber());
+        assert_eq!(shared.subscribers.load(Ordering::Acquire), 0);
+        assert!(!shared.cancellation.is_cancelled());
     }
 
     #[tokio::test]

@@ -47,6 +47,8 @@ const WORKTREE_PATH_STATES: Record<
   [WorktreePathState.UNKNOWN]: 'unknown',
 };
 
+const INVALID_GIT_PATH_ERROR = 'Git returned a path that cannot be rendered.';
+
 const OPERATION_KINDS: Record<
   OperationKind,
   'merge' | 'rebase' | 'am' | 'cherry-pick' | 'revert' | 'bisect' | undefined
@@ -79,8 +81,7 @@ function hostPath(session: MachineSession, value: string): string {
 function locator(session: MachineSession, value: string): string {
   const rendered = formatMachineLocator(session.name, value);
 
-  if (rendered === undefined)
-    throw new Error(`Git returned a path that cannot be rendered: ${value}`);
+  if (rendered === undefined) throw new Error(INVALID_GIT_PATH_ERROR);
 
   return rendered;
 }
@@ -188,6 +189,40 @@ function stateResult(session: MachineSession, state: Status): GitStateResult {
     })),
     remotes: state.repository.remotes,
   };
+}
+
+type WireWorktree = {
+  readonly path: string;
+  readonly canonicalPath: string;
+  readonly branch?: string;
+  readonly head?: string;
+  readonly locked: boolean;
+  readonly prunable: boolean;
+  readonly pathState: WorktreePathState;
+};
+
+function mapWorktreeEntries(
+  session: MachineSession,
+  entries: ReadonlyArray<WireWorktree>,
+) {
+  return entries.map((w) => {
+    const pathState = WORKTREE_PATH_STATES[w.pathState];
+
+    if (pathState === undefined)
+      throw new Error(
+        'GitService.ListWorktrees returned an unknown path state.',
+      );
+
+    return {
+      path: locator(session, w.path),
+      canonicalPath: locator(session, w.canonicalPath),
+      branch: w.branch ?? null,
+      head: w.head ?? null,
+      locked: w.locked,
+      prunable: w.prunable,
+      pathState,
+    };
+  });
 }
 
 export const gitHandlers: GitHandlers = {
@@ -312,39 +347,30 @@ export const gitHandlers: GitHandlers = {
     if (response.result.case !== 'worktrees')
       throw new Error('GitService.ListWorktrees returned no result.');
 
-    const observedAt = response.result.value.observedAt;
-    const expiresAt = response.result.value.expiresAt;
-    const mainRoot = locator(session, response.result.value.mainRoot);
+    try {
+      const observedAt = response.result.value.observedAt;
+      const expiresAt = response.result.value.expiresAt;
+      const mainRoot = locator(session, response.result.value.mainRoot);
 
-    if (observedAt === undefined || expiresAt === undefined)
-      throw new Error(
-        'GitService.ListWorktrees returned no observation timestamps.',
-      );
+      if (observedAt === undefined || expiresAt === undefined)
+        throw new Error(
+          'GitService.ListWorktrees returned no observation timestamps.',
+        );
 
-    return {
-      status: 'ok',
-      mainRoot,
-      observedAt: timestampDate(observedAt).toISOString(),
-      expiresAt: timestampDate(expiresAt).toISOString(),
-      complete: response.result.value.complete,
-      worktrees: response.result.value.worktrees.map((w) => {
-        const pathState = WORKTREE_PATH_STATES[w.pathState];
+      return {
+        status: 'ok',
+        mainRoot,
+        observedAt: timestampDate(observedAt).toISOString(),
+        expiresAt: timestampDate(expiresAt).toISOString(),
+        complete: response.result.value.complete,
+        worktrees: mapWorktreeEntries(session, response.result.value.worktrees),
+      };
+    } catch (error) {
+      if (error instanceof Error && error.message === INVALID_GIT_PATH_ERROR)
+        return { status: 'error', type: 'git_failed', stderr: '' };
 
-        if (pathState === undefined)
-          throw new Error(
-            'GitService.ListWorktrees returned an unknown path state.',
-          );
-
-        return {
-          path: locator(session, w.path),
-          branch: w.branch ?? null,
-          head: w.head ?? null,
-          locked: w.locked,
-          prunable: w.prunable,
-          pathState,
-        };
-      }),
-    };
+      throw error;
+    }
   },
   'git.worktreeRemove': async (session, params, options) => {
     const response = await session.clients.git.deleteWorktree(
