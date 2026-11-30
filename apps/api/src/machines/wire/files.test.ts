@@ -625,6 +625,29 @@ describe('wire file handlers', () => {
     await expect(readMediaSignature(fake, path)).resolves.toBeUndefined();
   });
 
+  it('discards a signature when the byte stream reports an I/O failure', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
+      (async function* () {
+        await Promise.resolve();
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'size', value: 40n },
+        });
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'chunk', value: Buffer.from('%PDF-1.7') },
+        });
+        yield create(ReadBytesResponseSchema, {
+          result: {
+            case: 'failure',
+            value: { reason: FileFailureReason.IO, message: 'Read failed.' },
+          },
+        });
+      })(),
+    );
+
+    await expect(readMediaSignature(fake, path)).resolves.toBeUndefined();
+  });
+
   it('refuses a UTF-8-valid PDF before the text path decodes it', async () => {
     const fake = session();
     const pdf = Buffer.from('%PDF-1.7\nThis is valid UTF-8 text.');
@@ -656,22 +679,10 @@ describe('wire file handlers', () => {
     expect(fake.clients.files.readLines).not.toHaveBeenCalled();
   });
 
-  it('keeps mixed line endings and terminal-newline state for raw reads', async () => {
+  it('preserves the BOM and exact line endings for raw reads', async () => {
     const fake = session();
-    const source = Buffer.from('one\r\ntwo\nthree\r\nfour');
-
-    vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
-      (async function* () {
-        await Promise.resolve();
-
-        yield create(ReadBytesResponseSchema, {
-          result: { case: 'size', value: BigInt(source.byteLength) },
-        });
-        yield create(ReadBytesResponseSchema, {
-          result: { case: 'chunk', value: source },
-        });
-      })(),
-    );
+    const source = Buffer.from('\uFEFFone\r\ntwo\nthree\r\nfour');
+    mockByteStream(fake, BigInt(source.byteLength), source);
 
     const result = await readHandler(fake, {
       envelope,
@@ -682,7 +693,7 @@ describe('wire file handlers', () => {
     expect(result).toMatchObject({
       status: 'success',
       representation: 'raw',
-      content: 'one\r\ntwo\nthree\r\nfour',
+      content: '\uFEFFone\r\ntwo\nthree\r\nfour',
       lineCount: 4,
       truncated: false,
     });
@@ -711,9 +722,12 @@ describe('wire file handlers', () => {
     expect(fake.clients.files.readLines).toHaveBeenCalled();
   });
 
-  it('rejects malformed UTF-8 in a complete raw stream', async () => {
+  it.each([
+    ['malformed UTF-8', Uint8Array.of(0xc3, 0x28)],
+    ['a PDF with valid UTF-8 bytes', Buffer.from('%PDF-1.7\n')],
+  ])('rejects %s in a complete raw stream', async (_, bytes) => {
     const fake = session();
-    mockByteStream(fake, 2n, Uint8Array.of(0xc3, 0x28));
+    mockByteStream(fake, BigInt(bytes.byteLength), bytes);
 
     await expect(
       readHandler(fake, {
