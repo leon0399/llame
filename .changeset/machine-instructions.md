@@ -7,10 +7,10 @@
   `/**` admits a directory and its descendants, and any other entry admits one
   exact file for stat, read, edit, and write, without allowing a directory
   listing, search, Workspace entry, or git operation. `llame-machine paths add`,
-  `paths remove`, and `paths list` replace the `roots` commands, and
-  `llame-machine paths migrate` converts an existing configuration, backs it up
-  to `config.toml.bak`, and preserves its limits. A configuration that still has
-  `roots` fails startup with a diagnostic naming the command. The daemon reports
+  `paths remove`, and `paths list` replace the `roots` commands. Operators must
+  replace existing `roots` entries with recursive `paths` entries manually and
+  preserve their limits. The daemon rejects `roots` as an unknown field, with no
+  migration command or automatic repair. The daemon reports
   `LLAME.md` beside its `config.toml` as the Machine instruction file, and the
   `ListPaths` response carries one ordered list with explicit scope and that path.
   `paths.list` replaces `roots.list` without a legacy payload fallback. Protocol

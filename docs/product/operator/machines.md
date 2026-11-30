@@ -267,7 +267,8 @@ backup.
    because a reject also sees the projected path.
 5. Register the host's paths with `llame-machine paths add`, as described
    under [Register paths](#register-paths). A configuration that still has
-   `roots` fails startup until you run `llame-machine paths migrate`.
+   `roots` fails startup. Follow [Migrate from roots](#migrate-from-roots) to
+   replace it manually.
 
 An existing host Chat detaches with `executor_absent` when the configuration has
 no entry named after its stored executor. A Chat that names a Machine the
@@ -363,25 +364,23 @@ kept elsewhere, is refused the same way rather than reported as a locator.
 
 ### Migrate from roots
 
-This release replaces `roots` with `paths`. Startup refuses a configuration that
-still has `roots`, and the diagnostic names the command to run. Stop the daemon,
-then run as its user:
+This release replaces `roots` with `paths`. The daemon rejects the removed key
+as an unknown field. It provides no legacy parser, migration command, or
+automatic repair.
 
-```bash
-llame-machine paths migrate
-```
+1. Stop the daemon.
+2. Save a copy of its `config.toml` for rollback.
+3. Replace `roots` with `paths` manually. Append `/**` to each old directory
+   address. Use `/**` for `/` and preserve `[limits]`.
+4. Deploy matching hub and daemon releases together, then start them.
 
-The command turns each root into a recursive entry, preserves `[limits]`, copies
-the old file to `config.toml.bak`, and replaces `config.toml`. It refuses a file
-that has both `roots` and `paths` or an existing `config.toml.bak`. Move an
-existing backup aside before retrying. The command reports `nothing to migrate`
-when the file has no `roots`.
+For example, replace `roots = ["/srv/work", "/"]` with
+`paths = ["/srv/work/**", "/**"]`.
 
-Deploy matching hub and daemon releases together because the path-list protocol
-changes. To roll back, stop the hub's API and workers and each affected daemon.
-Restore each daemon's `config.toml.bak` as `config.toml`. Restore the matching
-previous hub and daemon releases, then start them together. Restoring only the
-daemon leaves a protocol mismatch.
+To roll back, stop the hub's API and workers and each affected daemon. Restore
+each daemon's saved configuration. Restore the matching previous hub and daemon
+releases, then start them together. Restoring only the daemon leaves a protocol
+mismatch.
 
 ## Machine limits
 

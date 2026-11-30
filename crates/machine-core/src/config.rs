@@ -41,30 +41,6 @@ pub struct Config {
     pub limits: Limits,
 }
 
-/// The on-disk shape, read leniently enough to name a removed setting.
-#[derive(Debug, Default, Deserialize)]
-#[serde(default, deny_unknown_fields)]
-struct RawConfig {
-    paths: Option<Vec<String>>,
-    roots: Option<Vec<String>>,
-    limits: Limits,
-}
-
-impl RawConfig {
-    fn into_config(self, file: &Path) -> Result<Config, ConfigError> {
-        if self.roots.is_some() {
-            return Err(ConfigError::Invalid(format!(
-                "{} uses the removed `roots` setting. Run `llame-machine paths migrate` to convert it to `paths`.",
-                file.display()
-            )));
-        }
-        Ok(Config {
-            paths: self.paths.unwrap_or_default(),
-            limits: self.limits,
-        })
-    }
-}
-
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
     #[error("cannot read {path}: {source}")]
@@ -81,73 +57,25 @@ pub fn config_file(config_dir: &Path) -> PathBuf {
     config_dir.join("config.toml")
 }
 
-/// The file's text, or `None` when it does not exist.
-fn read(file: &Path) -> Result<Option<String>, ConfigError> {
-    match fs::read_to_string(file) {
-        Ok(text) => Ok(Some(text)),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(source) => Err(ConfigError::Read {
-            path: file.to_path_buf(),
-            source,
-        }),
-    }
-}
-
 impl Config {
     /// The configuration on disk; a missing file is the empty default.
     pub fn load(file: &Path) -> Result<Self, ConfigError> {
-        let Some(text) = read(file)? else {
-            return Ok(Self::default());
+        let text = match fs::read_to_string(file) {
+            Ok(text) => text,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(Self::default()),
+            Err(source) => {
+                return Err(ConfigError::Read {
+                    path: file.to_path_buf(),
+                    source,
+                });
+            }
         };
-        let raw: RawConfig = toml::from_str(&text).map_err(|error| ConfigError::Parse {
+        let config: Self = toml::from_str(&text).map_err(|error| ConfigError::Parse {
             path: file.to_path_buf(),
             message: error.to_string(),
         })?;
-        let config = raw.into_config(file)?;
         config.validate()?;
         Ok(config)
-    }
-
-    /// The configuration a legacy `roots` setting becomes, or `None` when the
-    /// file already uses `paths`. The caller backs up the file, then saves.
-    pub fn migrate(file: &Path) -> Result<Option<Self>, ConfigError> {
-        let Some(text) = read(file)? else {
-            return Ok(None);
-        };
-        let raw: RawConfig = toml::from_str(&text).map_err(|error| ConfigError::Parse {
-            path: file.to_path_buf(),
-            message: error.to_string(),
-        })?;
-        let Some(roots) = raw.roots else {
-            return Ok(None);
-        };
-        if raw.paths.is_some() {
-            return Err(ConfigError::Invalid(format!(
-                "{} uses both `roots` and `paths`; remove one before migration",
-                file.display()
-            )));
-        }
-        let mut paths = Vec::with_capacity(roots.len());
-        for root in roots {
-            if !root.starts_with('/') || root.contains('\0') {
-                return Err(ConfigError::Invalid(format!(
-                    "root {root:?} is not an absolute path"
-                )));
-            }
-            paths.push(
-                PathEntry {
-                    path: crate::guard::normalize(Path::new(&root)),
-                    recursive: true,
-                }
-                .text(),
-            );
-        }
-        let config = Self {
-            paths,
-            limits: raw.limits,
-        };
-        config.validate()?;
-        Ok(Some(config))
     }
 
     fn validate(&self) -> Result<(), ConfigError> {
@@ -264,60 +192,17 @@ mod tests {
     }
 
     #[test]
-    fn refuses_legacy_roots_and_names_the_migration() {
+    fn refuses_removed_roots_without_changing_the_file() {
         let dir = tempfile::tempdir().unwrap();
         let file = config_file(dir.path());
-        fs::write(&file, "roots = [\"/srv\"]\n").unwrap();
-        let error = Config::load(&file).unwrap_err().to_string();
-        assert!(error.contains("paths migrate"), "{error}");
-    }
-
-    #[test]
-    fn migration_translates_roots_and_keeps_limits() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = config_file(dir.path());
-        fs::write(
-            &file,
-            "roots = [\"/\", \"/srv//work\"]\n[limits]\nmax_running_jobs = 3\njob_output_bytes = 7\n",
-        )
-        .unwrap();
-        let migrated = Config::migrate(&file).unwrap().unwrap();
-        assert_eq!(migrated.paths, vec!["/**", "/srv/work/**"]);
-        assert_eq!(
-            migrated.limits,
-            Limits {
-                max_running_jobs: 3,
-                job_output_bytes: 7,
-            }
-        );
-    }
-
-    #[test]
-    fn migration_keeps_literal_star_directory_scope() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = config_file(dir.path());
-        for root in ["/srv/**", "/srv/**/", "/srv/work/../**"] {
-            fs::write(&file, format!("roots = [{root:?}]\n")).unwrap();
-            let migrated = Config::migrate(&file).unwrap().unwrap();
-            assert_eq!(migrated.paths, vec!["/srv/**/**"]);
-            let guard = crate::guard::RootGuard::new(&migrated.paths);
-            assert!(guard.resolve("/srv/sibling").is_err());
+        for text in [
+            "roots = [\"/srv\"]\n",
+            "roots = [\"/srv\"]\npaths = [\"/srv/**\"]\n",
+        ] {
+            fs::write(&file, text).unwrap();
+            let error = Config::load(&file).unwrap_err().to_string();
+            assert!(error.contains("unknown field `roots`"), "{error}");
+            assert_eq!(fs::read_to_string(&file).unwrap(), text);
         }
-    }
-
-    #[test]
-    fn migration_refuses_a_mixed_configuration() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = config_file(dir.path());
-        fs::write(&file, "roots = [\"/srv\"]\npaths = [\"/srv/**\"]\n").unwrap();
-        assert!(Config::migrate(&file).is_err());
-    }
-
-    #[test]
-    fn migration_is_a_no_op_for_paths() {
-        let dir = tempfile::tempdir().unwrap();
-        let file = config_file(dir.path());
-        fs::write(&file, "paths = [\"/srv/**\"]\n").unwrap();
-        assert!(Config::migrate(&file).unwrap().is_none());
     }
 }

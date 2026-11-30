@@ -3,7 +3,6 @@
 use std::{
     fs,
     io::Write,
-    os::unix::fs::OpenOptionsExt,
     path::{Path, PathBuf},
     process::ExitCode,
 };
@@ -70,8 +69,6 @@ enum PathsAction {
     },
     /// List the registered paths in configuration order.
     List,
-    /// Convert the removed `roots` setting to `paths`.
-    Migrate,
 }
 
 #[derive(Clone, Copy, Subcommand)]
@@ -167,17 +164,13 @@ fn path_text(path: &Path) -> anyhow::Result<String> {
 
 fn paths_command(action: PathsAction) -> anyhow::Result<ExitCode> {
     let file = config_path();
-    let _lock = if matches!(&action, PathsAction::List | PathsAction::Migrate) {
+    let _lock = if matches!(&action, PathsAction::List) {
         None
     } else {
         Some(config_lock(&file)?)
     };
-    if matches!(action, PathsAction::Migrate) {
-        return migrate(&file);
-    }
     let mut config = Config::load(&file)?;
     match action {
-        PathsAction::Migrate => unreachable!("handled before loading the configuration"),
         PathsAction::List => {
             for path in &config.paths {
                 out(&format!("{path}\n"))?;
@@ -242,36 +235,6 @@ fn paths_command(action: PathsAction) -> anyhow::Result<ExitCode> {
             out(&format!("{}\n", entry.text()))?;
         }
     }
-    Ok(ExitCode::SUCCESS)
-}
-
-/// Backs up a legacy configuration, then replaces it atomically.
-fn migrate(file: &Path) -> anyhow::Result<ExitCode> {
-    let _lock = config_lock(file)?;
-    let Some(config) = Config::migrate(file)? else {
-        out("nothing to migrate\n")?;
-        return Ok(ExitCode::SUCCESS);
-    };
-    if file.exists() {
-        let backup = file.with_file_name("config.toml.bak");
-        let mut source = fs::File::open(file)?;
-        let mut destination = fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .mode(0o600)
-            .open(&backup)
-            .with_context(|| {
-                format!(
-                    "cannot create {}; move an existing backup before migration",
-                    backup.display()
-                )
-            })?;
-        std::io::copy(&mut source, &mut destination)?;
-        destination.sync_all()?;
-        out(&format!("backed up {}\n", backup.display()))?;
-    }
-    config.save(file)?;
-    out(&format!("wrote paths to {}\n", file.display()))?;
     Ok(ExitCode::SUCCESS)
 }
 

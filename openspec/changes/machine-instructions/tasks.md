@@ -31,7 +31,7 @@ or restore a migration command.
 - [x] 1.4 Adapt hub wire consumers to keep exact entries out of directory anchors and status disks. List exact entries and directory roots in registration order in `read machine://<name>`. Verify both kinds are distinguishable, the locators round-trip, and existing directory consumers retain their behavior.
 - [x] 1.5 Document CLI, migration and rollback, exact-path behavior, and the fixed file location in operator and reference docs. Create `.changeset/machine-instructions.md`. Run the touched Rust and API tests, Rust format and Clippy, and the Markdown checks.
 
-- [ ] 1.6 Remove the migration command and legacy configuration parser at the owner's request in [#2020](https://github.com/leon0399/llame/pull/2020#discussion_r4740051223). This supersedes the automatic migration portion of completed task 1.1. Verify legacy and mixed configurations fail without mutation, the removed command is unavailable, and a manual replacement preserves directory scope and limits. Update the contract and operator procedure.
+- [x] 1.6 Remove the migration command and legacy configuration parser at the owner's request in [#2020](https://github.com/leon0399/llame/pull/2020#discussion_r4740051223). This supersedes the automatic migration portion of completed task 1.1. Verify legacy and mixed configurations fail without mutation, the removed command is unavailable, and a manual replacement preserves directory scope and limits. Update the contract and operator procedure.
 
 ## 2. `machine-instructions/hub` — Machine context tier
 

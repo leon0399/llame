@@ -434,32 +434,22 @@ async fn the_machine_instruction_file_is_a_deduped_exact_entry() {
 }
 
 #[tokio::test]
-async fn paths_migrate_converts_legacy_roots_and_preserves_limits() {
+async fn manually_replaced_configuration_preserves_directory_scope_and_limits() {
     let machine = common::Machine::new();
     let root = absolute(&machine.root().canonicalize().unwrap());
     let config = machine.config_dir().join("config.toml");
-    std::fs::write(
-        &config,
-        format!("roots = [\"/\", \"{root}\"]\n[limits]\nmax_running_jobs = 7\n"),
-    )
-    .unwrap();
+    let legacy = format!("roots = [\"/\", \"{root}\"]\n[limits]\nmax_running_jobs = 7\n");
+    std::fs::write(&config, &legacy).unwrap();
 
     let stderr = machine.cli_failure(&["paths", "list"]);
-    assert!(stderr.contains("paths migrate"), "{stderr}");
+    assert!(stderr.contains("unknown field `roots`"), "{stderr}");
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), legacy);
 
-    let stdout = machine.cli(&["paths", "migrate"]);
-    assert!(stdout.contains("config.toml.bak"), "{stdout}");
-    let backup = std::fs::read_to_string(machine.config_dir().join("config.toml.bak")).unwrap();
-    assert!(backup.contains("roots"), "{backup}");
-    let migrated = std::fs::read_to_string(&config).unwrap();
-    assert!(!migrated.contains("roots"), "{migrated}");
-    assert!(migrated.contains("\"/**\""), "{migrated}");
-    assert!(migrated.contains(&format!("\"{root}/**\"")), "{migrated}");
-    assert!(
-        machine
-            .cli(&["paths", "migrate"])
-            .contains("nothing to migrate")
-    );
+    std::fs::write(
+        &config,
+        format!("paths = [\"/**\", \"{root}/**\"]\n[limits]\nmax_running_jobs = 7\n"),
+    )
+    .unwrap();
 
     let (_child, channel) = machine.attach().await;
     let mut machines = MachineServiceClient::new(channel.clone());
@@ -507,20 +497,19 @@ async fn paths_migrate_converts_legacy_roots_and_preserves_limits() {
 }
 
 #[test]
-fn migration_refuses_to_overwrite_an_existing_backup() {
+fn paths_migrate_is_not_a_command_and_changes_no_configuration() {
     let machine = common::Machine::new();
     let config = machine.config_dir().join("config.toml");
     let backup = machine.config_dir().join("config.toml.bak");
     let original = "roots = [\"/srv\"]\n";
     std::fs::write(&config, original).unwrap();
-    std::fs::write(&backup, "earlier rollback copy\n").unwrap();
     let error = machine.cli_failure(&["paths", "migrate"]);
-    assert!(error.contains("backup"), "{error}");
-    assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
-    assert_eq!(
-        std::fs::read_to_string(&backup).unwrap(),
-        "earlier rollback copy\n"
+    assert!(
+        error.contains("unrecognized subcommand 'migrate'"),
+        "{error}"
     );
+    assert_eq!(std::fs::read_to_string(&config).unwrap(), original);
+    assert!(!backup.exists());
 }
 
 #[test]
