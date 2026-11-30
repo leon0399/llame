@@ -248,12 +248,12 @@ export class MachineConnector {
   ): Promise<JsonValue> {
     // A signal already aborted must not open a session for a call nobody wants.
     options.signal?.throwIfAborted();
-    const session = await this.session(name);
+    const session = await this.machineSession(name);
 
     try {
       return await session.request({ method, params }, options);
     } finally {
-      this.armIdle(name);
+      this.releaseMachineSession(name, session);
     }
   }
 
@@ -391,7 +391,7 @@ export class MachineConnector {
     return session;
   }
 
-  /** Release a session lease after its service stream ends. */
+  /** Release a session lease after the call or stream ends. */
   releaseMachineSession(name: string, session: MachineSession): void {
     session.release();
     this.armIdle(name);

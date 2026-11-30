@@ -408,6 +408,44 @@ describe('MachineConnector session lifecycle', () => {
       vi.useRealTimers();
     }
   });
+
+  it('keeps a session alive until a pending request completes', async () => {
+    vi.useFakeTimers();
+    const entered = Promise.withResolvers<void>();
+    const respond = Promise.withResolvers<void>();
+
+    const { connector, peer } = fixture({
+      idleCloseMs: 20,
+      answer: async ({ method }) => {
+        if (method !== 'fs.stat') return undefined;
+        entered.resolve();
+        await respond.promise;
+
+        return { value: { exists: true } };
+      },
+    });
+
+    try {
+      const call = connector.request('devl', 'fs.stat', {
+        path: '/srv/app/a',
+        envelope: ENVELOPE,
+      });
+
+      await entered.promise;
+      await vi.advanceTimersByTimeAsync(25);
+      respond.resolve();
+      await expect(call).resolves.toEqual({ exists: true });
+
+      const session = await peer.session(0);
+      expect(session.stopped).toBe(false);
+      await vi.advanceTimersByTimeAsync(25);
+      expect(session.stopped).toBe(true);
+    } finally {
+      respond.resolve();
+      connector.onModuleDestroy();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('MachineConnector failure classification', () => {
