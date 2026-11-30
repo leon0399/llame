@@ -184,7 +184,12 @@ describe('BashJobRegistry result retention', () => {
       credentials: [],
     });
 
-    expect(result.output).toMatchObject({ stdout: 'retained', stderr: '' });
+    expect(result.output).toMatchObject({
+      stdout: 'retained',
+      stderr: '',
+      truncated: false,
+      truncatedStreams: { stdout: false, stderr: false },
+    });
     expect(result.result).toMatchObject({ type: 'outcome_unknown' });
   });
 
@@ -389,6 +394,52 @@ describe('BashJobRegistry result retention', () => {
       truncatedStreams: { stdout: true, stderr: false },
     });
   });
+
+  it('marks a stderr-only retention cap as truncated', async () => {
+    const maxBytes = 4;
+
+    const client = createClient(
+      JobService,
+      createRouterTransport((router) => {
+        router.service(JobService, {
+          async *readOutput(request) {
+            await Promise.resolve();
+
+            if (request.stream !== OutputStream.STDERR) return;
+            yield create(ReadOutputResponseSchema, {
+              offset: 0n,
+              data: new TextEncoder().encode('12345'),
+            });
+          },
+        });
+      }),
+    );
+
+    const result = await readBashJobResult({
+      config: {
+        config: {
+          ...BUILT_IN_DEFAULTS,
+          tools: {
+            ...BUILT_IN_DEFAULTS.tools,
+            artifacts: { maxBytes },
+          },
+        },
+      },
+      client,
+      callOptions: () => ({}),
+      row,
+      job: create(JobSchema, { state: JobState.SUCCEEDED }),
+      credentials: [],
+    });
+
+    expect(result.output).toMatchObject({
+      stdout: '',
+      stderr: '1234',
+      truncated: true,
+      truncatedStreams: { stdout: false, stderr: true },
+    });
+  });
+
   it('removes an unstarted row and returns retryable limit_reached for job_limit', async () => {
     const machines = connector();
 

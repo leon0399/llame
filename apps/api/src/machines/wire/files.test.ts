@@ -21,6 +21,7 @@ import {
   renderWriteText,
 } from '@workspace/native-file-tools';
 import { MachineSession } from '../machine-session.js';
+import { readMediaSignature } from './files-read-directory.js';
 import {
   bytesHandler,
   editHandler,
@@ -133,6 +134,30 @@ const session = () => {
 
 const envelope = { budgetMs: 1000 };
 const display = { displayPrefix: 'machine://test' };
+
+function mockByteStream(
+  fake: MachineSession,
+  size: bigint | undefined,
+  ...chunks: Array<Uint8Array>
+) {
+  return vi.mocked(fake.clients.files.readBytes).mockImplementation(() =>
+    (async function* () {
+      await Promise.resolve();
+
+      if (size !== undefined) {
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'size', value: size },
+        });
+      }
+
+      for (const chunk of chunks) {
+        yield create(ReadBytesResponseSchema, {
+          result: { case: 'chunk', value: chunk },
+        });
+      }
+    })(),
+  );
+}
 
 describe('wire file handlers', () => {
   it('keeps not_found when an exact entry cannot list its parent for suggestions', async () => {
@@ -546,6 +571,60 @@ describe('wire file handlers', () => {
     });
   });
 
+  it.each([
+    ['PDF', '255044462d', 'application/pdf'],
+    ['PNG', '89504e470d0a1a0a', 'image/png'],
+    ['JPEG', 'ffd8ff', 'image/jpeg'],
+    ['GIF87a', '474946383761', 'image/gif'],
+    ['GIF89a', '474946383961', 'image/gif'],
+    ['WebP', '524946460000000057454250', 'image/webp'],
+    ['incomplete PNG', '89504e470d0a1a', undefined],
+    ['JPEG missing the first marker byte', '00d8ff', undefined],
+    ['JPEG missing the second marker byte', 'ff00ff', undefined],
+    ['JPEG missing the third marker byte', 'ffd800', undefined],
+    ['unknown GIF version', '474946383861', undefined],
+    ['RIFF containing WAVE', '524946460000000057415645', undefined],
+    ['WEBP outside RIFF', '4a554e4b0000000057454250', undefined],
+  ])(
+    'checks the %s signature across byte frames',
+    async (_, signature, expected) => {
+      const fake = session();
+      const bytes = Buffer.from(signature, 'hex');
+
+      const readBytes = mockByteStream(
+        fake,
+        BigInt(bytes.byteLength),
+        bytes.subarray(0, 2),
+        bytes.subarray(2),
+      );
+
+      await expect(readMediaSignature(fake, path)).resolves.toBe(expected);
+      expect(readBytes).toHaveBeenCalledWith(
+        { path, offset: 0n, limit: 12n },
+        expect.anything(),
+      );
+    },
+  );
+
+  it('falls back to text when the byte probe is unimplemented', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.readBytes).mockImplementation(() => {
+      throw new ConnectError('Byte reads unavailable', Code.Unimplemented);
+    });
+
+    await expect(
+      readHandler(fake, { envelope, path, options: display }),
+    ).resolves.toMatchObject({ status: 'success', kind: 'file' });
+    expect(fake.clients.files.readLines).toHaveBeenCalled();
+  });
+
+  it('ignores a signature from a byte stream without its size', async () => {
+    const fake = session();
+    mockByteStream(fake, undefined, Buffer.from('%PDF-1.7'));
+
+    await expect(readMediaSignature(fake, path)).resolves.toBeUndefined();
+  });
+
   it('refuses a UTF-8-valid PDF before the text path decodes it', async () => {
     const fake = session();
     const pdf = Buffer.from('%PDF-1.7\nThis is valid UTF-8 text.');
@@ -607,6 +686,42 @@ describe('wire file handlers', () => {
       lineCount: 4,
       truncated: false,
     });
+    expect(fake.clients.files.readLines).not.toHaveBeenCalled();
+    expect(fake.clients.files.readBytes).toHaveBeenCalledWith(
+      { path, offset: 0n, limit: 4_194_304n },
+      expect.anything(),
+    );
+  });
+
+  it('falls back to line reads when raw bytes are incomplete', async () => {
+    const fake = session();
+    mockByteStream(fake, 20n, Buffer.from('partial'));
+
+    await expect(
+      readHandler(fake, {
+        envelope,
+        path,
+        options: { ...display, selector: 'raw' },
+      }),
+    ).resolves.toMatchObject({
+      status: 'success',
+      representation: 'raw',
+      content: '# Title\nfirst\nsecond\nthird\n',
+    });
+    expect(fake.clients.files.readLines).toHaveBeenCalled();
+  });
+
+  it('rejects malformed UTF-8 in a complete raw stream', async () => {
+    const fake = session();
+    mockByteStream(fake, 2n, Uint8Array.of(0xc3, 0x28));
+
+    await expect(
+      readHandler(fake, {
+        envelope,
+        path,
+        options: { ...display, selector: 'raw' },
+      }),
+    ).resolves.toMatchObject({ status: 'error', type: 'invalid_utf8' });
     expect(fake.clients.files.readLines).not.toHaveBeenCalled();
   });
 

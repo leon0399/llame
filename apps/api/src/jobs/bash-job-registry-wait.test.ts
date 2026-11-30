@@ -52,3 +52,49 @@ it('disposes the foreground timeout and listeners after early settlement', async
     vi.useRealTimers();
   }
 });
+
+it.each([
+  ['move', 'message' as const],
+  ['cancel', 'cancelled' as const],
+])(
+  'returns when the %s signal aborts before settlement',
+  async (_name, kind) => {
+    const signal = new AbortController();
+
+    const client = createClient(
+      JobService,
+      createRouterTransport((router) => {
+        router.service(JobService, {
+          async *watchJobs(_request, context) {
+            if (context.signal.aborted) return;
+
+            await new Promise<void>((resolve) => {
+              context.signal.addEventListener('abort', () => resolve(), {
+                once: true,
+              });
+            });
+            yield* [];
+          },
+        });
+      }),
+    );
+
+    const waiting = waitForSettlement({
+      client,
+      callOptions: (options) => ({ signal: options?.signal }),
+      ended: new Promise<never>(() => undefined),
+      jobId: 'job',
+      waitMs: 30_000,
+      moveSignal: kind === 'message' ? signal.signal : undefined,
+      abortSignal: kind === 'cancelled' ? signal.signal : undefined,
+    });
+
+    signal.abort();
+
+    await expect(waiting).resolves.toEqual(
+      kind === 'message'
+        ? { kind: 'moved', cause: 'message' }
+        : { kind: 'cancelled' },
+    );
+  },
+);
