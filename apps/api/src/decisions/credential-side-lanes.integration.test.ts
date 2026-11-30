@@ -232,7 +232,7 @@ describe('stored side-lane credentials', () => {
     expect(urls[0]).toBe('https://openrouter.ai/api/v1/rerank');
   });
 
-  it('A stored rank key is protected before its first rank call', async () => {
+  it('A stored rank header is protected before its first rank call', async () => {
     await storeKey();
 
     const config = {
@@ -241,10 +241,10 @@ describe('stored side-lane credentials', () => {
         {
           id: 'rank',
           type: 'openrouter' as const,
-          key: null,
-          credential: NAME,
+          key: 'config-key',
+          credential: null,
           baseUrl: null,
-          headers: {},
+          headers: { Authorization: [{ credential: NAME }] },
         },
       ],
       rerankModels: [
@@ -262,6 +262,53 @@ describe('stored side-lane credentials', () => {
     expect(decisions.protectText('rank-model', `result ${SECRET}`)).toBe(
       'result [REDACTED]',
     );
+  });
+
+  it('An unusable unselected rank Credential does not fail a request', async () => {
+    const config = {
+      ...BUILT_IN_DEFAULTS,
+      providers: [
+        {
+          id: 'rank',
+          type: 'openrouter' as const,
+          key: null,
+          credential: NAME,
+          baseUrl: null,
+          headers: {},
+        },
+      ],
+      decisionModels: [
+        {
+          id: 'rank-model',
+          provider: 'rank',
+          providerModelId: 'model',
+          limits: {
+            perQuestionContextTokens: 8192,
+            perRequestContextTokens: 32_768,
+            maxQuestionsPerRequest: null,
+            maxConcurrentRequests: 32,
+          },
+        },
+      ],
+    };
+
+    const decisions = new DecisionsService({ config }, resolver);
+
+    const result = await decisions.judgeCandidates({
+      model: 'not-selected',
+      runId: 'run',
+      chatId: 'chat',
+      tool: 'grep',
+      query: 'query',
+      cards: [],
+      cardBound: 100,
+      rubric: 'rubric',
+    });
+
+    expect(result).toMatchObject({
+      status: 'unavailable',
+      reason: 'unknown_model',
+    });
   });
 
   it('A rerank request renders a Credential header', async () => {
@@ -346,6 +393,29 @@ describe('stored side-lane credentials', () => {
     expect(seen[0]?.get('authorization')).toBe(`Bearer ${SECRET}`);
     expect(seen[0]?.get('x-trace')).toBeNull();
   });
+  it('An embedding 401 with a stored header key is transient', async () => {
+    await storeKey();
+
+    const backend = createOpenAIEmbeddingBackend(
+      {
+        providerModelId: 'text-embedding-3-small',
+        dimensions: 3,
+        baseUrl: 'https://embed.example/v1',
+        headers: { Authorization: [{ credential: NAME }] },
+        credential: { kind: 'config', key: 'config-key' },
+      },
+      {
+        createOpenAI: (settings) => createOpenAI(settings),
+        resolver,
+        fetch: () => Promise.resolve(new Response('', { status: 401 })),
+      },
+    );
+
+    await expect(backend.embedQuery('q')).rejects.toMatchObject({
+      terminal: false,
+    });
+  });
+
   it('An embedding 401 with a stored key is transient', async () => {
     await storeKey();
 

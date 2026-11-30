@@ -1,7 +1,5 @@
 import { describe, expect, it } from 'vitest';
 
-import { InstanceConfigError } from '@workspace/config-interpolation';
-
 import type { OpenAICodexProviderConfig, ProviderConfig } from './llame-config';
 import { collectCredentialReferences } from './credential-references';
 
@@ -26,22 +24,7 @@ const providerWithCredentialHeader: ProviderConfig = {
 };
 
 describe('collectCredentialReferences', () => {
-  it('One name with two kinds fails startup', () => {
-    expect(() =>
-      collectCredentialReferences([
-        codexCredentialProvider,
-        providerWithCredentialHeader,
-      ]),
-    ).toThrow(InstanceConfigError);
-  });
-
   it('A header and a Codex provider share a name', () => {
-    expect(() =>
-      collectCredentialReferences([
-        codexCredentialProvider,
-        providerWithCredentialHeader,
-      ]),
-    ).toThrow(InstanceConfigError);
     expect(() =>
       collectCredentialReferences([
         codexCredentialProvider,
@@ -50,12 +33,9 @@ describe('collectCredentialReferences', () => {
     ).toThrow('providers[codex].credential and providers[gateway].headers');
   });
 
-  it('A header cannot render a login', () => {
-    expect(() =>
-      collectCredentialReferences([
-        codexCredentialProvider,
-        providerWithCredentialHeader,
-      ]),
-    ).toThrow(InstanceConfigError);
+  it('Maps a Codex provider credential to the openai-codex kind', () => {
+    expect(collectCredentialReferences([codexCredentialProvider])).toEqual(
+      new Map([['shared-login', 'openai-codex']]),
+    );
   });
 });

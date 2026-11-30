@@ -270,6 +270,7 @@ type EmbeddingRuntime = {
   readonly batchSize: number;
   readonly dimensions: number;
   readonly credential: RequestCredential;
+  readonly storedCredential: boolean;
 };
 
 async function embedWithBatchSize(
@@ -326,7 +327,7 @@ async function embedChunk(
   chunk: ReadonlyArray<EmbeddingDocumentInput>,
   prefix: string | undefined,
 ): Promise<Array<EmbeddingResult>> {
-  const { model, dimensions, credential } = runtime;
+  const { model, dimensions } = runtime;
 
   const values = chunk.map((doc) =>
     prefix ? prefix + doc.content : doc.content,
@@ -340,7 +341,7 @@ async function embedChunk(
     // top of it.
     ({ embeddings } = await embedMany({ model, values, maxRetries: 0 }));
   } catch (error) {
-    throw classifyEmbeddingFailure(error, credential.kind === 'stored');
+    throw classifyEmbeddingFailure(error, runtime.storedCredential);
   }
 
   if (embeddings.length !== chunk.length) return [];
@@ -430,6 +431,11 @@ export function createOpenAIEmbeddingBackend(
     batchSize,
     dimensions: config.dimensions,
     credential,
+    storedCredential:
+      credential.kind === 'stored' ||
+      rendered.deferred.some(({ parts }) =>
+        parts.some((part) => 'credential' in part),
+      ),
   };
 
   return createEmbeddingBackend(runtime, config);
