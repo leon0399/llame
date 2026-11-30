@@ -273,6 +273,17 @@ d('stored_credentials repository', () => {
     await expect(
       repository.deleteById({ id: row.id, expectedVersion: row.version }),
     ).resolves.toBe(false);
+    await expect(
+      repository.replacePayload({
+        id: row.id,
+        expectedVersion: row.version,
+        keyId: row.keyId,
+        payloadFormat: row.payloadFormat,
+        payload: Buffer.from(row.payload),
+        expiresAt: null,
+        accountLabel: null,
+      }),
+    ).resolves.toBeUndefined();
     expect(
       await repository.findInstallationByName('stale-write'),
     ).toMatchObject({ version: 3, status: 'needs_login' });

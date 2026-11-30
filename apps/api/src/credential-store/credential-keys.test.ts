@@ -24,6 +24,12 @@ describe('parseCredentialKeys', () => {
     );
   });
 
+  it('derives the key id from the first 8 SHA-256 bytes of the key', () => {
+    const ring = parseCredentialKeys([Buffer.alloc(32, 3).toString('base64')]);
+
+    expect(ring.primary?.id).toBe('648aa5c579fb30f3');
+  });
+
   it('rejects a duplicate key id at the later index', () => {
     const value = Buffer.alloc(32, 3).toString('base64');
 
