@@ -191,9 +191,17 @@ d('stored credential refresh lease', () => {
     const row = await insert();
     const lease = { id: row.id, version: row.version, owner: 'owner' };
 
-    await repository.takeRefreshLease({ ...lease, leaseMs: 1 });
+    await repository.takeRefreshLease({ ...lease, leaseMs: 10_000 });
     await repository.markExchangeStarted(lease);
-    await delay(60);
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.credential_system', '1', true)`;
+      await tx`
+        update stored_credentials
+        set refresh_lease_until = now() - interval '1 second',
+            exchange_started_at = now() - interval '1 second'
+        where id = ${row.id}
+      `;
+    });
 
     const abandoned = await repository.markAbandonedExchangeNeedsLogin({
       id: row.id,

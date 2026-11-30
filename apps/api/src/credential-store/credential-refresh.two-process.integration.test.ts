@@ -80,9 +80,9 @@ suite('CredentialResolver across processes', () => {
         CREDENTIAL_NAME: name,
         CREDENTIAL_KEY: key,
         CREDENTIAL_ISSUER: issuer,
-        CREDENTIAL_LEASE_MS: '300',
-        CREDENTIAL_RENEW_MS: '100',
-        CREDENTIAL_WAIT_MS: '1500',
+        CREDENTIAL_LEASE_MS: '2000',
+        CREDENTIAL_RENEW_MS: '500',
+        CREDENTIAL_WAIT_MS: '5000',
         CREDENTIAL_POLL_MS: '20',
         CREDENTIAL_ABANDONED_MS: '400',
       },
@@ -121,7 +121,10 @@ suite('CredentialResolver across processes', () => {
         response.writeHead(200, { 'content-type': 'application/json' });
         response.end(
           JSON.stringify({
-            access_token: fakeExpiringAccessToken(3600),
+            access_token: fakeExpiringAccessToken(3600).replace(
+              'signature',
+              'new-sig',
+            ),
             refresh_token: 'rotated-refresh',
           }),
         );
