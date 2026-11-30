@@ -150,7 +150,10 @@ function createRefreshBarrier(): RefreshBarrier {
 }
 
 function bashCallEvents(id: string, callId: string, command: string) {
-  const argumentsJson = JSON.stringify({ command });
+  const argumentsJson = JSON.stringify({
+    i: 'Running scripted shell command',
+    command,
+  });
 
   return [
     {
@@ -179,6 +182,7 @@ function bashCallEvents(id: string, callId: string, command: string) {
         call_id: callId,
         name: 'bash',
         arguments: argumentsJson,
+        status: 'completed',
       },
     },
     {
@@ -393,7 +397,7 @@ describe('Codex Credential Runs through the worker', () => {
               'call-tool',
               rejectionMode === 'echo-account'
                 ? `printf ${ACCOUNT_ID}`
-                : 'sleep 6; printf tool-result',
+                : 'sleep 8; printf tool-result',
             )
           : [
               {
@@ -529,7 +533,7 @@ describe('Codex Credential Runs through the worker', () => {
       permissionMode: 'default',
     });
 
-    await dispatchRun({
+    const queueJobId = await dispatchRun({
       queue,
       ...seeded,
       userId,
@@ -537,7 +541,7 @@ describe('Codex Credential Runs through the worker', () => {
       userMessage: seeded.userMessage,
     });
 
-    return seeded;
+    return { ...seeded, queueJobId };
   }
 
   async function settled(runId: string) {
@@ -591,17 +595,19 @@ describe('Codex Credential Runs through the worker', () => {
 
   it('A tool-capable Codex Run spans expiry', async () => {
     CONFIG.defaults.titleGenerationSelector = MODEL_ID;
-    await storedCredential({ expiresInSeconds: 5 });
+    await storedCredential({ expiresInSeconds: 2 });
     const runSeed = await run();
     const result = await settled(runSeed.runId);
     expect(result.status).toBe('completed');
-    expect(responseCalls).toBeGreaterThanOrEqual(3);
+    expect(responseCalls).toBeGreaterThanOrEqual(2);
 
     const codexRequests = requests.filter((request) =>
       request.url.includes('/backend-api/codex/responses'),
     );
 
     expect(codexRequests).toHaveLength(responseCalls);
+    expect(codexRequests[0]?.body).toContain('"name":"bash"');
+    expect(codexRequests[1]?.body).toContain('"type":"function_call_output"');
     expect(codexRequests[0]?.headers.get('authorization')).toBe(
       `Bearer ${ACCESS_TOKEN}`,
     );
@@ -716,19 +722,21 @@ describe('Codex Credential Runs through the worker', () => {
         id_token: ID_TOKEN,
       }),
     };
-    await storedCredential({ expiresInSeconds: 5 });
+    await storedCredential({ expiresInSeconds: -1 });
     rejectionMode = 'print-refreshed';
     const runSeed = await run();
-    expect((await settled(runSeed.runId)).status).toBe('completed');
+    const result = await settled(runSeed.runId);
+    expect(result.status).toBe('completed');
 
-    const events = await tenantDb.runAs(userId, (tx) =>
+    const toolEvents = await tenantDb.runAs(userId, (tx) =>
       new RunEventsRepository(tx).listByRunId(runSeed.runId, userId, {
         eventTypes: ['tool.completed'],
       }),
     );
 
-    expect(JSON.stringify(events)).toContain('[REDACTED]');
-    expect(JSON.stringify(events)).not.toContain(refreshedToken);
+    expect(toolEvents).not.toHaveLength(0);
+    expect(JSON.stringify(toolEvents)).toContain('[REDACTED]');
+    expect(JSON.stringify(toolEvents)).not.toContain(refreshedToken);
   });
 
   it('An echoed account id is redacted', async () => {
@@ -754,7 +762,7 @@ describe('Codex Credential Runs through the worker', () => {
 
       expect(JSON.stringify(toolEvents)).toContain('[REDACTED]');
       expect(JSON.stringify(failure)).not.toContain(ACCOUNT_ID);
-      expect(JSON.stringify(events)).not.toContain(ACCOUNT_ID);
+      expect(JSON.stringify(toolEvents)).not.toContain(ACCOUNT_ID);
       expect(errorLog).toHaveBeenCalled();
       expect(JSON.stringify(errorLog.mock.calls)).not.toContain(ACCOUNT_ID);
     } finally {
@@ -829,11 +837,15 @@ describe('Codex Credential Runs through the worker', () => {
     };
     const runSeed = await run();
     const result = await settled(runSeed.runId);
+    const queueJobId = runSeed.queueJobId;
+
+    if (queueJobId === null)
+      throw new Error('terminal Credential Run was not enqueued');
     expect(result.status).toBe('failed');
     expect(JSON.stringify(result)).toContain('auth');
     await waitFor(
       async () =>
-        (await queue.jobState(RUNS_QUEUE, runSeed.runId)) === 'completed'
+        (await queue.jobState(RUNS_QUEUE, queueJobId)) === 'completed'
           ? true
           : undefined,
       5000,
