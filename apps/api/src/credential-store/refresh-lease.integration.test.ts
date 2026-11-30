@@ -2,19 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { sealPayload } from './credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
 
-const hasDb = !!process.env.POSTGRES_URL;
-const d = hasDb ? describe : describe.skip;
 const key = Buffer.alloc(32, 23).toString('base64');
 const ring = parseCredentialKeys([key]);
 
 type SqlClient = ReturnType<typeof postgres>;
 
-d('stored credential refresh lease', () => {
+describe('stored credential refresh lease', () => {
   let sql: SqlClient;
   let repository: StoredCredentialRepository;
   const insertedIds: Array<string> = [];
@@ -51,7 +51,8 @@ d('stored credential refresh lease', () => {
   }
 
   beforeAll(() => {
-    sql = postgres(process.env.POSTGRES_URL!, { max: 4 });
+    const databaseUrl = z.string().min(1).parse(process.env.POSTGRES_URL);
+    sql = postgres(databaseUrl, { max: 4 });
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
   });
 

@@ -37,7 +37,17 @@ type Dependencies = {
   readonly protectSecrets: (secrets: CodexLoginSecret) => void;
 };
 
-type Received = Extract<CodexRefreshResult, { outcome: 'refreshed' }>;
+type Received = Extract<CodexRefreshResult, { readonly outcome: 'refreshed' }>;
+
+type NotSent = Extract<CodexRefreshResult, { readonly outcome: 'not_sent' }>;
+
+type ExchangeResult = ResolvedCredential | NotSent | null;
+
+function isNotSent(result: ExchangeResult): result is NotSent {
+  return (
+    result !== null && 'outcome' in result && result.outcome === 'not_sent'
+  );
+}
 
 export class CodexRefresher {
   private readonly flights = new Map<string, Promise<ResolvedCredential>>();
@@ -78,6 +88,8 @@ export class CodexRefresher {
       if (await this.takeLease(row)) {
         const refreshed = await this.exchange(name, row, secrets);
 
+        if (isNotSent(refreshed)) return this.fallbackAfterNotSent(name, row);
+
         if (refreshed) return refreshed;
       }
 
@@ -98,6 +110,12 @@ export class CodexRefresher {
 
     if (current.expiresAt && current.expiresAt.getTime() > Date.now())
       return this.deps.openCurrent(name, current).result;
+    throw new CredentialRefreshUnavailableError();
+  }
+
+  private fallbackAfterNotSent(name: string, row: Row): ResolvedCredential {
+    if (row.expiresAt && row.expiresAt.getTime() > Date.now())
+      return this.deps.openCurrent(name, row).result;
     throw new CredentialRefreshUnavailableError();
   }
 
@@ -156,7 +174,7 @@ export class CodexRefresher {
     name: string,
     row: Row,
     secrets: CodexLoginSecret,
-  ): Promise<ResolvedCredential | null> {
+  ): Promise<ExchangeResult> {
     const renew = setInterval(() => {
       void this.renew(row).catch(() => undefined);
     }, this.deps.options.renewMs);
@@ -181,7 +199,7 @@ export class CodexRefresher {
     name: string,
     row: Row,
     secrets: CodexLoginSecret,
-  ): Promise<ResolvedCredential | null> {
+  ): Promise<ExchangeResult> {
     for (
       let attempt = 0;
       attempt < 1 + this.deps.options.preSendRetries;
@@ -207,7 +225,8 @@ export class CodexRefresher {
     }
 
     await this.release(row);
-    throw new CredentialRefreshUnavailableError();
+
+    return { outcome: 'not_sent' };
   }
 
   private requestRefresh(refreshToken: string): Promise<CodexRefreshResult> {

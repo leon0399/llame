@@ -31,8 +31,6 @@ import { configuredCredentials } from '../instance-config/configured-credentials
 
 import { fakeCodexJwt } from '../testing/codex-test-tokens';
 
-const enabled = process.env.POSTGRES_URL !== undefined;
-const suite = enabled ? describe : describe.skip;
 const key = Buffer.alloc(32, 21).toString('base64');
 const ring = parseCredentialKeys([key]);
 
@@ -50,7 +48,7 @@ const shortOptions = {
 
 type Answer = { status: number; body: string; delayMs?: number };
 
-suite('CredentialResolver refresh', () => {
+describe('CredentialResolver refresh', () => {
   let sql: ReturnType<typeof postgres>;
   let database: PostgresJsDatabase;
   let repository: StoredCredentialRepository;
@@ -245,6 +243,53 @@ suite('CredentialResolver refresh', () => {
 
   afterAll(async () => {
     await sql.end();
+  });
+
+  it('A within-margin Credential survives refused refresh attempts', async () => {
+    const seeded = await seed('refused-valid', 60);
+    let attempts = 0;
+
+    const fetcher: typeof fetch = () => {
+      attempts += 1;
+
+      return Promise.reject(
+        new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }),
+      );
+    };
+
+    const resolved = await makeResolver(repository, { fetch: fetcher }).resolve(
+      'refused-valid',
+      'openai-codex',
+    );
+
+    expect(attempts).toBe(4);
+
+    if (resolved.kind !== 'openai-codex')
+      throw new Error('Expected a Codex Credential result');
+    expect(resolved.accessToken).toBe(seeded.accessToken);
+    expect(requests).toBe(0);
+  });
+
+  it('An expired Credential is unavailable after refused refresh attempts', async () => {
+    await seed('refused-expired', 0);
+    let attempts = 0;
+
+    const fetcher: typeof fetch = () => {
+      attempts += 1;
+
+      return Promise.reject(
+        new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }),
+      );
+    };
+
+    await expect(
+      makeResolver(repository, { fetch: fetcher }).resolve(
+        'refused-expired',
+        'openai-codex',
+      ),
+    ).rejects.toBeInstanceOf(CredentialRefreshUnavailableError);
+    expect(attempts).toBe(4);
+    expect(requests).toBe(0);
   });
 
   it('An idle Credential is not refreshed', async () => {

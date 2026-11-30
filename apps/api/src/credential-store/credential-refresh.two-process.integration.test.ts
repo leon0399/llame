@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
+import type { Readable } from 'node:stream';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import postgres from 'postgres';
@@ -12,9 +13,9 @@ import { parseCredentialKeys } from './credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
 import { fakeExpiringAccessToken } from '../testing/codex-test-tokens';
 
-const enabled = process.env.POSTGRES_URL !== undefined;
-const suite = enabled ? describe : describe.skip;
 const root = resolve(__dirname, '../../../../');
+
+type PeerProcess = ChildProcess & { stdout: Readable; stderr: Readable };
 
 const peerScript = resolve(
   root,
@@ -33,7 +34,7 @@ function accessToken(): string {
   return fakeExpiringAccessToken(0);
 }
 
-suite('CredentialResolver across processes', () => {
+describe('CredentialResolver across processes', () => {
   let sql: ReturnType<typeof postgres>;
   let repository: StoredCredentialRepository;
   let issuer: ReturnType<typeof createServer>;
@@ -41,6 +42,7 @@ suite('CredentialResolver across processes', () => {
   let received = 0;
   let releaseIssuer = () => {};
   const inserted: Array<string> = [];
+  const children: Array<PeerProcess> = [];
 
   async function seed(name: string) {
     inserted.push(name);
@@ -71,8 +73,8 @@ suite('CredentialResolver across processes', () => {
     });
   }
 
-  function startPeer(name: string, issuer: string) {
-    return spawn(process.execPath, ['--import', 'tsx', peerScript], {
+  function startPeer(name: string, issuer: string): PeerProcess {
+    const child = spawn(process.execPath, ['--import', 'tsx', peerScript], {
       cwd: resolve(root, 'apps/api'),
       env: {
         ...process.env,
@@ -88,9 +90,13 @@ suite('CredentialResolver across processes', () => {
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
+
+    children.push(child);
+
+    return child;
   }
 
-  function output(child: ReturnType<typeof startPeer>): Promise<string> {
+  function output(child: PeerProcess): Promise<string> {
     return new Promise((resolveOutput, reject) => {
       let value = '';
       let error = '';
@@ -149,6 +155,17 @@ suite('CredentialResolver across processes', () => {
     issuerUrl = `http://127.0.0.1:${address.port}`;
   }
 
+  async function stopChildren() {
+    for (const child of children.splice(0)) {
+      if (child.exitCode !== null || child.signalCode !== null) continue;
+
+      const { promise, resolve } = Promise.withResolvers<void>();
+      child.once('exit', resolve);
+      child.kill('SIGKILL');
+      await promise;
+    }
+  }
+
   beforeAll(() => {
     const databaseUrl = z.string().min(1).parse(process.env.POSTGRES_URL);
     sql = postgres(databaseUrl, { max: 10 });
@@ -156,6 +173,8 @@ suite('CredentialResolver across processes', () => {
   });
 
   afterEach(async () => {
+    await stopChildren();
+
     if (issuer)
       await new Promise<void>((resolveClose) =>
         issuer.close(() => resolveClose()),

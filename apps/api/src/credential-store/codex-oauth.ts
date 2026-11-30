@@ -39,8 +39,8 @@ export class CodexTokenError extends Error {}
 const refreshAnswerSchema = z
   .object({
     access_token: z.string().min(1),
-    refresh_token: z.string().optional(),
-    id_token: z.string().optional(),
+    refresh_token: z.string().min(1).optional(),
+    id_token: z.string().min(1).optional(),
   })
   .passthrough();
 
