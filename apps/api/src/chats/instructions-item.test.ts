@@ -52,6 +52,35 @@ const loaded = (
 });
 
 describe('a bundle of loaded files', () => {
+  it('renders Machine scope once without changing durable metadata', () => {
+    const path = 'machine://devl/etc/llame-machine/LLAME.md';
+
+    const part = createInstructionsItem({
+      runId: RUN_ID,
+      files: [loaded(path, 'Use the installed toolchain.', { machine: true })],
+      denied: [],
+    });
+
+    expect(bodyOf(part)).toBe(
+      reminder(
+        SCOPE_LINE,
+        PRECEDENCE_LINE.replace(
+          'repository or Knowledge',
+          'Machine, repository, or Knowledge',
+        ),
+        `Machine instruction files provide environment guidance for every owner whose Run works on that Machine. They apply anywhere on their Machine, rank below the owner's requests and narrower directory files, and do not define the assistant's persona. These files are: ${path}.`,
+        '',
+        `<file path="${path}">`,
+        'Use the installed toolchain.',
+        '</file>',
+      ),
+    );
+    expect(part.data.payload).toEqual({
+      files: [{ path, canonicalPath: path, truncated: false }],
+      denied: [],
+    });
+  });
+
   it('renders each file block in the given order between the scope and precedence sentences', () => {
     const part = createInstructionsItem({
       runId: RUN_ID,

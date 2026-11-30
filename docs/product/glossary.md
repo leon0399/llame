@@ -547,17 +547,22 @@ _Avoid_: memory
 
 **Project instructions**:
 The literal guidance an owner authors for the Chats of one Project.
-An instruction file instead belongs to a directory on an executor.
+An instruction file instead belongs to a directory or a Machine.
 
 **Episodic memory**:
 The durable record of an owner's Chats, Runs, and messages that recall
 searches.
 
 **Instruction file**:
-A per-directory `LLAME.md`, `AGENTS.md`, or `CLAUDE.md` file, or one of its
-override and local variants, whose content llame adds to the model's context.
-An instruction file is directory-scoped, distinct from owner-authored Project
-instructions.
+A file whose content llame adds to the model's context as scoped guidance.
+Directory instruction files use `LLAME.md`, `AGENTS.md`, `CLAUDE.md`, and their
+override and local variants. A Machine instruction file describes a whole
+Machine. Both are distinct from owner-authored Project instructions.
+
+**Machine instruction file**:
+The Machine's shared `LLAME.md` with environment guidance for every owner who
+works on that Machine.
+_Avoid_: global instructions, system prompt, Machine persona
 
 **Instruction chain**:
 The instruction files loaded from a root down to the directory being worked

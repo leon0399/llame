@@ -7,20 +7,15 @@
  * A Machine world is addressed by the same `InstructionScope` contract every
  * other world is (`instruction-files.ts`): `probe` and `list` are the Machine's
  * own `fs.stat` and `fs.list`, and the page reader stays the Run's audited
- * `read`. Its `root` is the registered root the target lies under — the
- * broadest directory a chain from this target may walk — and its keys are
- * addresses on the Machine: the absolute Machine path of an entry, with the
- * empty key naming the registered root itself, exactly as a Space's empty key
- * names the Space's own directory. `walkFrom(scope.root, key)` therefore walks
- * from that root down to the touched directory and never above it, so an
- * `/home/me/AGENTS.md` above a registered `/home/me/shop` is never probed,
- * listed, or read.
+ * `read`. Keys are absolute Machine paths. `chainRoot` selects the containing
+ * registered directory root for each trigger or import, or no directory chain.
+ * The address base is `/` when the target has no containing directory root.
+ * That base never admits a directory walk.
  *
- * Which directories are roots is the Machine's own answer (`paths.list`), never
- * the hub's guess: the probe resolves a Machine's roots once per probe instance
- * and reuses them, and a target no registered root contains names no chain at
- * all, so its triggers load nothing. The daemon's own root enforcement stays
- * the authority on what may be read; the root chosen here only bounds the walk.
+ * `paths.list` supplies both the directory roots and the conventional Machine
+ * instruction file, cached together once per probe instance. An exact target
+ * outside the roots can still load that file. The daemon's own path enforcement
+ * stays the authority on what may be read; the chosen root only bounds the walk.
  * The host Machine takes this same path: its roots are the ones its own daemon
  * reports, so a host chain starts at a registered root exactly as a remote one
  * does.
@@ -56,16 +51,25 @@ import { machineAttemptKey } from '../runs/machine-attempt';
 import { type InstructionScope } from './instruction-files';
 
 /**
- * The registered-root view of one Machine target: the scope its chain is walked
- * in, or undefined when this target names no registered root — an unknown,
- * unreachable, or unconfigured Machine, or a path above or beside every root.
+ * One target's Machine guidance and directory scope. Undefined for an unavailable
+ * Machine, or when neither a directory root nor Machine guidance is reported.
  * Never throws.
  */
 export type MachineInstructionProbe = (input: {
   readonly name: string;
   /** The absolute Machine path of the trigger. */
   readonly path: string;
-}) => Promise<InstructionScope | undefined>;
+}) => Promise<MachineInstructionScope | undefined>;
+
+/** One Machine address world, with its optional environment guidance. */
+export interface MachineInstructionScope extends InstructionScope {
+  readonly instructionFile?: string;
+}
+
+interface MachinePaths {
+  readonly roots: ReadonlyArray<string>;
+  readonly instructionFile: string | null;
+}
 
 /**
  * The probe one attempt loads Machine instruction files through. The Machine's
@@ -97,9 +101,7 @@ export function createMachineInstructionProbe(input: {
 
 /** The per-attempt state one trigger's scope is resolved through. */
 type TriggerScopeState = {
-  readonly rootsOf: (
-    name: string,
-  ) => Promise<ReadonlyArray<string> | undefined>;
+  readonly rootsOf: (name: string) => Promise<MachinePaths | undefined>;
   readonly ask: (
     name: string,
     method: typeof FS_STAT_METHOD | typeof FS_LIST_METHOD,
@@ -118,20 +120,22 @@ async function triggerScope(
     readonly name: string;
     readonly path: string;
   },
-): Promise<InstructionScope | undefined> {
+): Promise<MachineInstructionScope | undefined> {
   const { name, path } = target;
   const registered = await state.rootsOf(name);
 
   if (registered === undefined) return undefined;
   // The path grammar is absolute; anything else contains no root.
   const resolved = path.startsWith('/') ? posix.resolve(path) : path;
-  const root = containingRoot(registered, resolved);
+  const root = containingRoot(registered.roots, resolved);
 
-  if (root === undefined) return undefined;
+  if (root === undefined && registered.instructionFile === null)
+    return undefined;
 
   return machineInstructionScope({
     name,
-    root,
+    root: root ?? '/',
+    registered,
     // The scope asks with the probe's own identity, signal, and budget.
     ask: (method, absolutePath) => state.ask(name, method, absolutePath),
   });
@@ -148,7 +152,7 @@ function cachedRoots(input: {
   readonly signal?: AbortSignal;
   readonly attemptKey: string;
 }): TriggerScopeState['rootsOf'] {
-  const roots = new Map<string, Promise<ReadonlyArray<string> | undefined>>();
+  const roots = new Map<string, Promise<MachinePaths | undefined>>();
 
   return (name) => {
     const cached = roots.get(name);
@@ -176,7 +180,7 @@ type MachineCall = {
  */
 async function loadRoots(
   input: MachineCall & { readonly attemptKey: string },
-): Promise<ReadonlyArray<string> | undefined> {
+): Promise<MachinePaths | undefined> {
   try {
     if (
       !input.connector.enabled() ||
@@ -198,11 +202,16 @@ async function loadRoots(
       { signal: input.signal },
     );
 
-    const paths = readPathsListResult(answer)?.paths;
+    const listed = readPathsListResult(answer);
 
-    if (paths === undefined) return undefined;
+    if (listed === undefined) return undefined;
 
-    return paths.filter((entry) => entry.recursive).map((entry) => entry.path);
+    return {
+      roots: listed.paths
+        .filter((entry) => entry.recursive)
+        .map((entry) => entry.path),
+      instructionFile: listed.instructionFile,
+    };
   } catch {
     return undefined;
   }
@@ -237,36 +246,30 @@ async function ask(
 function machineInstructionScope(input: {
   readonly name: string;
   readonly root: string;
+  readonly registered: MachinePaths;
   readonly ask: (
     method: typeof FS_STAT_METHOD | typeof FS_LIST_METHOD,
     path: string,
   ) => Promise<JsonValue | undefined>;
-}): InstructionScope {
+}): MachineInstructionScope {
   const { name, root } = input;
 
   return {
     root,
+    ...(input.registered.instructionFile !== null && {
+      instructionFile: input.registered.instructionFile,
+    }),
+    chainRoot: (key) => containingRoot(input.registered.roots, key),
     label: (key) => machineLabel(name, root, key),
     probe: async (key) => {
       const absolute = absoluteKey(root, key);
       const answer = await input.ask(FS_STAT_METHOD, absolute);
-      const stat = answer === undefined ? undefined : readFsStatResult(answer);
 
-      if (
-        stat === undefined ||
-        (stat.kind !== 'file' && stat.kind !== 'directory')
-      ) {
-        // A missing entry, a link outside the roots, a device, an answer that
-        // is not the promised shape, and a refusal are one thing to a chain:
-        // there is no candidate and no directory here.
-        return { kind: 'missing' };
-      }
-
-      return {
-        kind: stat.kind,
-        size: stat.size ?? 0,
-        canonicalPath: machineLabel(name, root, stat.realPath ?? absolute),
-      };
+      return instructionStat(
+        answer,
+        (path) => machineLabel(name, root, path),
+        absolute,
+      );
     },
     list: async (key) => {
       // `fs.list` answers a refusal as a result, and the call itself may fail;
@@ -280,6 +283,28 @@ function machineInstructionScope(input: {
 
       return listed.entries.map((entry) => entry.name);
     },
+  };
+}
+
+/** Only regular files and directories can participate in instruction discovery. */
+function instructionStat(
+  answer: JsonValue | undefined,
+  label: (path: string) => string,
+  absolute: string,
+): Awaited<ReturnType<InstructionScope['probe']>> {
+  const stat = answer === undefined ? undefined : readFsStatResult(answer);
+
+  if (
+    stat === undefined ||
+    (stat.kind !== 'file' && stat.kind !== 'directory')
+  ) {
+    return { kind: 'missing' };
+  }
+
+  return {
+    kind: stat.kind,
+    size: stat.size ?? 0,
+    canonicalPath: label(stat.realPath ?? absolute),
   };
 }
 

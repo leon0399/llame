@@ -328,6 +328,19 @@ unnecessary. The configuration directory is `LLAME_MACHINE_CONFIG_DIR`, then
 `$XDG_CONFIG_HOME/llame-machine`, then `~/.config/llame-machine`. No setting and
 no `paths` entry is needed for the file.
 
+To provide Machine guidance, create that `LLAME.md` as the daemon's OS user.
+Describe installed toolchains, local commands, and environment constraints.
+Keep owner-specific preferences in personalization or Project instructions.
+Every owner working on the Machine receives this guidance, so do not put secrets
+or private owner notes in it.
+
+Use ordinary `read`, `edit`, and `write` permission groups to control access to
+the reported Machine locator. Do not register the configuration directory
+recursively to enable the file. Its conventional exact entry is sufficient.
+Removing or emptying the file stops future loads, not replay of a stored block.
+See [Machine instruction file](../reference/instruction-files.md#machine-instruction-file)
+for triggers, scope, precedence, and epoch behavior.
+
 The Rust daemon does not read the Node daemon's `roots.json`; register the
 directories again after upgrading. A change applies to the next call without a
 restart. The daemon refuses every other address with `path_not_registered`.
@@ -344,11 +357,11 @@ parent directory and the operating system's temporary directory. Those cover the
 default `.llame-worktrees` directory beside the clone.
 
 Host Workspace context is bounded by the same directory roots. A Workspace must
-lie inside a root to be entered. A host instruction file or Workspace skill
-source outside every root contributes nothing, and a host prompt import outside
-every root stays prose. Register every directory that holds a Workspace,
-an instruction file, or a skill package a host Run must see. An exact path does
-not make an instruction chain start.
+lie inside a root to be entered. A directory instruction chain or Workspace skill
+source needs a directory root. Register each directory that holds a Workspace,
+a chain, or a skill package a host Run must see. An exact path does not start
+a directory chain, but a trigger on it still considers the Machine instruction
+file. An exact prompt-import target uses ordinary file admission.
 
 A git worktree on a Machine must lie inside a registered directory root, because
 the daemon decides the worktree directory before any git call. By default a new

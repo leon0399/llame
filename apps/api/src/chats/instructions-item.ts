@@ -51,6 +51,8 @@ export interface LoadedInstructionFile {
    * file never sets it, and its bundle is repository content already.
    */
   readonly knowledge: boolean;
+  /** Environment guidance for the whole Machine, before directory files. */
+  readonly machine?: boolean;
 }
 
 export type InstructionsPayloadFile = Pick<
@@ -162,6 +164,7 @@ export function createInstructionsItem(input: {
 
 const renderInstructionsTemplate = loadPackagedTemplate<{
   readonly knowledgeNotice: string;
+  readonly machineFiles: ReadonlyArray<string>;
   readonly files: ReadonlyArray<{
     readonly path: string;
     readonly importedBy?: string;
@@ -192,6 +195,9 @@ function renderInstructions(
   files: ReadonlyArray<LoadedInstructionFile>,
 ): string {
   return renderInstructionsTemplate({
+    machineFiles: files.flatMap((file) =>
+      file.machine === true ? [escapeXmlAttribute(file.path)] : [],
+    ),
     // One notice per bundle, however many Space files it carries, and none at
     // all for a bundle of repository files alone.
     knowledgeNotice: files.some((file) => file.knowledge)
