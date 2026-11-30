@@ -48,7 +48,7 @@ Rules for all layers:
 
 - [ ] 2.1 Add the `stored_credentials` table (D1), its migration with `FORCE ROW LEVEL SECURITY`,
       and the marker constant. Proof, in an API integration test that also reads `relrowsecurity`
-      and `relforcerowsecurity` (as `machines-status.integration.test.ts:143-152`): "An owner reads
+      and `relforcerowsecurity` (as `machines-status.integration.test.ts:129-136`): "An owner reads
       an installation Credential", "A transaction with no identity reads the table", "An owner
       inserts an installation Credential", "An owner changes or deletes an installation Credential",
       "A request cannot set the system marker".
@@ -61,7 +61,7 @@ Rules for all layers:
 - [ ] 2.4 Add the repository with the row-version rule (D1). Proof, against a real database: "A
       stale write changes no row" (two writers), "Two keys load in order" (round trip).
 - [ ] 2.5 Add the startup key check to the API and worker graphs (D4). Proof, in a test that starts
-      each graph: "A removed key stops startup", "No stored Credential needs no key", "A stored
+      each graph: "A removed key stops startup", "No stored Credential needs no key", "No config file skips the key check", "A stored
       Credential without keys stops startup".
 - [ ] 2.6 Create the changeset, and add the glossary terms if #1864 has not merged. Proof:
       `pnpm lint:markdown`.
@@ -97,7 +97,7 @@ Rules for all layers:
       device login completes", "Device login is not enabled", "An answer without an account id
       fails the login", "A login replaces a Credential that needs login".
 - [ ] 4.2 Add disconnect with the Codex revoke. Proof: "Revocation fails after a local
-      delete", "Disconnect after a lost key", and the local part of "Disconnect during a refresh"
+      delete", "Disconnect with the key revokes the grant", "Disconnect after a lost key", and the local part of "Disconnect during a refresh"
       (the test holds a refresh after its send).
 - [ ] 4.3 Add import and status (D11). Proof: "An import replaces a stored key", "An import refuses
       a blank key", "An import before the keys are configured", "An import cannot write a login",
@@ -105,7 +105,7 @@ Rules for all layers:
       or a terminal echo.
 - [ ] 4.4 Add `rotate-keys` (D11). Proof: "Rotation moves each row to the first key", "An
       interrupted rotation completes on a second run" (stop after half the rows), "A row that a
-      stale writer wrote is reported", "A rotation during a refresh".
+      stale writer wrote is reported", "A rotation during a refresh", also with a refresh that starts between the rotation read and its write.
 - [ ] 4.5 Add the command bootstrap with no package script (D11). Proof, in a harness with captured
       writers and logger: "A command starts no worker", "A failed exchange logs no login material",
       and "A removed key stops startup" and "A stored Credential without keys stops startup" for

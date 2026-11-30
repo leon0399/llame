@@ -79,8 +79,7 @@ Deviations from the record:
 - `name` joins the associated data of the ciphertext (#1847 Q4 lists id, owner, service, kind).
   Then a swap of two names cannot send one key to another endpoint. Leo recorded this in the
   [encryption ADR](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
-- `credential:status` and `credential:disconnect` decrypt nothing and start without a key (#1851 Q1
-  says commands use the keys). Then the operator can delete a row whose key is lost. The same ADR
+- `credential:status` and `credential:disconnect` start without a key (#1851 Q1 says commands use the keys). Status never decrypts; disconnect decrypts only to revoke when the key is present. Then the operator can delete a row whose key is lost. The same ADR
   records it.
 
 ## Capabilities
@@ -119,6 +118,7 @@ Not modified, with the reading that keeps each one true:
 | `instance-config` "Credential fields are members"                                                                   | Covers config keys; `credential-store` covers stored values                           |
 | `instance-config` "Strict, closed schema…", "First-slice setting surface"                                           | `credentialStore` is a key that this consumer adds                                    |
 | `instance-config` "Resolved secret values are never exposed"                                                        | Covers `credentialStore.keys`                                                         |
+| `instance-config` "Optional operator config file"                                                                   | With no config file, the key check does not run                                       |
 | `instance-config` "Embedding model catalog configuration"                                                           | A provider `key` can come from its Credential                                         |
 | `decision-models` served-model, secret, and ranked-tool rules; `rerank-models` secrecy rule                         | "The resolved key" is the key of that request; older keys stay protected              |
 | `provider-failures` "Every failed model request has one failure class", "The wire client assigns the failure class" | A Credential failure happens before the wire, and the new capabilities name its class |

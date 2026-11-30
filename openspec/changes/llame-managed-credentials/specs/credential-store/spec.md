@@ -50,8 +50,8 @@ The config file MUST accept an optional `credentialStore.keys` array of strings 
 
 #### Scenario: A short key fails startup
 
-- **WHEN** `credentialKeys[0]` resolves to the base64 form of 16 bytes
-- **THEN** startup fails, names `credentialKeys[0]`, and shows no value
+- **WHEN** `credentialStore.keys[0]` resolves to the base64 form of 16 bytes
+- **THEN** startup fails, names `credentialStore.keys[0]`, and shows no value
 
 #### Scenario: Two keys load in order
 
@@ -60,7 +60,7 @@ The config file MUST accept an optional `credentialStore.keys` array of strings 
 
 ### Requirement: Startup refuses stored Credentials that the keys cannot decrypt
 
-At startup each API process, worker process, and Credential command that decrypts MUST read the key id of each stored Credential. A key id that no Credential key has MUST fail startup and name that key id. A stored Credential with no `credentialStore.keys` MUST also fail startup. An installation with no stored Credential MUST start without `credentialStore.keys`.
+At startup each API process, worker process, and Credential command that decrypts MUST read the key id of each stored Credential. A key id that no Credential key has MUST fail startup and name that key id. A stored Credential with no `credentialStore.keys` MUST also fail startup. An installation with no stored Credential MUST start without `credentialStore.keys`. With no config file, startup MUST NOT read the store, because no reference can use a Credential.
 
 #### Scenario: A removed key stops startup
 
@@ -73,9 +73,14 @@ At startup each API process, worker process, and Credential command that decrypt
 - **WHEN** the store holds no Credential and the config file has no `credentialStore.keys`
 - **THEN** startup succeeds
 
+#### Scenario: No config file skips the key check
+
+- **WHEN** the store holds a Credential and no config file exists
+- **THEN** startup succeeds on the built-in defaults, as `instance-config` requires
+
 #### Scenario: A stored Credential without keys stops startup
 
-- **WHEN** the store holds a Credential and the config file has no `credentialStore.keys`
+- **WHEN** the store holds a Credential, and the config file exists and has no `credentialStore.keys`
 - **THEN** startup fails and says that `credentialStore.keys` is necessary
 
 ### Requirement: Installation Credentials are visible only in the system context
@@ -274,7 +279,7 @@ The disconnect command MUST delete the stored installation Credential of a refer
 
 ### Requirement: The operator re-encrypts stored Credentials offline
 
-The rotate command MUST re-encrypt each stored Credential with the first Credential key, under the row-version rule. It MUST skip and report a row with a refresh in progress. It MUST then report each row that another key encrypted. An interrupted rotation MUST leave each row decryptable with the configured keys. A second run MUST complete the rotation.
+The rotate command MUST re-encrypt each stored Credential with the first Credential key, under the row-version rule. Its write MUST also require that no refresh lease or exchange start is held. It MUST skip and report a row that fails that condition. It MUST then report each row that another key encrypted. An interrupted rotation MUST leave each row decryptable with the configured keys. A second run MUST complete the rotation.
 
 #### Scenario: Rotation moves each row to the first key
 
@@ -310,7 +315,12 @@ A login or an import MUST fail when `credentialStore.keys` is empty or absent. T
 
 ### Requirement: Status and disconnect work without a decryption key
 
-`credential:status` and `credential:disconnect` MUST NOT decrypt a payload, and MUST start when a stored key id has no configured key. Status MUST show such a row as `key missing`. Disconnect of such a row MUST delete it and MUST report that revocation was not attempted.
+`credential:status` and `credential:disconnect` MUST start when a stored key id has no configured key. Status MUST NOT decrypt a payload, and MUST show such a row as `key missing`. Disconnect MUST decrypt a row only when its key is configured, to revoke the grant. Disconnect of a row without its key MUST delete it and MUST report that revocation was not attempted.
+
+#### Scenario: Disconnect with the key revokes the grant
+
+- **WHEN** the key of a stored `codex` Credential is configured, and the operator runs `credential:disconnect codex`
+- **THEN** the command decrypts the row, deletes it, and sends its refresh token for revocation
 
 #### Scenario: Disconnect after a lost key
 

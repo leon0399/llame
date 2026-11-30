@@ -5,11 +5,11 @@ proposal.md gives the reason for the change. The code facts below are at `a97728
 
 | Area          | Current code                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Codex config  | `key` and `accountId` are required (`instance-config/llame-config.ts:75-83`, `llame.config.schema.json:461-466`). The loader registers only `key` for redaction (`config-loader.ts:3368-3392`). The example points both at `codex-auth.json` (`apps/api/llame.config.jsonc.example:104-113`). No runtime code reads `auth.json`.                                                                                              |
+| Codex config  | `key` and `accountId` are required (`instance-config/llame-config.ts:75-83`, `instance-config/llame.config.schema.json:461-466`). The loader registers only `key` for redaction (`config-loader.ts:3368-3392`). The example points both at `codex-auth.json` (`apps/api/llame.config.jsonc.example:104-113`). No runtime code reads `auth.json`.                                                                              |
 | Codex client  | Fixed base, redirects rejected, headers `ChatGPT-Account-ID`, `Accept`, `OpenAI-Beta`, `Originator: llame` (`models/openai-codex-model-client.ts:15,55-58,105-111`). The token goes in as the SDK `apiKey` (`models/openai-model-client.ts:723-729`).                                                                                                                                                                         |
 | Key binding   | `ModelsService.createClient` copies `provider.key` into the client (`models/models.service.ts:621-644`). Callers: Run attempt (`runs/runs-worker.service.ts:485,540-546`), in-Run switch (`runs/run-execution.service.ts:4869-4872`), compaction (`compaction/compaction.service.ts:445-447`), title (`titles/title.service.ts:168-172`), hosted search (`tools/web-search/model-hosted.ts:208-219`).                         |
 | Side lanes    | Decision and rerank clients and the embedding backend capture `provider.key` at boot (`decisions/decisions.service.ts:648-700`, `search/openai-embedding-backend.ts:330-334`).                                                                                                                                                                                                                                                |
-| Failures      | HTTP 401 and 403 are `auth` (`models/provider-failure/provider-rules.ts:158-163`). `retryable()` excludes `auth` (`models/request-recovery.ts:57-79`). `MAX_SENDS` is 11 (`:26`).                                                                                                                                                                                                                                             |
+| Failures      | HTTP 401 and 403 are `auth` (`models/provider-failure/provider-rules.ts:158-163`). `retryable()` excludes `auth` (`models/request-recovery.ts:58`). `MAX_SENDS` is 11 (`:28`).                                                                                                                                                                                                                                                |
 | Redaction     | One frozen boot array in a `WeakMap` (`instance-config/configured-credentials.ts:15-41`). Readers: `models.service.ts:642`, `model-client-factory.ts:73-77`, `ToolContext.configuredCredentials` (`tools/types.ts:190-194`, set at `run-execution.service.ts:3350,7464`), `tools/ssh-bash.ts:178-189`, `jobs/bash-job-registry.ts:226-228,286-288,425-427`, `jobs/job-reader.ts:186-190`, `decisions.service.ts:670,685-687`. |
 | System marker | `machines_status` has a system policy on `app.machines_system = '1'`. Each repository transaction sets it (`db/schema/machines-status.ts:84-100`, `machines/machines-status.repository.ts:40,139-152`). `FORCE ROW LEVEL SECURITY` is added by hand (`db/AGENTS.md` P1, P4).                                                                                                                                                  |
 | Commands      | A Nest application context with `CoreInfraModule` and no worker module (`search/operations/cli.ts:36-88`, `search/operations/operations.module.ts:5-28`). They are `npx tsx` package scripts (`apps/api/package.json:25-32`). No command reads standard input.                                                                                                                                                                |
@@ -135,8 +135,9 @@ load time).
   (`login`, `import`, `rotate-keys`).
 - It reads `select distinct key_id from stored_credentials` under the marker. An unknown key id
   fails startup and names the id. With no row, no key is necessary.
-- `status` and `disconnect` decrypt nothing and skip the check, so the operator can delete the row of a referenced name whose key is lost. To remove a row that config no longer references, the operator adds the reference again. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
+- `status` and `disconnect` skip the check. `status` decrypts nothing. `disconnect` decrypts a row only when its key is configured, to send the Codex revocation (D10). Without the key it deletes the row, so the operator can remove the row of a referenced name whose key is lost. To remove a row that config no longer references, the operator adds the reference again. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
 - A login or an import with no configured key fails before it writes.
+- With no config file, the check does not run: `instance-config` boots on defaults, and nothing can reference a Credential.
 - This is the only startup read of the store. A referenced name with no row does not block startup.
 
 ### D5: One resolution seam for each request
@@ -156,9 +157,9 @@ load time).
   joined by the session id (`request-headers.ts:10-12,44-67`). The wrapper renders `credential`
   parts on each send, on every lane.
 - Side-lane sites that read the source for each request: `decisions.service.ts:648-700` (and the
-  `key === null` skip at `:659`), `decision-client.ts:80-81,85,298`, `rerank-client.ts:116-117,217`,
-  `search-embed.worker.ts:111-119`, `chat-search-query-embedder.ts:65`,
-  `openai-embedding-backend.ts:330-341`. `provider-routing.ts:148-151` accepts a `credential` in
+  `key === null` skip at `:659`), `decision-client.ts:80-86,298,360`, `rerank-client.ts:114,122,217,385`,
+  `search-embed.worker.ts:111-119` (key at `:119`), `chat-search-query-embedder.ts:65`,
+  `openai-embedding-backend.ts:330-341` (key at `:338`). `provider-routing.ts:148-151` accepts a `credential` in
   place of a key. Served-model checks compare against every member of the protected set.
 
 Failure mapping:
@@ -166,7 +167,7 @@ Failure mapping:
 | Case                                                       | Result                                                                                                                                                                                                                                                                                                                                       |
 | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Language-model request, Credential unusable                | `ProviderFailure` class `auth` before any network call. Owner message: "Credential `<name>` needs a new login by the operator." The log adds `pnpm --filter api credential:login <name>` (or `credential:import`). It reaches the Run through `settleFailedSend` or `failSynchronousThrow` (`run-execution.service.ts:5280-5341,6759-6790`). |
-| Store or database error                                    | `CredentialStoreError`. `classifiedFailure` and `StreamRecovery.classify` rethrow it unchanged, as they do `InvalidArgumentError` (`request-recovery.ts:239`, `provider-failure-middleware.ts:82-100`). The queue retries it (`runs-worker.service.ts:429-437`).                                                                             |
+| Store or database error                                    | `CredentialStoreError`. `classifiedFailure` and `StreamRecovery.classify` rethrow it unchanged, as they do `InvalidArgumentError` (`request-recovery.ts:254,502`, `provider-failure-middleware.ts:69-100`). The queue retries it (`runs-worker.service.ts:429-437`).                                                                         |
 | Decision or rerank, Credential unusable                    | `unavailable`, reason `credential`, before the retry loop (`decision-client.ts:166-185,226-239`)                                                                                                                                                                                                                                             |
 | Embedding, Credential unusable or HTTP 401 on a stored key | Transient. No failure record.                                                                                                                                                                                                                                                                                                                |
 
@@ -203,7 +204,7 @@ Waiters and peers:
   and exchange_started_at < now() - interval '105 seconds'` in the step-6 predicate. 105 s is the
   exchange timeout and the write window. A live holder is never marked.
 - The refresh ignores caller signals. A Run Stop, a first-token deadline
-  (`request-recovery.ts:139-152`), or a `SendWindow` abort only ends that caller's wait.
+  (`request-recovery.ts:131,289`), or a `SendWindow` abort only ends that caller's wait.
 - Lease times use the database clock. The expiry margin uses the token `exp` and the process clock.
 - The lease, the renewal, the exchange timeout, and the waits are constructor parameters. The
   two-process test uses short real values.
@@ -213,15 +214,14 @@ lease and the exchange start (a crash before the send then forces a login).
 
 ### D7: One Credential recovery after HTTP 401
 
-- A 401 reaches `request-recovery.ts` on three paths: the `open()` catch (`:286-293`), an in-stream
-  `failedSend` (`:333-357`), and the `generate()` loop (`:481-519`). Each path gets one branch.
+- A 401 reaches `request-recovery.ts` on three paths: the `open()` catch (`:307-315`), an in-stream `failedSend` (`:360-382`), and the `generate()` loop (`:478-519`). Each path gets one branch.
 - The branch applies when the class is `auth`, the status is 401, the request has a
   `credentialSource`, no recovery ran, and `!output.content && !output.completeTool`.
 - It calls `source.recover(sent)` with the value that the `fetch` wrapper recorded.
 - The source compares the stored value with `sent`. A different value returns at once. For Codex
   with the same value, it runs D6 without the margin. For `api-key` with the same value, it throws
   the original failure.
-- The re-send skips the `sends` increment of `startSend` (`:262`).
+- The re-send skips the `sends` increment of `startSend` (`:285`).
 - A second 401 fails as `auth` and goes to the failover rules (`models/model-failover.ts:18-38`).
 - Side lanes get no recovery (D5).
 
@@ -232,7 +232,7 @@ lease and the exchange start (a crash before the send then forces a login).
 - Readers keep the `ReadonlyArray<string>` type and get that same array. The 85 fixtures that set
   `ToolContext.configuredCredentials` do not change.
 - `withRedactedFailures` (`model-client-factory.ts:73-77`) and `DecisionsService.protectText`
-  (`decisions.service.ts:735-741`) take the live array, not a copy.
+  (`decisions.service.ts:713`) take the live array, not a copy.
 - The resolver, the refresh holder, and the login command add each value before they send, log, or
   store it.
 - Nothing leaves the array while the process runs. A value in flight stays protected after a
@@ -272,7 +272,7 @@ accepts only its loopback redirect, and both belong to MCP OAuth work.
 - The commands use injected `{ out, err }` writers, as `search/operations/cli-commands.ts` does.
 - `import` reads standard input to its end, removes one final newline, and mutes echo on a
   terminal. It refuses a blank key and a key with CR, LF, or NUL.
-- `rotate-keys` skips and reports a row with a live lease or an `exchange_version`. It re-encrypts
+- `rotate-keys` writes `where id = $id and version = $v and refresh_owner is null and exchange_version is null`, so a refresh that starts after its read makes its write miss. It skips and reports such a row; a later run moves it. A live lease or an `exchange_version` at read time is skipped the same way. It re-encrypts
   each other row that is not on the first key, one compare-and-swap for each row, and reads a changed
   row again a maximum of 3 times. It then counts rows on another key and exits with status 1 if the
   count is not zero. No transaction includes more than one row.
@@ -321,3 +321,4 @@ None. proposal.md answers each question that the brief left to this proposal.
 - Round 2 (`fc4a9bb`): rewrite of proposal, design, tasks, and the PR body for length and STE. No change to behavior.
 - Round 3 (`eea4ef7`, Leo review): `credentialStore.entries` holds only the Credentials that config references; status lists only entries; `name` is nullable for later owner and MCP grants. Removed the revoke of a replaced grant at login (scope creep). The Codex requirement and the key-or-Credential rule of static providers are unchanged.
 - Round 4 (Leo, [#1850 revision](https://github.com/leon0399/llame/issues/1850#issuecomment-7275137067)): `credentialStore.entries` removed. Names come from typed references, and the consumer type sets the kind. Commands operate on referenced names. The ADR links move to `c56ce8b`, which records the `name` binding and the recovery of a lost key.
+- Round 5 (GitHub review of `86ed810`): Codex and Greptile: disconnect may decrypt to revoke when its key is present (status never decrypts). Greptile: rotation's write also requires no lease and no exchange start. pullfrog: `credentialStore.keys[0]` in a scenario; code anchors corrected against the tree; with no config file the key check does not run, as `instance-config` boots on defaults. None rejected.
