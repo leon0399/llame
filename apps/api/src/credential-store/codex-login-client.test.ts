@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { CODEX_CLIENT_ID, type CodexOAuthEndpoint } from './codex-oauth';
 import {
@@ -104,6 +104,7 @@ describe('Codex OAuth login flows', () => {
       }),
       (url, init) => {
         expect(new URL(url).pathname).toBe('/oauth/token');
+        expect(init.method).toBe('POST');
         expect(requestHeaders(init).get('content-type')).toContain(
           'application/x-www-form-urlencoded',
         );
@@ -148,10 +149,27 @@ describe('Codex OAuth login flows', () => {
       expect(error).toBeInstanceOf(CodexLoginError);
 
       if (error instanceof CodexLoginError) {
+        expect(error.message).toBe(
+          'the token endpoint refused the authorization code',
+        );
         expect(error.message).not.toContain(code);
         expect(error.message).not.toContain(verifier);
       }
     }
+  });
+  it('Reports an endpoint refusal when code exchange fetch rejects', async () => {
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: () => Promise.reject(new Error('private fetch detail')),
+    };
+
+    await expect(
+      exchangeCodexCode(endpoint, {
+        code: 'code',
+        redirectUri: 'http://127.0.0.1/callback',
+        codeVerifier: 'verifier',
+      }),
+    ).rejects.toThrow('the token endpoint refused the authorization code');
   });
 
   it('Rejects an incomplete token answer', async () => {
@@ -166,7 +184,7 @@ describe('Codex OAuth login flows', () => {
         redirectUri: 'http://127.0.0.1/callback',
         codeVerifier: 'verifier',
       }),
-    ).rejects.toThrow(CodexLoginError);
+    ).rejects.toThrow('the token endpoint answer is incomplete');
   });
 
   it('Requests a device code with the usercode alias and string interval', async () => {
@@ -191,6 +209,66 @@ describe('Codex OAuth login flows', () => {
       intervalMs: 7000,
       verificationUrl: `${endpoint.issuer}/codex/device`,
     });
+  });
+  it('Uses the default device interval for non-positive responses', async () => {
+    for (const interval of [0, '-1']) {
+      const endpoint = endpointFor(
+        200,
+        JSON.stringify({
+          device_auth_id: 'device-id',
+          user_code: 'USER-CODE',
+          interval,
+        }),
+      );
+
+      await expect(requestCodexDeviceCode(endpoint)).resolves.toMatchObject({
+        intervalMs: 5000,
+      });
+    }
+  });
+
+  it('Accepts a multi-character user_code response', async () => {
+    const endpoint = endpointFor(
+      200,
+      JSON.stringify({
+        device_auth_id: 'device-id',
+        user_code: 'USER-CODE',
+      }),
+    );
+
+    await expect(requestCodexDeviceCode(endpoint)).resolves.toMatchObject({
+      userCode: 'USER-CODE',
+    });
+  });
+
+  it('Reports an incomplete device-code answer', async () => {
+    const endpoint = endpointFor(
+      200,
+      JSON.stringify({ device_auth_id: 'device-id' }),
+    );
+
+    await expect(requestCodexDeviceCode(endpoint)).rejects.toThrow(
+      'the device code answer is incomplete',
+    );
+  });
+
+  it('Reports a device-code request refusal', async () => {
+    const endpoint = endpointFor(500, '{}');
+
+    await expect(requestCodexDeviceCode(endpoint)).rejects.toThrow(
+      'the device code endpoint refused the request',
+    );
+  });
+
+  it('Reports a rejected device-code request without the fetch error', async () => {
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: () => Promise.reject(new Error('private fetch detail')),
+    };
+
+    await expect(requestCodexDeviceCode(endpoint)).rejects.toThrow(
+      'the device code endpoint refused the request',
+    );
   });
 
   it('Device login is not enabled', async () => {
@@ -269,13 +347,26 @@ describe('Codex OAuth login flows', () => {
     expect(calls).toBe(3);
   });
 
-  it('Caps the device polling sleep at its remaining deadline', async () => {
-    const sleeps: Array<number> = [];
-    let clock = 100;
+  it('Treats a 404 poll response as pending', async () => {
+    let calls = 0;
 
     const endpoint: CodexOAuthEndpoint = {
       issuer: 'https://issuer.example',
-      fetch: () => Promise.resolve(new Response('{}', { status: 403 })),
+      fetch: () => {
+        calls++;
+
+        return Promise.resolve(
+          calls === 1
+            ? new Response('{}', { status: 404 })
+            : new Response(
+                JSON.stringify({
+                  authorization_code: 'auth-code',
+                  code_verifier: 'verifier',
+                }),
+                { status: 200 },
+              ),
+        );
+      },
     };
 
     await expect(
@@ -284,23 +375,211 @@ describe('Codex OAuth login flows', () => {
         {
           deviceAuthId: 'id',
           userCode: 'code',
-          intervalMs: 3_600_000,
+          intervalMs: 1,
           verificationUrl: 'https://issuer.example/codex/device',
         },
-        {
-          deadline: 1000,
-          now: () => clock,
-          sleep: (ms) => {
-            sleeps.push(ms);
-            clock += ms;
+        { deadline: 100, now: () => 1, sleep: () => Promise.resolve() },
+      ),
+    ).resolves.toEqual({
+      authorizationCode: 'auth-code',
+      codeVerifier: 'verifier',
+    });
+    expect(calls).toBe(2);
+  });
 
-            return Promise.resolve();
-          },
+  it('Reports an HTTP refusal while polling a device code', async () => {
+    const endpoint = endpointFor(500, '{}');
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 1,
+          verificationUrl: 'https://issuer.example/codex/device',
         },
+        { deadline: 100, now: () => 1 },
+      ),
+    ).rejects.toThrow('the device code endpoint refused the request');
+  });
+
+  it('Reports a rejected device poll without the fetch error', async () => {
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: () => Promise.reject(new Error('private fetch detail')),
+    };
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 1,
+          verificationUrl: 'https://issuer.example/codex/device',
+        },
+        { deadline: 100, now: () => 1 },
+      ),
+    ).rejects.toThrow('the device code endpoint refused the request');
+  });
+
+  it('Reports an incomplete device-poll answer', async () => {
+    const endpoint = endpointFor(200, '{}');
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 1,
+          verificationUrl: 'https://issuer.example/codex/device',
+        },
+        { deadline: 100, now: () => 1 },
+      ),
+    ).rejects.toThrow('the device code answer is incomplete');
+  });
+
+  it('Does not poll when the device-code deadline has arrived', async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(new Response('{}', { status: 403 })),
+    );
+
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch,
+    };
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 1,
+          verificationUrl: 'https://issuer.example/codex/device',
+        },
+        { deadline: 10, now: () => 10 },
       ),
     ).rejects.toThrow('the device code expired');
-    expect(sleeps).toEqual([900]);
+    expect(fetch).not.toHaveBeenCalled();
   });
+
+  it('Rejects a poll answer received at the device-code deadline', async () => {
+    let clock = 10;
+
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: () => {
+        clock = 20;
+
+        return Promise.resolve(
+          new Response(
+            JSON.stringify({
+              authorization_code: 'auth-code',
+              code_verifier: 'verifier',
+            }),
+            { status: 200 },
+          ),
+        );
+      },
+    };
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 1,
+          verificationUrl: 'https://issuer.example/codex/device',
+        },
+        { deadline: 20, now: () => clock },
+      ),
+    ).rejects.toThrow('the device code expired');
+  });
+
+  it('Caps the device polling sleep at its remaining deadline', async () => {
+    const timeouts: Array<number> = [];
+
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockImplementation((ms) => {
+        timeouts.push(ms);
+
+        return new AbortController().signal;
+      });
+
+    const sleeps: Array<number> = [];
+    let clock = 100;
+
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: () => Promise.resolve(new Response('{}', { status: 403 })),
+    };
+
+    try {
+      await expect(
+        pollCodexDeviceCode(
+          endpoint,
+          {
+            deviceAuthId: 'id',
+            userCode: 'code',
+            intervalMs: 3_600_000,
+            verificationUrl: 'https://issuer.example/codex/device',
+          },
+          {
+            deadline: 1000,
+            now: () => clock,
+            sleep: (ms) => {
+              sleeps.push(ms);
+              clock += ms;
+
+              return Promise.resolve();
+            },
+          },
+        ),
+      ).rejects.toThrow('the device code expired');
+    } finally {
+      timeoutSpy.mockRestore();
+    }
+
+    expect(sleeps).toEqual([900]);
+    expect(timeouts).toEqual([900]);
+  });
+
+  it('Expires a pending device poll when its request deadline aborts', async () => {
+    const deadline = Date.now() + 20;
+
+    const endpoint: CodexOAuthEndpoint = {
+      issuer: 'https://issuer.example',
+      fetch: (_input: RequestInfo | URL, init?: RequestInit) => {
+        const { promise, reject } = Promise.withResolvers<Response>();
+
+        init?.signal?.addEventListener(
+          'abort',
+          () => reject(init.signal?.reason),
+          { once: true },
+        );
+
+        return promise;
+      },
+    };
+
+    await expect(
+      pollCodexDeviceCode(
+        endpoint,
+        {
+          deviceAuthId: 'id',
+          userCode: 'code',
+          intervalMs: 1,
+          verificationUrl: 'https://issuer.example/codex/device',
+        },
+        { deadline },
+      ),
+    ).rejects.toThrow('the device code expired');
+  }, 1000);
 
   it('Rejects a device code past its deadline without polling', async () => {
     const fetches: Array<string> = [];

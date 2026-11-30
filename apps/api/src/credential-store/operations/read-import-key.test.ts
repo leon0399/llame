@@ -32,16 +32,57 @@ describe('readImportKey', () => {
     await expect(readImportKey(input)).resolves.toBe('key\n');
   });
 
-  it('Stops terminal input at Enter', async () => {
-    const input = terminalInput(Buffer.from('typed-key\rnot-read'));
+  it('Stops terminal input at Enter across chunks', async () => {
+    const rawModes: Array<boolean> = [];
+
+    const input: AsyncIterable<Uint8Array> & {
+      readonly isTTY: true;
+      setRawMode: (mode: boolean) => void;
+    } = {
+      isTTY: true,
+      setRawMode: (mode) => rawModes.push(mode),
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from('typed-key\n');
+        await Promise.resolve();
+        yield Buffer.from('not-read');
+      },
+    };
 
     await expect(readImportKey(input)).resolves.toBe('typed-key');
+    expect(rawModes).toEqual([true, false]);
   });
 
-  it('Backspace removes the previous terminal byte', async () => {
-    const input = terminalInput(Buffer.from([97, 98, 127, 99, 10]));
+  it('Continues terminal input after backspace at the start', async () => {
+    const input: AsyncIterable<Uint8Array> & { readonly isTTY: true } = {
+      isTTY: true,
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from([127]);
+        await Promise.resolve();
+        yield Buffer.from('key\n');
+      },
+    };
 
-    await expect(readImportKey(input)).resolves.toBe('ac');
+    await expect(readImportKey(input)).resolves.toBe('key');
+  });
+
+  it('Does not change raw mode for piped input', async () => {
+    const rawModes: Array<boolean> = [];
+
+    const input: AsyncIterable<Uint8Array> & {
+      readonly isTTY: false;
+      setRawMode: (mode: boolean) => void;
+    } = {
+      isTTY: false,
+      setRawMode: (mode) => rawModes.push(mode),
+      async *[Symbol.asyncIterator]() {
+        yield Buffer.from('key');
+        await Promise.resolve();
+        yield Buffer.from('file');
+      },
+    };
+
+    await expect(readImportKey(input)).resolves.toBe('keyfile');
+    expect(rawModes).toEqual([]);
   });
 
   it('Refuses terminal input after Ctrl-C', async () => {

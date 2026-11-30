@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Readable } from 'node:stream';
 import type { CodexLoginService } from '../codex-login';
+import { CodexLoginError } from '../codex-login-client';
+import { CodexTokenError } from '../codex-oauth';
 import type { CredentialOperations } from '../credential-operations';
+import { CredentialCommandError } from '../credential-operations';
 import type { CredentialCommandDependencies } from './cli-commands';
 import { runCredentialCommand } from './cli-commands';
 import { readImportKey } from './read-import-key';
@@ -143,5 +146,154 @@ describe('runCredentialCommand', () => {
 
     expect(code).toBe(1);
     expect(test.err).toEqual(['credential command failed']);
+  });
+
+  it('surfaces each recognized command error', async () => {
+    const errors = [
+      new CredentialCommandError('credential command detail'),
+      new CodexLoginError('Codex login detail'),
+      new CodexTokenError('Codex token detail'),
+    ];
+
+    for (const error of errors) {
+      const test = harness();
+      test.operations.rotateKeys.mockRejectedValue(error);
+
+      await expect(
+        runCredentialCommand(['rotate-keys'], test.deps),
+      ).resolves.toBe(1);
+      expect(test.err).toEqual([error.message]);
+    }
+  });
+
+  it.each([
+    ['login'],
+    ['login', 'codex', '--device', 'extra'],
+    ['login', 'codex', '--invalid'],
+    ['status', 'codex', 'extra'],
+    ['disconnect', 'codex', 'extra'],
+    ['rotate-keys', 'extra'],
+  ])('prints usage for invalid arguments %s', async (...argv) => {
+    const test = harness();
+
+    await expect(runCredentialCommand(argv, test.deps)).resolves.toBe(2);
+    expect(test.err).toEqual([
+      'Usage: credential <login <name> [--device]|import <name>|status [<name>]|disconnect <name>|rotate-keys>',
+    ]);
+  });
+
+  it('rejects login, import, and disconnect arguments without a name', async () => {
+    for (const command of ['login', 'import', 'disconnect']) {
+      const argv: Array<string> = [];
+      argv.length = 2;
+      argv[0] = command;
+      const test = harness();
+
+      await expect(runCredentialCommand(argv, test.deps)).resolves.toBe(2);
+      expect(test.err).toHaveLength(1);
+    }
+  });
+
+  it('passes device login mode and closes the injected input', async () => {
+    const test = harness();
+    const closeLines = vi.fn();
+    const deps = { ...test.deps, closeLines };
+
+    await expect(
+      runCredentialCommand(['login', 'codex', '--device'], deps),
+    ).resolves.toBe(0);
+    expect(test.login.login.mock.calls[0]?.[2]).toEqual({
+      endpoint: test.deps.endpoint,
+      device: true,
+    });
+    test.login.login.mock.calls[0]?.[1].closeLines?.();
+    expect(closeLines).toHaveBeenCalledTimes(1);
+  });
+
+  it('imports a key through the operation and reports success', async () => {
+    const test = harness();
+
+    await expect(
+      runCredentialCommand(['import', 'codex'], test.deps),
+    ).resolves.toBe(0);
+    expect(test.operations.assertReferenced).toHaveBeenCalledWith(
+      'codex',
+      'api-key',
+    );
+    expect(test.operations.importStaticKey).toHaveBeenCalledWith(
+      'codex',
+      'secret',
+    );
+    expect(test.out).toEqual(['Credential codex imported.']);
+  });
+
+  it('reports a confirmed revocation', async () => {
+    const test = harness();
+    test.operations.disconnect.mockResolvedValue({
+      deleted: true,
+      revocation: 'confirmed',
+    });
+
+    await expect(
+      runCredentialCommand(['disconnect', 'codex'], test.deps),
+    ).resolves.toBe(0);
+    expect(test.out).toEqual([
+      'Credential codex deleted.',
+      'Revocation confirmed.',
+    ]);
+  });
+
+  it('reports when a deleted credential cannot be revoked', async () => {
+    const test = harness();
+    test.operations.disconnect.mockResolvedValue({
+      deleted: true,
+      revocation: 'not_attempted',
+    });
+
+    await expect(
+      runCredentialCommand(['disconnect', 'codex'], test.deps),
+    ).resolves.toBe(0);
+    expect(test.out).toEqual([
+      'Credential codex deleted.',
+      'Revocation was not attempted: the key that encrypted it is not configured.',
+    ]);
+  });
+
+  it('reports an absent credential without claiming deletion', async () => {
+    const test = harness();
+
+    await expect(
+      runCredentialCommand(['disconnect', 'codex'], test.deps),
+    ).resolves.toBe(0);
+    expect(test.out).toEqual(['Credential codex not stored.']);
+  });
+
+  it('fails rotation for skipped rows or remaining non-primary keys', async () => {
+    const cases = [
+      { rotated: 0, skipped: ['locked'], remaining: 0 },
+      { rotated: 0, skipped: [], remaining: 1 },
+    ] as const;
+
+    for (const result of cases) {
+      const test = harness();
+      test.operations.rotateKeys.mockResolvedValue(result);
+
+      await expect(
+        runCredentialCommand(['rotate-keys'], test.deps),
+      ).resolves.toBe(1);
+    }
+  });
+
+  it('succeeds when rotation leaves no skipped or obsolete keys', async () => {
+    const test = harness();
+    test.operations.rotateKeys.mockResolvedValue({
+      rotated: 0,
+      skipped: [],
+      remaining: 0,
+    });
+
+    await expect(
+      runCredentialCommand(['rotate-keys'], test.deps),
+    ).resolves.toBe(0);
   });
 });

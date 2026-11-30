@@ -1,10 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
-import {
-  CodexDeviceLoginDisabledError,
-  CodexLoginError,
-} from './codex-login-client';
+import { CodexDeviceLoginDisabledError } from './codex-login-client';
 import { CodexLoginService } from './codex-login';
 import { parseCredentialKeys } from './credential-keys';
 import type { StoredCredentialRepository } from './stored-credential.repository';
@@ -37,7 +34,7 @@ describe('CodexLoginService unit behavior', () => {
           device: true,
         },
       ),
-    ).rejects.toThrow(CodexLoginError);
+    ).rejects.toThrow('credentialStore.keys is necessary');
     expect(fetch).not.toHaveBeenCalled();
   });
 
