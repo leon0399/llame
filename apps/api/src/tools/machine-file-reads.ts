@@ -7,6 +7,7 @@
 
 import {
   BYTES_NOTIFICATION,
+  MachineProtocolError,
   type JsonValue,
   type NativeFailureResult,
 } from '@workspace/machine-protocol';
@@ -98,6 +99,15 @@ async function readMachinePathResult(
       ...request,
       machine: literal,
       mediaMachine: machine,
+    }).catch((error: unknown) => {
+      // An exact entry admits the selected file, not the literal suffixed
+      // filename. The selected request still passes the daemon's own guard.
+      if (
+        error instanceof MachineProtocolError &&
+        error.code === 'path_not_registered'
+      )
+        return undefined;
+      throw error;
     });
 
     if (result !== undefined) return result;

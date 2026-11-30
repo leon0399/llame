@@ -215,6 +215,67 @@ describe('Machine native reads', () => {
     ]);
   });
 
+  it('reads a selector from an exact entry when the literal filename is unregistered', async () => {
+    const { peer, connector } = fixture({
+      answer: (call) => {
+        if (call.method !== 'fs.read') return undefined;
+
+        if (
+          isRecord(call.params) &&
+          call.params['path'] === '/srv/app/README.md:raw:L1-2000'
+        )
+          return { error: 'path_not_registered' };
+
+        return { value: { ...READ_FILE, content: 'hello' } };
+      },
+    });
+
+    await expect(
+      runTool(
+        nativeReadTool,
+        { path: 'machine://devl/srv/app/README.md:raw:L1-2000' },
+        context(connector),
+        5,
+      ),
+    ).resolves.toMatchObject({ status: 'success', content: 'hello' });
+    const session = await peer.session(0);
+    expect(session.calls.map((call) => call.params)).toMatchObject([
+      {
+        path: '/srv/app/README.md:raw:L1-2000',
+        options: { displayPrefix: 'machine://devl' },
+      },
+      {
+        path: '/srv/app/README.md',
+        options: { displayPrefix: 'machine://devl', selector: 'raw:L1-2000' },
+      },
+    ]);
+  });
+
+  it.each(['path_not_registered', 'internal'] as const)(
+    'does not bypass %s on the selected path',
+    async (error) => {
+      const { peer, connector } = fixture({
+        answers: { 'fs.read': { error } },
+      });
+
+      await expect(
+        runTool(
+          nativeReadTool,
+          { path: 'machine://devl/srv/exact.md:raw:L1-2000' },
+          context(connector),
+          5,
+        ),
+      ).resolves.toMatchObject({
+        status: 'error',
+        type: error === 'internal' ? 'machine_unavailable' : error,
+      });
+      const session = await peer.session(0);
+      expect(session.calls).toHaveLength(
+        error === 'path_not_registered' ? 2 : 1,
+      );
+    },
+  );
+
   it('preserves a selector-shaped suffix as literal path text', async () => {
     const { peer, connector } = fixture({
       answers: { 'fs.read': { value: READ_FILE } },
