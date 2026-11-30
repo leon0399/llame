@@ -56,7 +56,7 @@ impl Machine {
 
     /// The conventional Machine instruction file beside `config.toml`.
     pub fn instruction_file(&self) -> PathBuf {
-        self.config_dir().join("LLAME.md")
+        self.config_dir().canonicalize().unwrap().join("LLAME.md")
     }
 
     pub fn state_dir(&self) -> PathBuf {

@@ -71,7 +71,8 @@ and the stored content is not rendered.
 
 `write({ path, content, replace? })` creates a new file. A directory root or
 Knowledge Space permits creation of missing intermediate directories within
-that root. An exact Machine path requires an existing parent directory.
+that root. An exact Machine path requires an existing parent unless a directory
+root also admits creation of that parent.
 With `replace: true`, the tool swaps an existing file's entire contents atomically.
 Create mode refuses every existing target with `file_exists` and an intermediate
 component that exists as a regular file with `not_regular_file`; on an absolute

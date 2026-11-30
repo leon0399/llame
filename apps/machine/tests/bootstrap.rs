@@ -6,6 +6,20 @@ use machine_protocol::{
 };
 use std::{io::Write, os::unix::fs::MetadataExt};
 
+#[test]
+fn instruction_file_fixture_resolves_a_symlinked_config_directory() {
+    let machine = common::Machine::new();
+    let actual = machine
+        .home
+        .path()
+        .canonicalize()
+        .unwrap()
+        .join("actual-config");
+    std::fs::rename(machine.config_dir(), &actual).unwrap();
+    std::os::unix::fs::symlink(&actual, machine.config_dir()).unwrap();
+    assert_eq!(machine.instruction_file(), actual.join("LLAME.md"));
+}
+
 #[tokio::test]
 async fn attach_starts_one_daemon_and_reports_identity() {
     let machine = common::Machine::new();

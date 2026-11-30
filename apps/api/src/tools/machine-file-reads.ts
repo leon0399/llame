@@ -236,9 +236,17 @@ async function readMachineMedia(
         path: `${machine.path}:${machine.selector}`,
         selector: undefined,
       },
+    }).catch((error: unknown) => {
+      // Exact admission does not include the literal selector-suffixed name.
+      if (
+        error instanceof MachineProtocolError &&
+        error.code === 'path_not_registered'
+      )
+        return undefined;
+      throw error;
     });
 
-    if (literal.status === 'settled') return literal.result;
+    if (literal?.status === 'settled') return literal.result;
   }
 
   const split = await machineMediaAttempt({ ...media, machine });
