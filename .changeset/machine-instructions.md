@@ -1,5 +1,6 @@
 ---
-"api": minor
+"api": major
+"web": patch
 "@workspace/machine-protocol": major
 ---
 
@@ -16,3 +17,9 @@
   `paths.list` replaces `roots.list` without a legacy payload fallback. Protocol
   version is 9, and the hub keeps exact entries out of Workspace anchors and
   status disks while listing both kinds under `machine://<name>`.
+- Machine REST responses and live records replace `roots` with `directoryRoots`
+  and `facts.rootDisks` with `facts.directoryFilesystems`. Each filesystem record
+  uses `directory` instead of `root`. No compatibility aliases remain. The UI
+  labels these values "Registered directory trees" and "Filesystem capacity".
+  Exact file entries remain excluded. Capacities describe the filesystem that
+  contains each directory, not a mount-point inventory, and are never summed.

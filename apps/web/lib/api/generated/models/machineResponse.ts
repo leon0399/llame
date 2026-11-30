@@ -43,6 +43,6 @@ export interface MachineResponse {
    * @nullable
    */
   factsCapturedAt: string | null;
-  /** The Machine's registered roots; addressing, not isolation. */
-  roots: string[];
+  /** The Machine's registered directory roots, not a mount-point inventory. Exact file entries are excluded. Addressing, not isolation. */
+  directoryRoots: string[];
 }

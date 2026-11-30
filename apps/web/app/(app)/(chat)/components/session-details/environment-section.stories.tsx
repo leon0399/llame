@@ -27,7 +27,7 @@ const onlineDevbox = {
   daemonVersion: "0.0.1",
   facts: null,
   factsCapturedAt: null,
-  roots: ["/home/box/work"],
+  directoryRoots: ["/home/box/work"],
 };
 
 const upstream: NonNullable<GitStateOkResponse["upstream"]> = {

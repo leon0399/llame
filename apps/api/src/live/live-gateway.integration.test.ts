@@ -414,8 +414,9 @@ describe('LiveGatewayService', () => {
       hubProtocolVersion: 1,
       daemonProtocolVersion: 1,
       daemonVersion: '0.4.0',
-      roots: ['/srv/projects'],
+      directoryRoots: ['/srv/projects'],
     });
+    expect(machine).not.toHaveProperty('roots');
     expect(isString(machine['lastSeenAt'])).toBe(true);
 
     // Removing the Machine from the configuration prunes its row on the next

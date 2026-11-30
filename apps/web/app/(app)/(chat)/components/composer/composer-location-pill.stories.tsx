@@ -101,7 +101,7 @@ function machine(
     daemonVersion: "0.1.0",
     facts: null,
     factsCapturedAt: null,
-    roots: ["/srv/src"],
+    directoryRoots: ["/srv/src"],
     ...overrides,
   };
 }

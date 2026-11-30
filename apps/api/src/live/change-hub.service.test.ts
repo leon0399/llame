@@ -294,10 +294,12 @@ describe('ChangeHubService', () => {
           kernel: '6.8.0-45-generic',
           cpuCount: 8,
           totalMemoryBytes: 16_000_000_000,
-          rootDisks: [{ root: '/srv/projects', totalBytes: 500_000_000_000 }],
+          directoryFilesystems: [
+            { directory: '/srv/projects', totalBytes: 500_000_000_000 },
+          ],
         },
         factsCapturedAt: '2026-10-16T12:00:00.000Z',
-        roots: ['/srv/projects'],
+        directoryRoots: ['/srv/projects'],
       },
     });
     // A Machine is not owner-scoped: no owner stream carries it.

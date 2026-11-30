@@ -98,7 +98,7 @@ function machine(
     daemonVersion: "0.4.0",
     facts: null,
     factsCapturedAt: null,
-    roots: ["/srv/projects"],
+    directoryRoots: ["/srv/projects"],
   };
 }
 

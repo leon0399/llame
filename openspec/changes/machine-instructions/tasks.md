@@ -33,6 +33,8 @@ or restore a migration command.
 
 - [x] 1.6 Remove the migration command and legacy configuration parser at the owner's request in [#2020](https://github.com/leon0399/llame/pull/2020#discussion_r4740051223). This supersedes the automatic migration portion of completed task 1.1. Verify legacy and mixed configurations fail without mutation, the removed command is unavailable, and a manual replacement preserves directory scope and limits. Update the contract and operator procedure.
 
+- [x] 1.7 Clarify directory-only Machine status fields. Replace public `roots` with `directoryRoots`, `rootDisks` with `directoryFilesystems`, and each record's `root` with `directory`. Update REST and live contracts, generated clients, fixtures, and UI labels without aliases. Verify unchanged capacity calculations, exact-entry exclusion, focused tests, lint, types, and repeatable generation.
+
 ## 2. `machine-instructions/hub` — Machine context tier
 
 - [ ] 2.1 Get the reported path from the cached path list in `machine-instruction-scope.ts`. Probe it and use the existing audited page reader. Verify an absent field, a missing, empty, or non-regular file, and a denied read do not add a block. Verify path-list discovery adds no extra call and the directory chain does not change.

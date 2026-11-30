@@ -38,10 +38,10 @@ function machine(
       kernel: "6.8",
       cpuCount: 4,
       totalMemoryBytes: 8 * GIB,
-      rootDisks: [{ root: "/srv/src", totalBytes: 256 * GIB }],
+      directoryFilesystems: [{ directory: "/srv/src", totalBytes: 256 * GIB }],
     },
     factsCapturedAt: LAST_SEEN,
-    roots: ["/srv/src"],
+    directoryRoots: ["/srv/src"],
     ...overrides,
   };
 }

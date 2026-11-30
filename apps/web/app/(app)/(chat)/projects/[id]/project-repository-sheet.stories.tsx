@@ -73,7 +73,7 @@ const meta = {
           daemonVersion: "0.1.0",
           facts: null,
           factsCapturedAt: null,
-          roots: ["/home/leo/src"],
+          directoryRoots: ["/home/leo/src"],
         },
         {
           name: "devbox",
@@ -85,7 +85,7 @@ const meta = {
           daemonVersion: "0.1.0",
           facts: null,
           factsCapturedAt: null,
-          roots: ["/home/box/work"],
+          directoryRoots: ["/home/box/work"],
         },
       ],
       isPending: false,

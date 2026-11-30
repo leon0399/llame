@@ -5,7 +5,7 @@
  * llame auth and domain API
  * OpenAPI spec version: 0.1
  */
-import type { MachineRootDiskResponse } from "./machineRootDiskResponse";
+import type { MachineDirectoryFilesystemResponse } from "./machineDirectoryFilesystemResponse";
 
 export interface MachineFactsResponse {
   /** The operating system, as `os.platform()`. */
@@ -18,6 +18,6 @@ export interface MachineFactsResponse {
   cpuCount: number;
   /** The total memory in bytes. */
   totalMemoryBytes: number;
-  /** One entry per registered root, in registration order. */
-  rootDisks: MachineRootDiskResponse[];
+  /** Filesystem capacity per registered directory root, not a mount-point inventory. Directories can share a filesystem. */
+  directoryFilesystems: MachineDirectoryFilesystemResponse[];
 }
