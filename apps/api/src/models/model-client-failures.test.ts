@@ -30,7 +30,7 @@ import {
 import { wrapStreamTextResult } from './stream-text-result-proxy';
 import { createToolCallGate } from './tool-call-gate';
 import { ProviderFailure } from './provider-failure/provider-failure';
-import { runStreamChannel } from './openai-model-client';
+import { runStreamChannel } from './stream-channel';
 import { classifiedFailure } from './provider-failure-middleware';
 import { classifyResponses } from './provider-failure/classify-responses';
 

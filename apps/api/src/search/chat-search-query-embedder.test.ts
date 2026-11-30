@@ -1,8 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import {
-  BUILT_IN_DEFAULTS,
   type EmbeddingModelCatalogEntry,
   type LlameConfig,
 } from '../instance-config/llame-config';
@@ -58,6 +58,7 @@ describe('ChatSearchQueryEmbedder', () => {
             id: 'test-provider',
             type: 'openai-responses',
             key: 'k',
+            credential: null,
             baseUrl: null,
             headers: {},
           },
@@ -83,6 +84,7 @@ describe('ChatSearchQueryEmbedder', () => {
             id: 'test-provider',
             type: 'openai-responses',
             key: 'k',
+            credential: null,
             baseUrl: null,
             headers: {},
           },
@@ -112,6 +114,7 @@ describe('ChatSearchQueryEmbedder', () => {
               id: 'test-provider',
               type: 'openai-responses',
               key: 'k',
+              credential: null,
               baseUrl: null,
               headers: {},
             },

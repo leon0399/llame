@@ -66,7 +66,8 @@ async function sentBody(
   );
 
   const client = createOpenAIModelClient({
-    credential: 'sk-test',
+    requestCredential: { kind: 'config', key: 'sk-test' },
+    resolver: null,
     providerModelId: 'gpt-test',
     modelId: 'system:test:gpt-test',
     contextWindowTokens: 128_000,

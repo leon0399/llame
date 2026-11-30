@@ -427,8 +427,10 @@ never sweeps.
 
 ## Credential redaction in bash output
 
-At API/worker startup the loader derives one in-memory set of configured
-credentials from the instance configuration. These values are members:
+At API/worker startup the loader adds configured credential values to an
+in-memory set. The set also grows when the resolver reads a stored Credential.
+The set holds current and replaced values for the life of each process. Each
+stored value joins the set before the API sends it.
 
 - Each provider `key`, for every provider type. A provider without a key adds
   nothing.
@@ -454,9 +456,9 @@ character of the value's own character distribution. A value below either
 threshold is not a member. A command that prints such a value reveals it, and
 llame accepts that leak.
 
-The set is a boot snapshot and changes no configuration key. Restart API and Run
-workers after you rotate a credential file, or the old value stays a member and
-the new one does not. The set is not written anywhere: it is not part of
+For a configured file value, restart the API and Run workers after you rotate
+the file. A stored key joins the set when a process first reads it. A changed
+stored key needs no restart. The set is not written anywhere: it is not part of
 `LlameConfig`, no API response serializes it, and the loader reads a credential
 file only to redact it.
 

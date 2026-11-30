@@ -21,10 +21,8 @@ import { z } from 'zod';
 
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import type { MachinesConfig } from '../instance-config/machines-config';
 import { MachineConnector } from '../machines/machine-connector.service';

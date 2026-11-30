@@ -119,7 +119,7 @@ import type {
 } from '../db/schema';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type {
   ModelInput,
@@ -8214,6 +8214,8 @@ describe('RunExecutionService executeRun — stream failure', () => {
       // The real client and adapter over a stubbed transport: the run sees
       // the failure exactly as a Chat Completions endpoint delivers it.
       const client = createOpenAICompletionsModelClient({
+        requestCredential: { kind: 'config', key: null },
+        resolver: null,
         providerModelId: 'test-model',
         modelId: 'system:test:test-model',
         contextWindowTokens: 128_000,
@@ -9640,7 +9642,8 @@ function createToolLoopClient(
 
   const client = createOpenAICompletionsModelClient(
     {
-      credential: 'test-key',
+      requestCredential: { kind: 'config', key: 'test-key' },
+      resolver: null,
       providerModelId: 'test-model',
       modelId: 'fake-model',
       contextWindowTokens: 128_000,
@@ -32919,6 +32922,8 @@ describe('a send that breaks after a started tool call', () => {
 
     const client = createOpenAIModelClient(
       {
+        requestCredential: { kind: 'config', key: null },
+        resolver: null,
         providerModelId: 'test-model',
         modelId: 'fake-model',
         contextWindowTokens: 128_000,

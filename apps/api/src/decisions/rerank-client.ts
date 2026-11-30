@@ -15,6 +15,18 @@ import { createCohere } from '@ai-sdk/cohere';
 import type { RerankingModelV3 } from '@ai-sdk/provider';
 import { isRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
+import {
+  createCredentialFetch,
+  type RequestCredential,
+} from '../credential-store/credential-request';
+import type { CredentialResolver } from '../credential-store/credential-resolver';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
+import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import {
+  renderRequestHeaders,
+  type RenderedRequestHeaders,
+  type RequestHeaders,
+} from '../models/request-headers';
 
 import type { ProviderConfig } from '../instance-config/llame-config';
 import { providerBaseUrl } from '../instance-config/provider-routing';
@@ -23,7 +35,6 @@ import {
   attemptSignal,
   backoffMs,
   classifyStatus,
-  operatorHeaderEntries,
   readBoundedText,
   retryAfterMs,
   runAttempts,
@@ -84,16 +95,34 @@ type Accepted = {
   readonly usage: DecisionUsage;
 };
 
-/** Everything one client needs, resolved once from config and dependencies. */
 type RerankWire = {
   readonly model: RerankingModelV3;
   readonly modelId: string;
-  /** The resolved credential; a served model id must not contain it. */
-  readonly key: string | null;
+  readonly protectedValues: ReadonlyArray<string>;
   readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
   readonly now: () => number;
   readonly attemptTimeoutMs: number;
 };
+
+type RerankHeaderConfig = {
+  readonly headers: RequestHeaders;
+  readonly deferredHeaders: RenderedRequestHeaders['deferred'];
+};
+
+function resolveRerankHeaders(provider: ProviderConfig): RerankHeaderConfig {
+  const rendered = renderRequestHeaders(provider.headers, null);
+
+  return {
+    headers: rendered.headers,
+    deferredHeaders: [
+      ...rendered.deferred,
+      ...Object.entries(rendered.headers).map(([name, literal]) => ({
+        name,
+        parts: [{ literal }],
+      })),
+    ],
+  };
+}
 
 /** A 2xx body the client refuses to parse: over the byte bound or absent. */
 class UnreadableResponseError extends Error {}
@@ -107,19 +136,34 @@ export function createRerankClient(
   provider: ProviderConfig,
   modelId: string,
   dependencies: RerankClientDependencies = {},
+  resolver: CredentialResolver | null = null,
 ): RerankClient {
+  const headers = resolveRerankHeaders(provider);
+
+  const credential: RequestCredential =
+    provider.type === 'cohere-rerank' && provider.credential !== null
+      ? { kind: 'stored', name: provider.credential }
+      : { kind: 'config', key: provider.key };
+
+  const credentialFetch = createCredentialFetch({
+    base: boundedFetch(dependencies.fetch ?? fetch),
+    resolver,
+    credential,
+    authorize: (headers, key) => headers.set('authorization', `Bearer ${key}`),
+    deferredHeaders: headers.deferredHeaders,
+  });
+
   const wire: RerankWire = {
     model: createCohere({
-      // Always explicit, so the SDK never reads COHERE_API_KEY.
-      apiKey: provider.key ?? '',
+      apiKey: '',
       baseURL: providerBaseUrl(provider),
-      headers: requestHeaders(provider),
-      fetch: boundedFetch(
-        dependencies.fetch ?? ((input, init) => fetch(input, init)),
-      ),
+      headers: headers.headers,
+      fetch: credentialFetch,
     }).reranking(modelId),
     modelId,
-    key: provider.key,
+    protectedValues:
+      dependencies.protectedValues ??
+      (provider.key === null ? [] : [provider.key]),
     sleep: dependencies.sleep ?? sleepFor,
     now: dependencies.now ?? Date.now,
     attemptTimeoutMs:
@@ -181,6 +225,16 @@ async function attempt(
       ? { kind: 'failed', reason: 'invalid_response' }
       : { kind: 'answered', accepted };
   } catch (error) {
+    if (error instanceof ProviderFailure) {
+      return {
+        kind: 'failed',
+        reason: error.code === 'auth' ? 'credential' : 'upstream_error',
+      };
+    }
+
+    if (error instanceof CredentialStoreError)
+      return { kind: 'failed', reason: 'upstream_error' };
+
     return attemptFailure(error, { wire, timeout, number });
   }
 }
@@ -214,7 +268,10 @@ function accept(
   const body = WireBodySchema.safeParse(result.response.body);
   const served = body.success ? body.data.model : undefined;
 
-  if (served !== undefined && wire.key !== null && served.includes(wire.key)) {
+  if (
+    served !== undefined &&
+    wire.protectedValues.some((value) => served.includes(value))
+  ) {
     return undefined;
   }
 
@@ -285,6 +342,17 @@ function attemptFailure(
   failed: FailedAttempt,
 ): AttemptResult<never> {
   const { timeout, number } = failed;
+  const underlying = APICallError.isInstance(error) ? error.cause : error;
+
+  if (underlying instanceof ProviderFailure) {
+    return {
+      kind: 'failed',
+      reason: underlying.code === 'auth' ? 'credential' : 'upstream_error',
+    };
+  }
+
+  if (underlying instanceof CredentialStoreError)
+    return { kind: 'failed', reason: 'upstream_error' };
 
   if (timeout.aborted) return transportFailure(timeout, number);
 
@@ -371,18 +439,4 @@ function withMeta(text: string): string {
   if (!isRecord(body) || 'meta' in body) return text;
 
   return JSON.stringify({ ...body, meta: null });
-}
-
-/**
- * The operator's header map rendered without a Chat session. A keyless entry
- * masks the SDK's empty `Bearer` default with `undefined`. The SDK spreads
- * the operator map over its defaults and normalises names to lower case, so an
- * operator `Authorization` of any letter case wins.
- */
-function requestHeaders(provider: ProviderConfig): Record<string, string> {
-  return Object.assign(
-    {},
-    provider.key === null ? { Authorization: undefined } : {},
-    Object.fromEntries(operatorHeaderEntries(provider.headers)),
-  );
 }

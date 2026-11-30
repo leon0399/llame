@@ -58,6 +58,7 @@ function provider(
     id: 'judge',
     type: 'system-one',
     key: KEY,
+    credential: null,
     baseUrl: 'https://judge.example/v1',
     headers: {},
     ...overrides,
@@ -146,16 +147,15 @@ describe('decision client request', () => {
       fetch,
       {},
       undefined,
-      provider({ headers: { 'x-team': ['ab'] } }),
+      provider({ headers: { 'x-team': [{ literal: 'ab' }] } }),
     );
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://judge.example/v1/systemone');
     expect(calls[0]?.init.method).toBe('POST');
-    expect(calls[0]?.init.headers).toMatchObject({
-      authorization: `Bearer ${KEY}`,
-      'x-team': 'ab',
-    });
+    const headers = new Headers(calls[0]?.init.headers);
+    expect(headers.get('authorization')).toBe(`Bearer ${KEY}`);
+    expect(headers.get('x-team')).toBe('ab');
     expect(JSON.parse(bodyText(calls[0]))).toEqual({
       model: 'jev-latest',
       state: { query: 'retry' },
@@ -180,18 +180,12 @@ describe('decision client request', () => {
       fetch,
       {},
       undefined,
-      provider({ headers: { Authorization: ['Bearer other'] } }),
+      provider({ headers: { Authorization: [{ literal: 'Bearer other' }] } }),
     );
 
-    const headers = z
-      .record(z.string(), z.string())
-      .parse(calls[0]?.init.headers);
+    const headers = new Headers(calls[0]?.init.headers);
 
-    const auth = Object.entries(headers).filter(
-      ([name]) => name.toLowerCase() === 'authorization',
-    );
-
-    expect(auth).toEqual([['Authorization', 'Bearer other']]);
+    expect(headers.get('authorization')).toBe('Bearer other');
   });
 
   it('refuses redirects without a second call', async () => {
@@ -691,6 +685,7 @@ describe('decision client OpenRouter routes', () => {
     id: 'account',
     type: 'openrouter' as const,
     key: KEY,
+    credential: null,
     baseUrl: null,
     headers: {},
   };

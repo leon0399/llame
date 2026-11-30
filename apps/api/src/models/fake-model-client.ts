@@ -14,7 +14,7 @@ import {
 import { applyRequestUsageCallback } from './request-usage';
 import { forwardChunk } from './stream-parts';
 import { wrapStreamTextResult } from './stream-text-result-proxy';
-import { applyToolCallingOptions } from './openai-model-client';
+import { applyToolCallingOptions } from './stream-channel';
 import { createToolCallGate } from './tool-call-gate';
 import { installStepPreparation } from './step-composer';
 

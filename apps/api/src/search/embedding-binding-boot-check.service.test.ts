@@ -10,7 +10,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { TenantDbService } from '../db/tenant-db.service';
 import type { EmbeddingModelBinding } from '../db/schema/search';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { EmbeddingBindingBootCheckService } from './embedding-binding-boot-check.service';
 
 const openModules: Array<TestingModule> = [];

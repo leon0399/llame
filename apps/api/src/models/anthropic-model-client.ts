@@ -24,15 +24,22 @@ import {
   type ProviderOptionRecord,
 } from './provider-options';
 import {
-  withRequestHeaders,
+  mergeRequestHeaders,
+  renderRequestHeaders,
+  renderSessionId,
   type RequestHeaderTemplates,
 } from './request-headers';
 import {
-  applyToolCallingOptions,
+  createCredentialFetch,
+  type CredentialFetch,
+  type RequestCredential,
+} from '../credential-store/credential-request';
+import type { CredentialResolver } from '../credential-store/credential-resolver';
+import {
   KEYLESS_PLACEHOLDER_API_KEY,
   productUserAgentHeaders,
-  runStreamChannel,
 } from './openai-model-client';
+import { applyToolCallingOptions, runStreamChannel } from './stream-channel';
 import { createToolCallGate } from './tool-call-gate';
 import { applyRequestUsageCallback } from './request-usage';
 import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
@@ -121,7 +128,8 @@ function messagesProviderOptions(
 }
 
 export type AnthropicModelClientConfig = {
-  credential?: string;
+  requestCredential: RequestCredential;
+  resolver: CredentialResolver | null;
   /**
    * The provider callable's explicit `baseURL`: the entry's configured value,
    * or {@link ANTHROPIC_DEFAULT_BASE_URL} when it configures none
@@ -403,12 +411,50 @@ function classifiedAnthropicFailure(
  * text part's start or end, so it cannot carry a citation or compaction
  * metadata the part persists (design A7).
  */
-function buildStreamOptions(
-  provider: AnthropicProvider,
+function credentialFetch(
   config: AnthropicModelClientConfig,
-  input: ModelStreamInput,
-  onError: ModelStreamInput['onError'],
-) {
+  chat: ModelStreamInput['chat'],
+): CredentialFetch {
+  const sessionId = renderSessionId(chat);
+  const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
+
+  return createCredentialFetch({
+    base: config.fetch ?? globalThis.fetch,
+    resolver: config.resolver,
+    credential: config.requestCredential,
+    authorize: (headers, key) => headers.set('x-api-key', key),
+    deferredHeaders: rendered.deferred,
+    sessionId,
+  });
+}
+
+function createAnthropicProvider(
+  config: AnthropicModelClientConfig,
+  dependencies: AnthropicModelClientDependencies,
+  fetcher: CredentialFetch,
+): AnthropicProvider {
+  return dependencies.createAnthropic({
+    apiKey: KEYLESS_PLACEHOLDER_API_KEY,
+    baseURL: config.baseUrl,
+    fetch: fetcher,
+  });
+}
+
+type AnthropicStreamOptionsInput = {
+  provider: AnthropicProvider;
+  requestFetch: CredentialFetch;
+  config: AnthropicModelClientConfig;
+  input: ModelStreamInput;
+  onError: ModelStreamInput['onError'];
+};
+
+function buildStreamOptions({
+  provider,
+  requestFetch,
+  config,
+  input,
+  onError,
+}: AnthropicStreamOptionsInput) {
   const gate = createToolCallGate();
 
   const streamOptions: Parameters<typeof streamText>[0] & {
@@ -422,10 +468,10 @@ function buildStreamOptions(
     maxRetries: NO_AUTOMATIC_RETRY,
     // llame's identity rides every request (design D6), per call: the
     // provider-level headers cannot carry it on structured requests.
-    headers: withRequestHeaders(
+    headers: mergeRequestHeaders(
       productUserAgentHeaders(config),
-      config.requestHeaders,
-      input.chat,
+      renderRequestHeaders(config.requestHeaders, renderSessionId(input.chat))
+        .headers,
     ),
     experimental_telemetry: agentTelemetry(input.chat),
     ...messagesProviderOptions(composeMessagesOptions(config, input.effort)),
@@ -439,6 +485,7 @@ function buildStreamOptions(
   applyRequestRecovery(streamOptions, input, {
     ...anthropicFailureOptions(config, input.abortSignal),
     firstTokenTimeoutSeconds: config.firstTokenTimeoutSeconds,
+    recoverCredential: requestFetch.recover,
   });
   applyRequestUsageCallback(streamOptions, input);
 
@@ -446,24 +493,28 @@ function buildStreamOptions(
 }
 
 function runAnthropicStream(
-  provider: AnthropicProvider,
   config: AnthropicModelClientConfig,
   dependencies: AnthropicModelClientDependencies,
   input: ModelStreamInput,
 ) {
-  const onError = input.onError;
+  const requestFetch = credentialFetch(config, input.chat);
+  const provider = createAnthropicProvider(config, dependencies, requestFetch);
 
-  const { streamOptions, gate } = buildStreamOptions(
-    provider,
-    config,
-    input,
-    onError === undefined
+  const onError =
+    input.onError === undefined
       ? undefined
       : ({ error }: { error: unknown }) =>
-          onError({
+          input.onError?.({
             error: classifiedAnthropicFailure(error, config, input.abortSignal),
-          }),
-  );
+          });
+
+  const { streamOptions, gate } = buildStreamOptions({
+    provider,
+    requestFetch,
+    config,
+    input,
+    onError,
+  });
 
   streamOptions.onFinish = createModelStreamFinishCallback(input.onFinish);
 
@@ -487,18 +538,33 @@ function runAnthropicStream(
  * operator record the streaming path sends, minus the run's effort, which
  * `ModelObjectInput` does not carry.
  */
+function structuredRequestHeaders(
+  config: AnthropicModelClientConfig,
+  input: ModelObjectInput<unknown>,
+) {
+  const rendered = renderRequestHeaders(
+    config.requestHeaders,
+    renderSessionId(input.chat),
+  );
+
+  return mergeRequestHeaders(productUserAgentHeaders(config), rendered.headers);
+}
+
 async function runAnthropicObject<OBJECT>(
-  provider: AnthropicProvider,
   config: AnthropicModelClientConfig,
   dependencies: AnthropicModelClientDependencies,
   input: ModelObjectInput<OBJECT>,
 ): Promise<OBJECT> {
+  const requestFetch = credentialFetch(config, input.chat);
+  const provider = createAnthropicProvider(config, dependencies, requestFetch);
+
   const result = await dependencies
     .generateObject({
       model: withRequestRecovery(provider(config.providerModelId), {
         ...anthropicFailureOptions(config, input.abortSignal),
         firstTokenTimeoutSeconds: config.firstTokenTimeoutSeconds,
         bufferWholeSend: true,
+        recoverCredential: requestFetch.recover,
       }),
       output: 'object',
       schema: input.schema,
@@ -506,13 +572,7 @@ async function runAnthropicObject<OBJECT>(
       system: input.system,
       abortSignal: input.abortSignal,
       maxRetries: NO_AUTOMATIC_RETRY,
-      // llame's identity rides every request (design D6), per call: this
-      // path's request would otherwise present as the bare adapter's token.
-      headers: withRequestHeaders(
-        productUserAgentHeaders(config),
-        config.requestHeaders,
-        input.chat,
-      ),
+      headers: structuredRequestHeaders(config, input),
       experimental_telemetry: agentTelemetry(input.chat),
       ...(input.schemaName !== undefined && { schemaName: input.schemaName }),
       ...(input.schemaDescription !== undefined && {
@@ -549,17 +609,6 @@ export function createAnthropicModelClient(
     generateObject,
   },
 ): ModelClient {
-  const provider = dependencies.createAnthropic({
-    // A keyless provider (empty/absent credential) still needs a non-empty
-    // apiKey passed through — see KEYLESS_PLACEHOLDER_API_KEY. Sent as the
-    // `x-api-key` header, exactly like a real credential (D3).
-    apiKey: config.credential || KEYLESS_PLACEHOLDER_API_KEY,
-    // Always explicit, so an ambient ANTHROPIC_BASE_URL can never retarget the
-    // request (D3): the factory supplies the configured value or the default.
-    baseURL: config.baseUrl,
-    ...(config.fetch !== undefined && { fetch: config.fetch }),
-  });
-
   return {
     model: config.modelId,
     provider: MESSAGES_PROVIDER_NAME,
@@ -571,8 +620,8 @@ export function createAnthropicModelClient(
     }),
     ...(config.input !== undefined && { input: config.input }),
     streamText: (input: ModelStreamInput) =>
-      runAnthropicStream(provider, config, dependencies, input),
+      runAnthropicStream(config, dependencies, input),
     generateObject: <OBJECT>(input: ModelObjectInput<OBJECT>) =>
-      runAnthropicObject(provider, config, dependencies, input),
+      runAnthropicObject(config, dependencies, input),
   };
 }

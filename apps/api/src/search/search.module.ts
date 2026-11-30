@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 
+import { CredentialStoreModule } from '../credential-store/credential-store.module';
+
 import { QueueModule } from '../queue/queue.module';
 import { CanonicalSearchCoverageService } from './canonical-search-activation.service';
 import { ChatSearchQueryEmbedder } from './chat-search-query-embedder';
@@ -33,7 +35,7 @@ import { SearchReindexWorker } from './search-reindex.worker';
  * network-calling consumer added — no ModelsModule import.
  */
 @Module({
-  imports: [QueueModule],
+  imports: [QueueModule, CredentialStoreModule],
   providers: [
     SearchIndexService,
     SearchReindexDispatchService,

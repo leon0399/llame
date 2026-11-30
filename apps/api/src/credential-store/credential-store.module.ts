@@ -12,7 +12,6 @@ import {
 import { CredentialKeyCheck } from './credential-key-check';
 import { StoredCredentialRepository } from './stored-credential.repository';
 import { CREDENTIAL_REFERENCES } from './credential-operations';
-import type { CredentialKind } from './credential-resolver';
 
 export const CREDENTIAL_KEY_RING = KEY_RING_TOKEN;
 
@@ -20,7 +19,9 @@ export const CREDENTIAL_KEY_RING = KEY_RING_TOKEN;
   providers: [
     {
       provide: CREDENTIAL_REFERENCES,
-      useValue: new Map<string, CredentialKind>(),
+      inject: [InstanceConfigService],
+      useFactory: (config: InstanceConfigService) =>
+        config.config.credentialReferences,
     },
     StoredCredentialRepository,
     CredentialKeyCheck,

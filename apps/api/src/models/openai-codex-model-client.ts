@@ -95,7 +95,8 @@ export function createOpenAICodexModelClient(
 ): ModelClient {
   return createOpenAIModelClient(
     {
-      credential: config.credential,
+      requestCredential: { kind: 'config', key: config.credential },
+      resolver: null,
       providerModelId: config.providerModelId,
       modelId: config.modelId,
       contextWindowTokens: config.contextWindowTokens,

@@ -140,7 +140,8 @@ function buildClient(
   createOpenAICompatibleMock.mockReturnValue(provider);
 
   const config: OpenAICompletionsModelClientConfig = {
-    credential: 'sk-test',
+    requestCredential: { kind: 'config', key: 'sk-test' },
+    resolver: null,
     providerModelId: 'deepseek-chat',
     modelId: 'system:deepseek:deepseek-chat',
     contextWindowTokens: 128_000,
@@ -204,12 +205,14 @@ describe('createOpenAICompletionsModelClient — Chat Completions request shape 
     // own Chat Completions entry point at the entry's baseUrl, with no
     // Responses-only construction option and no default departure other than
     // asking for streaming usage.
-    expect(createOpenAICompatibleMock).toHaveBeenCalledWith({
+    const settings = createOpenAICompatibleMock.mock.calls[0]?.[0];
+    expect(settings).toMatchObject({
       name: 'openai-completions',
       baseURL: 'https://api.deepseek.com/v1',
-      apiKey: 'sk-test',
+      apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       includeUsage: true,
     });
+    expect(settings).toHaveProperty('fetch');
     expect(provider).toHaveBeenCalledWith('deepseek-chat');
     const streamTextCall = streamTextMock.mock.calls[0]?.[0];
     expect(streamTextCall).toMatchObject({
@@ -412,16 +415,22 @@ describe('createOpenAICompletionsModelClient — keyless provider', () => {
         provider: 'openai-compatible.test',
         modelId: 'llama-local',
       }),
-      { overrides: { credential: undefined } },
+      { overrides: { requestCredential: { kind: 'config', key: null } } },
     );
 
+    streamTextMock.mockReturnValue({});
+    client.streamText({ chat: CHAT, messages });
+
     expect(client).toMatchObject({ model: 'system:deepseek:deepseek-chat' });
-    expect(createOpenAICompatibleMock).toHaveBeenCalledWith({
+
+    const settings = createOpenAICompatibleMock.mock.calls[0]?.[0];
+    expect(settings).toMatchObject({
       name: 'openai-completions',
       baseURL: 'https://api.deepseek.com/v1',
       apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       includeUsage: true,
     });
+    expect(settings).toHaveProperty('fetch');
   });
 
   it('constructs a keyless provider without a missing-credential error', () => {
@@ -431,6 +440,8 @@ describe('createOpenAICompletionsModelClient — keyless provider', () => {
     // built for a genuinely keyless local server (#162's class of failure
     // was a construction-time credential throw, not a request-time 401).
     const client = createOpenAICompletionsModelClient({
+      requestCredential: { kind: 'config', key: null },
+      resolver: null,
       providerModelId: 'llama-local',
       modelId: 'system:local:llama-local',
       contextWindowTokens: 32_000,
@@ -617,7 +628,8 @@ describe("createOpenAICompletionsModelClient — llame's product identity (desig
       // — only the transport is stubbed, so the assertion reads the request
       // the SDK serialized.
       const client = createOpenAICompletionsModelClient({
-        credential: 'sk-test',
+        requestCredential: { kind: 'config', key: 'sk-test' },
+        resolver: null,
         providerModelId: 'deepseek-chat',
         modelId: 'system:deepseek:deepseek-chat',
         contextWindowTokens: 128_000,
@@ -691,7 +703,8 @@ describe('createOpenAICompletionsModelClient — streaming usage (run-usage-acco
 
     try {
       const client = createOpenAICompletionsModelClient({
-        credential: 'sk-test',
+        requestCredential: { kind: 'config', key: 'sk-test' },
+        resolver: null,
         providerModelId: 'deepseek-chat',
         modelId: 'system:deepseek:deepseek-chat',
         contextWindowTokens: 128_000,
@@ -810,7 +823,8 @@ describe('createOpenAICompletionsModelClient — reasoning_content on tool-call 
 
     try {
       const client = createOpenAICompletionsModelClient({
-        credential: 'sk-test',
+        requestCredential: { kind: 'config', key: 'sk-test' },
+        resolver: null,
         providerModelId: 'deepseek-chat',
         modelId: 'system:deepseek:deepseek-chat',
         contextWindowTokens: 128_000,
@@ -881,12 +895,14 @@ describe('createOpenAICompletionsModelClient — configured provider name (desig
     // configured name (`acme-wire` -> `acmeWire`) and reads the record under
     // that key, so a hardcoded `openaiCompletions` would drop them.
     expect(client.provider).toBe('acme-wire');
-    expect(createOpenAICompatibleMock).toHaveBeenCalledWith({
+    const settings = createOpenAICompatibleMock.mock.calls.at(-1)?.[0];
+    expect(settings).toMatchObject({
       name: 'acme-wire',
       baseURL: 'https://api.deepseek.com/v1',
-      apiKey: 'sk-test',
+      apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       includeUsage: true,
     });
+    expect(settings).toHaveProperty('fetch');
     expect(model.doStreamCalls[0]?.providerOptions).toEqual({
       acmeWire: { user: 'run-owner' },
     });
@@ -936,16 +952,17 @@ describe('createOpenAICompletionsModelClient — operator headers on both paths'
         );
 
       const client = createOpenAICompletionsModelClient({
-        credential: 'sk-test',
+        requestCredential: { kind: 'config', key: 'sk-test' },
+        resolver: null,
         providerModelId: 'deepseek-chat',
         modelId: 'system:deepseek:deepseek-chat',
         contextWindowTokens: 128_000,
         baseUrl: 'https://api.deepseek.com/v1',
         userAgent: USER_AGENT,
         requestHeaders: {
-          'x-litellm-tags': ['llame'],
-          'User-Agent': ['acme-gateway-client/1'],
-          'X-Session-Id': ['', ''],
+          'x-litellm-tags': [{ literal: 'llame' }],
+          'User-Agent': [{ literal: 'acme-gateway-client/1' }],
+          'X-Session-Id': [{ session: true }],
         },
       });
 

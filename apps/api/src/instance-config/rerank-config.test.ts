@@ -58,6 +58,7 @@ describe('cohere-rerank provider config', () => {
       id: 'c',
       type: 'cohere-rerank',
       key: 'k',
+      credential: null,
       baseUrl: 'https://api.cohere.com/v2',
       headers: {},
     });
@@ -84,9 +85,10 @@ describe('cohere-rerank provider config', () => {
       id: 'c',
       type: 'cohere-rerank',
       key: 'k1',
+      credential: null,
       baseUrl: 'https://rr.example/v2',
       billing: 'subscription',
-      headers: { 'X-Tag': ['rr'] },
+      headers: { 'X-Tag': [{ literal: 'rr' }] },
     });
   });
 

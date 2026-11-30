@@ -10,6 +10,7 @@ export type VendorProviderConfig = {
   type: 'openai' | 'anthropic' | 'openrouter' | 'opencode-zen';
   billing?: BillingMode;
   key: string | null;
+  credential: string | null;
   baseUrl: string | null;
   headers: RequestHeaderTemplates;
 };
@@ -19,6 +20,7 @@ export type RawVendorProviderEntry = {
   type: VendorProviderConfig['type'];
   billing?: BillingMode;
   key?: unknown;
+  credential?: unknown;
   baseUrl?: unknown;
   headers?: Record<string, string | null>;
 };
@@ -145,9 +147,13 @@ export function resolveModelWire(
     );
   }
 
-  if (model.kind === 'decision' && !provider.key?.trim()) {
+  if (
+    model.kind === 'decision' &&
+    !provider.key?.trim() &&
+    !('credential' in provider && provider.credential !== null)
+  ) {
     throw new InstanceConfigError(
-      `${path}.wire: decision requests require a nonblank provider key`,
+      `${path}.wire: decision requests require a nonblank provider key or Credential`,
     );
   }
 
@@ -181,8 +187,8 @@ export function nonChatHeaders(
   headers: RequestHeaderTemplates,
 ): RequestHeaderTemplates {
   return Object.fromEntries(
-    Object.entries(headers).filter(
-      ([, parts]) => parts.length === 1 && parts[0] !== '',
+    Object.entries(headers).filter(([, parts]) =>
+      parts.every((part) => !('session' in part)),
     ),
   );
 }

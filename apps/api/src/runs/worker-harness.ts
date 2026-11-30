@@ -31,10 +31,8 @@ import { type Sql } from 'postgres';
 
 import { WorkerModule } from '../worker.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ModelsService } from '../models/models.service';
 import {
   RUN_MODEL_SWITCH_DECISION,

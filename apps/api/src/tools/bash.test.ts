@@ -19,7 +19,7 @@ import { NativeFilesRepository } from '../runs/native-files-repository';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { bashTool } from './bash';
 import { toToolResult } from './bash-result';

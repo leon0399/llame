@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { type Queue } from '../queue/queue';
 import { type Db, TenantDbService } from '../db/tenant-db.service';

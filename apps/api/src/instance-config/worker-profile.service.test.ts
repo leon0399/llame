@@ -8,7 +8,8 @@
  */
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { type InstanceConfigReader } from './instance-config.service';
-import { BUILT_IN_DEFAULTS, type WorkerProfile } from './llame-config';
+import { type WorkerProfile } from './llame-config';
+import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
 import { WorkerProfileService } from './worker-profile.service';
 
 const ENV_KEY = 'LLAME_WORKER_PROFILE';

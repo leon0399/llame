@@ -152,8 +152,11 @@ const completionsProvider: ProviderConfig = {
   id: 'completions',
   type: 'openai-completions',
   key: KEY,
+  credential: null,
   baseUrl: 'https://endpoint.example.test/v1',
-  headers: { authorization: ['Bearer ', HEADER_SECRET] },
+  headers: {
+    authorization: [{ literal: 'Bearer ' }, { literal: HEADER_SECRET }],
+  },
 };
 
 /** A Chat Completions client whose stubbed upstream echoes `message`. */
@@ -221,6 +224,7 @@ describe('createModelClient failure redaction', () => {
             id: 'router',
             type: 'openrouter',
             key: KEY,
+            credential: null,
             baseUrl: 'https://endpoint.example.test/v1',
             headers: {},
           },
@@ -250,6 +254,7 @@ describe('createModelClient failure redaction', () => {
         id: 'responses',
         type: 'openai-responses',
         key: KEY,
+        credential: null,
         baseUrl: 'https://endpoint.example.test/v1',
         headers: {},
       },
@@ -296,7 +301,13 @@ describe('createModelClient failure redaction', () => {
     );
 
     const client = factoryClient(
-      { id: 'go', type: 'opencode-go', key: KEY, headers: {} },
+      {
+        id: 'go',
+        type: 'opencode-go',
+        key: KEY,
+        credential: null,
+        headers: {},
+      },
       { createOpenAIModelClient },
     );
 
@@ -317,13 +328,17 @@ describe('createModelClient failure redaction', () => {
         id: 'messages',
         type: 'anthropic-messages',
         key: KEY,
+        credential: null,
         baseUrl: 'https://endpoint.example.test',
         headers: {},
       },
       {
         createOpenAIModelClient,
         createAnthropicModelClient: (config) =>
-          createAnthropicModelClient(config, harness.dependencies),
+          createAnthropicModelClient(
+            { ...config, fetch: harness.fetch },
+            harness.dependencies,
+          ),
       },
     );
 
@@ -413,6 +428,7 @@ describe('createModelClient failure redaction', () => {
       id: 'responses',
       type: 'openai-responses',
       key: KEY,
+      credential: null,
       baseUrl: 'https://endpoint.example.test/v1',
       headers: {},
     };

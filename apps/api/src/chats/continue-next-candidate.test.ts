@@ -4,7 +4,7 @@ import { asDouble } from '../testing/support';
 
 import { type Chat, type Message, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { type NextCandidate } from '../models/model-selection';

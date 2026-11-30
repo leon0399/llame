@@ -18,7 +18,7 @@ import { z } from 'zod';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { CompactionService } from '../compaction/compaction.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { McpRuntimeService } from '../mcp/mcp-runtime.service';
 import { type ChatDelivery, type Message } from '../db/schema';
 import { composeAttemptToolCatalog } from './effective-context-resolver';

@@ -7,7 +7,7 @@ import {
   RUNS_QUEUE,
 } from './run-queues';
 import { ZodError } from 'zod';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 
 const validJob = {
   runId: 'run-1',

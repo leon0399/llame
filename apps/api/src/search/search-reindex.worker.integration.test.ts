@@ -20,10 +20,8 @@ import { z } from 'zod';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type EmbeddingModelCatalogEntry,
-} from '../instance-config/llame-config';
+import { type EmbeddingModelCatalogEntry } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import { QUEUE } from '../queue/queue';
 import { type UnknownRecord } from '@workspace/runtime-safety';
@@ -102,6 +100,7 @@ describeIfDb(
               id: 'provider-a',
               type: 'openai-responses' as const,
               key: 'k',
+              credential: null,
               baseUrl: null,
               headers: {},
             },

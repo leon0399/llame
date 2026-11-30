@@ -11,10 +11,8 @@ import {
   type WorktreeLease,
 } from '../db/schema';
 import { type Db, TenantDbService } from '../db/tenant-db.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ExecutorGitError } from '../machines/executor-git-error';
 import {
   type ExecutorGit,

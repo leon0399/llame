@@ -14,7 +14,6 @@ import { parse as parseToml } from 'smol-toml';
 import {
   ARTIFACT_MAX_BYTES_CEILING,
   ARTIFACT_MAX_BYTES_FLOOR,
-  BUILT_IN_DEFAULTS,
   DEFAULT_EMBEDDING_BATCH_SIZE,
   type EmbeddingModelCatalogEntry,
   type LlameConfig,
@@ -37,6 +36,7 @@ import {
   type RawWebAdapterEntry,
   type WebAdapterConfig,
 } from './llame-config';
+import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
 import type {
   ModelRoleCandidate,
   ModelRoleConfig,
@@ -50,6 +50,7 @@ import type {
 } from './model-roles-config';
 import { resolveModelWire } from './provider-routing';
 import type { VendorProviderConfig } from './provider-routing';
+import { collectCredentialReferences } from './credential-references';
 import {
   DEFAULT_DECISION_LIMITS,
   type DecisionModelConfig,
@@ -78,7 +79,10 @@ import type {
   RawToolRerankConfig,
   ToolRerankConfig,
 } from './tool-rerank-config';
-import type { RequestHeaderTemplates } from '../models/request-headers';
+import type {
+  HeaderPart,
+  RequestHeaderTemplates,
+} from '../models/request-headers';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { getConfigValidator } from './schema';
 import {
@@ -817,6 +821,46 @@ function credentialKeyConfigError(
  * Construction has no side effect: `loadInstanceConfig` applies the boot-time
  * machine assertion and credential bookkeeping after it returns.
  */
+type ResolvedSearchSettings = Pick<
+  LlameConfig,
+  'embeddingModels' | 'rerankModels' | 'search' | 'webSearch' | 'tools'
+>;
+
+type InstanceSearchSettingsInput = {
+  readonly env: NodeJS.ProcessEnv;
+  readonly credentials: ConfiguredCredentialCollector;
+  readonly providersById: ReadonlyMap<string, ProviderConfig>;
+  readonly models: ReadonlyArray<SystemModelCatalogEntry>;
+  readonly decisionModels: ReadonlyArray<DecisionModelConfig> | undefined;
+};
+
+function resolveInstanceSearchSettings(
+  raw: RawInstanceConfig | undefined,
+  input: InstanceSearchSettingsInput,
+): ResolvedSearchSettings {
+  return resolveSearchSettings(
+    raw,
+    { env: input.env, credentials: input.credentials },
+    input.providersById,
+    input.models,
+    input.decisionModels,
+  );
+}
+
+function resolveInstanceDefaults(
+  raw: RawInstanceConfig | undefined,
+  env: NodeJS.ProcessEnv,
+  models: LlameConfig['models'],
+  modelRoles: ReadonlyArray<ModelRoleConfig>,
+) {
+  return resolveDefaults(
+    raw,
+    env,
+    new Set(models.map((model) => model.id)),
+    new Set(modelRoles.map((role) => role.name)),
+  );
+}
+
 function buildInstanceConfig(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
@@ -826,27 +870,24 @@ function buildInstanceConfig(
   const { providers, providersById, models, modelRoles } =
     resolveCatalogAndRoles(raw, env, configPath, credentials);
 
+  const credentialReferences = collectCredentialReferences(providers);
+
   const mcpServers = resolveMcpServers(raw, { env, credentials });
   // The catalogue resolves first: `tools.grep.rerank` and `webSearch.rerank`
   // name a catalogue id, and that reference is checked while resolving them.
   const decisionModels = resolveDecisionModels(raw, env, providersById);
 
   const { embeddingModels, rerankModels, search, webSearch, tools } =
-    resolveSearchSettings(
-      raw,
-      { env, credentials },
+    resolveInstanceSearchSettings(raw, {
+      env,
+      credentials,
       providersById,
       models,
       decisionModels,
-    );
+    });
 
   return {
-    defaults: resolveDefaults(
-      raw,
-      env,
-      new Set(models.map((m) => m.id)),
-      new Set(modelRoles.map((role) => role.name)),
-    ),
+    defaults: resolveInstanceDefaults(raw, env, models, modelRoles),
     ...resolveOperationalSections(raw, env, configPath),
     tools,
     mcpServers,
@@ -857,6 +898,7 @@ function buildInstanceConfig(
     embeddingModels,
     ...(decisionModels !== undefined && { decisionModels }),
     ...(rerankModels !== undefined && { rerankModels }),
+    credentialReferences,
     credentialStore: resolveCredentialStore(raw, env, credentials),
     search,
     ...(webSearch !== undefined && { webSearch }),
@@ -995,7 +1037,7 @@ function resolveSearchSettings(
   providersById: ReadonlyMap<string, ProviderConfig>,
   models: ReadonlyArray<SystemModelCatalogEntry>,
   decisionModels: ReadonlyArray<DecisionModelConfig> | undefined,
-) {
+): ResolvedSearchSettings {
   const rerankModels = resolveRerankModels(
     raw,
     env,
@@ -3113,15 +3155,15 @@ function resolveWorkerProfiles(raw: RawInstanceConfig | undefined) {
 const DEFAULT_PROVIDER_HEADERS: Readonly<
   Record<RawProviderEntry['type'], RequestHeaderTemplates>
 > = {
-  openai: { 'X-Session-Id': ['', ''] },
-  anthropic: { 'X-Session-Id': ['', ''] },
-  openrouter: { 'X-Session-Id': ['', ''] },
-  'opencode-zen': { 'X-Session-Id': ['', ''] },
-  'openai-responses': { 'X-Session-Id': ['', ''] },
-  'openai-completions': { 'X-Session-Id': ['', ''] },
-  'anthropic-messages': { 'X-Session-Id': ['', ''] },
+  openai: { 'X-Session-Id': [{ session: true }] },
+  anthropic: { 'X-Session-Id': [{ session: true }] },
+  openrouter: { 'X-Session-Id': [{ session: true }] },
+  'opencode-zen': { 'X-Session-Id': [{ session: true }] },
+  'openai-responses': { 'X-Session-Id': [{ session: true }] },
+  'openai-completions': { 'X-Session-Id': [{ session: true }] },
+  'anthropic-messages': { 'X-Session-Id': [{ session: true }] },
   'openai-codex': {},
-  'opencode-go': { 'X-Session-Id': ['', ''] },
+  'opencode-go': { 'X-Session-Id': [{ session: true }] },
   // A decision call has no Chat session: the lane sends no session header,
   // and the operator may still add literal ones.
   'system-one': {},
@@ -3131,6 +3173,9 @@ const DEFAULT_PROVIDER_HEADERS: Readonly<
 
 const PROVIDER_HEADER_TOKEN_PATTERN = /\{([A-Za-z][A-Za-z0-9_-]*):([^{}]*)\}/gu;
 const PROVIDER_SESSION_TOKEN_PATTERN = /(?<!\{)\{session:id\}/gu;
+
+const PROVIDER_HEADER_PART_PATTERN =
+  /(?<!\{)\{session:id\}|(?<!\{)\{credential:([A-Za-z0-9._-]+)\}/gu;
 
 function assertValidProviderHeaderName(name: string, configPath: string): void {
   try {
@@ -3151,7 +3196,8 @@ function assertKnownProviderHeaderTokens(
     if (
       name === 'env' ||
       name === 'path' ||
-      (name === 'session' && body === 'id')
+      (name === 'session' && body === 'id') ||
+      (name === 'credential' && /^[A-Za-z0-9._-]+$/u.test(body))
     ) {
       continue;
     }
@@ -3189,28 +3235,62 @@ function resolveProviderHeaderValue(
   name: string,
   configPath: string,
   { env, credentials }: LoaderContext,
-): ReadonlyArray<string> {
+): ReadonlyArray<HeaderPart> {
   assertKnownProviderHeaderTokens(rawValue, configPath);
-  const parts = rawValue.split(PROVIDER_SESSION_TOKEN_PATTERN);
+  const parts: Array<HeaderPart> = [];
+  let offset = 0;
 
-  const results = parts.map((part) =>
-    resolveInterpolatedWithSubstitutions(part, configPath, env),
+  for (const match of rawValue.matchAll(PROVIDER_HEADER_PART_PATTERN)) {
+    const literal = resolveProviderHeaderLiteral(
+      rawValue.slice(offset, match.index),
+      name,
+      configPath,
+      env,
+      credentials,
+    );
+
+    if (literal !== null) parts.push({ literal });
+    parts.push(
+      match[1] === undefined ? { session: true } : { credential: match[1] },
+    );
+    offset = match.index + match[0].length;
+  }
+
+  const literal = resolveProviderHeaderLiteral(
+    rawValue.slice(offset),
+    name,
+    configPath,
+    env,
+    credentials,
   );
 
-  return results.map((result) => {
-    credentials.addSubstitutions(result);
-    const value = result.value;
+  if (literal !== null || parts.length === 0) {
+    parts.push({ literal: literal ?? '' });
+  }
 
-    try {
-      new Headers([[name, value]]);
-    } catch {
-      throw new InstanceConfigError(
-        `${configPath}: resolved value is not a valid header value`,
-      );
-    }
+  return parts;
+}
 
-    return value;
-  });
+function resolveProviderHeaderLiteral(
+  raw: string,
+  name: string,
+  configPath: string,
+  env: NodeJS.ProcessEnv,
+  credentials: ConfiguredCredentialCollector,
+): string | null {
+  if (raw.length === 0) return null;
+  const result = resolveInterpolatedWithSubstitutions(raw, configPath, env);
+  credentials.addSubstitutions(result);
+
+  try {
+    new Headers([[name, result.value]]);
+  } catch {
+    throw new InstanceConfigError(
+      `${configPath}: resolved value is not a valid header value`,
+    );
+  }
+
+  return result.value;
 }
 
 function resolveProviderHeaders(
@@ -3219,7 +3299,7 @@ function resolveProviderHeaders(
   rawHeaders: Record<string, string | null> | undefined,
   { env, credentials }: LoaderContext,
 ): RequestHeaderTemplates {
-  const headers: Record<string, ReadonlyArray<string>> = {};
+  const headers: Record<string, ReadonlyArray<HeaderPart>> = {};
   Object.setPrototypeOf(headers, null);
   const headersPath = `providers[${providerId}].headers`;
 
@@ -3243,14 +3323,7 @@ function resolveProviderHeaders(
     if (rawValue === null) continue;
     const configPath = `${headersPath}.${name}`;
 
-    if (
-      (type === 'system-one' || type === 'cohere-rerank') &&
-      rawValue.split(PROVIDER_SESSION_TOKEN_PATTERN).length > 1
-    ) {
-      throw new InstanceConfigError(
-        `${configPath}: a ${type} provider has no Chat session, so {session:id} is not allowed`,
-      );
-    }
+    assertProviderHeaderSessionAllowed(type, rawValue, configPath);
 
     headers[name] = resolveProviderHeaderValue(rawValue, name, configPath, {
       env,
@@ -3259,6 +3332,21 @@ function resolveProviderHeaders(
   }
 
   return headers;
+}
+
+function assertProviderHeaderSessionAllowed(
+  type: RawProviderEntry['type'],
+  rawValue: string,
+  configPath: string,
+): void {
+  if (
+    (type === 'system-one' || type === 'cohere-rerank') &&
+    rawValue.split(PROVIDER_SESSION_TOKEN_PATTERN).length > 1
+  ) {
+    throw new InstanceConfigError(
+      `${configPath}: a ${type} provider has no Chat session, so {session:id} is not allowed`,
+    );
+  }
 }
 
 function resolveProviders(
@@ -3301,10 +3389,56 @@ function resolveProviders(
   });
 }
 
+function resolveCredentialName(
+  credentialName: Extract<
+    RawProviderEntry,
+    { credential?: unknown }
+  >['credential'],
+  configPath: string,
+): string | null {
+  if (credentialName === undefined) return null;
+
+  if (
+    isString(credentialName) &&
+    credentialName.trim().length > 0 &&
+    !/[{}]/u.test(credentialName)
+  )
+    return credentialName;
+  throw new InstanceConfigError(`${configPath}: must be a nonblank name`);
+}
+
+function resolveRequiredProviderKey(
+  providerKey: RawProviderEntry['key'],
+  configPath: string,
+  env: NodeJS.ProcessEnv,
+  onResolved: (result: InterpolationResult) => void,
+): string {
+  const value = resolveNullableString({
+    configPath,
+    present: providerKey !== undefined,
+    raw: providerKey,
+    env,
+    onResolved,
+  });
+
+  if (value === null) {
+    throw new InstanceConfigError(
+      `${configPath}: must resolve to a nonblank string`,
+    );
+  }
+
+  return value;
+}
+
 function resolveVendorProvider(
   entry: Extract<RawProviderEntry, { type: VendorProviderConfig['type'] }>,
   { env, credentials }: LoaderContext,
 ): VendorProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
   return {
     id: entry.id,
     type: entry.type,
@@ -3316,6 +3450,7 @@ function resolveVendorProvider(
       env,
       onResolved: credentials.onSecret,
     }),
+    credential,
     baseUrl: resolveOptionalNonBlankString({
       configPath: `providers[${entry.id}].baseUrl`,
       raw: entry.baseUrl,
@@ -3332,6 +3467,11 @@ function resolveOpenAIResponsesProvider(
   entry: Extract<RawProviderEntry, { type: 'openai-responses' }>,
   { env, credentials }: LoaderContext,
 ): OpenAIResponsesProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
   return {
     id: entry.id,
     type: entry.type,
@@ -3343,6 +3483,7 @@ function resolveOpenAIResponsesProvider(
       env,
       onResolved: credentials.onSecret,
     }),
+    credential,
     baseUrl: resolveNullableString({
       configPath: `providers[${entry.id}].baseUrl`,
       present: entry.baseUrl !== undefined,
@@ -3366,6 +3507,11 @@ function resolveOpenAICompletionsProvider(
   entry: Extract<RawProviderEntry, { type: 'openai-completions' }>,
   { env, credentials }: LoaderContext,
 ): OpenAICompletionsProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
   return {
     id: entry.id,
     type: entry.type,
@@ -3377,6 +3523,7 @@ function resolveOpenAICompletionsProvider(
       env,
       onResolved: credentials.onSecret,
     }),
+    credential,
     baseUrl: requireNonBlankString(
       `providers[${entry.id}].baseUrl`,
       entry.baseUrl,
@@ -3404,6 +3551,11 @@ function resolveAnthropicMessagesProvider(
   entry: Extract<RawProviderEntry, { type: 'anthropic-messages' }>,
   { env, credentials }: LoaderContext,
 ): AnthropicMessagesProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
   return {
     id: entry.id,
     type: entry.type,
@@ -3415,6 +3567,7 @@ function resolveAnthropicMessagesProvider(
       env,
       onResolved: credentials.onSecret,
     }),
+    credential,
     baseUrl: resolveOptionalNonBlankString({
       configPath: `providers[${entry.id}].baseUrl`,
       raw: entry.baseUrl,
@@ -3454,28 +3607,37 @@ function resolveCodexProvider(
 }
 
 /**
- * Go-subscription variant (opencode-go-provider D1): `key` is schema-required
- * AND must survive interpolation nonblank, because the gateway authenticates
- * every request — an entry that resolved to keyless would fail at the first
- * request instead of at boot. The destination is a constant in the client
- * (models/opencode-go-model-client.ts), so no endpoint field is resolved or
- * stored here and none can move a request; the schema has already rejected
- * one at the offending config path.
+ * Go-subscription variant (opencode-go-provider D1): either `key` or
+ * `credential` is required because the gateway authenticates every request. An
+ * inline key must survive interpolation nonblank. The destination is fixed in
+ * the client (models/opencode-go-model-client.ts), so no endpoint field is
+ * resolved or stored here and none can move a request.
  */
 function resolveOpenCodeGoProvider(
   entry: Extract<RawProviderEntry, { type: 'opencode-go' }>,
   { env, credentials }: LoaderContext,
 ): OpenCodeGoProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
+  const key =
+    credential === null
+      ? resolveRequiredProviderKey(
+          entry.key,
+          `providers[${entry.id}].key`,
+          env,
+          credentials.onSecret,
+        )
+      : null;
+
   return {
     id: entry.id,
     ...(entry.billing !== undefined && { billing: entry.billing }),
     type: entry.type,
-    key: requireNonBlankString(
-      `providers[${entry.id}].key`,
-      entry.key,
-      env,
-      credentials.onSecret,
-    ),
+    key,
+    credential,
     headers: resolveProviderHeaders(entry.id, entry.type, entry.headers, {
       env,
       credentials,
@@ -3484,25 +3646,36 @@ function resolveOpenCodeGoProvider(
 }
 
 /**
- * Decision-lane variant (experimental): both the credential and the
- * destination are schema-required and must survive interpolation nonblank,
- * because the wire authenticates every request and every hosted route has its
- * own base URL. The client appends `/systemone` to the resolved base.
+ * Decision-lane variant (experimental): `key` or `credential` and the
+ * destination are required because the wire authenticates every request. An
+ * inline key and the base URL must resolve nonblank. The client appends
+ * `/systemone` to the resolved base.
  */
 function resolveSystemOneProvider(
   entry: Extract<RawProviderEntry, { type: 'system-one' }>,
   { env, credentials }: LoaderContext,
 ): SystemOneProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
+  const key =
+    credential === null
+      ? resolveRequiredProviderKey(
+          entry.key,
+          `providers[${entry.id}].key`,
+          env,
+          credentials.onSecret,
+        )
+      : null;
+
   return {
     id: entry.id,
     type: entry.type,
     ...(entry.billing !== undefined && { billing: entry.billing }),
-    key: requireNonBlankString(
-      `providers[${entry.id}].key`,
-      entry.key,
-      env,
-      credentials.onSecret,
-    ),
+    key,
+    credential,
     baseUrl: requireNonBlankString(
       `providers[${entry.id}].baseUrl`,
       entry.baseUrl,
@@ -3550,6 +3723,11 @@ function resolveCohereRerankProvider(
   entry: Extract<RawProviderEntry, { type: 'cohere-rerank' }>,
   { env, credentials }: LoaderContext,
 ): CohereRerankProviderConfig {
+  const credential = resolveCredentialName(
+    entry.credential,
+    `providers[${entry.id}].credential`,
+  );
+
   const baseUrl = resolveOptionalNonBlankString({
     configPath: `providers[${entry.id}].baseUrl`,
     raw: entry.baseUrl,
@@ -3564,23 +3742,32 @@ function resolveCohereRerankProvider(
     onResolved: credentials.onSecret,
   });
 
-  if (key === null && baseUrl === null) {
-    throw new InstanceConfigError(
-      `providers[${entry.id}].key: must resolve to a nonblank string unless baseUrl is set`,
-    );
-  }
+  assertCohereCredential(entry.id, key, credential, baseUrl);
 
   return {
     id: entry.id,
     type: entry.type,
     ...(entry.billing !== undefined && { billing: entry.billing }),
     key,
+    credential,
     baseUrl: baseUrl ?? COHERE_DEFAULT_BASE_URL,
     headers: resolveProviderHeaders(entry.id, entry.type, entry.headers, {
       env,
       credentials,
     }),
   };
+}
+
+function assertCohereCredential(
+  providerId: string,
+  key: string | null,
+  credential: string | null,
+  baseUrl: string | null,
+): void {
+  if (key !== null || credential !== null || baseUrl !== null) return;
+  throw new InstanceConfigError(
+    `providers[${providerId}].key: must resolve to a nonblank string unless baseUrl is set`,
+  );
 }
 
 /**

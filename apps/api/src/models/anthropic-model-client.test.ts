@@ -93,8 +93,8 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
       provider: 'anthropic-messages',
       contextWindowTokens: 200_000,
     });
-    expect(harness.settings[0]).toEqual({
-      apiKey: 'sk-test',
+    expect(harness.settings[0]).toMatchObject({
+      apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       baseURL: ANTHROPIC_DEFAULT_BASE_URL,
     });
     expect(firstRequest(harness).url).toBe(
@@ -162,7 +162,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
-      requestHeaders: { 'X-Session-Id': ['', ''] },
+      requestHeaders: { 'X-Session-Id': [{ session: true }] },
     });
 
     await expect(
@@ -176,7 +176,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
-      requestHeaders: { 'X-Session-Id': ['', ''] },
+      requestHeaders: { 'X-Session-Id': [{ session: true }] },
     });
 
     await expect(
@@ -204,7 +204,9 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
-      requestHeaders: { 'User-Agent': ['acme-gateway-client/1'] },
+      requestHeaders: {
+        'User-Agent': [{ literal: 'acme-gateway-client/1' }],
+      },
     });
 
     await expect(
@@ -220,7 +222,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
-      requestHeaders: { 'anthropic-beta': ['operator-beta'] },
+      requestHeaders: { 'anthropic-beta': [{ literal: 'operator-beta' }] },
     });
 
     await expect(
@@ -236,7 +238,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
-      requestHeaders: { 'Anthropic-Beta': ['operator-beta'] },
+      requestHeaders: { 'Anthropic-Beta': [{ literal: 'operator-beta' }] },
     });
 
     await expect(
@@ -250,13 +252,16 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
 
   it('passes the keyless placeholder instead of omitting the api key', async () => {
     const harness = buildHarness({ streamEvents: hello });
-    const client = buildClient(harness, { credential: undefined });
+
+    const client = buildClient(harness, {
+      requestCredential: { kind: 'config', key: null },
+    });
 
     await expect(
       client.streamText({ chat: CHAT, messages }).text,
     ).resolves.toBe('hello');
 
-    expect(harness.settings[0]).toEqual({
+    expect(harness.settings[0]).toMatchObject({
       apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       baseURL: ANTHROPIC_DEFAULT_BASE_URL,
     });

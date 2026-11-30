@@ -22,10 +22,8 @@ import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import type {
   ModelClient,
@@ -81,6 +79,7 @@ const PROVIDER = {
   id: 'openai',
   type: 'openai-completions' as const,
   key: null,
+  credential: null,
   baseUrl: 'https://model-selection.example.test/v1',
   headers: {},
 };
@@ -139,6 +138,7 @@ async function boot(
 
   const models = new ModelsService(
     { config, productUserAgent: 'llame/model-selection-test' },
+    null,
     (input) => ({
       model: input.model.id,
       provider: 'openai',

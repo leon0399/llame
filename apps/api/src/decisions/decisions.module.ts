@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CredentialStoreModule } from '../credential-store/credential-store.module';
 
 import { DecisionsService } from './decisions.service';
 
@@ -11,6 +12,7 @@ import { DecisionsService } from './decisions.service';
  * order.
  */
 @Module({
+  imports: [CredentialStoreModule],
   providers: [DecisionsService],
   exports: [DecisionsService],
 })

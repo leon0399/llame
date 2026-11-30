@@ -17,10 +17,8 @@ import { type Mock } from 'vitest';
 
 import { type Checkout } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { RepositoriesRepository } from './repositories.repository';

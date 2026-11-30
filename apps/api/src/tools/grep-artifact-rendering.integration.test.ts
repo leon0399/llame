@@ -53,7 +53,7 @@ import {
   type DecisionJudge,
   type JudgeCandidatesInput,
 } from '../decisions/decisions.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
 import { finishGrepCall } from './grep-artifact';
@@ -1445,6 +1445,7 @@ describe('grep rerank', () => {
               id: 'rerank',
               type: 'cohere-rerank',
               key: RERANK_KEY,
+              credential: null,
               baseUrl: 'https://openrouter.ai/api/v1',
               headers: {},
             },

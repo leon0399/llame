@@ -20,10 +20,8 @@ import { CoreInfraModule } from '../core-infra.module';
 
 import { machinesStatus } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 
 import { MachinesController } from './machines.controller';

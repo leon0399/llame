@@ -55,6 +55,7 @@ function clientFor(response: () => Response): ModelClient {
         id: 'responses',
         type: 'openai-responses',
         key: KEY,
+        credential: null,
         baseUrl: 'https://endpoint.example.test/v1',
         headers: {},
       },

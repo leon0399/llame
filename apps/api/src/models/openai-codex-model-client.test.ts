@@ -2,6 +2,7 @@ import type { ModelMessage, streamText } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import type { createOpenAI } from '@ai-sdk/openai';
 
+import { KEYLESS_PLACEHOLDER_API_KEY } from './openai-model-client';
 import { ProviderFailure } from './provider-failure/provider-failure';
 import {
   CODEX_RESPONSES_BASE_URL,
@@ -78,8 +79,8 @@ describe('createOpenAICodexModelClient', () => {
 
   it.each([
     [{}, CHAT, null],
-    [{ 'X-Session-Id': ['', ''] }, CHAT, CHAT.id],
-    [{ 'X-Session-Id': ['', ''] }, SEARCH_CHAT, 'search:c1'],
+    [{ 'X-Session-Id': [{ session: true }] }, CHAT, CHAT.id],
+    [{ 'X-Session-Id': [{ session: true }] }, SEARCH_CHAT, 'search:c1'],
   ] as const)(
     'sends the default or configured session header through the wrapped Responses client',
     async (requestHeaders, chat, expectedSessionId) => {
@@ -459,7 +460,7 @@ describe('createOpenAICodexModelClient', () => {
       expect('generateObject' in client).toBe(false);
       expect(createOpenAIMock).toHaveBeenCalledWith(
         expect.objectContaining({
-          apiKey: 'access-token',
+          apiKey: KEYLESS_PLACEHOLDER_API_KEY,
           baseURL: CODEX_RESPONSES_BASE_URL,
           headers: {
             'ChatGPT-Account-ID': 'account-id',

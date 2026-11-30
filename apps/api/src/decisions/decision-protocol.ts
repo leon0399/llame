@@ -103,7 +103,8 @@ export type DecisionFailureReason =
   | 'rate_limited'
   | 'rejected'
   | 'upstream_error'
-  | 'invalid_response';
+  | 'invalid_response'
+  | 'credential';
 
 export type DecisionRequest = {
   readonly state: DecisionState;

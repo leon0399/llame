@@ -5,12 +5,14 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import {
-  BUILT_IN_DEFAULTS,
   type LlameConfig,
   type SystemOneProviderConfig,
 } from '../instance-config/llame-config';
 import { type CohereRerankProviderConfig } from '../instance-config/rerank-config';
+import { recordConfiguredCredentials } from '../instance-config/configured-credentials';
+
 import { type InstanceConfigService } from '../instance-config/instance-config.service';
 import { createDecisionClient, type DecisionClient } from './decision-client';
 import {
@@ -672,6 +674,7 @@ describe('judgeCandidatesWith', () => {
         id: 'p',
         type: 'system-one',
         key: KEY,
+        credential: null,
         baseUrl: 'https://judge.example/v1',
         headers: {},
       };
@@ -706,21 +709,24 @@ describe('judgeCandidatesWith', () => {
 function configWith(
   decisionModels: LlameConfig['decisionModels'],
 ): Pick<InstanceConfigService, 'config'> {
-  return {
-    config: {
-      ...BUILT_IN_DEFAULTS,
-      providers: [
-        {
-          id: 'opencode-decisions',
-          type: 'system-one',
-          key: KEY,
-          baseUrl: 'https://opencode.ai/zen/v1',
-          headers: {},
-        },
-      ],
-      ...(decisionModels !== undefined && { decisionModels }),
-    },
+  const config: LlameConfig = {
+    ...BUILT_IN_DEFAULTS,
+    providers: [
+      {
+        id: 'opencode-decisions',
+        type: 'system-one',
+        key: KEY,
+        credential: null,
+        baseUrl: 'https://opencode.ai/zen/v1',
+        headers: {},
+      },
+    ],
+    ...(decisionModels !== undefined && { decisionModels }),
   };
+
+  recordConfiguredCredentials(config, [KEY]);
+
+  return { config };
 }
 
 const CATALOGUE: LlameConfig['decisionModels'] = [
@@ -1083,6 +1089,7 @@ describe('DecisionsService decision wires', () => {
             id: 'router',
             type: 'openrouter',
             key: KEY,
+            credential: null,
             baseUrl: null,
             headers: {},
           },
@@ -1434,6 +1441,7 @@ describe('DecisionsService rerank catalogue', () => {
     id: 'rerank',
     type: 'cohere-rerank',
     key: KEY,
+    credential: null,
     baseUrl: 'https://openrouter.ai/api/v1',
     headers: {},
   };
@@ -1441,19 +1449,21 @@ describe('DecisionsService rerank catalogue', () => {
   function rerankConfig(
     provider: CohereRerankProviderConfig = RERANK_PROVIDER,
   ): Pick<InstanceConfigService, 'config'> {
-    return {
-      config: {
-        ...BUILT_IN_DEFAULTS,
-        providers: [provider],
-        rerankModels: [
-          {
-            id: 'rr-fast',
-            provider: provider.id,
-            providerModelId: 'cohere/rerank-5-fast',
-          },
-        ],
-      },
+    const config: LlameConfig = {
+      ...BUILT_IN_DEFAULTS,
+      providers: [provider],
+      rerankModels: [
+        {
+          id: 'rr-fast',
+          provider: provider.id,
+          providerModelId: 'cohere/rerank-5-fast',
+        },
+      ],
     };
+
+    recordConfiguredCredentials(config, [KEY]);
+
+    return { config };
   }
 
   function stubRerankFetch(responseModel: string) {

@@ -4,10 +4,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type ProviderConfig,
-} from '../instance-config/llame-config';
+import { type ProviderConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ModelsService } from '../models/models.service';
 import { createFakeModelClient } from '../models/fake-model-client';
 import type { ModelClient } from '../models/model-client';
@@ -38,6 +36,7 @@ const provider: ProviderConfig = {
   id: 'openai',
   type: 'openai-responses',
   key: null,
+  credential: null,
   baseUrl: null,
   headers: {},
 };
@@ -56,18 +55,21 @@ function makeService(client?: ModelClient) {
         callback(db),
     );
 
-  const models = new ModelsService({
-    config: {
-      ...BUILT_IN_DEFAULTS,
-      defaults: {
-        ...BUILT_IN_DEFAULTS.defaults,
-        titleGenerationSelector: titleModel.id,
+  const models = new ModelsService(
+    {
+      config: {
+        ...BUILT_IN_DEFAULTS,
+        defaults: {
+          ...BUILT_IN_DEFAULTS.defaults,
+          titleGenerationSelector: titleModel.id,
+        },
+        providers: [provider],
+        models: [titleModel],
       },
-      providers: [provider],
-      models: [titleModel],
+      productUserAgent: 'llame/0.0.0-test',
     },
-    productUserAgent: 'llame/0.0.0-test',
-  });
+    null,
+  );
 
   const resolveTitleModelConfig = vi
     .spyOn(models, 'resolveTitleModelCandidates')
@@ -428,6 +430,7 @@ describe('TitleService', () => {
           id: 'completions',
           type: 'openai-completions',
           key,
+          credential: null,
           baseUrl: 'https://endpoint.example.test/v1',
           headers: {},
         },

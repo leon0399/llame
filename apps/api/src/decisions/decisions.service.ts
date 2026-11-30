@@ -2,17 +2,21 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import {
   cutStringAtCodePointBoundary,
-  normalizeProtectedValues,
   redactProtectedString,
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
 import { loadPackagedTemplate } from '../prompts/template-engine';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { configuredCredentials } from '../instance-config/configured-credentials';
+import { CredentialResolver } from '../credential-store/credential-resolver';
+
 import {
   DEFAULT_DECISION_LIMITS,
   type DecisionModelLimits,
+  type DecisionModelConfig,
 } from '../instance-config/decision-catalog';
+import type { ProviderConfig } from '../instance-config/llame-config';
 import { createAttemptSlots } from './attempt-slots';
 import { createDecisionClient, type DecisionClient } from './decision-client';
 import { fitsLimits, packCards, type WireCard } from './request-packing';
@@ -22,6 +26,7 @@ import {
   type RerankOutcome,
   type RerankRequest,
 } from './rerank-client';
+import { buildRerankRequests, scoresByCardIndex } from './rerank-requests';
 import {
   type DecisionAnswer,
   type DecisionFailureReason,
@@ -521,9 +526,6 @@ function firstFailureReason(
   return 'upstream_error';
 }
 
-/** One reranker request carries at most this many documents (Cohere's cap). */
-export const RERANK_MAX_DOCUMENTS_PER_REQUEST = 1000;
-
 /**
  * Judge a batch of candidates through one conventional reranker. The seat's
  * contract is the decision lane's: card text is key-protected over its FULL
@@ -550,57 +552,6 @@ export async function judgeCandidatesWithReranker(
       return (index) => scored.get(index);
     },
   }));
-}
-
-/** The query and card texts after key replacement and the card cut, in chunks. */
-function buildRerankRequests(
-  input: JudgeCandidatesInput,
-  protectedValues: ReadonlyArray<string>,
-): Array<RerankRequest> {
-  const protect = (text: string) =>
-    redactProtectedString(text, protectedValues);
-
-  const query = protect(input.objective ?? input.query);
-
-  const documents = input.cards.map((card) =>
-    cutStringAtCodePointBoundary(protect(card.text), input.cardBound),
-  );
-
-  const requests: Array<RerankRequest> = [];
-
-  for (
-    let start = 0;
-    start < documents.length;
-    start += RERANK_MAX_DOCUMENTS_PER_REQUEST
-  ) {
-    requests.push({
-      query,
-      documents: documents.slice(
-        start,
-        start + RERANK_MAX_DOCUMENTS_PER_REQUEST,
-      ),
-      ...(input.abortSignal !== undefined && { signal: input.abortSignal }),
-    });
-  }
-
-  return requests;
-}
-
-/** Each answered chunk's scores, keyed by card index across the whole call. */
-function scoresByCardIndex(
-  outcomes: ReadonlyArray<RankOutcome>,
-): Map<number, number> {
-  const scored = new Map<number, number>();
-  outcomes.forEach((outcome, chunk) => {
-    if (outcome.status !== 'answered' || !('scores' in outcome)) return;
-    const start = chunk * RERANK_MAX_DOCUMENTS_PER_REQUEST;
-
-    for (const [index, score] of outcome.scores) {
-      scored.set(start + index, score);
-    }
-  });
-
-  return scored;
 }
 
 function logPayload(
@@ -631,16 +582,69 @@ type CatalogueEntry = {
   readonly protectedValues: ReadonlyArray<string>;
 };
 
-/**
- * The configured rank models: `decisionModels[]` (System One) and
- * `rerankModels[]` (Cohere Rerank) behind one seat. One client per catalogue
- * id is built once at boot; an absent or empty catalogue means every call
- * fails closed with `unavailable`. The boot loader has already proved each
- * entry's provider exists with the right type and that ids are unique across
- * both catalogues, so a missing entry here can only mean a caller named an id
- * outside them, which also fails closed. No chat model ever answers in place
- * of a rank model.
- */
+type DecisionsSetup = {
+  readonly providers: ReadonlyMap<string, ProviderConfig>;
+  readonly entries: Map<string, CatalogueEntry>;
+  readonly protectedValues: ReadonlyArray<string>;
+  readonly resolver: CredentialResolver | null;
+};
+
+function addDecisionModels(
+  setup: DecisionsSetup,
+  models: ReadonlyArray<DecisionModelConfig>,
+): void {
+  for (const entry of models) {
+    const provider = setup.providers.get(entry.provider);
+
+    if (provider === undefined) continue;
+
+    const slots = createAttemptSlots(entry.limits.maxConcurrentRequests);
+
+    const client = createDecisionClient(
+      provider,
+      { id: entry.providerModelId, wire: entry.wire },
+      { slots, protectedValues: setup.protectedValues },
+      setup.resolver,
+    );
+
+    setup.entries.set(entry.id, {
+      judge: (input) =>
+        judgeCandidatesWith(client, input, {
+          protectedValues: setup.protectedValues,
+          limits: entry.limits,
+        }),
+      protectedValues: setup.protectedValues,
+    });
+  }
+}
+
+function addRerankModels(
+  setup: DecisionsSetup,
+  models: NonNullable<InstanceConfigService['config']['rerankModels']>,
+): void {
+  for (const entry of models) {
+    const provider = setup.providers.get(entry.provider);
+
+    if (provider === undefined) continue;
+
+    const client = createRerankClient(
+      provider,
+      entry.providerModelId,
+      { protectedValues: setup.protectedValues },
+      setup.resolver,
+    );
+
+    setup.entries.set(entry.id, {
+      judge: (input) =>
+        judgeCandidatesWithReranker(client, input, {
+          protectedValues: setup.protectedValues,
+        }),
+      protectedValues: setup.protectedValues,
+    });
+  }
+}
+
+/** System One and Cohere rerank clients behind one shared rank seat. */
 @Injectable()
 export class DecisionsService implements DecisionJudge {
   private readonly entries: ReadonlyMap<string, CatalogueEntry>;
@@ -648,52 +652,23 @@ export class DecisionsService implements DecisionJudge {
   constructor(
     @Inject(InstanceConfigService)
     instanceConfig: Pick<InstanceConfigService, 'config'>,
+    @Inject(CredentialResolver)
+    resolver: CredentialResolver | null = null,
   ) {
     const { config } = instanceConfig;
-    const providers = new Map(config.providers.map((p) => [p.id, p]));
-    const entries = new Map<string, CatalogueEntry>();
 
-    for (const entry of config.decisionModels ?? []) {
-      const provider = providers.get(entry.provider);
+    const setup: DecisionsSetup = {
+      providers: new Map(
+        config.providers.map((provider) => [provider.id, provider]),
+      ),
+      entries: new Map(),
+      protectedValues: configuredCredentials(config),
+      resolver,
+    };
 
-      if (provider === undefined || provider.key === null) continue;
-
-      // One attempt bound per catalog entry, shared by every call to it.
-      const slots = createAttemptSlots(entry.limits.maxConcurrentRequests);
-
-      const client = createDecisionClient(
-        provider,
-        { id: entry.providerModelId, wire: entry.wire },
-        { slots },
-      );
-
-      const protectedValues = normalizeProtectedValues([provider.key]);
-      const { limits } = entry;
-      entries.set(entry.id, {
-        judge: (input) =>
-          judgeCandidatesWith(client, input, { protectedValues, limits }),
-        protectedValues,
-      });
-    }
-
-    for (const entry of config.rerankModels ?? []) {
-      const provider = providers.get(entry.provider);
-
-      if (provider === undefined) continue;
-      const client = createRerankClient(provider, entry.providerModelId);
-
-      const protectedValues = normalizeProtectedValues(
-        provider.key === null ? [] : [provider.key],
-      );
-
-      entries.set(entry.id, {
-        judge: (input) =>
-          judgeCandidatesWithReranker(client, input, { protectedValues }),
-        protectedValues,
-      });
-    }
-
-    this.entries = entries;
+    addDecisionModels(setup, config.decisionModels ?? []);
+    addRerankModels(setup, config.rerankModels ?? []);
+    this.entries = setup.entries;
   }
 
   async judgeCandidates(

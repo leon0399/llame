@@ -104,6 +104,7 @@ const account: ProviderConfig = {
   id: 'account',
   type: 'openrouter',
   key: KEY,
+  credential: null,
   baseUrl: null,
   headers: {},
 };
@@ -111,7 +112,13 @@ const account: ProviderConfig = {
 describe('account routing through real SDK clients', () => {
   it('applies Go Messages options and output limits on the wire', async () => {
     const sent = await request(
-      { id: 'account', type: 'opencode-go', key: KEY, headers: {} },
+      {
+        id: 'account',
+        type: 'opencode-go',
+        key: KEY,
+        credential: null,
+        headers: {},
+      },
       {
         providerModelId: 'claude-haiku-5-5',
         maxOutputTokens: 256,
@@ -126,7 +133,13 @@ describe('account routing through real SDK clients', () => {
 
   it('applies Go Responses options without relaxing storage invariants', async () => {
     const sent = await request(
-      { id: 'account', type: 'opencode-go', key: KEY, headers: {} },
+      {
+        id: 'account',
+        type: 'opencode-go',
+        key: KEY,
+        credential: null,
+        headers: {},
+      },
       {
         providerModelId: 'gpt-5.6-luna',
         maxOutputTokens: 256,
@@ -143,7 +156,13 @@ describe('account routing through real SDK clients', () => {
 
   it('enables adaptive thinking for a declared Go Messages reasoning model', async () => {
     const sent = await request(
-      { id: 'account', type: 'opencode-go', key: KEY, headers: {} },
+      {
+        id: 'account',
+        type: 'opencode-go',
+        key: KEY,
+        credential: null,
+        headers: {},
+      },
       {
         providerModelId: 'claude-haiku-5-5',
         reasoning: {
@@ -197,7 +216,13 @@ describe('account routing through real SDK clients', () => {
     'selects the Go wire for %s and keeps its session and redirect boundary',
     async (providerModelId, suffix, credentialHeader) => {
       const sent = await request(
-        { id: 'account', type: 'opencode-go', key: KEY, headers: {} },
+        {
+          id: 'account',
+          type: 'opencode-go',
+          key: KEY,
+          credential: null,
+          headers: {},
+        },
         { providerModelId },
       );
 
@@ -213,7 +238,13 @@ describe('account routing through real SDK clients', () => {
 
   it('lets an explicit Go wire override the catalog without changing accounts', async () => {
     const sent = await request(
-      { id: 'account', type: 'opencode-go', key: KEY, headers: {} },
+      {
+        id: 'account',
+        type: 'opencode-go',
+        key: KEY,
+        credential: null,
+        headers: {},
+      },
       { providerModelId: 'minimax-m3', wire: 'openai-completions' },
     );
 
@@ -230,9 +261,10 @@ describe('account routing through real SDK clients', () => {
           id: 'account',
           type: 'opencode-go',
           key: KEY,
+          credential: null,
           headers: {
-            'X-OpenCode-Session': ['operator-session'],
-            'X-OpenCode-Client': ['operator-client'],
+            'X-OpenCode-Session': [{ literal: 'operator-session' }],
+            'X-OpenCode-Client': [{ literal: 'operator-client' }],
           },
         },
         { providerModelId },
@@ -251,9 +283,10 @@ describe('account routing through real SDK clients', () => {
           id: 'account',
           type: 'opencode-go',
           key: KEY,
+          credential: null,
           headers: {
-            'X-OpenCode-Session': [''],
-            'X-OpenCode-Client': [''],
+            'X-OpenCode-Session': [{ literal: '' }],
+            'X-OpenCode-Client': [{ literal: '' }],
           },
         },
         { providerModelId },
@@ -296,7 +329,13 @@ describe('account routing through real SDK clients', () => {
   it('does not issue a request for a model with an unknown route', () => {
     expect(() =>
       createModelClient({
-        provider: { id: 'account', type: 'opencode-go', key: KEY, headers: {} },
+        provider: {
+          id: 'account',
+          type: 'opencode-go',
+          key: KEY,
+          credential: null,
+          headers: {},
+        },
         model: { ...model, providerModelId: 'unknown-family' },
         userAgent: 'llame/test',
         credentials: [KEY],

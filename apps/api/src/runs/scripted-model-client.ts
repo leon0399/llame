@@ -44,7 +44,7 @@ import {
 import {
   applyToolCallingOptions,
   runStreamChannel,
-} from '../models/openai-model-client';
+} from '../models/stream-channel';
 import type { ModelClient, ModelStreamInput } from '../models/model-client';
 import { createToolCallGate } from '../models/tool-call-gate';
 import { scriptedStreamHandlers } from './scripted-model-stream-options';

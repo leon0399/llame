@@ -17,10 +17,8 @@ import {
   type GitInspectSuccess,
 } from '@workspace/machine-protocol';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import {
-  type LlameConfig,
-  BUILT_IN_DEFAULTS,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
 import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import { type PermissionGroup } from '../tools/permissions/types';

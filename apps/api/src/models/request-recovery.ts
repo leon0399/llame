@@ -15,17 +15,20 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ModelStreamInput } from './model-client';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import {
   classifiedFailure,
   type ProviderFailureMiddlewareOptions,
 } from './provider-failure-middleware';
 import {
   ProviderFailure,
-  type FailureClass,
   type ProviderFailureDetails,
 } from './provider-failure/provider-failure';
+import { MAX_SENDS, retryDelay, retryable } from './request-retry-policy';
+import { SendWindow } from './request-send-window';
 
-export const MAX_SENDS = 11;
+export { MAX_SENDS, retryable } from './request-retry-policy';
+
 const STREAM_WINDOW_MS = 300_000;
 
 export type RequestRecoveryOptions = ProviderFailureMiddlewareOptions & {
@@ -33,6 +36,7 @@ export type RequestRecoveryOptions = ProviderFailureMiddlewareOptions & {
   onRetry?: ModelStreamInput['onRetry'];
   bufferWholeSend?: boolean;
   requestRetriesUsed?: number;
+  recoverCredential?: () => Promise<boolean>;
   /** The previous step's started-call failure; the first send waits its delay. */
   pendingFailure?: ProviderFailure;
 };
@@ -45,7 +49,11 @@ type RecoveryClock = {
   delay: (milliseconds: number, signal: AbortSignal) => Promise<void>;
 };
 
-type FailedSend = { failure: ProviderFailure; canRetry: boolean };
+type FailedSend = {
+  failure: ProviderFailure;
+  canRetry: boolean;
+  canRecoverCredential: boolean;
+};
 
 type Send = {
   result: LanguageModelV3StreamResult;
@@ -53,26 +61,6 @@ type Send = {
   firstDeadline: number;
   receivedAt: number;
 };
-
-/** Whether a request of this class is retried now, by the shipped rule. */
-export function retryable(failure: ProviderFailure, now: number): boolean {
-  if (failure.resetsAt !== undefined && failure.resetsAt - now > 60_000)
-    return false;
-
-  if (failure.code === 'quota_exhausted') return failure.resetsAt !== undefined;
-
-  if (failure.code === 'rate_limited' && (failure.hintMs ?? 0) > 60_000)
-    return false;
-
-  return (
-    failure.code === 'overloaded' ||
-    failure.code === 'server_error' ||
-    failure.code === 'unreachable' ||
-    failure.code === 'rate_limited' ||
-    failure.code === 'first_token_timeout' ||
-    failure.code === 'stream_broken'
-  );
-}
 
 /** `failure` with its class and safe metadata carried over, plus `extra`. */
 function rebuilt(
@@ -92,25 +80,6 @@ function rebuilt(
   });
 }
 
-function retryDelay(
-  failure: ProviderFailure,
-  retry: number,
-  clock: RecoveryClock,
-): number {
-  const jitter = Math.floor(
-    clock.random() * Math.min(8000, 500 * 2 ** (retry - 1)),
-  );
-
-  const reset =
-    failure.resetsAt === undefined
-      ? 0
-      : Math.max(0, failure.resetsAt - clock.now());
-
-  const hint = (failure.hintMs ?? 0) <= 60_000 ? (failure.hintMs ?? 0) : 0;
-
-  return Math.max(jitter, reset, hint);
-}
-
 function firstContent(part: LanguageModelV3StreamPart): boolean {
   switch (part.type) {
     case 'text-delta':
@@ -124,62 +93,6 @@ function firstContent(part: LanguageModelV3StreamPart): boolean {
       return true;
     default:
       return false;
-  }
-}
-
-/** One send's abort and timer; cancellation also settles an uncooperative read. */
-class SendWindow {
-  private readonly controller = new AbortController();
-  readonly signal: AbortSignal;
-
-  constructor(requestSignal: AbortSignal) {
-    this.signal = AbortSignal.any([requestSignal, this.controller.signal]);
-  }
-
-  abort(reason?: unknown): void {
-    this.controller.abort(reason);
-  }
-
-  async wait<T>(
-    pending: PromiseLike<T>,
-    milliseconds: number,
-    code: FailureClass,
-  ): Promise<T> {
-    const expired = Promise.withResolvers<never>();
-    const abort = () => expired.reject(this.signal.reason);
-    this.signal.addEventListener('abort', abort, { once: true });
-
-    let remaining = Math.max(0, milliseconds);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-
-    const arm = () => {
-      const interval = Math.min(remaining, 2_147_483_647);
-      timer = setTimeout(() => {
-        remaining -= interval;
-
-        if (remaining > 0) arm();
-        else
-          this.abort(
-            new ProviderFailure(
-              code === 'first_token_timeout'
-                ? 'The provider produced no content before its deadline.'
-                : 'The provider stream stopped producing parts.',
-              { code },
-            ),
-          );
-      }, interval);
-    };
-
-    arm();
-
-    try {
-      this.signal.throwIfAborted();
-
-      return await Promise.race([pending, expired.promise]);
-    } finally {
-      clearTimeout(timer);
-      this.signal.removeEventListener('abort', abort);
-    }
   }
 }
 
@@ -227,7 +140,7 @@ class StreamRecovery {
   private readonly cancelled = new AbortController();
   readonly signal: AbortSignal;
   private sends = 0;
-
+  private credentialRecovered = false;
   constructor(
     private readonly model: LanguageModelV3,
     private readonly params: LanguageModelV3CallOptions,
@@ -251,7 +164,11 @@ class StreamRecovery {
   private classify(error: unknown, send?: Send): ProviderFailure {
     this.signal.throwIfAborted();
 
-    if (InvalidArgumentError.isInstance(error)) throw error;
+    if (
+      InvalidArgumentError.isInstance(error) ||
+      error instanceof CredentialStoreError
+    )
+      throw error;
 
     const failure = classifiedFailure(
       error,
@@ -280,9 +197,10 @@ class StreamRecovery {
     await this.clock.delay(delayMs, this.signal);
   }
 
-  private async startSend(): Promise<Send> {
+  private async startSend(count = true): Promise<Send> {
     this.signal.throwIfAborted();
-    this.sends += 1;
+
+    if (count) this.sends += 1;
     const window = new SendWindow(this.signal);
 
     const firstMilliseconds =
@@ -304,12 +222,40 @@ class StreamRecovery {
     }
   }
 
-  async open(): Promise<Send> {
+  private async recoverCredential(failure: ProviderFailure): Promise<boolean> {
+    const recover = this.options.recoverCredential;
+
+    if (
+      this.credentialRecovered ||
+      recover === undefined ||
+      failure.code !== 'auth' ||
+      failure.statusCode !== 401
+    )
+      return false;
+
+    this.credentialRecovered = true;
+
+    return recover();
+  }
+
+  async open(count = true): Promise<Send> {
+    let countSend = count;
+
     for (;;) {
       try {
-        return await this.startSend();
+        const shouldCount = countSend;
+        countSend = true;
+
+        return await this.startSend(shouldCount);
       } catch (error) {
-        await this.retry(this.classify(error));
+        const failure = this.classify(error);
+
+        if (await this.recoverCredential(failure)) {
+          countSend = false;
+          continue;
+        }
+
+        await this.retry(failure);
       }
     }
   }
@@ -378,6 +324,7 @@ class StreamRecovery {
     return {
       failure: liveRetry ? this.supersededFailure(failure) : failure,
       canRetry: !output.completeTool && (!output.content || output.wholeSend),
+      canRecoverCredential: !output.content && !output.completeTool,
     };
   }
 
@@ -430,6 +377,14 @@ class StreamRecovery {
 
       if (failed === undefined) return;
 
+      if (
+        failed.canRecoverCredential &&
+        (await this.recoverCredential(failed.failure))
+      ) {
+        send = await this.open(false);
+        continue;
+      }
+
       if (!failed.canRetry) throw failed.failure;
       await this.retry(failed.failure);
       send = await this.open();
@@ -475,6 +430,72 @@ function recoveredStream(
   );
 }
 
+type GenerateRetryContext = {
+  requestSignal: AbortSignal;
+  options: RequestRecoveryOptions;
+  clock: RecoveryClock;
+  send: number;
+  credentialRecovered: boolean;
+};
+
+async function recoverGenerateCredential(
+  failure: ProviderFailure,
+  context: GenerateRetryContext,
+): Promise<boolean> {
+  if (
+    context.credentialRecovered ||
+    context.options.recoverCredential === undefined ||
+    failure.code !== 'auth' ||
+    failure.statusCode !== 401
+  ) {
+    return false;
+  }
+
+  context.credentialRecovered = true;
+
+  if (await context.options.recoverCredential()) return true;
+  throw failure;
+}
+
+async function handleGenerateFailure(
+  error: unknown,
+  context: GenerateRetryContext,
+): Promise<boolean> {
+  const { options, clock, requestSignal } = context;
+
+  if (
+    InvalidArgumentError.isInstance(error) ||
+    error instanceof CredentialStoreError
+  ) {
+    throw error;
+  }
+
+  const failure = classifiedFailure(error, options, undefined, clock.now());
+
+  if (
+    failure instanceof ProviderFailure &&
+    (await recoverGenerateCredential(failure, context))
+  ) {
+    return true;
+  }
+
+  if (
+    !(failure instanceof ProviderFailure) ||
+    context.send >= MAX_SENDS ||
+    !retryable(failure, clock.now())
+  ) {
+    throw failure;
+  }
+
+  const delayMs = retryDelay(failure, context.send, clock);
+  await options.onRetry?.({ code: failure.code, retry: context.send, delayMs });
+  requestSignal.throwIfAborted();
+  await clock.delay(delayMs, requestSignal);
+  context.send += 1;
+
+  return false;
+}
+
 async function generate(
   model: LanguageModelV3,
   params: LanguageModelV3CallOptions,
@@ -486,7 +507,15 @@ async function generate(
 
   const firstMilliseconds = (options.firstTokenTimeoutSeconds ?? 300) * 1000;
 
-  for (let send = 1; ; send += 1) {
+  const retryContext: GenerateRetryContext = {
+    requestSignal,
+    options,
+    clock,
+    send: 1,
+    credentialRecovered: false,
+  };
+
+  for (;;) {
     requestSignal.throwIfAborted();
     const window = new SendWindow(requestSignal);
 
@@ -499,19 +528,7 @@ async function generate(
     } catch (error) {
       requestSignal.throwIfAborted();
 
-      if (InvalidArgumentError.isInstance(error)) throw error;
-      const failure = classifiedFailure(error, options, undefined, clock.now());
-
-      if (
-        !(failure instanceof ProviderFailure) ||
-        send >= MAX_SENDS ||
-        !retryable(failure, clock.now())
-      )
-        throw failure;
-      const delayMs = retryDelay(failure, send, clock);
-      await options.onRetry?.({ code: failure.code, retry: send, delayMs });
-      requestSignal.throwIfAborted();
-      await clock.delay(delayMs, requestSignal);
+      if (await handleGenerateFailure(error, retryContext)) continue;
     } finally {
       window.abort();
     }

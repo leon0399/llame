@@ -23,7 +23,7 @@ import type {
 } from '../db/schema';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { createModelPromptLoader } from '../instance-config/prompt-loader';

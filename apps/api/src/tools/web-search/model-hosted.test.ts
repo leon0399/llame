@@ -635,7 +635,9 @@ describe('provider failures through the real clients', () => {
 
       const failure = await failureOf(
         'anthropic-messages',
-        buildClient(harness, { credential: secret }),
+        buildClient(harness, {
+          requestCredential: { kind: 'config', key: secret },
+        }),
       );
 
       expect(failure).toMatchObject({ failureClass });
@@ -689,6 +691,7 @@ describe('provider failures through the real clients', () => {
           id: 'responses',
           type: 'openai-responses',
           key,
+          credential: null,
           baseUrl: 'https://endpoint.example.test/v1',
           headers: {},
         },

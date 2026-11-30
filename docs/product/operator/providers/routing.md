@@ -171,10 +171,51 @@ rejects the selected protocol fails the request; llame does not retry another
 wire or account. The normalized server configuration contains the selected
 wire; the public model catalogue does not expose account routing metadata.
 
-Credentials keep their existing interpolation and redaction rules. Static
-account headers also reach embeddings and ranking requests. Headers containing
-`{session:id}` are omitted for those calls because they have no Chat identity;
-Chat, title generation, and compaction retain their existing identity rules.
+Configured credentials keep their interpolation rules. A stored key in
+`credential` or a `{credential:<name>}` header resolves for each request.
+Static account headers also reach embeddings and ranking requests. Headers
+containing `{session:id}` are omitted for those calls because they have no Chat
+identity. Chat, title generation, and compaction retain their identity rules.
+
+## Stored credentials
+
+A provider can name a stored Credential with `credential` instead of `key`.
+Set one field, not both. A provider with `credential` does not need a key in
+its configuration. Startup derives the Credential kind from the provider:
+`openai-codex` uses `openai-codex`; every other provider uses `api-key`.
+
+```jsonc
+{
+  "credentialStore": { "keys": ["{env:LLAME_CREDENTIAL_KEY}"] },
+  "providers": [
+    {
+      "id": "gateway",
+      "type": "openai-completions",
+      "credential": "gateway",
+      "baseUrl": "https://gw.example/v1",
+    },
+  ],
+}
+```
+
+Provider headers can also name a stored key with `{credential:<name>}`. The
+consumer sets its kind. A header on any provider uses `api-key`.
+
+```jsonc
+{
+  "providers": [
+    {
+      "id": "gateway",
+      "type": "openai-completions",
+      "baseUrl": "https://gw.example/v1",
+      "headers": { "X-Api-Key": "{credential:gateway}" },
+    },
+  ],
+}
+```
+
+The operator must import each referenced key before its first request. See
+[Credential store](../credential-store.md) for key setup and commands.
 
 ## Model roles and default selectors
 

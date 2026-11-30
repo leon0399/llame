@@ -11,6 +11,7 @@ import type {
   DecisionModelConfig,
   RawDecisionModelEntry,
 } from './decision-catalog';
+import type { CredentialKind } from '../credential-store/credential-resolver';
 import type { BillingMode } from '../models/model-client';
 import type { RequestHeaderTemplates } from '../models/request-headers';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
@@ -30,13 +31,14 @@ import type * as Routing from './provider-routing';
  * `baseUrl` are resolved (interpolated) values.
  * Providers are duplicable — two entries of the same `type` with distinct
  * `id`s and `baseUrl`s (e.g. hosted OpenAI + a local Ollama) coexist.
- * `key: null` means keyless (the resolved credential was empty/absent).
+ * `key: null` means no inline key is configured; `credential` may name a stored account instead.
  */
 export type OpenAIResponsesProviderConfig = {
   id: string;
   type: 'openai-responses';
   billing?: BillingMode;
   key: string | null;
+  credential: string | null;
   /** `null` uses the client's own default (OpenAI's hosted API). */
   baseUrl: string | null;
   headers: RequestHeaderTemplates;
@@ -53,6 +55,7 @@ export type OpenAICompletionsProviderConfig = {
   type: 'openai-completions';
   billing?: BillingMode;
   key: string | null;
+  credential: string | null;
   baseUrl: string;
   headers: RequestHeaderTemplates;
 };
@@ -68,6 +71,7 @@ export type AnthropicMessagesProviderConfig = {
   billing?: BillingMode;
   type: 'anthropic-messages';
   key: string | null;
+  credential: string | null;
   /** `null` uses the client's own default (the Anthropic API). */
   baseUrl: string | null;
   headers: RequestHeaderTemplates;
@@ -83,19 +87,19 @@ export type OpenAICodexProviderConfig = {
 };
 
 /**
- * OpenCode Go subscription gateway (opencode-go-provider D1). The entry is
- * key-only by construction: the destination is a constant in llame's code
- * (`OPENCODE_GO_BASE_URL`, models/opencode-go-model-client.ts), so there is no
- * `baseUrl` field to resolve or store and no ambient variable that can move a
- * request. The gateway authenticates every request, so `key` is schema-required
- * and must resolve nonblank — unlike the other wire types, a Go entry never
- * loads keyless.
+ * OpenCode Go subscription gateway (opencode-go-provider D1). The destination
+ * is fixed in llame's code (`OPENCODE_GO_BASE_URL`,
+ * models/opencode-go-model-client.ts), so there is no `baseUrl` field to
+ * resolve or store and no ambient variable that can move a request. The
+ * gateway authenticates every request, so either `key` or `credential` is
+ * required; a configured key must resolve nonblank.
  */
 export type OpenCodeGoProviderConfig = {
   id: string;
   billing?: BillingMode;
   type: 'opencode-go';
-  key: string;
+  key: string | null;
+  credential: string | null;
   headers: RequestHeaderTemplates;
 };
 
@@ -104,16 +108,18 @@ export type OpenCodeGoProviderConfig = {
  * speaks every hosted route — TypeSafe native, OpenRouter, OpenCode — because
  * they share the wire: `POST {baseUrl}/systemone` with a `{ model, state,
  * questions }` body and `{ model, answers, usage }` back. The operator names
- * the destination, so both `key` and `baseUrl` are schema-required and must
- * resolve nonblank; every route today authenticates each request. An entry of
- * this type never serves a `models[]` entry: a decision client is not a
- * `ModelClient` (it returns typed probabilities, not a stream).
+ * the destination, so either `key` or `credential` and `baseUrl` are
+ * schema-required; a configured key and the base URL must resolve nonblank.
+ * Every route today authenticates each request. An entry of this type never
+ * serves a `models[]` entry: a decision client is not a `ModelClient` (it
+ * returns typed probabilities, not a stream).
  */
 export type SystemOneProviderConfig = {
   id: string;
   billing?: BillingMode;
   type: 'system-one';
-  key: string;
+  key: string | null;
+  credential: string | null;
   baseUrl: string;
   headers: RequestHeaderTemplates;
 };
@@ -246,6 +252,7 @@ export type RawProviderEntry =
       type: 'openai-responses';
       billing?: BillingMode;
       key?: unknown;
+      credential?: unknown;
       baseUrl?: unknown;
       headers?: Record<string, string | null>;
     }
@@ -254,6 +261,7 @@ export type RawProviderEntry =
       type: 'openai-completions';
       billing?: BillingMode;
       key?: unknown;
+      credential?: unknown;
       /** Schema-required for this branch; may still be `null`/blank after interpolation. */
       baseUrl: string | null;
       headers?: Record<string, string | null>;
@@ -263,6 +271,7 @@ export type RawProviderEntry =
       type: 'anthropic-messages';
       billing?: BillingMode;
       key?: unknown;
+      credential?: unknown;
       baseUrl?: unknown;
       headers?: Record<string, string | null>;
     }
@@ -278,17 +287,16 @@ export type RawProviderEntry =
       id: string;
       type: 'opencode-go';
       billing?: BillingMode;
-      /** Schema-required for this branch; may still be `null`/blank after interpolation. */
-      key: string | null;
+      key?: unknown;
+      credential?: unknown;
       headers?: Record<string, string | null>;
     }
   | {
       id: string;
       type: 'system-one';
       billing?: BillingMode;
-      /** Schema-required for this branch; may still be `null`/blank after interpolation. */
-      key: string | null;
-      /** Schema-required for this branch; may still be `null`/blank after interpolation. */
+      key?: unknown;
+      credential?: unknown;
       baseUrl: string | null;
       headers?: Record<string, string | null>;
     }
@@ -653,6 +661,7 @@ export type WebAdapterConfig =
 
 export type LlameConfig = {
   credentialStore: { readonly keys: ReadonlyArray<string> };
+  credentialReferences: ReadonlyMap<string, CredentialKind>;
   defaults: {
     selector: string | null;
     titleGenerationSelector: string | null;
@@ -837,66 +846,4 @@ export type LlameConfig = {
   search: {
     chats: SearchCorpusConfig;
   };
-};
-
-/**
- * Built-in defaults (used when the file does not set a
- * key) — the current documented defaults for the migrated run timers.
- */
-export const BUILT_IN_DEFAULTS: LlameConfig = {
-  credentialStore: { keys: [] },
-  defaults: {
-    selector: null,
-    titleGenerationSelector: null,
-  },
-  failover: {},
-  runs: {
-    maxOutputTokens: null,
-    quotaWaitMaxSeconds: 691_200,
-    heartbeatSeconds: 15,
-    timeoutSeconds: null,
-  },
-  http: {
-    trustProxy: null,
-  },
-  db: {
-    poolSize: 10,
-  },
-  tools: {
-    allowed: [],
-    permissions: {},
-    permissionModes: ['default'],
-    maxStepsPerRun: null,
-    callTimeoutSeconds: 120,
-    grep: {
-      maxFilesExamined: null,
-      maxEntriesListed: null,
-      maxBytesRead: null,
-      maxFileBytes: null,
-    },
-    artifacts: { maxBytes: 8_388_608 },
-    bash: { backgroundAfterSeconds: 120 },
-    jobs: { maxSeconds: 7200, allowUnlimited: false },
-    promptFiles: {},
-    webAdapters: [],
-  },
-  mcpServers: {},
-  knowledge: {},
-  skills: { directories: [] },
-  workers: {
-    all: {
-      runs: 1,
-      'search-reindex': 1,
-      'sessions-cleanup': 1,
-      'search-embed': 1,
-    },
-    web: {},
-  },
-  providers: [],
-  models: [],
-  modelRoles: [],
-  embeddingModels: [],
-  search: {
-    chats: { embeddingModelId: null },
-  },
 };

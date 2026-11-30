@@ -96,7 +96,7 @@ describe('createOpenAIEmbeddingBackend — keyless provider (task 5.4)', () => {
     expect(settingsCalls[0]?.baseURL).toBeUndefined();
   });
 
-  it('passes a configured credential and baseUrl through unchanged', async () => {
+  it('passes the placeholder and baseUrl for a configured key', async () => {
     const { dependencies, settingsCalls } = withModel({
       embeddings: [embeddingOf(0)],
     });
@@ -105,7 +105,7 @@ describe('createOpenAIEmbeddingBackend — keyless provider (task 5.4)', () => {
       {
         providerModelId: 'm',
         dimensions: 3,
-        credential: 'sk-real',
+        credential: { kind: 'config', key: 'sk-real' },
         baseUrl: 'http://localhost:11434/v1',
       },
       dependencies,
@@ -116,7 +116,7 @@ describe('createOpenAIEmbeddingBackend — keyless provider (task 5.4)', () => {
     // verification `fetch` wrapper (see the "response-order verification"
     // describe block below), which this test isn't asserting on.
     expect(settingsCalls[0]).toMatchObject({
-      apiKey: 'sk-real',
+      apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       baseURL: 'http://localhost:11434/v1',
     });
   });
@@ -383,7 +383,9 @@ describe('embedding credential destination', () => {
     try {
       const backend = createOpenAIEmbeddingBackend({
         baseUrl: `http://127.0.0.1:${originAddress.port}`,
-        headers: { 'x-api-key': 'private-embedding-credential' },
+        headers: {
+          'x-api-key': [{ literal: 'private-embedding-credential' }],
+        },
         providerModelId: 'embedding',
         dimensions: 3,
       });
@@ -677,7 +679,7 @@ describe('classifyEmbeddingFailure — terminal vs transient (task 5.7)', () => 
       {
         providerModelId: 'm',
         dimensions: 3,
-        credential: 'sk-should-never-leak',
+        credential: { kind: 'config', key: 'sk-should-never-leak' },
       },
       dependencies,
     );

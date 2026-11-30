@@ -133,6 +133,8 @@ const MESSAGES_STREAM = () =>
   ]);
 
 const base = {
+  requestCredential: { kind: 'config', key: 'sk-test' } as const,
+  resolver: null,
   credential: 'sk-test',
   providerModelId: 'model-test',
   modelId: 'system:test:model-test',

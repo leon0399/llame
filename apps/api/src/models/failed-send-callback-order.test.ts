@@ -262,7 +262,8 @@ function completionsClient(
 
   return createOpenAICompletionsModelClient(
     {
-      credential: 'sk-test',
+      requestCredential: { kind: 'config', key: 'sk-test' },
+      resolver: null,
       providerModelId: 'callback-order-model',
       modelId: 'system:callback-order:model',
       contextWindowTokens: 128_000,
@@ -286,6 +287,8 @@ function responsesClient(
 
   return createOpenAIModelClient(
     {
+      requestCredential: { kind: 'config', key: null },
+      resolver: null,
       providerModelId: 'callback-order-model',
       modelId: 'system:callback-order:model',
       contextWindowTokens: 128_000,

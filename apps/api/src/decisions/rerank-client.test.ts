@@ -19,6 +19,7 @@ function provider(
     id: 'rerank',
     type: 'cohere-rerank',
     key: KEY,
+    credential: null,
     baseUrl: 'https://openrouter.ai/api/v1',
     headers: {},
     ...overrides,
@@ -162,7 +163,7 @@ describe('rerank client request', () => {
     expect(sentHeaders(calls[0]).get('authorization')).toBe(`Bearer ${KEY}`);
   });
 
-  it('sends no Authorization header and no environment credential when keyless', async () => {
+  it('A self-hosted reranker needs no key', async () => {
     vi.stubEnv('COHERE_API_KEY', 'env-cohere-secret');
     const { calls, fetch } = scripted(() => json(okBody()));
 
@@ -181,7 +182,10 @@ describe('rerank client request', () => {
       fetch,
       {},
       undefined,
-      provider({ key: null, headers: { authorization: ['Bearer operator'] } }),
+      provider({
+        key: null,
+        headers: { authorization: [{ literal: 'Bearer operator' }] },
+      }),
     );
 
     expect(sentHeaders(calls[0]).get('authorization')).toBe('Bearer operator');
@@ -194,7 +198,9 @@ describe('rerank client request', () => {
       fetch,
       {},
       undefined,
-      provider({ headers: { authorization: ['Bearer operator'] } }),
+      provider({
+        headers: { authorization: [{ literal: 'Bearer operator' }] },
+      }),
     );
 
     expect(sentHeaders(calls[0]).get('authorization')).toBe('Bearer operator');

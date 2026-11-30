@@ -27,7 +27,8 @@ const SECOND_TEXT = 'The second file says goodbye.';
 const KEPT_REASONING = 'I should read both files before answering.';
 
 const base = {
-  credential: 'sk-test',
+  requestCredential: { kind: 'config', key: 'sk-test' } as const,
+  resolver: null,
   providerModelId: 'model-test',
   modelId: 'system:test:model-test',
   contextWindowTokens: 128_000,
@@ -229,7 +230,12 @@ describe('a Continue request on the Codex wire', () => {
   it('sends store:false and the kept encrypted reasoning with both results', async () => {
     const body = await sentBody(
       (input) =>
-        createOpenAICodexModelClient({ ...base, accountId: 'acct', input }),
+        createOpenAICodexModelClient({
+          ...base,
+          credential: 'sk-test',
+          accountId: 'acct',
+          input,
+        }),
       RESPONSES_STREAM,
       continueRequest({
         openai: { itemId: 'rs_kept', reasoningEncryptedContent: 'enc-kept' },

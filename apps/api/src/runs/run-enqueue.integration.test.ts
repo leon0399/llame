@@ -7,7 +7,7 @@ import { PgBossService } from '@wavezync/nestjs-pgboss';
 import { type Db, TenantDbService } from '../db/tenant-db.service';
 import { QueueModule } from '../queue/queue.module';
 import { QUEUE, type Queue } from '../queue/queue';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { RunDispatchService } from './run-dispatch.service';
 import { type RunJob } from './run-queues';
 import { RunEnqueueCollisionError } from './run-enqueue-collision-error';

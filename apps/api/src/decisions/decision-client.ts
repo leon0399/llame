@@ -14,16 +14,23 @@
  */
 
 import { setTimeout as delay } from 'node:timers/promises';
+import {
+  createCredentialFetch,
+  type RequestCredential,
+} from '../credential-store/credential-request';
+import type { CredentialResolver } from '../credential-store/credential-resolver';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
+import { ProviderFailure } from '../models/provider-failure/provider-failure';
 
 import type { ProviderConfig } from '../instance-config/llame-config';
 import {
   decisionEndpoint,
   type ModelWire,
-  nonChatHeaders,
 } from '../instance-config/provider-routing';
 import {
+  renderRequestHeaders,
+  type RenderedRequestHeaders,
   type RequestHeaders,
-  type RequestHeaderTemplates,
 } from '../models/request-headers';
 import { type AttemptSlots } from './attempt-slots';
 import {
@@ -54,18 +61,12 @@ export type DecisionClient = {
 type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
 
 export type DecisionClientDependencies = {
-  /** Test seam; production uses the global fetch. */
   readonly fetch?: FetchLike;
-  /** Test seam; production waits for real. Settles early when `signal` aborts. */
   readonly sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
-  /** Test seam for latency measurement. */
   readonly now?: () => number;
   readonly attemptTimeoutMs?: number;
-  /**
-   * The provider's shared attempt bound. Each attempt holds one slot from
-   * before its request until its body is read; a retry wait holds none.
-   */
   readonly slots?: AttemptSlots;
+  readonly protectedValues?: ReadonlyArray<string>;
 };
 
 /**
@@ -76,16 +77,35 @@ export function createDecisionClient(
   provider: ProviderConfig,
   model: { readonly id: string; readonly wire?: ModelWire },
   dependencies: DecisionClientDependencies = {},
+  resolver: CredentialResolver | null = null,
 ): DecisionClient {
-  if (provider.key === null)
-    throw new Error('Decision provider requires a credential');
+  const headers = resolveDecisionHeaders(provider);
+
+  const credential: RequestCredential =
+    provider.type === 'system-one' && provider.credential !== null
+      ? { kind: 'stored', name: provider.credential }
+      : { kind: 'config', key: provider.key };
 
   const wire: DecisionWire = {
     endpoint: decisionEndpoint(provider, model.wire),
-    headers: requestHeaders(provider),
-    key: provider.key,
+    headers: headers.headers,
+    protectedValues:
+      dependencies.protectedValues ??
+      (provider.key === null ? [] : [provider.key]),
     modelId: model.id,
-    fetch: dependencies.fetch ?? ((input, init) => fetch(input, init)),
+    fetch: createCredentialFetch({
+      base: (input: RequestInfo | URL, init?: RequestInit) =>
+        dependencies.fetch === undefined
+          ? fetch(input, init)
+          : dependencies.fetch(requestUrl(input), init ?? {}),
+      resolver,
+      credential,
+      authorize: (headers, key) => {
+        if (!headers.has('authorization'))
+          headers.set('authorization', `Bearer ${key}`);
+      },
+      deferredHeaders: headers.deferredHeaders,
+    }),
     sleep: dependencies.sleep ?? sleepFor,
     now: dependencies.now ?? Date.now,
     attemptTimeoutMs:
@@ -100,8 +120,7 @@ export function createDecisionClient(
 type DecisionWire = {
   readonly endpoint: string;
   readonly headers: RequestHeaders;
-  /** The resolved credential; a served model id must not contain it. */
-  readonly key: string;
+  readonly protectedValues: ReadonlyArray<string>;
   readonly modelId: string;
   readonly fetch: FetchLike;
   readonly sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -109,6 +128,36 @@ type DecisionWire = {
   readonly attemptTimeoutMs: number;
   readonly slots: AttemptSlots | undefined;
 };
+
+type DecisionHeaderConfig = {
+  readonly headers: RequestHeaders;
+  readonly deferredHeaders: RenderedRequestHeaders['deferred'];
+};
+
+function resolveDecisionHeaders(
+  provider: ProviderConfig,
+): DecisionHeaderConfig {
+  const rendered = renderRequestHeaders(provider.headers, null);
+
+  return {
+    headers: requestHeaders(rendered.headers),
+    deferredHeaders: [
+      ...rendered.deferred,
+      ...Object.entries(rendered.headers).map(([name, literal]) => ({
+        name,
+        parts: [{ literal }],
+      })),
+    ],
+  };
+}
+
+function requestUrl(input: RequestInfo | URL): string {
+  if (input instanceof Request) return input.url;
+
+  if (input instanceof URL) return input.href;
+
+  return input;
+}
 
 type Accepted = {
   readonly model: string;
@@ -230,21 +279,53 @@ async function attemptHoldingSlot(
       }),
       signal,
     });
-  } catch {
-    return transportFailure(timeout, number);
+  } catch (error) {
+    return classifyAttemptError(error, timeout, number);
   }
 
-  if (response.ok) {
-    const accepted = await readAccepted(wire, response, request);
+  return handleAttemptResponse({ wire, request, response, timeout, number });
+}
 
-    if (accepted === READ_ERROR) return transportFailure(timeout, number);
+type AttemptResponseInput = {
+  readonly wire: DecisionWire;
+  readonly request: DecisionRequest;
+  readonly response: Response;
+  readonly timeout: AbortSignal;
+  readonly number: number;
+};
 
-    return accepted === undefined
-      ? { kind: 'failed', reason: 'invalid_response' }
-      : { kind: 'answered', accepted };
+async function handleAttemptResponse(
+  input: AttemptResponseInput,
+): Promise<AttemptResult<Accepted>> {
+  const { wire, request, response, timeout, number } = input;
+
+  if (!response.ok) return statusFailure(wire, response, number);
+
+  const accepted = await readAccepted(wire, response, request);
+
+  if (accepted === READ_ERROR) return transportFailure(timeout, number);
+
+  return accepted === undefined
+    ? { kind: 'failed', reason: 'invalid_response' }
+    : { kind: 'answered', accepted };
+}
+
+function classifyAttemptError(
+  error: unknown,
+  timeout: AbortSignal,
+  number: number,
+): AttemptResult<Accepted> {
+  if (error instanceof ProviderFailure) {
+    return {
+      kind: 'failed',
+      reason: error.code === 'auth' ? 'credential' : 'upstream_error',
+    };
   }
 
-  return statusFailure(wire, response, number);
+  if (error instanceof CredentialStoreError)
+    return { kind: 'failed', reason: 'upstream_error' };
+
+  return transportFailure(timeout, number);
 }
 
 async function statusFailure(
@@ -295,7 +376,8 @@ async function readAccepted(
   if (!envelope.success) return undefined;
   const { model, answers: wireAnswers, usage } = envelope.data;
 
-  if (wire.key.length > 0 && model.includes(wire.key)) return undefined;
+  if (wire.protectedValues.some((value) => model.includes(value)))
+    return undefined;
 
   const answers: Record<string, DecisionAnswer> = {};
 
@@ -350,29 +432,21 @@ export async function readBoundedText(
  * operator header replaces a client-set one of the same name, matched with
  * ASCII case folding, as `withRequestHeaders` does.
  */
-function requestHeaders(provider: ProviderConfig): RequestHeaders {
-  const operator = operatorHeaderEntries(provider.headers);
+function requestHeaders(
+  operatorHeaders: Readonly<Record<string, string>>,
+): RequestHeaders {
+  const operator = Object.entries(operatorHeaders);
   const overridden = new Set(operator.map(([name]) => name.toLowerCase()));
 
   const base: RequestHeaders = {
     'content-type': 'application/json',
     accept: 'application/json',
-    authorization: `Bearer ${provider.key}`,
   };
 
   return Object.fromEntries([
     ...Object.entries(base).filter(([name]) => !overridden.has(name)),
     ...operator,
   ]);
-}
-
-/** The operator's header templates rendered without a Chat; an empty render omits the header. */
-export function operatorHeaderEntries(
-  headers: RequestHeaderTemplates,
-): Array<readonly [string, string]> {
-  return Object.entries(nonChatHeaders(headers))
-    .map(([name, parts]) => [name, parts.join('')] as const)
-    .filter(([, value]) => value.length > 0);
 }
 
 /** One attempt's timeout, and the signal that also follows the caller's. */

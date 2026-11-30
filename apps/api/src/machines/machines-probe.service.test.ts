@@ -15,7 +15,7 @@ import { Logger } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { MachinesConfig } from '../instance-config/machines-config';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import type { Queue } from '../queue/queue';
