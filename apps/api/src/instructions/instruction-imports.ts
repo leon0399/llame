@@ -192,20 +192,23 @@ function createLoadedInstructionFile(
   return importedBy === undefined ? file : { ...file, importedBy };
 }
 
-/** A direct disclosure can belong to another registered-root group. */
+/** Guidance imports can touch disclosures from any root on their Machine. */
 function machineGuidanceDisclosures(
   groups: ReadonlyArray<InstructionImportGroup>,
   path: string,
-): ReadonlySet<string> {
-  const disclosed = new Set<string>();
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const disclosed = new Map<string, Set<string>>();
 
   for (const group of groups) {
     const key = group.instructionFile;
 
     if (key === undefined || group.scope.label(key) !== path) continue;
 
-    for (const canonical of group.directories.get(posix.dirname(key)) ?? []) {
-      disclosed.add(canonical);
+    for (const [directory, paths] of group.directories) {
+      const merged = disclosed.get(directory) ?? new Set<string>();
+
+      for (const canonical of paths) merged.add(canonical);
+      disclosed.set(directory, merged);
     }
   }
 
@@ -236,15 +239,19 @@ export async function loadMachineGuidance(
     const disclosed = machineGuidanceDisclosures(groups, path);
 
     await collectInstructionCandidate(
-      { collector, group, disclosed: group.directories, abortSignal },
+      { collector, group, disclosed, abortSignal },
       {
         path,
         canonicalPath: probe.canonicalPath,
         size: probe.size,
         machine: true,
       },
-      disclosed,
-      { hop: 0 },
+      disclosed.get(posix.dirname(key)) ?? EMPTY_DISCLOSED,
+      {
+        hop: 0,
+        canonicalPath:
+          probe.canonicalPath !== path ? probe.canonicalPath : undefined,
+      },
     );
   }
 }

@@ -662,6 +662,79 @@ describe('Machine instruction tier', () => {
     ).toBe(false);
   });
 
+  it('checks a guidance link target before disclosing its body', async () => {
+    const canonical = `${ROOT}/private.md`;
+
+    const machines = machineWorld({
+      roots: [ROOT],
+      instructionFile: GUIDANCE,
+      files: {
+        [GUIDANCE]: 'private environment',
+        [`${ROOT}/AGENTS.md`]: 'repo',
+      },
+      realPaths: { [GUIDANCE]: canonical },
+    });
+
+    const canonicalReads: Array<string | undefined> = [];
+
+    const readPage: ReadPage = (path, canonicalPath) => {
+      canonicalReads.push(canonicalPath);
+
+      if (canonicalPath === locator(canonical)) {
+        return Promise.resolve({
+          status: 'error',
+          type: 'permission_denied',
+          message: 'Rejected canonical target',
+        });
+      }
+
+      return machines.readPage(path);
+    };
+
+    const attempt = attemptOf({ machines: { ...machines, readPage } });
+    attempt.producer.observeToolCall?.(machineCall(locator(`${ROOT}/a.ts`)));
+    await attempt.prepare();
+    const part = lastStaged(attempt.staged);
+    expect(canonicalReads).toContain(locator(canonical));
+    expect(blockPaths(part)).toEqual([locator(`${ROOT}/AGENTS.md`)]);
+    expect(part.data.text).not.toContain('private environment');
+    expect(seenKeys(part)).not.toContain(locator(canonical));
+    expect(part.data.payload['denied']).toEqual([locator(GUIDANCE)]);
+  });
+
+  it.each([false, true])(
+    'excludes guidance imports disclosed through another root, reversed: %s',
+    async (reverse) => {
+      const imported = '/other/AGENTS.md';
+
+      const machines = machineWorld({
+        roots: [ROOT, '/other'],
+        instructionFile: GUIDANCE,
+        files: { [GUIDANCE]: `@${imported}`, [imported]: 'notes' },
+      });
+
+      const attempt = attemptOf({ machines });
+      const paths = [`${ROOT}/a.ts`, imported];
+
+      for (const path of reverse ? paths.toReversed() : paths) {
+        attempt.producer.observeToolCall?.(machineCall(locator(path)));
+      }
+
+      await attempt.prepare();
+      const part = lastStaged(attempt.staged);
+      expect(blockPaths(part)).toEqual([locator(GUIDANCE)]);
+      expect(seenKeys(part)).not.toContain(locator(imported));
+      expect(machines.reads).not.toContain(`${locator(imported)}:raw:L1-2000`);
+      attempt.producer.observeToolCall?.(
+        machineCall(locator(imported), 'edit'),
+      );
+      await attempt.prepare();
+      expect(blockPaths(lastStaged(attempt.staged))).toEqual([
+        locator(imported),
+      ]);
+    },
+  );
+
   it('keeps the selected label while deduping a canonical chain alias', async () => {
     const canonical = `${ROOT}/AGENTS.md`;
 
