@@ -13,9 +13,8 @@ The store also holds static API keys for every provider lane.
 
 - **Store.** One Postgres table under forced RLS and a system marker. AES-256-GCM payloads bound to
   their row. Each change is conditional on the row version.
-- **Config.** `credentialStore.entries` declares each Credential by name and kind (`api-key` or
-  `openai-codex`). `credentialStore.keys` lists the Credential keys.
-- **References.** Each key-taking provider entry accepts `credential` in place of `key`. A provider
+- **Config.** `credentialStore.entries` declares, by name and kind (`api-key` or `openai-codex`), only the installation Credentials that config references. `credentialStore.keys` lists the Credential keys.
+- **References.** Each static API-key provider entry accepts `key` or `credential`. The direct `openai-codex` provider accepts only `credential`; there is no dual mode. A provider
   header can use `{credential:<name>}`.
 - **Per-request reads.** Every lane reads the Credential at each request: Run steps, compaction,
   titles, hosted search, decision, rerank, embedding.
@@ -58,12 +57,13 @@ outside this change.
 Choices that the brief left to this proposal (details in design.md):
 
 - Config names and shell names avoid the bare plural domain word (D3).
+- Entries are not a registry of the store. A later owner or MCP grant has no name and no entry; it is keyed by scope and server resource or issuer (#1850 Q4, D1).
 - Key format, key id, and table columns (D1, D2).
 - Side lanes: decision and rerank give `unavailable`; embedding is transient. The 401 recovery is
   for language-model requests only (D5, D7).
 - A timeout or HTTP 5xx after a possible refresh send means `needs login`, as #2005 requires (D6).
 - A waiter uses a valid stored token after 60 s, else it fails as `unreachable` (D6).
-- A new login revokes the refresh token that it replaces (D10).
+
 - The Codex account id and all tokens are protected. Only `status` shows the account email (D2, D8).
 - No import from `auth.json`. Paste completion is llame's own; Codex has none (D10).
 - `originator=llame`. Task 4.6 proves a live login first (D9).
@@ -79,6 +79,14 @@ Deviations from the record. Leo must confirm the last two:
   service, kind). Then a swap of two names cannot send one key to another endpoint.
 - **Confirm:** `credential:status` and `credential:disconnect` decrypt nothing and start without a
   key (#1851 Q1 says commands use the keys). Then the operator can delete a row whose key is lost.
+
+Option for Leo, not applied (it changes #1850 Q3, which declares names and kinds in config):
+
+- Derive the kind from the typed consumer. An `openai-codex` provider implies `openai-codex`. Each
+  other provider and each header implies `api-key`. Two references of one name with different kinds
+  fail startup. `credentialStore.entries` and its `kind` then go away, and `credential:login <name>`
+  takes the kind from the references. Cost: a name that no consumer references yet cannot be logged
+  in, so an operator adds the reference first.
 
 ## Capabilities
 

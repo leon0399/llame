@@ -123,7 +123,7 @@ A Codex refresh MUST send one JSON `refresh_token` grant with the Codex client i
 
 ### Requirement: Disconnect revokes the Codex grant
 
-Disconnect of an `openai-codex` Credential MUST delete it, then send its refresh token to `https://auth.openai.com/oauth/revoke`. The command MUST report the revocation as confirmed only after a success answer. A login that replaces a Credential MUST revoke the replaced refresh token in the same way.
+Disconnect of an `openai-codex` Credential MUST delete it, then send its refresh token to `https://auth.openai.com/oauth/revoke`. The command MUST report the revocation as confirmed only after a success answer.
 
 #### Scenario: Revocation fails after a local delete
 

@@ -97,12 +97,12 @@ Rules for all layers:
       address with another port is refused", "A pasted address of another attempt is refused", "A
       device login completes", "Device login is not enabled", "An answer without an account id
       fails the login", "A login replaces a Credential that needs login".
-- [ ] 4.2 Add disconnect and the revoke of a replaced grant. Proof: "Revocation fails after a local
+- [ ] 4.2 Add disconnect with the Codex revoke. Proof: "Revocation fails after a local
       delete", "Disconnect after a lost key", and the local part of "Disconnect during a refresh"
       (the test holds a refresh after its send).
 - [ ] 4.3 Add import and status (D11). Proof: "An import replaces a stored key", "An import refuses
       a blank key", "An import before the keys are configured", "An import cannot write a login",
-      "Status shows a Credential that needs login", and no imported key in an argument, a log line,
+      "Status shows a Credential that needs login", "A stored Credential needs no entry", and no imported key in an argument, a log line,
       or a terminal echo.
 - [ ] 4.4 Add `rotate-keys` (D11). Proof: "Rotation moves each row to the first key", "An
       interrupted rotation completes on a second run" (stop after half the rows), "A row that a

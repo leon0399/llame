@@ -34,13 +34,13 @@ Codex facts at [`openai/codex@4999d81`](https://github.com/openai/codex/tree/499
 
 Prior art:
 
-| Source                                                                                                                                                        | Mechanism                                                           | Used here                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| Codex CLI                                                                                                                                                     | Refresh semaphore, file lock, compare-and-save, revoke before login | Single-flight, version compare-and-swap, revoke of a replaced grant |
-| OMP `packages/ai/src/auth/refresh.ts` ([#1849](https://github.com/leon0399/llame/issues/1849#issuecomment-7233641952))                                        | Row lease and conditional write                                     | Lease as optimization, version as fence                             |
-| [WorkOS](https://workos.com/blog/oauth-refresh-token-race-condition), [Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) | A lease is not mutual exclusion                                     | Durable exchange start, `needs_login` on unknown outcome            |
-| Coder dbcrypt ([#1847](https://github.com/leon0399/llame/issues/1847#issuecomment-7233485322))                                                                | Ordered keys, key id per ciphertext, rotate, refuse unknown key     | All four                                                            |
-| OMP, OpenClaw, OpenCode                                                                                                                                       | Plain files                                                         | Rejected: the llame database is shared and dumped                   |
+| Source                                                                                                                                                        | Mechanism                                                        | Used here                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------- |
+| Codex CLI                                                                                                                                                     | Refresh semaphore, file lock, compare-and-save, revoke on logout | Single-flight, version compare-and-swap, revoke on disconnect |
+| OMP `packages/ai/src/auth/refresh.ts` ([#1849](https://github.com/leon0399/llame/issues/1849#issuecomment-7233641952))                                        | Row lease and conditional write                                  | Lease as optimization, version as fence                       |
+| [WorkOS](https://workos.com/blog/oauth-refresh-token-race-condition), [Kleppmann](https://martin.kleppmann.com/2016/02/08/how-to-do-distributed-locking.html) | A lease is not mutual exclusion                                  | Durable exchange start, `needs_login` on unknown outcome      |
+| Coder dbcrypt ([#1847](https://github.com/leon0399/llame/issues/1847#issuecomment-7233485322))                                                                | Ordered keys, key id per ciphertext, rotate, refuse unknown key  | All four                                                      |
+| OMP, OpenClaw, OpenCode                                                                                                                                       | Plain files                                                      | Rejected: the llame database is shared and dumped             |
 
 ## Decisions
 
@@ -48,20 +48,20 @@ Prior art:
 
 Columns:
 
-| Column                                    | Type                              | Note                                                     |
-| ----------------------------------------- | --------------------------------- | -------------------------------------------------------- |
-| `id`                                      | `uuid`                            |                                                          |
-| `owner_user_id`                           | `uuid null`                       | Always null in this change                               |
-| `name`                                    | `text`                            | Partial unique index: one installation row for each name |
-| `service`                                 | `text`                            | `static` or `openai-codex`                               |
-| `kind`                                    | `text`                            | `api_key` or `oauth`                                     |
-| `status`                                  | `text`                            | `active` or `needs_login`                                |
-| `version`                                 | `bigint`                          | Fence for every change                                   |
-| `key_id`, `payload_format`, `payload`     | `text`, `smallint`, `bytea`       | D2                                                       |
-| `expires_at`, `account_label`             | `timestamptz null`, `text null`   | Plain metadata (#1846 Q3)                                |
-| `refresh_owner`, `refresh_lease_until`    | `text null`, `timestamptz null`   | Lease (D6)                                               |
-| `exchange_version`, `exchange_started_at` | `bigint null`, `timestamptz null` | Durable exchange start (D6)                              |
-| `created_at`, `updated_at`                | `timestamptz`                     |                                                          |
+| Column                                    | Type                              | Note                                                                                                                               |
+| ----------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                      | `uuid`                            |                                                                                                                                    |
+| `owner_user_id`                           | `uuid null`                       | Always null in this change                                                                                                         |
+| `name`                                    | `text null`                       | The `credentialStore.entries` key. Required for `static` and `openai-codex`. Partial unique index on installation rows with a name |
+| `service`                                 | `text`                            | `static` or `openai-codex`                                                                                                         |
+| `kind`                                    | `text`                            | `api_key` or `oauth`                                                                                                               |
+| `status`                                  | `text`                            | `active` or `needs_login`                                                                                                          |
+| `version`                                 | `bigint`                          | Fence for every change                                                                                                             |
+| `key_id`, `payload_format`, `payload`     | `text`, `smallint`, `bytea`       | D2                                                                                                                                 |
+| `expires_at`, `account_label`             | `timestamptz null`, `text null`   | Plain metadata (#1846 Q3)                                                                                                          |
+| `refresh_owner`, `refresh_lease_until`    | `text null`, `timestamptz null`   | Lease (D6)                                                                                                                         |
+| `exchange_version`, `exchange_started_at` | `bigint null`, `timestamptz null` | Durable exchange start (D6)                                                                                                        |
+| `created_at`, `updated_at`                | `timestamptz`                     |                                                                                                                                    |
 
 Rules:
 
@@ -74,9 +74,9 @@ Rules:
   enables and forces RLS.
 - The repository sets the marker in each transaction, as `machines-status.repository.ts:139-152`
   does. The marker is a code constant.
-- Config kind `api-key` is service `static`, kind `api_key`. Config kind `openai-codex` is service
-  `openai-codex`, kind `oauth`. A later MCP grant is another `oauth` service. A GitHub App key
-  fits a service payload, so no column is specific to one provider.
+- Config kind `api-key` is service `static`, kind `api_key`. Config kind `openai-codex` is service `openai-codex`, kind `oauth`.
+- `name` identifies only a Credential that operator config references. A later MCP grant (#1844) is an `oauth` row that its owner or server flow creates. It is keyed by scope and server resource or issuer, with no name and no entry, as #1850 Q4 decided. That change adds its own identity columns and unique index.
+- A GitHub App key fits a service payload, so no column is specific to one provider.
 
 Rejected: an owner policy now (no writer; #18 adds it). One table for each service (two copies of
 encryption and rotation). An advisory lock in place of lease columns (#1849 Q2).
@@ -84,7 +84,7 @@ encryption and rotation). An advisory lock in place of lease columns (#1849 Q2).
 ### D2: AES-256-GCM payload bound to the row
 
 - Format 1: `payload = nonce(12) || ciphertext || tag(16)`, with `node:crypto`.
-- Associated data: UTF-8 JSON `[payload_format, id, owner_user_id ?? "", name, service, kind]`.
+- Associated data: UTF-8 JSON `[payload_format, id, owner_user_id ?? "", name ?? "", service, kind]`.
   `name` cannot change on a row. It is in the list so that a swap of two names fails (beyond
   #1847 Q4).
 - Plain text: `{ key }` for `api_key`, `{ accessToken, refreshToken, idToken, accountId }` for
@@ -118,6 +118,7 @@ scale). `version` in the associated data (each refresh would re-encrypt for no g
   (`config-loader.ts:2240-2270`).
 - `buildInstanceConfig` checks each reference, as it checks selectors (`config-loader.ts:4299-4321`).
 - A provider with `credential` loads with `key: null`. Its consumers ask the resolver (D5).
+- `credentialStore.entries` holds only the installation Credentials that config references. It is not a list of every stored Credential, and `credential:status` lists only its entries.
 - `{credential:…}` is a header variable, as `{session:id}` is. The loader stays synchronous and
   does not read the database.
 - Shell-visible names never use the bare plural domain word, so the harness secret guard does not
@@ -132,8 +133,7 @@ interpolation library (it needs the database at load time).
   (`login`, `import`, `rotate-keys`).
 - It reads `select distinct key_id from stored_credentials` under the marker. An unknown key id
   fails startup and names the id. With no row, no key is necessary.
-- `status` and `disconnect` decrypt nothing and skip the check, so the operator can delete a row
-  whose key is lost. Disconnect then reports that revocation was not attempted.
+- `status` and `disconnect` decrypt nothing and skip the check, so the operator can delete the row of an entry whose key is lost. Disconnect then reports that revocation was not attempted. The startup error names the key id and, for a named row, its name.
 - A login or an import with no configured key fails before it writes.
 - This is the only startup read of the store. A declared Credential with no row does not block
   startup.
@@ -258,8 +258,7 @@ lease and the exchange start (a crash before the send then forces a login).
 - State comparison is constant-time.
 - `--device` runs only the device flow, with the exchange inputs of Context.
 - The command prints the address or the user code to its standard output, never to the logger.
-- A login writes `v + 1` with a compare-and-swap and retries after a lost race, because a login
-  replaces any version. It then revokes the old refresh token and reports the result.
+- A login writes `v + 1` with a compare-and-swap and retries after a lost race, because a login replaces any version.
 
 Rejected: an attempt store in the database and an installation callback. The Codex client id
 accepts only its loopback redirect, and both belong to MCP OAuth work.
@@ -268,8 +267,7 @@ accepts only its loopback redirect, and both belong to MCP OAuth work.
 
 - `apps/api/src/credential-store/operations/cli.ts` starts `CredentialsOperationsModule`
   (`CoreInfraModule` and the Credentials module).
-- Commands: `login <name> [--device]`, `import <name>`, `status [<name>]`, `disconnect <name>`,
-  `rotate-keys`. The consumers layer adds the `credential:*` package scripts.
+- Commands: `login <name> [--device]`, `import <name>`, `status [<name>]`, `disconnect <name>`, `rotate-keys`. `<name>` is an entry of `credentialStore.entries`. `rotate-keys` covers every stored row. The consumers layer adds the `credential:*` package scripts.
 - The commands use injected `{ out, err }` writers, as `search/operations/cli-commands.ts` does.
 - `import` reads standard input to its end, removes one final newline, and mutes echo on a
   terminal. It refuses a blank key and a key with CR, LF, or NUL.
@@ -319,5 +317,5 @@ None. proposal.md answers each question that the brief left to this proposal.
   lease and version rules; the 105 s peer rule; rotation skips a refresh; `name` in the associated
   data; status and disconnect without a key; writes without keys fail; import checks; the live
   array; paste port and device inputs; wording; the recovery send count.
-- Round 2: rewrite of proposal, design, tasks, and the PR body for length and STE. No change to
-  behavior.
+- Round 2 (`fc4a9bb`): rewrite of proposal, design, tasks, and the PR body for length and STE. No change to behavior.
+- Round 3 (Leo review): `credentialStore.entries` holds only the Credentials that config references; status lists only entries; `name` is nullable for later owner and MCP grants. Removed the revoke of a replaced grant at login (scope creep). The Codex requirement and the key-or-Credential rule of static providers are unchanged.

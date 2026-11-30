@@ -1,18 +1,24 @@
 ## Purpose
 
-The installation keeps the secrets of external services as Credentials in one encrypted store. Provider entries name them, every request reads them, and operator commands provision and maintain them.
+The installation keeps the secrets of external services as Credentials in one encrypted store. Operator config names only the installation Credentials that it references. Every request reads them, and operator commands provision and maintain them.
 
 ## ADDED Requirements
 
-### Requirement: The operator declares Credentials by name and kind
+### Requirement: The operator declares the Credentials that config references
 
-The config file MUST accept an optional top-level `credentialStore` object. Its `entries` map MUST be optional. Each key of `entries` MUST be a nonblank Credential name. Each value MUST set `kind` to `api-key` or `openai-codex` and MUST accept no other field. A declaration MUST NOT hold a secret. Startup MUST NOT require a stored Credential for a declaration.
+The config file MUST accept an optional `credentialStore.entries` map. Each entry declares one installation Credential for the `credential` references of provider entries and headers. A Credential that operator config does not reference MUST NOT need an entry. Each key MUST be a nonblank Credential name. Each value MUST set `kind` to `api-key` or `openai-codex`, and MUST accept no other field, so it holds no secret. Startup MUST NOT require a stored Credential for an entry.
 
 #### Scenario: A declared Credential with no login starts
 
 - **WHEN** `credentialStore.entries` declares `codex` with the kind `openai-codex`, and the store holds no `codex` Credential
 - **THEN** startup succeeds
 - **AND** the providers that do not use `codex` serve requests
+
+#### Scenario: A stored Credential needs no entry
+
+- **WHEN** the store holds a Credential that no entry of `credentialStore.entries` declares
+- **THEN** startup succeeds
+- **AND** `credential:status` does not list that Credential
 
 #### Scenario: An unknown kind fails startup
 
@@ -253,7 +259,7 @@ The import command MUST read the key of an `api-key` Credential from standard in
 
 ### Requirement: The operator reads the Credential status
 
-The status command MUST list each declared and each stored installation Credential. Each line MUST show the name, the kind, the state, the account label, and the access-token expiry when they exist. The state MUST be `not stored`, `active`, `needs login`, `key missing`, or `not declared`. Status MUST NOT show a secret, a key, or a provider account id.
+The status command MUST list each entry of `credentialStore.entries`. Each line MUST show the name, the kind, the state, the account label, and the access-token expiry when they exist. The state MUST be `not stored`, `active`, `needs login`, or `key missing`. Status MUST NOT show a secret, a key, or a provider account id.
 
 #### Scenario: Status shows a Credential that needs login
 
@@ -263,7 +269,7 @@ The status command MUST list each declared and each stored installation Credenti
 
 ### Requirement: The operator disconnects a Credential
 
-The disconnect command MUST delete the stored Credential under the row-version rule. After the delete, a new request MUST NOT use it. A request that llame already sent can finish under the Run rules. If the provider supports revocation, the command MUST report the revocation result apart from the local result.
+The disconnect command MUST delete the stored installation Credential of an entry under the row-version rule. After the delete, a new request MUST NOT use it. A request that llame already sent can finish under the Run rules. If the provider supports revocation, the command MUST report the revocation result apart from the local result.
 
 #### Scenario: Disconnect during a refresh
 
