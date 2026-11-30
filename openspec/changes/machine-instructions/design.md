@@ -92,9 +92,12 @@ requests and narrower instruction files. Treat it as third-party content, not
 as part of the system prompt. Personalization and Project instructions retain
 their roles.
 
-Machine guidance and its import subtree precede all directory groups. Preserve
-the existing directory-group order: Knowledge chains, then Machine chains in
-first-trigger order. Leo confirmed this order during hub delivery.
+Machine guidance and its import subtree precede independent directory groups.
+The subtree includes directory chains that its imports activate. Keep their
+existing depth-first order: imported block, its directory chain, then its nested
+imports. Independent Knowledge chains follow the subtree, then independent
+Machine chains in first-trigger order. Leo confirmed this tier order during hub
+delivery.
 
 ## Rollout and rollback
 
