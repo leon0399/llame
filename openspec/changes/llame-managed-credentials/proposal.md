@@ -39,9 +39,9 @@ Map decisions (all linked from the [#1825 brief](https://github.com/leon0399/lla
 [Codex route](https://github.com/leon0399/llame/issues/1859#issuecomment-7244568864),
 [operator login](https://github.com/leon0399/llame/issues/1851#issuecomment-7244863215) and its
 [redirect clarification](https://github.com/leon0399/llame/issues/1851#issuecomment-7245158556).
-ADRs in [#1864](https://github.com/leon0399/llame/pull/1864):
-[one store](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-20-one-credential-store-for-keys-and-logins.md),
-[ordered keys](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
+ADRs:
+[one store](../../../docs/adr/2026-11-20-one-credential-store-for-keys-and-logins.md),
+[ordered keys](../../../docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
 
 Spec grilling, 2026-11-29 ([record](https://github.com/leon0399/llame/issues/1825#issuecomment-7264165851)):
 
@@ -78,7 +78,7 @@ Deviations from the record:
   and uses the `exp` claim. This change follows upstream.
 - `name` joins the associated data of the ciphertext (#1847 Q4 lists id, owner, service, kind).
   Then a swap of two names cannot send one key to another endpoint. Leo recorded this in the
-  [encryption ADR](https://github.com/leon0399/llame/blob/c56ce8b70c92f398884e0eb8ac9128fd486ea8c4/docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
+  [encryption ADR](../../../docs/adr/2026-11-21-credentials-are-encrypted-with-an-ordered-key-list.md).
 - `credential:status` and `credential:disconnect` start without a key (#1851 Q1 says commands use the keys). Status never decrypts; disconnect decrypts only to revoke when the key is present. Then the operator can delete a row whose key is lost. The same ADR
   records it.
 
@@ -137,7 +137,7 @@ Not modified, with the reading that keeps each one true:
 - Code: new `apps/api/src/credential-store/`; the model client factory and four chat wires; the
   decision, rerank, and embedding clients; `request-recovery.ts`; the protected-set readers.
 - Docs: Codex page rewrite, a new Credentials page, `native-files.md`, `providers/routing.md`,
-  `SPEC.md` section 14, the glossary if #1864 has not merged, one changeset.
+  `SPEC.md` section 14, one changeset.
 - External: `auth.openai.com` authorize, token, device, and revoke endpoints.
 
 ## Non-Goals
