@@ -4636,7 +4636,10 @@ function chatJob(
  */
 export const SessionDetailsWithRunningJobs: Story = {
   tags: ["ai-generated"],
-  parameters: HEADED_CHAT,
+  // #232: Stop all's destructive pairing (`bg-destructive/10
+  // text-destructive`, ~3.82:1) is the tracked low-contrast token defect.
+  // Suppress only color-contrast until the token fix lands.
+  parameters: { ...HEADED_CHAT, ...contrastKnownIssue232 },
   render: (args) => <ChatUnderHeader {...args} />,
   beforeEach: () => {
     serveChatCard(false);

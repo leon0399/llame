@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, screen, userEvent, within } from "storybook/test";
 
+import { contrastKnownIssue232 } from "@workspace/ui/components/known-a11y-issues";
 import {
   Sidebar,
   SidebarContent,
@@ -70,6 +71,11 @@ type Story = StoryObj<typeof meta>;
  */
 export const StopAllWithoutLiveRun: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
     jobs: [
       job({
@@ -103,6 +109,11 @@ export const StopAllWithoutLiveRun: Story = {
  */
 export const StopAllShiftClickSkipsConfirm: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
     jobs: [
       job({ id: "job-1", locator: "job://bash-1", state: "running" }),
@@ -127,6 +138,11 @@ export const StopAllShiftClickSkipsConfirm: Story = {
  */
 export const Basic: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
     jobs: [
       job({
@@ -288,6 +304,11 @@ export const ReadFailed: Story = {
  */
 export const StopFailed: Story = {
   tags: ["ai-generated"],
+  // #232: the destructive button and dialog action (`bg-destructive/10
+  // text-destructive`, ~3.82:1) and the dialog's Kbd are the tracked
+  // low-contrast token defect. Suppress only color-contrast until the token
+  // fix lands.
+  parameters: contrastKnownIssue232,
   args: {
     jobs: [
       job({

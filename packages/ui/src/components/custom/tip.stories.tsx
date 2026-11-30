@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, screen, userEvent, within } from "storybook/test";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 import {
   AlertDialog,
@@ -122,7 +122,8 @@ export const InAlertDialog: Story = {
     );
     const dialog = await screen.findByRole("alertdialog");
 
-    await expect(within(dialog).getByRole("note")).toBeVisible();
+    // The dialog fades in, so the Tip becomes visible after it mounts.
+    await waitFor(() => expect(within(dialog).getByRole("note")).toBeVisible());
   },
 };
 
@@ -164,6 +165,7 @@ export const InDialog: Story = {
     );
     const dialog = await screen.findByRole("dialog");
 
-    await expect(within(dialog).getByRole("note")).toBeVisible();
+    // The dialog fades in, so the Tip becomes visible after it mounts.
+    await waitFor(() => expect(within(dialog).getByRole("note")).toBeVisible());
   },
 };
