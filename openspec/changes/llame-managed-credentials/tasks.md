@@ -177,12 +177,12 @@ Rules for all layers:
 
 ## 7. Finalize
 
-- [ ] 7.1 Enter `llame-managed-credentials/finalize` with `$gh-stack` from the stack top before any
+- [x] 7.1 Enter `llame-managed-credentials/finalize` with `$gh-stack` from the stack top before any
       spec write. Proof: `gh stack view --json` shows it on top.
 - [ ] 7.2 Run `$openspec-sync-specs` and set the Purpose of `credential-store` and
       `credential-refresh`. Proof: `openspec status --change llame-managed-credentials --json` shows
       each artifact done and each task above checked.
-- [ ] 7.3 Proof: `pnpm exec openspec validate --specs --strict` and
+- [x] 7.3 Proof: `pnpm exec openspec validate --specs --strict` and
       `pnpm exec openspec validate --all --strict` pass.
 
 The finalize commit records, one time and as prose, the readiness evidence from GitHub. Then

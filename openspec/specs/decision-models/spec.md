@@ -12,17 +12,7 @@ fails.
 
 ### Requirement: The resolved decision wire selects the endpoint
 
-A decision catalog entry's resolved wire MUST select its endpoint. The
-`system-one` wire MUST send `POST {base}/systemone`. The
-`openrouter-decisions` wire MUST send to the `/alpha/decisions` sibling of the
-account's API base: a base that ends in `/v1` MUST have that segment replaced,
-and any other base MUST have `/alpha/decisions` appended. The client MUST strip
-trailing `/` characters from the base first. Both wires MUST send the same
-System One body with a bearer `key`. The account `type` MUST NOT select the
-endpoint. A `providers[]` entry of `type: "system-one"` MUST have the fields
-`id`, `key`, and `baseUrl`. The optional `headers` field MUST accept the same
-interpolation as every other provider. A `key` or a `baseUrl` that resolves
-blank MUST fail startup. The message MUST name the entry and the field.
+The resolved wire of a decision catalog entry MUST select its endpoint. The `system-one` wire MUST send `POST {base}/systemone`. The `openrouter-decisions` wire MUST send to the `/alpha/decisions` sibling of the API base of the account. A base that ends in `/v1` MUST have that segment replaced. Any other base MUST have `/alpha/decisions` appended. The client MUST first remove each `/` character at the end of the base. Both wires MUST send the same System One body with a bearer `key`. The account `type` MUST NOT select the endpoint. A `providers[]` entry of `type: "system-one"` MUST have the fields `id` and `baseUrl`, and a `key` or a `credential`. The optional `headers` field MUST accept the same interpolation as every other provider entry. A `key` or a `baseUrl` that resolves blank MUST fail startup. The message MUST name the entry and the field.
 
 #### Scenario: A decision provider is configured
 
@@ -44,7 +34,7 @@ blank MUST fail startup. The message MUST name the entry and the field.
 #### Scenario: A decision provider sets headers
 
 - **WHEN** a `system-one` entry sets `headers`
-- **THEN** the entry resolves each value with the interpolation of every other provider
+- **THEN** the entry resolves each value with the interpolation of every other provider entry
 
 #### Scenario: An OpenRouter entry uses the default wire
 
@@ -61,6 +51,12 @@ blank MUST fail startup. The message MUST name the entry and the field.
 
 - **WHEN** a decision entry names an `openai-completions` account with the base `https://proxy.example/v1` and declares `wire: "openrouter-decisions"`
 - **THEN** each request goes to `https://proxy.example/alpha/decisions`
+
+#### Scenario: A decision provider with a stored key
+
+- **WHEN** a `system-one` entry has a `baseUrl` and a `credential` that names a stored `api-key` Credential
+- **THEN** startup succeeds
+- **AND** each request carries the stored key as its bearer token
 
 ### Requirement: An absent catalog means no decision model
 
