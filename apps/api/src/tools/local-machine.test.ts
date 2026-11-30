@@ -4,6 +4,7 @@ import { localMachineConnector } from '../testing/local-machine';
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
+  MachineUpdateRequiredError,
 } from '../machines/machine-session-errors';
 import { verifyLocalMachine } from './local-machine';
 import { type ToolContext } from './types';
@@ -65,6 +66,25 @@ describe('verifyLocalMachine', () => {
       type: 'machine_unavailable',
     });
     expect(refusal?.message).toContain('the session was lost');
+  });
+
+  it('reports an outdated local daemon as an update requirement', async () => {
+    const refusal = await verifyLocalMachine(
+      context({
+        machines: localMachineConnector({
+          verify: () =>
+            Promise.reject(
+              new MachineUpdateRequiredError('host-a', 'protocol 6'),
+            ),
+        }),
+      }),
+    );
+
+    expect(refusal).toMatchObject({
+      status: 'error',
+      type: 'machine_update_required',
+      message: 'The Machine "host-a" requires a daemon update.',
+    });
   });
 
   it.each([

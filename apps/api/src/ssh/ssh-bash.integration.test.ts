@@ -632,6 +632,19 @@ describe('ssh bash over a real sshd', () => {
         return Promise.resolve({ ...row, daemonJobId: input.daemonJobId });
       },
     );
+
+    const promote = vi
+      .spyOn(ChatJobsRepository.prototype, 'promoteToBackground')
+      .mockImplementation((_chatId, _owner, jobId) => {
+        expect(jobId).toBe(row.id);
+
+        return Promise.resolve({
+          ...row,
+          daemonJobId: daemonJobId.value,
+          delivery: 'background',
+        });
+      });
+
     vi.spyOn(
       NativeFilesRepository.prototype,
       'recoverHostPromotion',
@@ -681,6 +694,7 @@ describe('ssh bash over a real sshd', () => {
         backgrounded: true,
         cause: 'disconnect',
       });
+      expect(promote).toHaveBeenCalledWith(row.chatId, row.ownerUserId, row.id);
 
       const stopFactory = createMachineSshTransportFactory({
         ssh: connection.machines.ssh,

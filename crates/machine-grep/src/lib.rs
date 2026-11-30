@@ -651,6 +651,11 @@ fn run_search(
                 continue;
             }
         };
+        // A line cursor at EOF has no next line to search. An unterminated
+        // final line would otherwise look like context for a phantom line.
+        if byte_cursor.is_none() && resumed_file && line_start == metadata.len() {
+            continue;
+        }
         let scan_offset =
             match seek_context_start(&mut file, line_start, context_lines, deadline, sender) {
                 Ok(CursorSeek::Position(offset)) => offset,

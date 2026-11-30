@@ -200,6 +200,9 @@ describe('the local Machine link (host-as-machine)', () => {
     const session = connect({
       POSTGRES_URL: 'postgres://secret@db/llame',
       SENTRY_AUTH_TOKEN: 'release-token',
+      SENTRY_DSN: 'https://example.invalid/42',
+      SENTRY_ENVIRONMENT: 'test',
+      SENTRY_RELEASE: 'test-release',
     });
 
     try {
@@ -226,6 +229,9 @@ describe('the local Machine link (host-as-machine)', () => {
       expect(text).not.toContain('postgres://secret@db/llame');
       expect(text).not.toContain('SENTRY_AUTH_TOKEN');
       expect(text).not.toContain('release-token');
+      expect(text).not.toContain('SENTRY_DSN');
+      expect(text).not.toContain('SENTRY_ENVIRONMENT');
+      expect(text).not.toContain('SENTRY_RELEASE');
     } finally {
       session.close();
     }

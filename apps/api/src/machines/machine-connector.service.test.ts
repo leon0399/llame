@@ -19,6 +19,7 @@ import {
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
+  MachineUpdateRequiredError,
 } from './machine-session-errors';
 import type { MachineContact } from './machines-status';
 
@@ -522,16 +523,25 @@ describe('MachineConnector failure classification', () => {
       handshakeTimeoutMs: 500,
     });
 
-    const error = refusal(
+    const error = rejection(
       await connector
         .request('devl', 'paths.list', { envelope: ENVELOPE })
-        .catch((error: unknown) => rejection(error)),
+        .catch((error: unknown) => error),
     );
 
-    expect(error.reason).toBe('incompatible_version');
-    expect(error.sent).toBe(false);
+    expect(error).toBeInstanceOf(MachineUpdateRequiredError);
+    expect(error.message).toContain('protocol 6');
     await awaitContacts(1);
     expect(contacts.at(-1)).toMatchObject({ failure: 'incompatible_version' });
+  });
+
+  it('keeps a protocol mismatch distinct in a reachability probe', async () => {
+    const { connector } = fixture({ helloProtocolVersion: 6 });
+
+    await expect(connector.reachable('devl', 'attempt-1')).resolves.toBe(false);
+    expect(connector.lastRefusal('devl')).toBeInstanceOf(
+      MachineUpdateRequiredError,
+    );
   });
 
   it('reports a silent Machine as unreachable when the handshake times out', async () => {

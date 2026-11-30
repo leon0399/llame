@@ -836,6 +836,32 @@ async fn resumed_line_cursor_keeps_context_without_rematching_it() {
 }
 
 #[tokio::test]
+async fn line_cursor_at_unterminated_eof_moves_to_the_next_file() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    std::fs::write(root.join("a.txt"), "needle\nneedle").unwrap();
+    std::fs::write(root.join("b.txt"), "needle\n").unwrap();
+    let (_child, channel) = machine.attach().await;
+    let mut client = FileServiceClient::new(channel);
+    let mut req = request(root, &["needle"]);
+    req.context_lines = 1;
+    req.after = Some(SearchPosition {
+        path: "a.txt".into(),
+        line: 2,
+        byte_offset: None,
+    });
+
+    let mut stream = client.search_files(req).await.unwrap().into_inner();
+    let mut matches = Vec::new();
+    while let Some(response) = stream.message().await.unwrap() {
+        if let Some(Event::Match(found)) = response.event {
+            matches.push((found.path, found.line));
+        }
+    }
+    assert_eq!(matches, [("b.txt".to_owned(), 1)]);
+}
+
+#[tokio::test]
 async fn resumed_byte_cursor_keeps_context_without_rematching_it() {
     let machine = common::Machine::new();
     let root = machine.root();

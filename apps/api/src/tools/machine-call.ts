@@ -153,6 +153,17 @@ export function machineIdentityMismatchResult(
   };
 }
 
+/** A daemon whose protocol is older than the hub can use. */
+export function machineUpdateRequiredResult(
+  name: string,
+): MachineFailureResult {
+  return {
+    status: 'error',
+    type: 'machine_update_required',
+    message: `The Machine "${name}" requires a daemon update.`,
+  };
+}
+
 /** A mutation or command whose success the hub could not establish. */
 export function machineUnknownResult(name: string): MachineFailureResult {
   return {
@@ -199,7 +210,7 @@ export function machineProtocolFailureResult(
     };
 
   if (error.code === 'machine_update_required')
-    return machineUnavailableResult(name, 'incompatible_version');
+    return machineUpdateRequiredResult(name);
 
   if (error.code === 'invalid_argument')
     return {
@@ -230,7 +241,7 @@ async function machineCallResult(
       return machineIdentityMismatchResult(name);
 
     if (error instanceof MachineUpdateRequiredError)
-      return machineUnavailableResult(name, 'incompatible_version');
+      return machineUpdateRequiredResult(name);
 
     if (error instanceof MachineUnavailableError)
       return error.sent && options.unknownOnSent
@@ -292,8 +303,11 @@ export async function runMachineMutation(
     // unavailability (the spec requires it for every operation on the Machine).
     const refusal = connector.lastRefusal(target.name);
 
-    return refusal instanceof MachineIdentityMismatchError
-      ? machineIdentityMismatchResult(target.name)
+    if (refusal instanceof MachineIdentityMismatchError)
+      return machineIdentityMismatchResult(target.name);
+
+    return refusal instanceof MachineUpdateRequiredError
+      ? machineUpdateRequiredResult(target.name)
       : machineUnavailableResult(target.name);
   }
 

@@ -54,10 +54,7 @@ export async function readBashJobResult(deps: {
     output: retainedArtifactOutput({
       config: deps.config,
       job,
-      stdout: streams.stdout,
-      stderr: streams.stderr,
-      stdoutTruncated: streams.stdoutTruncated,
-      stderrTruncated: streams.stderrTruncated,
+      streams,
       credentials,
     }),
   };
@@ -123,26 +120,20 @@ function modelResult(
 function retainedArtifactOutput(input: {
   config: InstanceConfigReader;
   job: Job;
-  stdout: string;
-  stderr: string;
-  stdoutTruncated: boolean;
-  stderrTruncated: boolean;
+  streams: Extract<JobStreams, { kind: 'complete' }>;
   credentials: ReadonlyArray<string>;
 }): ManagedOutput {
-  const {
-    config,
-    job,
-    stdout,
-    stderr,
-    stdoutTruncated,
-    stderrTruncated,
-    credentials,
-  } = input;
+  const { config, job, streams, credentials } = input;
+  const { stdout, stderr, stdoutTruncated, stderrTruncated } = streams;
 
   const sanitized = sanitizeKnownResultAtBound(
-    resultFromJob(job, stdout, stderr),
     {
-      kind: 'code-units',
+      ...resultFromJob(job, stdout, stderr),
+      truncated: stdoutTruncated || stderrTruncated,
+      truncatedStreams: { stdout: stdoutTruncated, stderr: stderrTruncated },
+    },
+    {
+      kind: 'bytes',
       limit: config.config.tools.artifacts.maxBytes,
     },
     credentials,
@@ -155,11 +146,8 @@ function retainedArtifactOutput(input: {
   return {
     stdout: sanitized.stdout,
     stderr: sanitized.stderr,
-    truncated: sanitized.truncated || stdoutTruncated || stderrTruncated,
-    truncatedStreams: {
-      stdout: stdoutTruncated || job.stdout?.truncated === true,
-      stderr: stderrTruncated || job.stderr?.truncated === true,
-    },
+    truncated: sanitized.truncated,
+    truncatedStreams: sanitized.truncatedStreams,
   };
 }
 

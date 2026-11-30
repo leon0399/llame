@@ -206,7 +206,7 @@ describe('host instruction files through the daemon', () => {
         if (raw.status === 'error') throw new Error(JSON.stringify(raw));
         expect(raw).toMatchObject({
           status: 'success',
-          content: 'original environment\n@private.md\n',
+          content: 'original environment\n@private.md',
         });
         const first = attemptOf(daemon);
         first.producer.observeToolCall?.(entryCall(daemon.locator(base)));

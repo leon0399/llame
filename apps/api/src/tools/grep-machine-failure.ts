@@ -8,6 +8,7 @@ import {
 import {
   machineIdentityMismatchResult,
   machineProtocolFailureResult,
+  machineUpdateRequiredResult,
   machineUnavailableResult,
   machineUnusableResult,
   type MachineFailureResult,
@@ -25,7 +26,7 @@ export function machineGrepFailure(
     return machineUnavailableResult(name, error.reason);
 
   if (error instanceof MachineUpdateRequiredError)
-    return machineUnusableResult(name);
+    return machineUpdateRequiredResult(name);
 
   if (error instanceof MachineProtocolError) {
     // `internal` is the daemon's refusal for an unknown method on older builds.
