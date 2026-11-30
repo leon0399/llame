@@ -1,0 +1,5 @@
+roots = ["/workspace"]
+
+[limits]
+max_running_jobs = 2
+job_output_bytes = 4096

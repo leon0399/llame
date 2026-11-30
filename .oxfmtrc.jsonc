@@ -21,6 +21,10 @@
 
     // Build and tool output.
     "/target/",
+    "/fuzz/target/",
+    "/fuzz/artifacts/",
+    "/fuzz/corpus/",
+    "/fuzz/coverage/",
     "dist/",
     "build/",
     "out/",

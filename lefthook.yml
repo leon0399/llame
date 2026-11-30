@@ -59,8 +59,12 @@ pre-commit:
       glob: &prose-glob "docs/adr/*.md"
       run: node scripts/check-prose.mjs {staged_files}
 
+    - name: Rust format
+      glob: ["*.rs", "rustfmt.toml"]
+      run: cargo fmt --all --check && cargo fmt --manifest-path fuzz/Cargo.toml --check
+
     - name: format
-      glob: &format-glob "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,md,mdx,json,jsonc,css,scss,yaml,yml,html}"
+      glob: &format-glob "*.{ts,tsx,mts,cts,js,jsx,mjs,cjs,md,mdx,json,jsonc,toml,css,scss,yaml,yml,html}"
       files: git diff --name-only --cached --diff-filter=ACMR
       run: pnpm exec oxfmt --check --no-error-on-unmatched-pattern {files}
 

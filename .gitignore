@@ -60,3 +60,7 @@ apps/api/stryker-sql-fixtures-*/
 
 # Cargo workspace build output.
 /target/
+/fuzz/target/
+/fuzz/artifacts/
+/fuzz/corpus/
+/fuzz/coverage/

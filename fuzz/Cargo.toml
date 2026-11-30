@@ -1,0 +1,33 @@
+[package]
+name = "machine-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[workspace]
+members = ["."]
+
+[dependencies]
+libfuzzer-sys = "0.4"
+machine-core = { path = "../crates/machine-core" }
+machine-protocol = { path = "../crates/machine-protocol" }
+prost = "0.14"
+toml = "1"
+
+[[bin]]
+name = "machine_config"
+path = "fuzz_targets/machine_config.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "machine_protocol"
+path = "fuzz_targets/machine_protocol.rs"
+test = false
+doc = false
+bench = false

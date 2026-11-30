@@ -1,0 +1,107 @@
+name: Rust fuzz
+
+on:
+  pull_request:
+    paths:
+      - "Cargo.*"
+      - "rust-toolchain.toml"
+      - "fuzz/**"
+      - "crates/machine-core/**"
+      - "crates/machine-protocol/**"
+      - "packages/machine-protocol/proto/**"
+      - ".github/workflows/rust-fuzz.yml"
+  push:
+    branches: [master]
+    paths:
+      - "Cargo.*"
+      - "rust-toolchain.toml"
+      - "fuzz/**"
+      - "crates/machine-core/**"
+      - "crates/machine-protocol/**"
+      - "packages/machine-protocol/proto/**"
+      - ".github/workflows/rust-fuzz.yml"
+  schedule:
+    - cron: "42 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  FUZZ_TOOLCHAIN: nightly-2026-11-16
+  FUZZ_BUILD_TARGET: x86_64-unknown-linux-gnu
+
+jobs:
+  format:
+    name: Fuzz target format
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - run: cargo fmt --manifest-path fuzz/Cargo.toml --check
+
+  dependencies:
+    name: Unused fuzz dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-machete@0.9.1
+
+      - run: cargo machete --skip-target-dir fuzz
+
+  fuzz:
+    name: Fuzz (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [machine_config, machine_protocol]
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - run: rustup toolchain install "$FUZZ_TOOLCHAIN" --profile minimal --target "$FUZZ_BUILD_TARGET"
+
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: cargo-fuzz@0.13.2
+
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: fuzz -> target
+          key: ${{ env.FUZZ_TOOLCHAIN }}-${{ env.FUZZ_BUILD_TARGET }}
+          save-if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+
+      - name: Run seeded fuzz target
+        env:
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: |
+          corpus=$(mktemp -d)
+          cargo "+$FUZZ_TOOLCHAIN" metadata --locked --manifest-path fuzz/Cargo.toml --format-version 1 > /dev/null
+          cargo "+$FUZZ_TOOLCHAIN" fuzz run --target "$FUZZ_BUILD_TARGET" \
+            "$FUZZ_TARGET" "$corpus" "fuzz/seeds/$FUZZ_TARGET" -- -max_total_time=60 -max_len=65536
+          git diff --exit-code -- fuzz/Cargo.lock
+
+      - name: Upload failing inputs
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fuzz-${{ matrix.target }}
+          path: fuzz/artifacts/${{ matrix.target }}/
+          retention-days: 14
+          if-no-files-found: ignore

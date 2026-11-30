@@ -32,8 +32,16 @@ tracing-subscriber.workspace = true
 rustix.workspace = true
 sha2.workspace = true
 hex.workspace = true
-futures.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
 serde_json.workspace = true
+criterion = { version = "0.8.2", default-features = false, features = [
+  "async_tokio",
+  "html_reports",
+  "plotters",
+] }
+
+[[bench]]
+name = "file_service"
+harness = false
