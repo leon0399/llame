@@ -1,0 +1,56 @@
+# Tasks
+
+## Delivery graph
+
+Use `$gh-stack` for each branch transition and `$openspec-apply-change` for each implementation layer. Create no implementation branch before the published proposal satisfies `CONTRIBUTING.md` approval rules. Scope approval in conversation is recorded in the proposal.
+
+| Layer | Branch                               | Parent                               | Ownership                                                               | Authored estimate | Exit evidence                                  |
+| ----- | ------------------------------------ | ------------------------------------ | ----------------------------------------------------------------------- | ----------------- | ---------------------------------------------- |
+| L0    | `repository-management/proposal`     | `master`                             | Proposal, design, delta, and task plan                                  | 500-700 lines     | Strict validation and independent review       |
+| L1    | `repository-management/live-refs`    | `repository-management/proposal`     | Authorized live ref and Project association reads                       | 700-1,200 lines   | API and protocol tests, foreign-owner refusal  |
+| L2    | `repository-management/safe-removal` | `repository-management/live-refs`    | Durable execution exclusion and explicit force operation                | 1,800-2,800 lines | Concurrent-use, crash, RLS, and Rust Git tests |
+| L3    | `repository-management/catalog-ui`   | `repository-management/safe-removal` | Catalog, live ref display, unregister, unlink, and confirmation dialogs | 1,300-2,000 lines | Stories and focused browser tests              |
+| L4    | `repository-management/finalize`     | `repository-management/catalog-ui`   | Canonical spec sync and archive readiness                               | 300-500 lines     | Full strict spec validation                    |
+
+Each implementation layer can merge after its parent. L2 must keep reservations, all admission participants, and force removal together. Do not split that safety invariant to meet the review-size target. Generated protocol bindings, OpenAPI, clients, and migration snapshots count separately from authored estimates. No parallel implementation branch is planned.
+
+No GitHub issue is published yet. Before publication, create or confirm the feature issue and cutover issues for L1, L2, and L3. L1 closes live-ref API acceptance, L2 closes safe physical removal acceptance, and L3 closes management UI acceptance and the parent feature. Replace these descriptions with real issue references. L0 and L4 close no feature issue. Do not invent issue numbers or publish without permission.
+
+## 1. Live reads: L1
+
+- [ ] 1.1 Add the authenticated per-checkout ref endpoint with bounded daemon inspection and canonical-root verification. Verify branch changes, detached HEAD, unborn HEAD, replaced roots, and timeout results.
+- [ ] 1.2 Add negative ownership and policy cases. Verify foreign IDs cause 404 and no daemon call, and denied paths never start Git.
+- [ ] 1.3 Add the owner-scoped repository-to-Project association read. Verify repositories without links and isolation between owners.
+- [ ] 1.4 Regenerate OpenAPI and web clients. Verify OpenAPI lint and a second generation produces no diff.
+- [ ] 1.5 Update affected API documentation and create `.changeset/repository-management.md`. Verify Markdown lint, relevant workspace lint, typecheck, tests, coverage, build, format, and diff checks.
+
+## 2. Safe removal: L2
+
+- [ ] 2.1 Add durable removal reservation and use coordination with RLS. Generate additive migrations and prove repeat application on a disposable database. Verify foreign-owner access fails closed.
+- [ ] 2.2 Integrate Run admission, Workspace changes, explicit native-tool paths, and background-job use with removal ordering. Verify concurrent starts, secondary roots, descendant paths, shared physical paths across owners, and jobs after terminal Runs.
+- [ ] 2.3 Add recorded removal outcomes and read-only reconciliation. Verify process loss, daemon response loss, duplicate requests, and unresolved outcomes never release protection or replay mutations.
+- [ ] 2.4 Add validated force input through API, executor, protobuf, and Rust Git command construction. Update protocol version. Verify ordinary removal retains existing vetoes and force preserves branch, policy, root, and live-use guards.
+- [ ] 2.5 Verify real temporary Git repositories for dirty, unpushed, missing-lease, detached, submodule, locked, and unreadable cases. Assert the row remains on failed or unknown filesystem outcomes.
+- [ ] 2.6 Regenerate protocol bindings and OpenAPI/client outputs. Verify reproducible generation, Rust checks, API lint, typecheck, coverage, build, and isolated integration tests.
+- [ ] 2.7 Update affected operator/API documentation, the shared changeset, and any completed roadmap entry. Verify Markdown, format, and diff checks. Record rollout and rollback constraints without deployment.
+
+## 3. Management UI: L3
+
+- [ ] 3.1 Add the authenticated catalog route and navigation entry. Reuse checkout detail components in Project views. Verify linked and unlinked repositories, offline Machines, and main/worktree hierarchy in stories.
+- [ ] 3.2 Add bounded visible-row ref queries with refresh, cancellation, freshness labels, and commit copy. Verify external branch/commit changes, detached/unborn states, failed refresh, and initial unavailable states.
+- [ ] 3.3 Add unregister and discoverable Project unlink actions. Verify confirmation, cancellation, preserved files, child-worktree refusal, and query invalidation across both views.
+- [ ] 3.4 Add separate ordinary and force removal dialogs. Verify target/Machine identification, explicit data-loss text, detached-commit risk, Cancel focus, pending submission, and no automatic force escalation.
+- [ ] 3.5 Run consumer stories and focused product E2E against isolated ports and databases. Verify negative owner access and a live Run that blocks force removal. Return preview URLs for rendered stories.
+- [ ] 3.6 Update owner documentation, the shared changeset, and completed roadmap entries. Verify web lint, typecheck, coverage, build, Markdown lint, format, and diff checks.
+
+## 4. Finalize: L4
+
+- [ ] 4.1 Enter `repository-management/finalize` through `$gh-stack` before `$openspec-sync-specs` writes. Verify branch ancestry and every implementation checkbox.
+- [ ] 4.2 Synchronize the repository delta and any required architecture wording. Verify preserved ordinary-removal scenarios and the new force, live-read, and isolation scenarios.
+- [ ] 4.3 Record published-head CI, proposal approval, review completion, and unresolved-thread evidence as prose. Verify archive readiness and strict validation of all specs and changes.
+
+After these tasks pass, `$openspec-archive-change` owns archive movement. Publish the finalize draft only within publication authorization. Self-review, GitHub review, monitoring, and explicit merge permission follow the repository policy. These post-archive gates are not archive-readiness checkboxes.
+
+## Verification environment
+
+Never use Leo's live database or stop the live agent. Use disposable Git repositories, test daemons, and isolated test databases. Check listening ports before browser tests. If the default E2E setup conflicts with live services, configure isolated ports instead of terminating those services. Do not apply migrations or deploy the result in this task.

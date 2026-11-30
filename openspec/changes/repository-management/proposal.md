@@ -1,0 +1,57 @@
+# Repository management
+
+## Why
+
+Owners cannot discard dirty worktrees, unregister checkouts in the UI, or inspect their complete repository catalog outside Projects. Checkout rows show stored branches even when Git now reports another branch or commit.
+
+## What Changes
+
+- D1: Block physical worktree removal during relevant live execution, including background jobs. Coordinate admission and removal so a concurrent start cannot escape the guard.
+- D2: Add explicit force removal for worktrees. Preserve branches and authorization checks. Explain discarded uncommitted files before confirmation.
+- D3: Expose checkout unregister and Project unlink actions. Unregister preserves files and existing Chat Workspace paths. Main checkouts with registered child worktrees remain protected.
+- D4: Add an owner repository catalog outside Projects. Show all registered main checkouts and worktrees, Machines, Project links, and bound Chats.
+- D5: Read current branch and full commit identity from the Machine daemon. Show detached and unborn HEAD states. Distinguish fresh observations, previous observations, and unavailable reads.
+
+## Capabilities
+
+### New Capabilities
+
+None. The repository capability owns these additions.
+
+### Modified Capabilities
+
+- `repositories`: Force removal, execution protection, live checkout refs, and owner management UI.
+
+## Impact
+
+The API repository module, Run/tool admission, background-job lifecycle, Machine Git deletion protocol, and web repository components change. Generated protocol bindings and OpenAPI clients change with their source contracts. Live reads reuse daemon Git operations. No new package is required.
+
+Execution protection can require additive durable operation records. No current migration is rewritten. Implementation must prove recovery before it enables force removal. The live installation, its database, and its processes are outside this development task.
+
+## Intent and acceptance
+
+Leo approved D1-D4 on 2026-11-30 and requested D5 in the same conversation. Leo explicitly chose unregister with files preserved for ordinary checkouts. The live agent and database must remain operational throughout development.
+
+- A1: Force removal discards files only after explicit confirmation and preserves the branch. Permission refusals and live-use refusals remain effective.
+- A2: An owner can unregister an eligible checkout and unlink a repository from a Project without filesystem changes.
+- A3: The catalog includes owned repositories without a Project and keeps offline checkout records visible.
+- A4: A branch switch or commit made outside llame appears after refresh. An offline Machine never produces a fresh-looking stored branch.
+- A5: Tests cover foreign-owner identifiers, concurrent admission/removal, unknown removal outcomes, and Machine read failures.
+
+## Evidence
+
+- [Current removal guards](../../../apps/api/src/repositories/worktree-removal.service.ts).
+- [Existing unregister operation](../../../apps/api/src/repositories/checkouts.service.ts).
+- [Current Project unlink menu](<../../../apps/web/app/(app)/(chat)/projects/[id]/project-repository-sheet-header.tsx>).
+- [Existing daemon Git contract](../../../packages/machine-protocol/proto/stead/machine/v1/git.proto).
+- [Authoritative repository behavior](../../specs/repositories/spec.md).
+
+## Non-goals and assumptions
+
+Do not delete ordinary checkout directories, branches, remote repositories, or Chats. Do not auto-discover or register every Git directory on a Machine. Do not automatically fetch Git remotes. Do not modify the running installation or apply migrations during development.
+
+The catalog lists registered checkouts. Live refs are request-time observations, not an atomic snapshot of all checkouts. External processes that bypass llame cannot be identified reliably from Chat records.
+
+## Delivery status
+
+The proposal branch was created through `gh stack` before these artifacts. No issue or PR is published. Publication requires Leo's permission. Issue numbers and published-revision approval remain delivery prerequisites, not product decisions.

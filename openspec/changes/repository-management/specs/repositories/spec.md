@@ -1,0 +1,245 @@
+## MODIFIED Requirements
+
+### Requirement: Worktree removal is owner-initiated and guarded
+
+Removal MUST start from an owner action. A Run MUST NOT have access to this action.
+The owner MUST use `DELETE /api/v1/checkouts/:id/worktree`.
+The request can set `force` to true. The default MUST be false.
+Without force, the system MUST refuse uncommitted changes and commits absent from the upstream.
+Without force, an unknown upstream MUST cause refusal unless HEAD equals the recorded base commit.
+Force MUST bypass only these Git-state vetoes.
+Both modes MUST enforce ownership, path authorization, Machine identity, and execution protection.
+After successful removal, the system MUST delete the checkout row. The branch MUST remain if HEAD names a branch.
+
+#### Scenario: A dirty worktree is kept
+
+- **WHEN** the owner requests ordinary removal of a worktree with uncommitted changes
+- **THEN** the request fails, and the directory and row remain
+
+#### Scenario: A worktree with unpushed commits is kept
+
+- **WHEN** the owner requests ordinary removal and the upstream lacks worktree commits
+- **THEN** the request fails, and the directory and row remain
+
+#### Scenario: An unknown upstream fails closed
+
+- **WHEN** ordinary removal has no usable upstream and HEAD differs from its base, or no base exists
+- **THEN** the request fails, and the directory and row remain
+
+#### Scenario: A fresh worktree with no upstream is removed
+
+- **WHEN** the worktree is clean, has no upstream, and HEAD equals its recorded base commit
+- **THEN** the executor removes the directory and the system deletes the row
+- **AND** the branch remains
+
+#### Scenario: A clean worktree is removed
+
+- **WHEN** the worktree has no changes or unpushed commits and all other guards pass
+- **THEN** the executor removes the directory and the system deletes the row
+
+#### Scenario: A Run cannot remove a worktree
+
+- **WHEN** a Run tries to remove a worktree
+- **THEN** no tool or route offers that action to the Run
+
+#### Scenario: Force discards uncommitted files
+
+- **WHEN** the owner requests force removal of a dirty worktree and all other guards pass
+- **THEN** the executor removes the directory and the system deletes the row
+- **AND** the attached branch remains
+
+#### Scenario: Force permits an absent lease or unpushed commits
+
+- **WHEN** the owner requests force removal without upstream proof or with unpushed commits
+- **THEN** those conditions do not prevent removal if all other guards pass
+
+#### Scenario: Force preserves path authorization
+
+- **WHEN** the owner requests force removal of a path that policy rejects
+- **THEN** the system refuses the request before any Git operation
+- **AND** the directory and row remain
+
+#### Scenario: Force refuses another owner's checkout
+
+- **WHEN** the owner requests force removal with another owner's checkout identifier
+- **THEN** the API returns 404 and makes no daemon call
+
+### Requirement: Worktree removal reads a complete worktree state
+
+Both removal modes MUST read the current worktree state before removal.
+The guard MUST treat a gone upstream as unknown.
+It MUST count submodule changes as uncommitted changes.
+It MUST refuse removal if it cannot read the state.
+Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass those vetoes.
+
+#### Scenario: A gone upstream fails closed
+
+- **WHEN** ordinary removal finds a gone upstream and HEAD differs from the recorded base commit
+- **THEN** the request fails, and the directory and row remain
+
+#### Scenario: A dirty submodule keeps the worktree
+
+- **WHEN** ordinary removal finds uncommitted changes only inside a submodule
+- **THEN** the request fails, and the directory and row remain
+
+#### Scenario: An unreadable state keeps the worktree
+
+- **WHEN** Git fails or times out before either removal mode can read the state
+- **THEN** the request fails, and the directory and row remain
+
+#### Scenario: Worktree removal reads the state method
+
+- **WHEN** the owner requests ordinary removal of a worktree with uncommitted changes
+- **THEN** the guard reads `git.state` and refuses removal
+
+## ADDED Requirements
+
+### Requirement: Worktree removal protects live execution
+
+The system MUST refuse physical removal during overlapping use by a nonterminal Run or unsettled background job.
+It MUST coordinate removal with new execution admission across owners on the same Machine.
+Force MUST NOT bypass this protection.
+Conflict responses MUST NOT disclose another owner's records.
+
+#### Scenario: A Run uses a secondary root
+
+- **WHEN** a nonterminal Run uses the worktree through any Workspace root
+- **THEN** both removal modes refuse the request and preserve its files
+
+#### Scenario: A job survives its originating Run
+
+- **WHEN** an unsettled background job uses a directory inside the worktree
+- **THEN** both removal modes refuse the request even if its Run is terminal
+
+#### Scenario: Admission races with removal
+
+- **WHEN** execution admission and physical removal target overlapping paths at the same time
+- **THEN** the system admits at most one conflicting operation
+- **AND** no admitted execution loses its files to that removal
+
+#### Scenario: Another owner uses the same path
+
+- **WHEN** another owner's live execution uses the same physical worktree
+- **THEN** removal returns a generic conflict without that owner's identifiers
+
+### Requirement: Unknown removal outcomes retain protection
+
+The system MUST preserve execution protection until it resolves a removal outcome.
+A timeout or API restart MUST NOT permit mutation replay or new overlapping execution.
+The system MUST delete the checkout row only after confirmed filesystem removal.
+
+#### Scenario: The API loses the daemon response
+
+- **WHEN** the daemon starts removal and the API loses the result
+- **THEN** the system retains the checkout record and execution protection
+- **AND** it does not automatically repeat removal
+
+### Requirement: Force removal requires explicit UI confirmation
+
+The UI MUST open a confirmation dialog before force removal.
+The dialog MUST identify the worktree and Machine and explain loss of uncommitted files.
+It MUST explain branch retention or detached-commit risk.
+Only the explicit `Force remove` action can submit force removal.
+Cancel MUST leave all records and files unchanged.
+
+#### Scenario: An ordinary refusal does not escalate
+
+- **WHEN** ordinary removal fails because of Git state
+- **THEN** the UI can offer force removal but sends no force request before confirmation
+
+#### Scenario: The owner cancels force removal
+
+- **WHEN** the owner cancels or dismisses the force dialog
+- **THEN** the UI sends no removal request
+
+### Requirement: Owners can manage all registered repositories in the UI
+
+The UI MUST list every repository of the owner, including repositories outside Projects.
+It MUST show registered checkouts, parent worktrees, Machines, linked Projects, and bound Chats.
+It MUST retain offline records in the list.
+The UI MUST NOT show another owner's records.
+
+#### Scenario: A repository has no Project
+
+- **WHEN** an owned repository has no Project link
+- **THEN** the repository catalog lists it and its registered checkouts
+
+#### Scenario: A Machine is offline
+
+- **WHEN** a checkout's Machine is offline
+- **THEN** the catalog retains the checkout and marks its current ref unavailable
+
+### Requirement: Metadata removal is explicit in the UI
+
+The UI MUST offer `Unregister checkout` and `Unlink from project` with confirmation.
+These actions MUST preserve directories and existing Chat Workspace paths.
+Unregister MUST retain the existing child-worktree guard.
+Metadata removal MUST NOT require daemon access.
+
+#### Scenario: An offline checkout is unregistered
+
+- **WHEN** the owner unregisters an eligible checkout on an offline Machine
+- **THEN** the system deletes its record without a daemon call
+- **AND** its files and Chat Workspace paths remain unchanged
+
+#### Scenario: A main checkout has worktree children
+
+- **WHEN** the owner tries to unregister a main checkout with registered child worktrees
+- **THEN** the system refuses the request and the UI identifies those children
+
+#### Scenario: A repository leaves one Project
+
+- **WHEN** the owner confirms `Unlink from project`
+- **THEN** only that Project link and its defaults are removed
+- **AND** the repository remains in the catalog
+
+### Requirement: Current checkout refs come from the daemon
+
+The API MUST read current checkout branch and commit identity from its Machine daemon on request.
+It MUST authorize the owner and canonical path before inspection.
+It MUST verify the registered root and bound each read with a timeout.
+It MUST NOT start a Git network fetch or change checkout records.
+
+#### Scenario: A branch changes outside llame
+
+- **WHEN** another tool switches the branch and the owner refreshes its ref
+- **THEN** the API reports the daemon's current branch and full commit identity
+
+#### Scenario: HEAD is detached or unborn
+
+- **WHEN** the daemon reports a detached HEAD or an unborn branch
+- **THEN** the API preserves that distinction without inventing a branch or commit
+
+#### Scenario: A foreign identifier causes no inspection
+
+- **WHEN** an owner requests another owner's checkout ref
+- **THEN** the API returns 404 and makes no daemon call
+
+#### Scenario: Policy refuses inspection
+
+- **WHEN** the current path policy rejects a checkout ref request
+- **THEN** the API returns a typed refusal without a Git call
+
+#### Scenario: A removed directory resolves into a parent repository
+
+- **WHEN** inspection reports a worktree root different from the registered root
+- **THEN** the API refuses that observation as the checkout's current ref
+
+### Requirement: Ref display states its freshness
+
+The UI MUST show the observed branch and commit with an observation time.
+It MUST distinguish detached HEAD and unborn branches.
+A failed refresh MUST show a typed reason and mark any previous observation as old.
+Stored registration metadata MUST NOT appear as current daemon data.
+One failed read MUST NOT hide the repository inventory.
+
+#### Scenario: A refresh fails after a successful read
+
+- **WHEN** a Machine becomes unavailable after a successful observation
+- **THEN** the UI labels the previous observation `Last observed` and shows its time
+
+#### Scenario: No successful observation exists
+
+- **WHEN** the first ref request fails
+- **THEN** the UI shows `Current ref unavailable` and the reason
+- **AND** it does not substitute the registration branch as current

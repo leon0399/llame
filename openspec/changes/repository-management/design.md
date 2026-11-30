@@ -1,0 +1,87 @@
+# Repository management design
+
+## Context
+
+See [proposal.md](proposal.md) for scope and owner decisions.
+
+The API currently lists database checkout metadata. `ExecutorGit.inspect` already returns `branch` and `head` through the daemon. The Rust deletion method runs `git worktree remove` without force. The removal service checks Git state but does not coordinate with Run admission.
+
+The inspected stack uses pnpm 12.9.0 and OpenSpec 1.13.1. The existing protocol is in `packages/machine-protocol/proto/stead/machine/v1/git.proto`. No dependency addition is necessary.
+
+Prior art starts with the local [OMP](../../../docs/research/harnesses/oh-my-pi.md) and [OpenClaw](../../../docs/research/harnesses/openclaw.md) research. Neither establishes a checkout-deletion contract. [Jean](../../../docs/research/harnesses/jean.md) supports multiple sessions per worktree. This supports a checkout view that lists all bound Chats rather than only the creation lease.
+
+## Decisions
+
+### D1: Coordinate physical removal with execution
+
+A one-time active-Run query leaves a race between the query and `git worktree remove`. A creation lease also cannot protect a worktree: it does not represent live use.
+
+Use durable removal reservations keyed by Machine instance identity and canonical checkout root. A reservation covers descendant paths. Use a database transaction to serialize reservation creation with admission of overlapping Workspace roots and tool/job working directories. Compare all Workspace roots, not only the primary root. Protect use across owners that share the same filesystem path. A narrow internal existence check returns a conflict without disclosing another owner's identity or work.
+
+Before reserving removal, refuse nonterminal Runs that hold an overlapping root and unsettled background jobs with an overlapping working directory. Native tool dispatch must also reject an overlapping pending reservation when an explicit path or working directory differs from the Workspace. A background job retains its use record until its process has settled. New Run admission, Workspace changes, and tool/job admission participate in the same ordering.
+
+The reservation survives API disconnects and process crashes. Record the removal request identity before dispatch. Keep an unknown outcome reserved and prohibit automatic mutation replay. Reconciliation uses read-only daemon inspection to distinguish an absent worktree from a surviving worktree. Do not release the reservation on timeout alone. Resolve the daemon operation before release. The implementation must prove these orderings with concurrent integration tests before exposing force removal.
+
+Reuse the database coordination conventions demonstrated by `apps/api/src/chats/chat-creation-lock.ts`. Do not hold a tenant database transaction over the daemon call. Add only the durable fields and narrowly privileged checks needed for reservation and use coordination. Enabled and forced RLS remain mandatory for owner records.
+
+This protects activity visible to this installation. External shells and other installations can bypass it. The UI must not describe an idle status as proof that no external process uses the directory.
+
+### D2: Explicit force removal retains authorization
+
+Extend `DELETE /api/v1/checkouts/:id/worktree` with a validated `force` boolean, default false. Carry that choice through the typed Machine protocol. The daemon adds one `--force` flag only for the explicit force operation. It must not force-unlock a locked worktree or delete its branch.
+
+Both modes verify ownership, configured Machine identity, current path authorization, canonical target identity, and the execution reservation. Both modes require a readable current Git state. Force skips the dirty, unpushed, and missing-base/upstream vetoes only. A failed inspection remains a refusal. A detached HEAD with commits has no branch to retain; the confirmation must state that its commits can become unreachable.
+
+Delete the checkout row only after confirmed filesystem removal. A missing lease remains safe-mode refusal when upstream proof is absent. Force provides an explicit route for this case without reconstructing lost lease history or changing existing migrations.
+
+The confirmation dialog is mandatory for force removal. It names the checkout path, Machine, and latest known ref. It states that staged, unstaged, untracked, and submodule files can be discarded, and that attached branches remain. The destructive button reads `Force remove`. Cancel is the initial focus. Disable duplicate submission while pending. An ordinary removal failure never automatically sends a force request.
+
+### D3: Metadata operations remain separate
+
+Expose the existing `DELETE /api/v1/checkouts/:id` as `Unregister checkout`. Its dialog states that files remain. Preserve the child-worktree conflict and show the children that the owner must address first. Permit metadata-only cleanup when the Machine is offline or path inspection is denied.
+
+Expose `Unlink from project` in the Project repository row menu as well as the detail view. It removes only the Project link and its defaults. Existing Chats retain their stored Workspace paths. Repository-wide unregister remains outside this UI change; it was not requested.
+
+### D4: One catalog and shared detail components
+
+Add an authenticated `/repositories` page linked from application navigation. List repositories with their Project associations and registered checkout count. Include repositories with no Project. Expand a repository into its main checkouts and child worktrees. Reuse the same checkout detail/action components inside the Project repository panel.
+
+Each checkout row shows its kind, Machine, path, current ref observation, and bound Chats. The detail view lists every bound Chat, with the lease Chat identified when present. Use a row action menu for unregister and worktree removal. Keep failure recovery beside the affected row. The layout uses existing shared components and semantic tokens from `DESIGN.md`.
+
+The Project link inventory needs an owner-scoped repository-to-Project read. Return only the fields needed for Project links. The catalog does not walk arbitrary Machine directories or automatically adopt daemon worktree-list entries.
+
+### D5: Live refs use a separate bounded read
+
+Keep `GET /api/v1/checkouts` as the fast durable inventory. Add `GET /api/v1/checkouts/:id/ref` for a current observation. Resolve the checkout under authenticated ownership before any daemon call. Reuse path admission and canonicalization before `ExecutorGit.inspect`. Verify that the reported worktree is the registered root; do not silently report a parent repository after directory replacement.
+
+Return a discriminated result. Success contains `branch`, full `head`, and `observedAt`. Null branch with a commit means detached HEAD. A branch with null commit means unborn HEAD. Failure contains a typed, redacted reason. Unknown or foreign identifiers return 404 without a daemon call. Never return raw remotes or daemon host paths from this endpoint.
+
+Fetch refs for visible checkout rows after inventory loads. Bound concurrent requests to four per browser view. Give each request a five-second deadline propagated to the daemon, and cancel it when its row leaves the view. Refresh on opening the detail view, window focus, and explicit refresh. No continuous polling or Git network fetch is needed.
+
+Show the branch and abbreviated commit together; make the full commit available to copy. Show `Detached HEAD` or `No commits` explicitly. Store successful observations only in the query cache. During a refresh, label the previous result with its observation time. After failure, label it `Last observed` and show the reason. A stored registration branch is never a fresh observation. If no successful observation exists, show `Current ref unavailable`.
+
+## Alternatives
+
+- O1: Extend every catalog list with daemon reads. Rejected because a slow Machine delays durable inventory and multiplies work for selectors that need only IDs.
+- O2: Persist live refs to checkout rows. Rejected because a write-on-read adds contention without making the value current after the request.
+- O3: Use the existing inspection operation on demand. Selected. Extend its timeout propagation if necessary; do not create another Git parser.
+
+## Threats and trade-offs
+
+- R1: Owner A can target owner B's checkout ID. Resolve ownership before admission or daemon access; prove 404 and zero calls.
+- R2: A path can change through symlinks or directory replacement. Recheck canonical identity and enforce daemon registered roots before each effect.
+- R3: A process crash can leave deletion unresolved. Retain the durable reservation and reconcile the recorded operation without mutation replay.
+- R4: Multiple owners can refer to the same physical path. Coordinate physical use across owners and return only a generic conflict.
+- R5: A ref can change after inspection. Timestamp observations and recheck all deletion preconditions at mutation time.
+
+## Delivery and rollback
+
+Develop in the supplied isolated worktree. Use disposable Git repositories, isolated test daemons, and test databases. Do not start or stop the production services. Do not use the live database URL or default E2E ports without proving they are unoccupied.
+
+Ship live reads independently first. Then ship execution reservations and force removal as one safety unit. Ship the management UI after both APIs exist. Additive schema changes, if needed for reservations, require generated migrations and negative isolation tests. Do not apply them to the live database during this task.
+
+The force protocol change requires the repository's protocol-version update and coordinated daemon rollout. Old daemons fail closed. Disable the force UI when the API reports an update requirement. Rollback must keep unresolved reservation records and their admission guard until reconciliation completes.
+
+## Revision history
+
+- v1 (2026-11-30): Recorded approved D1-D4, live ref reads D5, and the explicit force confirmation requirement.
