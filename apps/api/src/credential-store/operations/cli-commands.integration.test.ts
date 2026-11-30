@@ -439,7 +439,9 @@ describe('credential CLI commands', () => {
       .useValue(new Map([['removed-login-key', 'api-key']]))
       .compile();
 
-    await expect(moduleRef.init()).rejects.toThrow(
+    await expect(
+      Promise.resolve().then(() => moduleRef.init()),
+    ).rejects.toThrow(
       `stored Credential key id ${row.keyId} used by rows removed-login-key has no configured key in credentialStore.keys`,
     );
     await moduleRef.close();
@@ -458,7 +460,9 @@ describe('credential CLI commands', () => {
       .useValue(new Map([['missing-login-key', 'api-key']]))
       .compile();
 
-    await expect(moduleRef.init()).rejects.toThrow(
+    await expect(
+      Promise.resolve().then(() => moduleRef.init()),
+    ).rejects.toThrow(
       'credentialStore.keys: required because the store holds Credentials',
     );
     await moduleRef.close();

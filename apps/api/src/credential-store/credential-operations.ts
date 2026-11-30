@@ -86,8 +86,11 @@ export class CredentialOperations {
     name: string,
     key: string,
   ): Promise<{ readonly version: number }> {
+    this.assertReferenced(name, 'api-key');
+
     if (this.ring.primary === null)
       throw new CredentialCommandError('credentialStore.keys is necessary');
+
     const value = cleanKey(key);
     assertSingleLine(value);
     protectStoredValue(this.instanceConfig.config, value);

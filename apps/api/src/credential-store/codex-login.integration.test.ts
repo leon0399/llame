@@ -360,10 +360,17 @@ describe('Codex login', () => {
       now: () => now,
     });
 
-    await running.waitOutput(1);
+    const loginResult = running.promise.then(
+      () => null,
+      (error: unknown) => error,
+    );
+
     now += DEFAULT_ATTEMPT_MS;
     await fetch(firstCallback(running.outputs).url);
-    await expect(running.promise).rejects.toThrow('the login attempt expired');
+
+    const error = await loginResult;
+    expect(error).toBeInstanceOf(CodexLoginError);
+    expect(error).toMatchObject({ message: 'the login attempt expired' });
     expect(fake.requests).not.toContain('/oauth/token');
     expect(await repository.findInstallationByName(name)).toBeUndefined();
     expect(DEFAULT_ATTEMPT_MS).toBe(600_000);
