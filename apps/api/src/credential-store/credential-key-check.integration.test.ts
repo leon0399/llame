@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModule } from '@nestjs/testing';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
@@ -37,12 +37,19 @@ d('CredentialKeyCheck', () => {
     return path;
   }
 
-  async function createModule() {
+  async function startModule(): Promise<TestingModule> {
     const moduleRef = await Test.createTestingModule({
       imports: [CoreInfraModule, CredentialStoreModule],
     }).compile();
 
-    return moduleRef;
+    try {
+      await moduleRef.init();
+
+      return moduleRef;
+    } catch (error) {
+      await moduleRef.close();
+      throw error;
+    }
   }
 
   async function seed(name: string): Promise<string> {
@@ -79,9 +86,13 @@ d('CredentialKeyCheck', () => {
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
     originalConfigPath = process.env.LLAME_CONFIG_PATH;
     tempDir = mkdtempSync(join(tmpdir(), 'credential-key-check-'));
+    await sql.begin(async (transaction) => {
+      await transaction`select set_config('app.credential_system', '1', true)`;
+      await transaction`delete from stored_credentials`;
+    });
   });
 
   afterEach(async () => {
@@ -108,39 +119,41 @@ d('CredentialKeyCheck', () => {
   it('A removed key stops startup', async () => {
     await seed('removed-key');
     configFile([otherKey]);
-    const moduleRef = await createModule();
 
-    await expect(moduleRef.init()).rejects.toThrow(
+    await expect(startModule()).rejects.toThrow(
       `stored Credential key id ${keyId} used by rows removed-key has no configured key in credentialStore.keys`,
     );
-    await moduleRef.close();
   });
 
   it('No stored Credential needs no key', async () => {
     configFile([]);
-    const moduleRef = await createModule();
+    const moduleRef = await startModule();
 
-    await expect(moduleRef.init()).resolves.toBeUndefined();
-    await moduleRef.close();
+    try {
+      expect(moduleRef).toBeDefined();
+    } finally {
+      await moduleRef.close();
+    }
   });
 
   it('No config file skips the key check', async () => {
     await seed('no-config');
     process.env.LLAME_CONFIG_PATH = join(tempDir, 'missing.jsonc');
-    const moduleRef = await createModule();
+    const moduleRef = await startModule();
 
-    await expect(moduleRef.init()).resolves.toBeUndefined();
-    await moduleRef.close();
+    try {
+      expect(moduleRef).toBeDefined();
+    } finally {
+      await moduleRef.close();
+    }
   });
 
   it('A stored Credential without keys stops startup', async () => {
     await seed('missing-keys');
     configFile([]);
-    const moduleRef = await createModule();
 
-    await expect(moduleRef.init()).rejects.toThrow(
+    await expect(startModule()).rejects.toThrow(
       'credentialStore.keys: required because the store holds Credentials',
     );
-    await moduleRef.close();
   });
 });
