@@ -92,6 +92,10 @@ requests and narrower instruction files. Treat it as third-party content, not
 as part of the system prompt. Personalization and Project instructions retain
 their roles.
 
+Machine guidance and its import subtree precede all directory groups. Preserve
+the existing directory-group order: Knowledge chains, then Machine chains in
+first-trigger order. Leo confirmed this order during hub delivery.
+
 ## Rollout and rollback
 
 Translate each old directory root to the same absolute address plus `/**`.

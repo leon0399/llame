@@ -29,7 +29,7 @@ Each model step, or accepted turn, whose pending triggers load at least one file
 
 The item MUST name each loaded file in one `<file path="…">` block. The `path` MUST be the identifier at which the walk selected the candidate. For a host-path candidate it is the absolute host path. For a Knowledge candidate it is the logical `kb://` locator. For a Machine instruction file it is the Machine locator.
 
-The item MUST order the blocks as follows. The Machine instruction files MUST render before the directory chain files. Host-path candidates MUST render next, in directory order from broadest to most specific. Knowledge candidates MUST render after every host-path candidate. Within one directory, the base file MUST render before the local file.
+The item MUST place Machine instruction files and their import subtrees before directory chains. Knowledge directory chains MUST follow that tier. Machine directory chains MUST follow Knowledge directory chains in the order of each Machine's first trigger. Within each directory chain, files MUST render from the broadest directory to the most specific directory. Within one directory, the base file MUST render before the local file.
 
 An imported block MUST follow its importer and all blocks from its importer's earlier markers. The chain files that the imported file's own directory trigger newly loads MUST follow that block. The blocks from the imported file's markers MUST follow those chain files in depth-first marker order. Each imported block MUST carry an `imported-by="…"` attribute that names its immediate importer.
 
@@ -48,6 +48,12 @@ The item MUST NOT name denied or missing candidates. It MUST NOT include line-nu
 - **WHEN** one step loads a Machine instruction file and two chain files
 - **THEN** the item renders the Machine file's block before every other block
 - **AND** the scope and precedence statements appear once
+
+#### Scenario: Knowledge and Machine directory chains keep their order
+
+- **WHEN** one step loads Machine guidance, a Knowledge directory chain, and a Machine directory chain
+- **THEN** the item places the guidance and its import subtree first
+- **AND** the Knowledge directory chain precedes the Machine directory chain
 
 #### Scenario: Two directories render in order
 
