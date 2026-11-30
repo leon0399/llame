@@ -1738,6 +1738,40 @@ mod tests {
 
     pub static PATH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
+    fn inventory_git_fixture(temp: &tempfile::TempDir) -> (Arc<Git>, PathBuf) {
+        let root = temp.path().join("allowed");
+        let repository = root.join("repo");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q"])
+                .arg(&repository)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let config_dir = temp.path().join("config");
+        fs::create_dir_all(&config_dir).unwrap();
+        let config_file = config_dir.join("config.toml");
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
+        let config = machine_core::ConfigHandle::open(config_file).unwrap();
+        let git = Arc::new(Git {
+            context: Context {
+                config: Arc::new(config),
+                state_dir: temp.path().join("state"),
+                config_dir,
+            },
+            create_cache: IdempotencyCache::default(),
+            delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
+        });
+        (git, repository)
+    }
+
     #[test]
     fn changed_worktree_destination_is_refused_before_switching_branches() {
         let temp = tempfile::tempdir().unwrap();
@@ -2097,6 +2131,115 @@ mod tests {
                 .iter()
                 .any(|worktree| worktree.path == outside.to_string_lossy())
         );
+    }
+
+    #[tokio::test]
+    async fn concurrent_service_reads_start_one_git_process() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let sleep = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("sleep"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        std::os::unix::fs::symlink(sleep, bin.join("sleep")).unwrap();
+        let pids = temp.path().join("pids");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$$\" >> '{}'\nsleep 1\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000'\n",
+                pids.display(),
+                repository.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let first_request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let second_request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let first = Arc::clone(&git);
+        let second = Arc::clone(&git);
+        let (first, second) = tokio::join!(
+            async move { first.list_worktrees(first_request).await },
+            async move { second.list_worktrees(second_request).await },
+        );
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(matches!(
+            first.unwrap().into_inner().result,
+            Some(ListResult::Worktrees(_))
+        ));
+        assert!(matches!(
+            second.unwrap().into_inner().result,
+            Some(ListResult::Worktrees(_))
+        ));
+        let mut started: Vec<_> = fs::read_to_string(pids)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        started.sort_unstable();
+        started.dedup();
+        assert_eq!(started.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn cancelling_service_read_terminates_git_process() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let sleep = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("sleep"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        std::os::unix::fs::symlink(sleep, bin.join("sleep")).unwrap();
+        let pids = temp.path().join("pids");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$$\" >> '{}'\nsleep 30\n",
+                pids.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let task = tokio::spawn(async move { git.list_worktrees(request).await });
+        for _ in 0..100 {
+            if pids.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let pid = fs::read_to_string(&pids)
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .parse::<u32>()
+            .unwrap();
+        task.abort();
+        let process_path = PathBuf::from(format!("/proc/{pid}"));
+        for _ in 0..100 {
+            if !process_path.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(!process_path.exists());
     }
 
     #[tokio::test]

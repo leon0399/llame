@@ -584,4 +584,90 @@ mod tests {
             .await;
         assert_eq!(result.unwrap_err().reason, GitFailureReason::Busy as i32);
     }
+
+    #[tokio::test]
+    async fn cache_evicts_the_oldest_snapshot_after_sixty_four_entries() {
+        let coordinator = ListingCoordinator::default();
+        for index in 0..=MAX_SNAPSHOTS {
+            let source = format!("/repo-{index}");
+            let read = coordinator
+                .subscribe(
+                    ListingKey {
+                        generation: 1,
+                        source: source.into(),
+                    },
+                    |_| Box::pin(async { Ok(value("/repo")) }),
+                )
+                .await
+                .unwrap();
+            let ListingRead::Shared(subscription) = read else {
+                panic!("a new source must execute once before it is cached")
+            };
+            let _ = subscription
+                .wait_until(Instant::now() + Duration::from_secs(1))
+                .await
+                .unwrap();
+        }
+
+        let oldest = coordinator
+            .subscribe(
+                ListingKey {
+                    generation: 1,
+                    source: "/repo-0".into(),
+                },
+                |_| Box::pin(async { Ok(value("/repo")) }),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(oldest, ListingRead::Shared(_)));
+        let newest = coordinator
+            .subscribe(
+                ListingKey {
+                    generation: 1,
+                    source: format!("/repo-{MAX_SNAPSHOTS}").into(),
+                },
+                |_| Box::pin(async { Ok(value("/repo")) }),
+            )
+            .await
+            .unwrap();
+        assert!(matches!(newest, ListingRead::Cached(_)));
+    }
+
+    #[tokio::test]
+    async fn late_reader_cannot_extend_the_original_operation_deadline() {
+        let coordinator = ListingCoordinator::default();
+        let operation_deadline = Instant::now() + Duration::from_millis(50);
+        let first = coordinator
+            .subscribe(key("/repo"), move |_| {
+                Box::pin(async move {
+                    tokio::time::sleep_until(tokio::time::Instant::from_std(operation_deadline))
+                        .await;
+                    Err(timeout_failure())
+                })
+            })
+            .await
+            .unwrap();
+        let ListingRead::Shared(first) = first else {
+            panic!("expected a shared read")
+        };
+        let late = coordinator
+            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .await
+            .unwrap();
+        let ListingRead::Shared(late) = late else {
+            panic!("late reader must share the original operation")
+        };
+        let started = Instant::now();
+        let result = late
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert_eq!(result.reason, GitFailureReason::TimedOut as i32);
+        assert!(started.elapsed() < Duration::from_millis(500));
+        let result = first
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert_eq!(result.reason, GitFailureReason::TimedOut as i32);
+    }
 }

@@ -215,4 +215,26 @@ mod tests {
             assert_eq!(fs::read_to_string(&file).unwrap(), text);
         }
     }
+
+    #[test]
+    fn generation_changes_for_a_to_b_to_a_reloads() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = config_file(dir.path());
+        fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let handle = ConfigHandle::open(file.clone()).unwrap();
+        let (initial, generation_a) = handle.current_with_generation();
+        assert_eq!(initial.paths, vec!["/a/**"]);
+
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        fs::write(&file, "paths = [\"/b/**\"]\n").unwrap();
+        let (middle, generation_b) = handle.current_with_generation();
+        assert_eq!(middle.paths, vec!["/b/**"]);
+        assert!(generation_b > generation_a);
+
+        std::thread::sleep(std::time::Duration::from_millis(5));
+        fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let (final_config, generation_final) = handle.current_with_generation();
+        assert_eq!(final_config.paths, vec!["/a/**"]);
+        assert!(generation_final > generation_b);
+    }
 }
