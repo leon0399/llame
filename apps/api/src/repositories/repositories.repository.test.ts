@@ -6,7 +6,10 @@ import {
   type RepositoryAlias,
 } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { RepositoriesRepository } from './repositories.repository';
+import {
+  RepositoriesRepository,
+  type RepositoryProjectAssociation,
+} from './repositories.repository';
 
 type LoggedQuery = { sql: string; params: Array<unknown> };
 
@@ -184,6 +187,71 @@ describe('RepositoriesRepository catalog reads', () => {
       'github.com/leon0399/llame',
       1,
     ]);
+  });
+
+  it('lists Project links through one owner-filtered batch query', async () => {
+    const { db, queries } = makeMockDb();
+
+    await new RepositoriesRepository(db)
+      .listRepositoryProjects('owner-a', ['repo-1', 'repo-2'])
+      .catch(() => null);
+
+    const query = lastQuery(queries);
+    expect(query.sql).toContain('from "project_repositories"');
+    expect(query.sql).toContain('inner join "projects" on');
+    expect(query.sql).toContain('"project_repositories"."owner_user_id" = $1');
+    expect(query.sql).toContain('"projects"."owner_user_id" = $2');
+    expect(query.sql).toContain(
+      '"project_repositories"."repository_id" in ($3, $4)',
+    );
+    expect(query.sql).not.toContain('"projects"."description"');
+    expect(query.sql).not.toContain('"projects"."instructions"');
+    expect(query.params).toEqual(['owner-a', 'owner-a', 'repo-1', 'repo-2']);
+  });
+
+  it('groups the one batched link result under every catalog repository', async () => {
+    const first = repositoryRow({ id: 'repo-1' });
+    const second = repositoryRow({ id: 'repo-2', displayName: 'other' });
+
+    const firstLink: RepositoryProjectAssociation = {
+      repositoryId: first.id,
+      projectId: 'project-1',
+      name: 'API',
+      alias: 'api',
+      archivedAt: null,
+    };
+
+    const repository = new RepositoriesRepository(makeStubDb({}));
+
+    const listRepositories = vi
+      .spyOn(repository, 'listRepositories')
+      .mockResolvedValue([first, second]);
+
+    const listRepositoryProjects = vi
+      .spyOn(repository, 'listRepositoryProjects')
+      .mockResolvedValue([firstLink]);
+
+    await expect(
+      repository.listRepositoriesWithProjects('owner-a'),
+    ).resolves.toStrictEqual([
+      { repository: first, projects: [firstLink] },
+      { repository: second, projects: [] },
+    ]);
+    expect(listRepositories).toHaveBeenCalledWith('owner-a');
+    expect(listRepositoryProjects).toHaveBeenCalledWith('owner-a', [
+      'repo-1',
+      'repo-2',
+    ]);
+  });
+
+  it('does not build a database query for an empty repository batch', async () => {
+    const { db } = makeMockDb();
+    const select = vi.spyOn(db, 'select');
+
+    await expect(
+      new RepositoriesRepository(db).listRepositoryProjects('owner-a', []),
+    ).resolves.toStrictEqual([]);
+    expect(select).not.toHaveBeenCalled();
   });
 });
 

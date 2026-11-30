@@ -18,6 +18,8 @@ import {
   type Repository,
   type RepositoryAlias,
   checkouts,
+  projectRepositories,
+  projects,
   repositories,
   repositoryAliases,
   type WorktreeLease,
@@ -34,6 +36,80 @@ export class RepositoriesRepository {
       .from(repositories)
       .where(eq(repositories.ownerUserId, ownerUserId))
       .orderBy(desc(repositories.createdAt));
+  }
+
+  /**
+   * List the catalog and its Project links with one batched association read.
+   * The first query preserves the catalog ordering; the second query carries
+   * the owner predicate on both sides of the composite relationship so the
+   * Project projection cannot cross tenants even if a caller supplies ids.
+   */
+  async listRepositoriesWithProjects(
+    ownerUserId: string,
+  ): Promise<Array<RepositoryWithProjects>> {
+    const repositoryRows = await this.listRepositories(ownerUserId);
+
+    const links = await this.listRepositoryProjects(
+      ownerUserId,
+      repositoryRows.map((repository) => repository.id),
+    );
+
+    const linksByRepositoryId = new Map<
+      string,
+      Array<RepositoryProjectAssociation>
+    >();
+
+    for (const link of links) {
+      const repositoryLinks = linksByRepositoryId.get(link.repositoryId);
+
+      if (repositoryLinks === undefined) {
+        linksByRepositoryId.set(link.repositoryId, [link]);
+      } else {
+        repositoryLinks.push(link);
+      }
+    }
+
+    return repositoryRows.map((repository) => ({
+      repository,
+      projects: linksByRepositoryId.get(repository.id) ?? [],
+    }));
+  }
+
+  /** One owner-filtered query for every Project link in the catalog page. */
+  async listRepositoryProjects(
+    ownerUserId: string,
+    repositoryIds: ReadonlyArray<string>,
+  ): Promise<Array<RepositoryProjectAssociation>> {
+    if (repositoryIds.length === 0) return [];
+
+    return this.db
+      .select({
+        repositoryId: projectRepositories.repositoryId,
+        projectId: projects.id,
+        name: projects.name,
+        alias: projectRepositories.alias,
+        archivedAt: projects.archivedAt,
+      })
+      .from(projectRepositories)
+      .innerJoin(
+        projects,
+        and(
+          eq(projects.ownerUserId, projectRepositories.ownerUserId),
+          eq(projects.id, projectRepositories.projectId),
+        ),
+      )
+      .where(
+        and(
+          eq(projectRepositories.ownerUserId, ownerUserId),
+          eq(projects.ownerUserId, ownerUserId),
+          inArray(projectRepositories.repositoryId, [...repositoryIds]),
+        ),
+      )
+      .orderBy(
+        asc(projects.name),
+        asc(projectRepositories.alias),
+        asc(projectRepositories.id),
+      );
   }
 
   async findRepository(
@@ -501,3 +577,16 @@ export class RepositoriesRepository {
     return leaseChat;
   }
 }
+
+export type RepositoryProjectAssociation = {
+  readonly repositoryId: string;
+  readonly projectId: string;
+  readonly name: string;
+  readonly alias: string;
+  readonly archivedAt: Date | null;
+};
+
+export type RepositoryWithProjects = {
+  readonly repository: Repository;
+  readonly projects: Array<RepositoryProjectAssociation>;
+};

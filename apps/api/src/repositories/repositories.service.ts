@@ -6,7 +6,10 @@ import { TenantDbService } from '../db/tenant-db.service';
 import { DISPLAY_NAME_MAX, displayNameProblem } from './display-name';
 import { notFound, repositoryFailure, worktreesPresent } from './failure';
 import { normalizeRemote } from './remote';
-import { RepositoriesRepository } from './repositories.repository';
+import {
+  RepositoriesRepository,
+  type RepositoryWithProjects,
+} from './repositories.repository';
 
 /**
  * The owner's catalog: repositories, their aliases, and nothing that runs git.
@@ -18,9 +21,11 @@ import { RepositoriesRepository } from './repositories.repository';
 export class RepositoriesService {
   constructor(private readonly tenantDb: TenantDbService) {}
 
-  listRepositories(ownerUserId: string): Promise<Array<Repository>> {
+  listRepositories(
+    ownerUserId: string,
+  ): Promise<Array<RepositoryWithProjects>> {
     return this.tenantDb.runAs(ownerUserId, (tx) =>
-      new RepositoriesRepository(tx).listRepositories(ownerUserId),
+      new RepositoriesRepository(tx).listRepositoriesWithProjects(ownerUserId),
     );
   }
 

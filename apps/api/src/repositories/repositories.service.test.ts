@@ -85,6 +85,19 @@ afterEach(() => {
  * (testing.md rule 7).
  */
 describe('RepositoriesService', () => {
+  it('passes the authenticated owner to the Project-enriched catalog read', async () => {
+    const { service } = makeService();
+
+    const listRepositoriesWithProjects = vi
+      .spyOn(RepositoriesRepository.prototype, 'listRepositoriesWithProjects')
+      .mockResolvedValue([{ repository, projects: [] }]);
+
+    await expect(service.listRepositories('owner-a')).resolves.toStrictEqual([
+      { repository, projects: [] },
+    ]);
+    expect(listRepositoriesWithProjects).toHaveBeenCalledWith('owner-a');
+  });
+
   it('answers 404 for an alias on a repository this owner does not hold', async () => {
     const { service } = makeService();
     vi.spyOn(

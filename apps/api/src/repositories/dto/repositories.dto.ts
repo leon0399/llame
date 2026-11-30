@@ -9,6 +9,7 @@ import {
 
 import { type Repository, type RepositoryAlias } from '../../db/schema';
 import { DISPLAY_NAME_MAX } from '../display-name';
+import { type RepositoryWithProjects } from '../repositories.repository';
 
 // The remote cap: a clone URL longer than this is not a remote anyone types,
 // and a bound here keeps a bad body from reaching normalization at all.
@@ -106,6 +107,48 @@ export function toRepositoryResponse(
     canonicalRemote: repository.canonicalRemote,
     createdAt: repository.createdAt,
     updatedAt: repository.updatedAt,
+  };
+}
+
+/** The owner-safe Project fields needed by the repository catalog links. */
+export class RepositoryProjectSummaryResponse {
+  @ApiProperty({ format: 'uuid' })
+  projectId!: string;
+
+  @ApiProperty()
+  name!: string;
+
+  @ApiProperty()
+  alias!: string;
+
+  @ApiProperty({ type: Date, format: 'date-time', nullable: true })
+  archivedAt!: Date | null;
+}
+
+/** GET /api/v1/repositories — the base row plus its Project links. */
+export class RepositoryListResponse extends RepositoryResponse {
+  @ApiProperty({ type: RepositoryProjectSummaryResponse, isArray: true })
+  projects!: Array<RepositoryProjectSummaryResponse>;
+}
+
+export function toRepositoryListResponse(
+  value: RepositoryWithProjects,
+): RepositoryListResponse {
+  const repository = toRepositoryResponse(value.repository);
+
+  return {
+    id: repository.id,
+    ownerUserId: repository.ownerUserId,
+    displayName: repository.displayName,
+    canonicalRemote: repository.canonicalRemote,
+    createdAt: repository.createdAt,
+    updatedAt: repository.updatedAt,
+    projects: value.projects.map(({ projectId, name, alias, archivedAt }) => ({
+      projectId,
+      name,
+      alias,
+      archivedAt,
+    })),
   };
 }
 
