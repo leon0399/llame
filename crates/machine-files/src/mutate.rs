@@ -625,6 +625,28 @@ fn replace_blocking(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use proptest::{collection::vec, prop_assert_eq, proptest};
+
+    proptest! {
+        #[test]
+        fn match_count_and_retained_offsets_agree_with_byte_windows(
+            // A small alphabet makes repeated bytes and overlapping matches common.
+            source in vec(0_u8..4, 0..256),
+            pattern in vec(0_u8..4, 1..12),
+        ) {
+            let mut expected_positions: Vec<_> = source
+                .windows(pattern.len())
+                .enumerate()
+                .filter_map(|(offset, window)| (window == pattern).then_some(offset))
+                .collect();
+            let expected_count = expected_positions.len();
+            expected_positions.truncate(10);
+
+            let (count, positions) = find_matches(&source, &pattern);
+            prop_assert_eq!(count, expected_count);
+            prop_assert_eq!(positions, expected_positions);
+        }
+    }
 
     #[test]
     fn finds_overlapping_matches_and_retains_only_the_first_ten_positions() {
