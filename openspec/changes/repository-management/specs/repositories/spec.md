@@ -169,6 +169,34 @@ Physical identity evidence MUST remain private.
 - **WHEN** current mount topology differs from the evidence that protects an active use
 - **THEN** physical removal refuses the request and preserves the use
 
+### Requirement: Worktree removal refuses mount points in the target
+
+Both removal modes MUST refuse a mounted target or any mount point beneath it before filesystem mutation.
+The API MUST return 409 `worktree_mount_present`.
+This check MUST include same-filesystem bind mounts and Git-ignored paths.
+Force MUST NOT bypass the check. The system MUST NOT automatically unmount paths.
+
+#### Scenario: An ignored cache mounts another live location
+
+- **WHEN** a Git-ignored directory beneath the worktree mounts a location that a Run uses through another path
+- **THEN** ordinary and force removal both fail before mutation
+- **AND** mounted contents and Git registration remain intact
+
+#### Scenario: A nested mount has no recorded live use
+
+- **WHEN** the target contains a mount point without a recorded live use
+- **THEN** both removal modes return `worktree_mount_present` without mutation
+
+#### Scenario: The worktree root is a mount point
+
+- **WHEN** the removal target itself is a mount point
+- **THEN** both removal modes refuse the request before mutation
+
+#### Scenario: A mount refusal reaches the UI
+
+- **WHEN** removal returns `worktree_mount_present`
+- **THEN** the UI shows the refusal and offers no force override for it
+
 ### Requirement: Operators explicitly resolve unknown execution uses
 
 A lost or unknown execution use MUST retain removal protection until an operator confirms quiescence.
@@ -207,6 +235,12 @@ An unknown receipt MUST require explicit operator recovery after proof that the 
 
 - **WHEN** the daemon cannot report the recorded removal outcome after restart
 - **THEN** the system retains execution protection and reports that operator recovery is required
+
+#### Scenario: A failed removal leaves a directory without Git registration
+
+- **WHEN** a failed removal receipt accompanies a surviving directory with no Git worktree registration
+- **THEN** the system retains the checkout row and execution protection
+- **AND** it reports incomplete removal and requires operator recovery without automatic mutation replay
 
 ### Requirement: Operators explicitly resolve unknown removal outcomes
 
