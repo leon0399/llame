@@ -173,7 +173,7 @@ d('stored credential refresh lease', () => {
       await repository.markAbandonedExchangeNeedsLogin({
         id: row.id,
         version: row.version,
-        abandonedMs: 30,
+        abandonedMs: 60_000,
       }),
     ).toBeUndefined();
     await repository.renewRefreshLease({ ...lease, leaseMs: 1 });
@@ -182,7 +182,7 @@ d('stored credential refresh lease', () => {
       await repository.markAbandonedExchangeNeedsLogin({
         id: row.id,
         version: row.version,
-        abandonedMs: 30,
+        abandonedMs: 60_000,
       }),
     ).toBeUndefined();
   });
