@@ -15,11 +15,18 @@ import { readImportKey } from './read-import-key';
 
 config({ path: '.env.local' });
 
-async function readAll(): Promise<string> {
-  return readImportKey(process.stdin);
-}
+const MAINTENANCE_COMMANDS = new Set(['status', 'disconnect']);
 
-function createLineInput() {
+type LineInput = {
+  readonly lines: AsyncIterable<string>;
+  readonly close: () => void;
+};
+
+function lineInputFor(command: string | undefined): LineInput {
+  if (command !== 'login') {
+    return { lines: (async function* () {})(), close: () => undefined };
+  }
+
   const input = createInterface({ input: process.stdin });
 
   return { lines: input, close: () => input.close() };
@@ -28,30 +35,29 @@ function createLineInput() {
 async function main(): Promise<number> {
   const argv = process.argv.slice(2);
 
-  const applicationModule =
-    argv[0] === 'status' || argv[0] === 'disconnect'
-      ? CredentialMaintenanceModule
-      : CredentialCommandModule;
+  const applicationModule = MAINTENANCE_COMMANDS.has(argv[0] ?? '')
+    ? CredentialMaintenanceModule
+    : CredentialCommandModule;
 
   const app = await NestFactory.createApplicationContext(applicationModule, {
     logger: ['error', 'warn'],
   });
 
-  const lines = argv[0] === 'login' ? createLineInput() : undefined;
+  const lines = lineInputFor(argv[0]);
 
   try {
     return await runCredentialCommand(argv, {
       operations: app.get(CredentialOperations),
       login: app.get(CodexLoginService),
       endpoint: { issuer: CODEX_ISSUER },
-      readAll,
-      lines: lines?.lines ?? (async function* () {})(),
-      closeLines: () => lines?.close(),
+      readAll: () => readImportKey(process.stdin),
+      lines: lines.lines,
+      closeLines: lines.close,
       out: (line) => console.log(line),
       err: (line) => console.error(line),
     });
   } finally {
-    lines?.close();
+    lines.close();
     await app.close().catch(() => undefined);
   }
 }
