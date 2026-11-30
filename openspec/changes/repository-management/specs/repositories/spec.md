@@ -96,7 +96,7 @@ Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass thos
 
 ### Requirement: Worktree removal protects live execution
 
-The system MUST refuse physical removal during overlapping use by a nonterminal Run or unsettled background job.
+The system MUST refuse physical removal during overlapping use by a nonterminal Run, unsettled native attempt, or unsettled background job.
 It MUST coordinate removal with new execution admission across owners on the same Machine.
 Force MUST NOT bypass this protection.
 Conflict responses MUST NOT disclose another owner's records.
@@ -110,6 +110,12 @@ Conflict responses MUST NOT disclose another owner's records.
 
 - **WHEN** an unsettled background job uses a directory inside the worktree
 - **THEN** both removal modes refuse the request even if its Run is terminal
+
+#### Scenario: A native attempt outlives its Run
+
+- **WHEN** a Run becomes terminal before its native attempt settles on the executor
+- **THEN** both removal modes refuse overlap with that attempt
+- **AND** caller cancellation or an unknown outcome does not release its use
 
 #### Scenario: Admission races with removal
 

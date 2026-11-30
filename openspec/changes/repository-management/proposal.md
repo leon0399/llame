@@ -52,6 +52,6 @@ Do not delete ordinary checkout directories, branches, remote repositories, or C
 
 The catalog lists registered checkouts. Live refs are request-time observations, not an atomic snapshot of all checkouts. External processes that bypass llame cannot be identified reliably from Chat records.
 
-## Delivery status
+## Delivery reference
 
-The proposal branch was created through `gh stack` before these artifacts. No issue or PR is published. Publication requires Leo's permission. Issue numbers and published-revision approval remain delivery prerequisites, not product decisions.
+The proposal branch was created through `gh stack` before these artifacts. [PR #2039](https://github.com/leon0399/llame/pull/2039) owns proposal review. Leo requested the draft PR before issue creation. Issue links and published-revision approval remain prerequisites for implementation. The delivery Project owns live status.
