@@ -17,16 +17,20 @@ const MINIMUM_MEMBER_BITS = 64;
  * comparison can carry it, and a configuration the loader did not build (a
  * test fixture, an integration stub) reads as empty.
  */
-const CONFIGURED_CREDENTIALS = new WeakMap<
-  LlameConfig,
-  ReadonlyArray<string>
->();
+const CONFIGURED_CREDENTIALS = new WeakMap<LlameConfig, Array<string>>();
 
 /** The protected set `loadInstanceConfig` derived for `config`, or empty. */
 export function configuredCredentials(
   config: LlameConfig,
 ): ReadonlyArray<string> {
-  return CONFIGURED_CREDENTIALS.get(config) ?? [];
+  const existing = CONFIGURED_CREDENTIALS.get(config);
+
+  if (existing !== undefined) return existing;
+
+  const members: Array<string> = [];
+  CONFIGURED_CREDENTIALS.set(config, members);
+
+  return members;
 }
 
 /**
@@ -38,7 +42,39 @@ export function recordConfiguredCredentials(
   config: LlameConfig,
   members: ReadonlyArray<string>,
 ): void {
+  CONFIGURED_CREDENTIALS.set(config, [...members]);
+}
+
+/** Adds a stored value to the protected set before the value is used. */
+export function protectStoredValue(
+  config: LlameConfig,
+  value: string,
+): void {
+  const members = CONFIGURED_CREDENTIALS.get(config) ?? [];
+  const spellings = value === value.trim() ? [value] : [value, value.trim()];
+
+  for (const spelling of spellings) {
+    if (passesGate(spelling)) insertProtectedMember(members, spelling);
+  }
+
   CONFIGURED_CREDENTIALS.set(config, members);
+}
+
+function insertProtectedMember(members: Array<string>, value: string): void {
+  let index = 0;
+
+  while (index < members.length) {
+    const existing = members[index];
+
+    if (existing === value) return;
+
+    if (existing.length < value.length) break;
+
+    if (existing.length === value.length && existing > value) break;
+    index += 1;
+  }
+
+  members.splice(index, 0, value);
 }
 
 /**

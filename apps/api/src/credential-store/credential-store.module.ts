@@ -4,6 +4,11 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 
 import { CREDENTIAL_KEY_RING as KEY_RING_TOKEN } from './credential-key-ring';
 import { parseCredentialKeys } from './credential-keys';
+import {
+  CREDENTIAL_REFRESH_OPTIONS,
+  CredentialResolver,
+  DEFAULT_CREDENTIAL_REFRESH_OPTIONS,
+} from './credential-resolver';
 import { CredentialKeyCheck } from './credential-key-check';
 import { StoredCredentialRepository } from './stored-credential.repository';
 
@@ -19,7 +24,17 @@ export const CREDENTIAL_KEY_RING = KEY_RING_TOKEN;
       useFactory: (config: InstanceConfigService) =>
         parseCredentialKeys(config.config.credentialStore.keys),
     },
+    CredentialResolver,
+    {
+      provide: CREDENTIAL_REFRESH_OPTIONS,
+      useValue: DEFAULT_CREDENTIAL_REFRESH_OPTIONS,
+    },
   ],
-  exports: [StoredCredentialRepository, CREDENTIAL_KEY_RING],
+  exports: [
+    StoredCredentialRepository,
+    CREDENTIAL_KEY_RING,
+    CredentialResolver,
+    CREDENTIAL_REFRESH_OPTIONS,
+  ],
 })
 export class CredentialStoreModule {}

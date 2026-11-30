@@ -10,8 +10,17 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { interpolateStringWithSubstitutions } from '@workspace/config-interpolation';
+import {
+  ConfiguredCredentialCollector,
+  configuredCredentials,
+  protectStoredValue,
+  recordConfiguredCredentials,
+} from './configured-credentials';
 
-import { ConfiguredCredentialCollector } from './configured-credentials';
+function fixtureConfig(): LlameConfig {
+  // SAFETY: This fixture only serves as a WeakMap identity in these unit tests.
+  return {} as LlameConfig;
+}
 
 function membersOf(
   add: (collector: ConfiguredCredentialCollector) => void,
@@ -260,5 +269,79 @@ describe('ConfiguredCredentialCollector — addSubstitutions', () => {
       expect.arrayContaining(['tk-1234567890abcdef', 'pw-1234567890abcdef']),
     );
     expect(members).not.toContain('region-canary-9f3a');
+  });
+});
+
+describe('protectStoredValue', () => {
+  it('A stored value joins the set before its first use', () => {
+    const config = fixtureConfig();
+    const members = configuredCredentials(config);
+
+    protectStoredValue(config, 'sk-stored-7Qx2Lm9Vb4Rt8Wn3');
+
+    expect(members).toContain('sk-stored-7Qx2Lm9Vb4Rt8Wn3');
+  });
+
+  it('does not add a low-entropy value', () => {
+    const config = fixtureConfig();
+    const members = configuredCredentials(config);
+
+    protectStoredValue(config, 'aaaaaaaaaaaaaaaa');
+
+    expect(members).toEqual([]);
+  });
+
+  it('adds both spellings of a padded value', () => {
+    const config = fixtureConfig();
+
+    protectStoredValue(config, '  0123456789abcdef  ');
+
+    expect(configuredCredentials(config)).toEqual([
+      '  0123456789abcdef  ',
+      '0123456789abcdef',
+    ]);
+  });
+
+  it('keeps members ordered longest first', () => {
+    const config = fixtureConfig();
+    recordConfiguredCredentials(config, ['0123456789abcdef']);
+
+    protectStoredValue(config, 'sk-stored-7Qx2Lm9Vb4Rt8Wn3');
+
+    expect(configuredCredentials(config)).toEqual([
+      'sk-stored-7Qx2Lm9Vb4Rt8Wn3',
+      '0123456789abcdef',
+    ]);
+  });
+
+  it('does not change the set when adding a duplicate', () => {
+    const config = fixtureConfig();
+    const value = 'sk-stored-7Qx2Lm9Vb4Rt8Wn3';
+    protectStoredValue(config, value);
+    const members = configuredCredentials(config);
+
+    protectStoredValue(config, value);
+
+    expect(configuredCredentials(config)).toBe(members);
+    expect(members).toEqual([value]);
+  });
+
+  it("keeps a fixture config's array reference stable and receives additions", () => {
+    const config = fixtureConfig();
+    const members = configuredCredentials(config);
+
+    expect(configuredCredentials(config)).toBe(members);
+    protectStoredValue(config, 'sk-stored-7Qx2Lm9Vb4Rt8Wn3');
+
+    expect(members).toEqual(['sk-stored-7Qx2Lm9Vb4Rt8Wn3']);
+  });
+
+  it('preserves boot members when recording the configured set', () => {
+    const config = fixtureConfig();
+    const bootMembers = ['boot-value-0123456789abcdef'];
+
+    recordConfiguredCredentials(config, bootMembers);
+
+    expect(configuredCredentials(config)).toEqual(bootMembers);
   });
 });
