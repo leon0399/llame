@@ -20,6 +20,7 @@ const keyBytes = Buffer.alloc(32, 37).toString('base64');
 const ring = parseCredentialKeys([keyBytes]);
 const NAME = `side-lane-${randomUUID()}`;
 const LATER_NAME = `side-lane-later-${randomUUID()}`;
+const UNUSABLE_NAME = `side-lane-unusable-${randomUUID()}`;
 
 describe('stored side-lane credentials', () => {
   let sql: ReturnType<typeof postgres>;
@@ -264,6 +265,38 @@ describe('stored side-lane credentials', () => {
     );
   });
 
+  it('A stored rank provider Credential is protected before its first rank call', async () => {
+    await storeKey();
+
+    const config = {
+      ...BUILT_IN_DEFAULTS,
+      providers: [
+        {
+          id: 'rank',
+          type: 'openrouter' as const,
+          key: 'config-key',
+          credential: NAME,
+          baseUrl: null,
+          headers: {},
+        },
+      ],
+      rerankModels: [
+        {
+          id: 'rank-model',
+          provider: 'rank',
+          providerModelId: 'cohere/rerank-5-fast',
+        },
+      ],
+    };
+
+    const decisions = new DecisionsService({ config }, resolver);
+
+    await decisions.ready();
+    expect(decisions.protectText('rank-model', `result ${SECRET}`)).toBe(
+      'result [REDACTED]',
+    );
+  });
+
   it('An unusable unselected rank Credential does not fail a request', async () => {
     const config = {
       ...BUILT_IN_DEFAULTS,
@@ -272,7 +305,7 @@ describe('stored side-lane credentials', () => {
           id: 'rank',
           type: 'openrouter' as const,
           key: null,
-          credential: NAME,
+          credential: UNUSABLE_NAME,
           baseUrl: null,
           headers: {},
         },

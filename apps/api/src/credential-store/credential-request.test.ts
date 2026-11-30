@@ -6,7 +6,12 @@ import {
   CredentialStoreError,
   CredentialUnusableError,
 } from './credential-refresh-options';
-import { createCredentialFetch, credentialFailure } from './credential-request';
+import {
+  createCredentialFetch,
+  credentialFailure,
+  deferredAuthenticationHeaders,
+  deferredRenderedHeaders,
+} from './credential-request';
 
 describe('credential request', () => {
   it('maps unusable credentials to auth failures', () => {
@@ -26,6 +31,7 @@ describe('credential request', () => {
       credentialFailure(new CredentialRefreshUnavailableError()),
     ).toMatchObject({
       code: 'unreachable',
+      message: 'Credential refresh is unavailable.',
     });
   });
 
@@ -121,5 +127,59 @@ describe('credential request', () => {
     const keylessHeaders = new Headers(base.mock.calls[1]?.[1]?.headers);
     expect(keylessHeaders.get('authorization')).toBe('Bearer operator-token');
     expect(keylessHeaders.get('x-api-key')).toBe('operator-token');
+  });
+  it('renders literal headers and selects only authentication headers for each send', () => {
+    const rendered = {
+      headers: { 'x-trace': 'trace-token' },
+      deferred: [
+        {
+          name: 'x-provider-token',
+          parts: [{ literal: 'Token ' }, { credential: 'store-name' }],
+        },
+        { name: 'X-API-Key', parts: [{ literal: 'operator-token' }] },
+        {
+          name: 'Authorization',
+          parts: [{ literal: 'Bearer operator-token' }],
+        },
+        { name: 'x-extra', parts: [{ literal: 'extra-value' }] },
+      ],
+    };
+
+    expect(deferredRenderedHeaders(rendered)).toEqual([
+      ...rendered.deferred,
+      { name: 'x-trace', parts: [{ literal: 'trace-token' }] },
+    ]);
+    expect(deferredAuthenticationHeaders(rendered)).toEqual([
+      rendered.deferred[0],
+      rendered.deferred[1],
+      rendered.deferred[2],
+    ]);
+  });
+
+  it('merges request headers, overrides them from init, and deletes empty deferred headers', async () => {
+    const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+    const requestFetch = createCredentialFetch({
+      base,
+      resolver: null,
+      credential: { kind: 'config', key: 'configured-token' },
+      authorize: (headers, key) =>
+        headers.set('authorization', `Bearer ${key}`),
+      deferredHeaders: [{ name: 'x-empty', parts: [{ literal: '' }] }],
+    });
+
+    const request = new Request('https://provider.example.test', {
+      headers: { 'x-request': 'from-request', 'x-override': 'from-request' },
+    });
+
+    await requestFetch(request, {
+      headers: { 'x-override': 'from-init', 'x-empty': 'must-be-removed' },
+    });
+
+    const headers = new Headers(base.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('x-request')).toBe('from-request');
+    expect(headers.get('x-override')).toBe('from-init');
+    expect(headers.has('x-empty')).toBe(false);
+    expect(headers.get('authorization')).toBe('Bearer configured-token');
   });
 });

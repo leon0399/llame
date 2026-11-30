@@ -4,8 +4,12 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { type SystemOneProviderConfig } from '../instance-config/llame-config';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { createAttemptSlots } from './attempt-slots';
-import { createDecisionClient } from './decision-client';
+import {
+  createDecisionClient,
+  credentialAttemptFailure,
+} from './decision-client';
 import {
   DECISION_RESPONSE_MAX_BYTES,
   type DecisionQuestions,
@@ -342,6 +346,19 @@ describe('decision client credential safety', () => {
     expect(JSON.stringify(outcome)).not.toContain(KEY);
   });
 
+  it('rejects a served model containing any protected value', async () => {
+    const { fetch } = scripted(() =>
+      json(okBody({ model: 'prefix-first-secret-suffix' })),
+    );
+
+    await expect(
+      decide(fetch, { protectedValues: ['first-secret', 'second-secret'] }),
+    ).resolves.toMatchObject({
+      status: 'unavailable',
+      reason: 'invalid_response',
+    });
+  });
+
   it('keeps the key out of the outcome when fetch throws it', async () => {
     const { fetch } = scripted(() => {
       throw new Error(`failed with ${KEY}`);
@@ -350,6 +367,19 @@ describe('decision client credential safety', () => {
     const outcome = await decide(fetch);
     expect(outcome.status).toBe('unavailable');
     expect(JSON.stringify(outcome)).not.toContain(KEY);
+  });
+});
+
+describe('decision client credential store failures', () => {
+  it('maps store errors to a terminal upstream failure', () => {
+    expect(
+      credentialAttemptFailure(
+        new CredentialStoreError(new Error('database unavailable')),
+      ),
+    ).toEqual({ kind: 'failed', reason: 'upstream_error' });
+    expect(
+      credentialAttemptFailure(new Error('other failure')),
+    ).toBeUndefined();
   });
 });
 

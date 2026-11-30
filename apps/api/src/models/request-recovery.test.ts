@@ -1518,7 +1518,7 @@ describe('withRequestRecovery', () => {
       doGenerate: () => {
         sends += 1;
 
-        return sends === 1
+        return sends <= 2
           ? Promise.reject(auth)
           : Promise.resolve({
               content: [{ type: 'text', text: 'Recovered' }],
@@ -1532,15 +1532,17 @@ describe('withRequestRecovery', () => {
     const recoverCredential = vi.fn(() => Promise.resolve(true));
     const onRetry = vi.fn();
 
-    await withRequestRecovery(
-      base,
-      {
-        ...options,
-        recoverCredential,
-        onRetry,
-      },
-      immediate,
-    ).doGenerate({ prompt: [] });
+    await expect(
+      withRequestRecovery(
+        base,
+        {
+          ...options,
+          recoverCredential,
+          onRetry,
+        },
+        immediate,
+      ).doGenerate({ prompt: [] }),
+    ).rejects.toBe(auth);
     expect(sends).toBe(2);
     expect(recoverCredential).toHaveBeenCalledTimes(1);
     expect(onRetry).not.toHaveBeenCalled();

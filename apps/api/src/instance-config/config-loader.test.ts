@@ -4587,6 +4587,22 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
       'providers[p].headers.X-Test: unsupported interpolation token',
     );
   });
+  it.each(['{session:other}', '{credential:valid!}', '{credential:!valid}'])(
+    'rejects malformed provider header token %s',
+    (token) => {
+      writeConfig(`{
+        "providers": [{
+          "id": "p",
+          "type": "openai-responses",
+          "headers": { "X-Test": "${token}" }
+        }]
+      }`);
+
+      expect(() => loadInstanceConfig()).toThrow(
+        'providers[p].headers.X-Test: unsupported interpolation token',
+      );
+    },
+  );
 
   it('rejects an unknown interpolation token inside escaped braces', () => {
     writeConfig(`{

@@ -650,6 +650,15 @@ describe('classifyEmbeddingFailure — terminal vs transient (task 5.7)', () => 
   it('classifies a 408 (timeout) as transient, not terminal', () => {
     expect(classifyEmbeddingFailure(apiCallError(408)).terminal).toBe(false);
   });
+  it('classifies a stored credential 401 as transient, but other client errors as terminal', () => {
+    expect(classifyEmbeddingFailure(apiCallError(401)).terminal).toBe(true);
+    expect(classifyEmbeddingFailure(apiCallError(401), true).terminal).toBe(
+      false,
+    );
+    expect(classifyEmbeddingFailure(apiCallError(403), true).terminal).toBe(
+      true,
+    );
+  });
 
   it('classifies a 500 as transient, not terminal', () => {
     expect(classifyEmbeddingFailure(apiCallError(500)).terminal).toBe(false);
