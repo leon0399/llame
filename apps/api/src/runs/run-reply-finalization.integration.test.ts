@@ -27,6 +27,7 @@ import {
   fakeResolveSelection,
   unexpectedCreateClient,
 } from '../testing/fake-model-selection';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 import { TenantDbService } from '../db/tenant-db.service';
 import { ChatLoopService } from '../chats/chat-loop.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
@@ -420,26 +421,22 @@ describeIfDb(
         MESSAGES_KEY: CREDENTIAL_CANARY.messages,
       });
 
+      const codexResolver = staticCodexResolver(
+        CREDENTIAL_CANARY.codex,
+        'codex-account-canary',
+      );
+
       wireClients = new ModelsService(
         {
           config: wireConfig,
           productUserAgent: WIRE_USER_AGENT,
         },
         {
-          resolve: (name, kind) => {
-            if (name !== 'codex' || kind !== 'openai-codex')
-              return Promise.reject(
-                new Error('Unexpected Credential reference'),
-              );
-
-            return Promise.resolve({
-              kind: 'openai-codex',
-              version: 1,
-              accessToken: CREDENTIAL_CANARY.codex,
-              accountId: 'codex-account-canary',
-            });
-          },
-          recover: () => Promise.resolve(null),
+          resolve: (name, kind) =>
+            name === 'codex' && kind === 'openai-codex'
+              ? codexResolver.resolve(name, kind)
+              : Promise.reject(new Error('Unexpected Credential reference')),
+          recover: codexResolver.recover,
         },
       );
     });

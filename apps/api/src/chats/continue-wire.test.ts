@@ -19,6 +19,7 @@ import { createOpenAIModelClient } from '../models/openai-model-client';
 import type { ProviderMetadata } from 'ai';
 import { projectStoredReplyParts, type MessagePart } from './context-builder';
 import { continuedMediaKey } from '../media/retained-media';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 const CHAT = { id: 'chat-test', lane: 'main' } as const;
 const USER_AGENT = 'llame/0.0.0-test';
@@ -233,16 +234,7 @@ describe('a Continue request on the Codex wire', () => {
         createOpenAICodexModelClient({
           ...base,
           credentialName: 'codex',
-          resolver: {
-            resolve: () =>
-              Promise.resolve({
-                kind: 'openai-codex',
-                version: 1,
-                accessToken: 'sk-test',
-                accountId: 'acct',
-              }),
-            recover: () => Promise.resolve(null),
-          },
+          resolver: staticCodexResolver('sk-test', 'acct'),
           input,
         }),
       RESPONSES_STREAM,

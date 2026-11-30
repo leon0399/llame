@@ -2,6 +2,7 @@ import type { ModelMessage, streamText } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 import type { createOpenAI } from '@ai-sdk/openai';
 
+import { Logger } from '@nestjs/common';
 import { KEYLESS_PLACEHOLDER_API_KEY } from './openai-model-client';
 import { ProviderFailure } from './provider-failure/provider-failure';
 import {
@@ -11,6 +12,7 @@ import {
 } from './openai-codex-model-client';
 import type { ChatIdentity } from './model-client';
 import { createAssistantPartCollector } from '../runs/assistant-transcript';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 const messages = [
   { role: 'user', content: 'Use the configured transport.' },
@@ -46,16 +48,50 @@ it('Redirect response', async () => {
   );
 });
 
-const resolver = {
-  resolve: () =>
-    Promise.resolve({
-      kind: 'openai-codex' as const,
-      version: 1,
-      accessToken: 'access-token',
-      accountId: 'account-id',
+it('Codex client rejects a redirect without following its Location', async () => {
+  const previousFetch = globalThis.fetch;
+
+  const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+    new Response(null, {
+      status: 302,
+      headers: { location: 'https://other.test/collect' },
     }),
-  recover: () => Promise.resolve(null),
-};
+  );
+
+  globalThis.fetch = fetchMock;
+
+  try {
+    const client = createOpenAICodexModelClient({
+      credentialName: 'codex-login',
+      resolver,
+      providerModelId: 'gpt-test',
+      modelId: 'system:codex:gpt-test',
+      contextWindowTokens: 128_000,
+      userAgent: USER_AGENT,
+      requestHeaders: {},
+    });
+
+    await expect(
+      client.streamText({ chat: CHAT, messages }).text,
+    ).rejects.toBeInstanceOf(ProviderFailure);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const requestUrl = fetchMock.mock.calls[0]?.[0];
+
+    const requestAddress =
+      requestUrl instanceof URL
+        ? requestUrl.href
+        : requestUrl instanceof Request
+          ? requestUrl.url
+          : requestUrl;
+
+    expect(requestAddress).toContain('chatgpt.com/backend-api/codex/responses');
+    expect(requestAddress).not.toContain('other.test');
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+const resolver = staticCodexResolver();
 
 describe('createOpenAICodexModelClient', () => {
   it('discards a broken title send before releasing the recovered text', async () => {
@@ -535,6 +571,10 @@ describe('createOpenAICodexModelClient', () => {
   });
 
   it('sanitizes an upstream rejection from the stream result', async () => {
+    const warning = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
     const providerModel = new MockLanguageModelV3({
       provider: 'openai.responses',
       modelId: 'gpt-test',
@@ -587,6 +627,10 @@ describe('createOpenAICodexModelClient', () => {
     });
     await expect(result.text).rejects.toBeInstanceOf(ProviderFailure);
     await expect(result.text).rejects.not.toThrow(secret);
+    expect(warning.mock.calls).toContainEqual([
+      'Codex Credential codex-login needs login; run pnpm --filter api credential:login codex-login',
+    ]);
+    warning.mockRestore();
   });
 
   describe('provider-options invariants (provider-options)', () => {

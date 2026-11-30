@@ -27,7 +27,7 @@ import { createOpenAICodexModelClient } from './openai-codex-model-client';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
 import { createOpenCodeGoModelClient } from './opencode-go-model-client';
-import type { CredentialResolverPort } from '../credential-store/credential-request';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 const ID = '0192f3a4-5b6c-7d8e-9f01-00000000000a';
 const ID2 = '0192f3a4-5b6c-7d8e-9f01-00000000000b';
@@ -146,16 +146,7 @@ const base = {
 
 const codexCredential = {
   credentialName: 'codex',
-  resolver: {
-    resolve: () =>
-      Promise.resolve({
-        kind: 'openai-codex' as const,
-        version: 1,
-        accessToken: 'sk-test',
-        accountId: 'acct',
-      }),
-    recover: () => Promise.resolve(null),
-  } satisfies CredentialResolverPort,
+  resolver: staticCodexResolver('sk-test', 'acct'),
 };
 
 /** An unstored read image the current attempt holds, or does not. */

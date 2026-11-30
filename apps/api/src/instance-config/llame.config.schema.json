@@ -453,22 +453,13 @@
         {
           "if": { "properties": { "type": { "const": "opencode-go" } } },
           "then": {
-            "anyOf": [{ "required": ["key"] }, { "required": ["credential"] }],
-            "properties": { "baseUrl": false, "accountId": false }
+            "properties": { "baseUrl": false }
           }
         },
         {
           "if": { "properties": { "type": { "const": "system-one" } } },
           "then": {
-            "required": ["baseUrl"],
-            "anyOf": [{ "required": ["key"] }, { "required": ["credential"] }],
-            "properties": { "accountId": false }
-          }
-        },
-        {
-          "if": { "properties": { "type": { "const": "cohere-rerank" } } },
-          "then": {
-            "properties": { "accountId": false }
+            "required": ["baseUrl"]
           }
         }
       ]

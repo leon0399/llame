@@ -22,8 +22,9 @@ import {
   type ProviderConfig,
 } from '../instance-config/llame-config';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { CredentialResolver } from '../credential-store/credential-resolver';
+import { requestCredentialOf } from '../credential-store/credential-request';
 
+import { CredentialResolver } from '../credential-store/credential-resolver';
 import { QUEUE, type Queue } from '../queue/queue';
 import {
   type EmbeddingBackend,
@@ -104,18 +105,13 @@ export function resolveEmbeddingBackendConfig(
     `embeddingModels[${model.id}]`,
   );
 
-  const providerKey = 'key' in provider ? provider.key : null;
-
   const config: OpenAIEmbeddingBackendConfig = {
     providerModelId: model.providerModelId,
     dimensions: model.dimensions,
     batchSize: model.batchSize,
     baseUrl: providerBaseUrl(provider),
     headers: provider.headers,
-    credential:
-      provider.type !== 'openai-codex' && provider.credential !== null
-        ? { kind: 'stored', name: provider.credential }
-        : { kind: 'config', key: providerKey },
+    credential: requestCredentialOf(provider),
   };
 
   if (model.documentPrefix !== undefined) {

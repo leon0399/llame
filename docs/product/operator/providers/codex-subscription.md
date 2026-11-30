@@ -70,18 +70,17 @@ complete safely, the Credential needs a new login. The owner sees:
 The operator log names `pnpm --filter api credential:login personal-codex`.
 Complete the login before the owner retries the failed request.
 
-## Disconnect
-
-Remove the provider and its model entries, restore any affected defaults, and
-run:
+Keep the provider reference in the configuration while running:
 
 ```bash
 pnpm --filter api credential:disconnect personal-codex
 ```
 
-The command tries to revoke the Codex grant when its encryption key is
-available, then deletes the stored login. If the key is missing, it deletes
-the row without attempting revocation. Existing Chats and Run history remain.
+The command deletes the stored login, then tries to revoke the Codex grant
+when its encryption key is available. If the key is missing, it deletes the
+row without attempting revocation. After disconnect completes, remove the
+provider and its model entries, restore any affected defaults, and restart.
+Existing Chats and Run history remain.
 
 ## Quota failures
 
@@ -105,16 +104,13 @@ resolved `billing` value at write time. A record stamped
 `billing: "subscription"` or `billing: "free"` marks any declared-price cost as
 notional, not billed per token. Billing never changes cost calculation.
 
-## Live verification
+## Pre-cutover live verification
 
 On 2026-09-11, a file-backed ChatGPT login on the operator machine completed a
 bounded proof with `codex-cli 0.154.0`, Node `v22.23.2`, `ai 6.0.256`, and
-`@ai-sdk/openai 3.0.97`. The manually configured `gpt-5.6-terra` model passed
-streaming, an authorized tool continuation, cancellation, compaction, and
-text-based title generation. The entitlement accepted these requests; no quota
-limit was observed. Synthetic 401/403/429 fixtures cover revocation, re-login,
-restart, and manual retry behavior because deliberately revoking a live
-operator credential would disrupt normal access.
+`@ai-sdk/openai 3.0.97`. This was the pre-cutover implementation. Its fixtures
+covered re-login, restart, and manual retry behavior. It is not evidence for
+the managed Credential flow.
 
 Automatic model discovery, per-user account selection, and Claude subscription
 acceptance remain follow-ups. This alpha serves #753 and the OpenAI portion of #752;

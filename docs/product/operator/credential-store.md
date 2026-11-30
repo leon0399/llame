@@ -90,8 +90,8 @@ the access token expires. If a refresh cannot complete safely, the owner sees
 that the Credential needs a new login by the operator. Run the login command
 again, then ask the owner to retry the failed request.
 
-`credential:disconnect <name>` tries to revoke the grant when its encryption
-key is available, then deletes the stored login. If the key is missing, the
+`credential:disconnect <name>` deletes the stored login, then tries to revoke
+the grant when its encryption key is available. If the key is missing, the
 command deletes the row without attempting revocation.
 
 See the [Codex subscription provider guide](providers/codex-subscription.md)

@@ -116,9 +116,9 @@
       "type": "anthropic-messages",
       "key": "{env:ANTHROPIC_API_KEY:-}",
     },
-    // A ChatGPT/Codex subscription uses fixed transport settings and a
-    // file-backed `codex login` credential snapshot. See
-    // docs/product/operator/providers/codex-subscription.md for the required stop/re-login/restart flow.
+    // A ChatGPT/Codex subscription uses a stored login. Run
+    // `pnpm --filter api credential:login <name>` to set one up. See
+    // docs/product/operator/providers/codex-subscription.md for configuration.
     // {
     //   "id": "personal-codex",
     //   "type": "openai-codex",

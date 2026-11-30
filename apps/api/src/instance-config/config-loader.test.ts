@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { InstanceConfigError } from '@workspace/config-interpolation';
+import { renderRequestHeaders } from '../models/request-headers';
 import { toPublicModel } from '../models/model-catalog';
 import { resolveEmbeddingBackendConfig } from '../search/search-embed.worker';
 import {
@@ -2318,7 +2319,10 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
     ]);
   });
 
-  it('A referenced Credential with no login starts', () => {
+  it.each([
+    'A referenced Credential with no login starts',
+    'Codex credentials resolve at startup',
+  ])('%s', () => {
     writeConfig(`{
       "providers": [{
         "id": "personal-codex",
@@ -2341,25 +2345,6 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
       new Map([['codex', 'openai-codex']]),
     );
   });
-
-  it('Codex credentials resolve at startup', () => {
-    writeConfig(`{
-      "providers": [{
-        "id": "personal-codex",
-        "type": "openai-codex",
-        "credential": "codex"
-      }]
-    }`);
-
-    const config = loadInstanceConfig();
-
-    expect(config.providers[0]).toMatchObject({
-      type: 'openai-codex',
-      credential: 'codex',
-    });
-    expect(config.credentialReferences.get('codex')).toBe('openai-codex');
-  });
-
   it.each([
     [{ id: 'personal-codex', type: 'openai-codex' }, 'credential'],
     [
@@ -2404,9 +2389,18 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
       loadInstanceConfig();
       expect.unreachable('expected Codex configuration to fail');
     } catch (error) {
-      expect(errorMessage(error)).toContain(field);
-      expect(errorMessage(error)).not.toContain('inline-secret');
-      expect(errorMessage(error)).not.toContain('account-id');
+      const message = errorMessage(error);
+
+      const fieldPath =
+        field === 'accountId' || field === 'baseUrl'
+          ? `/providers[personal-codex]/${field}`
+          : field === 'credential' && !('credential' in provider)
+            ? "/providers[personal-codex]: must have required property 'credential'"
+            : `providers[personal-codex].${field}`;
+
+      expect(message).toContain(fieldPath);
+      expect(message).not.toContain('inline-secret');
+      expect(message).not.toContain('account-id');
     }
   });
   it('A header and a Codex provider share a name', () => {
@@ -4358,7 +4352,7 @@ describe('loadInstanceConfig — opencode-go providers (opencode-go-provider, ta
       loadInstanceConfig();
       expect.unreachable('expected a missing Go credential to fail');
     } catch (error) {
-      expect(errorMessage(error)).toContain('must match a schema in anyOf');
+      expect(errorMessage(error)).toContain('providers[opencode-go].key');
     }
   });
 
@@ -5597,16 +5591,23 @@ describe('loadInstanceConfig — configured credential set', () => {
   });
 
   it('The account ID, session value, and folder ID are not members', () => {
-    const members = credentialsOf(`{
+    writeConfig(`{
       "providers": [
         { "id": "r", "type": "openai-responses", "key": "sk-responses-canary-9f3a2b7c" },
         { "id": "c", "type": "openai-completions", "key": "sk-completions-canary-9f3a2b7c", "baseUrl": "https://endpoint.invalid/v1" },
         { "id": "a", "type": "anthropic-messages", "key": "sk-anthropic-canary-9f3a2b7c" },
-        { "id": "x", "type": "openai-codex", "credential": "managed-codex", "headers": { "X-Account-Id": "account-canary-9f3a2b", "X-Session-Id": "{session:id}" } },
+        { "id": "x", "type": "openai-codex", "credential": "managed-codex", "headers": { "X-Session-Id": "{session:id}" } },
         { "id": "g", "type": "opencode-go", "key": "sk-opencode-go-canary-9f3a2b7c" },
         { "id": "s", "type": "system-one", "key": "sk-system-one-canary-9f3a2b7c", "baseUrl": "https://system-one.invalid/v1" },
         { "id": "keyless", "type": "openai-responses" }
       ],
+      "mcpServers": {
+        "remote": {
+          "type": "http",
+          "url": "https://mcp.example/mcp",
+          "headers": { "X-Account-Id": "account-canary-9f3a2b" }
+        }
+      },
       "webSearch": {
         "engines": [
           { "id": "yandex", "type": "yandex", "key": "yandex-canary-9f3a2b7c", "searchType": "com", "folderId": "b1g-folder-id" }
@@ -5614,7 +5615,17 @@ describe('loadInstanceConfig — configured credential set', () => {
         "chain": ["yandex"]
       }
     }`);
+    const config = loadInstanceConfig();
+    const sessionValue = 'sess-canary-9f3a2b';
 
+    const sessionHeader = renderRequestHeaders(
+      config.providers.find((provider) => provider.id === 'x')?.headers ?? {},
+      sessionValue,
+    );
+
+    const members = configuredCredentials(config);
+
+    expect(sessionHeader.headers['X-Session-Id']).toBe(sessionValue);
     expect(members).toEqual(
       expect.arrayContaining([
         'sk-responses-canary-9f3a2b7c',
@@ -5626,9 +5637,8 @@ describe('loadInstanceConfig — configured credential set', () => {
       ]),
     );
     expect(members).not.toContain('account-canary-9f3a2b');
-    expect(members).not.toContain('sess-canary-9f3a2b');
+    expect(members).not.toContain(sessionValue);
     expect(members).not.toContain('b1g-folder-id');
-    expect(members).not.toContain('codex-key-canary-9f3a2b7c');
   });
 
   it('takes web search engine keys and not a yandex folderId', () => {
@@ -5785,14 +5795,22 @@ describe('loadInstanceConfig — configured credential set', () => {
           refresh_token: 'rt-1234567890abcdef',
           id_token: 'id-1234567890abcdef',
         },
+        last_refresh: '2026-11-30T12:00:00Z',
       }),
     );
 
     const members = credentialsOf(
-      `{ "providers": [{ "id": "c", "type": "openai-codex", "credential": "codex" }] }`,
+      `{ "providers": [{ "id": "c", "type": "openai-responses", "key": "{path:${authFile}|json:/tokens/access_token}" }] }`,
     );
 
-    expect(members).toEqual([]);
+    expect(members).toEqual(
+      expect.arrayContaining([
+        'at-1234567890abcdef',
+        'rt-1234567890abcdef',
+        'id-1234567890abcdef',
+      ]),
+    );
+    expect(members).not.toContain('2026-11-30T12:00:00Z');
   });
 
   it('takes the POSTGRES_URL password and PGPASSWORD, never the whole URL', () => {
@@ -6061,7 +6079,7 @@ describe('loadInstanceConfig — managed provider Credentials', () => {
 
   it('OpenCode Go provider requires a key or Credential', () => {
     writeConfig('{ "providers": [{ "id": "go", "type": "opencode-go" }] }');
-    expect(() => loadInstanceConfig()).toThrow('must match a schema in anyOf');
+    expect(() => loadInstanceConfig()).toThrow('providers[go].key');
   });
 
   it.each([{}, { key: '' }])('The default endpoint needs a key', (entry) => {

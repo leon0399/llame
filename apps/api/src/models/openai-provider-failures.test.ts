@@ -9,6 +9,7 @@ import { createOpenAIModelClient } from './openai-model-client';
 import { ProviderFailure } from './provider-failure/provider-failure';
 import { createAnthropicModelClient } from './anthropic-model-client';
 import type { CredentialResolverPort } from '../credential-store/credential-request';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 vi.mock('node:timers/promises', () => ({
   setTimeout: () => Promise.resolve(),
@@ -41,16 +42,7 @@ function codexResolver(
   accessToken: string,
   accountId: string,
 ): CredentialResolverPort {
-  return {
-    resolve: () =>
-      Promise.resolve({
-        kind: 'openai-codex',
-        version: 1,
-        accessToken,
-        accountId,
-      }),
-    recover: () => Promise.resolve(null),
-  };
+  return staticCodexResolver(accessToken, accountId);
 }
 
 describe('OpenAI Responses provider failures', () => {

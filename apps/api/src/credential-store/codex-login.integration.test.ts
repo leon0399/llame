@@ -373,12 +373,7 @@ describe('Codex login', () => {
     const codexHome = path.join(home, '.codex');
     fs.mkdirSync(codexHome);
     const authFile = path.join(codexHome, 'auth.json');
-    const authBytes = Buffer.from('{"cli":"must stay untouched"}');
-    fs.writeFileSync(authFile, authBytes);
-    const fixedTime = new Date('2026-01-01T00:00:00Z');
-    fs.utimesSync(authFile, fixedTime, fixedTime);
-    const originalBytes = fs.readFileSync(authFile);
-    const originalMtime = fs.statSync(authFile).mtimeMs;
+    fs.mkdirSync(authFile);
     const observed: Array<string> = [];
     const previousHome = process.env.HOME;
     const previousCodexHome = process.env.CODEX_HOME;
@@ -447,8 +442,7 @@ describe('Codex login', () => {
       expect(headers.get('chatgpt-account-id')).toBe(accountId);
       expect(observed).toEqual([]);
       spies.forEach((spy) => spy.mockRestore());
-      expect(fs.readFileSync(authFile)).toEqual(originalBytes);
-      expect(fs.statSync(authFile).mtimeMs).toBe(originalMtime);
+      expect(fs.statSync(authFile).isDirectory()).toBe(true);
     } finally {
       spies.forEach((spy) => spy.mockRestore());
 

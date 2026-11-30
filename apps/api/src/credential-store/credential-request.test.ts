@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { Logger } from '@nestjs/common';
+import type { CredentialKind, ResolvedCredential } from './credential-resolver';
 import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import {
   CredentialRefreshUnavailableError,
@@ -14,11 +15,13 @@ import {
   deferredRenderedHeaders,
 } from './credential-request';
 import type { CredentialKind, ResolvedCredential } from './credential-resolver';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 describe('credential request', () => {
-  it('maps unusable credentials to auth failures', () => {
+  it('maps unusable Codex credentials to auth failures', () => {
     const failure = credentialFailure(
       new CredentialUnusableError('provider-token', 'undecryptable'),
+      'openai-codex',
     );
 
     expect(failure).toBeInstanceOf(ProviderFailure);
@@ -30,17 +33,19 @@ describe('credential request', () => {
 
   it('maps unavailable refresh to an unreachable failure', () => {
     expect(
-      credentialFailure(new CredentialRefreshUnavailableError()),
+      credentialFailure(
+        new CredentialRefreshUnavailableError(),
+        'openai-codex',
+      ),
     ).toMatchObject({
       code: 'unreachable',
       message: 'Credential refresh is unavailable.',
     });
   });
-
   it('leaves credential store errors unchanged', () => {
     const error = new CredentialStoreError(new Error('database unavailable'));
 
-    expect(credentialFailure(error)).toBeUndefined();
+    expect(credentialFailure(error, 'openai-codex')).toBeUndefined();
   });
 
   it('does not recover a configured key', async () => {
@@ -122,18 +127,17 @@ describe('credential request', () => {
   });
 
   it('renders a Codex provider credential header through the resolver', async () => {
+    const codex = staticCodexResolver('codex-token', 'codex-account');
+
     const resolve = vi.fn(
       (name: string, kind: CredentialKind): Promise<ResolvedCredential> =>
-        Promise.resolve(
-          name === 'header-secret' && kind === 'api-key'
-            ? { kind: 'api-key', version: 1, key: 'header-value' }
-            : {
-                kind: 'openai-codex',
-                version: 1,
-                accessToken: 'codex-token',
-                accountId: 'codex-account',
-              },
-        ),
+        name === 'header-secret' && kind === 'api-key'
+          ? Promise.resolve({
+              kind: 'api-key',
+              version: 1,
+              key: 'header-value',
+            })
+          : codex.resolve(name, kind),
     );
 
     const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
@@ -159,19 +163,14 @@ describe('credential request', () => {
   it('recovers with the last Codex access token sent', async () => {
     const recover = vi.fn().mockResolvedValue(null);
 
+    const codexResolver = staticCodexResolver(
+      'last-access-token',
+      'account-id',
+    );
+
     const requestFetch = createCredentialFetch({
       base: vi.fn<typeof fetch>().mockResolvedValue(new Response('ok')),
-      resolver: {
-        resolve: vi.fn(() =>
-          Promise.resolve({
-            kind: 'openai-codex' as const,
-            version: 1,
-            accessToken: 'last-access-token',
-            accountId: 'account-id',
-          }),
-        ),
-        recover,
-      },
+      resolver: { ...codexResolver, recover },
       credential: { kind: 'codex', name: 'operator-codex' },
       authorize: () => undefined,
     });
@@ -215,7 +214,37 @@ describe('credential request', () => {
     });
     expect(base).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledWith(
-      'Credential operator-codex needs login; run pnpm --filter api credential:login operator-codex',
+      'Credential operator-codex needs renewal; run pnpm --filter api credential:login operator-codex',
+    );
+    warn.mockRestore();
+  });
+
+  it('logs the import command for an unusable api-key Credential', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+
+    const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+    const requestFetch = createCredentialFetch({
+      base,
+      resolver: {
+        resolve: vi.fn(() =>
+          Promise.reject(new CredentialUnusableError('gateway', 'needs_login')),
+        ),
+        recover: vi.fn(),
+      },
+      credential: { kind: 'stored', name: 'gateway' },
+      authorize: (headers, key) =>
+        headers.set('authorization', `Bearer ${key}`),
+    });
+
+    await expect(
+      requestFetch('https://provider.example.test'),
+    ).rejects.toMatchObject({ code: 'auth' });
+    expect(base).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      'Credential gateway needs renewal; run pnpm --filter api credential:import gateway',
     );
     warn.mockRestore();
   });

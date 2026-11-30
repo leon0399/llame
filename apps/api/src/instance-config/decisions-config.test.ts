@@ -444,7 +444,7 @@ describe('system-one provider config', () => {
       ],
     });
 
-    expect(() => loadInstanceConfig()).toThrow('must match a schema in anyOf');
+    expect(() => loadInstanceConfig()).toThrow('providers[native].key');
   });
 
   it('requires a system-one provider to carry a baseUrl', () => {

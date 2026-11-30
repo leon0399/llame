@@ -15,7 +15,7 @@
   encrypts and every listed key decrypts. When a configuration file is
   present, the API and the worker refuse to start if the store holds rows and
   `credentialStore.keys` is empty, or if a row uses a key id that no listed key
-  has; the second error names that key id. Nothing reads the store yet.
+  has; the second error names that key id.
 - A stored Codex login refreshes before it expires, in every API and worker
   process. One process refreshes under a database lease, and the others wait
   for its result. The start of each exchange is recorded before the refresh

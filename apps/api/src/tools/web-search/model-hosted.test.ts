@@ -4,7 +4,7 @@ import { isString } from '@workspace/runtime-safety';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProviderFailure } from '../../models/provider-failure/provider-failure';
-import type { CredentialResolverPort } from '../../credential-store/credential-request';
+import { staticCodexResolver } from '../../testing/codex-test-resolver';
 import { asDouble } from '../../testing/support';
 
 import {
@@ -609,16 +609,7 @@ describe('provider failures through the real clients', () => {
 
   const codexCredential = {
     credentialName: 'codex',
-    resolver: {
-      resolve: () =>
-        Promise.resolve({
-          kind: 'openai-codex' as const,
-          version: 1,
-          accessToken: secret,
-          accountId: 'account-id',
-        }),
-      recover: () => Promise.resolve(null),
-    } satisfies CredentialResolverPort,
+    resolver: staticCodexResolver(secret, 'account-id'),
   };
 
   const FAILURES = [

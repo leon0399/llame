@@ -20,18 +20,12 @@ import type { ChatIdentity, ModelClient } from './model-client';
 import { createModelClient } from './model-client-factory';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
-import type { CredentialResolverPort } from '../credential-store/credential-request';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
-const codexResolver: CredentialResolverPort = {
-  resolve: () =>
-    Promise.resolve({
-      kind: 'openai-codex',
-      version: 1,
-      accessToken: KEY,
-      accountId: 'account-id',
-    }),
-  recover: () => Promise.resolve(null),
-};
+const codexResolver = staticCodexResolver(
+  'CONFIGURED-KEY-CANARY-4c1d',
+  'account-id',
+);
 
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 

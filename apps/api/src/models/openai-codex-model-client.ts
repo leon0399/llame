@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createOpenAI } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { isNumber, isRecord } from '@workspace/runtime-safety';
@@ -11,9 +12,14 @@ import type { ModelInput, TokenPrice } from './model-catalog';
 import type { ProviderOptionRecord } from './provider-options';
 import type { RequestHeaderTemplates } from './request-headers';
 import { ProviderFailure } from './provider-failure/provider-failure';
-import type { CredentialResolverPort } from '../credential-store/credential-request';
+import {
+  needsLoginMessage,
+  type CredentialResolverPort,
+} from '../credential-store/credential-request';
 
 export const CODEX_RESPONSES_BASE_URL = 'https://chatgpt.com/backend-api/codex';
+
+const logger = new Logger('OpenAICodexModelClient');
 
 type OpenAICodexModelClientConfig = {
   credentialName: string;
@@ -69,26 +75,28 @@ function codexStatusMessage(
   statusCode: number | undefined,
   credentialName: string,
 ): string {
-  if (statusCode === 401 || statusCode === 403) {
-    return `Credential \`${credentialName}\` needs a new login by the operator.`;
-  }
+  if (statusCode === 401 || statusCode === 403)
+    return needsLoginMessage(credentialName);
 
-  if (statusCode === 429) {
+  if (statusCode === 429)
     return 'Codex subscription limit reached. Retry manually later.';
-  }
 
   return 'Codex subscription request failed.';
 }
 
 function sanitizeCodexError(error: unknown, credentialName: string): Error {
   if (error instanceof ProviderFailure) return error;
-
   const statusCode = directHttpStatus(error);
 
-  const bounded = new Error(codexStatusMessage(statusCode, credentialName));
+  if (statusCode === 401 || statusCode === 403)
+    logger.warn(
+      `Codex Credential ${credentialName} needs login; run pnpm --filter api credential:login ${credentialName}`,
+    );
 
+  const bounded = new Error(codexStatusMessage(statusCode, credentialName));
   // The numeric status is not sensitive, and callers that classify a failure
   // (a hosted web search engine) read it from the bounded error.
+
   return statusCode === undefined
     ? bounded
     : Object.assign(bounded, { statusCode });
