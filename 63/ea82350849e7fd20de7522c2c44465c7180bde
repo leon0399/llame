@@ -1,0 +1,63 @@
+apps/machine/tests/search.rs
+  e5326c2b0e6e884e 805-808,812,814-817,830-834
+  f0c3ca5209bef2c5 872-904
+  2879bae392887dd5 948,952-953,955,957,959-961,974
+crates/machine-grep/src/lib.rs
+  2879bae392887dd5 475,525-527,529-531,533-538,552
+  e5326c2b0e6e884e 29,142-170,423,436,528,633-635,637-641,654-655,670-673,691-692,703-705,711,720-723,727,754-759
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "63ea82350849e7fd20de7522c2c44465c7180bde",
+  "prompts": {
+    "2879bae392887dd5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22d72-1bdd-7240-b504-bd6e0e15fca0",
+        "model": "gpt-5.6-luna"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 24,
+      "total_deletions": 16,
+      "accepted_lines": 23,
+      "overriden_lines": 0
+    },
+    "95fc8f4d11e5778a": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22d1d-89f8-7d30-b96f-6dbca228a08d",
+        "model": "gpt-5.6-luna"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 909,
+      "total_deletions": 168,
+      "accepted_lines": 858,
+      "overriden_lines": 0
+    },
+    "e5326c2b0e6e884e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22cae-0adb-71a1-ad94-472e3e5e9d78",
+        "model": "gpt-5.6-luna"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 92,
+      "total_deletions": 64,
+      "accepted_lines": 78,
+      "overriden_lines": 1
+    },
+    "f0c3ca5209bef2c5": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a22d77-33c4-72e1-8237-d1a6648654d2",
+        "model": "gpt-5.6-luna"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 34,
+      "total_deletions": 0,
+      "accepted_lines": 34,
+      "overriden_lines": 0
+    }
+  }
+}
