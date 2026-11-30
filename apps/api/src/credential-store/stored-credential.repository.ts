@@ -112,6 +112,29 @@ export class StoredCredentialRepository {
       return row;
     });
   }
+  async reencrypt(input: {
+    readonly id: string;
+    readonly expectedVersion: number;
+  } & SealedPayload): Promise<Row | undefined> {
+    return this.systemTransaction(async (tx) => {
+      const [row] = await tx
+        .update(storedCredentials)
+        .set({
+          keyId: input.keyId,
+          payloadFormat: input.payloadFormat,
+          payload: input.payload,
+          version: sql`${storedCredentials.version} + 1`,
+          updatedAt: sql`now()`,
+        })
+        .where(sql`${atVersion(input.id, input.expectedVersion)}
+          and ${storedCredentials.refreshOwner} is null
+          and ${storedCredentials.exchangeVersion} is null`)
+        .returning();
+
+      return row;
+    });
+  }
+
 
   async markNeedsLogin(input: {
     readonly id: string;

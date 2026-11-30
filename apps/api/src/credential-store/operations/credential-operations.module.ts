@@ -1,0 +1,37 @@
+import { Module } from '@nestjs/common';
+
+import { CoreInfraModule } from '../../core-infra.module';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { CodexLoginService } from '../codex-login';
+import { CREDENTIAL_KEY_RING } from '../credential-key-ring';
+import { parseCredentialKeys } from '../credential-keys';
+import type { CredentialKind } from '../credential-resolver';
+import { CredentialStoreModule } from '../credential-store.module';
+import { StoredCredentialRepository } from '../stored-credential.repository';
+import { CREDENTIAL_REFERENCES, CredentialOperations } from '../credential-operations';
+
+@Module({
+  imports: [CoreInfraModule, CredentialStoreModule],
+  providers: [CredentialOperations, CodexLoginService],
+})
+export class CredentialCommandModule {}
+
+@Module({
+  imports: [CoreInfraModule],
+  providers: [
+    StoredCredentialRepository,
+    {
+      provide: CREDENTIAL_KEY_RING,
+      inject: [InstanceConfigService],
+      useFactory: (config: InstanceConfigService) =>
+        parseCredentialKeys(config.config.credentialStore.keys),
+    },
+    {
+      provide: CREDENTIAL_REFERENCES,
+      useValue: new Map<string, CredentialKind>(),
+    },
+    CredentialOperations,
+    CodexLoginService,
+  ],
+})
+export class CredentialMaintenanceModule {}
