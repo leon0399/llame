@@ -807,13 +807,8 @@ function resolveCredentialKeys(
 function credentialKeyConfigError(
   error: CredentialKeyError,
 ): InstanceConfigError {
-  const reason =
-    error.reason === 'not_base64_32_bytes'
-      ? 'must be base64 of exactly 32 bytes'
-      : 'duplicates an earlier key';
-
   return new InstanceConfigError(
-    `credentialStore.keys[${error.index}]: ${reason}`,
+    `credentialStore.keys[${error.index}]: ${error.message}`,
   );
 }
 

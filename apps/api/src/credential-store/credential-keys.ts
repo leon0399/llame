@@ -17,8 +17,8 @@ export class CredentialKeyError extends Error {
   ) {
     super(
       reason === 'duplicate_key_id'
-        ? `credential key at index ${index} has a duplicate key id`
-        : `credential key at index ${index} is not base64 of 32 bytes`,
+        ? 'duplicates an earlier key'
+        : 'must be base64 of exactly 32 bytes',
     );
     this.name = 'CredentialKeyError';
   }
@@ -26,30 +26,18 @@ export class CredentialKeyError extends Error {
 
 function parseKey(value: string, index: number): CredentialKey {
   const trimmed = value.trim();
-  const hasStandardAlphabet = /[+/]/.test(trimmed);
-  const hasUrlAlphabet = /[-_]/.test(trimmed);
 
   if (
-    !trimmed ||
-    (hasStandardAlphabet && hasUrlAlphabet) ||
-    !/^[A-Za-z0-9+/_-]*={0,2}$/.test(trimmed)
+    !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(
+      trimmed,
+    )
   ) {
     throw new CredentialKeyError(index, 'not_base64_32_bytes');
   }
 
-  const standard = trimmed.replaceAll('-', '+').replaceAll('_', '/');
-  const withoutPadding = standard.replace(/=+$/, '');
-  const material = Buffer.from(standard, 'base64');
-  const encoded = material.toString('base64');
-  const canonicalWithoutPadding = encoded.replace(/=+$/, '');
-  const suppliedPadding = standard.length - withoutPadding.length;
-  const expectedPadding = encoded.length - canonicalWithoutPadding.length;
+  const material = Buffer.from(trimmed, 'base64');
 
-  if (
-    material.length !== 32 ||
-    canonicalWithoutPadding !== withoutPadding ||
-    (suppliedPadding > 0 && suppliedPadding !== expectedPadding)
-  ) {
+  if (material.length !== 32 || material.toString('base64') !== trimmed) {
     throw new CredentialKeyError(index, 'not_base64_32_bytes');
   }
 

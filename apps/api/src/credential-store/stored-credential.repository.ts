@@ -2,33 +2,31 @@ import { Inject, Injectable } from '@nestjs/common';
 import { eq, sql } from 'drizzle-orm';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 
-import { storedCredentials } from '../db/schema';
+import {
+  storedCredentials,
+  type StoredCredentialKind,
+  type StoredCredentialService,
+} from '../db/schema';
+import type { SealedPayload } from './credential-cipher';
 
-export const CREDENTIAL_SYSTEM_MARKER = sql`select set_config('app.credential_system', '1', true)`;
+const CREDENTIAL_SYSTEM_MARKER = sql`select set_config('app.credential_system', '1', true)`;
 
 type Row = typeof storedCredentials.$inferSelect;
 
-type InsertInstallationInput = {
-  readonly id?: string;
+type InsertInstallationInput = SealedPayload & {
+  readonly id: string;
   readonly name: string;
-  readonly service: string;
-  readonly kind: string;
-  readonly keyId: string;
-  readonly payloadFormat: number;
-  readonly payload: Buffer;
+  readonly service: StoredCredentialService;
+  readonly kind: StoredCredentialKind;
   readonly expiresAt: Date | null;
   readonly accountLabel: string | null;
 };
 
-type ReplacePayloadInput = {
+type ReplacePayloadInput = SealedPayload & {
   readonly id: string;
-  readonly expectedVersion: bigint | number;
-  readonly keyId: string;
-  readonly payloadFormat: number;
-  readonly payload: Buffer;
+  readonly expectedVersion: number;
   readonly expiresAt: Date | null;
   readonly accountLabel: string | null;
-  readonly status?: 'active';
 };
 
 @Injectable()
@@ -93,7 +91,7 @@ export class StoredCredentialRepository {
           payload: input.payload,
           expiresAt: input.expiresAt,
           accountLabel: input.accountLabel,
-          status: input.status ?? 'active',
+          status: 'active',
           version: sql`${storedCredentials.version} + 1`,
           refreshOwner: null,
           refreshLeaseUntil: null,
@@ -112,7 +110,7 @@ export class StoredCredentialRepository {
 
   async markNeedsLogin(input: {
     readonly id: string;
-    readonly expectedVersion: bigint | number;
+    readonly expectedVersion: number;
   }): Promise<Row | undefined> {
     return this.db.transaction(async (tx) => {
       await tx.execute(CREDENTIAL_SYSTEM_MARKER);
@@ -139,7 +137,7 @@ export class StoredCredentialRepository {
 
   async deleteById(input: {
     readonly id: string;
-    readonly expectedVersion: bigint | number;
+    readonly expectedVersion: number;
   }): Promise<boolean> {
     return this.db.transaction(async (tx) => {
       await tx.execute(CREDENTIAL_SYSTEM_MARKER);
@@ -154,15 +152,18 @@ export class StoredCredentialRepository {
     });
   }
 
-  async distinctKeyIds(): Promise<ReadonlyArray<string>> {
+  async keyIdsInUse(): Promise<
+    ReadonlyArray<{ keyId: string; name: string | null }>
+  > {
     return this.db.transaction(async (tx) => {
       await tx.execute(CREDENTIAL_SYSTEM_MARKER);
 
-      const rows = await tx
-        .selectDistinct({ keyId: storedCredentials.keyId })
+      return tx
+        .select({
+          keyId: storedCredentials.keyId,
+          name: storedCredentials.name,
+        })
         .from(storedCredentials);
-
-      return rows.map(({ keyId }) => keyId);
     });
   }
 

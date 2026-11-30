@@ -1,14 +1,17 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Test } from '@nestjs/testing';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { randomUUID } from 'node:crypto';
 
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-
-import { sealPayload } from './credential-cipher';
-import { CredentialKeyCheck } from './credential-key-check';
+import { CoreInfraModule } from '../core-infra.module';
+import { CredentialStoreModule } from './credential-store.module';
 import { parseCredentialKeys } from './credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
+import { sealPayload } from './credential-cipher';
+import type { PayloadBinding } from './credential-cipher';
 
 const hasDb = !!process.env.POSTGRES_URL;
 const d = hasDb ? describe : describe.skip;
@@ -22,40 +25,35 @@ const otherKey = Buffer.alloc(32, 4).toString('base64');
 d('CredentialKeyCheck', () => {
   let sql: SqlClient;
   let repository: StoredCredentialRepository;
+  let tempDir: string;
+  let originalConfigPath: string | undefined;
   const insertedIds: Array<string> = [];
 
-  async function check(
-    configPath: string | undefined,
-    keys: Array<string>,
-    repo: Pick<StoredCredentialRepository, 'distinctKeyIds'> = repository,
-  ) {
+  function configFile(keys: ReadonlyArray<string>): string {
+    const path = join(tempDir, `config-${randomUUID()}.jsonc`);
+    writeFileSync(path, JSON.stringify({ credentialStore: { keys } }));
+    process.env.LLAME_CONFIG_PATH = path;
+
+    return path;
+  }
+
+  async function createModule() {
     const moduleRef = await Test.createTestingModule({
-      providers: [
-        CredentialKeyCheck,
-        {
-          provide: InstanceConfigService,
-          useValue: { configPath, config: { credentialStore: { keys } } },
-        },
-        { provide: StoredCredentialRepository, useValue: repo },
-      ],
+      imports: [CoreInfraModule, CredentialStoreModule],
     }).compile();
 
-    return {
-      checker: moduleRef.get(CredentialKeyCheck),
-      close: () => moduleRef.close(),
-    };
+    return moduleRef;
   }
 
   async function seed(name: string): Promise<string> {
     const id = randomUUID();
 
-    const binding = {
+    const binding: PayloadBinding = {
       id,
       ownerUserId: null,
       name,
       service: 'static',
       kind: 'api_key',
-      payloadFormat: 1,
     };
 
     const sealed = sealPayload(parseCredentialKeys([key]), binding, {
@@ -67,9 +65,7 @@ d('CredentialKeyCheck', () => {
       name,
       service: binding.service,
       kind: binding.kind,
-      keyId: sealed.keyId,
-      payloadFormat: sealed.payloadFormat,
-      payload: sealed.payload,
+      ...sealed,
       expiresAt: null,
       accountLabel: null,
     });
@@ -83,6 +79,11 @@ d('CredentialKeyCheck', () => {
     repository = new StoredCredentialRepository(drizzle({ client: sql }));
   });
 
+  beforeEach(() => {
+    originalConfigPath = process.env.LLAME_CONFIG_PATH;
+    tempDir = mkdtempSync(join(tmpdir(), 'credential-key-check-'));
+  });
+
   afterEach(async () => {
     const ids = new Set(insertedIds.splice(0));
     const rows = await repository.listInstallation();
@@ -93,6 +94,11 @@ d('CredentialKeyCheck', () => {
           repository.deleteById({ id: row.id, expectedVersion: row.version }),
         ),
     );
+
+    if (originalConfigPath === undefined) delete process.env.LLAME_CONFIG_PATH;
+    else process.env.LLAME_CONFIG_PATH = originalConfigPath;
+
+    rmSync(tempDir, { recursive: true, force: true });
   });
 
   afterAll(async () => {
@@ -101,34 +107,40 @@ d('CredentialKeyCheck', () => {
 
   it('A removed key stops startup', async () => {
     await seed('removed-key');
-    const result = await check('/etc/llame/config.jsonc', [otherKey]);
-    await expect(result.checker.onModuleInit()).rejects.toThrow(
-      `stored Credential key id ${keyId} has no configured key in credentialStore.keys`,
+    configFile([otherKey]);
+    const moduleRef = await createModule();
+
+    await expect(moduleRef.init()).rejects.toThrow(
+      `stored Credential key id ${keyId} used by rows removed-key has no configured key in credentialStore.keys`,
     );
-    await result.close();
+    await moduleRef.close();
   });
 
   it('No stored Credential needs no key', async () => {
-    const result = await check('/etc/llame/config.jsonc', []);
-    await expect(result.checker.onModuleInit()).resolves.toBeUndefined();
-    await result.close();
+    configFile([]);
+    const moduleRef = await createModule();
+
+    await expect(moduleRef.init()).resolves.toBeUndefined();
+    await moduleRef.close();
   });
 
   it('No config file skips the key check', async () => {
     await seed('no-config');
-    const spyRepository = { distinctKeyIds: vi.fn() };
-    const result = await check(undefined, [], spyRepository);
-    await expect(result.checker.onModuleInit()).resolves.toBeUndefined();
-    expect(spyRepository.distinctKeyIds).not.toHaveBeenCalled();
-    await result.close();
+    process.env.LLAME_CONFIG_PATH = join(tempDir, 'missing.jsonc');
+    const moduleRef = await createModule();
+
+    await expect(moduleRef.init()).resolves.toBeUndefined();
+    await moduleRef.close();
   });
 
   it('A stored Credential without keys stops startup', async () => {
     await seed('missing-keys');
-    const result = await check('/etc/llame/config.jsonc', []);
-    await expect(result.checker.onModuleInit()).rejects.toThrow(
-      'credentialStore.keys',
+    configFile([]);
+    const moduleRef = await createModule();
+
+    await expect(moduleRef.init()).rejects.toThrow(
+      'credentialStore.keys: required because the store holds Credentials',
     );
-    await result.close();
+    await moduleRef.close();
   });
 });

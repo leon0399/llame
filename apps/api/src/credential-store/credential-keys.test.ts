@@ -13,22 +13,9 @@ describe('parseCredentialKeys', () => {
       expect(error).toBeInstanceOf(Error);
 
       if (error instanceof Error) {
-        expect(error.message).toContain('index 0');
-        expect(error.message).not.toContain(shortKey);
+        expect(error.message).toBe('must be base64 of exactly 32 bytes');
       }
     }
-  });
-
-  it('accepts URL-safe base64', () => {
-    const material = Buffer.alloc(32, 0xff);
-
-    const urlSafe = material
-      .toString('base64')
-      .replaceAll('+', '-')
-      .replaceAll('/', '_')
-      .replace(/=+$/, '');
-
-    expect(parseCredentialKeys([urlSafe]).primary?.material).toEqual(material);
   });
 
   it('rejects garbage', () => {

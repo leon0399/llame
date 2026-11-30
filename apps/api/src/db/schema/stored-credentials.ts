@@ -13,6 +13,12 @@ import {
 import { bytea, timestamptz } from '../columns';
 import { users } from './auth';
 
+export type StoredCredentialService = 'static' | 'openai-codex';
+
+export type StoredCredentialKind = 'api_key' | 'oauth';
+
+export type StoredCredentialStatus = 'active' | 'needs_login';
+
 export const storedCredentials = pgTable(
   'stored_credentials',
   {
@@ -21,9 +27,12 @@ export const storedCredentials = pgTable(
       onDelete: 'cascade',
     }),
     name: text('name'),
-    service: text('service').notNull(),
-    kind: text('kind').notNull(),
-    status: text('status').notNull().default('active'),
+    service: text('service').$type<StoredCredentialService>().notNull(),
+    kind: text('kind').$type<StoredCredentialKind>().notNull(),
+    status: text('status')
+      .$type<StoredCredentialStatus>()
+      .notNull()
+      .default('active'),
     version: bigint('version', { mode: 'number' }).notNull().default(1),
     keyId: text('key_id').notNull(),
     payloadFormat: smallint('payload_format').notNull(),

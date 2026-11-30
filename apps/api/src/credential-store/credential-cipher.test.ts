@@ -18,7 +18,6 @@ const binding: PayloadBinding = {
   name: 'alpha',
   service: 'static',
   kind: 'api_key',
-  payloadFormat: PAYLOAD_FORMAT,
 };
 
 const plaintext = { key: 'secret-value' };
@@ -131,13 +130,23 @@ describe('credential payload cipher', () => {
     expect(twoKeyRing.primary?.id).toBe(ringB.primary?.id);
   });
 
+  it('a new write uses the first key', () => {
+    const ring = parseCredentialKeys([
+      materialB.toString('base64'),
+      materialA.toString('base64'),
+    ]);
+
+    const sealed = sealPayload(ring, binding, plaintext);
+
+    expect(sealed.keyId).toBe(ring.primary?.id);
+  });
+
   it('rejects a static key opened as a Codex login', () => {
-    const oauthBinding = { ...binding, kind: 'oauth' };
-    const sealed = sealPayload(ringA, oauthBinding, plaintext);
+    const sealed = sealPayload(ringA, binding, plaintext);
 
     expectDecryptError(
-      () => openCodexLogin(ringA, oauthBinding, sealed),
-      'authentication_failed',
+      () => openCodexLogin(ringA, binding, sealed),
+      'unsupported_format',
     );
   });
 
