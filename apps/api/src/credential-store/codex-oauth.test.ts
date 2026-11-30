@@ -240,6 +240,265 @@ describe('refreshCodexToken', () => {
       }),
     );
   });
+  it('does not make invalid_grant permanent for other response statuses', async () => {
+    const fetcher = responseFetch(
+      503,
+      JSON.stringify({ error: 'invalid_grant' }),
+    );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('requires both the status and code for an invalid grant', async () => {
+    const fetcher = responseFetch(400, JSON.stringify({ error: 'temporary' }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('accepts a certificate error code with multiple suffix characters', async () => {
+    const fetcher = rejectedFetch('CERT_XY');
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'not_sent' });
+  });
+
+  it('accepts a non-empty ID token in a successful response', async () => {
+    const fetcher = responseFetch(
+      200,
+      JSON.stringify({ access_token: 'access', id_token: 'identity-token' }),
+    );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({
+      outcome: 'refreshed',
+      accessToken: 'access',
+      refreshToken: null,
+      idToken: 'identity-token',
+    });
+  });
+
+  it('uses the nested code when an error object contains one', async () => {
+    const fetcher = responseFetch(
+      400,
+      JSON.stringify({ error: { code: 'invalid_grant' } }),
+    );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'permanent', reason: 'invalid_grant' });
+  });
+
+  it('classifies a nested all-pre-send error as not sent', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.reject(
+        new TypeError('fetch failed', {
+          cause: {
+            errors: [
+              { code: 'ENOTFOUND' },
+              { cause: { code: 'ECONNREFUSED' } },
+            ],
+          },
+        }),
+      );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'not_sent' });
+  });
+
+  it('does not classify a mixed AggregateError as pre-send', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.reject(
+        new TypeError('fetch failed', {
+          cause: {
+            errors: [{ code: 'ENOTFOUND' }, { code: 'ECONNRESET' }],
+          },
+        }),
+      );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('counts aggregate children toward the pre-send cause depth limit', async () => {
+    type Cause = {
+      readonly cause?: Cause;
+      readonly code?: string;
+      readonly errors?: ReadonlyArray<Cause>;
+    };
+
+    let cause: Cause = { errors: [{ code: 'ENOTFOUND' }] };
+
+    for (let index = 0; index < 3; index += 1) cause = { cause };
+
+    const fetcher: typeof fetch = () =>
+      Promise.reject(new TypeError('fetch failed', { cause }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('stops classifying pre-send causes at the maximum nesting depth', async () => {
+    type Cause = { readonly code?: string; readonly cause?: Cause };
+
+    let cause: Cause = { code: 'ECONNREFUSED' };
+
+    for (let index = 0; index < 4; index += 1) cause = { cause };
+
+    const fetcher: typeof fetch = () =>
+      Promise.reject(new TypeError('fetch failed', { cause }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('rejects a matching code with an appended suffix', async () => {
+    const fetcher = rejectedFetch('ENOTFOUND-extra');
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('ignores a malformed error response body', async () => {
+    const fetcher = responseFetch(400, '{');
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('ignores an error response with a code that is not a string', async () => {
+    const fetcher = responseFetch(
+      400,
+      JSON.stringify({ error: { code: 42 }, code: 42 }),
+    );
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('rejects malformed JWT payloads and non-finite expiry values', () => {
+    expect(() => codexTokenClaims('a.b.c', null)).toThrow(CodexTokenError);
+
+    const payload = Buffer.from(
+      JSON.stringify({ exp: 1_900_000_000 }),
+    ).toString('base64url');
+
+    expect(() => codexTokenClaims(`header.${payload}`, null)).toThrow(
+      CodexTokenError,
+    );
+    expect(() =>
+      codexTokenClaims(fakeCodexJwt({ exp: Number.MAX_VALUE }), null),
+    ).toThrowError(new CodexTokenError('access token has no exp claim'));
+  });
+
+  it('treats a response without a body as an unknown error answer', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(new Response(null, { status: 400 }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('reads every chunk of a response below the body limit', async () => {
+    const encoder = new TextEncoder();
+
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(encoder.encode('{"access_token":'));
+        controller.enqueue(encoder.encode('"access"}'));
+        controller.close();
+      },
+    });
+
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(new Response(body, { status: 200 }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({
+      outcome: 'refreshed',
+      accessToken: 'access',
+      refreshToken: null,
+      idToken: null,
+    });
+  });
+
+  it('classifies invalid causes as unknown', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.reject(new TypeError('fetch failed', { cause: null }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('does not classify an empty aggregate cause as pre-send', async () => {
+    const fetcher: typeof fetch = () =>
+      Promise.reject(new TypeError('fetch failed', { cause: { errors: [] } }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('returns unknown when reading an error response body fails', async () => {
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.error(new Error('read failed'));
+      },
+    });
+
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(new Response(body, { status: 400 }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+  });
+
+  it('cancels reading once the response body reaches the limit', async () => {
+    let cancellations = 0;
+
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(65_536));
+      },
+      cancel() {
+        cancellations += 1;
+      },
+    });
+
+    const fetcher: typeof fetch = () =>
+      Promise.resolve(new Response(body, { status: 200 }));
+
+    await expect(
+      refreshCodexToken({ issuer: CODEX_ISSUER, fetch: fetcher }, 'refresh'),
+    ).resolves.toEqual({ outcome: 'unknown' });
+    expect(cancellations).toBe(1);
+  });
+
+  it('ignores malformed ID token claims', () => {
+    expect(
+      codexTokenClaims(fakeCodexJwt({ exp: 1_900_000_000 }), 'a.b.c'),
+    ).toEqual({
+      expiresAt: new Date(1_900_000_000_000),
+      accountId: null,
+      accountLabel: null,
+    });
+  });
 });
 
 describe('codexTokenClaims', () => {
