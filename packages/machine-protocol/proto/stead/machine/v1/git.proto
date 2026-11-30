@@ -47,6 +47,8 @@ enum GitFailureReason {
   // The environment copy of a new worktree failed; `message` is a fixed phrase plus at most one
   // relative path, never stderr, OS error text, manifest lines, or file bytes.
   GIT_FAILURE_REASON_COPY_FAILED = 9;
+  // The daemon already runs its bounded number of distinct worktree listings.
+  GIT_FAILURE_REASON_BUSY = 10;
   // git exited non-zero for a reason without its own value; `stderr` says why. Kept last so a
   // later specific reason slots in before it.
   GIT_FAILURE_REASON_GIT_FAILED = 255;
@@ -225,6 +227,21 @@ message ListWorktreesResponse {
 message Worktrees {
   // The main working tree first.
   repeated Worktree worktrees = 1;
+  // The canonical root queried by the caller and verified against Git's first entry.
+  string main_root = 2;
+  // When the Git listing completed, retained across cache hits.
+  google.protobuf.Timestamp observed_at = 3;
+  // The fixed cache expiry for this observation, retained across cache hits.
+  google.protobuf.Timestamp expires_at = 4;
+  // False when one or more listed entries were denied or could not be classified.
+  bool complete = 5;
+}
+
+enum WorktreePathState {
+  WORKTREE_PATH_STATE_UNSPECIFIED = 0;
+  WORKTREE_PATH_STATE_PRESENT = 1;
+  WORKTREE_PATH_STATE_MISSING = 2;
+  WORKTREE_PATH_STATE_UNKNOWN = 3;
 }
 
 message Worktree {
@@ -234,6 +251,8 @@ message Worktree {
   optional string head = 3;
   bool locked = 4;
   bool prunable = 5;
+  // Filesystem evidence for the listed path. Denied entries are omitted entirely.
+  WorktreePathState path_state = 6;
 }
 
 message DeleteWorktreeRequest {

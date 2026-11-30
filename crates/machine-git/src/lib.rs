@@ -1,6 +1,7 @@
 //! `GitService`: repository facts, status, and worktree management.
 
 mod include;
+mod listing;
 
 use machine_core::{Context, IdempotencyCache};
 use machine_protocol::v1::{
@@ -8,7 +9,8 @@ use machine_protocol::v1::{
     DeleteWorktreeRequest, DeleteWorktreeResponse, GetRepositoryRequest, GetRepositoryResponse,
     GetStatusRequest, GetStatusResponse, GitFailure, GitFailureReason, ListWorktreesRequest,
     ListWorktreesResponse, LocateRepositoryRequest, LocateRepositoryResponse, Operation,
-    OperationKind, Remote, Repository, Status, SubmoduleMode, Upstream, Worktree, Worktrees,
+    OperationKind, Remote, Repository, Status, SubmoduleMode, Upstream, Worktree,
+    WorktreePathState, Worktrees,
     create_worktree_response::Result as CreateResult,
     delete_worktree_response::Result as DeleteResult,
     get_repository_response::Result as RepoResult,
@@ -19,12 +21,14 @@ use machine_protocol::v1::{
 };
 use prost_types::Timestamp;
 use std::{
+    collections::hash_map::DefaultHasher,
     fs,
+    hash::{Hash, Hasher},
     io::Read as _,
     os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
     path::{Path, PathBuf},
     process::Stdio,
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime},
 };
 
 use rustix::process::{Pid, Signal, kill_process_group};
@@ -33,6 +37,7 @@ use tokio::{
     process::Command,
     time::timeout,
 };
+use tokio_util::sync::CancellationToken;
 use tonic::{Request, Response, Status as RpcStatus};
 
 #[cfg(test)]
@@ -41,18 +46,21 @@ static GIT_PATH_OVERRIDE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::
 const OUTPUT_MAX: usize = 1024 * 1024;
 const STDERR_MAX: usize = 4096;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+const LIST_TIMEOUT: Duration = Duration::from_secs(5);
 
 pub fn service(context: Context) -> GitServiceServer<Git> {
     GitServiceServer::new(Git {
         context,
         create_cache: IdempotencyCache::default(),
         delete_cache: IdempotencyCache::default(),
+        listings: listing::ListingCoordinator::default(),
     })
 }
 pub struct Git {
     context: Context,
     create_cache: IdempotencyCache<Result<Worktree, GitFailure>>,
     delete_cache: IdempotencyCache<Result<(), GitFailure>>,
+    listings: listing::ListingCoordinator,
 }
 #[derive(Debug)]
 struct Output {
@@ -127,13 +135,21 @@ impl Drop for ProcessGroup {
     }
 }
 async fn run(directory: &Path, args: &[&str], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, false).await
+    run_mode(directory, args, deadline, false, None).await
 }
 async fn run_os(directory: &Path, args: &[std::ffi::OsString], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, false).await
+    run_mode(directory, args, deadline, false, None).await
 }
 async fn run_pinned(directory: &Path, args: &[&str], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, true).await
+    run_mode(directory, args, deadline, true, None).await
+}
+async fn run_cancelled(
+    directory: &Path,
+    args: &[&str],
+    deadline: Instant,
+    cancellation: &CancellationToken,
+) -> Output {
+    run_mode(directory, args, deadline, false, Some(cancellation)).await
 }
 /// The hardened git invocation shared by every runner: argv-only, cleared environment, hooks and
 /// fsmonitor off, and a process group. The returned directory holds the empty hooks path and must
@@ -207,6 +223,7 @@ async fn run_mode(
     args: &[impl AsRef<std::ffi::OsStr> + Sync],
     deadline: Instant,
     pinned: bool,
+    cancellation: Option<&CancellationToken>,
 ) -> Output {
     let (mut command, _hooks) = match git_command(directory, args, pinned) {
         Ok(value) => value,
@@ -257,20 +274,27 @@ async fn run_mode(
     };
     let mut stdout_task = tokio::spawn(read_capped(stdout, OUTPUT_MAX));
     let mut stderr_task = tokio::spawn(read_capped(stderr, STDERR_MAX));
-    let (timed_out, status) = if let Ok(Ok(status)) = timeout(
-        deadline.saturating_duration_since(Instant::now()),
-        child.wait(),
-    )
-    .await
-    {
-        (false, status.code())
-    } else {
+    let (timed_out, status) = match cancellation {
+        Some(cancellation) => tokio::select! {
+            result = timeout(deadline.saturating_duration_since(Instant::now()), child.wait()) =>
+                result.map_or((true, None), |status| (false, status.ok().and_then(|value| value.code()))),
+            () = cancellation.cancelled() => (true, None),
+        },
+        None => timeout(
+            deadline.saturating_duration_since(Instant::now()),
+            child.wait(),
+        )
+        .await
+        .map_or((true, None), |status| {
+            (false, status.ok().and_then(|value| value.code()))
+        }),
+    };
+    if timed_out {
         if let Some(pid) = group.0.and_then(Pid::from_raw) {
             let _ = kill_process_group(pid, Signal::KILL);
         }
         let _ = child.wait().await;
-        (true, None)
-    };
+    }
     let readers = timeout(deadline.saturating_duration_since(Instant::now()), async {
         tokio::join!(&mut stdout_task, &mut stderr_task)
     })
@@ -832,45 +856,222 @@ fn push_change(out: &mut Vec<Change>, omitted: &mut u32, max: usize, change: Cha
         *omitted += 1;
     }
 }
-fn parse_worktrees(value: &str) -> Vec<Worktree> {
+#[derive(Default)]
+struct ParsedWorktree {
+    path: Option<String>,
+    branch: Option<String>,
+    head: Option<String>,
+    locked: bool,
+    prunable: bool,
+    malformed: bool,
+}
+fn parse_worktrees(value: &[u8]) -> Vec<ParsedWorktree> {
     let mut out = Vec::new();
-    let (mut path, mut branch, mut head) = (None, None, None);
-    let (mut locked, mut prunable) = (false, false);
-    for field in value.split('\0') {
+    let mut current = ParsedWorktree::default();
+    for field in value.split(|byte| *byte == b'\0') {
         if field.is_empty() {
-            if let Some(path) = path.take() {
-                out.push(Worktree {
-                    path,
-                    branch: branch.take(),
-                    head: head.take(),
-                    locked,
-                    prunable,
-                });
+            if current.path.is_some() || current.malformed {
+                out.push(current);
             }
-            locked = false;
-            prunable = false;
-        } else if let Some(v) = field.strip_prefix("worktree ") {
-            path = Some(v.to_owned());
-        } else if let Some(v) = field.strip_prefix("branch ") {
-            branch = Some(v.strip_prefix("refs/heads/").unwrap_or(v).to_owned());
-        } else if let Some(v) = field.strip_prefix("HEAD ") {
-            head = Some(v.to_owned());
-        } else if field == "locked" || field.starts_with("locked ") {
-            locked = true;
-        } else if field == "prunable" || field.starts_with("prunable ") {
-            prunable = true;
+            current = ParsedWorktree::default();
+        } else if let Some(value) = field.strip_prefix(b"worktree ") {
+            current.path = String::from_utf8(value.to_vec()).ok();
+            current.malformed |= current.path.is_none();
+        } else if let Some(value) = field.strip_prefix(b"branch ") {
+            let Ok(value) = String::from_utf8(value.to_vec()) else {
+                current.malformed = true;
+                continue;
+            };
+            current.branch = Some(
+                value
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or(&value)
+                    .to_owned(),
+            );
+        } else if let Some(value) = field.strip_prefix(b"HEAD ") {
+            let Ok(value) = String::from_utf8(value.to_vec()) else {
+                current.malformed = true;
+                continue;
+            };
+            current.head = normalize_head(value);
+        } else if field == b"locked" || field.starts_with(b"locked ") {
+            current.locked = true;
+        } else if field == b"prunable" || field.starts_with(b"prunable ") {
+            current.prunable = true;
         }
     }
-    if let Some(path) = path {
-        out.push(Worktree {
-            path,
-            branch,
-            head,
-            locked,
-            prunable,
-        });
+    if current.path.is_some() || current.malformed {
+        out.push(current);
     }
     out
+}
+fn normalize_head(value: String) -> Option<String> {
+    (!matches!(value.len(), 40 | 64) || !value.bytes().all(|byte| byte == b'0')).then_some(value)
+}
+fn root_snapshot(context: &Context) -> (machine_core::RootGuard, u64) {
+    let mut hasher = DefaultHasher::new();
+    let entries = context.entries();
+    for entry in &entries {
+        entry.path.hash(&mut hasher);
+        entry.recursive.hash(&mut hasher);
+    }
+    (
+        machine_core::RootGuard::from_entries(&entries),
+        hasher.finish(),
+    )
+}
+fn list_deadline() -> Instant {
+    Instant::now() + LIST_TIMEOUT
+}
+async fn list_worktrees_uncached(
+    guard: machine_core::RootGuard,
+    source: PathBuf,
+    deadline: Instant,
+    cancellation: CancellationToken,
+) -> Result<Worktrees, GitFailure> {
+    let Some(entry) = nearest_git(&source, guard.roots()) else {
+        return Err(failure(GitFailureReason::NotARepository, ""));
+    };
+    let (_, source_common_dir) = checked_git_data(&entry, guard.roots())?;
+    let output = run_cancelled(
+        &source,
+        &["worktree", "list", "--porcelain", "-z"],
+        deadline,
+        &cancellation,
+    )
+    .await;
+    if !succeed(&output) {
+        return Err(process_failure(&output));
+    }
+
+    let (worktrees, partial) = classify_worktrees(
+        &guard,
+        &source,
+        &source_common_dir,
+        parse_worktrees(&output.stdout),
+    )?;
+    if worktrees.is_empty() {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let source_guarded = guard
+        .resolve(&source.to_string_lossy())
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    if source_guarded.kind != machine_core::PathKind::Directory {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let Some(source_entry) = nearest_git(&source, guard.roots()) else {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    };
+    let Ok((_, current_common_dir)) = checked_git_data(&source_entry, guard.roots()) else {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    };
+    if current_common_dir != source_common_dir {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let observed = SystemTime::now();
+    let expires = observed + listing::SNAPSHOT_TTL;
+    Ok(Worktrees {
+        worktrees,
+        main_root: source.to_string_lossy().into_owned(),
+        observed_at: Some(machine_core::time::timestamp(observed)),
+        expires_at: Some(machine_core::time::timestamp(expires)),
+        complete: !partial,
+    })
+}
+fn classify_worktrees(
+    guard: &machine_core::RootGuard,
+    source: &Path,
+    source_common_dir: &Path,
+    parsed_worktrees: Vec<ParsedWorktree>,
+) -> Result<(Vec<Worktree>, bool), GitFailure> {
+    let mut partial = false;
+    let mut worktrees = Vec::new();
+    for (index, parsed) in parsed_worktrees.into_iter().enumerate() {
+        let Some(path) = parsed.path else {
+            if index == 0 {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            partial = true;
+            continue;
+        };
+        if parsed.malformed {
+            if index == 0 {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            partial = true;
+            continue;
+        }
+        let mut worktree = Worktree {
+            path,
+            branch: parsed.branch,
+            head: parsed.head,
+            locked: parsed.locked,
+            prunable: parsed.prunable,
+            path_state: WorktreePathState::Unspecified as i32,
+        };
+        let Ok(guarded) = guard.resolve(&worktree.path) else {
+            if index == 0 {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            partial = true;
+            continue;
+        };
+        let canonical = guarded.canonical.clone();
+        let is_main = index == 0;
+        if is_main && canonical != source {
+            return Err(failure(GitFailureReason::EntryChanged, ""));
+        }
+        if is_main && guarded.kind != machine_core::PathKind::Directory {
+            return Err(failure(GitFailureReason::EntryChanged, ""));
+        }
+
+        worktree.path = canonical.to_string_lossy().into_owned();
+        if guarded.kind == machine_core::PathKind::Missing {
+            worktree.path_state = WorktreePathState::Missing as i32;
+        } else {
+            let metadata = checked_git_data(&canonical.join(".git"), guard.roots());
+            if is_main {
+                let Ok((_, common_dir)) = metadata else {
+                    return Err(failure(GitFailureReason::EntryChanged, ""));
+                };
+                if common_dir != source_common_dir {
+                    return Err(failure(GitFailureReason::EntryChanged, ""));
+                }
+            } else {
+                match metadata {
+                    Ok((git_dir, common_dir))
+                        if common_dir == source_common_dir
+                            && linked_metadata_matches(&canonical, &git_dir, guard.roots()) =>
+                    {
+                        worktree.path_state = WorktreePathState::Present as i32;
+                    }
+                    _ => {
+                        worktree.path_state = WorktreePathState::Unknown as i32;
+                        worktree.branch = None;
+                        worktree.head = None;
+                    }
+                }
+            }
+        }
+        if is_main {
+            worktree.path_state = WorktreePathState::Present as i32;
+        }
+        worktrees.push(worktree);
+    }
+    Ok((worktrees, partial))
+}
+fn linked_metadata_matches(path: &Path, git_dir: &Path, roots: &[PathBuf]) -> bool {
+    let Ok(Some(value)) = read_git_metadata(&git_dir.join("gitdir"), roots) else {
+        return false;
+    };
+    let gitdir = PathBuf::from(value.trim());
+    let gitdir = if gitdir.is_absolute() {
+        gitdir
+    } else {
+        git_dir.join(gitdir)
+    };
+    let expected = path.join(".git");
+    fs::canonicalize(&gitdir).unwrap_or(gitdir) == fs::canonicalize(&expected).unwrap_or(expected)
 }
 fn status_failure(error: GitFailure) -> Response<GetStatusResponse> {
     Response::new(GetStatusResponse {
@@ -1407,12 +1608,14 @@ impl GitService for Git {
                     head: succeed(&hd).then(|| line(&hd)),
                     locked: false,
                     prunable: false,
+                    path_state: WorktreePathState::Unspecified as i32,
                 })
             })
             .await
             .map_err(|_| RpcStatus::internal("idempotent work panicked"))?;
         if result.is_ok() {
             guard.verify_unchanged(&directory)?;
+            self.listings.invalidate_all().await;
         }
         let result = match result {
             Ok(mut w) => {
@@ -1437,49 +1640,35 @@ impl GitService for Git {
                 ))),
             }));
         }
-        let guard = self.context.guard();
+        let deadline = list_deadline();
+        let (guard, generation) = root_snapshot(&self.context);
         let source = guard.resolve(&request.get_ref().repository)?;
-        let Some(entry) = nearest_git(&source.canonical, guard.roots()) else {
-            return Ok(Response::new(ListWorktreesResponse {
-                result: Some(ListResult::Failure(failure(
-                    GitFailureReason::NotARepository,
-                    "",
-                ))),
-            }));
+        let key = listing::ListingKey {
+            generation,
+            source: source.canonical.clone(),
         };
-        if let Err(error) = checked_git_data(&entry, guard.roots()) {
-            return Ok(Response::new(ListWorktreesResponse {
-                result: Some(ListResult::Failure(error)),
-            }));
-        }
-        let out = run(
-            &source.canonical,
-            &["worktree", "list", "--porcelain", "-z"],
-            Instant::now() + DEFAULT_TIMEOUT,
-        )
-        .await;
-        let result = if !succeed(&out) {
-            ListResult::Failure(process_failure(&out))
-        } else {
-            let mut worktrees = Vec::new();
-            let mut fail = None;
-            let worktree_text = text(&out.stdout);
-            for mut w in parse_worktrees(worktree_text.as_ref()) {
-                match root_result(&guard, w.path) {
-                    Ok(p) => {
-                        w.path = p;
-                        worktrees.push(w);
-                    }
-                    Err(e) => {
-                        fail = Some(e);
-                        break;
-                    }
+        let operation_guard = guard.clone();
+        let operation_source = source.canonical.clone();
+        let read = self
+            .listings
+            .subscribe(key, move |cancellation| {
+                Box::pin(list_worktrees_uncached(
+                    operation_guard,
+                    operation_source,
+                    deadline,
+                    cancellation,
+                ))
+            })
+            .await;
+        let result = match read {
+            Err(error) => ListResult::Failure(error),
+            Ok(listing::ListingRead::Cached(worktrees)) => ListResult::Worktrees(worktrees),
+            Ok(listing::ListingRead::Shared(subscription)) => {
+                match subscription.wait_until(deadline).await {
+                    Ok(worktrees) => ListResult::Worktrees(worktrees),
+                    Err(error) => ListResult::Failure(error),
                 }
             }
-            if let Some(e) = fail {
-                return Err(e);
-            }
-            ListResult::Worktrees(Worktrees { worktrees })
         };
         Ok(Response::new(ListWorktreesResponse {
             result: Some(result),
@@ -1530,6 +1719,7 @@ impl GitService for Git {
             .map_err(|_| RpcStatus::internal("idempotent work panicked"))?;
         if result.is_ok() {
             guard.verify_unchanged(&path)?;
+            self.listings.invalidate_all().await;
         }
         Ok(Response::new(DeleteWorktreeResponse {
             result: Some(match result {
@@ -1599,6 +1789,7 @@ mod tests {
             context,
             create_cache: IdempotencyCache::default(),
             delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
         };
 
         let bin = temp.path().join("bin");
@@ -1679,6 +1870,307 @@ mod tests {
     }
 
     #[test]
+    fn worktree_parser_normalizes_unborn_head_to_absent() {
+        let parsed = parse_worktrees(
+            b"worktree /repo\0HEAD 0000000000000000000000000000000000000000\0branch refs/heads/main\0\0",
+        );
+
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].branch.as_deref(), Some("main"));
+        assert_eq!(parsed[0].head, None);
+
+        let parsed = parse_worktrees(
+            b"worktree /repo\0HEAD 0000000000000000000000000000000000000000000000000000000000000000\0branch refs/heads/main\0\0",
+        );
+        assert_eq!(parsed[0].head, None);
+    }
+
+    #[tokio::test]
+    async fn list_worktrees_returns_timestamps_and_path_evidence() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let repository = root.join("repo");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q", "-b", "main"])
+                .arg(&repository)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["config", "user.name", "Machine test"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["config", "user.email", "machine@example.invalid"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(repository.join("README.md"), "initial\n").unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["add", "README.md"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["commit", "-qm", "initial"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        let config_dir = temp.path().join("config");
+        fs::create_dir_all(&config_dir).unwrap();
+        let config_file = config_dir.join("config.toml");
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
+        let config = machine_core::ConfigHandle::open(config_file).unwrap();
+        let git = Git {
+            context: Context {
+                config: Arc::new(config),
+                state_dir: temp.path().join("state"),
+                config_dir,
+            },
+            create_cache: IdempotencyCache::default(),
+            delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
+        };
+
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a worktree inventory")
+        };
+        assert_eq!(
+            worktrees.main_root,
+            repository
+                .canonicalize()
+                .unwrap()
+                .to_string_lossy()
+                .as_ref()
+        );
+        assert!(worktrees.complete);
+        assert!(worktrees.observed_at.is_some());
+        assert!(worktrees.expires_at.is_some());
+        assert_eq!(worktrees.worktrees.len(), 1);
+        assert_eq!(
+            worktrees.worktrees[0].path_state,
+            WorktreePathState::Present as i32
+        );
+        assert_eq!(worktrees.worktrees[0].branch.as_deref(), Some("main"));
+
+        let linked = root.join("linked");
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&linked)
+                .status()
+                .unwrap()
+                .success()
+        );
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a linked worktree inventory")
+        };
+        let linked = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == linked.to_string_lossy())
+            .unwrap();
+        assert_eq!(linked.path_state, WorktreePathState::Present as i32);
+        assert!(linked.head.is_some());
+
+        let replaced_path = root.join("replaced");
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&replaced_path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::remove_dir_all(&replaced_path).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q"])
+                .arg(&replaced_path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a replaced-directory inventory")
+        };
+        let replaced = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == replaced_path.to_string_lossy())
+            .unwrap();
+        assert_eq!(replaced.path_state, WorktreePathState::Unknown as i32);
+        assert_eq!(replaced.branch, None);
+        assert_eq!(replaced.head, None);
+
+        let missing = root.join("missing");
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&missing)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::remove_dir_all(&missing).unwrap();
+        let outside = temp.path().join("outside");
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&outside)
+                .status()
+                .unwrap()
+                .success()
+        );
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a partial worktree inventory")
+        };
+        assert!(!worktrees.complete);
+        assert!(worktrees.worktrees.iter().any(|worktree| {
+            worktree.path == missing.to_string_lossy()
+                && worktree.path_state == WorktreePathState::Missing as i32
+        }));
+        assert!(
+            !worktrees
+                .worktrees
+                .iter()
+                .any(|worktree| worktree.path == outside.to_string_lossy())
+        );
+    }
+
+    #[tokio::test]
+    async fn list_worktrees_rejects_output_overflow_without_a_prefix() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let repository = root.join("repo");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q"])
+                .arg(&repository)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let config_dir = temp.path().join("config");
+        fs::create_dir_all(&config_dir).unwrap();
+        let config_file = config_dir.join("config.toml");
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
+        let config = machine_core::ConfigHandle::open(config_file).unwrap();
+        let git = Git {
+            context: Context {
+                config: Arc::new(config),
+                state_dir: temp.path().join("state"),
+                config_dir,
+            },
+            create_cache: IdempotencyCache::default(),
+            delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
+        };
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let system_path = std::env::var_os("PATH").unwrap();
+        for tool in ["head", "tr"] {
+            let target = std::env::split_paths(&system_path)
+                .map(|directory| directory.join(tool))
+                .find(|candidate| candidate.is_file())
+                .unwrap();
+            std::os::unix::fs::symlink(target, bin.join(tool)).unwrap();
+        }
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nhead -c {} /dev/zero | tr '\\000' x\n",
+                OUTPUT_MAX + 1
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        let Some(ListResult::Failure(error)) = response.result else {
+            panic!("expected a typed output limit failure")
+        };
+        assert_eq!(error.reason, GitFailureReason::OutputTooLarge as i32);
+    }
+
+    #[test]
     fn metadata_reader_rejects_fifo_without_blocking() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("metadata");
@@ -1745,6 +2237,7 @@ mod tests {
             },
             create_cache: IdempotencyCache::default(),
             delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
         };
         let response = git
             .create_worktree(Request::new(CreateWorktreeRequest {

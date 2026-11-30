@@ -73,6 +73,7 @@ export {
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
+  WorktreePathState,
 } from "./generated/stead/machine/v1/git_pb";
 
 export type {

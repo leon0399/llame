@@ -7,6 +7,7 @@ import {
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
+  WorktreePathState,
   type Change,
   type GitMethod,
   type Operation,
@@ -33,6 +34,17 @@ const FAILURE_TYPES: Record<GitFailureReason, GitFailure['type']> = {
   [GitFailureReason.ROOT_MISSING]: 'root_missing',
   [GitFailureReason.NO_REPOSITORY_IN_ROOT]: 'no_repository_in_root',
   [GitFailureReason.COPY_FAILED]: 'copy_failed',
+  [GitFailureReason.BUSY]: 'busy',
+};
+
+const WORKTREE_PATH_STATES: Record<
+  WorktreePathState,
+  'present' | 'missing' | 'unknown' | undefined
+> = {
+  [WorktreePathState.UNSPECIFIED]: undefined,
+  [WorktreePathState.PRESENT]: 'present',
+  [WorktreePathState.MISSING]: 'missing',
+  [WorktreePathState.UNKNOWN]: 'unknown',
 };
 
 const OPERATION_KINDS: Record<
@@ -300,15 +312,38 @@ export const gitHandlers: GitHandlers = {
     if (response.result.case !== 'worktrees')
       throw new Error('GitService.ListWorktrees returned no result.');
 
+    const observedAt = response.result.value.observedAt;
+    const expiresAt = response.result.value.expiresAt;
+    const mainRoot = locator(session, response.result.value.mainRoot);
+
+    if (observedAt === undefined || expiresAt === undefined)
+      throw new Error(
+        'GitService.ListWorktrees returned no observation timestamps.',
+      );
+
     return {
       status: 'ok',
-      worktrees: response.result.value.worktrees.map((w) => ({
-        path: locator(session, w.path),
-        branch: w.branch ?? null,
-        head: w.head ?? null,
-        locked: w.locked,
-        prunable: w.prunable,
-      })),
+      mainRoot,
+      observedAt: timestampDate(observedAt).toISOString(),
+      expiresAt: timestampDate(expiresAt).toISOString(),
+      complete: response.result.value.complete,
+      worktrees: response.result.value.worktrees.map((w) => {
+        const pathState = WORKTREE_PATH_STATES[w.pathState];
+
+        if (pathState === undefined)
+          throw new Error(
+            'GitService.ListWorktrees returned an unknown path state.',
+          );
+
+        return {
+          path: locator(session, w.path),
+          branch: w.branch ?? null,
+          head: w.head ?? null,
+          locked: w.locked,
+          prunable: w.prunable,
+          pathState,
+        };
+      }),
     };
   },
   'git.worktreeRemove': async (session, params, options) => {

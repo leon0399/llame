@@ -470,7 +470,8 @@ export type GitFailure =
         | "root_missing"
         | "git_entry_changed"
         | "outside_registered_root"
-        | "output_bound";
+        | "output_bound"
+        | "busy";
       /** Empty when the failure came from no git process. */
       readonly stderr: string;
     };
@@ -615,6 +616,8 @@ export type GitWorktreeEntry = {
   readonly head: string | null;
   readonly locked: boolean;
   readonly prunable: boolean;
+  /** Filesystem evidence for the listed path. */
+  readonly pathState: "present" | "missing" | "unknown";
 };
 
 /** `git.worktreeList`: every worktree of `source`, its main tree first. */
@@ -627,6 +630,14 @@ export type GitWorktreeListParams = {
 export type GitWorktreeListResult =
   | {
       readonly status: "ok";
+      /** Canonical main checkout path verified against Git's first entry. */
+      readonly mainRoot: string;
+      /** ISO timestamp captured when this observation completed. */
+      readonly observedAt: string;
+      /** ISO timestamp at which this observation expires. */
+      readonly expiresAt: string;
+      /** False when one or more listed entries were denied or unclassifiable. */
+      readonly complete: boolean;
       readonly worktrees: ReadonlyArray<GitWorktreeEntry>;
     }
   | GitFailure;

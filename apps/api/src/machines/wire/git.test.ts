@@ -5,6 +5,7 @@ import {
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
+  WorktreePathState,
 } from '@workspace/machine-protocol';
 import { MachineSession } from '../machine-session';
 import { gitHandlers } from './git';
@@ -12,7 +13,11 @@ import { gitHandlers } from './git';
 type GitClientStubs = Partial<
   Pick<
     MachineSession['clients']['git'],
-    'getRepository' | 'locateRepository' | 'getStatus' | 'createWorktree'
+    | 'getRepository'
+    | 'locateRepository'
+    | 'getStatus'
+    | 'createWorktree'
+    | 'listWorktrees'
   >
 >;
 
@@ -91,6 +96,88 @@ describe('Git wire handlers', () => {
       commonDir: 'machine://host-a/srv/repo/.git',
       linked: false,
     });
+  });
+
+  it('maps one worktree inventory with freshness and path evidence', async () => {
+    const listWorktrees = vi.fn().mockResolvedValue({
+      result: {
+        case: 'worktrees',
+        value: {
+          mainRoot: '/srv/repo',
+          observedAt: { seconds: 1_700_000_000n, nanos: 0 },
+          expiresAt: { seconds: 1_700_000_005n, nanos: 0 },
+          complete: false,
+          worktrees: [
+            {
+              path: '/srv/repo',
+              branch: 'main',
+              head: 'a'.repeat(40),
+              locked: false,
+              prunable: false,
+              pathState: WorktreePathState.PRESENT,
+            },
+            {
+              path: '/srv/missing',
+              branch: null,
+              head: null,
+              locked: false,
+              prunable: true,
+              pathState: WorktreePathState.MISSING,
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await gitHandlers['git.worktreeList'](
+      sessionWith({ listWorktrees }),
+      { envelope, source: '/srv/repo', options },
+      {},
+    );
+
+    expect(listWorktrees).toHaveBeenCalledWith({ repository: '/srv/repo' }, {});
+    expect(result).toEqual({
+      status: 'ok',
+      mainRoot: 'machine://host-a/srv/repo',
+      observedAt: '2023-11-14T22:13:20.000Z',
+      expiresAt: '2023-11-14T22:13:25.000Z',
+      complete: false,
+      worktrees: [
+        {
+          path: 'machine://host-a/srv/repo',
+          branch: 'main',
+          head: 'a'.repeat(40),
+          locked: false,
+          prunable: false,
+          pathState: 'present',
+        },
+        {
+          path: 'machine://host-a/srv/missing',
+          branch: null,
+          head: null,
+          locked: false,
+          prunable: true,
+          pathState: 'missing',
+        },
+      ],
+    });
+  });
+
+  it('maps a saturated inventory to a typed busy failure', async () => {
+    const listWorktrees = vi.fn().mockResolvedValue({
+      result: {
+        case: 'failure',
+        value: { reason: GitFailureReason.BUSY, message: '', stderr: '' },
+      },
+    });
+
+    const result = await gitHandlers['git.worktreeList'](
+      sessionWith({ listWorktrees }),
+      { envelope, source: '/srv/repo', options },
+      {},
+    );
+
+    expect(result).toEqual({ status: 'error', type: 'busy', stderr: '' });
   });
 
   it('maps locate to LocateRepository and returns the located entry kind', async () => {
