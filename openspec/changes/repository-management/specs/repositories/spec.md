@@ -122,6 +122,27 @@ Conflict responses MUST NOT disclose another owner's records.
 - **WHEN** another owner's live execution uses the same physical worktree
 - **THEN** removal returns a generic conflict without that owner's identifiers
 
+### Requirement: Operators explicitly resolve unknown execution uses
+
+A lost or unknown execution use MUST retain removal protection until an operator confirms quiescence.
+Resolution MUST require operator authority, recorded attestation, and consistent terminal Run and job state.
+It MUST resolve only the named use. It MUST NOT cancel execution or clear a removal reservation.
+
+#### Scenario: A lost job lacks quiescence attestation
+
+- **WHEN** an operator requests use resolution without explicit quiescence attestation
+- **THEN** the system retains the use and removal protection
+
+#### Scenario: An operator resolves a lost job use
+
+- **WHEN** the operator confirms Machine quiescence and the Run is terminal and the job is terminal or lost
+- **THEN** the system records the attestation and resolves only the named use after consistent daemon reconciliation
+
+#### Scenario: Use recovery finds active or inconsistent state
+
+- **WHEN** use recovery finds active execution, a mismatched Machine, or unavailable daemon state
+- **THEN** the system refuses resolution and retains removal protection
+
 ### Requirement: Unknown removal outcomes retain protection
 
 The system MUST preserve execution protection until it resolves a removal outcome.
