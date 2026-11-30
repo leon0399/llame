@@ -12,10 +12,20 @@ import { mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PATHS_LIST_METHOD } from '@workspace/machine-protocol';
+
+import { readPathsListResult } from '../machines/machine-results';
+import { NativeFilesRepository } from '../runs/native-files-repository';
+import { RunEventsRepository } from '../runs/runs-repository';
+import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { runTool } from '../tools/runner';
 
 import type { AuthoredContextItemPart } from '../chats/context-item';
-import { isInstructionsPayload } from '../chats/instructions-item';
+import {
+  instructionsSeenPaths,
+  isInstructionsPayload,
+} from '../chats/instructions-item';
 import { machineEnvelope } from '../runs/machine-attempt';
 import { type InRunToolCall } from '../runs/in-run-context-items';
 import {
@@ -23,7 +33,7 @@ import {
   type LocalDaemon,
   withLocalDaemon,
 } from '../testing/local-daemon';
-import { nativeReadTool } from '../tools/native-files';
+import { nativeReadTool, nativeWriteTool } from '../tools/native-files';
 import { type ReadPage } from './instruction-files';
 import { createInstructionsProducer } from './instructions-producer';
 import { createMachineInstructionProbe } from './machine-instruction-scope';
@@ -36,7 +46,10 @@ async function temporaryBase(): Promise<string> {
 }
 
 /** One attempt over the running daemon: the production probe and page reader. */
-function attemptOf(daemon: LocalDaemon) {
+function attemptOf(
+  daemon: LocalDaemon,
+  seenKeys: ReadonlySet<string> = new Set(),
+) {
   const staged: Array<AuthoredContextItemPart> = [];
   const context = daemonReadContext(daemon);
 
@@ -47,6 +60,7 @@ function attemptOf(daemon: LocalDaemon) {
     runId: RUN_ID,
     chatId: '22222222-2222-4222-8222-222222222222',
     userId: 'owner',
+    seenKeys,
     admitsRead: () => true,
     localMachine: daemon.name,
     defaultMachine: daemon.name,
@@ -113,6 +127,159 @@ async function writeAt(
 }
 
 describe('host instruction files through the daemon', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('reads the conventional file, applies write permissions, and refreshes next epoch', async () => {
+    const base = await temporaryBase();
+    // The filesystem and protocol are real. Only database-backed receipt writes
+    // are stubbed: this test must never need a PostgreSQL connection.
+    vi.spyOn(NativeFilesRepository.prototype, 'begin').mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(RunEventsRepository.prototype, 'append').mockResolvedValue({
+      runId: RUN_ID,
+      sequence: 1,
+      eventType: 'native.result',
+      payload: null,
+      createdAt: new Date(),
+    });
+
+    try {
+      await withLocalDaemon([base], async (daemon) => {
+        const answer = await daemon.connector.request(
+          daemon.name,
+          PATHS_LIST_METHOD,
+          {
+            envelope: machineEnvelope({ runId: RUN_ID, deliverySequence: 1 }),
+          },
+        );
+
+        const paths = readPathsListResult(answer);
+
+        if (
+          paths?.instructionFile === undefined ||
+          paths.instructionFile === null
+        )
+          throw new Error('daemon omitted conventional path');
+        const path = daemon.locator(paths.instructionFile);
+        const sibling = join(dirname(paths.instructionFile), 'private.md');
+        await writeFile(sibling, 'private config content');
+
+        const context = daemonReadContext(daemon, {
+          runId: RUN_ID,
+          nativeDeliverySequence: 1,
+          toolCallId: 'create-guidance',
+          machineAttemptKey: 'attempt-1',
+        });
+
+        const absent = attemptOf(daemon);
+        absent.producer.observeToolCall?.(entryCall(daemon.locator(base)));
+        await absent.prepare();
+        expect(absent.staged).toEqual([]);
+        await expect(
+          nativeReadTool.execute(context, { path }),
+        ).resolves.toMatchObject({ status: 'error', type: 'not_found' });
+        await expect(
+          nativeReadTool.execute(context, { path: `${path}:raw:L1-2000` }),
+        ).resolves.toMatchObject({ status: 'error', type: 'not_found' });
+        expect(paths.paths).toContainEqual({
+          path: paths.instructionFile,
+          recursive: false,
+        });
+        expect(paths.paths).not.toContainEqual({
+          path: dirname(paths.instructionFile),
+          recursive: true,
+        });
+        await expect(
+          runTool(
+            nativeWriteTool,
+            { path, content: 'original environment\n@private.md' },
+            context,
+            5,
+          ),
+        ).resolves.toMatchObject({ status: 'success', created: true });
+
+        const raw = await nativeReadTool.execute(context, {
+          path: `${path}:raw:L1-2000`,
+        });
+
+        if (raw.status === 'error') throw new Error(JSON.stringify(raw));
+        expect(raw).toMatchObject({
+          status: 'success',
+          content: 'original environment\n@private.md\n',
+        });
+        const first = attemptOf(daemon);
+        first.producer.observeToolCall?.(entryCall(daemon.locator(base)));
+        await first.prepare();
+        const stored = first.staged[0];
+        expect(blockPaths(stored)).toEqual([path]);
+        expect(stored.data.payload['files']).toEqual([
+          { path, canonicalPath: path, truncated: false },
+        ]);
+        expect(stored.data.text).toContain('original environment');
+        expect(stored.data.text).not.toContain('private config content');
+        await expect(
+          nativeReadTool.execute(context, { path: daemon.locator(sibling) }),
+        ).resolves.toMatchObject({
+          status: 'error',
+          type: 'path_not_registered',
+        });
+
+        const policy = compileToolPermissionMap(
+          {
+            read: { allow: true },
+            write: { allow: true, reject: [{ field: 'path', literal: path }] },
+          },
+          'guidance-test',
+        );
+
+        await expect(
+          runTool(
+            nativeWriteTool,
+            { path, content: 'rejected environment', replace: true },
+            {
+              ...context,
+              permissionPolicy: policy,
+              toolCallId: 'rejected-write',
+            },
+            5,
+          ),
+        ).resolves.toMatchObject({
+          status: 'error',
+          type: 'permission_denied',
+        });
+        const unchanged = await nativeReadTool.execute(context, { path });
+
+        if (unchanged.status === 'error') throw new Error(unchanged.type);
+        expect(unchanged.content).toContain('original environment');
+        await expect(
+          runTool(
+            nativeWriteTool,
+            { path, content: 'edited environment', replace: true },
+            { ...context, toolCallId: 'edit-guidance' },
+            5,
+          ),
+        ).resolves.toMatchObject({ status: 'success', replaced: true });
+        const same = attemptOf(daemon, instructionsSeenPaths([stored]));
+        same.producer.observeToolCall?.(
+          readCall(daemon.locator(join(base, 'x.ts'))),
+        );
+        await same.prepare();
+        expect(same.staged).toEqual([]);
+        expect(stored.data.text).toContain('original environment');
+        const next = attemptOf(daemon);
+        next.producer.observeToolCall?.(
+          readCall(daemon.locator(join(base, 'x.ts'))),
+        );
+        await next.prepare();
+        expect(next.staged[0].data.text).toContain('edited environment');
+        expect(next.staged[0].data.text).not.toContain('rejected environment');
+      });
+    } finally {
+      await rm(base, { recursive: true, force: true });
+    }
+  });
+
   it('loads the entered chain from the containing registered root', async () => {
     const base = await temporaryBase();
 

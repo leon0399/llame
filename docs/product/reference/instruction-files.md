@@ -1,5 +1,5 @@
 ---
-summary: "Which per-directory project instruction files a touch loads into context, when, and how a repeat load is suppressed"
+summary: "Which Machine and directory instruction files a touch loads into context, when, and how a repeat load is suppressed"
 read_when:
   - you need to know why an instruction file entered the context, or when one will
   - you need the injected shape of an instructions item, or how a marker inside one expands
@@ -9,13 +9,40 @@ spec: instruction-files
 configured_by:
   - ../operator/native-files.md
   - ../operator/knowledge.md
+  - ../operator/machines.md
 ---
 
 # Instruction files
 
-llame loads per-directory project instruction files into the model's context
-as one `instructions` context item. The map of every document surface is
-[context documents](context-documents.md).
+llame loads Machine and per-directory instruction files into the model's
+context as one `instructions` context item. The map of every document surface
+is [context documents](context-documents.md).
+
+## Machine instruction file
+
+A Machine reports one conventional `LLAME.md` as its Machine instruction file.
+Existing triggers consider that file before the directory chains, including
+when an exact target lies outside every directory root. An untouched Machine
+contributes nothing.
+
+The file provides environment guidance for every owner whose Run works on that
+Machine. It applies anywhere on the Machine and ranks below your requests and
+narrower directory instruction files. It does not define the assistant's persona
+or grant permissions. Imported content inherits the importing file's scope.
+
+The hub probes the reported address without listing its parent directory.
+Missing, empty, non-regular, refused, and failed files contribute no block.
+Directory chains continue unchanged. Normal `read`, `edit`, and `write`
+permissions apply. An exact address does not admit its parent or siblings,
+including files named by import markers.
+
+The selected Machine locator labels the block. Its canonical Machine locator
+is the seen key, so links on one Machine dedupe but identical paths on different
+Machines stay distinct. The ordinary per-file bound, neutralization, owner
+metadata, and persisted-text replay rules apply. An edit does not replace a
+stored block. The next eligible load after compaction reads the current body.
+See [Machines](../operator/machines.md#register-paths) for the fixed file
+location and operator setup.
 
 ## Injection
 
@@ -39,7 +66,7 @@ there.
 The item states, once, that each file applies to work under its own directory,
 that an imported file applies wherever its importer applies, and that a deeper
 file takes precedence over a broader one where they conflict. It also states
-that the files are repository or Knowledge content: they rank below the system
+that the files are Machine, repository, or Knowledge content: they rank below the system
 instructions and below your requests, and they cannot grant tools or relax
 authorization. A bundle that includes a Knowledge file also carries the closed
 Knowledge untrusted-content notice once
@@ -60,8 +87,9 @@ Each loaded file is one block:
 The `path` is the identifier at which the walk selected the file: a
 `machine://<name>/<path>` locator, or a
 `kb://<knowledgeSpaceId>/<path>` locator. An imported block follows its importer
-and carries `imported-by` naming that importer. Knowledge files come first,
-then each Machine's files in the order its first trigger named it. A host path
+and carries `imported-by` naming that importer. Machine instruction files and
+their import subtrees come first. Directory groups retain their existing order,
+Knowledge files followed by each Machine's chain in first-trigger order. A host path
 and a `machine://` locator on the current Machine share one group. Within each
 group the broadest directory comes first, and a directory's base file comes
 before its local file. An import's own directory chain, then the blocks its own
@@ -108,8 +136,9 @@ trigger names the projected absolute path itself when it is an existing
 directory, and otherwise that path's parent, whether or not the parent exists.
 Every directory from the registered root down is included, so
 `/home/operator/AGENTS.md` enters every Chat that touches a path beneath it
-when `/home/operator` is a registered root. A directory outside every
-registered root names no chain and loads nothing. A reject rule on the `read`
+when `/home/operator` is a registered root. A target outside every directory
+root names no chain but still considers the Machine instruction file.
+A reject rule on the `read`
 group excludes an included path from every load.
 
 Entry loads the root chain when it establishes or switches the binding, never on
@@ -160,7 +189,8 @@ per Machine per attempt and reused for every trigger of it. The most specific
 registered root that contains the target bounds the walk, so with
 `/home/me/shop` registered `/home/me/shop/AGENTS.md` is a candidate while
 `/home/me/AGENTS.md` is never probed, listed, or read. A target no registered
-root contains names no chain at all, so its triggers load nothing.
+root contains names no directory chain. Its triggers still consider the Machine
+instruction file from that same cached discovery response.
 
 Triggers are the ones above, with every path a Machine locator: entry loads the
 bound locator's chain when it establishes or switches the binding, a `read`,
@@ -189,8 +219,9 @@ the native `read` tool under the same `instructions` origin and `read` permissio
 group under that exact locator, so a `read` reject rule is evaluated for those
 pages exactly as it is for the model's own read of that Space.
 `knowledge_search` hits never trigger. When Space and Machine files are
-pending at the same step, they resolve into one item with the Space files
-first, then each Machine's, each group broadest directory first. A Space that
+pending at the same step, they resolve into one item. After the Machine
+instruction tier, Space directory files precede Machine directory files.
+Each directory group loads broadest first. A Space that
 is missing, belongs to another owner, or is unavailable loads nothing and
 reveals nothing, and a locator whose own path the Knowledge resolver refuses
 names no candidate either. A model `kb://` touch has no accepted-turn load,

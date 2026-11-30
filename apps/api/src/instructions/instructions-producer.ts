@@ -79,12 +79,14 @@ import {
 import {
   selectCandidates,
   touchedPath,
-  walkFrom,
+  chainDirectories,
   type InstructionScope,
   type TouchedPath,
 } from './instruction-files';
+import type { MachineInstructionScope } from './machine-instruction-scope';
 import {
   collectInstructionCandidate,
+  loadMachineGuidance,
   type InstructionImportCollector,
   type InstructionImportGroup,
   type InstructionImportState,
@@ -305,7 +307,7 @@ async function touchTriggers(
     const touched = await touchedPath(scope, trigger.key);
     touches.push({ trigger, touched });
 
-    for (const directory of walkFrom(scope.root, touched.directory)) {
+    for (const directory of chainDirectories(scope, touched.directory)) {
       if (directory !== touched.directory) walkedThrough.add(directory);
     }
   }
@@ -520,9 +522,9 @@ async function spaceGroups(input: {
  * One group per registered root a Machine's triggers resolve into, in
  * first-mention order. A Machine may register several roots, and a chain is
  * walked from the root that contains its own target, so triggers under two
- * roots cannot share one scope. The probe decides that root — and answers a
- * Machine's roots once for the whole probe — so a trigger no registered root
- * contains, and every trigger of an unavailable Machine, loads nothing.
+ * roots retain their own disclosure groups. The probe caches a Machine's roots
+ * and guidance path together. An outside-root group can load Machine guidance
+ * without walking any directory; an unavailable Machine contributes nothing.
  */
 async function machineGroups(input: {
   readonly byMachine: Map<string, WorldTriggers>;
@@ -531,7 +533,7 @@ async function machineGroups(input: {
 }): Promise<Array<InstructionImportGroup>> {
   const owned = new Map<
     string,
-    { scope: InstructionScope; triggers: Array<PendingTrigger> }
+    { scope: MachineInstructionScope; triggers: Array<PendingTrigger> }
   >();
 
   for (const [name, machine] of input.byMachine) {
@@ -555,6 +557,9 @@ async function machineGroups(input: {
   for (const found of owned.values()) {
     groups.push({
       scope: found.scope,
+      ...(found.scope.instructionFile !== undefined && {
+        instructionFile: found.scope.instructionFile,
+      }),
       page: input.machines.readPage,
       admitsRead: input.admitsRead,
       directories: await resolveDirectories(found.triggers, found.scope),
@@ -578,7 +583,7 @@ function walkOrder(group: InstructionImportGroup): Array<string> {
   const walked = new Set<string>();
 
   for (const directory of group.directories.keys()) {
-    for (const entry of walkFrom(group.scope.root, directory)) {
+    for (const entry of chainDirectories(group.scope, directory)) {
       walked.add(entry);
     }
   }
@@ -606,10 +611,14 @@ async function loadBundle(input: {
     denied: [],
   };
 
-  for (const group of await resolveGroups({
+  const groups = await resolveGroups({
     triggers: input.triggers,
     worlds: input.worlds,
-  })) {
+  });
+
+  await loadMachineGuidance(groups, collector, input.abortSignal);
+
+  for (const group of groups) {
     const state: InstructionImportState = {
       collector,
       group,

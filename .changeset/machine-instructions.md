@@ -23,3 +23,12 @@
   labels these values "Registered directory trees" and "Filesystem capacity".
   Exact file entries remain excluded. Capacities describe the filesystem that
   contains each directory, not a mount-point inventory, and are never summed.
+- Existing instruction triggers load the reported Machine instruction file
+  through the audited reader before directory chains, including exact targets
+  outside directory roots. It provides shared environment guidance for every
+  owner working on that Machine, below owner requests and narrower files.
+  Normal file permissions govern access without exposing the configuration
+  directory. Canonical Machine identities dedupe loads per compaction epoch.
+  Imports, the 32 KiB UTF-8 bound, neutralization, owner-visible metadata, and
+  stored-text replay use the existing instruction pipeline. An edit takes
+  effect at the next eligible epoch load, not in a stored block.

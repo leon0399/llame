@@ -28,7 +28,7 @@ import {
   parentKey,
   readInstructionFile,
   selectCandidates,
-  walkFrom,
+  chainDirectories,
   type InstructionCandidate,
   type InstructionScope,
   type ReadPage,
@@ -52,6 +52,8 @@ export interface InstructionImportGroup {
   readonly directories: Map<string, ReadonlySet<string>>;
   /** A Space group's files are owner-maintained Knowledge content. */
   readonly knowledge: boolean;
+  /** The one conventional environment-guidance address, outside the chain. */
+  readonly instructionFile?: string;
 }
 
 /** State shared by one world's chain and its recursive imports. */
@@ -184,9 +186,67 @@ function createLoadedInstructionFile(
     truncated: read.truncated,
     omittedBytes: read.omittedBytes,
     knowledge,
+    ...(candidate.machine === true && { machine: true }),
   };
 
   return importedBy === undefined ? file : { ...file, importedBy };
+}
+
+/** A direct disclosure can belong to another registered-root group. */
+function machineGuidanceDisclosures(
+  groups: ReadonlyArray<InstructionImportGroup>,
+  path: string,
+): ReadonlySet<string> {
+  const disclosed = new Set<string>();
+
+  for (const group of groups) {
+    const key = group.instructionFile;
+
+    if (key === undefined || group.scope.label(key) !== path) continue;
+
+    for (const canonical of group.directories.get(posix.dirname(key)) ?? []) {
+      disclosed.add(canonical);
+    }
+  }
+
+  return disclosed;
+}
+
+/** Machine guidance uses the ordinary collector, ahead of directory chains. */
+export async function loadMachineGuidance(
+  groups: ReadonlyArray<InstructionImportGroup>,
+  collector: InstructionImportCollector,
+  abortSignal: AbortSignal | undefined,
+): Promise<void> {
+  const probed = new Set<string>();
+
+  for (const group of groups) {
+    const key = group.instructionFile;
+
+    if (key === undefined) continue;
+    const path = group.scope.label(key);
+
+    if (probed.has(path)) continue;
+    probed.add(path);
+    abortSignal?.throwIfAborted();
+    const probe = await group.scope.probe(key);
+
+    if (probe.kind !== 'file') continue;
+
+    const disclosed = machineGuidanceDisclosures(groups, path);
+
+    await collectInstructionCandidate(
+      { collector, group, disclosed: group.directories, abortSignal },
+      {
+        path,
+        canonicalPath: probe.canonicalPath,
+        size: probe.size,
+        machine: true,
+      },
+      disclosed,
+      { hop: 0 },
+    );
+  }
 }
 
 /** Reads one candidate into the collector, unless it is disclosed or seen. */
@@ -318,7 +378,7 @@ async function loadDirectoryChain(
 ): Promise<void> {
   const { group } = state;
 
-  for (const chainDirectory of walkFrom(group.scope.root, directory)) {
+  for (const chainDirectory of chainDirectories(group.scope, directory)) {
     state.abortSignal?.throwIfAborted();
     const disclosed = state.disclosed.get(chainDirectory) ?? EMPTY_DISCLOSED;
     const candidates = await selectCandidates(group.scope, chainDirectory);

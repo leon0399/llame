@@ -52,6 +52,8 @@ export const INSTRUCTION_FILE_BYTE_LIMIT = 32 * 1024;
 export interface InstructionScope {
   /** The broadest directory this world walks: a registered root, or a Space's own directory. */
   readonly root: string;
+  /** Machine directory admission can select another root, or no chain. */
+  readonly chainRoot?: (key: string) => string | undefined;
   /** The logical label of one key: a `machine://` locator or a `kb://` locator. */
   readonly label: (key: string) => string;
   /**
@@ -101,6 +103,17 @@ export function walkFrom(root: string, key: string): Array<string> {
   }
 
   return directories;
+}
+
+/** The admitted directory chain for a trigger or import, broadest first. */
+export function chainDirectories(
+  scope: InstructionScope,
+  key: string,
+): Array<string> {
+  const root =
+    scope.chainRoot === undefined ? scope.root : scope.chainRoot(key);
+
+  return root === undefined ? [] : walkFrom(root, key);
 }
 
 /**
@@ -160,6 +173,8 @@ export interface InstructionCandidate {
   readonly canonicalPath: string;
   /** The probed byte size, the baseline for the omitted-byte count. */
   readonly size: number;
+  /** This candidate applies everywhere on its Machine, not one directory. */
+  readonly machine?: boolean;
 }
 
 /**
