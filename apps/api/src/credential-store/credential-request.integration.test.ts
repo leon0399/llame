@@ -243,14 +243,14 @@ describe('credential request integration', () => {
     expect(sent).toEqual(['Bearer stored-key']);
   });
 
-  it('A Credential placeholder renders the current key', async () => {
-    const row = await seed(`header-${randomUUID()}`, 'header-key');
+  it('A chat wire sends a gateway credential header', async () => {
+    const row = await seed(`gateway-${randomUUID()}`, 'gateway-key');
 
     const sent: Array<string | null> = [];
 
     const fetcher = createCredentialFetch({
       base: (_input: RequestInfo | URL, init?: RequestInit) => {
-        sent.push(new Headers(init?.headers).get('x-provider-key') ?? '');
+        sent.push(new Headers(init?.headers).get('X-Gateway-Key') ?? '');
 
         return Promise.resolve(new Response('ok'));
       },
@@ -259,13 +259,16 @@ describe('credential request integration', () => {
       authorize: (headers, key) =>
         headers.set('authorization', `Bearer ${key}`),
       deferredHeaders: [
-        { name: 'x-provider-key', parts: [{ credential: row.name }] },
+        {
+          name: 'X-Gateway-Key',
+          parts: [{ literal: 'Bearer ' }, { credential: row.name }],
+        },
       ],
     });
 
     await fetcher('https://provider.example.test');
 
-    expect(sent).toEqual(['header-key']);
+    expect(sent).toEqual(['Bearer gateway-key']);
   });
   it('A Credential placeholder applies a replacement to the next request', async () => {
     const row = await seed(`header-next-${randomUUID()}`, 'header-old-key');

@@ -43,13 +43,22 @@ export function deferredRenderedHeaders(
   ];
 }
 
+/**
+ * The headers a chat wire's credential fetch writes on each send: every header
+ * with a Credential part, and the operator's literal auth headers, which must
+ * win over the provider key the fetch sets.
+ */
 export function deferredAuthenticationHeaders(
   rendered: RenderedRequestHeaders,
 ): ReadonlyArray<DeferredHeader> {
-  return deferredRenderedHeaders(rendered).filter(({ name }) => {
+  return deferredRenderedHeaders(rendered).filter(({ name, parts }) => {
     const normalized = name.toLowerCase();
 
-    return normalized === 'authorization' || normalized === 'x-api-key';
+    return (
+      parts.some((part) => 'credential' in part) ||
+      normalized === 'authorization' ||
+      normalized === 'x-api-key'
+    );
   });
 }
 
