@@ -80,6 +80,24 @@ The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can 
 
 ## MODIFIED Requirements
 
+### Requirement: The bootstrap service never breaks
+
+The daemon MUST serve `stead.machine.bootstrap.v1.BootstrapService.GetInfo`. The answer MUST carry the persistent instance id, release version, build id, main-service protocol version, kernel boot id, and daemon start time. It MUST also carry static facts and capabilities as open name and version strings. Static facts MUST include the OS, architecture, kernel release, CPU count, and memory size.
+
+At each successful handshake, the installation MUST record those facts and their capture time. It MUST record the total disk of each registered directory root that `MachineService.ListPaths` reports. Exact entries MUST NOT contribute disk facts.
+
+`llame-machine info` MUST print the instance id, release version, build id, and protocol version. `llame-machine --version` MUST print the release version. During alpha, capabilities MUST remain informational. The exact protocol-version match MUST decide which calls the installation can make. If a main-service method answers UNIMPLEMENTED, the installation MUST report update required. CI MUST refuse a bootstrap package break unless the change records a reviewed exception.
+
+#### Scenario: Facts refresh at each handshake
+
+- **WHEN** the operator adds memory to `devl` and the installation connects again
+- **THEN** the Machines list shows the new memory size, each directory root's total disk, and that handshake's time
+
+#### Scenario: An outdated daemon stays identifiable
+
+- **WHEN** an installation connects to a daemon with another protocol version
+- **THEN** `GetInfo` still answers with the daemon's instance id and protocol version
+
 ### Requirement: Refusals before work are status codes with a reason
 
 If the daemon does not start a request, it MUST return a gRPC status and a `stead.machine.v1.ErrorDetail` with an `ErrorReason`. The reasons below omit the `ERROR_REASON_` prefix and use lowercase:
