@@ -52,9 +52,12 @@ import {
   renderRequestHeaders,
   renderSessionId,
   type RequestHeaderTemplates,
+  type RenderedRequestHeaders,
 } from './request-headers';
 import {
+  bearerAuthorization,
   createCredentialFetch,
+  deferredAuthenticationHeaders,
   type CredentialFetch,
   type RequestCredential,
 } from '../credential-store/credential-request';
@@ -131,7 +134,10 @@ export type OpenAICompletionsModelClientConfig = {
    * and the structured request alike; absent means the identity reaches no
    * header at all.
    */
-  sessionHeader?: (chat: ChatIdentity) => { name: string; value: string };
+  sessionHeader?: (
+    chat: ChatIdentity,
+    sessionId: string,
+  ) => { name: string; value: string };
   pricing?: TokenPrice;
   billing?: BillingMode;
   compactionThresholdTokens?: number;
@@ -273,19 +279,21 @@ function composeStructuredProviderOptions(
  * Builds the headers for one request, including the product user-agent,
  * optional transport session identity, and rendered operator templates.
  */
+type PerCallRequestHeaders = {
+  headers: RenderedRequestHeaders['headers'];
+  deferred: RenderedRequestHeaders['deferred'];
+};
+
 function perCallHeaders(
   config: OpenAICompletionsModelClientConfig,
   chat: ChatIdentity,
-) {
-  const rendered = renderRequestHeaders(
-    config.requestHeaders,
-    renderSessionId(chat),
-  );
-
+  sessionId = renderSessionId(chat),
+): PerCallRequestHeaders {
+  const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
   const baseHeaders = productUserAgentHeaders(config);
 
   if (config.sessionHeader !== undefined) {
-    const { name, value } = config.sessionHeader(chat);
+    const { name, value } = config.sessionHeader(chat, sessionId);
     baseHeaders[name] = value;
   }
 
@@ -297,17 +305,16 @@ function perCallHeaders(
 
 function credentialFetch(
   config: OpenAICompletionsModelClientConfig,
-  chat: ChatIdentity,
+  sessionId: string,
+  rendered: PerCallRequestHeaders,
 ): CredentialFetch {
-  const rendered = perCallHeaders(config, chat);
-
   return createCredentialFetch({
     base: config.fetch ?? globalThis.fetch,
     resolver: config.resolver,
     credential: config.requestCredential,
-    authorize: (headers, key) => headers.set('authorization', `Bearer ${key}`),
-    deferredHeaders: rendered.deferred,
-    sessionId: renderSessionId(chat),
+    authorize: bearerAuthorization,
+    deferredHeaders: deferredAuthenticationHeaders(rendered),
+    sessionId,
   });
 }
 
@@ -559,6 +566,7 @@ type OpenAICompatibleStreamContext = {
   requestFetch: CredentialFetch;
   settlement: AbortSettlement;
   failureOptions: Parameters<typeof classifiedFailure>[1];
+  rendered: PerCallRequestHeaders;
 };
 
 function buildOpenAICompatibleStreamOptions({
@@ -568,9 +576,8 @@ function buildOpenAICompatibleStreamOptions({
   requestFetch,
   settlement,
   failureOptions,
+  rendered,
 }: OpenAICompatibleStreamContext): StreamOptions {
-  const rendered = perCallHeaders(config, input.chat);
-
   const streamOptions: StreamOptions = {
     model: provider(config.providerModelId),
     messages: input.messages,
@@ -599,7 +606,9 @@ function runOpenAICompatibleStream(
   dependencies: OpenAICompletionsModelClientDependencies,
   input: ModelStreamInput,
 ) {
-  const requestFetch = credentialFetch(config, input.chat);
+  const sessionId = renderSessionId(input.chat);
+  const rendered = perCallHeaders(config, input.chat, sessionId);
+  const requestFetch = credentialFetch(config, sessionId, rendered);
 
   const provider = createOpenAICompatibleProvider(
     config,
@@ -615,6 +624,7 @@ function runOpenAICompatibleStream(
     input,
     provider,
     requestFetch,
+    rendered,
     settlement,
     failureOptions,
   });
@@ -657,7 +667,9 @@ function createCompletionsObjectGenerator(
   dependencies: OpenAICompletionsModelClientDependencies,
 ) {
   return <OBJECT>(input: ModelObjectInput<OBJECT>) => {
-    const requestFetch = credentialFetch(config, input.chat);
+    const sessionId = renderSessionId(input.chat);
+    const rendered = perCallHeaders(config, input.chat, sessionId);
+    const requestFetch = credentialFetch(config, sessionId, rendered);
 
     const provider = createOpenAICompatibleProvider(
       config,
@@ -666,7 +678,6 @@ function createCompletionsObjectGenerator(
     );
 
     const failureOptions = completionsFailureOptions(config, input.abortSignal);
-    const rendered = perCallHeaders(config, input.chat);
 
     return generateToolBoundObject(
       withRequestRecovery(provider(config.providerModelId), {

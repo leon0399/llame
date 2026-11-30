@@ -5,7 +5,6 @@ import type { BillingMode, ModelClient } from './model-client';
 import type { ModelInput, TokenPrice } from './model-catalog';
 import { rejectRedirects } from './openai-codex-model-client';
 import {
-  renderSessionId,
   type HeaderPart,
   type RequestHeaderTemplates,
 } from './request-headers';
@@ -136,10 +135,11 @@ export function createOpenCodeGoModelClient(
       providerType: 'opencode-go',
       headers: { [OPENCODE_GO_CLIENT_HEADER]: 'llame' },
       fetch: rejectRedirects(globalThis.fetch),
+      // OpenCode Go rejects `include_usage`; see anomalyco/opencode#42918.
       includeUsage: false,
-      sessionHeader: (chat) => ({
+      sessionHeader: (_chat, sessionId) => ({
         name: OPENCODE_GO_SESSION_HEADER,
-        value: renderSessionId(chat),
+        value: sessionId,
       }),
     },
     dependencies,
@@ -150,11 +150,8 @@ function goRequestHeaders(
   headers: RequestHeaderTemplates,
 ): RequestHeaderTemplates {
   const nonempty = Object.fromEntries(
-    Object.entries(headers).filter(
-      ([, parts]) =>
-        parts.some((part) => 'credential' in part) ||
-        parts.length > 1 ||
-        parts.some((part) => 'literal' in part && part.literal.length > 0),
+    Object.entries(headers).filter(([, parts]) =>
+      parts.some((part) => !('literal' in part) || part.literal.length > 0),
     ),
   );
 

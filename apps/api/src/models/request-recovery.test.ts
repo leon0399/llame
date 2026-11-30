@@ -1448,7 +1448,7 @@ describe('withRequestRecovery', () => {
 
     const unavailable = () =>
       new ProviderFailure('Unavailable', {
-        code: 'unreachable',
+        code: 'overloaded',
         statusCode: 503,
       });
 
@@ -1475,7 +1475,7 @@ describe('withRequestRecovery', () => {
       ),
     );
 
-    expect(providerFailureFrom(result)).toMatchObject({ code: 'unreachable' });
+    expect(providerFailureFrom(result)).toMatchObject({ code: 'overloaded' });
     expect(fixture.sends()).toBe(12);
     expect(retries).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });

@@ -475,7 +475,6 @@
         {
           "if": { "properties": { "type": { "const": "opencode-go" } } },
           "then": {
-            "anyOf": [{ "required": ["key"] }, { "required": ["credential"] }],
             "properties": { "baseUrl": false, "accountId": false }
           }
         },
@@ -483,7 +482,6 @@
           "if": { "properties": { "type": { "const": "system-one" } } },
           "then": {
             "required": ["baseUrl"],
-            "anyOf": [{ "required": ["key"] }, { "required": ["credential"] }],
             "properties": { "accountId": false }
           }
         },

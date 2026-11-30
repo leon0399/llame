@@ -4,9 +4,10 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
-import { credentialFailure, createCredentialFetch } from './credential-request';
+import { createCredentialFetch } from './credential-request';
 import { sealPayload } from './credential-cipher';
 import type { PayloadBinding } from './credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
@@ -85,6 +86,35 @@ describe('credential request integration', () => {
     return { ...row, name };
   }
 
+  async function replace(
+    row: { id: string; name: string; version: number },
+    secret: string,
+  ) {
+    const payload = sealPayload(
+      keys,
+      {
+        id: row.id,
+        ownerUserId: null,
+        name: row.name,
+        service: 'static',
+        kind: 'api_key',
+      },
+      { key: secret },
+    );
+
+    await repository.replacePayload({
+      id: row.id,
+      expectedVersion: row.version,
+      ...payload,
+      expiresAt: null,
+      accountLabel: null,
+    });
+
+    const tracked = inserted.find(({ id }) => id === row.id);
+
+    if (tracked !== undefined) tracked.version += 1;
+  }
+
   function request(name: string, base: typeof fetch) {
     return createCredentialFetch({
       base,
@@ -97,6 +127,18 @@ describe('credential request integration', () => {
 
   it('A replaced key applies to the next step', async () => {
     const row = await seed(`next-${randomUUID()}`, 'old-key');
+    const sent: Array<string | null> = [];
+
+    const fetcher = request(
+      row.name,
+      (_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(new Headers(init?.headers).get('authorization') ?? '');
+
+        return Promise.resolve(new Response('ok'));
+      },
+    );
+
+    await fetcher('https://provider.example.test');
 
     const nextPayload = sealPayload(
       keys,
@@ -122,6 +164,13 @@ describe('credential request integration', () => {
 
     if (tracked !== undefined) tracked.version += 1;
 
+    await fetcher('https://provider.example.test');
+
+    expect(sent).toEqual(['Bearer old-key', 'Bearer new-key']);
+  });
+
+  it('A 401 recovery resends with a newly stored key without a retry', async () => {
+    const row = await seed(`recover-${randomUUID()}`, 'key-a');
     const sent: Array<string | null> = [];
 
     const fetcher = request(
@@ -129,13 +178,50 @@ describe('credential request integration', () => {
       (_input: RequestInfo | URL, init?: RequestInit) => {
         sent.push(new Headers(init?.headers).get('authorization') ?? '');
 
-        return Promise.resolve(new Response('ok'));
+        return Promise.resolve(
+          new Response('', { status: sent.length === 1 ? 401 : 200 }),
+        );
       },
     );
 
+    expect((await fetcher('https://provider.example.test')).status).toBe(401);
+
+    await replace(row, 'key-b');
+
+    expect(await fetcher.recover()).toBe(true);
+
+    expect((await fetcher('https://provider.example.test')).status).toBe(200);
+
+    expect(sent).toEqual(['Bearer key-a', 'Bearer key-b']);
+  });
+
+  it('A header Credential recovers after its stored value changes', async () => {
+    const row = await seed(`header-recover-${randomUUID()}`, 'header-key-a');
+    const sent: Array<string | null> = [];
+
+    const fetcher = createCredentialFetch({
+      base: (_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(new Headers(init?.headers).get('x-provider-key') ?? '');
+
+        return Promise.resolve(new Response('unauthorized', { status: 401 }));
+      },
+      resolver,
+      credential: { kind: 'config', key: null },
+      authorize: (headers, key) =>
+        headers.set('authorization', `Bearer ${key}`),
+      deferredHeaders: [
+        { name: 'x-provider-key', parts: [{ credential: row.name }] },
+      ],
+    });
+
+    await fetcher('https://provider.example.test');
+    await replace(row, 'header-key-b');
+
+    expect(await fetcher.recover()).toBe(true);
+
     await fetcher('https://provider.example.test');
 
-    expect(sent).toEqual(['Bearer new-key']);
+    expect(sent).toEqual(['header-key-a', 'header-key-b']);
   });
 
   it('An entry with a Credential uses the stored key', async () => {
@@ -181,6 +267,55 @@ describe('credential request integration', () => {
 
     expect(sent).toEqual(['header-key']);
   });
+  it('A Credential placeholder applies a replacement to the next request', async () => {
+    const row = await seed(`header-next-${randomUUID()}`, 'header-old-key');
+    const sent: Array<string | null> = [];
+
+    const fetcher = createCredentialFetch({
+      base: (_input: RequestInfo | URL, init?: RequestInit) => {
+        sent.push(new Headers(init?.headers).get('x-provider-key') ?? '');
+
+        return Promise.resolve(new Response('ok'));
+      },
+      resolver,
+      credential: { kind: 'config', key: null },
+      authorize: (headers, key) =>
+        headers.set('authorization', `Bearer ${key}`),
+      deferredHeaders: [
+        { name: 'x-provider-key', parts: [{ credential: row.name }] },
+      ],
+    });
+
+    await fetcher('https://provider.example.test');
+
+    const nextPayload = sealPayload(
+      keys,
+      {
+        id: row.id,
+        ownerUserId: null,
+        name: row.name,
+        service: 'static',
+        kind: 'api_key',
+      },
+      { key: 'header-new-key' },
+    );
+
+    await repository.replacePayload({
+      id: row.id,
+      expectedVersion: row.version,
+      ...nextPayload,
+      expiresAt: null,
+      accountLabel: null,
+    });
+
+    const tracked = inserted.find(({ id }) => id === row.id);
+
+    if (tracked !== undefined) tracked.version += 1;
+
+    await fetcher('https://provider.example.test');
+
+    expect(sent).toEqual(['header-old-key', 'header-new-key']);
+  });
 
   it('A Credential placeholder without a stored key', async () => {
     const sent = vi.fn((_input: RequestInfo | URL, _init?: RequestInit) =>
@@ -205,7 +340,8 @@ describe('credential request integration', () => {
       (error: unknown) => error,
     );
 
-    expect(credentialFailure(result)).toMatchObject({ code: 'auth' });
+    expect(result).toBeInstanceOf(ProviderFailure);
+    expect(result).toMatchObject({ code: 'auth' });
     expect(sent).not.toHaveBeenCalled();
   });
 
@@ -225,7 +361,9 @@ describe('credential request integration', () => {
       sent,
     )('https://provider.example.test').catch((error: unknown) => error);
 
-    expect(credentialFailure(result)).toMatchObject({ code: 'auth' });
+    expect(result).toBeInstanceOf(ProviderFailure);
+
+    expect(result).toMatchObject({ code: 'auth' });
     expect(sent).not.toHaveBeenCalled();
   });
 

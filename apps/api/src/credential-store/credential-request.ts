@@ -1,6 +1,9 @@
 import { Logger } from '@nestjs/common';
-
-import type { HeaderPart } from '../models/request-headers';
+import type { ProviderConfig } from '../instance-config/llame-config';
+import type {
+  HeaderPart,
+  RenderedRequestHeaders,
+} from '../models/request-headers';
 import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import type { CredentialResolver } from './credential-resolver';
 import {
@@ -12,6 +15,43 @@ import {
 export type RequestCredential =
   | { readonly kind: 'config'; readonly key: string | null }
   | { readonly kind: 'stored'; readonly name: string };
+
+export function requestCredentialOf(
+  provider: ProviderConfig,
+): RequestCredential {
+  if (provider.type === 'openai-codex')
+    return { kind: 'config', key: provider.key };
+
+  return provider.credential !== null
+    ? { kind: 'stored', name: provider.credential }
+    : { kind: 'config', key: provider.key };
+}
+
+export function bearerAuthorization(headers: Headers, key: string): void {
+  headers.set('authorization', `Bearer ${key}`);
+}
+
+export function deferredRenderedHeaders(
+  rendered: RenderedRequestHeaders,
+): ReadonlyArray<DeferredHeader> {
+  return [
+    ...rendered.deferred,
+    ...Object.entries(rendered.headers).map(([name, literal]) => ({
+      name,
+      parts: [{ literal }],
+    })),
+  ];
+}
+
+export function deferredAuthenticationHeaders(
+  rendered: RenderedRequestHeaders,
+): ReadonlyArray<DeferredHeader> {
+  return deferredRenderedHeaders(rendered).filter(({ name }) => {
+    const normalized = name.toLowerCase();
+
+    return normalized === 'authorization' || normalized === 'x-api-key';
+  });
+}
 
 export type CredentialFetch = typeof fetch & {
   readonly recover: () => Promise<boolean>;
@@ -31,9 +71,11 @@ type CredentialFetchInput = {
   readonly sessionId?: string | null;
 };
 
+type SentCredential = { readonly name: string; readonly value: string };
+
 type PreparedHeaders = {
   readonly headers: Headers;
-  readonly key: string | null;
+  readonly sent: ReadonlyArray<SentCredential>;
 };
 
 const logger = new Logger('CredentialRequest');
@@ -62,30 +104,42 @@ export function credentialFailure(error: unknown): ProviderFailure | undefined {
 export function createCredentialFetch(
   input: CredentialFetchInput,
 ): CredentialFetch {
-  let lastSent: string | null = null;
+  let lastSent: ReadonlyArray<SentCredential> = [];
 
   const fetcher: typeof fetch = async (
     request: RequestInfo | URL,
     init?: RequestInit,
   ) => {
-    lastSent = null;
-    const prepared = await prepareHeaders(input, request, init);
-    lastSent = prepared.key;
+    lastSent = [];
+
+    const prepared = await prepareHeaders(input, request, init).catch(
+      (error: unknown) => {
+        throw mapResolverError(error);
+      },
+    );
+
+    lastSent = prepared.sent;
 
     return input.base(request, { ...init, headers: prepared.headers });
   };
 
   const recover = async (): Promise<boolean> => {
-    if (input.credential.kind !== 'stored' || lastSent === null) return false;
+    if (lastSent.length === 0) return false;
 
     try {
-      const result = await resolver(input).recover(
-        input.credential.name,
-        'api-key',
-        lastSent,
-      );
+      let changed = false;
 
-      return result !== null;
+      for (const sent of lastSent) {
+        const result = await resolver(input).recover(
+          sent.name,
+          'api-key',
+          sent.value,
+        );
+
+        changed ||= result !== null;
+      }
+
+      return changed;
     } catch (error) {
       throw mapResolverError(error);
     }
@@ -104,7 +158,8 @@ async function prepareHeaders(
   );
 
   new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
-  const key = await requestKey(input);
+  const sent: Array<SentCredential> = [];
+  const key = await requestKey(input, sent);
 
   if (key === null) {
     headers.delete('authorization');
@@ -112,38 +167,40 @@ async function prepareHeaders(
   } else input.authorize(headers, key);
 
   for (const header of input.deferredHeaders ?? []) {
-    try {
-      const value = await renderHeader(input, header.parts);
+    const value = await renderHeader(input, header.parts, sent);
 
-      if (value.length === 0) headers.delete(header.name);
-      else headers.set(header.name, value);
-    } catch (error) {
-      throw mapResolverError(error);
-    }
+    if (value.length === 0) headers.delete(header.name);
+    else headers.set(header.name, value);
   }
 
-  return { headers, key };
+  return { headers, sent };
 }
 
-async function requestKey(input: CredentialFetchInput): Promise<string | null> {
+async function requestKey(
+  input: CredentialFetchInput,
+  sent: Array<SentCredential>,
+): Promise<string | null> {
   if (input.credential.kind === 'config') return input.credential.key;
 
-  try {
-    const resolved = await resolver(input).resolve(
-      input.credential.name,
-      'api-key',
+  return resolveApiKey(input, input.credential.name, sent);
+}
+
+async function resolveApiKey(
+  input: CredentialFetchInput,
+  name: string,
+  sent: Array<SentCredential>,
+): Promise<string> {
+  const resolved = await resolver(input).resolve(name, 'api-key');
+
+  if (resolved.kind !== 'api-key') {
+    throw new CredentialStoreError(
+      new Error('Stored Credential has the wrong kind'),
     );
-
-    if (resolved.kind !== 'api-key') {
-      throw new CredentialStoreError(
-        new Error('Stored Credential has the wrong kind'),
-      );
-    }
-
-    return resolved.key;
-  } catch (error) {
-    throw mapResolverError(error);
   }
+
+  sent.push({ name, value: resolved.key });
+
+  return resolved.key;
 }
 
 function resolver(input: CredentialFetchInput): CredentialResolver {
@@ -156,26 +213,14 @@ function resolver(input: CredentialFetchInput): CredentialResolver {
 async function renderHeader(
   input: CredentialFetchInput,
   parts: ReadonlyArray<HeaderPart>,
+  sent: Array<SentCredential>,
 ): Promise<string> {
   const values: Array<string> = [];
 
   for (const part of parts) {
     if ('literal' in part) values.push(part.literal);
     else if ('session' in part) values.push(input.sessionId ?? '');
-    else {
-      const resolved = await resolver(input).resolve(
-        part.credential,
-        'api-key',
-      );
-
-      if (resolved.kind !== 'api-key') {
-        throw new CredentialStoreError(
-          new Error('Header Credential has the wrong kind'),
-        );
-      }
-
-      values.push(resolved.key);
-    }
+    else values.push(await resolveApiKey(input, part.credential, sent));
   }
 
   return values.join('');
@@ -185,8 +230,6 @@ function mapResolverError(error: unknown): Error {
   const failure = credentialFailure(error);
 
   if (failure !== undefined) return failure;
-
-  if (error instanceof CredentialStoreError) return error;
 
   if (error instanceof Error) return error;
 

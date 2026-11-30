@@ -816,11 +816,6 @@ function credentialKeyConfigError(
   );
 }
 
-/**
- * Build the one `LlameConfig` boot publishes from the validated document.
- * Construction has no side effect: `loadInstanceConfig` applies the boot-time
- * machine assertion and credential bookkeeping after it returns.
- */
 type ResolvedSearchSettings = Pick<
   LlameConfig,
   'embeddingModels' | 'rerankModels' | 'search' | 'webSearch' | 'tools'
@@ -834,33 +829,11 @@ type InstanceSearchSettingsInput = {
   readonly decisionModels: ReadonlyArray<DecisionModelConfig> | undefined;
 };
 
-function resolveInstanceSearchSettings(
-  raw: RawInstanceConfig | undefined,
-  input: InstanceSearchSettingsInput,
-): ResolvedSearchSettings {
-  return resolveSearchSettings(
-    raw,
-    { env: input.env, credentials: input.credentials },
-    input.providersById,
-    input.models,
-    input.decisionModels,
-  );
-}
-
-function resolveInstanceDefaults(
-  raw: RawInstanceConfig | undefined,
-  env: NodeJS.ProcessEnv,
-  models: LlameConfig['models'],
-  modelRoles: ReadonlyArray<ModelRoleConfig>,
-) {
-  return resolveDefaults(
-    raw,
-    env,
-    new Set(models.map((model) => model.id)),
-    new Set(modelRoles.map((role) => role.name)),
-  );
-}
-
+/**
+ * Build the one `LlameConfig` boot publishes from the validated document.
+ * Construction has no side effect: `loadInstanceConfig` applies the boot-time
+ * machine assertion and credential bookkeeping after it returns.
+ */
 function buildInstanceConfig(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
@@ -870,15 +843,12 @@ function buildInstanceConfig(
   const { providers, providersById, models, modelRoles } =
     resolveCatalogAndRoles(raw, env, configPath, credentials);
 
-  const credentialReferences = collectCredentialReferences(providers);
-
-  const mcpServers = resolveMcpServers(raw, { env, credentials });
   // The catalogue resolves first: `tools.grep.rerank` and `webSearch.rerank`
   // name a catalogue id, and that reference is checked while resolving them.
   const decisionModels = resolveDecisionModels(raw, env, providersById);
 
   const { embeddingModels, rerankModels, search, webSearch, tools } =
-    resolveInstanceSearchSettings(raw, {
+    resolveSearchSettings(raw, {
       env,
       credentials,
       providersById,
@@ -887,10 +857,15 @@ function buildInstanceConfig(
     });
 
   return {
-    defaults: resolveInstanceDefaults(raw, env, models, modelRoles),
+    defaults: resolveDefaults(
+      raw,
+      env,
+      new Set(models.map((model) => model.id)),
+      new Set(modelRoles.map((role) => role.name)),
+    ),
     ...resolveOperationalSections(raw, env, configPath),
     tools,
-    mcpServers,
+    mcpServers: resolveMcpServers(raw, { env, credentials }),
     providers,
     models,
     modelRoles,
@@ -898,7 +873,7 @@ function buildInstanceConfig(
     embeddingModels,
     ...(decisionModels !== undefined && { decisionModels }),
     ...(rerankModels !== undefined && { rerankModels }),
-    credentialReferences,
+    credentialReferences: collectCredentialReferences(providers),
     credentialStore: resolveCredentialStore(raw, env, credentials),
     search,
     ...(webSearch !== undefined && { webSearch }),
@@ -1033,10 +1008,13 @@ function resolveProviderCatalog(
 
 function resolveSearchSettings(
   raw: RawInstanceConfig | undefined,
-  { env, credentials }: LoaderContext,
-  providersById: ReadonlyMap<string, ProviderConfig>,
-  models: ReadonlyArray<SystemModelCatalogEntry>,
-  decisionModels: ReadonlyArray<DecisionModelConfig> | undefined,
+  {
+    env,
+    credentials,
+    providersById,
+    models,
+    decisionModels,
+  }: InstanceSearchSettingsInput,
 ): ResolvedSearchSettings {
   const rerankModels = resolveRerankModels(
     raw,
@@ -2229,6 +2207,10 @@ function assertValidRaw(
       return `${instancePath}: ${JSON.stringify(value)} is not one of ${JSON.stringify(allowed)}`;
     }
 
+    if (e.keyword === 'not' && instancePath.startsWith('/providers[')) {
+      return `${instancePath}.key and ${instancePath}.credential: cannot both be set`;
+    }
+
     return `${instancePath || '/'}: ${e.message ?? 'is invalid'}`;
   });
 
@@ -3389,55 +3371,59 @@ function resolveProviders(
   });
 }
 
-function resolveCredentialName(
-  credentialName: Extract<
-    RawProviderEntry,
-    { credential?: unknown }
-  >['credential'],
-  configPath: string,
-): string | null {
-  if (credentialName === undefined) return null;
+function resolveCredentialName(entry: {
+  id: string;
+  credential?: unknown;
+}): string | null {
+  if (entry.credential === undefined) return null;
 
   if (
-    isString(credentialName) &&
-    credentialName.trim().length > 0 &&
-    !/[{}]/u.test(credentialName)
+    isString(entry.credential) &&
+    entry.credential.trim().length > 0 &&
+    !/[{}]/u.test(entry.credential)
   )
-    return credentialName;
-  throw new InstanceConfigError(`${configPath}: must be a nonblank name`);
+    return entry.credential;
+  throw new InstanceConfigError(
+    `providers[${entry.id}].credential: must be a nonblank name`,
+  );
 }
 
-function resolveRequiredProviderKey(
-  providerKey: RawProviderEntry['key'],
-  configPath: string,
-  env: NodeJS.ProcessEnv,
-  onResolved: (result: InterpolationResult) => void,
-): string {
-  const value = resolveNullableString({
-    configPath,
-    present: providerKey !== undefined,
-    raw: providerKey,
-    env,
-    onResolved,
-  });
+type RawProviderKey = RawProviderEntry['key'];
 
-  if (value === null) {
-    throw new InstanceConfigError(
-      `${configPath}: must resolve to a nonblank string`,
-    );
-  }
+type ResolvedProviderAuth = {
+  key: string | null;
+  credential: string | null;
+};
 
-  return value;
+function resolveKeyOrCredential(
+  entry: {
+    id: string;
+    key?: unknown;
+    credential?: unknown;
+  },
+  { env, credentials }: LoaderContext,
+): ResolvedProviderAuth {
+  const credential = resolveCredentialName(entry);
+
+  return {
+    credential,
+    key:
+      credential === null
+        ? requireNonBlankString(
+            `providers[${entry.id}].key`,
+            entry.key,
+            env,
+            credentials.onSecret,
+          )
+        : null,
+  };
 }
 
 function resolveVendorProvider(
   entry: Extract<RawProviderEntry, { type: VendorProviderConfig['type'] }>,
   { env, credentials }: LoaderContext,
 ): VendorProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
+  const credential = resolveCredentialName(entry);
 
   return {
     id: entry.id,
@@ -3467,10 +3453,7 @@ function resolveOpenAIResponsesProvider(
   entry: Extract<RawProviderEntry, { type: 'openai-responses' }>,
   { env, credentials }: LoaderContext,
 ): OpenAIResponsesProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
+  const credential = resolveCredentialName(entry);
 
   return {
     id: entry.id,
@@ -3507,10 +3490,7 @@ function resolveOpenAICompletionsProvider(
   entry: Extract<RawProviderEntry, { type: 'openai-completions' }>,
   { env, credentials }: LoaderContext,
 ): OpenAICompletionsProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
+  const credential = resolveCredentialName(entry);
 
   return {
     id: entry.id,
@@ -3551,10 +3531,7 @@ function resolveAnthropicMessagesProvider(
   entry: Extract<RawProviderEntry, { type: 'anthropic-messages' }>,
   { env, credentials }: LoaderContext,
 ): AnthropicMessagesProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
+  const credential = resolveCredentialName(entry);
 
   return {
     id: entry.id,
@@ -3617,20 +3594,10 @@ function resolveOpenCodeGoProvider(
   entry: Extract<RawProviderEntry, { type: 'opencode-go' }>,
   { env, credentials }: LoaderContext,
 ): OpenCodeGoProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
-
-  const key =
-    credential === null
-      ? resolveRequiredProviderKey(
-          entry.key,
-          `providers[${entry.id}].key`,
-          env,
-          credentials.onSecret,
-        )
-      : null;
+  const { key, credential } = resolveKeyOrCredential(entry, {
+    env,
+    credentials,
+  });
 
   return {
     id: entry.id,
@@ -3655,20 +3622,10 @@ function resolveSystemOneProvider(
   entry: Extract<RawProviderEntry, { type: 'system-one' }>,
   { env, credentials }: LoaderContext,
 ): SystemOneProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
-
-  const key =
-    credential === null
-      ? resolveRequiredProviderKey(
-          entry.key,
-          `providers[${entry.id}].key`,
-          env,
-          credentials.onSecret,
-        )
-      : null;
+  const { key, credential } = resolveKeyOrCredential(entry, {
+    env,
+    credentials,
+  });
 
   return {
     id: entry.id,
@@ -3723,10 +3680,7 @@ function resolveCohereRerankProvider(
   entry: Extract<RawProviderEntry, { type: 'cohere-rerank' }>,
   { env, credentials }: LoaderContext,
 ): CohereRerankProviderConfig {
-  const credential = resolveCredentialName(
-    entry.credential,
-    `providers[${entry.id}].credential`,
-  );
+  const credential = resolveCredentialName(entry);
 
   const baseUrl = resolveOptionalNonBlankString({
     configPath: `providers[${entry.id}].baseUrl`,
@@ -3778,7 +3732,7 @@ function assertCohereCredential(
  */
 function requireNonBlankString(
   configPath: string,
-  raw: string | null,
+  raw: RawProviderKey,
   env: NodeJS.ProcessEnv,
   onResolved?: (result: InterpolationResult) => void,
 ): string {

@@ -7,6 +7,7 @@ import type {
   OpenAIResponsesProviderConfig,
   ProviderConfig,
 } from '../instance-config/llame-config';
+import { requestCredentialOf } from '../credential-store/credential-request';
 import { type SystemModelCatalogEntry, toTokenPrice } from './model-catalog';
 import type { ModelClient } from './model-client';
 import {
@@ -138,10 +139,7 @@ function createResponsesClient(
   context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenAIModelClient>[0] = {
-    requestCredential:
-      provider.credential !== null
-        ? { kind: 'stored', name: provider.credential }
-        : { kind: 'config', key: provider.key },
+    requestCredential: requestCredentialOf(provider),
     resolver: context.resolver,
     providerType: provider.providerType,
     baseUrl: provider.baseUrl ?? undefined,
@@ -164,10 +162,7 @@ function createCompletionsClient(
   context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenAICompletionsModelClient>[0] = {
-    requestCredential:
-      provider.credential !== null
-        ? { kind: 'stored', name: provider.credential }
-        : { kind: 'config', key: provider.key },
+    requestCredential: requestCredentialOf(provider),
     resolver: context.resolver,
     providerType: provider.providerType,
     baseUrl: provider.baseUrl,
@@ -192,10 +187,7 @@ function createMessagesClient(
   context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createAnthropicModelClient>[0] = {
-    requestCredential:
-      provider.credential !== null
-        ? { kind: 'stored', name: provider.credential }
-        : { kind: 'config', key: provider.key },
+    requestCredential: requestCredentialOf(provider),
     resolver: context.resolver,
     providerType: provider.providerType,
     baseUrl: provider.baseUrl ?? ANTHROPIC_DEFAULT_BASE_URL,
@@ -244,10 +236,7 @@ function createOpenCodeGoClient(
   context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenCodeGoModelClient>[0] = {
-    requestCredential:
-      provider.credential !== null
-        ? { kind: 'stored', name: provider.credential }
-        : { kind: 'config', key: provider.key },
+    requestCredential: requestCredentialOf(provider),
     resolver: context.resolver,
     providerModelId: model.providerModelId,
     contextWindowTokens: model.contextWindowTokens,

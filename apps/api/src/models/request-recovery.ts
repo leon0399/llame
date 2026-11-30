@@ -15,7 +15,6 @@ import {
 import { setTimeout as delay } from 'node:timers/promises';
 
 import type { ModelStreamInput } from './model-client';
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import {
   classifiedFailure,
   type ProviderFailureMiddlewareOptions,
@@ -24,10 +23,13 @@ import {
   ProviderFailure,
   type ProviderFailureDetails,
 } from './provider-failure/provider-failure';
-import { MAX_SENDS, retryDelay, retryable } from './request-retry-policy';
+import {
+  MAX_SENDS,
+  credentialRecoverable,
+  retryDelay,
+  retryable,
+} from './request-retry-policy';
 import { SendWindow } from './request-send-window';
-
-export { MAX_SENDS, retryable } from './request-retry-policy';
 
 const STREAM_WINDOW_MS = 300_000;
 
@@ -164,11 +166,7 @@ class StreamRecovery {
   private classify(error: unknown, send?: Send): ProviderFailure {
     this.signal.throwIfAborted();
 
-    if (
-      InvalidArgumentError.isInstance(error) ||
-      error instanceof CredentialStoreError
-    )
-      throw error;
+    if (InvalidArgumentError.isInstance(error)) throw error;
 
     const failure = classifiedFailure(
       error,
@@ -225,36 +223,23 @@ class StreamRecovery {
   private async recoverCredential(failure: ProviderFailure): Promise<boolean> {
     const recover = this.options.recoverCredential;
 
-    if (
-      this.credentialRecovered ||
-      recover === undefined ||
-      failure.code !== 'auth' ||
-      failure.statusCode !== 401
-    )
+    if (!credentialRecoverable(failure, this.credentialRecovered, recover))
       return false;
 
     this.credentialRecovered = true;
 
-    return recover();
+    return (await recover?.()) ?? false;
   }
 
   async open(count = true): Promise<Send> {
-    let countSend = count;
-
     for (;;) {
       try {
-        const shouldCount = countSend;
-        countSend = true;
-
-        return await this.startSend(shouldCount);
+        return await this.startSend(count);
       } catch (error) {
         const failure = this.classify(error);
+        count = !(await this.recoverCredential(failure));
 
-        if (await this.recoverCredential(failure)) {
-          countSend = false;
-          continue;
-        }
-
+        if (!count) continue;
         await this.retry(failure);
       }
     }
@@ -443,17 +428,18 @@ async function recoverGenerateCredential(
   context: GenerateRetryContext,
 ): Promise<boolean> {
   if (
-    context.credentialRecovered ||
-    context.options.recoverCredential === undefined ||
-    failure.code !== 'auth' ||
-    failure.statusCode !== 401
+    !credentialRecoverable(
+      failure,
+      context.credentialRecovered,
+      context.options.recoverCredential,
+    )
   ) {
     return false;
   }
 
   context.credentialRecovered = true;
 
-  if (await context.options.recoverCredential()) return true;
+  if (await context.options.recoverCredential!()) return true;
   throw failure;
 }
 
@@ -463,12 +449,7 @@ async function handleGenerateFailure(
 ): Promise<boolean> {
   const { options, clock, requestSignal } = context;
 
-  if (
-    InvalidArgumentError.isInstance(error) ||
-    error instanceof CredentialStoreError
-  ) {
-    throw error;
-  }
+  if (InvalidArgumentError.isInstance(error)) throw error;
 
   const failure = classifiedFailure(error, options, undefined, clock.now());
 

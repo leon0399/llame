@@ -2,7 +2,9 @@ import { createOpenAI, type OpenAIProvider } from '@ai-sdk/openai';
 import { APICallError, embedMany } from 'ai';
 
 import {
+  bearerAuthorization,
   createCredentialFetch,
+  deferredRenderedHeaders,
   type RequestCredential,
 } from '../credential-store/credential-request';
 import type { CredentialResolver } from '../credential-store/credential-resolver';
@@ -11,6 +13,7 @@ import {
   type RenderedRequestHeaders,
   type RequestHeaderTemplates,
 } from '../models/request-headers';
+import { nonChatHeaders } from '../instance-config/provider-routing';
 import { KEYLESS_PLACEHOLDER_API_KEY } from '../models/openai-model-client';
 import {
   type EmbeddingBackend,
@@ -239,7 +242,7 @@ export type OpenAIEmbeddingProvider = Pick<
  * either — the default is the real SDK and the real global `fetch`.
  */
 export type OpenAIEmbeddingBackendDependencies = {
-  createOpenAI: (settings: {
+  createOpenAI?: (settings: {
     apiKey: string;
     baseURL?: string;
     headers?: Record<string, string>;
@@ -249,17 +252,21 @@ export type OpenAIEmbeddingBackendDependencies = {
   resolver?: CredentialResolver | null;
 };
 
-const DEFAULT_DEPENDENCIES: OpenAIEmbeddingBackendDependencies = {
-  createOpenAI: (settings) => createOpenAI(settings),
-};
-
-type EmbeddingChunkConfig = {
-  readonly dimensions: number;
-  readonly credential: RequestCredential;
+const DEFAULT_DEPENDENCIES = {
+  createOpenAI: (settings: {
+    apiKey: string;
+    baseURL?: string;
+    headers?: Record<string, string>;
+    fetch?: typeof fetch;
+  }) => createOpenAI(settings),
 };
 
 type EmbeddingRuntime = {
-  readonly model: Parameters<typeof embedChunk>[0];
+  readonly model: OpenAIEmbeddingProvider['textEmbeddingModel'] extends (
+    modelId: string,
+  ) => infer R
+    ? R
+    : never;
   readonly batchSize: number;
   readonly dimensions: number;
   readonly credential: RequestCredential;
@@ -276,12 +283,7 @@ async function embedWithBatchSize(
   // provider and is observable, rather than relying on embedMany's own split.
   for (let start = 0; start < documents.length; start += runtime.batchSize) {
     const chunk = documents.slice(start, start + runtime.batchSize);
-    results.push(
-      ...(await embedChunk(runtime.model, chunk, prefix, {
-        dimensions: runtime.dimensions,
-        credential: runtime.credential,
-      })),
-    );
+    results.push(...(await embedChunk(runtime, chunk, prefix)));
   }
 
   return results;
@@ -292,19 +294,13 @@ function createAuthenticatedFetch(
   credential: RequestCredential,
   rendered: RenderedRequestHeaders,
 ): typeof fetch {
-  const deferredHeaders = [
-    ...rendered.deferred,
-    ...Object.entries(rendered.headers).map(([name, literal]) => ({
-      name,
-      parts: [{ literal }],
-    })),
-  ];
+  const deferredHeaders = deferredRenderedHeaders(rendered);
 
   return createCredentialFetch({
     base: wrapFetchWithOrderVerification(dependencies.fetch ?? fetch),
     resolver: dependencies.resolver ?? null,
     credential,
-    authorize: (headers, key) => headers.set('authorization', `Bearer ${key}`),
+    authorize: bearerAuthorization,
     deferredHeaders,
   });
 }
@@ -326,11 +322,12 @@ function createAuthenticatedFetch(
  * with this one concrete reason.
  */
 async function embedChunk(
-  model: ReturnType<OpenAIProvider['textEmbeddingModel']>,
+  runtime: EmbeddingRuntime,
   chunk: ReadonlyArray<EmbeddingDocumentInput>,
   prefix: string | undefined,
-  config: EmbeddingChunkConfig,
 ): Promise<Array<EmbeddingResult>> {
+  const { model, dimensions, credential } = runtime;
+
   const values = chunk.map((doc) =>
     prefix ? prefix + doc.content : doc.content,
   );
@@ -343,7 +340,7 @@ async function embedChunk(
     // top of it.
     ({ embeddings } = await embedMany({ model, values, maxRetries: 0 }));
   } catch (error) {
-    throw classifyEmbeddingFailure(error, config.credential.kind === 'stored');
+    throw classifyEmbeddingFailure(error, credential.kind === 'stored');
   }
 
   if (embeddings.length !== chunk.length) return [];
@@ -353,10 +350,10 @@ async function embedChunk(
   for (let i = 0; i < chunk.length; i++) {
     const vector = embeddings[i];
 
-    if (!isValidVector(vector, config.dimensions)) {
+    if (!isValidVector(vector, dimensions)) {
       // Terminal: see isValidVector's doc comment.
       throw new EmbeddingBackendError(
-        describeInvalidVector(vector, config.dimensions),
+        describeInvalidVector(vector, dimensions),
         true,
       );
     }
@@ -401,10 +398,14 @@ function resolveBatchSize(configuredBatchSize: number | undefined): number {
  */
 export function createOpenAIEmbeddingBackend(
   config: OpenAIEmbeddingBackendConfig,
-  dependencies: OpenAIEmbeddingBackendDependencies = DEFAULT_DEPENDENCIES,
+  dependencies: OpenAIEmbeddingBackendDependencies = {},
 ): EmbeddingBackend {
   const credential = config.credential ?? { kind: 'config', key: null };
-  const rendered = renderRequestHeaders(config.headers ?? {}, null);
+
+  const rendered = renderRequestHeaders(
+    nonChatHeaders(config.headers ?? {}),
+    null,
+  );
 
   const authenticatedFetch = createAuthenticatedFetch(
     dependencies,
@@ -412,7 +413,9 @@ export function createOpenAIEmbeddingBackend(
     rendered,
   );
 
-  const openai = dependencies.createOpenAI({
+  const openai = (
+    dependencies.createOpenAI ?? DEFAULT_DEPENDENCIES.createOpenAI
+  )({
     apiKey: KEYLESS_PLACEHOLDER_API_KEY,
     ...(config.baseUrl && { baseURL: config.baseUrl }),
     headers: rendered.headers,

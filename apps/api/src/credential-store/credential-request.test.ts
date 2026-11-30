@@ -76,4 +76,50 @@ describe('credential request', () => {
     expect(headers.has('authorization')).toBe(false);
     expect(headers.has('x-api-key')).toBe(false);
   });
+
+  it('applies operator authentication headers after provider authorization', async () => {
+    const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+    const requestFetch = createCredentialFetch({
+      base,
+      resolver: null,
+      credential: { kind: 'config', key: 'provider-token' },
+      authorize: (headers, key) =>
+        headers.set('authorization', `Bearer ${key}`),
+      deferredHeaders: [
+        {
+          name: 'Authorization',
+          parts: [{ literal: 'Bearer operator-token' }],
+        },
+        { name: 'x-api-key', parts: [{ literal: 'operator-token' }] },
+      ],
+    });
+
+    await requestFetch('https://provider.example.test');
+
+    const headers = new Headers(base.mock.calls[0]?.[1]?.headers);
+    expect(headers.get('authorization')).toBe('Bearer operator-token');
+    expect(headers.get('x-api-key')).toBe('operator-token');
+
+    const keylessFetch = createCredentialFetch({
+      base,
+      resolver: null,
+      credential: { kind: 'config', key: null },
+      authorize: (headers, key) =>
+        headers.set('authorization', `Bearer ${key}`),
+      deferredHeaders: [
+        {
+          name: 'Authorization',
+          parts: [{ literal: 'Bearer operator-token' }],
+        },
+        { name: 'x-api-key', parts: [{ literal: 'operator-token' }] },
+      ],
+    });
+
+    await keylessFetch('https://provider.example.test');
+
+    const keylessHeaders = new Headers(base.mock.calls[1]?.[1]?.headers);
+    expect(keylessHeaders.get('authorization')).toBe('Bearer operator-token');
+    expect(keylessHeaders.get('x-api-key')).toBe('operator-token');
+  });
 });

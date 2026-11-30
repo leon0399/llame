@@ -19,8 +19,10 @@ import {
 import { wrapStreamTextResult } from './stream-text-result-proxy';
 import { toolLoopStopWhen } from './step-composer';
 
+/** Tracks abort completion after stream terminal callbacks settle. */
 export interface AbortSettlement {
   onAbort: () => void;
+  /** Resolves after the terminal callbacks and all deferred side effects settle. */
   wait: () => Promise<void>;
 }
 
@@ -30,11 +32,15 @@ type TerminalCallbackOptions = Pick<
 >;
 
 export interface DeferredTerminals {
+  /** Serializes asynchronous terminal callbacks behind stream consumption. */
   defer: (task: () => void | PromiseLike<void>) => void;
+  /** Records the stream-consumption promise used to release deferred callbacks. */
   bind: (consumption: Promise<void>) => void;
+  /** Waits for all callbacks queued before stream consumption completes. */
   wait: () => Promise<void>;
 }
 
+// Strict provider schemas reject constructs in llame's generated tool schemas.
 function disableStrictToolSchemas(tools: ToolSet): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => [
@@ -63,6 +69,7 @@ export function applyToolCallingOptions(
     streamOptions.toolChoice = input.toolChoice;
   }
 
+  // Do not retain full provider request bodies in SDK telemetry (D1).
   streamOptions.experimental_include = { requestBody: false };
   streamOptions.stopWhen = toolLoopStopWhen(input);
   streamOptions.experimental_repairToolCall = refuseUnavailableToolCalls(
@@ -213,6 +220,11 @@ async function awaitTextAfterSettlement(
   return value;
 }
 
+/**
+ * Await settlement only after the SDK has consumed the stream. Waiting before
+ * consumption deadlocks: settlement depends on terminal callbacks that run
+ * while the stream is being consumed (D18).
+ */
 export function awaitSettlementAfter(
   result: ModelStreamResult,
   settlement: AbortSettlement,

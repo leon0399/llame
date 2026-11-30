@@ -1,3 +1,4 @@
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { type DecisionJudge } from '../decisions/decisions.service';
 import * as jobNoticeRecovery from './job-notice-recovery';
 import { selectEffectiveDigestMessages } from '../chats/recency-digest-replay';
@@ -9381,6 +9382,28 @@ describe('RunExecutionService executeRun — stream failure', () => {
         code: 'model_not_found',
       },
     });
+  });
+
+  it('leaves CredentialStoreError for queue retry when a model call throws synchronously', async () => {
+    const spies = mockNormalExecutionRepositories();
+    const failure = new CredentialStoreError(new Error('database unavailable'));
+
+    const client: ModelClient = {
+      model: 'fake-model',
+      provider: 'fake',
+      contextWindowTokens: 128_000,
+      streamText: () => {
+        throw failure;
+      },
+    };
+
+    const execution = makeExecutionService(client);
+
+    await expect(
+      execution.service.executeRun(executionInput(client)),
+    ).rejects.toBe(failure);
+
+    expect(spies.markFinished).not.toHaveBeenCalled();
   });
 });
 

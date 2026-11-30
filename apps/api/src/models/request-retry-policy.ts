@@ -7,6 +7,19 @@ export type RetryClock = {
   random: () => number;
 };
 
+export function credentialRecoverable(
+  failure: ProviderFailure,
+  recovered: boolean,
+  recover: (() => Promise<boolean>) | undefined,
+): boolean {
+  return (
+    !recovered &&
+    recover !== undefined &&
+    failure.code === 'auth' &&
+    failure.statusCode === 401
+  );
+}
+
 /** Whether a request of this class is retried now, by the shipped rule. */
 export function retryable(failure: ProviderFailure, now: number): boolean {
   if (failure.resetsAt !== undefined && failure.resetsAt - now > 60_000)

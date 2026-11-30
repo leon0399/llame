@@ -16,12 +16,12 @@ import type { RerankingModelV3 } from '@ai-sdk/provider';
 import { isRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
 import {
+  bearerAuthorization,
   createCredentialFetch,
-  type RequestCredential,
+  deferredRenderedHeaders,
+  requestCredentialOf,
 } from '../credential-store/credential-request';
 import type { CredentialResolver } from '../credential-store/credential-resolver';
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import {
   renderRequestHeaders,
   type RenderedRequestHeaders,
@@ -29,12 +29,16 @@ import {
 } from '../models/request-headers';
 
 import type { ProviderConfig } from '../instance-config/llame-config';
-import { providerBaseUrl } from '../instance-config/provider-routing';
+import {
+  nonChatHeaders,
+  providerBaseUrl,
+} from '../instance-config/provider-routing';
 import {
   READ_ERROR,
   attemptSignal,
   backoffMs,
   classifyStatus,
+  credentialAttemptFailure,
   readBoundedText,
   retryAfterMs,
   runAttempts,
@@ -110,17 +114,12 @@ type RerankHeaderConfig = {
 };
 
 function resolveRerankHeaders(provider: ProviderConfig): RerankHeaderConfig {
-  const rendered = renderRequestHeaders(provider.headers, null);
+  const templates = nonChatHeaders(provider.headers);
+  const rendered = renderRequestHeaders(templates, null);
 
   return {
     headers: rendered.headers,
-    deferredHeaders: [
-      ...rendered.deferred,
-      ...Object.entries(rendered.headers).map(([name, literal]) => ({
-        name,
-        parts: [{ literal }],
-      })),
-    ],
+    deferredHeaders: deferredRenderedHeaders(rendered),
   };
 }
 
@@ -140,16 +139,13 @@ export function createRerankClient(
 ): RerankClient {
   const headers = resolveRerankHeaders(provider);
 
-  const credential: RequestCredential =
-    provider.type === 'cohere-rerank' && provider.credential !== null
-      ? { kind: 'stored', name: provider.credential }
-      : { kind: 'config', key: provider.key };
+  const credential = requestCredentialOf(provider);
 
   const credentialFetch = createCredentialFetch({
     base: boundedFetch(dependencies.fetch ?? fetch),
     resolver,
     credential,
-    authorize: (headers, key) => headers.set('authorization', `Bearer ${key}`),
+    authorize: bearerAuthorization,
     deferredHeaders: headers.deferredHeaders,
   });
 
@@ -225,16 +221,6 @@ async function attempt(
       ? { kind: 'failed', reason: 'invalid_response' }
       : { kind: 'answered', accepted };
   } catch (error) {
-    if (error instanceof ProviderFailure) {
-      return {
-        kind: 'failed',
-        reason: error.code === 'auth' ? 'credential' : 'upstream_error',
-      };
-    }
-
-    if (error instanceof CredentialStoreError)
-      return { kind: 'failed', reason: 'upstream_error' };
-
     return attemptFailure(error, { wire, timeout, number });
   }
 }
@@ -344,15 +330,9 @@ function attemptFailure(
   const { timeout, number } = failed;
   const underlying = APICallError.isInstance(error) ? error.cause : error;
 
-  if (underlying instanceof ProviderFailure) {
-    return {
-      kind: 'failed',
-      reason: underlying.code === 'auth' ? 'credential' : 'upstream_error',
-    };
-  }
+  const credentialFailure = credentialAttemptFailure(underlying);
 
-  if (underlying instanceof CredentialStoreError)
-    return { kind: 'failed', reason: 'upstream_error' };
+  if (credentialFailure !== undefined) return credentialFailure;
 
   if (timeout.aborted) return transportFailure(timeout, number);
 

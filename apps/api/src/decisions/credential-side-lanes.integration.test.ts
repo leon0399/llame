@@ -9,6 +9,7 @@ import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from '../credential-store/credenti
 import { sealPayload } from '../credential-store/credential-cipher';
 import { parseCredentialKeys } from '../credential-store/credential-keys';
 import { StoredCredentialRepository } from '../credential-store/stored-credential.repository';
+import { DecisionsService } from './decisions.service';
 import { createDecisionClient } from './decision-client';
 import { createRerankClient } from './rerank-client';
 import { createOpenAIEmbeddingBackend } from '../search/openai-embedding-backend';
@@ -127,18 +128,20 @@ describe('stored side-lane credentials', () => {
     expect(requests).toBe(0);
   });
 
-  it('A decision request uses a stored key', async () => {
+  it('A decision provider with a stored key', async () => {
     await storeKey();
     const headers: Array<Headers> = [];
 
     const client = createDecisionClient(
       {
         id: 'judge',
-        type: 'system-one',
+        type: 'openrouter',
         key: null,
         credential: NAME,
         baseUrl: 'https://judge.example/v1',
-        headers: {},
+        headers: {
+          'X-Trace': [{ literal: 'run-' }, { session: true }],
+        },
       },
       { id: 'model' },
       {
@@ -170,23 +173,35 @@ describe('stored side-lane credentials', () => {
       },
     });
     expect(headers[0]?.get('authorization')).toBe(`Bearer ${SECRET}`);
+    expect(headers[0]?.get('x-trace')).toBeNull();
   });
 
-  it('A rerank request uses a stored key', async () => {
+  it('A rerank provider with a stored key at the default endpoint', async () => {
     const seen: Array<Headers> = [];
+    const urls: Array<string> = [];
 
     const client = createRerankClient(
       {
         id: 'rerank',
-        type: 'cohere-rerank',
+        type: 'openrouter',
         key: null,
         credential: NAME,
-        baseUrl: 'https://rerank.example/v1',
-        headers: {},
+        baseUrl: null,
+        headers: {
+          'X-Trace': [{ literal: 'run-' }, { session: true }],
+        },
       },
       'rerank-v3',
       {
         fetch: (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+          urls.push(
+            input instanceof Request
+              ? input.url
+              : input instanceof URL
+                ? input.href
+                : input,
+          );
+
           const headers = new Headers(
             input instanceof Request ? input.headers : undefined,
           );
@@ -213,6 +228,40 @@ describe('stored side-lane credentials', () => {
 
     await client.rerank({ query: 'q', documents: ['d'] });
     expect(seen[0]?.get('authorization')).toBe(`Bearer ${SECRET}`);
+    expect(seen[0]?.get('x-trace')).toBeNull();
+    expect(urls[0]).toBe('https://openrouter.ai/api/v1/rerank');
+  });
+
+  it('A stored rank key is protected before its first rank call', async () => {
+    await storeKey();
+
+    const config = {
+      ...BUILT_IN_DEFAULTS,
+      providers: [
+        {
+          id: 'rank',
+          type: 'openrouter' as const,
+          key: null,
+          credential: NAME,
+          baseUrl: null,
+          headers: {},
+        },
+      ],
+      rerankModels: [
+        {
+          id: 'rank-model',
+          provider: 'rank',
+          providerModelId: 'cohere/rerank-5-fast',
+        },
+      ],
+    };
+
+    const decisions = new DecisionsService({ config }, resolver);
+
+    await decisions.ready();
+    expect(decisions.protectText('rank-model', `result ${SECRET}`)).toBe(
+      'result [REDACTED]',
+    );
   });
 
   it('A rerank request renders a Credential header', async () => {
@@ -259,6 +308,8 @@ describe('stored side-lane credentials', () => {
   });
 
   it('An embedding request uses a stored key', async () => {
+    await storeKey();
+
     const seen: Array<Headers> = [];
 
     const backend = createOpenAIEmbeddingBackend(
@@ -266,10 +317,14 @@ describe('stored side-lane credentials', () => {
         providerModelId: 'text-embedding-3-small',
         dimensions: 3,
         baseUrl: 'https://embed.example/v1',
+        headers: {
+          'X-Trace': [{ literal: 'run-' }, { session: true }],
+        },
         credential: { kind: 'stored', name: NAME },
       },
       {
         createOpenAI: (settings) => createOpenAI(settings),
+        resolver,
         fetch: (_input: Parameters<typeof fetch>[0], init?: RequestInit) => {
           seen.push(new Headers(init?.headers));
 
@@ -289,6 +344,7 @@ describe('stored side-lane credentials', () => {
 
     await backend.embedQuery('q');
     expect(seen[0]?.get('authorization')).toBe(`Bearer ${SECRET}`);
+    expect(seen[0]?.get('x-trace')).toBeNull();
   });
   it('An embedding 401 with a stored key is transient', async () => {
     await storeKey();

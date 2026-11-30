@@ -639,6 +639,7 @@ export class ModelsService {
       provider,
       model,
       userAgent: this.instanceConfig.productUserAgent,
+      // Read through the loader accessor: stored values join this live set on first use.
       credentials: configuredCredentials(this.instanceConfig.config),
       resolver: this.credentialResolver,
     });

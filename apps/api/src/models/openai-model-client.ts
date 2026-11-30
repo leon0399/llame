@@ -11,7 +11,6 @@ import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
 import {
   agentTelemetry,
   type BillingMode,
-  type ChatIdentity,
   createModelStreamFinishCallback,
   type ModelClient,
   type ModelFailureSanitizer,
@@ -26,9 +25,12 @@ import {
   renderSessionId,
   type RequestHeaderTemplates,
   type RequestHeaders,
+  type RenderedRequestHeaders,
 } from './request-headers';
 import {
+  bearerAuthorization,
   createCredentialFetch,
+  deferredAuthenticationHeaders,
   type CredentialFetch,
   type RequestCredential,
 } from '../credential-store/credential-request';
@@ -218,23 +220,18 @@ function responsesInvariants(
   };
 }
 
-/**
- * Builds the per-call headers shared by streaming and structured requests.
- */
-function perCallHeaders(config: OpenAIModelClientConfig, chat: ChatIdentity) {
-  return renderRequestHeaders(config.requestHeaders, renderSessionId(chat));
-}
-
-function credentialFetch(config: OpenAIModelClientConfig, chat: ChatIdentity) {
-  const rendered = perCallHeaders(config, chat);
-
+function credentialFetch(
+  config: OpenAIModelClientConfig,
+  sessionId: string,
+  rendered: RenderedRequestHeaders,
+) {
   return createCredentialFetch({
     base: config.fetch ?? globalThis.fetch,
     resolver: config.resolver,
     credential: config.requestCredential,
-    authorize: (headers, key) => headers.set('authorization', `Bearer ${key}`),
-    deferredHeaders: rendered.deferred,
-    sessionId: renderSessionId(chat),
+    authorize: bearerAuthorization,
+    deferredHeaders: deferredAuthenticationHeaders(rendered),
+    sessionId,
   });
 }
 
@@ -245,9 +242,12 @@ function applyRequestOptions(
   streamOptions: Parameters<typeof streamText>[0],
   config: OpenAIModelClientConfig,
   input: ModelStreamInput,
-  invariants: ProviderOptionRecord,
+  request: {
+    invariants: ProviderOptionRecord;
+    rendered: RenderedRequestHeaders;
+  },
 ): void {
-  const rendered = perCallHeaders(config, input.chat);
+  const { invariants, rendered } = request;
   streamOptions.headers = mergeRequestHeaders(
     productUserAgentHeaders(config),
     rendered.headers,
@@ -291,13 +291,14 @@ type OpenAIStreamRequest = {
   requestFetch: CredentialFetch;
   input: ModelStreamInput;
   gate: ToolCallGate;
+  rendered: RenderedRequestHeaders;
 };
 
 function buildOpenAIStreamOptions(
   context: ResponsesClientContext,
   request: OpenAIStreamRequest,
 ): Parameters<typeof streamText>[0] & { model: LanguageModelV3 } {
-  const { provider, requestFetch, input, gate } = request;
+  const { provider, requestFetch, input, gate, rendered } = request;
   const { config, invariants } = context;
 
   const sanitize = streamSanitizer(config, input.abortSignal);
@@ -315,7 +316,7 @@ function buildOpenAIStreamOptions(
     maxRetries: 0,
   };
 
-  applyRequestOptions(streamOptions, config, input, invariants);
+  applyRequestOptions(streamOptions, config, input, { invariants, rendered });
   applyToolCallingOptions(streamOptions, input, gate);
   installStepPreparation(streamOptions, input, config);
   applyRequestRecovery(streamOptions, input, {
@@ -334,13 +335,21 @@ function runOpenAIStream(
   input: ModelStreamInput,
 ): ModelStreamResult {
   const gate = createToolCallGate();
-  const requestFetch = credentialFetch(context.config, input.chat);
+  const sessionId = renderSessionId(input.chat);
+
+  const rendered = renderRequestHeaders(
+    context.config.requestHeaders,
+    sessionId,
+  );
+
+  const requestFetch = credentialFetch(context.config, sessionId, rendered);
   const provider = context.createProvider(requestFetch);
 
   const streamOptions = buildOpenAIStreamOptions(context, {
     provider,
     requestFetch,
     input,
+    rendered,
     gate,
   });
 
@@ -379,7 +388,9 @@ function createStructuredObjectGenerator(context: ResponsesClientContext) {
 
   return async <OBJECT>(input: ModelObjectInput<OBJECT>) => {
     try {
-      const requestFetch = credentialFetch(config, input.chat);
+      const sessionId = renderSessionId(input.chat);
+      const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
+      const requestFetch = credentialFetch(config, sessionId, rendered);
       const provider = context.createProvider(requestFetch);
 
       return await generateToolBoundObject(
@@ -393,7 +404,7 @@ function createStructuredObjectGenerator(context: ResponsesClientContext) {
         {
           headers: mergeRequestHeaders(
             productUserAgentHeaders(config),
-            perCallHeaders(config, input.chat).headers,
+            rendered.headers,
           ),
           ...composeStructuredProviderOptions(context),
           maxOutputTokens: config.maxOutputTokens,

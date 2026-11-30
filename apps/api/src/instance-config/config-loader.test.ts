@@ -4309,7 +4309,7 @@ describe('loadInstanceConfig — opencode-go providers (opencode-go-provider, ta
       loadInstanceConfig();
       expect.unreachable('expected a missing Go credential to fail');
     } catch (error) {
-      expect(errorMessage(error)).toContain('/providers[opencode-go]');
+      expect(errorMessage(error)).toContain('providers[opencode-go].key');
     }
   });
 
@@ -5945,7 +5945,15 @@ describe('loadInstanceConfig — managed provider Credentials', () => {
     writeConfig(
       '{ "providers": [{ "id": "gateway", "type": "openai-responses", "key": "key", "credential": "gw" }] }',
     );
-    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
+
+    try {
+      loadInstanceConfig();
+      expect.unreachable('expected key and Credential to fail startup');
+    } catch (error) {
+      expect(errorMessage(error)).toContain('providers[gateway]');
+      expect(errorMessage(error)).toContain('key');
+      expect(errorMessage(error)).toContain('credential');
+    }
   });
 
   it('A decision provider with a Credential starts', () => {
@@ -6000,7 +6008,17 @@ describe('loadInstanceConfig — managed provider Credentials', () => {
 
   it('OpenCode Go provider requires a non-empty key', () => {
     writeConfig('{ "providers": [{ "id": "go", "type": "opencode-go" }] }');
-    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
+    expect(() => loadInstanceConfig()).toThrow('providers[go].key');
+  });
+
+  it.each([{}, { key: '' }])('The default endpoint needs a key', (entry) => {
+    writeConfig(
+      JSON.stringify({
+        providers: [{ id: 'rank', type: 'cohere-rerank', ...entry }],
+      }),
+    );
+
+    expect(() => loadInstanceConfig()).toThrow('providers[rank].key');
   });
 
   it('System One provider requires a key and a base URL', () => {

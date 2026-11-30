@@ -28,9 +28,11 @@ import {
   renderRequestHeaders,
   renderSessionId,
   type RequestHeaderTemplates,
+  type RenderedRequestHeaders,
 } from './request-headers';
 import {
   createCredentialFetch,
+  deferredAuthenticationHeaders,
   type CredentialFetch,
   type RequestCredential,
 } from '../credential-store/credential-request';
@@ -401,29 +403,17 @@ function classifiedAnthropicFailure(
   return classifiedFailure(error, anthropicFailureOptions(config, abortSignal));
 }
 
-/**
- * Builds one streaming request: the declared Messages wire (anthropic-provider
- * D1), the caller's message/system/abort plumbing, the composed options, the
- * catalog output limit, and the shared tool loop with its tool-call gate.
- * The whole text and reasoning channels — deltas, part metadata, and the
- * provider-invocation-scoped part ids — come off one `fullStream` branch the
- * shared terminal deferral starts for this request: `onChunk` never sees a
- * text part's start or end, so it cannot carry a citation or compaction
- * metadata the part persists (design A7).
- */
 function credentialFetch(
   config: AnthropicModelClientConfig,
-  chat: ModelStreamInput['chat'],
+  sessionId: string,
+  rendered: RenderedRequestHeaders,
 ): CredentialFetch {
-  const sessionId = renderSessionId(chat);
-  const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
-
   return createCredentialFetch({
     base: config.fetch ?? globalThis.fetch,
     resolver: config.resolver,
     credential: config.requestCredential,
     authorize: (headers, key) => headers.set('x-api-key', key),
-    deferredHeaders: rendered.deferred,
+    deferredHeaders: deferredAuthenticationHeaders(rendered),
     sessionId,
   });
 }
@@ -446,14 +436,26 @@ type AnthropicStreamOptionsInput = {
   config: AnthropicModelClientConfig;
   input: ModelStreamInput;
   onError: ModelStreamInput['onError'];
+  rendered: RenderedRequestHeaders;
 };
 
+/**
+ * Builds one streaming request: the declared Messages wire (anthropic-provider
+ * D1), the caller's message/system/abort plumbing, the composed options, the
+ * catalog output limit, and the shared tool loop with its tool-call gate.
+ * The whole text and reasoning channels — deltas, part metadata, and the
+ * provider-invocation-scoped part ids — come off one `fullStream` branch the
+ * shared terminal deferral starts for this request: `onChunk` never sees a
+ * text part's start or end, so it cannot carry a citation or compaction
+ * metadata the part persists (design A7).
+ */
 function buildStreamOptions({
   provider,
   requestFetch,
   config,
   input,
   onError,
+  rendered,
 }: AnthropicStreamOptionsInput) {
   const gate = createToolCallGate();
 
@@ -470,8 +472,7 @@ function buildStreamOptions({
     // provider-level headers cannot carry it on structured requests.
     headers: mergeRequestHeaders(
       productUserAgentHeaders(config),
-      renderRequestHeaders(config.requestHeaders, renderSessionId(input.chat))
-        .headers,
+      rendered.headers,
     ),
     experimental_telemetry: agentTelemetry(input.chat),
     ...messagesProviderOptions(composeMessagesOptions(config, input.effort)),
@@ -497,7 +498,9 @@ function runAnthropicStream(
   dependencies: AnthropicModelClientDependencies,
   input: ModelStreamInput,
 ) {
-  const requestFetch = credentialFetch(config, input.chat);
+  const sessionId = renderSessionId(input.chat);
+  const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
+  const requestFetch = credentialFetch(config, sessionId, rendered);
   const provider = createAnthropicProvider(config, dependencies, requestFetch);
 
   const onError =
@@ -513,6 +516,7 @@ function runAnthropicStream(
     requestFetch,
     config,
     input,
+    rendered,
     onError,
   });
 
@@ -528,35 +532,25 @@ function runAnthropicStream(
   });
 }
 
+type AnthropicObjectGenerationInput<OBJECT> = {
+  readonly config: AnthropicModelClientConfig;
+  readonly dependencies: AnthropicModelClientDependencies;
+  readonly input: ModelObjectInput<OBJECT>;
+  readonly provider: AnthropicProvider;
+  readonly rendered: RenderedRequestHeaders;
+  readonly requestFetch: CredentialFetch;
+};
+
 /**
- * Schema-constrained single object generation through the AI SDK's JSON
- * response format (anthropic-provider D12): llame authors no tool choice — the
- * adapter selects the provider's mechanism itself (the native output format on
- * models its capability table supports, its own JSON tool otherwise). A
- * generation the provider rejects fails explicitly and the caller's plain-text
- * fallback runs; the composed options are the same client defaults and
- * operator record the streaming path sends, minus the run's effort, which
- * `ModelObjectInput` does not carry.
+ * Generates schema-constrained output through SDK JSON mode (D12). The adapter
+ * selects the provider format; rejection reaches the plain-text fallback.
+ * Uses the streaming defaults and operator options; object input has no
+ * run-level effort.
  */
-function structuredRequestHeaders(
-  config: AnthropicModelClientConfig,
-  input: ModelObjectInput<unknown>,
-) {
-  const rendered = renderRequestHeaders(
-    config.requestHeaders,
-    renderSessionId(input.chat),
-  );
-
-  return mergeRequestHeaders(productUserAgentHeaders(config), rendered.headers);
-}
-
-async function runAnthropicObject<OBJECT>(
-  config: AnthropicModelClientConfig,
-  dependencies: AnthropicModelClientDependencies,
-  input: ModelObjectInput<OBJECT>,
+async function generateAnthropicObject<OBJECT>(
+  generation: AnthropicObjectGenerationInput<OBJECT>,
 ): Promise<OBJECT> {
-  const requestFetch = credentialFetch(config, input.chat);
-  const provider = createAnthropicProvider(config, dependencies, requestFetch);
+  const { config, dependencies, input, provider, rendered } = generation;
 
   const result = await dependencies
     .generateObject({
@@ -564,7 +558,7 @@ async function runAnthropicObject<OBJECT>(
         ...anthropicFailureOptions(config, input.abortSignal),
         firstTokenTimeoutSeconds: config.firstTokenTimeoutSeconds,
         bufferWholeSend: true,
-        recoverCredential: requestFetch.recover,
+        recoverCredential: generation.requestFetch.recover,
       }),
       output: 'object',
       schema: input.schema,
@@ -572,7 +566,10 @@ async function runAnthropicObject<OBJECT>(
       system: input.system,
       abortSignal: input.abortSignal,
       maxRetries: NO_AUTOMATIC_RETRY,
-      headers: structuredRequestHeaders(config, input),
+      headers: mergeRequestHeaders(
+        productUserAgentHeaders(config),
+        rendered.headers,
+      ),
       experimental_telemetry: agentTelemetry(input.chat),
       ...(input.schemaName !== undefined && { schemaName: input.schemaName }),
       ...(input.schemaDescription !== undefined && {
@@ -588,6 +585,26 @@ async function runAnthropicObject<OBJECT>(
     });
 
   return result.object;
+}
+
+async function runAnthropicObject<OBJECT>(
+  config: AnthropicModelClientConfig,
+  dependencies: AnthropicModelClientDependencies,
+  input: ModelObjectInput<OBJECT>,
+): Promise<OBJECT> {
+  const sessionId = renderSessionId(input.chat);
+  const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
+  const requestFetch = credentialFetch(config, sessionId, rendered);
+  const provider = createAnthropicProvider(config, dependencies, requestFetch);
+
+  return generateAnthropicObject({
+    config,
+    dependencies,
+    input,
+    provider,
+    rendered,
+    requestFetch,
+  });
 }
 
 /**

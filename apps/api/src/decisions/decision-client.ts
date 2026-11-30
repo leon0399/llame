@@ -15,8 +15,10 @@
 
 import { setTimeout as delay } from 'node:timers/promises';
 import {
+  bearerAuthorization,
   createCredentialFetch,
-  type RequestCredential,
+  deferredRenderedHeaders,
+  requestCredentialOf,
 } from '../credential-store/credential-request';
 import type { CredentialResolver } from '../credential-store/credential-resolver';
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
@@ -25,6 +27,7 @@ import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import type { ProviderConfig } from '../instance-config/llame-config';
 import {
   decisionEndpoint,
+  nonChatHeaders,
   type ModelWire,
 } from '../instance-config/provider-routing';
 import {
@@ -81,18 +84,15 @@ export function createDecisionClient(
 ): DecisionClient {
   const headers = resolveDecisionHeaders(provider);
 
-  const credential: RequestCredential =
-    provider.type === 'system-one' && provider.credential !== null
-      ? { kind: 'stored', name: provider.credential }
-      : { kind: 'config', key: provider.key };
+  const credential = requestCredentialOf(provider);
 
   const wire: DecisionWire = {
+    modelId: model.id,
     endpoint: decisionEndpoint(provider, model.wire),
     headers: headers.headers,
     protectedValues:
       dependencies.protectedValues ??
       (provider.key === null ? [] : [provider.key]),
-    modelId: model.id,
     fetch: createCredentialFetch({
       base: (input: RequestInfo | URL, init?: RequestInit) =>
         dependencies.fetch === undefined
@@ -100,10 +100,7 @@ export function createDecisionClient(
           : dependencies.fetch(requestUrl(input), init ?? {}),
       resolver,
       credential,
-      authorize: (headers, key) => {
-        if (!headers.has('authorization'))
-          headers.set('authorization', `Bearer ${key}`);
-      },
+      authorize: bearerAuthorization,
       deferredHeaders: headers.deferredHeaders,
     }),
     sleep: dependencies.sleep ?? sleepFor,
@@ -137,17 +134,12 @@ type DecisionHeaderConfig = {
 function resolveDecisionHeaders(
   provider: ProviderConfig,
 ): DecisionHeaderConfig {
-  const rendered = renderRequestHeaders(provider.headers, null);
+  const templates = nonChatHeaders(provider.headers);
+  const rendered = renderRequestHeaders(templates, null);
 
   return {
     headers: requestHeaders(rendered.headers),
-    deferredHeaders: [
-      ...rendered.deferred,
-      ...Object.entries(rendered.headers).map(([name, literal]) => ({
-        name,
-        parts: [{ literal }],
-      })),
-    ],
+    deferredHeaders: deferredRenderedHeaders(rendered),
   };
 }
 
@@ -315,17 +307,7 @@ function classifyAttemptError(
   timeout: AbortSignal,
   number: number,
 ): AttemptResult<Accepted> {
-  if (error instanceof ProviderFailure) {
-    return {
-      kind: 'failed',
-      reason: error.code === 'auth' ? 'credential' : 'upstream_error',
-    };
-  }
-
-  if (error instanceof CredentialStoreError)
-    return { kind: 'failed', reason: 'upstream_error' };
-
-  return transportFailure(timeout, number);
+  return credentialAttemptFailure(error) ?? transportFailure(timeout, number);
 }
 
 async function statusFailure(
@@ -482,6 +464,20 @@ export function classifyStatus(status: number): DecisionFailureReason {
 
   // 400/401/402/403/404/413/422: a bad key, no credit, or a bad request.
   return 'rejected';
+}
+
+export function credentialAttemptFailure(error: unknown): Failed | undefined {
+  if (error instanceof ProviderFailure) {
+    return {
+      kind: 'failed',
+      reason: error.code === 'auth' ? 'credential' : 'upstream_error',
+    };
+  }
+
+  if (error instanceof CredentialStoreError)
+    return { kind: 'failed', reason: 'upstream_error' };
+
+  return undefined;
 }
 
 export function backoffMs(number: number): number {

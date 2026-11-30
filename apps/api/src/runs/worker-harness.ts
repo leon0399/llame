@@ -116,6 +116,10 @@ type HarnessOverrides = {
   modelRoles?: LlameConfig['modelRoles'];
   /** Candidate billing metadata used by production decision-provider tests. */
   models?: LlameConfig['models'];
+  /** Provider entries used by real ModelClient integration tests. */
+  providers?: LlameConfig['providers'];
+  /** Encryption keys used by stored-Credential worker tests. */
+  credentialStore?: LlameConfig['credentialStore'];
   /** Maximum time a Run may wait for a provider quota reset. */
   quotaWaitMaxSeconds?: number;
   timeoutSeconds?: number;
@@ -172,6 +176,12 @@ function resolveHarnessConfig(overrides: HarnessOverrides = {}): LlameConfig {
       modelRoles: overrides.modelRoles,
     }),
     ...(overrides.models !== undefined && { models: overrides.models }),
+    ...(overrides.providers !== undefined && {
+      providers: overrides.providers,
+    }),
+    ...(overrides.credentialStore !== undefined && {
+      credentialStore: overrides.credentialStore,
+    }),
     ...(machines !== undefined && { machines }),
     tools: {
       ...BUILT_IN_DEFAULTS.tools,

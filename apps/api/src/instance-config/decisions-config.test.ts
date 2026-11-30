@@ -445,7 +445,7 @@ describe('system-one provider config', () => {
     });
 
     expect(() => loadInstanceConfig()).toThrow(
-      /\/providers\[native\]: must have required property 'key'/u,
+      'providers[native].key: must be a string',
     );
   });
 

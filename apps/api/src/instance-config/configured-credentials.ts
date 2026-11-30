@@ -64,6 +64,13 @@ export function protectStoredValue(config: LlameConfig, value: string): void {
   }
 }
 
+/** Adds an exact provider key without applying the stored-value entropy gate. */
+export function protectExactValue(config: LlameConfig, value: string): void {
+  const members = membersFor(config);
+
+  if (value.length > 0 && !members.includes(value)) members.push(value);
+}
+
 /**
  * Collects configured credentials while the loader resolves each field that
  * names one. Only the positions the proposal promises contribute: a provider,

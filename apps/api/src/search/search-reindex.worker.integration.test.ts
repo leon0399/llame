@@ -1,3 +1,4 @@
+import { CredentialResolver } from '../credential-store/credential-resolver';
 /**
  * SearchReindexWorker.runEmbedBacklogSweep on a live DB (RLS), chat-search-
  * embeddings design D1/D6/D14: the sweep's embed-discovery branch must gate
@@ -161,6 +162,7 @@ describeIfDb(
             provide: InstanceConfigService,
             useValue: fakeInstanceConfig(modelId),
           },
+          { provide: CredentialResolver, useValue: { resolve: vi.fn() } },
         ],
       }).compile();
 

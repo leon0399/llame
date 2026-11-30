@@ -16,6 +16,10 @@ import {
   type DecisionModelLimits,
   type DecisionModelConfig,
 } from '../instance-config/decision-catalog';
+import {
+  rankProtectionProviders,
+  prepareRankProtection,
+} from './decision-protection';
 import type { ProviderConfig } from '../instance-config/llame-config';
 import { createAttemptSlots } from './attempt-slots';
 import { createDecisionClient, type DecisionClient } from './decision-client';
@@ -160,6 +164,7 @@ export type CandidateJudgement = {
  */
 export type DecisionJudge = {
   judgeCandidates(input: JudgeCandidatesInput): Promise<CandidateJudgement>;
+  ready?(): Promise<void>;
   /**
    * Replace every complete occurrence of the named model's provider key with
    * the protected-value marker. Tools apply it to source text and locators
@@ -579,10 +584,10 @@ function logPayload(
 
 type CatalogueEntry = {
   readonly judge: (input: JudgeCandidatesInput) => Promise<CandidateJudgement>;
-  readonly protectedValues: ReadonlyArray<string>;
 };
 
 type DecisionsSetup = {
+  readonly config: InstanceConfigService['config'];
   readonly providers: ReadonlyMap<string, ProviderConfig>;
   readonly entries: Map<string, CatalogueEntry>;
   readonly protectedValues: ReadonlyArray<string>;
@@ -613,7 +618,6 @@ function addDecisionModels(
           protectedValues: setup.protectedValues,
           limits: entry.limits,
         }),
-      protectedValues: setup.protectedValues,
     });
   }
 }
@@ -639,7 +643,6 @@ function addRerankModels(
         judgeCandidatesWithReranker(client, input, {
           protectedValues: setup.protectedValues,
         }),
-      protectedValues: setup.protectedValues,
     });
   }
 }
@@ -648,7 +651,10 @@ function addRerankModels(
 @Injectable()
 export class DecisionsService implements DecisionJudge {
   private readonly entries: ReadonlyMap<string, CatalogueEntry>;
-
+  private readonly config: InstanceConfigService['config'];
+  private readonly resolver: CredentialResolver | null;
+  private readonly protectedValues: ReadonlyArray<string>;
+  private readonly protectionProviders: ReadonlyArray<ProviderConfig>;
   constructor(
     @Inject(InstanceConfigService)
     instanceConfig: Pick<InstanceConfigService, 'config'>,
@@ -663,17 +669,24 @@ export class DecisionsService implements DecisionJudge {
       ),
       entries: new Map(),
       protectedValues: configuredCredentials(config),
+      config,
       resolver,
     };
 
     addDecisionModels(setup, config.decisionModels ?? []);
     addRerankModels(setup, config.rerankModels ?? []);
     this.entries = setup.entries;
+    this.config = config;
+    this.resolver = resolver;
+    this.protectedValues = setup.protectedValues;
+
+    this.protectionProviders = rankProtectionProviders(config);
   }
 
   async judgeCandidates(
     input: JudgeCandidatesInput,
   ): Promise<CandidateJudgement> {
+    await this.ready();
     const entry = this.entries.get(input.model);
 
     if (entry === undefined) {
@@ -685,11 +698,21 @@ export class DecisionsService implements DecisionJudge {
     return entry.judge(input);
   }
 
+  async ready(): Promise<void> {
+    await this.prepareProtection();
+  }
+
   protectText(model: string, text: string): string {
-    const entry = this.entries.get(model);
+    return this.entries.has(model)
+      ? redactProtectedString(text, this.protectedValues)
+      : text;
+  }
 
-    if (entry === undefined) return text;
-
-    return redactProtectedString(text, entry.protectedValues);
+  private async prepareProtection(): Promise<void> {
+    return prepareRankProtection(
+      this.config,
+      this.resolver,
+      this.protectionProviders,
+    );
   }
 }

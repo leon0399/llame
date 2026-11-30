@@ -1,4 +1,4 @@
-import { createOpenAI } from '@ai-sdk/openai';
+import { requestCredentialOf } from '../credential-store/credential-request';
 import {
   providerBaseUrl,
   resolveModelWire,
@@ -111,10 +111,7 @@ export function resolveEmbeddingBackendConfig(
     batchSize: model.batchSize,
     baseUrl: providerBaseUrl(provider),
     headers: provider.headers,
-    credential:
-      provider.type !== 'openai-codex' && provider.credential !== null
-        ? { kind: 'stored', name: provider.credential }
-        : { kind: 'config', key: provider.key },
+    credential: requestCredentialOf(provider),
   };
 
   if (model.documentPrefix !== undefined) {
@@ -384,10 +381,7 @@ export class SearchEmbedWorker implements OnApplicationBootstrap {
         model,
         this.instanceConfig.config.providers,
       ),
-      {
-        createOpenAI: (settings) => createOpenAI(settings),
-        resolver: this.credentialResolver,
-      },
+      { resolver: this.credentialResolver },
     );
 
     return { model, backend, concurrency };

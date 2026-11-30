@@ -1,4 +1,3 @@
-import { createOpenAI } from '@ai-sdk/openai';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { InstanceConfigService } from '../instance-config/instance-config.service';
@@ -71,10 +70,7 @@ export class ChatSearchQueryEmbedder {
     this.declaredDimensions = model.dimensions;
     this.backend = createOpenAIEmbeddingBackend(
       resolveEmbeddingBackendConfig(model, config.providers),
-      {
-        createOpenAI: (settings) => createOpenAI(settings),
-        resolver,
-      },
+      { resolver },
     );
   }
   async embedQueryForSearch(

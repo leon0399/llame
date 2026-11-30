@@ -1,4 +1,3 @@
-import { createOpenAI } from '@ai-sdk/openai';
 import type { LlameConfig } from '../../../instance-config/llame-config';
 import type { CredentialResolver } from '../../../credential-store/credential-resolver';
 
@@ -34,10 +33,7 @@ export function resolveEvalEmbedBackend(
   return {
     backend: createOpenAIEmbeddingBackend(
       resolveEmbeddingBackendConfig(model, config.providers),
-      {
-        createOpenAI: (settings) => createOpenAI(settings),
-        resolver,
-      },
+      { resolver },
     ),
     modelKey: model.id,
     dimensions: model.dimensions,

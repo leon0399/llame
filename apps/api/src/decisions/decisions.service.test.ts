@@ -724,8 +724,6 @@ function configWith(
     ...(decisionModels !== undefined && { decisionModels }),
   };
 
-  recordConfiguredCredentials(config, [KEY]);
-
   return { config };
 }
 
@@ -1006,8 +1004,45 @@ describe('DecisionsService', () => {
     expect(JSON.stringify(judgement)).not.toContain(KEY);
   });
 
-  it('exposes the exact-key sanitizer to tools without a generic detector', () => {
+  it('protects a weak configured key in requests and served-model checks', async () => {
+    const config = configWith(CATALOGUE);
+    const provider = config.config.providers[0];
+
+    if (provider === undefined) throw new Error('test provider is missing');
+
+    provider.key = 'weak';
+    const bodies: Array<string> = [];
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (_url, init) => {
+        bodies.push(await new Response(init?.body).text());
+
+        return new Response(
+          JSON.stringify({
+            model: 'jev-1.13-weak',
+            answers: { p0: { type: 'noul', noul: 0.9 } },
+            usage: { input_tokens: 5, output_tokens: 1, cost: 0.01 },
+          }),
+        );
+      });
+
+    const service = new DecisionsService(config);
+
+    const judgement = await service.judgeCandidates(
+      input({ query: 'weak', cards: [{ key: 'only', text: 'weak' }] }),
+    );
+
+    fetchSpy.mockRestore();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toContain('"weak"');
+    expect(judgement.status).toBe('unavailable');
+    expect(service.protectText('jev', 'weak')).toBe('[REDACTED]');
+  });
+
+  it('exposes the exact-key sanitizer to tools without a generic detector', async () => {
     const service = new DecisionsService(configWith(CATALOGUE));
+    await service.ready();
 
     expect(service.protectText('jev', `a ${KEY} b ${KEY}`)).toBe(
       'a [REDACTED] b [REDACTED]',
