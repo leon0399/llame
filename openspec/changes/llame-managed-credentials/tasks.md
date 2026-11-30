@@ -33,8 +33,6 @@ Rules for all layers:
   each layer.
 - Each task says what to build, and then "Proof:" with the scenarios that its tests must show.
 - Section 2 creates `.changeset/llame-managed-credentials.md`. Later sections amend it.
-- If [#1864](https://github.com/leon0399/llame/pull/1864) has not merged, section 2 adds the
-  glossary terms Credential and Credential key.
 
 ## 1. Proposal
 
@@ -63,7 +61,7 @@ Rules for all layers:
 - [ ] 2.5 Add the startup key check to the API and worker graphs (D4). Proof, in a test that starts
       each graph: "A removed key stops startup", "No stored Credential needs no key", "No config file skips the key check", "A stored
       Credential without keys stops startup".
-- [ ] 2.6 Create the changeset, and add the glossary terms if #1864 has not merged. Proof:
+- [ ] 2.6 Create the changeset. Proof:
       `pnpm lint:markdown`.
 
 ## 3. Refresh
