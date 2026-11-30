@@ -1,4 +1,10 @@
-import { mkdirSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import {
   createServer,
@@ -20,6 +26,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
+import { sql } from 'drizzle-orm';
 
 import { WorkerModule } from '../worker.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
@@ -228,6 +235,7 @@ describe('Codex Credential Runs through the worker', () => {
     | 'echo-account'
     | 'print-refreshed' = 'none';
 
+  let toolGate: string | undefined;
   let previousFetch: typeof globalThis.fetch;
 
   function app(): TestingModule {
@@ -397,7 +405,9 @@ describe('Codex Credential Runs through the worker', () => {
               'call-tool',
               rejectionMode === 'echo-account'
                 ? `printf ${ACCOUNT_ID}`
-                : 'sleep 8; printf tool-result',
+                : step === 1 && toolGate
+                  ? `while [ ! -e ${toolGate} ]; do sleep 0.05; done; printf tool-result`
+                  : 'printf tool-result',
             )
           : [
               {
@@ -447,7 +457,7 @@ describe('Codex Credential Runs through the worker', () => {
       await repository.deleteById({ id: row.id, expectedVersion: row.version });
     requests = [];
     responseCalls = 0;
-    issuerCalls = 0;
+    toolGate = undefined;
     rejectionMode = 'none';
     refreshBarrier?.release();
     refreshBarrier = undefined;
@@ -561,6 +571,32 @@ describe('Codex Credential Runs through the worker', () => {
     );
   }
 
+  async function expireDuringBash(runId: string, gate: string) {
+    await waitFor(
+      async () =>
+        (
+          await tenantDb.runAs(userId, (tx) =>
+            new RunEventsRepository(tx).listByRunId(runId, userId),
+          )
+        ).some((event) => event.eventType === 'tool.started')
+          ? true
+          : undefined,
+      10_000,
+      'Codex bash tool start',
+    );
+
+    await tenantDb.runAs(userId, async (tx) => {
+      await tx.execute(
+        sql`select set_config('app.credential_system', '1', true)`,
+      );
+      await tx.execute(
+        sql`update stored_credentials set expires_at = now() - interval '1 second' where name = ${CODEX_NAME}`,
+      );
+    });
+
+    writeFileSync(gate, '');
+  }
+
   it('The Codex CLI file is untouched', async () => {
     const home = mkdtempSync(path.join(tmpdir(), 'codex-cli-run-'));
     const codexHome = path.join(home, '.codex');
@@ -595,38 +631,62 @@ describe('Codex Credential Runs through the worker', () => {
 
   it('A tool-capable Codex Run spans expiry', async () => {
     CONFIG.defaults.titleGenerationSelector = MODEL_ID;
-    await storedCredential({ expiresInSeconds: 2 });
+    await storedCredential();
+    const gate = path.join(process.cwd(), `.codex-run-gate-${randomUUID()}`);
+    toolGate = gate;
     const runSeed = await run();
-    const result = await settled(runSeed.runId);
-    expect(result.status).toBe('completed');
-    expect(responseCalls).toBeGreaterThanOrEqual(2);
 
-    const codexRequests = requests.filter((request) =>
-      request.url.includes('/backend-api/codex/responses'),
-    );
+    try {
+      await expireDuringBash(runSeed.runId, gate);
+      const result = await settled(runSeed.runId);
+      expect(result.status).toBe('completed');
+      expect(responseCalls).toBeGreaterThanOrEqual(2);
 
-    expect(codexRequests).toHaveLength(responseCalls);
-    expect(codexRequests[0]?.body).toContain('"name":"bash"');
-    expect(codexRequests[1]?.body).toContain('"type":"function_call_output"');
-    expect(codexRequests[0]?.headers.get('authorization')).toBe(
-      `Bearer ${ACCESS_TOKEN}`,
-    );
-
-    for (const request of codexRequests.slice(1)) {
-      expect(request.headers.get('authorization')).toBe(
-        `Bearer ${REFRESHED_ACCESS_TOKEN}`,
+      const codexRequests = requests.filter((request) =>
+        request.url.includes('/backend-api/codex/responses'),
       );
-      expect(request.headers.get('chatgpt-account-id')).toBe(ACCOUNT_ID);
+
+      expect(codexRequests).toHaveLength(responseCalls);
+      expect(codexRequests[0]?.body).toContain('"name":"bash"');
+      expect(codexRequests[1]?.body).toContain('"type":"function_call_output"');
+      expect(codexRequests[0]?.headers.get('authorization')).toBe(
+        `Bearer ${ACCESS_TOKEN}`,
+      );
+
+      for (const request of codexRequests.slice(1)) {
+        expect(request.headers.get('authorization')).toBe(
+          `Bearer ${REFRESHED_ACCESS_TOKEN}`,
+        );
+        expect(request.headers.get('chatgpt-account-id')).toBe(ACCOUNT_ID);
+      }
+
+      expect(requests.some((request) => request.url === '/oauth/token')).toBe(
+        true,
+      );
+    } finally {
+      writeFileSync(gate, '');
+      rmSync(gate, { force: true });
+      toolGate = undefined;
     }
   });
 
   it('A Run spans the expiry of an access token', async () => {
-    await storedCredential({ expiresInSeconds: 5 });
+    await storedCredential();
+    const gate = path.join(process.cwd(), `.codex-run-gate-${randomUUID()}`);
+    toolGate = gate;
     const runSeed = await run();
-    expect((await settled(runSeed.runId)).status).toBe('completed');
-    expect(requests.some((request) => request.url === '/oauth/token')).toBe(
-      true,
-    );
+
+    try {
+      await expireDuringBash(runSeed.runId, gate);
+      expect((await settled(runSeed.runId)).status).toBe('completed');
+      expect(requests.some((request) => request.url === '/oauth/token')).toBe(
+        true,
+      );
+    } finally {
+      writeFileSync(gate, '');
+      rmSync(gate, { force: true });
+      toolGate = undefined;
+    }
   });
 
   it('A peer already refreshed', async () => {
@@ -672,7 +732,7 @@ describe('Codex Credential Runs through the worker', () => {
   });
 
   it('A reused refresh token needs login', async () => {
-    await storedCredential({ expiresInSeconds: 1 });
+    await storedCredential({ expiresInSeconds: -1 });
     refreshAnswer = {
       status: 400,
       body: JSON.stringify({ error: 'refresh_token_reused' }),
@@ -689,7 +749,7 @@ describe('Codex Credential Runs through the worker', () => {
   });
 
   it('A login after needs login', async () => {
-    await storedCredential({ expiresInSeconds: 1 });
+    await storedCredential({ expiresInSeconds: -1 });
     refreshAnswer = {
       status: 400,
       body: JSON.stringify({ error: 'refresh_token_reused' }),
@@ -830,7 +890,7 @@ describe('Codex Credential Runs through the worker', () => {
   });
 
   it('A Credential that needs login is terminal', async () => {
-    await storedCredential({ expiresInSeconds: 1 });
+    await storedCredential({ expiresInSeconds: -1 });
     refreshAnswer = {
       status: 400,
       body: JSON.stringify({ error: 'refresh_token_reused' }),
