@@ -1,6 +1,7 @@
 //! `GitService`: repository facts, status, and worktree management.
 
 mod include;
+mod listing;
 
 use machine_core::{Context, IdempotencyCache};
 use machine_protocol::v1::{
@@ -8,7 +9,8 @@ use machine_protocol::v1::{
     DeleteWorktreeRequest, DeleteWorktreeResponse, GetRepositoryRequest, GetRepositoryResponse,
     GetStatusRequest, GetStatusResponse, GitFailure, GitFailureReason, ListWorktreesRequest,
     ListWorktreesResponse, LocateRepositoryRequest, LocateRepositoryResponse, Operation,
-    OperationKind, Remote, Repository, Status, SubmoduleMode, Upstream, Worktree, Worktrees,
+    OperationKind, Remote, Repository, Status, SubmoduleMode, Upstream, Worktree,
+    WorktreePathState, Worktrees,
     create_worktree_response::Result as CreateResult,
     delete_worktree_response::Result as DeleteResult,
     get_repository_response::Result as RepoResult,
@@ -21,38 +23,60 @@ use prost_types::Timestamp;
 use std::{
     fs,
     io::Read as _,
-    os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
+    os::{
+        fd::AsRawFd,
+        unix::{
+            ffi::OsStrExt,
+            fs::{MetadataExt, OpenOptionsExt},
+            process::CommandExt,
+        },
+    },
     path::{Path, PathBuf},
-    process::Stdio,
-    time::{Duration, Instant},
+    process::{ExitStatus, Stdio},
+    time::{Duration, Instant, SystemTime},
 };
 
-use rustix::process::{Pid, Signal, kill_process_group};
+use rustix::{
+    fs::{FileType, Mode, OFlags, fstat, openat},
+    io::Errno,
+    process::{Pid, Signal, kill_process_group},
+};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
     process::Command,
     time::timeout,
 };
+use tokio_util::sync::CancellationToken;
 use tonic::{Request, Response, Status as RpcStatus};
 
 #[cfg(test)]
 static GIT_PATH_OVERRIDE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
+#[cfg(test)]
+std::thread_local! {
+    static ADMIN_GITDIR_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 const OUTPUT_MAX: usize = 1024 * 1024;
 const STDERR_MAX: usize = 4096;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
+const LIST_TIMEOUT: Duration = Duration::from_secs(5);
+const WORKTREE_ADMIN_MAX_ENTRIES: usize = 256;
+const WORKTREE_ADMIN_MAX_BYTES: usize = 64 * 1024;
 
 pub fn service(context: Context) -> GitServiceServer<Git> {
     GitServiceServer::new(Git {
         context,
         create_cache: IdempotencyCache::default(),
         delete_cache: IdempotencyCache::default(),
+        listings: listing::ListingCoordinator::default(),
     })
 }
 pub struct Git {
     context: Context,
     create_cache: IdempotencyCache<Result<Worktree, GitFailure>>,
     delete_cache: IdempotencyCache<Result<(), GitFailure>>,
+    listings: listing::ListingCoordinator,
 }
 #[derive(Debug)]
 struct Output {
@@ -127,13 +151,42 @@ impl Drop for ProcessGroup {
     }
 }
 async fn run(directory: &Path, args: &[&str], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, false).await
+    run_mode(directory, args, deadline, GitMode::Unpinned, None).await
 }
 async fn run_os(directory: &Path, args: &[std::ffi::OsString], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, false).await
+    run_mode(directory, args, deadline, GitMode::Unpinned, None).await
 }
 async fn run_pinned(directory: &Path, args: &[&str], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, true).await
+    run_mode(directory, args, deadline, GitMode::Pinned, None).await
+}
+async fn run_listing_cancelled(
+    directory: &Path,
+    git_dir: &Path,
+    args: &[&str],
+    deadline: Instant,
+    cancellation: &CancellationToken,
+) -> Output {
+    run_mode(
+        directory,
+        args,
+        deadline,
+        GitMode::Listing { git_dir },
+        Some(cancellation),
+    )
+    .await
+}
+enum GitMode<'a> {
+    Unpinned,
+    Pinned,
+    Listing { git_dir: &'a Path },
+}
+fn child_wait_outcome<E>(
+    result: &Result<Result<ExitStatus, E>, tokio::time::error::Elapsed>,
+) -> (bool, Option<i32>) {
+    match result {
+        Ok(Ok(status)) => (false, status.code()),
+        Ok(Err(_)) | Err(_) => (true, None),
+    }
 }
 /// The hardened git invocation shared by every runner: argv-only, cleared environment, hooks and
 /// fsmonitor off, and a process group. The returned directory holds the empty hooks path and must
@@ -143,12 +196,38 @@ fn git_command(
     args: &[impl AsRef<std::ffi::OsStr> + Sync],
     pinned: bool,
 ) -> Result<(Command, tempfile::TempDir), String> {
-    let ceiling = directory.parent();
-    if pinned && ceiling.is_some_and(|path| path.to_string_lossy().contains(':')) {
+    git_command_with_git_dir(directory, args, pinned, None)
+}
+fn git_command_with_git_dir(
+    directory: &Path,
+    args: &[impl AsRef<std::ffi::OsStr> + Sync],
+    pinned: bool,
+    explicit_git_dir: Option<&Path>,
+) -> Result<(Command, tempfile::TempDir), String> {
+    let ceiling = pinned
+        .then_some(directory.parent())
+        .flatten()
+        .filter(|_| explicit_git_dir.is_none());
+    if explicit_git_dir.is_none()
+        && pinned
+        && ceiling.is_some_and(|path| path.to_string_lossy().contains(':'))
+    {
         return Err("git ceiling path contains ':'".into());
     }
     let mut command = Command::new("git");
-    if pinned {
+    if let Some(git_dir) = explicit_git_dir {
+        command
+            .args(["--git-dir"])
+            .arg(git_dir)
+            .args(["--work-tree"])
+            .arg(directory)
+            .args([
+                "-c",
+                "log.showSignature=false",
+                "-c",
+                "safe.bareRepository=explicit",
+            ]);
+    } else if pinned {
         command
             .arg(format!("--work-tree={}", directory.display()))
             .args([
@@ -206,9 +285,17 @@ async fn run_mode(
     directory: &Path,
     args: &[impl AsRef<std::ffi::OsStr> + Sync],
     deadline: Instant,
-    pinned: bool,
+    mode: GitMode<'_>,
+    cancellation: Option<&CancellationToken>,
 ) -> Output {
-    let (mut command, _hooks) = match git_command(directory, args, pinned) {
+    let command = match mode {
+        GitMode::Unpinned => git_command(directory, args, false),
+        GitMode::Pinned => git_command(directory, args, true),
+        GitMode::Listing { git_dir } => {
+            git_command_with_git_dir(directory, args, true, Some(git_dir))
+        }
+    };
+    let (mut command, _hooks) = match command {
         Ok(value) => value,
         Err(message) => {
             return Output {
@@ -257,20 +344,26 @@ async fn run_mode(
     };
     let mut stdout_task = tokio::spawn(read_capped(stdout, OUTPUT_MAX));
     let mut stderr_task = tokio::spawn(read_capped(stderr, STDERR_MAX));
-    let (timed_out, status) = if let Ok(Ok(status)) = timeout(
-        deadline.saturating_duration_since(Instant::now()),
-        child.wait(),
-    )
-    .await
-    {
-        (false, status.code())
+    let (timed_out, status) = if let Some(cancellation) = cancellation {
+        tokio::select! {
+            result = timeout(deadline.saturating_duration_since(Instant::now()), child.wait()) =>
+                child_wait_outcome(&result),
+            () = cancellation.cancelled() => (true, None),
+        }
     } else {
+        let result = timeout(
+            deadline.saturating_duration_since(Instant::now()),
+            child.wait(),
+        )
+        .await;
+        child_wait_outcome(&result)
+    };
+    if timed_out {
         if let Some(pid) = group.0.and_then(Pid::from_raw) {
             let _ = kill_process_group(pid, Signal::KILL);
         }
         let _ = child.wait().await;
-        (true, None)
-    };
+    }
     let readers = timeout(deadline.saturating_duration_since(Instant::now()), async {
         tokio::join!(&mut stdout_task, &mut stderr_task)
     })
@@ -832,45 +925,565 @@ fn push_change(out: &mut Vec<Change>, omitted: &mut u32, max: usize, change: Cha
         *omitted += 1;
     }
 }
-fn parse_worktrees(value: &str) -> Vec<Worktree> {
+#[derive(Default)]
+struct ParsedWorktree {
+    flags: u8,
+    path: Option<String>,
+    branch: Option<String>,
+    head: Option<String>,
+}
+const PARSED_SEEN: u8 = 1;
+const PARSED_LOCKED: u8 = 2;
+const PARSED_PRUNABLE: u8 = 4;
+const PARSED_MALFORMED: u8 = 8;
+fn parse_worktrees(value: &[u8]) -> Vec<ParsedWorktree> {
     let mut out = Vec::new();
-    let (mut path, mut branch, mut head) = (None, None, None);
-    let (mut locked, mut prunable) = (false, false);
-    for field in value.split('\0') {
+    let mut current = ParsedWorktree::default();
+    for field in value.split(|byte| *byte == b'\0') {
         if field.is_empty() {
-            if let Some(path) = path.take() {
-                out.push(Worktree {
-                    path,
-                    branch: branch.take(),
-                    head: head.take(),
-                    locked,
-                    prunable,
-                });
+            if current.flags & PARSED_SEEN != 0 {
+                out.push(current);
             }
-            locked = false;
-            prunable = false;
-        } else if let Some(v) = field.strip_prefix("worktree ") {
-            path = Some(v.to_owned());
-        } else if let Some(v) = field.strip_prefix("branch ") {
-            branch = Some(v.strip_prefix("refs/heads/").unwrap_or(v).to_owned());
-        } else if let Some(v) = field.strip_prefix("HEAD ") {
-            head = Some(v.to_owned());
-        } else if field == "locked" || field.starts_with("locked ") {
-            locked = true;
-        } else if field == "prunable" || field.starts_with("prunable ") {
-            prunable = true;
+            current = ParsedWorktree::default();
+        } else if let Some(value) = field.strip_prefix(b"worktree ") {
+            current.flags |= PARSED_SEEN;
+            current.path = String::from_utf8(value.to_vec()).ok();
+            if current.path.is_none() {
+                current.flags |= PARSED_MALFORMED;
+            }
+        } else if let Some(value) = field.strip_prefix(b"branch ") {
+            current.flags |= PARSED_SEEN;
+            let Ok(value) = String::from_utf8(value.to_vec()) else {
+                current.flags |= PARSED_MALFORMED;
+                continue;
+            };
+            current.branch = Some(
+                value
+                    .strip_prefix("refs/heads/")
+                    .unwrap_or(&value)
+                    .to_owned(),
+            );
+        } else if let Some(value) = field.strip_prefix(b"HEAD ") {
+            current.flags |= PARSED_SEEN;
+            let Ok(value) = String::from_utf8(value.to_vec()) else {
+                current.flags |= PARSED_MALFORMED;
+                continue;
+            };
+            current.head = normalize_head(value);
+        } else if field == b"locked" || field.starts_with(b"locked ") {
+            current.flags |= PARSED_SEEN | PARSED_LOCKED;
+        } else if field == b"prunable" || field.starts_with(b"prunable ") {
+            current.flags |= PARSED_SEEN | PARSED_PRUNABLE;
+        } else {
+            current.flags |= PARSED_SEEN;
         }
     }
-    if let Some(path) = path {
-        out.push(Worktree {
-            path,
-            branch,
-            head,
-            locked,
-            prunable,
-        });
+    if current.flags & PARSED_SEEN != 0 {
+        out.push(current);
     }
     out
+}
+fn normalize_head(value: String) -> Option<String> {
+    (!matches!(value.len(), 40 | 64) || !value.bytes().all(|byte| byte == b'0')).then_some(value)
+}
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct FilesystemIdentity {
+    device: u64,
+    inode: u64,
+}
+struct GitDirectoryHandle {
+    file: fs::File,
+    identity: FilesystemIdentity,
+}
+struct PinnedGitDirectories {
+    git_dir: GitDirectoryHandle,
+    git_dir_path: PathBuf,
+    common_dir: GitDirectoryHandle,
+    admin_dir: Option<GitDirectoryHandle>,
+}
+fn git_directory_handle(file: fs::File) -> Result<GitDirectoryHandle, GitFailure> {
+    let metadata = file
+        .metadata()
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    if !metadata.is_dir() {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    Ok(GitDirectoryHandle {
+        identity: FilesystemIdentity {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+        },
+        file,
+    })
+}
+fn open_git_directory(path: &Path) -> Result<GitDirectoryHandle, GitFailure> {
+    let fd = rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    git_directory_handle(fs::File::from(fd))
+}
+impl GitDirectoryHandle {
+    fn try_clone(&self) -> Result<Self, GitFailure> {
+        Ok(Self {
+            file: self
+                .file
+                .try_clone()
+                .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?,
+            identity: self.identity,
+        })
+    }
+}
+fn pin_git_directories(
+    git_dir: &Path,
+    common_dir: &Path,
+) -> Result<PinnedGitDirectories, GitFailure> {
+    let common_dir_handle = open_git_directory(common_dir)?;
+    let admin_dir = open_admin_directory(&common_dir_handle)?;
+    Ok(PinnedGitDirectories {
+        git_dir: open_git_directory(git_dir)?,
+        git_dir_path: git_dir.to_path_buf(),
+        common_dir: common_dir_handle,
+        admin_dir,
+    })
+}
+fn filesystem_identity(path: &Path) -> Result<FilesystemIdentity, GitFailure> {
+    let metadata = fs::metadata(path).map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    Ok(FilesystemIdentity {
+        device: metadata.dev(),
+        inode: metadata.ino(),
+    })
+}
+fn admin_directory_flags() -> OFlags {
+    OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC
+}
+fn open_admin_directory(
+    common_dir: &GitDirectoryHandle,
+) -> Result<Option<GitDirectoryHandle>, GitFailure> {
+    match openat(
+        &common_dir.file,
+        "worktrees",
+        admin_directory_flags(),
+        Mode::empty(),
+    ) {
+        Ok(fd) => git_directory_handle(fs::File::from(fd)).map(Some),
+        Err(Errno::NOENT) => Ok(None),
+        Err(_) => Err(failure(GitFailureReason::EntryChanged, "")),
+    }
+}
+fn read_admin_gitdir(
+    admin_dir: &fs::File,
+    entry_name: &std::ffi::OsStr,
+    limit: usize,
+) -> Option<Vec<u8>> {
+    #[cfg(test)]
+    ADMIN_GITDIR_READS.with(|reads| reads.set(reads.get() + 1));
+    let entry = openat(
+        admin_dir,
+        entry_name,
+        admin_directory_flags(),
+        Mode::empty(),
+    )
+    .ok()?;
+    let file = openat(
+        &entry,
+        "gitdir",
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .ok()?;
+    let stat = fstat(&file).ok()?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
+        return None;
+    }
+    let mut value = Vec::new();
+    fs::File::from(file)
+        .take(u64::try_from(limit).ok()?.saturating_add(1))
+        .read_to_end(&mut value)
+        .ok()?;
+    (value.len() <= limit).then_some(value)
+}
+fn admin_worktrees_partial_from_directory(
+    admin_dir: &GitDirectoryHandle,
+    listed_linked: usize,
+    deadline: Instant,
+) -> Result<bool, GitFailure> {
+    let Ok(entries) = fs::read_dir(format!("/proc/self/fd/{}", admin_dir.file.as_raw_fd())) else {
+        return Ok(true);
+    };
+    let mut count = 0;
+    let mut bytes: usize = 0;
+    let mut partial = false;
+    for entry in entries {
+        if Instant::now() >= deadline {
+            return Err(failure(GitFailureReason::TimedOut, ""));
+        }
+        count += 1;
+        if count > WORKTREE_ADMIN_MAX_ENTRIES {
+            return Ok(true);
+        }
+        let Ok(entry) = entry else {
+            partial = true;
+            continue;
+        };
+        bytes = bytes.saturating_add(entry.file_name().as_bytes().len());
+        if bytes > WORKTREE_ADMIN_MAX_BYTES {
+            return Ok(true);
+        }
+        let remaining = WORKTREE_ADMIN_MAX_BYTES.saturating_sub(bytes);
+        let entry_name = entry.file_name();
+        let Some(gitdir) = read_admin_gitdir(&admin_dir.file, &entry_name, remaining) else {
+            return Ok(true);
+        };
+        bytes = bytes.saturating_add(gitdir.len());
+        if gitdir.iter().all(u8::is_ascii_whitespace) {
+            partial = true;
+        }
+    }
+    Ok(partial || count != listed_linked)
+}
+fn root_snapshot(context: &Context) -> (machine_core::RootGuard, u64) {
+    context.guard_with_generation()
+}
+fn list_deadline() -> Instant {
+    Instant::now() + LIST_TIMEOUT
+}
+enum ListingRootResolution {
+    Ready {
+        guard: machine_core::RootGuard,
+        generation: u64,
+        source: machine_core::GuardedPath,
+    },
+    Failure(GitFailure),
+    Refused(RpcStatus),
+}
+async fn resolve_listing_root(
+    context: Context,
+    coordinator: listing::ListingCoordinator,
+    repository: String,
+    deadline: Instant,
+) -> ListingRootResolution {
+    let operation = coordinator.run_root_blocking(deadline, move || {
+        let (guard, generation) = root_snapshot(&context);
+        let source = guard.resolve(&repository);
+        (guard, generation, source)
+    });
+    let result = tokio::time::timeout(
+        deadline.saturating_duration_since(Instant::now()),
+        operation,
+    )
+    .await;
+    match result {
+        Ok(Ok((guard, generation, Ok(source)))) => ListingRootResolution::Ready {
+            guard,
+            generation,
+            source,
+        },
+        Ok(Ok((_, _, Err(status)))) => ListingRootResolution::Refused(status),
+        Ok(Err(error)) => ListingRootResolution::Failure(error),
+        Err(_) => ListingRootResolution::Failure(failure(GitFailureReason::TimedOut, "")),
+    }
+}
+fn revalidate_listing_source(
+    guard: &machine_core::RootGuard,
+    source: &Path,
+    source_common_dir: &Path,
+    pinned: &PinnedGitDirectories,
+) -> Result<(), GitFailure> {
+    let source_guarded = guard
+        .resolve(&source.to_string_lossy())
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    if source_guarded.kind != machine_core::PathKind::Directory
+        || source_guarded.canonical != source
+    {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let source_entry =
+        exact_listing_git_entry(source).map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    let Ok((current_git_dir, current_common_dir)) = checked_git_data(&source_entry, guard.roots())
+    else {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    };
+    if current_common_dir != source_common_dir
+        || filesystem_identity(&current_git_dir).ok() != Some(pinned.git_dir.identity)
+        || filesystem_identity(&current_common_dir).ok() != Some(pinned.common_dir.identity)
+    {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let current_admin_dir = open_admin_directory(&pinned.common_dir)
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    let same_admin_identity = match (&pinned.admin_dir, current_admin_dir) {
+        (None, None) => true,
+        (Some(expected), Some(current)) => expected.identity == current.identity,
+        _ => false,
+    };
+    if !same_admin_identity {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    Ok(())
+}
+fn exact_listing_git_entry(source: &Path) -> Result<PathBuf, GitFailure> {
+    let entry = source.join(".git");
+    if fs::metadata(&entry).is_err() {
+        return Err(failure(GitFailureReason::NotARepository, ""));
+    }
+    Ok(entry)
+}
+fn pin_listing_source(
+    guard: &machine_core::RootGuard,
+    source: &Path,
+) -> Result<(PathBuf, PinnedGitDirectories), GitFailure> {
+    let entry = exact_listing_git_entry(source)?;
+    let (git_dir, common_dir) = checked_git_data(&entry, guard.roots())?;
+    let pinned = pin_git_directories(&git_dir, &common_dir)?;
+    Ok((common_dir, pinned))
+}
+struct ListingClassification<'a> {
+    guard: &'a machine_core::RootGuard,
+    source: &'a Path,
+    source_common_dir: &'a Path,
+    admin_directory: Option<&'a GitDirectoryHandle>,
+    output: &'a [u8],
+    deadline: Instant,
+}
+fn classify_listing_output(
+    input: &ListingClassification<'_>,
+) -> Result<(Vec<Worktree>, bool), GitFailure> {
+    let (worktrees, partial) = classify_worktrees(
+        input.guard,
+        input.source,
+        input.source_common_dir,
+        parse_worktrees(input.output),
+    )?;
+    let listed_linked = worktrees.len().saturating_sub(1);
+    let admin_partial = match input.admin_directory {
+        Some(admin_directory) => {
+            admin_worktrees_partial_from_directory(admin_directory, listed_linked, input.deadline)?
+        }
+        None => false,
+    };
+    let partial = partial || admin_partial;
+    Ok((worktrees, partial))
+}
+async fn list_worktrees_uncached(
+    coordinator: listing::ListingCoordinator,
+    guard: machine_core::RootGuard,
+    source: PathBuf,
+    deadline: Instant,
+    cancellation: CancellationToken,
+) -> Result<listing::ListingSnapshot, GitFailure> {
+    let preflight_guard = guard.clone();
+    let preflight_source = source.clone();
+    let (source_common_dir, pinned) = coordinator
+        .run_blocking(deadline, &cancellation, move || {
+            pin_listing_source(&preflight_guard, &preflight_source)
+        })
+        .await??;
+    if cancellation.is_cancelled() {
+        return Err(failure(GitFailureReason::TimedOut, ""));
+    }
+    let output = run_listing_cancelled(
+        &source,
+        &pinned.git_dir_path,
+        &["worktree", "list", "--porcelain", "-z"],
+        deadline,
+        &cancellation,
+    )
+    .await;
+    if !succeed(&output) {
+        return Err(process_failure(&output));
+    }
+
+    let classify_guard = guard.clone();
+    let classify_source = source.clone();
+    let classify_common_dir = source_common_dir.clone();
+    let classify_admin_directory = pinned
+        .admin_dir
+        .as_ref()
+        .map(GitDirectoryHandle::try_clone)
+        .transpose()?;
+    let output_stdout = output.stdout;
+    let (worktrees, partial) = coordinator
+        .run_blocking(deadline, &cancellation, move || {
+            classify_listing_output(&ListingClassification {
+                guard: &classify_guard,
+                source: &classify_source,
+                source_common_dir: &classify_common_dir,
+                admin_directory: classify_admin_directory.as_ref(),
+                output: &output_stdout,
+                deadline,
+            })
+        })
+        .await??;
+    if worktrees.is_empty() {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let revalidate_guard = guard.clone();
+    let revalidate_source = source.clone();
+    let revalidate_common_dir = source_common_dir.clone();
+    coordinator
+        .run_blocking(deadline, &cancellation, move || {
+            revalidate_listing_source(
+                &revalidate_guard,
+                &revalidate_source,
+                &revalidate_common_dir,
+                &pinned,
+            )
+        })
+        .await??;
+    if cancellation.is_cancelled() {
+        return Err(failure(GitFailureReason::TimedOut, ""));
+    }
+    let observed_monotonic = Instant::now();
+    let observed = SystemTime::now();
+    let expires = observed + listing::SNAPSHOT_TTL;
+    Ok(listing::ListingSnapshot {
+        value: Worktrees {
+            worktrees,
+            main_root: source.to_string_lossy().into_owned(),
+            observed_at: Some(machine_core::time::timestamp(observed)),
+            expires_at: Some(machine_core::time::timestamp(expires)),
+            complete: !partial,
+        },
+        expires: observed_monotonic + listing::SNAPSHOT_TTL,
+    })
+}
+fn classify_worktrees(
+    guard: &machine_core::RootGuard,
+    source: &Path,
+    source_common_dir: &Path,
+    parsed_worktrees: Vec<ParsedWorktree>,
+) -> Result<(Vec<Worktree>, bool), GitFailure> {
+    let mut partial = false;
+    let mut worktrees = Vec::new();
+    for (index, parsed) in parsed_worktrees.into_iter().enumerate() {
+        let Some(path) = parsed.path else {
+            if index == 0 {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            partial = true;
+            continue;
+        };
+        if parsed.flags & PARSED_MALFORMED != 0 {
+            if index == 0 {
+                return Err(failure(GitFailureReason::EntryChanged, ""));
+            }
+            partial = true;
+            continue;
+        }
+        let mut worktree = Worktree {
+            path,
+            canonical_path: String::new(),
+            branch: parsed.branch,
+            head: parsed.head,
+            locked: parsed.flags & PARSED_LOCKED != 0,
+            prunable: parsed.flags & PARSED_PRUNABLE != 0,
+            path_state: WorktreePathState::Unspecified as i32,
+        };
+        let Some((guarded, canonical_text)) = resolve_worktree_path(guard, &worktree.path, index)?
+        else {
+            partial = true;
+            continue;
+        };
+        let is_main = index == 0;
+        let canonical = &guarded.canonical;
+        worktree.canonical_path.clone_from(&canonical_text);
+        if is_main && canonical != source {
+            return Err(failure(GitFailureReason::EntryChanged, ""));
+        }
+        if is_main && guarded.kind != machine_core::PathKind::Directory {
+            return Err(failure(GitFailureReason::EntryChanged, ""));
+        }
+
+        if is_main && guarded.kind != machine_core::PathKind::Missing {
+            worktree.path = canonical_text;
+        }
+        if guarded.kind == machine_core::PathKind::Missing {
+            worktree.path_state = WorktreePathState::Missing as i32;
+        } else {
+            let metadata = checked_git_data(&canonical.join(".git"), guard.roots());
+            if is_main {
+                let Ok((_, common_dir)) = metadata else {
+                    return Err(failure(GitFailureReason::EntryChanged, ""));
+                };
+                if common_dir != source_common_dir {
+                    return Err(failure(GitFailureReason::EntryChanged, ""));
+                }
+            } else {
+                match metadata {
+                    Ok((git_dir, common_dir))
+                        if common_dir == source_common_dir
+                            && linked_metadata_matches(canonical, &git_dir, guard.roots()) =>
+                    {
+                        worktree.path_state = WorktreePathState::Present as i32;
+                    }
+                    _ => {
+                        partial = true;
+                        worktree.path_state = WorktreePathState::Unknown as i32;
+                        worktree.branch = None;
+                        worktree.head = None;
+                    }
+                }
+            }
+        }
+        if is_main {
+            worktree.path_state = WorktreePathState::Present as i32;
+        }
+        worktrees.push(worktree);
+    }
+    Ok((worktrees, partial))
+}
+fn resolve_worktree_path(
+    guard: &machine_core::RootGuard,
+    path: &str,
+    index: usize,
+) -> Result<Option<(machine_core::GuardedPath, String)>, GitFailure> {
+    let guarded = match guard.resolve(path) {
+        Ok(guarded) => guarded,
+        Err(_) if index == 0 => return Err(failure(GitFailureReason::EntryChanged, "")),
+        Err(_) => return Ok(None),
+    };
+    let Some(canonical_text) = guarded.canonical.to_str().map(str::to_owned) else {
+        if index == 0 {
+            return Err(failure(GitFailureReason::EntryChanged, ""));
+        }
+        return Ok(None);
+    };
+    Ok(Some((guarded, canonical_text)))
+}
+fn resolve_linked_gitdir(git_dir: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
+    let Ok(Some(value)) = read_git_metadata(&git_dir.join("gitdir"), roots) else {
+        return None;
+    };
+    let gitdir = PathBuf::from(value.trim());
+    if gitdir.as_os_str().is_empty() {
+        return None;
+    }
+    let gitdir = if gitdir.is_absolute() {
+        gitdir
+    } else {
+        git_dir.join(gitdir)
+    };
+    if !machine_core::guard::is_inside(roots, &machine_core::guard::normalize(&gitdir)) {
+        return None;
+    }
+    let gitdir = fs::canonicalize(gitdir).ok()?;
+    if !machine_core::guard::is_inside(roots, &gitdir) {
+        return None;
+    }
+    Some(gitdir)
+}
+fn linked_metadata_matches(path: &Path, git_dir: &Path, roots: &[PathBuf]) -> bool {
+    let Some(gitdir) = resolve_linked_gitdir(git_dir, roots) else {
+        return false;
+    };
+    let expected = path.join(".git");
+    let Ok(expected) = fs::canonicalize(expected) else {
+        return false;
+    };
+    machine_core::guard::is_inside(roots, &expected) && gitdir == expected
 }
 fn status_failure(error: GitFailure) -> Response<GetStatusResponse> {
     Response::new(GetStatusResponse {
@@ -1333,81 +1946,99 @@ impl GitService for Git {
         let requested = PathBuf::from(&input.path);
         let cache_guard = guard.clone();
         let cache_branch = branch.clone();
+        let mutation_listings = self.listings.clone();
         let result = self
             .create_cache
-            .run(&input.request_id, || async move {
-                let Some(entry) = nearest_git(&src, cache_guard.roots()) else {
-                    return Err(failure(GitFailureReason::NotARepository, ""));
-                };
-                let (_, common_dir) = checked_git_data(&entry, cache_guard.roots())?;
-                check_copy_source(&copy, &common_dir, cache_guard.roots())?;
-                match fs::symlink_metadata(&destination) {
-                    Ok(_) => return Err(invalid("worktree destination already exists")),
-                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-                    Err(_) => return Err(invalid("worktree destination cannot be inspected")),
-                }
-                let deadline = Instant::now() + Duration::from_secs(120);
-                repository(&src, &cache_guard, true, deadline).await?;
-                // Create the checkout detached first. The branch ref is created only after this
-                // succeeds, so a failed checkout cannot leave a ref that this request must guess
-                // ownership of.
-                let mut args = vec![
-                    std::ffi::OsString::from("worktree"),
-                    std::ffi::OsString::from("add"),
-                    std::ffi::OsString::from("--detach"),
-                    std::ffi::OsString::from("--end-of-options"),
-                ];
-                args.push(dst.as_os_str().to_os_string());
-                if let Some(ref b) = base {
-                    args.push(std::ffi::OsString::from(b));
-                }
-                let out = run_os(&src, &args, deadline).await;
-                if !succeed(&out) {
-                    return Err(process_failure(&out));
-                }
-                verify_created_worktree(&dst, &common_dir, cache_guard.roots())?;
-                let switch_args = vec![
-                    std::ffi::OsString::from("-C"),
-                    dst.as_os_str().to_os_string(),
-                    std::ffi::OsString::from("switch"),
-                    std::ffi::OsString::from("--no-track"),
-                    std::ffi::OsString::from("--create"),
-                    std::ffi::OsString::from(cache_branch.as_str()),
-                    std::ffi::OsString::from("--"),
-                ];
-                let switched = run_os(&src, &switch_args, deadline).await;
-                if !succeed(&switched) {
-                    // The detached checkout is ours; remove only that worktree. Never delete the
-                    // branch ref because another process may have created or advanced it.
-                    let remove_args = vec![
-                        std::ffi::OsString::from("worktree"),
-                        std::ffi::OsString::from("remove"),
-                        std::ffi::OsString::from("--end-of-options"),
-                        dst.as_os_str().to_os_string(),
-                    ];
-                    if verify_created_worktree(&dst, &common_dir, cache_guard.roots()).is_ok() {
-                        let _ = run_os(&src, &remove_args, Instant::now() + DEFAULT_TIMEOUT).await;
+            .run(&input.request_id, move || {
+                let mutation_listings = mutation_listings.clone();
+                async move {
+                    mutation_listings.invalidate_all().await;
+                    let result = async {
+                        let Some(entry) = nearest_git(&src, cache_guard.roots()) else {
+                            return Err(failure(GitFailureReason::NotARepository, ""));
+                        };
+                        let (_, common_dir) = checked_git_data(&entry, cache_guard.roots())?;
+                        check_copy_source(&copy, &common_dir, cache_guard.roots())?;
+                        match fs::symlink_metadata(&destination) {
+                            Ok(_) => return Err(invalid("worktree destination already exists")),
+                            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+                            Err(_) => {
+                                return Err(invalid("worktree destination cannot be inspected"));
+                            }
+                        }
+                        let deadline = Instant::now() + Duration::from_secs(120);
+                        repository(&src, &cache_guard, true, deadline).await?;
+                        // Create the checkout detached first. The branch ref is created only after this
+                        // succeeds, so a failed checkout cannot leave a ref that this request must guess
+                        // ownership of.
+                        let mut args = vec![
+                            std::ffi::OsString::from("worktree"),
+                            std::ffi::OsString::from("add"),
+                            std::ffi::OsString::from("--detach"),
+                            std::ffi::OsString::from("--end-of-options"),
+                        ];
+                        args.push(dst.as_os_str().to_os_string());
+                        if let Some(ref b) = base {
+                            args.push(std::ffi::OsString::from(b));
+                        }
+                        let out = run_os(&src, &args, deadline).await;
+                        if !succeed(&out) {
+                            return Err(process_failure(&out));
+                        }
+                        verify_created_worktree(&dst, &common_dir, cache_guard.roots())?;
+                        let switch_args = vec![
+                            std::ffi::OsString::from("-C"),
+                            dst.as_os_str().to_os_string(),
+                            std::ffi::OsString::from("switch"),
+                            std::ffi::OsString::from("--no-track"),
+                            std::ffi::OsString::from("--create"),
+                            std::ffi::OsString::from(cache_branch.as_str()),
+                            std::ffi::OsString::from("--"),
+                        ];
+                        let switched = run_os(&src, &switch_args, deadline).await;
+                        if !succeed(&switched) {
+                            // The detached checkout is ours; remove only that worktree. Never delete the
+                            // branch ref because another process may have created or advanced it.
+                            let remove_args = vec![
+                                std::ffi::OsString::from("worktree"),
+                                std::ffi::OsString::from("remove"),
+                                std::ffi::OsString::from("--end-of-options"),
+                                dst.as_os_str().to_os_string(),
+                            ];
+                            if verify_created_worktree(&dst, &common_dir, cache_guard.roots())
+                                .is_ok()
+                            {
+                                let _ =
+                                    run_os(&src, &remove_args, Instant::now() + DEFAULT_TIMEOUT)
+                                        .await;
+                            }
+                            return Err(process_failure(&switched));
+                        }
+                        include::seed(&copy, &requested, deadline)
+                            .await
+                            .map_err(include::SeedError::into_failure)?;
+                        let head_args = vec![
+                            std::ffi::OsString::from("-C"),
+                            dst.as_os_str().to_os_string(),
+                            std::ffi::OsString::from("rev-parse"),
+                            std::ffi::OsString::from("--verify"),
+                            std::ffi::OsString::from("HEAD"),
+                        ];
+                        let hd = run_os(&src, &head_args, deadline).await;
+                        Ok(Worktree {
+                            path: dest,
+                            canonical_path: dst.to_string_lossy().into_owned(),
+                            branch: Some(cache_branch),
+                            head: succeed(&hd).then(|| line(&hd)),
+                            locked: false,
+                            prunable: false,
+                            path_state: WorktreePathState::Unspecified as i32,
+                        })
                     }
-                    return Err(process_failure(&switched));
+                    .await;
+                    mutation_listings.invalidate_all().await;
+                    result
                 }
-                include::seed(&copy, &requested, deadline)
-                    .await
-                    .map_err(include::SeedError::into_failure)?;
-                let head_args = vec![
-                    std::ffi::OsString::from("-C"),
-                    dst.as_os_str().to_os_string(),
-                    std::ffi::OsString::from("rev-parse"),
-                    std::ffi::OsString::from("--verify"),
-                    std::ffi::OsString::from("HEAD"),
-                ];
-                let hd = run_os(&src, &head_args, deadline).await;
-                Ok(Worktree {
-                    path: dest,
-                    branch: Some(cache_branch),
-                    head: succeed(&hd).then(|| line(&hd)),
-                    locked: false,
-                    prunable: false,
-                })
             })
             .await
             .map_err(|_| RpcStatus::internal("idempotent work panicked"))?;
@@ -1437,49 +2068,55 @@ impl GitService for Git {
                 ))),
             }));
         }
-        let guard = self.context.guard();
-        let source = guard.resolve(&request.get_ref().repository)?;
-        let Some(entry) = nearest_git(&source.canonical, guard.roots()) else {
-            return Ok(Response::new(ListWorktreesResponse {
-                result: Some(ListResult::Failure(failure(
-                    GitFailureReason::NotARepository,
-                    "",
-                ))),
-            }));
-        };
-        if let Err(error) = checked_git_data(&entry, guard.roots()) {
-            return Ok(Response::new(ListWorktreesResponse {
-                result: Some(ListResult::Failure(error)),
-            }));
-        }
-        let out = run(
-            &source.canonical,
-            &["worktree", "list", "--porcelain", "-z"],
-            Instant::now() + DEFAULT_TIMEOUT,
+        let deadline = list_deadline();
+        let root = resolve_listing_root(
+            self.context.clone(),
+            self.listings.clone(),
+            request.get_ref().repository.clone(),
+            deadline,
         )
         .await;
-        let result = if !succeed(&out) {
-            ListResult::Failure(process_failure(&out))
-        } else {
-            let mut worktrees = Vec::new();
-            let mut fail = None;
-            let worktree_text = text(&out.stdout);
-            for mut w in parse_worktrees(worktree_text.as_ref()) {
-                match root_result(&guard, w.path) {
-                    Ok(p) => {
-                        w.path = p;
-                        worktrees.push(w);
-                    }
-                    Err(e) => {
-                        fail = Some(e);
-                        break;
-                    }
+        let (guard, generation, source) = match root {
+            ListingRootResolution::Ready {
+                guard,
+                generation,
+                source,
+            } => (guard, generation, source),
+            ListingRootResolution::Failure(error) => {
+                return Ok(Response::new(ListWorktreesResponse {
+                    result: Some(ListResult::Failure(error)),
+                }));
+            }
+            ListingRootResolution::Refused(status) => return Err(status),
+        };
+        let key = listing::ListingKey {
+            generation,
+            source: source.canonical.clone(),
+        };
+        let operation_guard = guard.clone();
+        let operation_source = source.canonical.clone();
+        let operation_coordinator = self.listings.clone();
+        let read = self
+            .listings
+            .subscribe(key, move |cancellation| {
+                Box::pin(list_worktrees_uncached(
+                    operation_coordinator,
+                    operation_guard,
+                    operation_source,
+                    deadline,
+                    cancellation,
+                ))
+            })
+            .await;
+        let result = match read {
+            Err(error) => ListResult::Failure(error),
+            Ok(listing::ListingRead::Cached(worktrees)) => ListResult::Worktrees(worktrees),
+            Ok(listing::ListingRead::Shared(subscription)) => {
+                match subscription.wait_until(deadline).await {
+                    Ok(worktrees) => ListResult::Worktrees(worktrees),
+                    Err(error) => ListResult::Failure(error),
                 }
             }
-            if let Some(e) = fail {
-                return Err(e);
-            }
-            ListResult::Worktrees(Worktrees { worktrees })
         };
         Ok(Response::new(ListWorktreesResponse {
             result: Some(result),
@@ -1506,24 +2143,35 @@ impl GitService for Git {
         let path = guard.resolve(&input.path)?;
         let roots = guard.roots().to_vec();
         let p = path.canonical.clone();
+        let mutation_listings = self.listings.clone();
         let result = self
             .delete_cache
-            .run(&input.request_id, || async move {
-                let Some(entry) = nearest_git(&p, &roots) else {
-                    return Err(failure(GitFailureReason::NotARepository, ""));
-                };
-                checked_git_data(&entry, &roots)?;
-                let args = vec![
-                    std::ffi::OsString::from("worktree"),
-                    std::ffi::OsString::from("remove"),
-                    std::ffi::OsString::from("--end-of-options"),
-                    p.as_os_str().to_os_string(),
-                ];
-                let out = run_os(&p, &args, Instant::now() + Duration::from_secs(120)).await;
-                if succeed(&out) {
-                    Ok(())
-                } else {
-                    Err(process_failure(&out))
+            .run(&input.request_id, move || {
+                let mutation_listings = mutation_listings.clone();
+                async move {
+                    mutation_listings.invalidate_all().await;
+                    let result = async {
+                        let Some(entry) = nearest_git(&p, &roots) else {
+                            return Err(failure(GitFailureReason::NotARepository, ""));
+                        };
+                        checked_git_data(&entry, &roots)?;
+                        let args = vec![
+                            std::ffi::OsString::from("worktree"),
+                            std::ffi::OsString::from("remove"),
+                            std::ffi::OsString::from("--end-of-options"),
+                            p.as_os_str().to_os_string(),
+                        ];
+                        let out =
+                            run_os(&p, &args, Instant::now() + Duration::from_secs(120)).await;
+                        if succeed(&out) {
+                            Ok(())
+                        } else {
+                            Err(process_failure(&out))
+                        }
+                    }
+                    .await;
+                    mutation_listings.invalidate_all().await;
+                    result
                 }
             })
             .await
@@ -1549,6 +2197,665 @@ mod tests {
     };
 
     pub static PATH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    static FIXTURE_HOME: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+
+    fn fixture_git() -> std::process::Command {
+        let mut command = std::process::Command::new("git");
+        let home = FIXTURE_HOME.get_or_init(|| tempfile::tempdir().unwrap());
+        command
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("HOME", home.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        command
+    }
+
+    fn inventory_git_fixture(temp: &tempfile::TempDir) -> (Arc<Git>, PathBuf) {
+        inventory_git_fixture_at(temp, &temp.path().join("allowed"))
+    }
+
+    fn inventory_git_fixture_at(temp: &tempfile::TempDir, root: &Path) -> (Arc<Git>, PathBuf) {
+        let repository = root.join("repo");
+        fs::create_dir_all(root).unwrap();
+        assert!(
+            fixture_git()
+                .args(["init", "-q"])
+                .arg(&repository)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let config_dir = temp.path().join("config");
+        fs::create_dir_all(&config_dir).unwrap();
+        let config_file = config_dir.join("config.toml");
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
+        let config = machine_core::ConfigHandle::open(config_file).unwrap();
+        let git = Arc::new(Git {
+            context: Context {
+                config: Arc::new(config),
+                state_dir: temp.path().join("state"),
+                config_dir,
+            },
+            create_cache: IdempotencyCache::default(),
+            delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
+        });
+        (git, repository)
+    }
+
+    fn commit_fixture(repository: &Path) {
+        fs::write(repository.join("README.md"), "initial\n").unwrap();
+        for args in [
+            vec!["config", "user.name", "Test"],
+            vec!["config", "user.email", "test@example.invalid"],
+            vec!["add", "README.md"],
+            vec!["commit", "-qm", "initial"],
+        ] {
+            assert!(
+                fixture_git()
+                    .arg("-C")
+                    .arg(repository)
+                    .args(args)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+    }
+
+    fn install_git_marker(temp: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let marker = temp.path().join("git-started");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!("#!/bin/sh\n: > '{}'\nexit 1\n", marker.display()),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        (bin, marker)
+    }
+
+    fn install_git_capture(temp: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+        let bin = temp.path().join("capture-bin");
+        let output = temp.path().join("git-output");
+        fs::create_dir_all(&bin).unwrap();
+        let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("git"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\n'{}' \"$@\" > '{}' 2>&1\n",
+                real_git.display(),
+                output.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        (bin, output)
+    }
+
+    #[test]
+    fn fixture_git_ignores_inherited_repository_environment() {
+        let temp = tempfile::tempdir().unwrap();
+        let poison_git_dir = temp.path().join("poison-git");
+        let poison_work_tree = temp.path().join("poison-worktree");
+        fs::create_dir(&poison_git_dir).unwrap();
+        fs::create_dir(&poison_work_tree).unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("GIT_DIR", &poison_git_dir)
+            .env("GIT_WORK_TREE", &poison_work_tree)
+            .env("RUST_TEST_THREADS", "1")
+            .args([
+                "tests::listing_succeeds_when_parent_path_contains_colon",
+                "--exact",
+                "--nocapture",
+            ])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains("listing_succeeds_when_parent_path_contains_colon"),
+            "fixture child did not run the target test: {stdout}"
+        );
+        assert!(
+            output.status.success(),
+            "fixture child failed: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            fs::read_dir(&poison_git_dir).unwrap().next().is_none(),
+            "fixture Git wrote into inherited GIT_DIR"
+        );
+        assert!(
+            fs::read_dir(&poison_work_tree).unwrap().next().is_none(),
+            "fixture Git wrote into inherited GIT_WORK_TREE"
+        );
+    }
+
+    #[tokio::test]
+    async fn listing_succeeds_when_parent_path_contains_colon() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture_at(&temp, &temp.path().join("allowed:colon"));
+        commit_fixture(&repository);
+
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a worktree inventory")
+        };
+        assert_eq!(worktrees.worktrees.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn listing_missing_exact_git_does_not_read_an_ancestor_repository() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let nested = repository.join("nested");
+        fs::create_dir(&nested).unwrap();
+        let (bin, marker) = install_git_marker(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: nested.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        assert!(!marker.exists());
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
+    #[tokio::test]
+    async fn listing_empty_exact_git_does_not_read_an_ancestor_repository() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let nested = repository.join("nested");
+        fs::create_dir_all(nested.join(".git")).unwrap();
+        let (bin, output_path) = install_git_capture(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: nested.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        let output = fs::read_to_string(output_path).unwrap();
+        assert!(!output.contains(&format!("worktree {}\0", repository.display())));
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
+    #[tokio::test]
+    async fn listing_does_not_discover_a_repository_above_registered_roots() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let parent = temp.path();
+        assert!(
+            fixture_git()
+                .args(["init", "-q", "-b", "main"])
+                .arg(parent)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(parent)
+                .args([
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid"
+                ])
+                .args(["commit", "--allow-empty", "-qm", "parent"])
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("git"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let output = temp.path().join("git-output");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\n/bin/rm -rf '{}'\nPATH=/usr/bin:/bin; export PATH\n'{}' \"$@\" > '{}' 2>&1\n",
+                repository.join(".git").display(),
+                real_git.display(),
+                output.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        let output = fs::read_to_string(output).unwrap();
+        let parent_worktree = format!("worktree {}\0", parent.display());
+        assert!(
+            !output.contains(&parent_worktree),
+            "Git discovered the parent repository outside the registered root: {output:?}"
+        );
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
+    #[tokio::test]
+    async fn empty_linked_worktree_admin_entry_marks_inventory_partial() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        commit_fixture(&repository);
+        let linked = repository.parent().unwrap().join("linked");
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&linked)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let admin = fs::read_dir(repository.join(".git/worktrees"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.is_dir())
+            .unwrap();
+        fs::write(admin.join("gitdir"), []).unwrap();
+
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a partial inventory")
+        };
+        assert!(!worktrees.complete);
+        assert_eq!(worktrees.worktrees.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn listing_rejects_an_outside_admin_symlink_before_starting_git() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let outside = temp.path().join("outside-worktrees");
+        fs::create_dir(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, repository.join(".git/worktrees")).unwrap();
+        let (bin, marker) = install_git_marker(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        assert!(
+            !marker.exists(),
+            "Git must not start for an outside admin symlink"
+        );
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
+    #[test]
+    fn admin_worktree_enumeration_is_bounded() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("repo/.git");
+        let admin = common.join("worktrees");
+        fs::create_dir_all(&admin).unwrap();
+        for index in 0..=WORKTREE_ADMIN_MAX_ENTRIES {
+            let entry = admin.join(format!("entry-{index}"));
+            fs::create_dir(&entry).unwrap();
+            fs::write(entry.join("gitdir"), "/allowed/linked/.git\n").unwrap();
+        }
+        let retained = open_git_directory(&common).unwrap();
+        let retained_admin = open_admin_directory(&retained).unwrap().unwrap();
+
+        assert!(
+            admin_worktrees_partial_from_directory(
+                &retained_admin,
+                WORKTREE_ADMIN_MAX_ENTRIES + 1,
+                Instant::now() + Duration::from_secs(1),
+            )
+            .unwrap()
+        );
+    }
+
+    #[test]
+    fn oversized_admin_gitdir_stops_before_reading_another_entry() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("repo/.git");
+        let admin = common.join("worktrees");
+        fs::create_dir_all(&admin).unwrap();
+        for name in ["000-oversized", "999-oversized"] {
+            let entry = admin.join(name);
+            fs::create_dir(&entry).unwrap();
+            fs::write(
+                entry.join("gitdir"),
+                vec![b'x'; WORKTREE_ADMIN_MAX_BYTES + 1],
+            )
+            .unwrap();
+        }
+        let retained = open_git_directory(&common).unwrap();
+        let retained_admin = open_admin_directory(&retained).unwrap().unwrap();
+        ADMIN_GITDIR_READS.with(|reads| reads.set(0));
+
+        assert!(
+            admin_worktrees_partial_from_directory(
+                &retained_admin,
+                2,
+                Instant::now() + Duration::from_secs(1),
+            )
+            .unwrap()
+        );
+        assert_eq!(ADMIN_GITDIR_READS.with(std::cell::Cell::get), 1);
+    }
+
+    #[test]
+    fn admin_enumeration_stays_bound_to_retained_common_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("common");
+        let parked = root.join("parked-common");
+        let replacement = root.join("replacement-common");
+        let outside = temp.path().join("outside-worktrees");
+        let linked = common.join("worktrees/linked");
+        fs::create_dir_all(&linked).unwrap();
+        fs::write(linked.join("gitdir"), "/allowed/linked/.git\n").unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        let retained = open_git_directory(&common).unwrap();
+        let retained_admin = open_admin_directory(&retained).unwrap().unwrap();
+        fs::rename(&common, &parked).unwrap();
+        fs::create_dir(&replacement).unwrap();
+        std::os::unix::fs::symlink(&outside, replacement.join("worktrees")).unwrap();
+        fs::rename(replacement, &common).unwrap();
+
+        assert!(
+            !admin_worktrees_partial_from_directory(
+                &retained_admin,
+                1,
+                Instant::now() + Duration::from_secs(1),
+            )
+            .unwrap()
+        );
+    }
+
+    #[test]
+    fn linked_worktree_admin_target_outside_roots_is_rejected() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let git_dir = root.join("repo/.git/worktrees/linked");
+        let outside = temp.path().join("outside");
+        fs::create_dir_all(&git_dir).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            git_dir.join("gitdir"),
+            format!("{}\n", outside.join(".git").display()),
+        )
+        .unwrap();
+
+        assert!(resolve_linked_gitdir(&git_dir, &[root]).is_none());
+    }
+
+    #[test]
+    fn replacing_a_git_directory_changes_its_filesystem_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("git");
+        let parked = temp.path().join("parked");
+        fs::create_dir(&path).unwrap();
+        let original = filesystem_identity(&path).unwrap();
+        fs::rename(&path, &parked).unwrap();
+        fs::create_dir(&path).unwrap();
+
+        assert_ne!(original, filesystem_identity(&path).unwrap());
+    }
+
+    #[test]
+    fn retained_git_directory_descriptor_survives_delete_and_recreate() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("git");
+        fs::create_dir(&path).unwrap();
+        let retained = open_git_directory(&path).unwrap();
+        fs::remove_dir(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+
+        assert_ne!(retained.identity, filesystem_identity(&path).unwrap());
+    }
+
+    #[test]
+    fn source_revalidation_rejects_a_replaced_worktree_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let main = root.join("main");
+        let source = root.join("source");
+        let replacement = root.join("replacement");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            fixture_git()
+                .args(["init", "-q", "-b", "main"])
+                .arg(&main)
+                .status()
+                .unwrap()
+                .success()
+        );
+        commit_fixture(&main);
+        for path in [&source, &replacement] {
+            assert!(
+                fixture_git()
+                    .args(["-C"])
+                    .arg(&main)
+                    .args(["worktree", "add", "--detach", "-q"])
+                    .arg(path)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
+        fs::remove_dir_all(&source).unwrap();
+        std::os::unix::fs::symlink(&replacement, &source).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned,)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
+    #[test]
+    fn source_revalidation_rejects_replaced_git_directory_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let main = root.join("main");
+        let source = root.join("source");
+        let replacement = root.join("replacement");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            fixture_git()
+                .args(["init", "-q", "-b", "main"])
+                .arg(&main)
+                .status()
+                .unwrap()
+                .success()
+        );
+        commit_fixture(&main);
+        for path in [&source, &replacement] {
+            assert!(
+                fixture_git()
+                    .args(["-C"])
+                    .arg(&main)
+                    .args(["worktree", "add", "--detach", "-q"])
+                    .arg(path)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
+        let admins: Vec<_> = fs::read_dir(main.join(".git/worktrees"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        let source_admin = admins
+            .iter()
+            .find(|path| {
+                fs::read_to_string(path.join("gitdir"))
+                    .unwrap()
+                    .contains(source.to_string_lossy().as_ref())
+            })
+            .unwrap();
+        let replacement_admin = admins
+            .iter()
+            .find(|path| {
+                fs::read_to_string(path.join("gitdir"))
+                    .unwrap()
+                    .contains(replacement.to_string_lossy().as_ref())
+            })
+            .unwrap();
+        let parked = root.join("parked-admin");
+        fs::rename(source_admin, &parked).unwrap();
+        fs::rename(replacement_admin, source_admin).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
+    #[test]
+    fn source_revalidation_rejects_replaced_common_directory_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let source = root.join("source");
+        let git_dir = root.join("git-dir");
+        let common_dir = root.join("common");
+        let replacement = root.join("common-replacement");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir(&git_dir).unwrap();
+        fs::create_dir(&common_dir).unwrap();
+        fs::write(
+            source.join(".git"),
+            format!("gitdir: {}\n", git_dir.display()),
+        )
+        .unwrap();
+        fs::write(git_dir.join("commondir"), "../common\n").unwrap();
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
+        fs::create_dir(&replacement).unwrap();
+        fs::remove_dir(&common_dir).unwrap();
+        fs::rename(replacement, &common_dir).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
+    #[test]
+    fn source_revalidation_rejects_replaced_admin_directory_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let source = root.join("source");
+        let git_dir = root.join("git-dir");
+        let common_dir = root.join("common");
+        let admin_dir = common_dir.join("worktrees");
+        let parked = root.join("parked-worktrees");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir(&git_dir).unwrap();
+        fs::create_dir_all(&admin_dir).unwrap();
+        fs::write(
+            source.join(".git"),
+            format!("gitdir: {}\n", git_dir.display()),
+        )
+        .unwrap();
+        fs::write(git_dir.join("commondir"), "../common\n").unwrap();
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
+        fs::rename(&admin_dir, &parked).unwrap();
+        fs::create_dir(&admin_dir).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
 
     #[test]
     fn changed_worktree_destination_is_refused_before_switching_branches() {
@@ -1599,6 +2906,7 @@ mod tests {
             context,
             create_cache: IdempotencyCache::default(),
             delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
         };
 
         let bin = temp.path().join("bin");
@@ -1679,6 +2987,717 @@ mod tests {
     }
 
     #[test]
+    fn worktree_parser_normalizes_unborn_head_to_absent() {
+        let parsed = parse_worktrees(
+            b"worktree /repo\0HEAD 0000000000000000000000000000000000000000\0branch refs/heads/main\0\0",
+        );
+
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].branch.as_deref(), Some("main"));
+        assert_eq!(parsed[0].head, None);
+
+        let parsed = parse_worktrees(
+            b"worktree /repo\0HEAD 0000000000000000000000000000000000000000000000000000000000000000\0branch refs/heads/main\0\0",
+        );
+        assert_eq!(parsed[0].head, None);
+    }
+
+    #[test]
+    fn child_wait_errors_are_treated_as_timeout_cleanup() {
+        let result: Result<Result<std::process::ExitStatus, ()>, tokio::time::error::Elapsed> =
+            Ok(Err(()));
+
+        assert_eq!(child_wait_outcome(&result), (true, None));
+    }
+
+    #[tokio::test]
+    async fn list_worktrees_returns_timestamps_and_path_evidence() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let repository = root.join("repo");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            fixture_git()
+                .args(["init", "-q", "-b", "main"])
+                .arg(&repository)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["config", "user.name", "Machine test"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["config", "user.email", "machine@example.invalid"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::write(repository.join("README.md"), "initial\n").unwrap();
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["add", "README.md"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["commit", "-qm", "initial"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        let config_dir = temp.path().join("config");
+        fs::create_dir_all(&config_dir).unwrap();
+        let config_file = config_dir.join("config.toml");
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
+        let config = machine_core::ConfigHandle::open(config_file).unwrap();
+        let git = Git {
+            context: Context {
+                config: Arc::new(config),
+                state_dir: temp.path().join("state"),
+                config_dir,
+            },
+            create_cache: IdempotencyCache::default(),
+            delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
+        };
+
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a worktree inventory")
+        };
+        assert_eq!(
+            worktrees.main_root,
+            repository
+                .canonicalize()
+                .unwrap()
+                .to_string_lossy()
+                .as_ref()
+        );
+        assert!(worktrees.complete);
+        assert!(worktrees.observed_at.is_some());
+        assert!(worktrees.expires_at.is_some());
+        assert_eq!(worktrees.worktrees.len(), 1);
+        assert_eq!(
+            worktrees.worktrees[0].path_state,
+            WorktreePathState::Present as i32
+        );
+        assert_eq!(worktrees.worktrees[0].branch.as_deref(), Some("main"));
+
+        let linked = root.join("linked");
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&linked)
+                .status()
+                .unwrap()
+                .success()
+        );
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a linked worktree inventory")
+        };
+        let linked = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == linked.to_string_lossy())
+            .unwrap();
+        assert_eq!(linked.path_state, WorktreePathState::Present as i32);
+        assert!(linked.head.is_some());
+
+        let replaced_path = root.join("replaced");
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&replaced_path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::remove_dir_all(&replaced_path).unwrap();
+        assert!(
+            fixture_git()
+                .args(["init", "-q"])
+                .arg(&replaced_path)
+                .status()
+                .unwrap()
+                .success()
+        );
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a replaced-directory inventory")
+        };
+        assert!(!worktrees.complete);
+        let replaced = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == replaced_path.to_string_lossy())
+            .unwrap();
+        assert_eq!(replaced.path_state, WorktreePathState::Unknown as i32);
+        assert_eq!(replaced.branch, None);
+        assert_eq!(replaced.head, None);
+
+        let missing = root.join("missing");
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&missing)
+                .status()
+                .unwrap()
+                .success()
+        );
+        fs::remove_dir_all(&missing).unwrap();
+        let outside = temp.path().join("outside");
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&outside)
+                .status()
+                .unwrap()
+                .success()
+        );
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a partial worktree inventory")
+        };
+        assert!(!worktrees.complete);
+        assert!(worktrees.worktrees.iter().any(|worktree| {
+            worktree.path == missing.to_string_lossy()
+                && worktree.path_state == WorktreePathState::Missing as i32
+        }));
+        assert!(
+            !worktrees
+                .worktrees
+                .iter()
+                .any(|worktree| worktree.path == outside.to_string_lossy())
+        );
+    }
+
+    #[tokio::test]
+    async fn present_linked_worktree_retains_its_git_listed_path_through_a_symlink_parent() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        commit_fixture(&repository);
+        let root = repository.parent().unwrap();
+        let listed_parent = root.join("listed-parent");
+        let linked = listed_parent.join("linked");
+        assert!(
+            fixture_git()
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&linked)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let actual_parent = root.join("actual-parent");
+        fs::rename(&listed_parent, &actual_parent).unwrap();
+        std::os::unix::fs::symlink(&actual_parent, &listed_parent).unwrap();
+
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a linked worktree inventory")
+        };
+        let linked = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == linked.to_string_lossy())
+            .unwrap();
+        assert_eq!(linked.path_state, WorktreePathState::Present as i32);
+        assert_eq!(
+            linked.canonical_path,
+            actual_parent.join("linked").to_string_lossy()
+        );
+    }
+
+    #[tokio::test]
+    async fn concurrent_service_reads_start_one_git_process() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let sleep = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("sleep"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        std::os::unix::fs::symlink(sleep, bin.join("sleep")).unwrap();
+        let pids = temp.path().join("pids");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$$\" >> '{}'\nsleep 3\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000'\n",
+                pids.display(),
+                repository.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let first_request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let second_request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let first = Arc::clone(&git);
+        let second = Arc::clone(&git);
+        let (first, second) = tokio::join!(
+            async move { first.list_worktrees(first_request).await },
+            async move { second.list_worktrees(second_request).await },
+        );
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(matches!(
+            first.unwrap().into_inner().result,
+            Some(ListResult::Worktrees(_))
+        ));
+        assert!(matches!(
+            second.unwrap().into_inner().result,
+            Some(ListResult::Worktrees(_))
+        ));
+        let mut started: Vec<_> = fs::read_to_string(pids)
+            .unwrap()
+            .lines()
+            .map(str::to_owned)
+            .collect();
+        started.sort_unstable();
+        started.dedup();
+        assert_eq!(started.len(), 1, "Git process ids: {started:?}");
+    }
+
+    #[tokio::test]
+    async fn blocked_metadata_times_out_without_starting_git_or_releasing_admission() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let (bin, marker) = install_git_marker(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        git.listings
+            .set_test_blocking_delay(Some(Duration::from_millis(5_500)));
+        let request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let task_git = Arc::clone(&git);
+        let started = Instant::now();
+        let first = tokio::spawn(async move { task_git.list_worktrees(request).await });
+        for _ in 0..100 {
+            if git.listings.test_blocking_started() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let second_git = Arc::clone(&git);
+        let second_repository = repository.clone();
+        let second = tokio::spawn(async move {
+            second_git
+                .list_worktrees(Request::new(ListWorktreesRequest {
+                    repository: second_repository.to_string_lossy().into_owned(),
+                }))
+                .await
+        });
+        for _ in 0..100 {
+            if git.listings.test_blocking_started_count() >= 2 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let response = first.await.unwrap().unwrap().into_inner();
+        let response_elapsed = started.elapsed();
+        let third = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let second = second.await.unwrap().unwrap().into_inner();
+        tokio::time::sleep(Duration::from_millis(700)).await;
+        let blocked_started = git.listings.test_blocking_started_count() >= 2;
+        git.listings.set_test_blocking_delay(None);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(response_elapsed < Duration::from_secs(6));
+        assert!(blocked_started);
+        assert!(!marker.exists());
+        assert!(matches!(
+            response.result,
+            Some(ListResult::Failure(GitFailure {
+                reason,
+                ..
+            })) if reason == GitFailureReason::TimedOut as i32
+        ));
+        assert!(matches!(
+            second.result,
+            Some(ListResult::Failure(GitFailure {
+                reason,
+                ..
+            })) if reason == GitFailureReason::TimedOut as i32
+        ));
+        assert!(matches!(
+            third.result,
+            Some(ListResult::Failure(GitFailure {
+                reason,
+                ..
+            })) if reason == GitFailureReason::Busy as i32
+        ));
+    }
+
+    #[tokio::test]
+    async fn missing_worktree_retains_its_listed_path_through_a_symlink_ancestor() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let root = repository.parent().unwrap();
+        let target = root.join("target");
+        let alias = root.join("alias");
+        fs::create_dir_all(&target).unwrap();
+        std::os::unix::fs::symlink(&target, &alias).unwrap();
+        let listed = alias.join("missing");
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000worktree {}\\000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\000branch refs/heads/missing\\000prunable reason\\000\\000'\n",
+                repository.display(),
+                listed.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a complete inventory with missing path evidence")
+        };
+        let missing = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == listed.to_string_lossy())
+            .unwrap();
+        assert_eq!(
+            missing.canonical_path,
+            target.join("missing").to_string_lossy()
+        );
+        assert_eq!(missing.path_state, WorktreePathState::Missing as i32);
+        assert_eq!(missing.branch.as_deref(), Some("missing"));
+        assert!(worktrees.complete);
+    }
+
+    #[tokio::test]
+    async fn missing_worktree_with_non_utf8_canonical_path_is_omitted() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let root = repository.parent().unwrap();
+        let non_utf8_target = root.join(std::ffi::OsString::from_vec(b"target-\xff".to_vec()));
+        let alias = root.join("alias");
+        fs::create_dir_all(&non_utf8_target).unwrap();
+        std::os::unix::fs::symlink(&non_utf8_target, &alias).unwrap();
+        let listed = alias.join("missing");
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000worktree {}\\000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\000branch refs/heads/missing\\000\\000'\n",
+                repository.display(),
+                listed.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a partial inventory with the invalid canonical path omitted")
+        };
+        assert!(!worktrees.complete);
+        assert_eq!(worktrees.worktrees.len(), 1);
+        assert_eq!(worktrees.worktrees[0].path, repository.to_string_lossy());
+    }
+
+    #[tokio::test]
+    async fn failed_create_invalidates_a_primed_inventory() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        commit_fixture(&repository);
+        let initial = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(initial.result, Some(ListResult::Worktrees(_))));
+
+        let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("git"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\ncase \"$*\" in\n  *' worktree add '*) exec '{}' \"$@\" ;;\n  *' switch --no-track --create '*) exit 1 ;;\n  *' worktree remove '*) exit 1 ;;\n  *) exec '{}' \"$@\" ;;\nesac\n",
+                real_git.display(),
+                real_git.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let destination = repository.parent().unwrap().join("partial");
+        let response = git
+            .create_worktree(Request::new(CreateWorktreeRequest {
+                request_id: "partial-create".into(),
+                repository: repository.to_string_lossy().into_owned(),
+                branch: "partial".into(),
+                base: None,
+                path: destination.to_string_lossy().into_owned(),
+                copy_source: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(matches!(response.result, Some(CreateResult::Failure(_))));
+        assert!(destination.exists());
+
+        let (guard, generation) = git.context.guard_with_generation();
+        let source = guard.resolve(&repository.to_string_lossy()).unwrap();
+        let read = git
+            .listings
+            .subscribe(
+                listing::ListingKey {
+                    generation,
+                    source: source.canonical,
+                },
+                |_| {
+                    Box::pin(async {
+                        Ok(listing::ListingSnapshot {
+                            value: Worktrees::default(),
+                            expires: Instant::now() + listing::SNAPSHOT_TTL,
+                        })
+                    })
+                },
+            )
+            .await
+            .unwrap();
+        let listing::ListingRead::Shared(subscription) = read else {
+            panic!("failed mutation must invalidate the primed inventory")
+        };
+        let _ = subscription
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await;
+    }
+
+    #[tokio::test]
+    async fn cancelling_service_read_terminates_git_process() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let sleep = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("sleep"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        std::os::unix::fs::symlink(sleep, bin.join("sleep")).unwrap();
+        let pids = temp.path().join("pids");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf '%s\\n' \"$$\" >> '{}'\nsleep 30\n",
+                pids.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let request = Request::new(ListWorktreesRequest {
+            repository: repository.to_string_lossy().into_owned(),
+        });
+        let task = tokio::spawn(async move { git.list_worktrees(request).await });
+        for _ in 0..100 {
+            if pids.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        let pid = fs::read_to_string(&pids)
+            .unwrap()
+            .lines()
+            .next()
+            .unwrap()
+            .parse::<u32>()
+            .unwrap();
+        task.abort();
+        let process_path = PathBuf::from(format!("/proc/{pid}"));
+        for _ in 0..100 {
+            if !process_path.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        assert!(!process_path.exists());
+    }
+
+    #[tokio::test]
+    async fn list_worktrees_rejects_output_overflow_without_a_prefix() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let repository = root.join("repo");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            fixture_git()
+                .args(["init", "-q"])
+                .arg(&repository)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let config_dir = temp.path().join("config");
+        fs::create_dir_all(&config_dir).unwrap();
+        let config_file = config_dir.join("config.toml");
+        fs::write(
+            &config_file,
+            format!("paths = [\"{}/**\"]\n", root.display()),
+        )
+        .unwrap();
+        let config = machine_core::ConfigHandle::open(config_file).unwrap();
+        let git = Git {
+            context: Context {
+                config: Arc::new(config),
+                state_dir: temp.path().join("state"),
+                config_dir,
+            },
+            create_cache: IdempotencyCache::default(),
+            delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
+        };
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let system_path = std::env::var_os("PATH").unwrap();
+        for tool in ["head", "tr"] {
+            let target = std::env::split_paths(&system_path)
+                .map(|directory| directory.join(tool))
+                .find(|candidate| candidate.is_file())
+                .unwrap();
+            std::os::unix::fs::symlink(target, bin.join(tool)).unwrap();
+        }
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nhead -c {} /dev/zero | tr '\\000' x\n",
+                OUTPUT_MAX + 1
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        let Some(ListResult::Failure(error)) = response.result else {
+            panic!("expected a typed output limit failure")
+        };
+        assert_eq!(error.reason, GitFailureReason::OutputTooLarge as i32);
+    }
+
+    #[test]
     fn metadata_reader_rejects_fifo_without_blocking() {
         let temp = tempfile::tempdir().unwrap();
         let path = temp.path().join("metadata");
@@ -1693,6 +3712,7 @@ mod tests {
     }
     #[tokio::test]
     async fn create_worktree_rejects_parent_repository_outside_roots() {
+        let _path_lock = PATH_LOCK.lock().await;
         let temp = tempfile::tempdir().unwrap();
         let outside = temp.path().to_path_buf();
         let root = temp.path().join("root");
@@ -1701,7 +3721,7 @@ mod tests {
         fs::create_dir_all(repository.join(".git")).unwrap();
         fs::create_dir_all(&root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&outside)
                 .args(["init", "-q"])
@@ -1710,7 +3730,7 @@ mod tests {
                 .success()
         );
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&outside)
                 .args([
@@ -1745,6 +3765,7 @@ mod tests {
             },
             create_cache: IdempotencyCache::default(),
             delete_cache: IdempotencyCache::default(),
+            listings: listing::ListingCoordinator::default(),
         };
         let response = git
             .create_worktree(Request::new(CreateWorktreeRequest {
@@ -1763,7 +3784,7 @@ mod tests {
             "a nested invalid .git entry must not use the parent repository"
         );
         assert!(
-            !std::process::Command::new("git")
+            !fixture_git()
                 .args(["-C"])
                 .arg(&outside)
                 .args([

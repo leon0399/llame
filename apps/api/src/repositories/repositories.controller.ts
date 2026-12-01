@@ -30,8 +30,10 @@ import {
   CreateAliasDto,
   CreateRepositoryDto,
   RepositoryAliasResponse,
+  RepositoryListResponse,
   RepositoryResponse,
   toAliasResponse,
+  toRepositoryListResponse,
   toRepositoryResponse,
   UpdateRepositoryDto,
 } from './dto/repositories.dto';
@@ -71,14 +73,14 @@ export class RepositoriesController {
     operationId: 'listRepositories',
     summary: "List the owner's repositories",
   })
-  @ApiOkResponse({ type: RepositoryResponse, isArray: true })
+  @ApiOkResponse({ type: RepositoryListResponse, isArray: true })
   @ApiUnauthorizedResponse()
   async listRepositories(
     @CurrentUser() userId: string,
-  ): Promise<Array<RepositoryResponse>> {
+  ): Promise<Array<RepositoryListResponse>> {
     const list = await this.repositories.listRepositories(userId);
 
-    return list.map(toRepositoryResponse);
+    return list.map(toRepositoryListResponse);
   }
 
   @Patch(':id')

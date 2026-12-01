@@ -8,6 +8,7 @@ import {
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
+  WorktreePathState,
   type Change,
   type GitMethod,
   type Operation,
@@ -34,7 +35,20 @@ const FAILURE_TYPES: Record<GitFailureReason, GitFailure['type']> = {
   [GitFailureReason.ROOT_MISSING]: 'root_missing',
   [GitFailureReason.NO_REPOSITORY_IN_ROOT]: 'no_repository_in_root',
   [GitFailureReason.COPY_FAILED]: 'copy_failed',
+  [GitFailureReason.BUSY]: 'busy',
 };
+
+const WORKTREE_PATH_STATES: Record<
+  WorktreePathState,
+  'present' | 'missing' | 'unknown' | undefined
+> = {
+  [WorktreePathState.UNSPECIFIED]: undefined,
+  [WorktreePathState.PRESENT]: 'present',
+  [WorktreePathState.MISSING]: 'missing',
+  [WorktreePathState.UNKNOWN]: 'unknown',
+};
+
+const INVALID_GIT_PATH_ERROR = 'Git returned a path that cannot be rendered.';
 
 const OPERATION_KINDS: Record<
   OperationKind,
@@ -68,8 +82,7 @@ function hostPath(session: MachineSession, value: string): string {
 function locator(session: MachineSession, value: string): string {
   const rendered = formatMachineLocator(session.name, value);
 
-  if (rendered === undefined)
-    throw new Error(`Git returned a path that cannot be rendered: ${value}`);
+  if (rendered === undefined) throw new Error(INVALID_GIT_PATH_ERROR);
 
   return rendered;
 }
@@ -105,6 +118,10 @@ function failure(
   return type === 'invalid_input' || type === 'copy_failed'
     ? { status: 'error', type, message: rewriteRoots(value.message, session) }
     : { status: 'error', type, stderr: rewriteRoots(value.stderr, session) };
+}
+
+function malformedInventory(): GitFailure {
+  return { status: 'error', type: 'git_failed', stderr: '' };
 }
 
 function mapUpstream(upstream: Status['upstream']) {
@@ -198,6 +215,40 @@ function stateResult(session: MachineSession, state: Status): GitStateResult {
     })),
     remotes: state.repository.remotes,
   };
+}
+
+type WireWorktree = {
+  readonly path: string;
+  readonly canonicalPath: string;
+  readonly branch?: string;
+  readonly head?: string;
+  readonly locked: boolean;
+  readonly prunable: boolean;
+  readonly pathState: WorktreePathState;
+};
+
+function mapWorktreeEntries(
+  session: MachineSession,
+  entries: ReadonlyArray<WireWorktree>,
+) {
+  return entries.map((w) => {
+    const pathState = WORKTREE_PATH_STATES[w.pathState];
+
+    if (pathState === undefined)
+      throw new Error(
+        'GitService.ListWorktrees returned an unknown path state.',
+      );
+
+    return {
+      path: locator(session, w.path),
+      canonicalPath: locator(session, w.canonicalPath),
+      branch: w.branch ?? null,
+      head: w.head ?? null,
+      locked: w.locked,
+      prunable: w.prunable,
+      pathState,
+    };
+  });
 }
 
 export const gitHandlers: GitHandlers = {
@@ -316,22 +367,32 @@ export const gitHandlers: GitHandlers = {
       session.callOptions(options),
     );
 
-    if (response.result.case === 'failure')
-      return failure(response.result.value, session);
+    try {
+      if (response.result.case === 'failure')
+        return failure(response.result.value, session);
 
-    if (response.result.case !== 'worktrees')
-      throw new Error('GitService.ListWorktrees returned no result.');
+      if (response.result.case !== 'worktrees') return malformedInventory();
 
-    return {
-      status: 'ok',
-      worktrees: response.result.value.worktrees.map((w) => ({
-        path: locator(session, w.path),
-        branch: w.branch ?? null,
-        head: w.head ?? null,
-        locked: w.locked,
-        prunable: w.prunable,
-      })),
-    };
+      const observedAt = response.result.value.observedAt;
+      const expiresAt = response.result.value.expiresAt;
+      const mainRoot = locator(session, response.result.value.mainRoot);
+
+      if (observedAt === undefined || expiresAt === undefined)
+        throw new Error(
+          'GitService.ListWorktrees returned no observation timestamps.',
+        );
+
+      return {
+        status: 'ok',
+        mainRoot,
+        observedAt: timestampDate(observedAt).toISOString(),
+        expiresAt: timestampDate(expiresAt).toISOString(),
+        complete: response.result.value.complete,
+        worktrees: mapWorktreeEntries(session, response.result.value.worktrees),
+      };
+    } catch {
+      return malformedInventory();
+    }
   },
   'git.worktreeRemove': async (session, params, options) => {
     const response = await session.clients.git.deleteWorktree(

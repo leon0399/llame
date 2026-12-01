@@ -40,6 +40,11 @@ const MACHINE_MARGIN_MS = 15_000;
 export const MACHINE_GIT_BUDGET_MS =
   WORKTREE_ADD_TIMEOUT_MS + MACHINE_MARGIN_MS;
 
+export type ExecutorGitCallOptions = {
+  readonly signal?: AbortSignal;
+  readonly budgetMs?: number;
+};
+
 /** One `git.state` call's budget, unless the caller named its own timeout. */
 export function machineGitBudget(timeoutMs: number | undefined): number {
   return (timeoutMs ?? DEFAULT_GIT_TIMEOUT_MS) + MACHINE_MARGIN_MS;
@@ -64,14 +69,21 @@ export async function statOn(
   connector: MachineConnector,
   machine: string,
   machinePath: string,
+  options: ExecutorGitCallOptions = {},
 ): Promise<FsStatResult> {
   let answer: JsonValue;
+  const budgetMs = options.budgetMs ?? MACHINE_GIT_BUDGET_MS;
 
   try {
-    answer = await connector.request(machine, 'fs.stat', {
-      envelope: { budgetMs: MACHINE_GIT_BUDGET_MS },
-      path: machinePath,
-    });
+    answer = await connector.request(
+      machine,
+      'fs.stat',
+      {
+        envelope: { budgetMs },
+        path: machinePath,
+      },
+      { signal: options.signal, budgetMs },
+    );
   } catch (error) {
     throw dispatchFailure(machine, 'fs.stat', error);
   }
@@ -93,8 +105,9 @@ export async function machineCanonical(
   connector: MachineConnector,
   machine: string,
   machinePath: string,
+  options: ExecutorGitCallOptions = {},
 ): Promise<string> {
-  const entry = await statOn(connector, machine, machinePath);
+  const entry = await statOn(connector, machine, machinePath, options);
 
   if (entry.kind === 'missing') {
     throw new ExecutorGitError(
@@ -130,12 +143,14 @@ export async function machineCanonicalTarget(
   connector: MachineConnector,
   machine: string,
   segments: ReadonlyArray<string>,
+  options: ExecutorGitCallOptions = {},
 ): Promise<string> {
   for (let end = segments.length; end >= 1; end -= 1) {
     const entry = await statOn(
       connector,
       machine,
       `/${segments.slice(0, end).join('/')}`,
+      options,
     );
 
     if (entry.kind === 'missing') continue;
@@ -183,16 +198,17 @@ export async function askGit<M extends GitMethod, T>(
   call: MachineGitCall<M, T>,
 ): Promise<T> {
   let answer: JsonValue;
+  const budgetMs = call.budgetMs ?? MACHINE_GIT_BUDGET_MS;
 
   try {
     answer = await connector.request(
       machine,
       method,
       call.build(
-        { budgetMs: call.budgetMs ?? MACHINE_GIT_BUDGET_MS },
+        { budgetMs },
         { displayPrefix: `${MACHINE_SCHEME}://${machine}` },
       ),
-      { signal: call.signal },
+      { signal: call.signal, budgetMs },
     );
   } catch (error) {
     throw dispatchFailure(machine, method, error);

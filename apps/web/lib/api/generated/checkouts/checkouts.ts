@@ -7,6 +7,7 @@
  */
 import type {
   CheckoutResponse,
+  CheckoutWorktreeTreeResponse,
   CreateCheckoutDto,
   ListCheckoutsParams,
   RepositoryFailureResponse,
@@ -117,6 +118,55 @@ export const listCheckouts = async (
     throw err;
   }
   const data: CheckoutResponse[] = body ? JSON.parse(body) : {};
+  return data;
+};
+
+export type listCheckoutWorktreesError =
+  | void
+  | void
+  | RepositoryFailureResponse
+  | RepositoryFailureResponse
+  | RepositoryFailureResponse
+  | RepositoryFailureResponse
+  | RepositoryFailureResponse;
+
+export const getListCheckoutWorktreesUrl = (id: string) => {
+  return `/api/v1/checkouts/${id}/worktrees`;
+};
+
+/**
+ * @summary Read one owner's main checkout worktree inventory
+ */
+export const listCheckoutWorktrees = async (
+  id: string,
+  options: RequestInit | undefined,
+  fetchFn: typeof globalThis.fetch,
+): Promise<CheckoutWorktreeTreeResponse> => {
+  const res = await fetchFn(getListCheckoutWorktreesUrl(id), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+  if (!res.ok) {
+    const err: globalThis.Error & {
+      info?: listCheckoutWorktreesError;
+      status?: number;
+    } = new globalThis.Error(
+      `GET ${getListCheckoutWorktreesUrl(id)} failed (${res.status})`,
+    );
+    const data: listCheckoutWorktreesError = (() => {
+      try {
+        return body ? JSON.parse(body) : {};
+      } catch {
+        return body;
+      }
+    })();
+    err.info = data;
+    err.status = res.status;
+    throw err;
+  }
+  const data: CheckoutWorktreeTreeResponse = body ? JSON.parse(body) : {};
   return data;
 };
 

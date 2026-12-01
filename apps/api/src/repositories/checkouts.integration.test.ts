@@ -20,12 +20,14 @@ import {
   existsSync,
   mkdirSync,
   mkdtempSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
 import { IncomingMessage, Server, ServerResponse } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { type INestApplication } from '@nestjs/common';
 import { type GitInspectResult } from '@workspace/machine-protocol';
@@ -41,6 +43,7 @@ import { type LlameConfig } from '../instance-config/llame-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { MachineConnector } from '../machines/machine-connector.service';
+import { formatMachineLocator } from '../machines/machine-locator';
 import {
   createProtocolPeer,
   type PeerCall,
@@ -896,6 +899,78 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
       );
 
     expect(rows).toHaveLength(1);
+  });
+  it('observes external ref changes after expiry without rewriting registration', async () => {
+    const original = repository();
+    const inventoryParent = tempDirectory('checkout:inventory-');
+    const inventoryClone = join(inventoryParent, String.raw`repo#%?\:1`);
+    renameSync(original, inventoryClone);
+    const locator = formatMachineLocator(HOST, inventoryClone);
+
+    if (locator === undefined)
+      throw new Error('Invalid inventory fixture locator');
+
+    const registered = checkoutSchema.parse(
+      (await post({ path: locator }).expect(201)).body,
+    );
+
+    expect(registered.path).toBe(locator);
+
+    const commit = runGit(inventoryClone, ['rev-parse', 'HEAD']).trim();
+
+    const snapshotSchema = z.object({
+      mainRoot: z.literal(locator),
+      main: z.object({
+        observation: z.object({
+          state: z.literal('observed'),
+          path: z.literal(locator),
+          branch: z.string().nullable(),
+          head: z.string().nullable(),
+        }),
+      }),
+    });
+
+    const observe = async () => {
+      const response = await request(harness.http)
+        .get(`/api/v1/checkouts/${registered.id}/worktrees`)
+        .set('Cookie', harness.cookie)
+        .expect(200);
+
+      return snapshotSchema.parse(response.body).main.observation;
+    };
+
+    expect(await observe()).toMatchObject({ branch: 'main', head: commit });
+    runGit(inventoryClone, ['checkout', '--quiet', '-b', 'inventory-observed']);
+    await delay(5100);
+    expect(await observe()).toMatchObject({
+      branch: 'inventory-observed',
+      head: commit,
+    });
+
+    runGit(inventoryClone, ['checkout', '--quiet', '--detach', 'HEAD']);
+    await delay(5100);
+    expect(await observe()).toMatchObject({ branch: null, head: commit });
+
+    runGit(inventoryClone, [
+      'switch',
+      '--quiet',
+      '--orphan',
+      'inventory-unborn',
+    ]);
+    await delay(5100);
+    expect(await observe()).toMatchObject({
+      branch: 'inventory-unborn',
+      head: null,
+    });
+
+    const durable = await request(harness.http)
+      .get(`/api/v1/checkouts?repositoryId=${registered.repositoryId}`)
+      .set('Cookie', harness.cookie)
+      .expect(200);
+
+    expect(z.array(checkoutSchema).parse(durable.body)).toMatchObject([
+      { id: registered.id, branch: 'main' },
+    ]);
   });
 });
 

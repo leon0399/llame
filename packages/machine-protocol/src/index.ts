@@ -73,6 +73,7 @@ export {
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
+  WorktreePathState,
 } from "./generated/stead/machine/v1/git_pb";
 
 export type {
@@ -87,5 +88,7 @@ export * from "./generated/stead/machine/v1/mcp_pb";
 export type * from "./json-types";
 
 export type * from "./types";
+
+export type * from "./git-types";
 
 export type * from "./paths";

@@ -28,6 +28,7 @@ import {
   machineCanonicalTarget,
   machineGitBudget,
   statOn,
+  type ExecutorGitCallOptions,
 } from './executor-git-machine';
 import { MachineConnector } from './machine-connector.service';
 import {
@@ -38,6 +39,8 @@ import {
   readGitWorktreeListResult,
   readGitWorktreeRemoveResult,
 } from './git-results';
+
+export type { ExecutorGitCallOptions } from './executor-git-machine';
 
 /*
  * The typed git surface of one Machine (openspec `repositories` "Executors
@@ -192,11 +195,16 @@ export class ExecutorGit {
    * git call, so a symlink cannot walk out of an allow list. The probe therefore
    * only ever sees a value the `enter_workspace` policy allows.
    */
-  async canonical(target: ExecutorTarget, address: string): Promise<string> {
+  async canonical(
+    target: ExecutorTarget,
+    address: string,
+    options: ExecutorGitCallOptions = {},
+  ): Promise<string> {
     return machineCanonical(
       this.connector,
       target.machine,
       this.executorPath(target, address),
+      options,
     );
   }
 
@@ -214,6 +222,7 @@ export class ExecutorGit {
   async canonicalTarget(
     target: ExecutorTarget,
     address: string,
+    options: ExecutorGitCallOptions = {},
   ): Promise<string> {
     const segments = creatableSegments(this.executorPath(target, address));
 
@@ -224,15 +233,25 @@ export class ExecutorGit {
       );
     }
 
-    return machineCanonicalTarget(this.connector, target.machine, segments);
+    return machineCanonicalTarget(
+      this.connector,
+      target.machine,
+      segments,
+      options,
+    );
   }
 
   /** Whether one address names an entry on its Machine, creating nothing. */
-  async exists(target: ExecutorTarget, address: string): Promise<boolean> {
+  async exists(
+    target: ExecutorTarget,
+    address: string,
+    options: ExecutorGitCallOptions = {},
+  ): Promise<boolean> {
     const entry = await statOn(
       this.connector,
       target.machine,
       this.executorPath(target, address),
+      options,
     );
 
     return entry.kind !== 'missing';
@@ -327,6 +346,7 @@ export class ExecutorGit {
   async worktreeList(
     target: ExecutorTarget,
     address: string,
+    options: ExecutorGitCallOptions = {},
   ): Promise<GitWorktreeListResult> {
     return askGit(this.connector, target.machine, GIT_WORKTREE_LIST_METHOD, {
       build: (envelope, options) => ({
@@ -335,6 +355,8 @@ export class ExecutorGit {
         source: this.executorPath(target, address),
       }),
       read: readGitWorktreeListResult,
+      signal: options.signal,
+      budgetMs: options.budgetMs,
     });
   }
 

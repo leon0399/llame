@@ -205,6 +205,10 @@ daemon as Machine unusable; an old API reports a new daemon's refusal as
 `invalid_input` (the Machine refused the request as invalid). Deploy the API
 and every daemon together.
 
+The mutation-result compatibility below applies only within one protocol
+version. The handshake rejects peers with different protocol versions. For the
+protocol-11 inventory release, upgrade the hub and daemon together.
+
 Mutation results are additive in the same way, so update the hub before the
 daemon. A hub newer than the daemon still accepts an old daemon's `edit` and
 `write` results. An old edit keeps its post-edit `content`, `shownRange`, and

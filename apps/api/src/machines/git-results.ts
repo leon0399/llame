@@ -4,7 +4,7 @@
  * unusable answer narrows to `undefined` instead of a wrong value.
  *
  * Every path field is rebuilt as the canonical Machine locator, not copied: the
- * daemon answers its display prefix plus the host path, and only
+ * decoder parses the daemon's canonical locator once, then only
  * `formatMachineLocator` decides where the reserved characters (`%`, `#`, `?`,
  * `\`, a selector colon) go.
  */
@@ -24,8 +24,9 @@ import {
   type JsonValue,
   type SerializableValue,
 } from '@workspace/machine-protocol';
+import { z } from 'zod';
 
-import { formatMachineLocator, MACHINE_SCHEME } from './machine-locator';
+import { formatMachineLocator, parseMachineLocator } from './machine-locator';
 import { isCount, isFlag, isText, isTextList } from './machine-results';
 
 /** One path field of a git result, as the canonical locator of this Machine. */
@@ -34,10 +35,15 @@ function readLocatorPath(
   value: SerializableValue,
 ): { readonly value: string } | undefined {
   if (!isText(value)) return undefined;
-  const prefix = `${MACHINE_SCHEME}://${machine}`;
+  const parsed = parseMachineLocator(value);
 
-  if (!value.startsWith(`${prefix}/`)) return undefined;
-  const locator = formatMachineLocator(machine, value.slice(prefix.length));
+  if (
+    parsed.kind !== 'path' ||
+    parsed.name !== machine.toLowerCase() ||
+    parsed.selector !== undefined
+  )
+    return undefined;
+  const locator = formatMachineLocator(machine, parsed.path);
 
   return locator === undefined ? undefined : { value: locator };
 }
@@ -61,6 +67,30 @@ function readOptionalText(
   return isText(value) ? { value } : undefined;
 }
 
+/** Git represents an unborn HEAD with an all-zero object name. */
+function readOptionalHead(
+  value: SerializableValue,
+): { readonly value: string | null } | undefined {
+  const head = readOptionalText(value);
+
+  if (head === undefined || head.value === null) return head;
+
+  return /^0{40}(?:0{24})?$/u.test(head.value) ? { value: null } : head;
+}
+
+const RFC3339_TIMESTAMP = z.string().datetime({ offset: true });
+
+function readTimestamp(value: SerializableValue): string | undefined {
+  if (
+    !isText(value) ||
+    !RFC3339_TIMESTAMP.safeParse(value).success ||
+    Number.isNaN(Date.parse(value))
+  )
+    return undefined;
+
+  return value;
+}
+
 const STDERR_FAILURE_TYPES = [
   'not_a_repository',
   'timed_out',
@@ -70,6 +100,7 @@ const STDERR_FAILURE_TYPES = [
   'git_entry_changed',
   'outside_registered_root',
   'output_bound',
+  'busy',
 ] as const;
 
 function isStderrFailureType(
@@ -430,37 +461,86 @@ export function readGitWorktreeListResult(
 
   if (!isSerializableRecord(value) || value['status'] !== 'ok')
     return undefined;
+  const mainRoot = readLocatorPath(machine, value['mainRoot']);
+  const observedAt = readTimestamp(value['observedAt']);
+  const expiresAt = readTimestamp(value['expiresAt']);
+  const complete = value['complete'];
   const entries = value['worktrees'];
 
-  if (!Array.isArray(entries)) return undefined;
+  if (
+    mainRoot === undefined ||
+    observedAt === undefined ||
+    expiresAt === undefined ||
+    !isFlag(complete) ||
+    !Array.isArray(entries)
+  )
+    return undefined;
+
+  const freshnessMs = Date.parse(expiresAt) - Date.parse(observedAt);
+
+  if (freshnessMs <= 0 || freshnessMs > 5000) return undefined;
+
   const worktrees: Array<GitWorktreeEntry> = [];
 
   for (const entry of entries) {
     if (!isSerializableRecord(entry)) return undefined;
-    const path = readLocatorPath(machine, entry['path']);
-    const branch = readOptionalText(entry['branch']);
-    const head = readOptionalText(entry['head']);
-    const locked = entry['locked'];
-    const prunable = entry['prunable'];
 
-    if (
-      path === undefined ||
-      branch === undefined ||
-      head === undefined ||
-      !isFlag(locked) ||
-      !isFlag(prunable)
-    )
-      return undefined;
-    worktrees.push({
-      path: path.value,
-      branch: branch.value,
-      head: head.value,
-      locked,
-      prunable,
-    });
+    const parsed = readGitWorktreeEntry(entry, machine);
+
+    if (parsed === undefined) return undefined;
+
+    worktrees.push(parsed);
   }
 
-  return { status: 'ok', worktrees };
+  return {
+    status: 'ok',
+    mainRoot: mainRoot.value,
+    observedAt,
+    expiresAt,
+    complete,
+    worktrees,
+  };
+}
+
+function readGitWorktreeEntry(
+  value: SerializableValue,
+  machine: string,
+): GitWorktreeEntry | undefined {
+  if (!isSerializableRecord(value)) return undefined;
+
+  if (!Object.hasOwn(value, 'branch') || !Object.hasOwn(value, 'head'))
+    return undefined;
+
+  const path = readLocatorPath(machine, value['path']);
+  const canonicalPath = readLocatorPath(machine, value['canonicalPath']);
+  const branch = readOptionalText(value['branch']);
+  const head = readOptionalHead(value['head']);
+  const locked = value['locked'];
+  const prunable = value['prunable'];
+  const pathState = value['pathState'];
+
+  if (
+    path === undefined ||
+    canonicalPath === undefined ||
+    branch === undefined ||
+    head === undefined ||
+    !isFlag(locked) ||
+    !isFlag(prunable) ||
+    (pathState !== 'present' &&
+      pathState !== 'missing' &&
+      pathState !== 'unknown')
+  )
+    return undefined;
+
+  return {
+    path: path.value,
+    canonicalPath: canonicalPath.value,
+    branch: branch.value,
+    head: head.value,
+    locked,
+    prunable,
+    pathState,
+  };
 }
 
 /** A `git.worktreeRemove` answer: success, or a typed failure. */

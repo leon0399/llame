@@ -10,6 +10,7 @@ import type {
   CreateRepositoryDto,
   RepositoryAliasResponse,
   RepositoryFailureResponse,
+  RepositoryListResponse,
   RepositoryResponse,
   UpdateRepositoryDto,
 } from "../models";
@@ -75,7 +76,7 @@ export const getListRepositoriesUrl = () => {
 export const listRepositories = async (
   options: RequestInit | undefined,
   fetchFn: typeof globalThis.fetch,
-): Promise<RepositoryResponse[]> => {
+): Promise<RepositoryListResponse[]> => {
   const res = await fetchFn(getListRepositoriesUrl(), {
     ...options,
     method: "GET",
@@ -100,7 +101,7 @@ export const listRepositories = async (
     err.status = res.status;
     throw err;
   }
-  const data: RepositoryResponse[] = body ? JSON.parse(body) : {};
+  const data: RepositoryListResponse[] = body ? JSON.parse(body) : {};
   return data;
 };
 

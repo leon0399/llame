@@ -4,11 +4,13 @@ import {
   Delete,
   Get,
   HttpCode,
+  Inject,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiBadGatewayResponse,
@@ -30,6 +32,11 @@ import {
 } from '@nestjs/swagger';
 
 import { CurrentUser } from '../auth/auth-context';
+import {
+  requestAbortSignal,
+  type ChatStreamResponse,
+} from '../chats/chat-stream-response';
+import { CheckoutInventoryService } from './checkout-inventory.service';
 import { CheckoutsService } from './checkouts.service';
 import { WorktreeRemovalService } from './worktree-removal.service';
 import {
@@ -40,6 +47,7 @@ import {
   UpdateCheckoutDto,
 } from './dto/checkouts.dto';
 import { RepositoryFailureResponse } from './dto/failure.dto';
+import { CheckoutWorktreeTreeResponse } from './dto/checkouts-worktrees.dto';
 
 @ApiTags('checkouts')
 @ApiBearerAuth('bearer')
@@ -49,10 +57,12 @@ export class CheckoutsController {
   constructor(
     private readonly checkouts: CheckoutsService,
     private readonly worktrees: WorktreeRemovalService,
+    @Inject(CheckoutInventoryService)
+    private readonly inventory: Pick<CheckoutInventoryService, 'read'>,
   ) {}
 
-  // The only route in this module that runs git, and therefore the only one
-  // with the executor and host-access gates.
+  // Registration and live-inventory routes run Git, so both use executor and
+  // host-access gates before they inspect a Machine path.
   @Post()
   @ApiOperation({
     operationId: 'registerCheckout',
@@ -89,6 +99,44 @@ export class CheckoutsController {
     const rows = await this.checkouts.listCheckouts(userId, query.repositoryId);
 
     return rows.map(toCheckoutResponse);
+  }
+
+  @Get(':id/worktrees')
+  @ApiOperation({
+    operationId: 'listCheckoutWorktrees',
+    summary: "Read one owner's main checkout worktree inventory",
+  })
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiOkResponse({ type: CheckoutWorktreeTreeResponse })
+  @ApiBadRequestResponse({ description: 'Malformed checkout id' })
+  @ApiForbiddenResponse({ type: RepositoryFailureResponse })
+  @ApiNotFoundResponse({ type: RepositoryFailureResponse })
+  @ApiUnprocessableEntityResponse({ type: RepositoryFailureResponse })
+  @ApiBadGatewayResponse({ type: RepositoryFailureResponse })
+  @ApiServiceUnavailableResponse({ type: RepositoryFailureResponse })
+  @ApiUnauthorizedResponse()
+  async listCheckoutWorktrees(
+    @CurrentUser() userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Res({ passthrough: true }) response: ChatStreamResponse,
+  ): Promise<CheckoutWorktreeTreeResponse | undefined> {
+    const abort = requestAbortSignal(response);
+
+    try {
+      if (abort.signal.aborted) return undefined;
+
+      const tree = await this.inventory.read(userId, id, {
+        signal: abort.signal,
+      });
+
+      return abort.signal.aborted ? undefined : tree;
+    } catch (error) {
+      if (abort.signal.aborted) return undefined;
+
+      throw error;
+    } finally {
+      abort.cleanup();
+    }
   }
 
   @Patch(':id')

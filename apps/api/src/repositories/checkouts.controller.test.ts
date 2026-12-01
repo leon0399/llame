@@ -1,11 +1,15 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
+import { Writable } from 'node:stream';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
+import { asDouble } from '../testing/support';
 import { localMachineConnector } from '../testing/local-machine';
 import { type CheckoutRegistrationService } from './checkout-registration.service';
+import { type CheckoutInventoryService } from './checkout-inventory.service';
 import { CheckoutsController } from './checkouts.controller';
 import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
 import { type CheckoutResponse, toCheckoutResponse } from './dto/checkouts.dto';
+import { type ChatStreamResponse } from '../chats/chat-stream-response';
 import { WorktreeRemovalService } from './worktree-removal.service';
 
 const summary: CheckoutSummary = {
@@ -64,10 +68,31 @@ function worktrees(remove: () => Promise<void>): WorktreeRemovalService {
   return { remove } as never;
 }
 
+function requestResponse(): ChatStreamResponse {
+  const writable = new Writable({
+    write(_chunk, _encoding, callback) {
+      callback();
+    },
+  });
+
+  Object.assign(writable, {
+    destroyed: false,
+    headersSent: false,
+    status: () => writable,
+    setHeader: () => writable,
+  });
+
+  return asDouble<ChatStreamResponse>(writable);
+}
+
 // The controller is a mapping layer: each route forwards the verified user and
 // its inputs to one service call, and hands back the row's public shape.
 // `ownerUserId` is not part of that shape, so the mapping cannot leak an owner.
-function makeController() {
+function makeController(
+  inventory: Pick<CheckoutInventoryService, 'read'> = {
+    read: vi.fn<CheckoutInventoryService['read']>(),
+  },
+) {
   const db: Db = drizzle.mock();
 
   const tenantDb = new TenantDbService({
@@ -97,7 +122,7 @@ function makeController() {
   const remove = vi.fn().mockResolvedValue(undefined);
 
   return {
-    controller: new CheckoutsController(service, worktrees(remove)),
+    controller: new CheckoutsController(service, worktrees(remove), inventory),
     register,
     listCheckouts,
     setWorktreeBase,
@@ -190,6 +215,105 @@ describe('CheckoutsController', () => {
     ).resolves.toBeUndefined();
 
     expect(deleteCheckout).toHaveBeenCalledWith('owner-a', summary.id);
+  });
+
+  it('reads one worktree inventory with the verified user and request signal', async () => {
+    const ownerMetadata = {
+      id: response.id,
+      repositoryId: response.repositoryId,
+      executorId: response.executorId,
+      path: response.path,
+      kind: response.kind,
+      parentCheckoutId: response.parentCheckoutId,
+      chatIds: response.chatIds,
+      leaseChatId: response.leaseChatId,
+    };
+
+    const read = vi.fn<CheckoutInventoryService['read']>().mockResolvedValue({
+      main: {
+        kind: 'registered',
+        checkout: ownerMetadata,
+        observation: {
+          state: 'observed',
+          path: response.path,
+          branch: 'main',
+          head: 'a'.repeat(40),
+          locked: false,
+          prunable: false,
+          pathState: 'present',
+        },
+      },
+      entries: [],
+      mainRoot: response.path,
+      observedAt: '2026-11-30T12:00:00.000Z',
+      expiresAt: '2026-11-30T12:00:05.000Z',
+      complete: true,
+    });
+
+    const { controller } = makeController({ read });
+
+    await expect(
+      controller.listCheckoutWorktrees(
+        'owner-a',
+        summary.id,
+        requestResponse(),
+      ),
+    ).resolves.toMatchObject({ mainRoot: response.path, complete: true });
+    expect(read).toHaveBeenCalledOnce();
+    const call = read.mock.calls[0];
+
+    expect(call?.[0]).toBe('owner-a');
+    expect(call?.[1]).toBe(summary.id);
+    expect(call?.[2]?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('does not inspect a checkout after the response has disconnected', async () => {
+    const read = vi.fn<CheckoutInventoryService['read']>();
+    const { controller } = makeController({ read });
+    const httpResponse = requestResponse();
+    httpResponse.destroy();
+
+    await expect(
+      controller.listCheckoutWorktrees('owner-a', summary.id, httpResponse),
+    ).resolves.toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    expect(httpResponse.listenerCount('close')).toBe(0);
+  });
+
+  it('propagates inventory failure while the response remains connected', async () => {
+    const failure = new Error('Inventory unavailable');
+
+    const read = vi
+      .fn<CheckoutInventoryService['read']>()
+      .mockRejectedValue(failure);
+
+    const { controller } = makeController({ read });
+    const httpResponse = requestResponse();
+
+    await expect(
+      controller.listCheckoutWorktrees('owner-a', summary.id, httpResponse),
+    ).rejects.toBe(failure);
+    expect(httpResponse.listenerCount('close')).toBe(0);
+  });
+
+  it('suppresses an inventory failure after disconnect and removes its listener', async () => {
+    const httpResponse = requestResponse();
+
+    const read = vi
+      .fn<CheckoutInventoryService['read']>()
+      .mockImplementation(() => {
+        httpResponse.emit('close');
+
+        return Promise.reject(new Error('Cancelled inventory'));
+      });
+
+    const { controller } = makeController({ read });
+
+    await expect(
+      controller.listCheckoutWorktrees('owner-a', summary.id, httpResponse),
+    ).resolves.toBeUndefined();
+    expect(read.mock.calls[0]?.[2]?.signal?.aborted).toBe(true);
+    expect(httpResponse.listenerCount('close')).toBe(0);
   });
 });
 

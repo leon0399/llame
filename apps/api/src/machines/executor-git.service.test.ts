@@ -10,6 +10,7 @@ import {
   type ProtocolPeerOptions,
 } from '../testing/machine-protocol-peer';
 import { isRecord, isString } from '@workspace/runtime-safety';
+import type { MachineRequestOptions } from './machine-session';
 
 import { ExecutorGitError } from './executor-git-error';
 import { MACHINE_GIT_BUDGET_MS } from './executor-git-machine';
@@ -208,6 +209,36 @@ describe('ExecutorGit.address', () => {
 });
 
 describe('ExecutorGit.canonical', () => {
+  it('forwards the caller signal and remaining budget to fs.stat', async () => {
+    const signal = new AbortController().signal;
+    const seen: Array<MachineRequestOptions> = [];
+
+    const { executors } = hub({
+      answer: (call, options) => {
+        if (call.method !== 'fs.stat') return undefined;
+        seen.push(options);
+
+        return {
+          value: {
+            kind: 'directory',
+            isLink: false,
+            realPath: '/srv/app',
+          },
+        };
+      },
+    });
+
+    await expect(
+      executors.canonical(executors.locate('/srv/app'), '/srv/app', {
+        signal,
+        budgetMs: 1234,
+      }),
+    ).resolves.toBe(`${LOCAL_MACHINE}/srv/app`);
+
+    expect(seen).toHaveLength(1);
+    expect(seen[0]).toMatchObject({ signal, budgetMs: 1234 });
+  });
+
   it("sends the host Machine's path to its daemon and renders the locator", async () => {
     const { executors, peer } = hub({
       methods: ['git.inspect'],
@@ -301,6 +332,31 @@ describe('ExecutorGit.canonical', () => {
 });
 
 describe('ExecutorGit.canonicalTarget', () => {
+  it('forwards the same deadline through every ancestor stat', async () => {
+    const signal = new AbortController().signal;
+    const seen: Array<MachineRequestOptions> = [];
+
+    const { executors } = hub({
+      answer: (call, options) => {
+        if (call.method !== 'fs.stat') return undefined;
+        seen.push(options);
+
+        return { value: { kind: 'missing', isLink: false } };
+      },
+    });
+
+    await expect(
+      executors.canonicalTarget(executors.locate('/srv/app'), '/srv/a/b', {
+        signal,
+        budgetMs: 4321,
+      }),
+    ).resolves.toBe(`${LOCAL_MACHINE}/srv/a/b`);
+
+    expect(seen.length).toBeGreaterThan(1);
+    expect(seen.every((options) => options.signal === signal)).toBe(true);
+    expect(seen.every((options) => options.budgetMs === 4321)).toBe(true);
+  });
+
   it("resolves the host Machine's deepest existing ancestor through its daemon", async () => {
     const { executors, peer } = hub({
       methods: ['git.inspect'],
@@ -978,15 +1034,63 @@ describe('ExecutorGit.worktreeAdd', () => {
 });
 
 describe('ExecutorGit.worktreeList', () => {
+  it('forwards the caller signal and remaining budget to the Git RPC', async () => {
+    const signal = new AbortController().signal;
+    let seen: MachineRequestOptions | undefined;
+
+    const { executors } = hub({
+      answer: (call, options) => {
+        if (call.method !== 'git.worktreeList') return undefined;
+        seen = options;
+
+        return {
+          value: {
+            status: 'ok',
+            mainRoot: `${LOCAL_MACHINE}/srv/app`,
+            observedAt: '2026-11-30T12:00:00.000Z',
+            expiresAt: '2026-11-30T12:00:05.000Z',
+            complete: true,
+            worktrees: [
+              {
+                path: `${LOCAL_MACHINE}/srv/app`,
+                canonicalPath: `${LOCAL_MACHINE}/srv/app`,
+                branch: 'main',
+                head: 'a'.repeat(40),
+                locked: false,
+                prunable: false,
+                pathState: 'present',
+              },
+            ],
+          },
+        };
+      },
+    });
+
+    await expect(
+      executors.worktreeList(executors.locate('/srv/app'), '/srv/app', {
+        signal,
+        budgetMs: 2345,
+      }),
+    ).resolves.toMatchObject({ status: 'ok' });
+
+    expect(seen).toMatchObject({ signal, budgetMs: 2345 });
+  });
+
   const LISTED: GitWorktreeListResult = {
     status: 'ok',
+    mainRoot: '/srv/app',
+    observedAt: '2026-11-30T12:00:00.000Z',
+    expiresAt: '2026-11-30T12:00:05.000Z',
+    complete: true,
     worktrees: [
       {
         path: '/srv/app',
+        canonicalPath: '/srv/app',
         branch: 'main',
         head: 'a'.repeat(40),
         locked: false,
         prunable: false,
+        pathState: 'present',
       },
     ],
   };
@@ -998,9 +1102,11 @@ describe('ExecutorGit.worktreeList', () => {
         'git.worktreeList': {
           value: {
             ...LISTED,
+            mainRoot: `${LOCAL_MACHINE}${LISTED.mainRoot}`,
             worktrees: LISTED.worktrees.map((entry) => ({
               ...entry,
               path: `${LOCAL_MACHINE}${entry.path}`,
+              canonicalPath: `${LOCAL_MACHINE}${entry.canonicalPath}`,
             })),
           },
         },
@@ -1011,9 +1117,11 @@ describe('ExecutorGit.worktreeList', () => {
 
     await expect(executors.worktreeList(target, '/srv/app')).resolves.toEqual({
       ...LISTED,
+      mainRoot: `${LOCAL_MACHINE}${LISTED.mainRoot}`,
       worktrees: LISTED.worktrees.map((entry) => ({
         ...entry,
         path: `${LOCAL_MACHINE}/srv/app`,
+        canonicalPath: `${LOCAL_MACHINE}/srv/app`,
       })),
     });
     const machine = await peer.session(0);
@@ -1032,20 +1140,28 @@ describe('ExecutorGit.worktreeList', () => {
         'git.worktreeList': {
           value: {
             status: 'ok',
+            mainRoot: `machine://${NAS}${MACHINE_PATH}`,
+            observedAt: '2026-11-30T12:00:00.000Z',
+            expiresAt: '2026-11-30T12:00:05.000Z',
+            complete: true,
             worktrees: [
               {
                 path: `machine://${NAS}${MACHINE_PATH}`,
+                canonicalPath: `machine://${NAS}${MACHINE_PATH}`,
                 branch: 'main',
                 head: 'a'.repeat(40),
                 locked: false,
                 prunable: false,
+                pathState: 'present',
               },
               {
                 path: `machine://${NAS}/srv/trees/shop`,
+                canonicalPath: `machine://${NAS}/srv/trees/shop`,
                 branch: null,
                 head: null,
                 locked: true,
                 prunable: true,
+                pathState: 'missing',
               },
             ],
           },
@@ -1057,20 +1173,28 @@ describe('ExecutorGit.worktreeList', () => {
 
     await expect(executors.worktreeList(target, LOCATOR)).resolves.toEqual({
       status: 'ok',
+      mainRoot: LOCATOR,
+      observedAt: '2026-11-30T12:00:00.000Z',
+      expiresAt: '2026-11-30T12:00:05.000Z',
+      complete: true,
       worktrees: [
         {
           path: LOCATOR,
+          canonicalPath: LOCATOR,
           branch: 'main',
           head: 'a'.repeat(40),
           locked: false,
           prunable: false,
+          pathState: 'present',
         },
         {
           path: `machine://${NAS}/srv/trees/shop`,
+          canonicalPath: `machine://${NAS}/srv/trees/shop`,
           branch: null,
           head: null,
           locked: true,
           prunable: true,
+          pathState: 'missing',
         },
       ],
     });
@@ -1091,13 +1215,19 @@ describe('ExecutorGit.worktreeList', () => {
         'git.worktreeList': {
           value: {
             status: 'ok',
+            mainRoot: `machine://${NAS}${MACHINE_PATH}`,
+            observedAt: '2026-11-30T12:00:00.000Z',
+            expiresAt: '2026-11-30T12:00:05.000Z',
+            complete: true,
             worktrees: [
               {
                 path: 'machine://other/srv/app',
+                canonicalPath: 'machine://other/srv/app',
                 branch: 'main',
                 head: 'a'.repeat(40),
                 locked: false,
                 prunable: false,
+                pathState: 'present',
               },
             ],
           },

@@ -5,6 +5,7 @@ import {
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
+  WorktreePathState,
 } from '@workspace/machine-protocol';
 import { MachineSession } from '../machine-session';
 import { gitHandlers } from './git';
@@ -12,7 +13,11 @@ import { gitHandlers } from './git';
 type GitClientStubs = Partial<
   Pick<
     MachineSession['clients']['git'],
-    'getRepository' | 'locateRepository' | 'getStatus' | 'createWorktree'
+    | 'getRepository'
+    | 'locateRepository'
+    | 'getStatus'
+    | 'createWorktree'
+    | 'listWorktrees'
   >
 >;
 
@@ -60,6 +65,52 @@ function sessionWith(
 const options = { displayPrefix: 'machine://host-a' };
 const envelope = { budgetMs: 30_000 };
 
+type TimestampFixture = { readonly seconds: bigint; readonly nanos: number };
+
+type WorktreeFixture = {
+  readonly path: string;
+  readonly canonicalPath: string;
+  readonly branch: string | null;
+  readonly head: string | null;
+  readonly locked: boolean;
+  readonly prunable: boolean;
+  readonly pathState: WorktreePathState | number;
+};
+
+type ListResponseOverrides = {
+  readonly mainRoot?: string;
+  readonly observedAt?: TimestampFixture | undefined;
+  readonly expiresAt?: TimestampFixture | undefined;
+  readonly complete?: boolean;
+  readonly worktrees?: ReadonlyArray<WorktreeFixture>;
+};
+
+function listResponse(overrides: ListResponseOverrides = {}) {
+  return {
+    result: {
+      case: 'worktrees',
+      value: {
+        mainRoot: '/srv/repo',
+        observedAt: { seconds: 1_700_000_000n, nanos: 0 },
+        expiresAt: { seconds: 1_700_000_005n, nanos: 0 },
+        complete: true,
+        worktrees: [
+          {
+            path: '/srv/repo',
+            canonicalPath: '/srv/repo',
+            branch: 'main',
+            head: 'a'.repeat(40),
+            locked: false,
+            prunable: false,
+            pathState: WorktreePathState.PRESENT,
+          },
+        ],
+        ...overrides,
+      },
+    },
+  };
+}
+
 describe('Git wire handlers', () => {
   it('maps inspect to GetRepository and renders repository paths as locators', async () => {
     const getRepository = vi.fn().mockResolvedValue({
@@ -91,6 +142,207 @@ describe('Git wire handlers', () => {
       commonDir: 'machine://host-a/srv/repo/.git',
       linked: false,
     });
+  });
+
+  it('redacts a malformed inspect path with a fixed boundary error', async () => {
+    const secretPath = 'secret-relative-path';
+
+    const getRepository = vi.fn().mockResolvedValue({
+      result: {
+        case: 'repository',
+        value: {
+          worktree: secretPath,
+          gitDir: secretPath,
+          commonDir: secretPath,
+          remotes: [],
+          branch: 'main',
+          head: 'a'.repeat(40),
+        },
+      },
+    });
+
+    await expect(
+      gitHandlers['git.inspect'](
+        sessionWith({ getRepository }),
+        { envelope, path: '/srv/repo', options },
+        {},
+      ),
+    ).rejects.toMatchObject({
+      message: 'Git returned a path that cannot be rendered.',
+    });
+  });
+
+  it('maps one worktree inventory with freshness and path evidence', async () => {
+    const listWorktrees = vi.fn().mockResolvedValue({
+      result: {
+        case: 'worktrees',
+        value: {
+          mainRoot: '/srv/repo',
+          observedAt: { seconds: 1_700_000_000n, nanos: 0 },
+          expiresAt: { seconds: 1_700_000_005n, nanos: 0 },
+          complete: false,
+          worktrees: [
+            {
+              path: '/srv/repo',
+              canonicalPath: '/srv/repo',
+              branch: 'main',
+              head: 'a'.repeat(40),
+              locked: false,
+              prunable: false,
+              pathState: WorktreePathState.PRESENT,
+            },
+            {
+              path: '/srv/missing',
+              canonicalPath: '/srv/real/missing',
+              branch: null,
+              head: null,
+              locked: false,
+              prunable: true,
+              pathState: WorktreePathState.MISSING,
+            },
+          ],
+        },
+      },
+    });
+
+    const result = await gitHandlers['git.worktreeList'](
+      sessionWith({ listWorktrees }),
+      { envelope, source: '/srv/repo', options },
+      {},
+    );
+
+    expect(listWorktrees).toHaveBeenCalledWith({ repository: '/srv/repo' }, {});
+    expect(result).toEqual({
+      status: 'ok',
+      mainRoot: 'machine://host-a/srv/repo',
+      observedAt: '2023-11-14T22:13:20.000Z',
+      expiresAt: '2023-11-14T22:13:25.000Z',
+      complete: false,
+      worktrees: [
+        {
+          path: 'machine://host-a/srv/repo',
+          canonicalPath: 'machine://host-a/srv/repo',
+          branch: 'main',
+          head: 'a'.repeat(40),
+          locked: false,
+          prunable: false,
+          pathState: 'present',
+        },
+        {
+          path: 'machine://host-a/srv/missing',
+          canonicalPath: 'machine://host-a/srv/real/missing',
+          branch: null,
+          head: null,
+          locked: false,
+          prunable: true,
+          pathState: 'missing',
+        },
+      ],
+    });
+  });
+
+  it('redacts malformed daemon paths at the typed inventory boundary', async () => {
+    const listWorktrees = vi.fn().mockResolvedValue({
+      result: {
+        case: 'worktrees',
+        value: {
+          mainRoot: '/srv/repo',
+          observedAt: { seconds: 1_700_000_000n, nanos: 0 },
+          expiresAt: { seconds: 1_700_000_005n, nanos: 0 },
+          complete: true,
+          worktrees: [
+            {
+              path: '/srv/repo',
+              canonicalPath: '',
+              branch: 'main',
+              head: 'a'.repeat(40),
+              locked: false,
+              prunable: false,
+              pathState: WorktreePathState.PRESENT,
+            },
+          ],
+        },
+      },
+    });
+
+    await expect(
+      gitHandlers['git.worktreeList'](
+        sessionWith({ listWorktrees }),
+        { envelope, source: '/srv/repo', options },
+        {},
+      ),
+    ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
+  });
+
+  it.each([
+    [
+      'unknown path state',
+      listResponse({
+        worktrees: [
+          {
+            path: '/srv/repo',
+            canonicalPath: '/srv/repo',
+            branch: 'main',
+            head: 'a'.repeat(40),
+            locked: false,
+            prunable: false,
+            pathState: 99,
+          },
+        ],
+      }),
+    ],
+    ['missing timestamps', listResponse({ observedAt: undefined })],
+    [
+      'out-of-range timestamp',
+      listResponse({
+        observedAt: { seconds: 9_000_000_000_000n, nanos: 0 },
+      }),
+    ],
+  ] as const)(
+    'redacts malformed %s inventory payloads',
+    async (_label, response) => {
+      const listWorktrees = vi.fn().mockResolvedValue(response);
+
+      await expect(
+        gitHandlers['git.worktreeList'](
+          sessionWith({ listWorktrees }),
+          { envelope, source: '/srv/repo', options },
+          {},
+        ),
+      ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
+    },
+  );
+
+  it.each([{}, { result: { case: undefined } }])(
+    'redacts a missing inventory result',
+    async (response) => {
+      const listWorktrees = vi.fn().mockResolvedValue(response);
+
+      await expect(
+        gitHandlers['git.worktreeList'](
+          sessionWith({ listWorktrees }),
+          { envelope, source: '/srv/repo', options },
+          {},
+        ),
+      ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
+    },
+  );
+
+  it('maps a saturated inventory to a typed busy failure', async () => {
+    const listWorktrees = vi.fn().mockResolvedValue({
+      result: {
+        case: 'failure',
+        value: { reason: GitFailureReason.BUSY, message: '', stderr: '' },
+      },
+    });
+
+    const result = await gitHandlers['git.worktreeList'](
+      sessionWith({ listWorktrees }),
+      { envelope, source: '/srv/repo', options },
+      {},
+    );
+
+    expect(result).toEqual({ status: 'error', type: 'busy', stderr: '' });
   });
 
   it('maps locate to LocateRepository and returns the located entry kind', async () => {

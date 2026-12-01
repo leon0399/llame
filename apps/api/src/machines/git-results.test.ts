@@ -75,22 +75,61 @@ describe('readGitInspectResult', () => {
     ).toMatchObject({ linked: true, branch: null });
   });
 
-  it('re-encodes the reserved characters the daemon sent raw', () => {
+  it.each([
+    ['a hash', 'machine://devl/srv/a%23b', 'machine://devl/srv/a%23b/.git'],
+    [
+      'a query marker',
+      'machine://devl/srv/a%3Fb',
+      'machine://devl/srv/a%3Fb/.git',
+    ],
+    [
+      'a percent sign',
+      'machine://devl/srv/a%25b',
+      'machine://devl/srv/a%25b/.git',
+    ],
+    [
+      'a backslash',
+      'machine://devl/srv/a%5Cb',
+      'machine://devl/srv/a%5Cb/.git',
+    ],
+    [
+      'a selector-like colon',
+      'machine://devl/srv/a%3A1-5',
+      'machine://devl/srv/a:1-5/.git',
+    ],
+    [
+      'a literal filename containing %23',
+      'machine://devl/srv/percent%2523',
+      'machine://devl/srv/percent%2523/.git',
+    ],
+  ])('accepts a canonical locator containing %s', (_case, path, commonDir) => {
     expect(
       readGitInspectResult(
         {
           ...INSPECTED,
-          toplevel: 'machine://devl/srv/a#b/100%',
-          commonDir: 'machine://devl/srv/a#b/100%/.git',
-          mainWorktree: 'machine://devl/srv/a#b/100%',
+          toplevel: path,
+          commonDir,
+          mainWorktree: path,
         },
         MACHINE,
       ),
     ).toMatchObject({
-      toplevel: 'machine://devl/srv/a%23b/100%25',
-      commonDir: 'machine://devl/srv/a%23b/100%25/.git',
-      mainWorktree: 'machine://devl/srv/a%23b/100%25',
+      toplevel: path,
+      commonDir,
+      mainWorktree: path,
     });
+  });
+
+  it.each([
+    ['a raw hash', 'machine://devl/srv/a#b'],
+    ['a raw query marker', 'machine://devl/srv/a?b'],
+    ['a raw percent escape', 'machine://devl/srv/a%'],
+    ['a raw backslash', String.raw`machine://devl/srv/a\b`],
+    ['a selector-like colon', 'machine://devl/srv/a:1-5'],
+  ])('refuses %s in a locator response', (_case, toplevel) => {
+    expect(
+      readGitInspectResult({ ...INSPECTED, toplevel }, MACHINE),
+    ).toBeUndefined();
   });
 
   it.each([
@@ -343,12 +382,12 @@ describe('readGitWorktreeAddResult', () => {
     });
   });
 
-  it('re-encodes a raw host path and refuses a foreign prefix', () => {
+  it('accepts a canonical host path and refuses a foreign prefix', () => {
     expect(
       readGitWorktreeAddResult(
         {
           status: 'ok',
-          path: 'machine://devl/srv/trees/100%',
+          path: 'machine://devl/srv/trees/100%25',
           branch: 'llame/shop',
           head: 'b'.repeat(40),
         },
@@ -379,25 +418,139 @@ describe('readGitWorktreeAddResult', () => {
 });
 
 describe('readGitWorktreeListResult', () => {
-  it('accepts every worktree and re-encodes its raw path', () => {
+  it.each([
+    ['year 1', '0001-01-01T00:00:00Z', '0001-01-01T00:00:05Z'],
+    ['year 99', '0099-12-31T23:59:54Z', '0099-12-31T23:59:59Z'],
+    [
+      'timezone offsets',
+      '2026-11-30T14:00:00+02:00',
+      '2026-11-30T14:00:05+02:00',
+    ],
+    [
+      'fractional offset normalization',
+      '2026-11-30T14:00:00.250+02:30',
+      '2026-11-30T11:30:05.250Z',
+    ],
+  ])('accepts RFC3339 timestamps with %s', (_case, observedAt, expiresAt) => {
     expect(
       readGitWorktreeListResult(
         {
           status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt,
+          expiresAt,
+          complete: true,
+          worktrees: [],
+        },
+        MACHINE,
+      ),
+    ).toEqual({
+      status: 'ok',
+      mainRoot: 'machine://devl/srv/app',
+      observedAt,
+      expiresAt,
+      complete: true,
+      worktrees: [],
+    });
+  });
+
+  it.each([
+    ['equal timestamps', '2026-11-30T12:00:00Z', '2026-11-30T12:00:00Z'],
+    [
+      'an expiry before observation',
+      '2026-11-30T12:00:05Z',
+      '2026-11-30T12:00:04Z',
+    ],
+    [
+      'an expiry over the five-second bound',
+      '2026-11-30T12:00:00Z',
+      '2026-11-30T12:00:05.001Z',
+    ],
+  ])('refuses %s', (_case, observedAt, expiresAt) => {
+    expect(
+      readGitWorktreeListResult(
+        {
+          status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt,
+          expiresAt,
+          complete: true,
+          worktrees: [],
+        },
+        MACHINE,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    ['exactly 40 zeroes', '0'.repeat(40), null],
+    ['exactly 64 zeroes', '0'.repeat(64), null],
+    [
+      'a valid non-zero prefix',
+      `${'a'.repeat(24)}${'0'.repeat(40)}`,
+      `${'a'.repeat(24)}${'0'.repeat(40)}`,
+    ],
+    [
+      'a valid non-zero suffix',
+      `${'0'.repeat(40)}${'a'.repeat(24)}`,
+      `${'0'.repeat(40)}${'a'.repeat(24)}`,
+    ],
+  ])('normalizes only an exact unborn head: %s', (_case, head, expected) => {
+    const result = readGitWorktreeListResult(
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [
+          {
+            path: 'machine://devl/srv/app',
+            canonicalPath: 'machine://devl/srv/app',
+            branch: 'main',
+            head,
+            locked: false,
+            prunable: false,
+            pathState: 'present',
+          },
+        ],
+      },
+      MACHINE,
+    );
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      worktrees: [{ head: expected }],
+    });
+  });
+
+  it('accepts every worktree in the canonical wire format', () => {
+    expect(
+      readGitWorktreeListResult(
+        {
+          status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt: '2026-11-30T12:00:00.000Z',
+          expiresAt: '2026-11-30T12:00:05.000Z',
+          complete: true,
           worktrees: [
             {
               path: 'machine://devl/srv/app',
+              canonicalPath: 'machine://devl/srv/app',
               branch: 'main',
               head: 'a'.repeat(40),
               locked: false,
               prunable: false,
+              pathState: 'present',
             },
             {
-              path: 'machine://devl/srv/trees/100%',
+              path: 'machine://devl/srv/trees/100%25',
+              canonicalPath: 'machine://devl/srv/trees/100%25',
               branch: null,
-              head: null,
+              head: '0'.repeat(64),
               locked: true,
               prunable: true,
+              pathState: 'missing',
             },
           ],
         },
@@ -405,37 +558,127 @@ describe('readGitWorktreeListResult', () => {
       ),
     ).toEqual({
       status: 'ok',
+      mainRoot: 'machine://devl/srv/app',
+      observedAt: '2026-11-30T12:00:00.000Z',
+      expiresAt: '2026-11-30T12:00:05.000Z',
+      complete: true,
       worktrees: [
         {
           path: 'machine://devl/srv/app',
+          canonicalPath: 'machine://devl/srv/app',
           branch: 'main',
           head: 'a'.repeat(40),
           locked: false,
           prunable: false,
+          pathState: 'present',
         },
         {
           path: 'machine://devl/srv/trees/100%25',
+          canonicalPath: 'machine://devl/srv/trees/100%25',
           branch: null,
           head: null,
           locked: true,
           prunable: true,
+          pathState: 'missing',
         },
       ],
     });
   });
 
-  it('refuses an entry outside the Machine prefix', () => {
+  it('accepts an unknown path state as an explicit observation', () => {
+    const result = readGitWorktreeListResult(
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [
+          {
+            path: 'machine://devl/srv/app',
+            canonicalPath: 'machine://devl/srv/app',
+            branch: null,
+            head: null,
+            locked: false,
+            prunable: false,
+            pathState: 'unknown',
+          },
+        ],
+      },
+      MACHINE,
+    );
+
+    expect(result).toMatchObject({
+      status: 'ok',
+      worktrees: [
+        {
+          path: 'machine://devl/srv/app',
+          pathState: 'unknown',
+        },
+      ],
+    });
+  });
+
+  it.each([
+    ['branch', { head: 'a'.repeat(40) }],
+    ['head', { branch: 'main' }],
+  ])('refuses an entry without its %s field', (_field, missing) => {
     expect(
       readGitWorktreeListResult(
         {
           status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt: '2026-11-30T12:00:00.000Z',
+          expiresAt: '2026-11-30T12:00:05.000Z',
+          complete: true,
           worktrees: [
             {
-              path: 'machine://host/srv/app',
+              path: 'machine://devl/srv/app',
+              canonicalPath: 'machine://devl/srv/app',
+              ...missing,
+              locked: false,
+              prunable: false,
+              pathState: 'present',
+            },
+          ],
+        },
+        MACHINE,
+      ),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'listed path',
+      {
+        path: 'machine://host/srv/app',
+        canonicalPath: 'machine://devl/srv/app',
+      },
+    ],
+    [
+      'canonical path',
+      {
+        path: 'machine://devl/srv/app',
+        canonicalPath: 'machine://host/srv/app',
+      },
+    ],
+  ])('refuses an entry with a foreign %s', (_field, paths) => {
+    expect(
+      readGitWorktreeListResult(
+        {
+          status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt: '2026-11-30T12:00:00.000Z',
+          expiresAt: '2026-11-30T12:00:05.000Z',
+          complete: true,
+          worktrees: [
+            {
+              ...paths,
               branch: 'main',
               head: null,
               locked: false,
               prunable: false,
+              pathState: 'present',
             },
           ],
         },
@@ -451,24 +694,115 @@ describe('readGitWorktreeListResult', () => {
     [
       {
         status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
         worktrees: [{ path: 'machine://devl/srv/app', branch: 'main' }],
       },
     ],
     [
       {
         status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
         worktrees: [
           {
             path: 'machine://devl/srv/app',
             branch: 'main',
             head: null,
             locked: false,
+            prunable: false,
           },
         ],
       },
     ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [
+          {
+            path: 'machine://devl/srv/app',
+            branch: null,
+            head: null,
+            locked: false,
+            prunable: false,
+            pathState: 'present',
+          },
+        ],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: 'not-a-date',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-11-30T12:00:00.000Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [
+          {
+            path: 'machine://devl/srv/app',
+            branch: 'main',
+            locked: false,
+            prunable: false,
+            pathState: 'present',
+          },
+        ],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [],
+      },
+    ],
+    [
+      {
+        status: 'ok',
+        mainRoot: 'machine://devl/srv/app',
+        observedAt: '2026-02-31T12:00:00Z',
+        expiresAt: '2026-11-30T12:00:05.000Z',
+        complete: true,
+        worktrees: [],
+      },
+    ],
   ])('refuses %j', (value) => {
     expect(readGitWorktreeListResult(value, MACHINE)).toBeUndefined();
+  });
+
+  it('accepts typed busy and output-bound failures', () => {
+    expect(
+      readGitWorktreeListResult(
+        { status: 'error', type: 'busy', stderr: '' },
+        MACHINE,
+      ),
+    ).toEqual({ status: 'error', type: 'busy', stderr: '' });
+    expect(
+      readGitWorktreeListResult(
+        { status: 'error', type: 'output_bound', stderr: '' },
+        MACHINE,
+      ),
+    ).toEqual({ status: 'error', type: 'output_bound', stderr: '' });
   });
 });
 
