@@ -60,7 +60,13 @@ impl TestBlockingControl {
     }
 }
 
-pub type ListingResult = Result<Worktrees, GitFailure>;
+#[derive(Clone, Debug)]
+pub struct ListingSnapshot {
+    pub(crate) value: Worktrees,
+    pub(crate) expires: Instant,
+}
+
+type ListingResult = Result<ListingSnapshot, GitFailure>;
 type ListingFuture = Pin<Box<dyn Future<Output = ListingResult> + Send>>;
 
 #[derive(Clone, Debug, Eq, Hash, PartialEq)]
@@ -136,14 +142,15 @@ pub struct ListingSubscription {
 }
 
 impl ListingSubscription {
-    pub async fn wait_until(self, deadline: Instant) -> ListingResult {
+    pub async fn wait_until(self, deadline: Instant) -> Result<Worktrees, GitFailure> {
         let result = tokio::time::timeout(
             deadline.saturating_duration_since(Instant::now()),
             self.shared.wait(),
         )
         .await;
         match result {
-            Ok(result) => result,
+            Ok(Ok(snapshot)) => Ok(snapshot.value),
+            Ok(Err(error)) => Err(error),
             Err(_) => Err(timeout_failure()),
         }
     }
@@ -172,7 +179,11 @@ struct CoordinatorState {
 #[derive(Clone)]
 pub struct ListingCoordinator {
     state: Arc<Mutex<CoordinatorState>>,
+    // Admitted listings retain their own filesystem capacity. Incoming root
+    // checks must not displace a listing that already started Git.
     blocking: Arc<Semaphore>,
+    // Root resolution precedes listing-key admission and never starts Git.
+    root_blocking: Arc<Semaphore>,
     #[cfg(test)]
     blocking_test: Arc<TestBlockingControl>,
 }
@@ -182,6 +193,7 @@ impl Default for ListingCoordinator {
         Self {
             state: Arc::new(Mutex::new(CoordinatorState::default())),
             blocking: Arc::new(Semaphore::new(MAX_ACTIVE_LISTINGS)),
+            root_blocking: Arc::new(Semaphore::new(MAX_ACTIVE_LISTINGS)),
             #[cfg(test)]
             blocking_test: Arc::new(TestBlockingControl::default()),
         }
@@ -206,6 +218,12 @@ impl ListingCoordinator {
         let mut start = None;
         let read = {
             let mut state = self.state.lock().await;
+            if state
+                .generation
+                .is_some_and(|current| key.generation < current)
+            {
+                return Err(busy_failure());
+            }
             Self::prepare_generation(&mut state, key.generation);
             Self::expire_cache(&mut state);
 
@@ -230,8 +248,16 @@ impl ListingCoordinator {
 
         if let Some((key, shared)) = start {
             let coordinator = self.clone();
+            let operation_shared = Arc::clone(&shared);
             tokio::spawn(async move {
-                let result = operation(shared.cancellation.clone()).await;
+                let result = match tokio::spawn(async move {
+                    operation(operation_shared.cancellation.clone()).await
+                })
+                .await
+                {
+                    Ok(result) => result,
+                    Err(_) => Err(failure(GitFailureReason::GitFailed, "")),
+                };
                 coordinator.finish(key, shared, result).await;
             });
         }
@@ -256,11 +282,40 @@ impl ListingCoordinator {
         F: FnOnce() -> R + Send + 'static,
         R: Send + 'static,
     {
-        let permit = self
-            .blocking
-            .clone()
-            .try_acquire_owned()
-            .map_err(|_| busy_failure())?;
+        self.run_on_pool(Arc::clone(&self.blocking), deadline, cancellation, work)
+            .await
+    }
+
+    pub async fn run_root_blocking<F, R>(&self, deadline: Instant, work: F) -> Result<R, GitFailure>
+    where
+        F: FnOnce() -> R + Send + 'static,
+        R: Send + 'static,
+    {
+        self.run_on_pool(
+            Arc::clone(&self.root_blocking),
+            deadline,
+            &CancellationToken::new(),
+            work,
+        )
+        .await
+    }
+
+    async fn run_on_pool<F, R>(
+        &self,
+        pool: Arc<Semaphore>,
+        deadline: Instant,
+        cancellation: &CancellationToken,
+        work: F,
+    ) -> Result<R, GitFailure>
+    where
+        F: FnOnce() -> R + Send + 'static,
+        R: Send + 'static,
+    {
+        enum Completion<T> {
+            Finished(Result<Option<T>, GitFailure>),
+            Cancelled,
+        }
+        let permit = pool.try_acquire_owned().map_err(|_| busy_failure())?;
         if cancellation.is_cancelled() || Instant::now() >= deadline {
             return Err(timeout_failure());
         }
@@ -279,9 +334,18 @@ impl ListingCoordinator {
             }
             Some(work())
         });
-        tokio::select! {
-            result = &mut operation => {
-                let Some(result) = result.map_err(|_| failure(GitFailureReason::GitFailed, ""))? else {
+        let completion = tokio::select! {
+            result = &mut operation => Completion::Finished(
+                result.map_err(|_| failure(GitFailureReason::GitFailed, "")),
+            ),
+            () = cancellation.cancelled() => Completion::Cancelled,
+            () = tokio::time::sleep(deadline.saturating_duration_since(Instant::now())) => {
+                Completion::Cancelled
+            }
+        };
+        match completion {
+            Completion::Finished(result) => {
+                let Some(result) = result? else {
                     return Err(timeout_failure());
                 };
                 if cancellation.is_cancelled() || Instant::now() >= deadline {
@@ -289,8 +353,8 @@ impl ListingCoordinator {
                 }
                 Ok(result)
             }
-            () = cancellation.cancelled() => Err(timeout_failure()),
-            () = tokio::time::sleep(deadline.saturating_duration_since(Instant::now())) => {
+            Completion::Cancelled => {
+                let _ = operation.await;
                 Err(timeout_failure())
             }
         }
@@ -354,12 +418,12 @@ impl ListingCoordinator {
         });
     }
 
-    fn insert_cache(state: &mut CoordinatorState, key: ListingKey, value: Worktrees) {
+    fn insert_cache(state: &mut CoordinatorState, key: ListingKey, snapshot: ListingSnapshot) {
         state.cache.insert(
             key.clone(),
             CachedListing {
-                value,
-                expires: Instant::now() + SNAPSHOT_TTL,
+                value: snapshot.value,
+                expires: snapshot.expires,
             },
         );
         state.order.retain(|entry| entry != &key);
@@ -409,6 +473,17 @@ mod tests {
         }
     }
 
+    fn snapshot(value: Worktrees) -> ListingSnapshot {
+        ListingSnapshot {
+            value,
+            expires: Instant::now() + SNAPSHOT_TTL,
+        }
+    }
+
+    fn snapshot_value(path: &str) -> ListingSnapshot {
+        snapshot(value(path))
+    }
+
     fn key(path: &str) -> ListingKey {
         ListingKey {
             generation: 1,
@@ -425,13 +500,15 @@ mod tests {
                 let calls = Arc::clone(&calls);
                 move |_| {
                     calls.fetch_add(1, Ordering::Relaxed);
-                    Box::pin(async { Ok(value("/repo")) })
+                    Box::pin(async { Ok(snapshot_value("/repo")) })
                 }
             })
             .await
             .unwrap();
         let second = coordinator
-            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
             .await
             .unwrap();
 
@@ -465,7 +542,7 @@ mod tests {
                 move |_| {
                     Box::pin(async move {
                         gate.notified().await;
-                        Ok(value("/one"))
+                        Ok(snapshot_value("/one"))
                     })
                 }
             })
@@ -477,14 +554,16 @@ mod tests {
                 move |_| {
                     Box::pin(async move {
                         gate.notified().await;
-                        Ok(value("/two"))
+                        Ok(snapshot_value("/two"))
                     })
                 }
             })
             .await
             .unwrap();
         let error = coordinator
-            .subscribe(key("/three"), |_| Box::pin(async { Ok(value("/three")) }))
+            .subscribe(key("/three"), |_| {
+                Box::pin(async { Ok(snapshot_value("/three")) })
+            })
             .await
             .unwrap_err();
         assert_eq!(error.reason, GitFailureReason::Busy as i32);
@@ -498,7 +577,7 @@ mod tests {
         let make = |calls: Arc<AtomicUsize>| {
             move |_| -> ListingFuture {
                 calls.fetch_add(1, Ordering::Relaxed);
-                Box::pin(async { Ok(value("/repo")) })
+                Box::pin(async { Ok(snapshot_value("/repo")) })
             }
         };
         let first = coordinator
@@ -549,7 +628,7 @@ mod tests {
                                 cancelled.fetch_add(1, Ordering::Relaxed);
                                 Err(timeout_failure())
                             }
-                            () = gate.notified() => Ok(value("/repo")),
+                            () = gate.notified() => Ok(snapshot_value("/repo")),
                         }
                     })
                 }
@@ -557,7 +636,9 @@ mod tests {
             .await
             .unwrap();
         let second = coordinator
-            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
             .await
             .unwrap();
         let (ListingRead::Shared(first), ListingRead::Shared(second)) = (first, second) else {
@@ -602,6 +683,163 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn cancelled_listing_retains_its_key_until_blocking_work_settles() {
+        let coordinator = ListingCoordinator::default();
+        coordinator.set_test_blocking_delay(Some(Duration::from_millis(100)));
+        let first = coordinator
+            .subscribe(key("/repo"), {
+                let coordinator = coordinator.clone();
+                move |token| {
+                    Box::pin(async move {
+                        coordinator
+                            .run_blocking(Instant::now() + Duration::from_secs(1), &token, || ())
+                            .await?;
+                        Ok(snapshot_value("/repo"))
+                    })
+                }
+            })
+            .await
+            .unwrap();
+        let ListingRead::Shared(subscription) = first else {
+            panic!("expected a shared read")
+        };
+        for _ in 0..100 {
+            if coordinator.test_blocking_started() {
+                break;
+            }
+            sleep(Duration::from_millis(1)).await;
+        }
+        drop(subscription);
+
+        let immediate = coordinator
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
+            .await;
+        assert_eq!(immediate.unwrap_err().reason, GitFailureReason::Busy as i32);
+
+        sleep(Duration::from_millis(120)).await;
+        coordinator.set_test_blocking_delay(None);
+        let next = coordinator
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
+            .await
+            .unwrap();
+        let ListingRead::Shared(subscription) = next else {
+            panic!("settled blocking work must release the listing key")
+        };
+        let _ = subscription
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn root_checks_do_not_displace_admitted_listing_stages() {
+        let coordinator = ListingCoordinator::default();
+        coordinator.set_test_blocking_delay(Some(Duration::from_millis(100)));
+        let first_token = CancellationToken::new();
+        let second_token = CancellationToken::new();
+        let first = {
+            let coordinator = coordinator.clone();
+            let token = first_token.clone();
+            tokio::spawn(async move {
+                coordinator
+                    .run_blocking(Instant::now() + Duration::from_secs(1), &token, || ())
+                    .await
+            })
+        };
+        let second = {
+            let coordinator = coordinator.clone();
+            let token = second_token.clone();
+            tokio::spawn(async move {
+                coordinator
+                    .run_blocking(Instant::now() + Duration::from_secs(1), &token, || ())
+                    .await
+            })
+        };
+        for _ in 0..100 {
+            if coordinator.test_blocking_started_count() >= 2 {
+                break;
+            }
+            sleep(Duration::from_millis(1)).await;
+        }
+        let root_first = {
+            let coordinator = coordinator.clone();
+            tokio::spawn(async move {
+                coordinator
+                    .run_root_blocking(Instant::now() + Duration::from_secs(1), || ())
+                    .await
+            })
+        };
+        let root_second = {
+            let coordinator = coordinator.clone();
+            tokio::spawn(async move {
+                coordinator
+                    .run_root_blocking(Instant::now() + Duration::from_secs(1), || ())
+                    .await
+            })
+        };
+
+        assert!(first.await.unwrap().is_ok());
+        assert!(second.await.unwrap().is_ok());
+        assert!(root_first.await.unwrap().is_ok());
+        assert!(root_second.await.unwrap().is_ok());
+        coordinator.set_test_blocking_delay(None);
+    }
+
+    #[tokio::test]
+    async fn expired_root_work_retains_permits_until_blocking_work_settles() {
+        let coordinator = ListingCoordinator::default();
+        coordinator.set_test_blocking_delay(Some(Duration::from_millis(500)));
+        let deadline = Instant::now() + Duration::from_millis(200);
+        let first = {
+            let coordinator = coordinator.clone();
+            tokio::spawn(async move { coordinator.run_root_blocking(deadline, || ()).await })
+        };
+        let second = {
+            let coordinator = coordinator.clone();
+            tokio::spawn(async move { coordinator.run_root_blocking(deadline, || ()).await })
+        };
+        for _ in 0..100 {
+            if coordinator.test_blocking_started_count() >= 2 {
+                break;
+            }
+            sleep(Duration::from_millis(1)).await;
+        }
+        assert!(coordinator.test_blocking_started_count() >= 2);
+        sleep(Duration::from_millis(250)).await;
+
+        let mut first = first;
+        let mut second = second;
+        assert!(
+            tokio::time::timeout(Duration::from_millis(1), &mut first)
+                .await
+                .is_err()
+        );
+        assert!(
+            tokio::time::timeout(Duration::from_millis(1), &mut second)
+                .await
+                .is_err()
+        );
+
+        let blocked = coordinator
+            .run_root_blocking(Instant::now() + Duration::from_secs(1), || ())
+            .await;
+        assert_eq!(blocked.unwrap_err().reason, GitFailureReason::Busy as i32);
+        coordinator.set_test_blocking_delay(None);
+        assert_eq!(
+            first.await.unwrap().unwrap_err().reason,
+            GitFailureReason::TimedOut as i32
+        );
+        assert_eq!(
+            second.await.unwrap().unwrap_err().reason,
+            GitFailureReason::TimedOut as i32
+        );
+    }
+
+    #[tokio::test]
     async fn cancellation_during_blocking_stage_skips_work_dispatch() {
         let coordinator = ListingCoordinator::default();
         coordinator.set_test_blocking_delay(Some(Duration::from_millis(100)));
@@ -642,7 +880,7 @@ mod tests {
         let run = |calls: Arc<AtomicUsize>| {
             move |_| -> ListingFuture {
                 calls.fetch_add(1, Ordering::Relaxed);
-                Box::pin(async { Ok(value("/repo")) })
+                Box::pin(async { Ok(snapshot_value("/repo")) })
             }
         };
         for generation in [1, 2] {
@@ -686,6 +924,131 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn stale_generation_cannot_rollback_the_coordinator() {
+        let coordinator = ListingCoordinator::default();
+        let gate = Arc::new(tokio::sync::Notify::new());
+        let current = coordinator
+            .subscribe(
+                ListingKey {
+                    generation: 2,
+                    source: "/repo".into(),
+                },
+                {
+                    let gate = Arc::clone(&gate);
+                    move |_| {
+                        Box::pin(async move {
+                            gate.notified().await;
+                            Ok(snapshot_value("/repo"))
+                        })
+                    }
+                },
+            )
+            .await
+            .unwrap();
+        let stale = coordinator
+            .subscribe(
+                ListingKey {
+                    generation: 1,
+                    source: "/repo".into(),
+                },
+                |_| Box::pin(async { Ok(snapshot_value("/repo")) }),
+            )
+            .await;
+        assert_eq!(stale.unwrap_err().reason, GitFailureReason::Busy as i32);
+
+        let duplicate = coordinator
+            .subscribe(
+                ListingKey {
+                    generation: 2,
+                    source: "/repo".into(),
+                },
+                |_| Box::pin(async { Ok(snapshot_value("/repo")) }),
+            )
+            .await
+            .unwrap();
+        let (ListingRead::Shared(current), ListingRead::Shared(duplicate)) = (current, duplicate)
+        else {
+            panic!("the current generation must retain its shared operation")
+        };
+        gate.notify_one();
+        let _ = current
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap();
+        let _ = duplicate
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap();
+    }
+
+    #[tokio::test]
+    async fn expired_observation_is_not_reused_from_cache() {
+        let coordinator = ListingCoordinator::default();
+        let first = coordinator
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async {
+                    let mut value = value("/repo");
+                    value.expires_at = Some(prost_types::Timestamp {
+                        seconds: 0,
+                        nanos: 0,
+                    });
+                    Ok(ListingSnapshot {
+                        value,
+                        expires: Instant::now().checked_sub(Duration::from_secs(1)).unwrap(),
+                    })
+                })
+            })
+            .await
+            .unwrap();
+        let ListingRead::Shared(subscription) = first else {
+            panic!("expected a shared read")
+        };
+        let _ = subscription
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap();
+
+        let second = coordinator
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
+            .await
+            .unwrap();
+        assert!(matches!(second, ListingRead::Shared(_)));
+    }
+
+    #[tokio::test]
+    async fn panicking_listing_finishes_and_releases_its_key() {
+        let coordinator = ListingCoordinator::default();
+        let first = coordinator
+            .subscribe(key("/panic"), |_| {
+                Box::pin(async {
+                    panic!("synthetic listing panic");
+                    #[allow(unreachable_code)]
+                    Ok(snapshot_value("/panic"))
+                })
+            })
+            .await
+            .unwrap();
+        let ListingRead::Shared(subscription) = first else {
+            panic!("expected a shared read")
+        };
+        let error = subscription
+            .wait_until(Instant::now() + Duration::from_secs(1))
+            .await
+            .unwrap_err();
+        assert_eq!(error.reason, GitFailureReason::GitFailed as i32);
+
+        let next = coordinator
+            .subscribe(key("/panic"), |_| {
+                Box::pin(async { Ok(snapshot_value("/panic")) })
+            })
+            .await
+            .unwrap();
+        assert!(matches!(next, ListingRead::Shared(_)));
+    }
+
+    #[tokio::test]
     async fn invalidation_does_not_allow_an_old_operation_to_repopulate_cache() {
         let coordinator = ListingCoordinator::default();
         let calls = Arc::new(AtomicUsize::new(0));
@@ -698,7 +1061,7 @@ mod tests {
                     calls.fetch_add(1, Ordering::Relaxed);
                     Box::pin(async move {
                         gate.notified().await;
-                        Ok(value("/repo"))
+                        Ok(snapshot_value("/repo"))
                     })
                 }
             })
@@ -706,7 +1069,9 @@ mod tests {
             .unwrap();
         coordinator.invalidate_all().await;
         let stale = coordinator
-            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
             .await
             .unwrap_err();
         assert_eq!(stale.reason, GitFailureReason::Busy as i32);
@@ -724,7 +1089,7 @@ mod tests {
                 let calls = Arc::clone(&calls);
                 move |_| {
                     calls.fetch_add(1, Ordering::Relaxed);
-                    Box::pin(async { Ok(value("/repo")) })
+                    Box::pin(async { Ok(snapshot_value("/repo")) })
                 }
             })
             .await
@@ -756,7 +1121,9 @@ mod tests {
         };
         drop(subscription);
         let result = coordinator
-            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
             .await;
         assert_eq!(result.unwrap_err().reason, GitFailureReason::Busy as i32);
     }
@@ -782,7 +1149,7 @@ mod tests {
                         generation: 1,
                         source: source.into(),
                     },
-                    |_| Box::pin(async { Ok(value("/repo")) }),
+                    |_| Box::pin(async { Ok(snapshot_value("/repo")) }),
                 )
                 .await
                 .unwrap();
@@ -801,7 +1168,7 @@ mod tests {
                     generation: 1,
                     source: "/repo-0".into(),
                 },
-                |_| Box::pin(async { Ok(value("/repo")) }),
+                |_| Box::pin(async { Ok(snapshot_value("/repo")) }),
             )
             .await
             .unwrap();
@@ -812,7 +1179,7 @@ mod tests {
                     generation: 1,
                     source: format!("/repo-{MAX_SNAPSHOTS}").into(),
                 },
-                |_| Box::pin(async { Ok(value("/repo")) }),
+                |_| Box::pin(async { Ok(snapshot_value("/repo")) }),
             )
             .await
             .unwrap();
@@ -837,7 +1204,9 @@ mod tests {
             panic!("expected a shared read")
         };
         let late = coordinator
-            .subscribe(key("/repo"), |_| Box::pin(async { Ok(value("/repo")) }))
+            .subscribe(key("/repo"), |_| {
+                Box::pin(async { Ok(snapshot_value("/repo")) })
+            })
             .await
             .unwrap();
         let ListingRead::Shared(late) = late else {

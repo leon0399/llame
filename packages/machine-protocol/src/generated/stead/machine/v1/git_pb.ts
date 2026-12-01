@@ -693,13 +693,15 @@ export type Worktree = Message<"stead.machine.v1.Worktree"> & {
   path: string;
 
   /**
-   * Unset when detached.
+   * Unset when detached or path_state is UNKNOWN.
    *
    * @generated from field: optional string branch = 2;
    */
   branch?: string | undefined;
 
   /**
+   * Unset for an unborn HEAD or when path_state is UNKNOWN.
+   *
    * @generated from field: optional string head = 3;
    */
   head?: string | undefined;

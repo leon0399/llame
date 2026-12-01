@@ -9,6 +9,7 @@
 import { type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { IncomingMessage, Server, ServerResponse } from 'node:http';
+import postgres, { type Sql } from 'postgres';
 import request from 'supertest';
 import { z } from 'zod';
 
@@ -17,6 +18,7 @@ import { TenantDbService } from '../db/tenant-db.service';
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
+import { RepositoriesRepository } from './repositories.repository';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
 
 type HttpServer = Server<typeof IncomingMessage, typeof ServerResponse>;
@@ -55,6 +57,8 @@ describe('GET /api/v1/repositories project associations', () => {
   let app: INestApplication;
   let http: HttpServer;
   let tenantDb: TenantDbService;
+  let cleanupSql: Sql | undefined;
+  const fixtureUserIds: Array<string> = [];
 
   async function register(label: string): Promise<RegisteredUser> {
     const response = await request(http)
@@ -141,15 +145,38 @@ describe('GET /api/v1/repositories project associations', () => {
 
     http = server;
     tenantDb = app.get(TenantDbService);
+
+    const databaseUrl = process.env['TEST_DATABASE_URL'];
+
+    if (databaseUrl !== undefined) {
+      cleanupSql = postgres(databaseUrl, {
+        ssl: /sslmode=require/.test(databaseUrl) ? 'require' : false,
+        max: 1,
+      });
+    }
   });
 
   afterAll(async () => {
     await app?.close();
+
+    if (cleanupSql === undefined) return;
+
+    try {
+      for (const userId of fixtureUserIds) {
+        await cleanupSql`DELETE FROM users WHERE id = ${userId}`;
+      }
+    } finally {
+      await cleanupSql.end();
+    }
   });
 
   it("returns only each owner's links, including repositories with no links", async () => {
     const ownerA = await register('a');
+    fixtureUserIds.push(ownerA.id);
+
     const ownerB = await register('b');
+    fixtureUserIds.push(ownerB.id);
+
     const canonicalRemote = `github.com/example/shared-${crypto.randomUUID()}`;
 
     const repositoryA = await seedRepository(
@@ -191,6 +218,22 @@ describe('GET /api/v1/repositories project associations', () => {
       repositoryId: repositoryB.id,
       alias: 'B shared remote',
     });
+
+    const foreignAssociations = await tenantDb.runAs(ownerA.id, (tx) =>
+      new RepositoriesRepository(tx).listRepositoryProjects(ownerA.id, [
+        repositoryB.id,
+      ]),
+    );
+
+    expect(foreignAssociations).toStrictEqual([]);
+
+    const forgedOwnerAssociations = await tenantDb.runAs(ownerA.id, (tx) =>
+      new RepositoriesRepository(tx).listRepositoryProjects(ownerB.id, [
+        repositoryB.id,
+      ]),
+    );
+
+    expect(forgedOwnerAssociations).toStrictEqual([]);
 
     const responseA = await request(http)
       .get('/api/v1/repositories')

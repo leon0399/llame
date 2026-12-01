@@ -170,6 +170,24 @@ async function failureOf(promise: Promise<unknown>) {
 }
 
 describe('CheckoutInventoryService', () => {
+  it('accepts an uppercase checkout UUID for an owner-owned main checkout', async () => {
+    const { service } = makeService();
+
+    const result = await service.read('owner-a', MAIN_ID.toUpperCase());
+
+    expect(result.main.checkout.id).toBe(MAIN_ID);
+  });
+
+  it('keeps an uppercase foreign checkout UUID at the not-found boundary', async () => {
+    const { service } = makeService();
+
+    await expect(
+      failureOf(
+        service.read('owner-a', 'AAAAAAAA-AAAA-4AAA-8AAA-AAAAAAAAAAAA'),
+      ),
+    ).resolves.toMatchObject({ statusCode: 404, code: 'not_found' });
+  });
+
   it('rejects a foreign checkout before any canonicalization or Git call', async () => {
     const { service, canonical, worktreeList } = makeService();
 
@@ -308,6 +326,37 @@ describe('CheckoutInventoryService', () => {
     },
   );
 
+  it.each(['listed path', 'canonical path'] as const)(
+    'omits an unauthorized unregistered entry denied by its %s and marks the snapshot partial',
+    async (deniedField) => {
+      const listedPath = 'machine://host-a/srv/hidden-alias';
+      const canonicalPath = 'machine://host-a/srv/hidden-private';
+
+      const discovered = {
+        ...observed.worktrees[2],
+        path: listedPath,
+        canonicalPath,
+      };
+
+      const deniedPath =
+        deniedField === 'listed path' ? listedPath : canonicalPath;
+
+      const { service } = makeService({
+        rows: [summary(main)],
+        list: {
+          ...observed,
+          worktrees: [observed.worktrees[0], discovered],
+        },
+        decide: (path) => (path === deniedPath ? reject : allow),
+      });
+
+      const result = await service.read('owner-a', MAIN_ID);
+
+      expect(result.entries).toEqual([]);
+      expect(result.complete).toBe(false);
+    },
+  );
+
   it('redacts a denied observed child while retaining its owner metadata', async () => {
     const { service } = makeService({
       decide: (path) => (path === CHILD_PATH ? reject : allow),
@@ -417,14 +466,16 @@ describe('CheckoutInventoryService', () => {
       (entry) => entry.kind === 'registered' && entry.checkout.id === CHILD_ID,
     );
 
-    expect(childEntry).toMatchObject({
-      observation: {
-        state: 'unknown',
-        path: CHILD_PATH,
-        locked: true,
-        prunable: false,
-        pathState: 'unknown',
-      },
+    expect(childEntry?.kind).toBe('registered');
+
+    if (childEntry?.kind !== 'registered') return;
+
+    expect(childEntry.observation).toEqual({
+      state: 'unknown',
+      path: CHILD_PATH,
+      locked: true,
+      prunable: false,
+      pathState: 'unknown',
     });
     expect(result.complete).toBe(false);
   });
@@ -743,6 +794,43 @@ describe('CheckoutInventoryService', () => {
       checkout: { id: aliasChild.id, path: listedPath },
       observation: { state: 'directory_missing', path: listedPath },
     });
+  });
+
+  it('matches a stale missing path by its unique canonical registered row', async () => {
+    const listedPath = 'machine://host-a/srv/alias/missing-worktree';
+    const canonicalPath = CHILD_PATH;
+
+    const missingEntry = {
+      ...observed.worktrees[1],
+      path: listedPath,
+      canonicalPath,
+      pathState: 'missing' as const,
+    };
+
+    const { service } = makeService({
+      list: { ...observed, worktrees: [observed.worktrees[0], missingEntry] },
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    expect(result.complete).toBe(true);
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]).toMatchObject({
+      kind: 'registered',
+      checkout: { id: CHILD_ID },
+      observation: {
+        state: 'directory_missing',
+        path: listedPath,
+        branch: 'feature',
+        head: 'b'.repeat(40),
+        locked: true,
+        prunable: false,
+        pathState: 'missing',
+      },
+    });
+    expect(result.entries.some((entry) => entry.kind === 'discovered')).toBe(
+      false,
+    );
   });
 
   it('cancels the shared Git RPC when the caller aborts', async () => {

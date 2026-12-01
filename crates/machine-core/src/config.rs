@@ -127,7 +127,15 @@ impl Config {
 #[derive(Debug)]
 pub struct ConfigHandle {
     file: PathBuf,
-    cached: Mutex<(Option<SystemTime>, Arc<Config>, u64)>,
+    cached: Mutex<CachedConfig>,
+}
+
+#[derive(Debug)]
+struct CachedConfig {
+    observed_mtime: Option<SystemTime>,
+    reload_pending: bool,
+    value: Arc<Config>,
+    generation: u64,
 }
 
 impl ConfigHandle {
@@ -136,7 +144,12 @@ impl ConfigHandle {
         let config = Config::load(&file)?;
         Ok(Self {
             file,
-            cached: Mutex::new((mtime, Arc::new(config), 0)),
+            cached: Mutex::new(CachedConfig {
+                observed_mtime: mtime,
+                reload_pending: false,
+                value: Arc::new(config),
+                generation: 0,
+            }),
         })
     }
 
@@ -149,20 +162,30 @@ impl ConfigHandle {
     /// The current configuration and a monotonic generation that changes when
     /// the configuration file's observed modification time changes, including
     /// a change to an invalid file that leaves the last valid configuration in
-    /// force.
+    /// force. A successful retry also advances it when the mtime is unchanged.
     pub fn current_with_generation(&self) -> (Arc<Config>, u64) {
         let mtime = modified(&self.file);
         let Ok(mut cached) = self.cached.lock() else {
             return (Arc::new(Config::default()), 0);
         };
-        if cached.0 != mtime {
-            if let Ok(config) = Config::load(&self.file) {
-                cached.1 = Arc::new(config);
-            }
-            cached.0 = mtime;
-            cached.2 = cached.2.wrapping_add(1);
+        let observed_changed = cached.observed_mtime != mtime;
+        if observed_changed {
+            cached.observed_mtime = mtime;
+            cached.generation = cached.generation.wrapping_add(1);
         }
-        (Arc::clone(&cached.1), cached.2)
+        if observed_changed || cached.reload_pending {
+            match Config::load(&self.file) {
+                Ok(config) => {
+                    cached.value = Arc::new(config);
+                    cached.reload_pending = false;
+                    if !observed_changed {
+                        cached.generation = cached.generation.wrapping_add(1);
+                    }
+                }
+                Err(_) => cached.reload_pending = true,
+            }
+        }
+        (Arc::clone(&cached.value), cached.generation)
     }
 
     pub fn file(&self) -> &Path {
@@ -221,20 +244,101 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let file = config_file(dir.path());
         fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let initial_mtime = modified(&file).unwrap();
         let handle = ConfigHandle::open(file.clone()).unwrap();
         let (initial, generation_a) = handle.current_with_generation();
         assert_eq!(initial.paths, vec!["/a/**"]);
 
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        fs::write(&file, "paths = [\"/b/**\"]\n").unwrap();
+        let middle_mtime = initial_mtime + std::time::Duration::from_secs(1);
+        write_with_mtime(&file, "paths = [\"/b/**\"]\n", middle_mtime);
         let (middle, generation_b) = handle.current_with_generation();
         assert_eq!(middle.paths, vec!["/b/**"]);
         assert!(generation_b > generation_a);
 
-        std::thread::sleep(std::time::Duration::from_millis(5));
-        fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let final_mtime = initial_mtime + std::time::Duration::from_secs(2);
+        write_with_mtime(&file, "paths = [\"/a/**\"]\n", final_mtime);
         let (final_config, generation_final) = handle.current_with_generation();
         assert_eq!(final_config.paths, vec!["/a/**"]);
         assert!(generation_final > generation_b);
+    }
+
+    #[test]
+    fn invalid_config_retries_after_repair_with_the_same_mtime() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = config_file(dir.path());
+        fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let initial_mtime = modified(&file).unwrap();
+        let handle = ConfigHandle::open(file.clone()).unwrap();
+        let (initial, initial_generation) = handle.current_with_generation();
+        assert_eq!(initial.paths, vec!["/a/**"]);
+
+        let changed_mtime = initial_mtime + std::time::Duration::from_secs(1);
+        write_with_mtime(&file, "paths = [\"relative\"]\n", changed_mtime);
+        let (after_invalid, invalid_generation) = handle.current_with_generation();
+        assert_eq!(after_invalid.paths, vec!["/a/**"]);
+        assert!(invalid_generation > initial_generation);
+
+        write_with_mtime(&file, "paths = [\"/b/**\"]\n", changed_mtime);
+        let (repaired, repaired_generation) = handle.current_with_generation();
+        assert_eq!(repaired.paths, vec!["/b/**"]);
+        assert!(repaired_generation > invalid_generation);
+    }
+
+    #[test]
+    fn config_reloads_when_mtime_returns_after_a_failed_observation() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = config_file(dir.path());
+        fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let original_mtime = modified(&file).unwrap();
+        let handle = ConfigHandle::open(file.clone()).unwrap();
+        let (initial, _) = handle.current_with_generation();
+        assert_eq!(initial.paths, vec!["/a/**"]);
+
+        let changed_mtime = original_mtime + std::time::Duration::from_secs(1);
+        write_with_mtime(&file, "paths = [\"relative\"]\n", changed_mtime);
+        let (after_invalid, invalid_generation) = handle.current_with_generation();
+        assert_eq!(after_invalid.paths, vec!["/a/**"]);
+
+        write_with_mtime(&file, "paths = [\"/c/**\"]\n", original_mtime);
+        let (repaired, repaired_generation) = handle.current_with_generation();
+        assert_eq!(repaired.paths, vec!["/c/**"]);
+        assert!(repaired_generation > invalid_generation);
+    }
+
+    #[test]
+    fn config_reloads_after_invalid_observations_return_to_the_original_mtime() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = config_file(dir.path());
+        fs::write(&file, "paths = [\"/a/**\"]\n").unwrap();
+        let original_mtime = modified(&file).unwrap();
+        let handle = ConfigHandle::open(file.clone()).unwrap();
+        let (initial, _) = handle.current_with_generation();
+        assert_eq!(initial.paths, vec!["/a/**"]);
+
+        let changed_mtime = original_mtime + std::time::Duration::from_secs(1);
+        write_with_mtime(&file, "paths = [\"relative-b\"]\n", changed_mtime);
+        let (after_b_invalid, generation_b_invalid) = handle.current_with_generation();
+        assert_eq!(after_b_invalid.paths, vec!["/a/**"]);
+
+        write_with_mtime(&file, "paths = [\"relative-a\"]\n", original_mtime);
+        let (after_a_invalid, generation_a_invalid) = handle.current_with_generation();
+        assert_eq!(after_a_invalid.paths, vec!["/a/**"]);
+        assert!(generation_a_invalid > generation_b_invalid);
+
+        write_with_mtime(&file, "paths = [\"/c/**\"]\n", original_mtime);
+        let (repaired, repaired_generation) = handle.current_with_generation();
+        assert_eq!(repaired.paths, vec!["/c/**"]);
+        assert!(repaired_generation > generation_a_invalid);
+    }
+
+    fn write_with_mtime(file: &Path, text: &str, mtime: SystemTime) {
+        fs::write(file, text).unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(file)
+            .unwrap()
+            .set_times(fs::FileTimes::new().set_modified(mtime))
+            .unwrap();
+        assert_eq!(modified(file), Some(mtime));
     }
 }

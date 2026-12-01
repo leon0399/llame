@@ -78,6 +78,14 @@ const recordSchema: z.ZodType<OpenApiRecord> = z.record(
   valueSchema,
 );
 
+const unionSchema = z.object({
+  oneOf: z.array(z.object({ $ref: z.string() })),
+  discriminator: z.object({
+    propertyName: z.string(),
+    mapping: z.record(z.string(), z.string()),
+  }),
+});
+
 function recordOf(value: unknown): OpenApiRecord {
   return recordSchema.parse(value);
 }
@@ -173,6 +181,33 @@ describe('checkout worktree OpenAPI contract', () => {
           '#/components/schemas/CheckoutWorktreeDiscoveredUnknownResponse',
       },
     });
+  });
+
+  it('keeps every discriminator mapping target in its oneOf union', async () => {
+    const document = await documentOf();
+    const schemas = recordOf(document.components?.schemas);
+    const tree = recordOf(schemas.CheckoutWorktreeTreeResponse);
+    const entries = recordOf(recordOf(tree.properties).entries);
+
+    const registered = recordOf(
+      schemas.RegisteredCheckoutWorktreeEntryResponse,
+    );
+
+    const discovered = recordOf(
+      schemas.DiscoveredCheckoutWorktreeEntryResponse,
+    );
+
+    for (const value of [
+      recordOf(entries.items),
+      recordOf(recordOf(registered.properties).observation),
+      recordOf(recordOf(discovered.properties).observation),
+    ]) {
+      const union = unionSchema.parse(value);
+
+      expect(union.oneOf.map(({ $ref }) => $ref).sort()).toStrictEqual(
+        Object.values(union.discriminator.mapping).sort(),
+      );
+    }
   });
 
   it('requires path evidence on discovered unknown entries', async () => {

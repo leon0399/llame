@@ -126,7 +126,7 @@ policy before it asks the Machine for Git data.
 
 The response combines owner registration metadata with a timestamped daemon
 inventory. It distinguishes observed registrations, discovered paths, missing
-Git registrations, and unavailable observations. A missing Git registration
+Git registrations, and unknown observations. A missing Git registration
 does not prove that the directory is absent. A partial or failed read does
 not prove that any registration is missing.
 
@@ -137,14 +137,20 @@ stored registration metadata remains available.
 
 The daemon shares concurrent reads of the same main checkout and reuses a
 successful snapshot for five seconds. It admits at most two distinct listings
-at once and returns a busy result when both slots are occupied. Expanding one
-tree does not run one Git inspection per row. Reads have a five-second budget
-and do not fetch remotes or prune Git metadata.
+at once and returns `503 worktree_inventory_busy` when both slots are occupied.
+Before admission, up to two root-resolution checks run separately without
+starting Git. Incoming root checks cannot displace an admitted listing's
+filesystem work. Expanding one tree does not run one Git inspection per row.
+Reads have a five-second budget
+and do not fetch remotes or prune Git metadata. Git output above 1 MiB returns
+`502 worktree_inventory_limit`; the API does not return a partial prefix.
 
-If the Machine is offline, retain the registered inventory and retry explicitly
-after it recovers. If the result is partial, do not treat absent observations
-as deleted directories. For an update-required failure, deploy matching API
-and daemon versions before retrying. No inventory failure deletes records.
+An offline Machine returns a typed failure rather than unavailable observation
+rows. Read retained metadata through `GET /api/v1/checkouts` and retry the live
+read explicitly after recovery. If the result is partial, do not treat absent
+observations as deleted directories. For `503 machine_update_required`, deploy
+matching API and daemon versions before retrying. No inventory failure deletes
+records.
 
 ### Registration
 
@@ -186,8 +192,9 @@ Failures answer with a typed `code`: `403` `tool_not_allowed` or
 `not_a_directory`,
 `origin_mismatch`, or `not_a_repository`; `502` `git_failed` with the redacted
 git standard error,
-including a timeout; and `503` `executor_unavailable`, `machine_unavailable`,
-or `machine_update_required`.
+including a timeout; `502 worktree_inventory_limit`; and `503`
+`executor_unavailable`, `machine_unavailable`, `machine_update_required`, or
+`worktree_inventory_busy`.
 
 ### The typed git surface
 

@@ -23,13 +23,24 @@ use prost_types::Timestamp;
 use std::{
     fs,
     io::Read as _,
-    os::unix::{ffi::OsStrExt, fs::OpenOptionsExt, process::CommandExt},
+    os::{
+        fd::AsRawFd,
+        unix::{
+            ffi::OsStrExt,
+            fs::{MetadataExt, OpenOptionsExt},
+            process::CommandExt,
+        },
+    },
     path::{Path, PathBuf},
-    process::Stdio,
+    process::{ExitStatus, Stdio},
     time::{Duration, Instant, SystemTime},
 };
 
-use rustix::process::{Pid, Signal, kill_process_group};
+use rustix::{
+    fs::{FileType, Mode, OFlags, fstat, openat},
+    io::Errno,
+    process::{Pid, Signal, kill_process_group},
+};
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
     process::Command,
@@ -45,6 +56,8 @@ const OUTPUT_MAX: usize = 1024 * 1024;
 const STDERR_MAX: usize = 4096;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
 const LIST_TIMEOUT: Duration = Duration::from_secs(5);
+const WORKTREE_ADMIN_MAX_ENTRIES: usize = 256;
+const WORKTREE_ADMIN_MAX_BYTES: usize = 64 * 1024;
 
 pub fn service(context: Context) -> GitServiceServer<Git> {
     GitServiceServer::new(Git {
@@ -141,13 +154,21 @@ async fn run_os(directory: &Path, args: &[std::ffi::OsString], deadline: Instant
 async fn run_pinned(directory: &Path, args: &[&str], deadline: Instant) -> Output {
     run_mode(directory, args, deadline, true, None).await
 }
-async fn run_cancelled(
+async fn run_pinned_cancelled(
     directory: &Path,
     args: &[&str],
     deadline: Instant,
     cancellation: &CancellationToken,
 ) -> Output {
-    run_mode(directory, args, deadline, false, Some(cancellation)).await
+    run_mode(directory, args, deadline, true, Some(cancellation)).await
+}
+fn child_wait_outcome<E>(
+    result: &Result<Result<ExitStatus, E>, tokio::time::error::Elapsed>,
+) -> (bool, Option<i32>) {
+    match result {
+        Ok(Ok(status)) => (false, status.code()),
+        Ok(Err(_)) | Err(_) => (true, None),
+    }
 }
 /// The hardened git invocation shared by every runner: argv-only, cleared environment, hooks and
 /// fsmonitor off, and a process group. The returned directory holds the empty hooks path and must
@@ -272,20 +293,19 @@ async fn run_mode(
     };
     let mut stdout_task = tokio::spawn(read_capped(stdout, OUTPUT_MAX));
     let mut stderr_task = tokio::spawn(read_capped(stderr, STDERR_MAX));
-    let (timed_out, status) = match cancellation {
-        Some(cancellation) => tokio::select! {
+    let (timed_out, status) = if let Some(cancellation) = cancellation {
+        tokio::select! {
             result = timeout(deadline.saturating_duration_since(Instant::now()), child.wait()) =>
-                result.map_or((true, None), |status| (false, status.ok().and_then(|value| value.code()))),
+                child_wait_outcome(&result),
             () = cancellation.cancelled() => (true, None),
-        },
-        None => timeout(
+        }
+    } else {
+        let result = timeout(
             deadline.saturating_duration_since(Instant::now()),
             child.wait(),
         )
-        .await
-        .map_or((true, None), |status| {
-            (false, status.ok().and_then(|value| value.code()))
-        }),
+        .await;
+        child_wait_outcome(&result)
     };
     if timed_out {
         if let Some(pid) = group.0.and_then(Pid::from_raw) {
@@ -915,6 +935,151 @@ fn parse_worktrees(value: &[u8]) -> Vec<ParsedWorktree> {
 fn normalize_head(value: String) -> Option<String> {
     (!matches!(value.len(), 40 | 64) || !value.bytes().all(|byte| byte == b'0')).then_some(value)
 }
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct FilesystemIdentity {
+    device: u64,
+    inode: u64,
+}
+struct GitDirectoryHandle {
+    file: fs::File,
+    identity: FilesystemIdentity,
+}
+struct PinnedGitDirectories {
+    git_dir: GitDirectoryHandle,
+    common_dir: GitDirectoryHandle,
+}
+fn open_git_directory(path: &Path) -> Result<GitDirectoryHandle, GitFailure> {
+    let fd = rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    let file = fs::File::from(fd);
+    let metadata = file
+        .metadata()
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    if !metadata.is_dir() {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    Ok(GitDirectoryHandle {
+        identity: FilesystemIdentity {
+            device: metadata.dev(),
+            inode: metadata.ino(),
+        },
+        file,
+    })
+}
+impl GitDirectoryHandle {
+    fn try_clone(&self) -> Result<Self, GitFailure> {
+        Ok(Self {
+            file: self
+                .file
+                .try_clone()
+                .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?,
+            identity: self.identity,
+        })
+    }
+}
+fn pin_git_directories(
+    git_dir: &Path,
+    common_dir: &Path,
+) -> Result<PinnedGitDirectories, GitFailure> {
+    Ok(PinnedGitDirectories {
+        git_dir: open_git_directory(git_dir)?,
+        common_dir: open_git_directory(common_dir)?,
+    })
+}
+fn filesystem_identity(path: &Path) -> Result<FilesystemIdentity, GitFailure> {
+    let metadata = fs::metadata(path).map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    Ok(FilesystemIdentity {
+        device: metadata.dev(),
+        inode: metadata.ino(),
+    })
+}
+fn admin_directory_flags() -> OFlags {
+    OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC
+}
+fn read_admin_gitdir(
+    admin_dir: &fs::File,
+    entry_name: &std::ffi::OsStr,
+    limit: usize,
+) -> Option<Vec<u8>> {
+    let entry = openat(
+        admin_dir,
+        entry_name,
+        admin_directory_flags(),
+        Mode::empty(),
+    )
+    .ok()?;
+    let file = openat(
+        &entry,
+        "gitdir",
+        OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::NOCTTY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .ok()?;
+    let stat = fstat(&file).ok()?;
+    if FileType::from_raw_mode(stat.st_mode) != FileType::RegularFile {
+        return None;
+    }
+    let mut value = Vec::new();
+    fs::File::from(file)
+        .take(u64::try_from(limit).ok()?.saturating_add(1))
+        .read_to_end(&mut value)
+        .ok()?;
+    (value.len() <= limit).then_some(value)
+}
+fn admin_worktrees_partial(
+    common_dir: &GitDirectoryHandle,
+    listed_linked: usize,
+    deadline: Instant,
+) -> Result<bool, GitFailure> {
+    let admin_dir = match openat(
+        &common_dir.file,
+        "worktrees",
+        admin_directory_flags(),
+        Mode::empty(),
+    ) {
+        Ok(fd) => fs::File::from(fd),
+        Err(Errno::NOENT) => return Ok(false),
+        Err(_) => return Ok(true),
+    };
+    let Ok(entries) = fs::read_dir(format!("/proc/self/fd/{}", admin_dir.as_raw_fd())) else {
+        return Ok(true);
+    };
+    let mut count = 0;
+    let mut bytes: usize = 0;
+    let mut partial = false;
+    for entry in entries {
+        if Instant::now() >= deadline {
+            return Err(failure(GitFailureReason::TimedOut, ""));
+        }
+        count += 1;
+        if count > WORKTREE_ADMIN_MAX_ENTRIES {
+            return Ok(true);
+        }
+        let Ok(entry) = entry else {
+            partial = true;
+            continue;
+        };
+        bytes = bytes.saturating_add(entry.file_name().as_bytes().len());
+        if bytes > WORKTREE_ADMIN_MAX_BYTES {
+            return Ok(true);
+        }
+        let remaining = WORKTREE_ADMIN_MAX_BYTES.saturating_sub(bytes);
+        let entry_name = entry.file_name();
+        let Some(gitdir) = read_admin_gitdir(&admin_dir, &entry_name, remaining) else {
+            partial = true;
+            continue;
+        };
+        bytes = bytes.saturating_add(gitdir.len());
+        if gitdir.iter().all(u8::is_ascii_whitespace) {
+            partial = true;
+        }
+    }
+    Ok(partial || count != listed_linked)
+}
 fn root_snapshot(context: &Context) -> (machine_core::RootGuard, u64) {
     context.guard_with_generation()
 }
@@ -936,8 +1101,7 @@ async fn resolve_listing_root(
     repository: String,
     deadline: Instant,
 ) -> ListingRootResolution {
-    let cancellation = CancellationToken::new();
-    let operation = coordinator.run_blocking(deadline, &cancellation, move || {
+    let operation = coordinator.run_root_blocking(deadline, move || {
         let (guard, generation) = root_snapshot(&context);
         let source = guard.resolve(&repository);
         (guard, generation, source)
@@ -958,27 +1122,89 @@ async fn resolve_listing_root(
         Err(_) => ListingRootResolution::Failure(failure(GitFailureReason::TimedOut, "")),
     }
 }
+fn revalidate_listing_source(
+    guard: &machine_core::RootGuard,
+    source: &Path,
+    source_common_dir: &Path,
+    pinned: &PinnedGitDirectories,
+) -> Result<(), GitFailure> {
+    let source_guarded = guard
+        .resolve(&source.to_string_lossy())
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    if source_guarded.kind != machine_core::PathKind::Directory
+        || source_guarded.canonical != source
+    {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    let Some(source_entry) = nearest_git(source, guard.roots()) else {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    };
+    let Ok((current_git_dir, current_common_dir)) = checked_git_data(&source_entry, guard.roots())
+    else {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    };
+    if current_common_dir != source_common_dir
+        || filesystem_identity(&current_git_dir).ok() != Some(pinned.git_dir.identity)
+        || filesystem_identity(&current_common_dir).ok() != Some(pinned.common_dir.identity)
+    {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
+    Ok(())
+}
+fn pin_listing_source(
+    guard: &machine_core::RootGuard,
+    source: &Path,
+) -> Result<(PathBuf, PinnedGitDirectories), GitFailure> {
+    let Some(entry) = nearest_git(source, guard.roots()) else {
+        return Err(failure(GitFailureReason::NotARepository, ""));
+    };
+    let (git_dir, common_dir) = checked_git_data(&entry, guard.roots())?;
+    let pinned = pin_git_directories(&git_dir, &common_dir)?;
+    Ok((common_dir, pinned))
+}
+struct ListingClassification<'a> {
+    guard: &'a machine_core::RootGuard,
+    source: &'a Path,
+    source_common_dir: &'a Path,
+    common_directory: &'a GitDirectoryHandle,
+    output: &'a [u8],
+    deadline: Instant,
+}
+fn classify_listing_output(
+    input: &ListingClassification<'_>,
+) -> Result<(Vec<Worktree>, bool), GitFailure> {
+    let (worktrees, partial) = classify_worktrees(
+        input.guard,
+        input.source,
+        input.source_common_dir,
+        parse_worktrees(input.output),
+    )?;
+    let partial = partial
+        || admin_worktrees_partial(
+            input.common_directory,
+            worktrees.len().saturating_sub(1),
+            input.deadline,
+        )?;
+    Ok((worktrees, partial))
+}
 async fn list_worktrees_uncached(
     coordinator: listing::ListingCoordinator,
     guard: machine_core::RootGuard,
     source: PathBuf,
     deadline: Instant,
     cancellation: CancellationToken,
-) -> Result<Worktrees, GitFailure> {
+) -> Result<listing::ListingSnapshot, GitFailure> {
     let preflight_guard = guard.clone();
     let preflight_source = source.clone();
-    let source_common_dir = coordinator
+    let (source_common_dir, pinned) = coordinator
         .run_blocking(deadline, &cancellation, move || {
-            let Some(entry) = nearest_git(&preflight_source, preflight_guard.roots()) else {
-                return Err(failure(GitFailureReason::NotARepository, ""));
-            };
-            checked_git_data(&entry, preflight_guard.roots()).map(|(_, common_dir)| common_dir)
+            pin_listing_source(&preflight_guard, &preflight_source)
         })
         .await??;
     if cancellation.is_cancelled() {
         return Err(failure(GitFailureReason::TimedOut, ""));
     }
-    let output = run_cancelled(
+    let output = run_pinned_cancelled(
         &source,
         &["worktree", "list", "--porcelain", "-z"],
         deadline,
@@ -992,15 +1218,18 @@ async fn list_worktrees_uncached(
     let classify_guard = guard.clone();
     let classify_source = source.clone();
     let classify_common_dir = source_common_dir.clone();
+    let classify_common_directory = pinned.common_dir.try_clone()?;
     let output_stdout = output.stdout;
     let (worktrees, partial) = coordinator
         .run_blocking(deadline, &cancellation, move || {
-            classify_worktrees(
-                &classify_guard,
-                &classify_source,
-                &classify_common_dir,
-                parse_worktrees(&output_stdout),
-            )
+            classify_listing_output(&ListingClassification {
+                guard: &classify_guard,
+                source: &classify_source,
+                source_common_dir: &classify_common_dir,
+                common_directory: &classify_common_directory,
+                output: &output_stdout,
+                deadline,
+            })
         })
         .await??;
     if worktrees.is_empty() {
@@ -1011,38 +1240,29 @@ async fn list_worktrees_uncached(
     let revalidate_common_dir = source_common_dir.clone();
     coordinator
         .run_blocking(deadline, &cancellation, move || {
-            let source_guarded = revalidate_guard
-                .resolve(&revalidate_source.to_string_lossy())
-                .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
-            if source_guarded.kind != machine_core::PathKind::Directory {
-                return Err(failure(GitFailureReason::EntryChanged, ""));
-            }
-            let Some(source_entry) = nearest_git(&revalidate_source, revalidate_guard.roots())
-            else {
-                return Err(failure(GitFailureReason::EntryChanged, ""));
-            };
-            let Ok((_, current_common_dir)) =
-                checked_git_data(&source_entry, revalidate_guard.roots())
-            else {
-                return Err(failure(GitFailureReason::EntryChanged, ""));
-            };
-            if current_common_dir != revalidate_common_dir {
-                return Err(failure(GitFailureReason::EntryChanged, ""));
-            }
-            Ok(())
+            revalidate_listing_source(
+                &revalidate_guard,
+                &revalidate_source,
+                &revalidate_common_dir,
+                &pinned,
+            )
         })
         .await??;
     if cancellation.is_cancelled() {
         return Err(failure(GitFailureReason::TimedOut, ""));
     }
+    let observed_monotonic = Instant::now();
     let observed = SystemTime::now();
     let expires = observed + listing::SNAPSHOT_TTL;
-    Ok(Worktrees {
-        worktrees,
-        main_root: source.to_string_lossy().into_owned(),
-        observed_at: Some(machine_core::time::timestamp(observed)),
-        expires_at: Some(machine_core::time::timestamp(expires)),
-        complete: !partial,
+    Ok(listing::ListingSnapshot {
+        value: Worktrees {
+            worktrees,
+            main_root: source.to_string_lossy().into_owned(),
+            observed_at: Some(machine_core::time::timestamp(observed)),
+            expires_at: Some(machine_core::time::timestamp(expires)),
+            complete: !partial,
+        },
+        expires: observed_monotonic + listing::SNAPSHOT_TTL,
     })
 }
 fn classify_worktrees(
@@ -1148,18 +1368,37 @@ fn resolve_worktree_path(
     };
     Ok(Some((guarded, canonical_text)))
 }
-fn linked_metadata_matches(path: &Path, git_dir: &Path, roots: &[PathBuf]) -> bool {
+fn resolve_linked_gitdir(git_dir: &Path, roots: &[PathBuf]) -> Option<PathBuf> {
     let Ok(Some(value)) = read_git_metadata(&git_dir.join("gitdir"), roots) else {
-        return false;
+        return None;
     };
     let gitdir = PathBuf::from(value.trim());
+    if gitdir.as_os_str().is_empty() {
+        return None;
+    }
     let gitdir = if gitdir.is_absolute() {
         gitdir
     } else {
         git_dir.join(gitdir)
     };
+    if !machine_core::guard::is_inside(roots, &machine_core::guard::normalize(&gitdir)) {
+        return None;
+    }
+    let gitdir = fs::canonicalize(gitdir).ok()?;
+    if !machine_core::guard::is_inside(roots, &gitdir) {
+        return None;
+    }
+    Some(gitdir)
+}
+fn linked_metadata_matches(path: &Path, git_dir: &Path, roots: &[PathBuf]) -> bool {
+    let Some(gitdir) = resolve_linked_gitdir(git_dir, roots) else {
+        return false;
+    };
     let expected = path.join(".git");
-    fs::canonicalize(&gitdir).unwrap_or(gitdir) == fs::canonicalize(&expected).unwrap_or(expected)
+    let Ok(expected) = fs::canonicalize(expected) else {
+        return false;
+    };
+    machine_core::guard::is_inside(roots, &expected) && gitdir == expected
 }
 fn status_failure(error: GitFailure) -> Response<GetStatusResponse> {
     Response::new(GetStatusResponse {
@@ -1942,6 +2181,363 @@ mod tests {
         (bin, marker)
     }
 
+    #[tokio::test]
+    async fn listing_does_not_discover_a_repository_above_registered_roots() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let parent = temp.path();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q", "-b", "main"])
+                .arg(parent)
+                .status()
+                .unwrap()
+                .success()
+        );
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(parent)
+                .args([
+                    "-c",
+                    "user.name=Test",
+                    "-c",
+                    "user.email=test@example.invalid"
+                ])
+                .args(["commit", "--allow-empty", "-qm", "parent"])
+                .status()
+                .unwrap()
+                .success()
+        );
+
+        let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("git"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let output = temp.path().join("git-output");
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\n/bin/rm -rf '{}'\nPATH=/usr/bin:/bin; export PATH\n'{}' \"$@\" > '{}' 2>&1\n",
+                repository.join(".git").display(),
+                real_git.display(),
+                output.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        let output = fs::read_to_string(output).unwrap();
+        assert!(
+            !output.contains(parent.to_string_lossy().as_ref()),
+            "Git discovered the parent repository outside the registered root: {output:?}"
+        );
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
+    #[tokio::test]
+    async fn empty_linked_worktree_admin_entry_marks_inventory_partial() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        commit_fixture(&repository);
+        let linked = repository.parent().unwrap().join("linked");
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&linked)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let admin = fs::read_dir(repository.join(".git/worktrees"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|path| path.is_dir())
+            .unwrap();
+        fs::write(admin.join("gitdir"), []).unwrap();
+
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a partial inventory")
+        };
+        assert!(!worktrees.complete);
+        assert_eq!(worktrees.worktrees.len(), 1);
+    }
+
+    #[test]
+    fn admin_worktree_enumeration_is_bounded() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("repo/.git");
+        let admin = common.join("worktrees");
+        fs::create_dir_all(&admin).unwrap();
+        for index in 0..=WORKTREE_ADMIN_MAX_ENTRIES {
+            let entry = admin.join(format!("entry-{index}"));
+            fs::create_dir(&entry).unwrap();
+            fs::write(entry.join("gitdir"), "/allowed/linked/.git\n").unwrap();
+        }
+        let retained = open_git_directory(&common).unwrap();
+
+        assert!(
+            admin_worktrees_partial(&retained, 0, Instant::now() + Duration::from_secs(1),)
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn admin_worktree_directory_symlink_outside_roots_is_partial() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("repo/.git");
+        let outside = temp.path().join("outside-worktrees");
+        fs::create_dir_all(&common).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, common.join("worktrees")).unwrap();
+        let retained = open_git_directory(&common).unwrap();
+
+        assert!(
+            admin_worktrees_partial(&retained, 0, Instant::now() + Duration::from_secs(1),)
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn admin_enumeration_stays_bound_to_retained_common_directory() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("common");
+        let parked = root.join("parked-common");
+        let replacement = root.join("replacement-common");
+        let outside = temp.path().join("outside-worktrees");
+        let linked = common.join("worktrees/linked");
+        fs::create_dir_all(&linked).unwrap();
+        fs::write(linked.join("gitdir"), "/allowed/linked/.git\n").unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        let retained = open_git_directory(&common).unwrap();
+        fs::rename(&common, &parked).unwrap();
+        fs::create_dir(&replacement).unwrap();
+        std::os::unix::fs::symlink(&outside, replacement.join("worktrees")).unwrap();
+        fs::rename(replacement, &common).unwrap();
+
+        assert!(
+            !admin_worktrees_partial(&retained, 1, Instant::now() + Duration::from_secs(1),)
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn linked_worktree_admin_target_outside_roots_is_rejected() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let git_dir = root.join("repo/.git/worktrees/linked");
+        let outside = temp.path().join("outside");
+        fs::create_dir_all(&git_dir).unwrap();
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(
+            git_dir.join("gitdir"),
+            format!("{}\n", outside.join(".git").display()),
+        )
+        .unwrap();
+
+        assert!(resolve_linked_gitdir(&git_dir, &[root]).is_none());
+    }
+
+    #[test]
+    fn replacing_a_git_directory_changes_its_filesystem_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("git");
+        let parked = temp.path().join("parked");
+        fs::create_dir(&path).unwrap();
+        let original = filesystem_identity(&path).unwrap();
+        fs::rename(&path, &parked).unwrap();
+        fs::create_dir(&path).unwrap();
+
+        assert_ne!(original, filesystem_identity(&path).unwrap());
+    }
+
+    #[test]
+    fn retained_git_directory_descriptor_survives_delete_and_recreate() {
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("git");
+        fs::create_dir(&path).unwrap();
+        let retained = open_git_directory(&path).unwrap();
+        fs::remove_dir(&path).unwrap();
+        fs::create_dir(&path).unwrap();
+
+        assert_ne!(retained.identity, filesystem_identity(&path).unwrap());
+    }
+
+    #[test]
+    fn source_revalidation_rejects_a_replaced_worktree_path() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let main = root.join("main");
+        let source = root.join("source");
+        let replacement = root.join("replacement");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q", "-b", "main"])
+                .arg(&main)
+                .status()
+                .unwrap()
+                .success()
+        );
+        commit_fixture(&main);
+        for path in [&source, &replacement] {
+            assert!(
+                std::process::Command::new("git")
+                    .args(["-C"])
+                    .arg(&main)
+                    .args(["worktree", "add", "--detach", "-q"])
+                    .arg(path)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        fs::remove_dir_all(&source).unwrap();
+        std::os::unix::fs::symlink(&replacement, &source).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned,)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
+    #[test]
+    fn source_revalidation_rejects_replaced_git_directory_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let main = root.join("main");
+        let source = root.join("source");
+        let replacement = root.join("replacement");
+        fs::create_dir_all(&root).unwrap();
+        assert!(
+            std::process::Command::new("git")
+                .args(["init", "-q", "-b", "main"])
+                .arg(&main)
+                .status()
+                .unwrap()
+                .success()
+        );
+        commit_fixture(&main);
+        for path in [&source, &replacement] {
+            assert!(
+                std::process::Command::new("git")
+                    .args(["-C"])
+                    .arg(&main)
+                    .args(["worktree", "add", "--detach", "-q"])
+                    .arg(path)
+                    .status()
+                    .unwrap()
+                    .success()
+            );
+        }
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        let admins: Vec<_> = fs::read_dir(main.join(".git/worktrees"))
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .collect();
+        let source_admin = admins
+            .iter()
+            .find(|path| {
+                fs::read_to_string(path.join("gitdir"))
+                    .unwrap()
+                    .contains(source.to_string_lossy().as_ref())
+            })
+            .unwrap();
+        let replacement_admin = admins
+            .iter()
+            .find(|path| {
+                fs::read_to_string(path.join("gitdir"))
+                    .unwrap()
+                    .contains(replacement.to_string_lossy().as_ref())
+            })
+            .unwrap();
+        let parked = root.join("parked-admin");
+        fs::rename(source_admin, &parked).unwrap();
+        fs::rename(replacement_admin, source_admin).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
+    #[test]
+    fn source_revalidation_rejects_replaced_common_directory_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let source = root.join("source");
+        let git_dir = root.join("git-dir");
+        let common_dir = root.join("common");
+        let replacement = root.join("common-replacement");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir(&git_dir).unwrap();
+        fs::create_dir(&common_dir).unwrap();
+        fs::write(
+            source.join(".git"),
+            format!("gitdir: {}\n", git_dir.display()),
+        )
+        .unwrap();
+        fs::write(git_dir.join("commondir"), "../common\n").unwrap();
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        fs::create_dir(&replacement).unwrap();
+        fs::remove_dir(&common_dir).unwrap();
+        fs::rename(replacement, &common_dir).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
     #[test]
     fn changed_worktree_destination_is_refused_before_switching_branches() {
         let temp = tempfile::tempdir().unwrap();
@@ -2085,6 +2681,14 @@ mod tests {
             b"worktree /repo\0HEAD 0000000000000000000000000000000000000000000000000000000000000000\0branch refs/heads/main\0\0",
         );
         assert_eq!(parsed[0].head, None);
+    }
+
+    #[test]
+    fn child_wait_errors_are_treated_as_timeout_cleanup() {
+        let result: Result<Result<std::process::ExitStatus, ()>, tokio::time::error::Elapsed> =
+            Ok(Err(()));
+
+        assert_eq!(child_wait_outcome(&result), (true, None));
     }
 
     #[tokio::test]
@@ -2587,7 +3191,14 @@ mod tests {
                     generation,
                     source: source.canonical,
                 },
-                |_| Box::pin(async { Ok(Worktrees::default()) }),
+                |_| {
+                    Box::pin(async {
+                        Ok(listing::ListingSnapshot {
+                            value: Worktrees::default(),
+                            expires: Instant::now() + listing::SNAPSHOT_TTL,
+                        })
+                    })
+                },
             )
             .await
             .unwrap();

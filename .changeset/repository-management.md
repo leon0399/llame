@@ -8,3 +8,4 @@
   owner Project associations.
 - Bound shared daemon inventory reads, reuse snapshots for five seconds, and
   preserve registered metadata when live inspection is denied or unavailable.
+- Increase the Machine protocol version to 11. Release the hub and daemon together.

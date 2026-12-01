@@ -246,8 +246,9 @@ enum WorktreePathState {
 
 message Worktree {
   string path = 1;
-  // Unset when detached.
+  // Unset when detached or path_state is UNKNOWN.
   optional string branch = 2;
+  // Unset for an unborn HEAD or when path_state is UNKNOWN.
   optional string head = 3;
   bool locked = 4;
   bool prunable = 5;

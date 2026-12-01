@@ -64,9 +64,10 @@ afterEach(() => {
 describe('RepositoriesController', () => {
   it('lists repository links with only the owner-safe project summary', async () => {
     const { controller, service } = makeController();
-    vi.spyOn(service, 'listRepositories').mockResolvedValue([
-      repositoryWithProjects,
-    ]);
+
+    const listRepositories = vi
+      .spyOn(service, 'listRepositories')
+      .mockResolvedValue([repositoryWithProjects]);
 
     await expect(controller.listRepositories('owner-a')).resolves.toStrictEqual(
       [
@@ -88,6 +89,7 @@ describe('RepositoriesController', () => {
         },
       ],
     );
+    expect(listRepositories).toHaveBeenCalledWith('owner-a');
   });
 
   it('includes an empty project array for an unlinked repository', async () => {

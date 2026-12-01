@@ -1,4 +1,6 @@
 import { HttpException } from '@nestjs/common';
+import { is, SQL } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type Repository, type RepositoryAlias } from '../db/schema';
@@ -86,7 +88,23 @@ afterEach(() => {
  */
 describe('RepositoriesService', () => {
   it('passes the authenticated owner to the Project-enriched catalog read', async () => {
-    const { service } = makeService();
+    const tx: Db = drizzle.mock();
+
+    const execute = vi.spyOn(tx, 'execute').mockResolvedValue(
+      Object.assign([], {
+        columns: [],
+        count: 0,
+        command: 'SELECT',
+        statement: { name: '', string: '', types: [], columns: [] },
+        state: { status: 'I', pid: 0, secret: 0 },
+      }),
+    );
+
+    const tenantDb = new TenantDbService({
+      transaction: async <T>(callback: (tx: Db) => Promise<T>) => callback(tx),
+    });
+
+    const service = new RepositoriesService(tenantDb);
 
     const listRepositoriesWithProjects = vi
       .spyOn(RepositoriesRepository.prototype, 'listRepositoriesWithProjects')
@@ -96,6 +114,17 @@ describe('RepositoriesService', () => {
       { repository, projects: [] },
     ]);
     expect(listRepositoriesWithProjects).toHaveBeenCalledWith('owner-a');
+    expect(execute).toHaveBeenCalledTimes(1);
+
+    const statement = execute.mock.calls[0]?.[0];
+
+    if (!is(statement, SQL)) throw new Error('expected tenant scope SQL');
+
+    const compiled = new PgDialect().sqlToQuery(statement);
+    expect(compiled.sql).toContain('set_config');
+    expect(compiled.sql).toContain('app.current_user_id');
+    expect(compiled.sql).toContain('true');
+    expect(compiled.params).toContain('owner-a');
   });
 
   it('answers 404 for an alias on a repository this owner does not hold', async () => {

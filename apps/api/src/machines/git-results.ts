@@ -475,6 +475,11 @@ export function readGitWorktreeListResult(
     !Array.isArray(entries)
   )
     return undefined;
+
+  const freshnessMs = Date.parse(expiresAt) - Date.parse(observedAt);
+
+  if (freshnessMs <= 0 || freshnessMs > 5000) return undefined;
+
   const worktrees: Array<GitWorktreeEntry> = [];
 
   for (const entry of entries) {

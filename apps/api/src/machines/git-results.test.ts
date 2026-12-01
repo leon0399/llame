@@ -123,6 +123,7 @@ describe('readGitInspectResult', () => {
   it.each([
     ['a raw hash', 'machine://devl/srv/a#b'],
     ['a raw query marker', 'machine://devl/srv/a?b'],
+    ['a raw percent escape', 'machine://devl/srv/a%'],
     ['a raw backslash', String.raw`machine://devl/srv/a\b`],
     ['a selector-like colon', 'machine://devl/srv/a:1-5'],
   ])('refuses %s in a locator response', (_case, toplevel) => {
@@ -418,11 +419,17 @@ describe('readGitWorktreeAddResult', () => {
 
 describe('readGitWorktreeListResult', () => {
   it.each([
-    ['years below 100', '0001-01-01T00:00:00Z', '0099-12-31T23:59:59Z'],
+    ['year 1', '0001-01-01T00:00:00Z', '0001-01-01T00:00:05Z'],
+    ['year 99', '0099-12-31T23:59:54Z', '0099-12-31T23:59:59Z'],
     [
       'timezone offsets',
       '2026-11-30T14:00:00+02:00',
       '2026-11-30T14:00:05+02:00',
+    ],
+    [
+      'fractional offset normalization',
+      '2026-11-30T14:00:00.250+02:30',
+      '2026-11-30T11:30:05.250Z',
     ],
   ])('accepts RFC3339 timestamps with %s', (_case, observedAt, expiresAt) => {
     expect(
@@ -445,6 +452,34 @@ describe('readGitWorktreeListResult', () => {
       complete: true,
       worktrees: [],
     });
+  });
+
+  it.each([
+    ['equal timestamps', '2026-11-30T12:00:00Z', '2026-11-30T12:00:00Z'],
+    [
+      'an expiry before observation',
+      '2026-11-30T12:00:05Z',
+      '2026-11-30T12:00:04Z',
+    ],
+    [
+      'an expiry over the five-second bound',
+      '2026-11-30T12:00:00Z',
+      '2026-11-30T12:00:05.001Z',
+    ],
+  ])('refuses %s', (_case, observedAt, expiresAt) => {
+    expect(
+      readGitWorktreeListResult(
+        {
+          status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt,
+          expiresAt,
+          complete: true,
+          worktrees: [],
+        },
+        MACHINE,
+      ),
+    ).toBeUndefined();
   });
 
   it.each([
@@ -612,19 +647,33 @@ describe('readGitWorktreeListResult', () => {
     ).toBeUndefined();
   });
 
-  it('refuses an entry outside the Machine prefix', () => {
+  it.each([
+    [
+      'listed path',
+      {
+        path: 'machine://host/srv/app',
+        canonicalPath: 'machine://devl/srv/app',
+      },
+    ],
+    [
+      'canonical path',
+      {
+        path: 'machine://devl/srv/app',
+        canonicalPath: 'machine://host/srv/app',
+      },
+    ],
+  ])('refuses an entry with a foreign %s', (_field, paths) => {
     expect(
       readGitWorktreeListResult(
         {
           status: 'ok',
-          mainRoot: 'machine://host/srv/app',
+          mainRoot: 'machine://devl/srv/app',
           observedAt: '2026-11-30T12:00:00.000Z',
           expiresAt: '2026-11-30T12:00:05.000Z',
           complete: true,
           worktrees: [
             {
-              path: 'machine://host/srv/app',
-              canonicalPath: 'machine://host/srv/app',
+              ...paths,
               branch: 'main',
               head: null,
               locked: false,

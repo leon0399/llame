@@ -196,6 +196,7 @@ describe('RepositoriesRepository catalog reads', () => {
       .listRepositoryProjects('owner-a', ['repo-1', 'repo-2'])
       .catch(() => null);
 
+    expect(queries).toHaveLength(1);
     const query = lastQuery(queries);
     expect(query.sql).toContain('from "project_repositories"');
     expect(query.sql).toContain('inner join "projects" on');

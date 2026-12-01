@@ -9,8 +9,8 @@ export type GitRepositoryRemote = {
  * A git refusal or failure. `invalid_input` is refused before git starts, and
  * carries the reason. `copy_failed` is a failed environment copy after the
  * worktree exists, and carries a fixed reason phrase plus at most one bounded
- * relative path, never standard error. Every other type comes from a started
- * process and carries the bounded, redacted standard error. On a Machine, each
+ * relative path, never standard error. Other types carry bounded, redacted
+ * standard error, empty when no process started. On a Machine, each
  * registered-root prefix in that text is a locator by the time it arrives.
  */
 export type GitFailure =
@@ -167,7 +167,7 @@ export type GitWorktreeAddSuccess = {
 
 export type GitWorktreeAddResult = GitWorktreeAddSuccess | GitFailure;
 
-/** One registered worktree of a repository. */
+/** One observed worktree, whether registered or discovered by the owner catalog. */
 export type GitWorktreeEntry = {
   readonly path: string;
   /** Canonical target, or canonical deepest existing ancestor plus missing suffix. */
