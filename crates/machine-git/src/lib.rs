@@ -999,15 +999,9 @@ struct PinnedGitDirectories {
     git_dir: GitDirectoryHandle,
     git_dir_path: PathBuf,
     common_dir: GitDirectoryHandle,
+    admin_dir: Option<GitDirectoryHandle>,
 }
-fn open_git_directory(path: &Path) -> Result<GitDirectoryHandle, GitFailure> {
-    let fd = rustix::fs::open(
-        path,
-        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
-        Mode::empty(),
-    )
-    .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
-    let file = fs::File::from(fd);
+fn git_directory_handle(file: fs::File) -> Result<GitDirectoryHandle, GitFailure> {
     let metadata = file
         .metadata()
         .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
@@ -1021,6 +1015,15 @@ fn open_git_directory(path: &Path) -> Result<GitDirectoryHandle, GitFailure> {
         },
         file,
     })
+}
+fn open_git_directory(path: &Path) -> Result<GitDirectoryHandle, GitFailure> {
+    let fd = rustix::fs::open(
+        path,
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    git_directory_handle(fs::File::from(fd))
 }
 impl GitDirectoryHandle {
     fn try_clone(&self) -> Result<Self, GitFailure> {
@@ -1037,10 +1040,13 @@ fn pin_git_directories(
     git_dir: &Path,
     common_dir: &Path,
 ) -> Result<PinnedGitDirectories, GitFailure> {
+    let common_dir_handle = open_git_directory(common_dir)?;
+    let admin_dir = open_admin_directory(&common_dir_handle)?;
     Ok(PinnedGitDirectories {
         git_dir: open_git_directory(git_dir)?,
         git_dir_path: git_dir.to_path_buf(),
-        common_dir: open_git_directory(common_dir)?,
+        common_dir: common_dir_handle,
+        admin_dir,
     })
 }
 fn filesystem_identity(path: &Path) -> Result<FilesystemIdentity, GitFailure> {
@@ -1052,6 +1058,20 @@ fn filesystem_identity(path: &Path) -> Result<FilesystemIdentity, GitFailure> {
 }
 fn admin_directory_flags() -> OFlags {
     OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC
+}
+fn open_admin_directory(
+    common_dir: &GitDirectoryHandle,
+) -> Result<Option<GitDirectoryHandle>, GitFailure> {
+    match openat(
+        &common_dir.file,
+        "worktrees",
+        admin_directory_flags(),
+        Mode::empty(),
+    ) {
+        Ok(fd) => git_directory_handle(fs::File::from(fd)).map(Some),
+        Err(Errno::NOENT) => Ok(None),
+        Err(_) => Err(failure(GitFailureReason::EntryChanged, "")),
+    }
 }
 fn read_admin_gitdir(
     admin_dir: &fs::File,
@@ -1085,22 +1105,25 @@ fn read_admin_gitdir(
         .ok()?;
     (value.len() <= limit).then_some(value)
 }
+#[cfg(test)]
 fn admin_worktrees_partial(
     common_dir: &GitDirectoryHandle,
     listed_linked: usize,
     deadline: Instant,
 ) -> Result<bool, GitFailure> {
-    let admin_dir = match openat(
-        &common_dir.file,
-        "worktrees",
-        admin_directory_flags(),
-        Mode::empty(),
-    ) {
-        Ok(fd) => fs::File::from(fd),
-        Err(Errno::NOENT) => return Ok(false),
+    let admin_dir = match open_admin_directory(common_dir) {
+        Ok(Some(admin_dir)) => admin_dir,
+        Ok(None) => return Ok(false),
         Err(_) => return Ok(true),
     };
-    let Ok(entries) = fs::read_dir(format!("/proc/self/fd/{}", admin_dir.as_raw_fd())) else {
+    admin_worktrees_partial_from_directory(&admin_dir, listed_linked, deadline)
+}
+fn admin_worktrees_partial_from_directory(
+    admin_dir: &GitDirectoryHandle,
+    listed_linked: usize,
+    deadline: Instant,
+) -> Result<bool, GitFailure> {
+    let Ok(entries) = fs::read_dir(format!("/proc/self/fd/{}", admin_dir.file.as_raw_fd())) else {
         return Ok(true);
     };
     let mut count = 0;
@@ -1124,7 +1147,7 @@ fn admin_worktrees_partial(
         }
         let remaining = WORKTREE_ADMIN_MAX_BYTES.saturating_sub(bytes);
         let entry_name = entry.file_name();
-        let Some(gitdir) = read_admin_gitdir(&admin_dir, &entry_name, remaining) else {
+        let Some(gitdir) = read_admin_gitdir(&admin_dir.file, &entry_name, remaining) else {
             return Ok(true);
         };
         bytes = bytes.saturating_add(gitdir.len());
@@ -1202,6 +1225,16 @@ fn revalidate_listing_source(
     {
         return Err(failure(GitFailureReason::EntryChanged, ""));
     }
+    let current_admin_dir = open_admin_directory(&pinned.common_dir)
+        .map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
+    let same_admin_identity = match (&pinned.admin_dir, current_admin_dir) {
+        (None, None) => true,
+        (Some(expected), Some(current)) => expected.identity == current.identity,
+        _ => false,
+    };
+    if !same_admin_identity {
+        return Err(failure(GitFailureReason::EntryChanged, ""));
+    }
     Ok(())
 }
 fn exact_listing_git_entry(source: &Path) -> Result<PathBuf, GitFailure> {
@@ -1224,7 +1257,7 @@ struct ListingClassification<'a> {
     guard: &'a machine_core::RootGuard,
     source: &'a Path,
     source_common_dir: &'a Path,
-    common_directory: &'a GitDirectoryHandle,
+    admin_directory: Option<&'a GitDirectoryHandle>,
     output: &'a [u8],
     deadline: Instant,
 }
@@ -1237,12 +1270,14 @@ fn classify_listing_output(
         input.source_common_dir,
         parse_worktrees(input.output),
     )?;
-    let partial = partial
-        || admin_worktrees_partial(
-            input.common_directory,
-            worktrees.len().saturating_sub(1),
-            input.deadline,
-        )?;
+    let listed_linked = worktrees.len().saturating_sub(1);
+    let admin_partial = match input.admin_directory {
+        Some(admin_directory) => {
+            admin_worktrees_partial_from_directory(admin_directory, listed_linked, input.deadline)?
+        }
+        None => false,
+    };
+    let partial = partial || admin_partial;
     Ok((worktrees, partial))
 }
 async fn list_worktrees_uncached(
@@ -1277,7 +1312,11 @@ async fn list_worktrees_uncached(
     let classify_guard = guard.clone();
     let classify_source = source.clone();
     let classify_common_dir = source_common_dir.clone();
-    let classify_common_directory = pinned.common_dir.try_clone()?;
+    let classify_admin_directory = pinned
+        .admin_dir
+        .as_ref()
+        .map(GitDirectoryHandle::try_clone)
+        .transpose()?;
     let output_stdout = output.stdout;
     let (worktrees, partial) = coordinator
         .run_blocking(deadline, &cancellation, move || {
@@ -1285,7 +1324,7 @@ async fn list_worktrees_uncached(
                 guard: &classify_guard,
                 source: &classify_source,
                 source_common_dir: &classify_common_dir,
-                common_directory: &classify_common_directory,
+                admin_directory: classify_admin_directory.as_ref(),
                 output: &output_stdout,
                 deadline,
             })
@@ -2491,6 +2530,32 @@ mod tests {
         assert_eq!(worktrees.worktrees.len(), 1);
     }
 
+    #[tokio::test]
+    async fn listing_rejects_an_outside_admin_symlink_before_starting_git() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let outside = temp.path().join("outside-worktrees");
+        fs::create_dir(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, repository.join(".git/worktrees")).unwrap();
+        let (bin, marker) = install_git_marker(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        assert!(
+            !marker.exists(),
+            "Git must not start for an outside admin symlink"
+        );
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
     #[test]
     fn admin_worktree_enumeration_is_bounded() {
         let temp = tempfile::tempdir().unwrap();
@@ -2659,6 +2724,7 @@ mod tests {
         let (source_git_dir, source_common_dir) =
             checked_git_data(&source_entry, guard.roots()).unwrap();
         let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
         fs::remove_dir_all(&source).unwrap();
         std::os::unix::fs::symlink(&replacement, &source).unwrap();
 
@@ -2705,6 +2771,7 @@ mod tests {
         let (source_git_dir, source_common_dir) =
             checked_git_data(&source_entry, guard.roots()).unwrap();
         let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
         let admins: Vec<_> = fs::read_dir(main.join(".git/worktrees"))
             .unwrap()
             .map(|entry| entry.unwrap().path())
@@ -2760,9 +2827,46 @@ mod tests {
         let (source_git_dir, source_common_dir) =
             checked_git_data(&source_entry, guard.roots()).unwrap();
         let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
         fs::create_dir(&replacement).unwrap();
         fs::remove_dir(&common_dir).unwrap();
         fs::rename(replacement, &common_dir).unwrap();
+
+        assert_eq!(
+            revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
+                .unwrap_err()
+                .reason,
+            GitFailureReason::EntryChanged as i32
+        );
+    }
+
+    #[test]
+    fn source_revalidation_rejects_replaced_admin_directory_identity() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let source = root.join("source");
+        let git_dir = root.join("git-dir");
+        let common_dir = root.join("common");
+        let admin_dir = common_dir.join("worktrees");
+        let parked = root.join("parked-worktrees");
+        fs::create_dir_all(&source).unwrap();
+        fs::create_dir(&git_dir).unwrap();
+        fs::create_dir_all(&admin_dir).unwrap();
+        fs::write(
+            source.join(".git"),
+            format!("gitdir: {}\n", git_dir.display()),
+        )
+        .unwrap();
+        fs::write(git_dir.join("commondir"), "../common\n").unwrap();
+        let guard = machine_core::RootGuard::new(&[format!("{}/**", root.display())]);
+        let source = source.canonicalize().unwrap();
+        let source_entry = nearest_git(&source, guard.roots()).unwrap();
+        let (source_git_dir, source_common_dir) =
+            checked_git_data(&source_entry, guard.roots()).unwrap();
+        let pinned = pin_git_directories(&source_git_dir, &source_common_dir).unwrap();
+        revalidate_listing_source(&guard, &source, &source_common_dir, &pinned).unwrap();
+        fs::rename(&admin_dir, &parked).unwrap();
+        fs::create_dir(&admin_dir).unwrap();
 
         assert_eq!(
             revalidate_listing_source(&guard, &source, &source_common_dir, &pinned)
