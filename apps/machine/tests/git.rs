@@ -1714,7 +1714,7 @@ async fn xdg_config_home_ignore_does_not_qualify_a_file() {
 async fn delete(client: &mut Client, repo: &Path, path: &Path) -> delete_worktree_response::Result {
     client
         .delete_worktree(DeleteWorktreeRequest {
-            repository: absolute(&repo),
+            repository: absolute(repo),
             force: false,
             request_id: format!("delete-{}", path.display()),
             path: absolute(path),
