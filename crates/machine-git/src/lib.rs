@@ -52,6 +52,11 @@ use tonic::{Request, Response, Status as RpcStatus};
 #[cfg(test)]
 static GIT_PATH_OVERRIDE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
 
+#[cfg(test)]
+std::thread_local! {
+    static ADMIN_GITDIR_READS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 const OUTPUT_MAX: usize = 1024 * 1024;
 const STDERR_MAX: usize = 4096;
 const DEFAULT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -1053,6 +1058,8 @@ fn read_admin_gitdir(
     entry_name: &std::ffi::OsStr,
     limit: usize,
 ) -> Option<Vec<u8>> {
+    #[cfg(test)]
+    ADMIN_GITDIR_READS.with(|reads| reads.set(reads.get() + 1));
     let entry = openat(
         admin_dir,
         entry_name,
@@ -1118,8 +1125,7 @@ fn admin_worktrees_partial(
         let remaining = WORKTREE_ADMIN_MAX_BYTES.saturating_sub(bytes);
         let entry_name = entry.file_name();
         let Some(gitdir) = read_admin_gitdir(&admin_dir, &entry_name, remaining) else {
-            partial = true;
-            continue;
+            return Ok(true);
         };
         bytes = bytes.saturating_add(gitdir.len());
         if gitdir.iter().all(u8::is_ascii_whitespace) {
@@ -2165,6 +2171,19 @@ mod tests {
     };
 
     pub static PATH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+    static FIXTURE_HOME: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
+
+    fn fixture_git() -> std::process::Command {
+        let mut command = std::process::Command::new("git");
+        let home = FIXTURE_HOME.get_or_init(|| tempfile::tempdir().unwrap());
+        command
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("HOME", home.path())
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_CONFIG_NOSYSTEM", "1");
+        command
+    }
 
     fn inventory_git_fixture(temp: &tempfile::TempDir) -> (Arc<Git>, PathBuf) {
         inventory_git_fixture_at(temp, &temp.path().join("allowed"))
@@ -2174,7 +2193,7 @@ mod tests {
         let repository = root.join("repo");
         fs::create_dir_all(root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q"])
                 .arg(&repository)
                 .status()
@@ -2212,7 +2231,7 @@ mod tests {
             vec!["commit", "-qm", "initial"],
         ] {
             assert!(
-                std::process::Command::new("git")
+                fixture_git()
                     .arg("-C")
                     .arg(repository)
                     .args(args)
@@ -2257,6 +2276,47 @@ mod tests {
         .unwrap();
         fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
         (bin, output)
+    }
+
+    #[test]
+    fn fixture_git_ignores_inherited_repository_environment() {
+        let temp = tempfile::tempdir().unwrap();
+        let poison_git_dir = temp.path().join("poison-git");
+        let poison_work_tree = temp.path().join("poison-worktree");
+        fs::create_dir(&poison_git_dir).unwrap();
+        fs::create_dir(&poison_work_tree).unwrap();
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap())
+            .env("GIT_DIR", &poison_git_dir)
+            .env("GIT_WORK_TREE", &poison_work_tree)
+            .env("RUST_TEST_THREADS", "1")
+            .args([
+                "tests::listing_succeeds_when_parent_path_contains_colon",
+                "--exact",
+                "--nocapture",
+            ])
+            .output()
+            .unwrap();
+        let stdout = String::from_utf8_lossy(&output.stdout);
+        assert!(
+            stdout.contains("listing_succeeds_when_parent_path_contains_colon"),
+            "fixture child did not run the target test: {stdout}"
+        );
+        assert!(
+            output.status.success(),
+            "fixture child failed: {}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(
+            fs::read_dir(&poison_git_dir).unwrap().next().is_none(),
+            "fixture Git wrote into inherited GIT_DIR"
+        );
+        assert!(
+            fs::read_dir(&poison_work_tree).unwrap().next().is_none(),
+            "fixture Git wrote into inherited GIT_WORK_TREE"
+        );
     }
 
     #[tokio::test]
@@ -2331,7 +2391,7 @@ mod tests {
         let (git, repository) = inventory_git_fixture(&temp);
         let parent = temp.path();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q", "-b", "main"])
                 .arg(parent)
                 .status()
@@ -2339,7 +2399,7 @@ mod tests {
                 .success()
         );
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(parent)
                 .args([
@@ -2400,7 +2460,7 @@ mod tests {
         commit_fixture(&repository);
         let linked = repository.parent().unwrap().join("linked");
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["worktree", "add", "--detach", "-q"])
@@ -2453,6 +2513,32 @@ mod tests {
             )
             .unwrap()
         );
+    }
+
+    #[test]
+    fn oversized_admin_gitdir_stops_before_reading_another_entry() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("allowed");
+        let common = root.join("repo/.git");
+        let admin = common.join("worktrees");
+        fs::create_dir_all(&admin).unwrap();
+        for name in ["000-oversized", "999-oversized"] {
+            let entry = admin.join(name);
+            fs::create_dir(&entry).unwrap();
+            fs::write(
+                entry.join("gitdir"),
+                vec![b'x'; WORKTREE_ADMIN_MAX_BYTES + 1],
+            )
+            .unwrap();
+        }
+        let retained = open_git_directory(&common).unwrap();
+        ADMIN_GITDIR_READS.with(|reads| reads.set(0));
+
+        assert!(
+            admin_worktrees_partial(&retained, 2, Instant::now() + Duration::from_secs(1),)
+                .unwrap()
+        );
+        assert_eq!(ADMIN_GITDIR_READS.with(std::cell::Cell::get), 1);
     }
 
     #[test]
@@ -2547,7 +2633,7 @@ mod tests {
         let replacement = root.join("replacement");
         fs::create_dir_all(&root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q", "-b", "main"])
                 .arg(&main)
                 .status()
@@ -2557,7 +2643,7 @@ mod tests {
         commit_fixture(&main);
         for path in [&source, &replacement] {
             assert!(
-                std::process::Command::new("git")
+                fixture_git()
                     .args(["-C"])
                     .arg(&main)
                     .args(["worktree", "add", "--detach", "-q"])
@@ -2593,7 +2679,7 @@ mod tests {
         let replacement = root.join("replacement");
         fs::create_dir_all(&root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q", "-b", "main"])
                 .arg(&main)
                 .status()
@@ -2603,7 +2689,7 @@ mod tests {
         commit_fixture(&main);
         for path in [&source, &replacement] {
             assert!(
-                std::process::Command::new("git")
+                fixture_git()
                     .args(["-C"])
                     .arg(&main)
                     .args(["worktree", "add", "--detach", "-q"])
@@ -2847,7 +2933,7 @@ mod tests {
         let repository = root.join("repo");
         fs::create_dir_all(&root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q", "-b", "main"])
                 .arg(&repository)
                 .status()
@@ -2855,7 +2941,7 @@ mod tests {
                 .success()
         );
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["config", "user.name", "Machine test"])
@@ -2864,7 +2950,7 @@ mod tests {
                 .success()
         );
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["config", "user.email", "machine@example.invalid"])
@@ -2874,7 +2960,7 @@ mod tests {
         );
         fs::write(repository.join("README.md"), "initial\n").unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["add", "README.md"])
@@ -2883,7 +2969,7 @@ mod tests {
                 .success()
         );
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["commit", "-qm", "initial"])
@@ -2941,7 +3027,7 @@ mod tests {
 
         let linked = root.join("linked");
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["worktree", "add", "--detach", "-q"])
@@ -2971,7 +3057,7 @@ mod tests {
 
         let replaced_path = root.join("replaced");
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["worktree", "add", "--detach", "-q"])
@@ -2982,7 +3068,7 @@ mod tests {
         );
         fs::remove_dir_all(&replaced_path).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q"])
                 .arg(&replaced_path)
                 .status()
@@ -3012,7 +3098,7 @@ mod tests {
 
         let missing = root.join("missing");
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["worktree", "add", "--detach", "-q"])
@@ -3024,7 +3110,7 @@ mod tests {
         fs::remove_dir_all(&missing).unwrap();
         let outside = temp.path().join("outside");
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["worktree", "add", "--detach", "-q"])
@@ -3067,7 +3153,7 @@ mod tests {
         let listed_parent = root.join("listed-parent");
         let linked = listed_parent.join("linked");
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&repository)
                 .args(["worktree", "add", "--detach", "-q"])
@@ -3465,7 +3551,7 @@ mod tests {
         let repository = root.join("repo");
         fs::create_dir_all(&root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["init", "-q"])
                 .arg(&repository)
                 .status()
@@ -3550,7 +3636,7 @@ mod tests {
         fs::create_dir_all(repository.join(".git")).unwrap();
         fs::create_dir_all(&root).unwrap();
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&outside)
                 .args(["init", "-q"])
@@ -3559,7 +3645,7 @@ mod tests {
                 .success()
         );
         assert!(
-            std::process::Command::new("git")
+            fixture_git()
                 .args(["-C"])
                 .arg(&outside)
                 .args([
@@ -3613,7 +3699,7 @@ mod tests {
             "a nested invalid .git entry must not use the parent repository"
         );
         assert!(
-            !std::process::Command::new("git")
+            !fixture_git()
                 .args(["-C"])
                 .arg(&outside)
                 .args([

@@ -4,6 +4,7 @@
 
 use std::{
     fs::{self, File, OpenOptions},
+    future::Future,
     io::Write,
     os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
@@ -92,23 +93,21 @@ fn serve() -> anyhow::Result<()> {
     if socket.as_os_str().len() > MAX_SOCKET_PATH {
         bail!("daemon socket path is longer than {MAX_SOCKET_PATH} bytes");
     }
-    let Some(_lock) = try_lock(&state_dir)? else {
-        bail!("another daemon already runs for {}", state_dir.display());
-    };
-    let identity = Identity::load()?;
-    let config_dir = paths::config_dir();
-    let config = ConfigHandle::open(config_file(&config_dir))?;
-    let context = Context {
-        config: Arc::new(config),
-        state_dir,
-        config_dir,
-    };
-    let runtime = tokio::runtime::Runtime::new()?;
-    let result = runtime.block_on(async move {
-        let _ = fs::remove_file(&socket);
-        let listener = UnixListener::bind(&socket)
-            .with_context(|| format!("cannot bind {}", socket.display()))?;
-        fs::set_permissions(&socket, fs::Permissions::from_mode(0o600))?;
+    let server_state_dir = state_dir.clone();
+    let server_socket = socket;
+    run_locked(&state_dir, move || async move {
+        let identity = Identity::load()?;
+        let config_dir = paths::config_dir();
+        let config = ConfigHandle::open(config_file(&config_dir))?;
+        let context = Context {
+            config: Arc::new(config),
+            state_dir: server_state_dir,
+            config_dir,
+        };
+        let _ = fs::remove_file(&server_socket);
+        let listener = UnixListener::bind(&server_socket)
+            .with_context(|| format!("cannot bind {}", server_socket.display()))?;
+        fs::set_permissions(&server_socket, fs::Permissions::from_mode(0o600))?;
         tracing::info!(build = %identity.build_id, "daemon listening");
         let routes = crate::services::routes(&context, identity).await?;
         let server = tonic::transport::Server::builder()
@@ -121,18 +120,24 @@ fn serve() -> anyhow::Result<()> {
             result = &mut server => result?,
             () = shutdown_signal() => {},
         }
-        let _ = fs::remove_file(&socket);
+        let _ = fs::remove_file(&server_socket);
         tracing::info!("daemon stopped");
         anyhow::Ok(())
-    });
-    finish_runtime(runtime, result)
+    })
 }
 
-fn finish_runtime(
-    runtime: tokio::runtime::Runtime,
-    result: anyhow::Result<()>,
-) -> anyhow::Result<()> {
+fn run_locked<F, Fut>(state_dir: &Path, operation: F) -> anyhow::Result<()>
+where
+    F: FnOnce() -> Fut,
+    Fut: Future<Output = anyhow::Result<()>>,
+{
+    let Some(lock) = try_lock(state_dir)? else {
+        bail!("another daemon already runs for {}", state_dir.display());
+    };
+    let runtime = tokio::runtime::Runtime::new()?;
+    let result = runtime.block_on(operation());
     runtime.shutdown_timeout(RUNTIME_SHUTDOWN_TIMEOUT);
+    drop(lock);
     result
 }
 
@@ -156,33 +161,44 @@ mod tests {
     use std::{sync::mpsc, time::Instant};
 
     #[test]
-    fn shutdown_releases_daemon_lock_without_waiting_for_stalled_io() {
+    fn shutdown_keeps_daemon_lock_until_bounded_runtime_shutdown() {
         let directory = tempfile::tempdir().unwrap();
-        let lock = try_lock(directory.path()).unwrap().unwrap();
-        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let state_dir = directory.path().to_owned();
         let (started_tx, started_rx) = mpsc::channel();
         let (release_tx, release_rx) = mpsc::channel();
         let (finished_tx, finished_rx) = mpsc::channel();
-        runtime.spawn_blocking(move || {
-            started_tx.send(()).unwrap();
-            let _ = release_rx.recv_timeout(Duration::from_secs(12));
-            let _ = finished_tx.send(());
+        let started = Instant::now();
+        let runner = std::thread::spawn(move || {
+            run_locked(&state_dir, move || async move {
+                tokio::task::spawn_blocking(move || {
+                    started_tx.send(()).unwrap();
+                    let _ = release_rx.recv_timeout(Duration::from_secs(12));
+                    let _ = finished_tx.send(());
+                });
+                Err(anyhow::anyhow!("server stopped"))
+            })
         });
         started_rx.recv_timeout(Duration::from_secs(1)).unwrap();
-        let started = Instant::now();
-        let result = finish_runtime(runtime, Err(anyhow::anyhow!("server stopped")));
-        drop(lock);
+        let mut released_early = false;
+        while !runner.is_finished() {
+            if try_lock(directory.path()).unwrap().is_some() {
+                released_early = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let result = runner.join().unwrap();
         let elapsed = started.elapsed();
-        let replacement_lock = try_lock(directory.path()).unwrap();
         let _ = release_tx.send(());
         finished_rx.recv_timeout(Duration::from_secs(1)).unwrap();
 
+        assert!(!released_early);
         assert!(elapsed >= RUNTIME_SHUTDOWN_TIMEOUT);
         assert!(
             elapsed < Duration::from_secs(10),
             "shutdown took {elapsed:?}"
         );
-        assert!(replacement_lock.is_some());
+        assert!(try_lock(directory.path()).unwrap().is_some());
         assert_eq!(result.unwrap_err().to_string(), "server stopped");
     }
 }
