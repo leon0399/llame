@@ -31,4 +31,6 @@ export const RepositoryFailureResponseCode = {
   machine_identity_mismatch: "machine_identity_mismatch",
   machine_update_required: "machine_update_required",
   git_failed: "git_failed",
+  worktree_inventory_busy: "worktree_inventory_busy",
+  worktree_inventory_limit: "worktree_inventory_limit",
 } as const;

@@ -3498,7 +3498,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/RepositoryResponse"
+                    "$ref": "#/components/schemas/RepositoryListResponse"
                   }
                 }
               }
@@ -3901,6 +3901,100 @@
           }
         ],
         "summary": "List the owner's checkouts with their bound chats",
+        "tags": ["checkouts"]
+      }
+    },
+    "/api/v1/checkouts/{id}/worktrees": {
+      "get": {
+        "operationId": "listCheckoutWorktrees",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutWorktreeTreeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed checkout id"
+          },
+          "401": {
+            "description": ""
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryFailureResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryFailureResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryFailureResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryFailureResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RepositoryFailureResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookie": []
+          },
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read one owner's main checkout worktree inventory",
         "tags": ["checkouts"]
       }
     },
@@ -8170,7 +8264,9 @@
               "machine_unavailable",
               "machine_identity_mismatch",
               "machine_update_required",
-              "git_failed"
+              "git_failed",
+              "worktree_inventory_busy",
+              "worktree_inventory_limit"
             ]
           },
           "message": {
@@ -8178,6 +8274,69 @@
           }
         },
         "required": ["statusCode", "error", "code", "message"]
+      },
+      "RepositoryProjectSummaryResponse": {
+        "type": "object",
+        "properties": {
+          "projectId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "alias": {
+            "type": "string"
+          },
+          "archivedAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": ["projectId", "name", "alias", "archivedAt"]
+      },
+      "RepositoryListResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "ownerUserId": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "canonicalRemote": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RepositoryProjectSummaryResponse"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "ownerUserId",
+          "displayName",
+          "canonicalRemote",
+          "createdAt",
+          "updatedAt",
+          "projects"
+        ]
       },
       "UpdateRepositoryDto": {
         "type": "object",
@@ -8333,6 +8492,322 @@
           "leaseChatId",
           "createdAt",
           "updatedAt"
+        ]
+      },
+      "CheckoutWorktreeOwnerMetadataResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "repositoryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "executorId": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "enum": ["main", "worktree"]
+          },
+          "parentCheckoutId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "chatIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "leaseChatId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "repositoryId",
+          "executorId",
+          "path",
+          "kind",
+          "parentCheckoutId",
+          "chatIds",
+          "leaseChatId"
+        ]
+      },
+      "CheckoutWorktreeObservedResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["observed"]
+          },
+          "path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string",
+            "nullable": true
+          },
+          "head": {
+            "type": "string",
+            "nullable": true
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "prunable": {
+            "type": "boolean"
+          },
+          "pathState": {
+            "type": "string",
+            "enum": ["present"]
+          }
+        },
+        "required": [
+          "state",
+          "path",
+          "branch",
+          "head",
+          "locked",
+          "prunable",
+          "pathState"
+        ]
+      },
+      "CheckoutWorktreeDirectoryMissingResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["directory_missing"]
+          },
+          "path": {
+            "type": "string"
+          },
+          "branch": {
+            "type": "string",
+            "nullable": true
+          },
+          "head": {
+            "type": "string",
+            "nullable": true
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "prunable": {
+            "type": "boolean"
+          },
+          "pathState": {
+            "type": "string",
+            "enum": ["missing"]
+          }
+        },
+        "required": [
+          "state",
+          "path",
+          "branch",
+          "head",
+          "locked",
+          "prunable",
+          "pathState"
+        ]
+      },
+      "CheckoutWorktreePermissionDeniedResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["permission_denied"]
+          }
+        },
+        "required": ["state"]
+      },
+      "CheckoutWorktreeRegistrationMissingResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["git_registration_missing"]
+          }
+        },
+        "required": ["state"]
+      },
+      "CheckoutWorktreeUnknownResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["unknown"]
+          },
+          "path": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "prunable": {
+            "type": "boolean"
+          },
+          "pathState": {
+            "type": "string",
+            "enum": ["unknown"]
+          }
+        },
+        "required": ["state"]
+      },
+      "CheckoutWorktreeDiscoveredUnknownResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": ["unknown"]
+          },
+          "path": {
+            "type": "string"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "prunable": {
+            "type": "boolean"
+          },
+          "pathState": {
+            "type": "string",
+            "enum": ["unknown"]
+          }
+        },
+        "required": ["state", "path", "locked", "prunable", "pathState"]
+      },
+      "RegisteredCheckoutWorktreeEntryResponse": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["registered"]
+          },
+          "checkout": {
+            "$ref": "#/components/schemas/CheckoutWorktreeOwnerMetadataResponse"
+          },
+          "observation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeObservedResponse"
+              },
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeDirectoryMissingResponse"
+              },
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreePermissionDeniedResponse"
+              },
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeRegistrationMissingResponse"
+              },
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeUnknownResponse"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "state",
+              "mapping": {
+                "observed": "#/components/schemas/CheckoutWorktreeObservedResponse",
+                "directory_missing": "#/components/schemas/CheckoutWorktreeDirectoryMissingResponse",
+                "permission_denied": "#/components/schemas/CheckoutWorktreePermissionDeniedResponse",
+                "git_registration_missing": "#/components/schemas/CheckoutWorktreeRegistrationMissingResponse",
+                "unknown": "#/components/schemas/CheckoutWorktreeUnknownResponse"
+              }
+            }
+          }
+        },
+        "required": ["kind", "checkout", "observation"]
+      },
+      "DiscoveredCheckoutWorktreeEntryResponse": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["discovered"]
+          },
+          "observation": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeObservedResponse"
+              },
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeDirectoryMissingResponse"
+              },
+              {
+                "$ref": "#/components/schemas/CheckoutWorktreeDiscoveredUnknownResponse"
+              }
+            ],
+            "discriminator": {
+              "propertyName": "state",
+              "mapping": {
+                "observed": "#/components/schemas/CheckoutWorktreeObservedResponse",
+                "directory_missing": "#/components/schemas/CheckoutWorktreeDirectoryMissingResponse",
+                "unknown": "#/components/schemas/CheckoutWorktreeDiscoveredUnknownResponse"
+              }
+            }
+          }
+        },
+        "required": ["kind", "observation"]
+      },
+      "CheckoutWorktreeTreeResponse": {
+        "type": "object",
+        "properties": {
+          "main": {
+            "$ref": "#/components/schemas/RegisteredCheckoutWorktreeEntryResponse"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/RegisteredCheckoutWorktreeEntryResponse"
+                },
+                {
+                  "$ref": "#/components/schemas/DiscoveredCheckoutWorktreeEntryResponse"
+                }
+              ],
+              "discriminator": {
+                "propertyName": "kind",
+                "mapping": {
+                  "registered": "#/components/schemas/RegisteredCheckoutWorktreeEntryResponse",
+                  "discovered": "#/components/schemas/DiscoveredCheckoutWorktreeEntryResponse"
+                }
+              }
+            }
+          },
+          "mainRoot": {
+            "type": "string"
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "complete": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "main",
+          "entries",
+          "mainRoot",
+          "observedAt",
+          "expiresAt",
+          "complete"
         ]
       },
       "UpdateCheckoutDto": {

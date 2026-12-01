@@ -3,6 +3,7 @@ summary: "Registering the git repositories and checkouts a Chat can start from, 
 read_when:
   - you want llame to know which clone or worktree a Chat runs on
   - you need to register, inspect, or remove a checkout
+  - you need a live worktree inventory or must diagnose a partial tree
   - you are linking a Project to a repository or setting its isolation policy
   - you are editing, saving, or clearing a Project's instructions on the
     Project page
@@ -23,10 +24,12 @@ canonical `machine://` path on one Machine, either a `main` clone or a `worktree
 repositories, aliases, checkouts, and worktree leases, and one path may be
 registered by two users independently.
 
-The records are intent, not observation. llame never sweeps a Machine, never
-reconciles a row against `git worktree list`, and never deletes a directory:
-removing a checkout or a repository deletes rows only. A Chat keeps its stored
-Workspace path, and its next Run re-checks that binding as before.
+The records describe registrations. A separate live inventory compares them
+with the main checkout's Git worktrees. Inventory reads never register
+discovered paths, delete missing rows, or sweep a Machine.
+Removing a checkout or repository record preserves its directory. Physical
+worktree removal requires its separate owner action. A Chat keeps its stored
+Workspace path, and its next Run re-checks that binding.
 
 One remote names one repository of an owner. An alias may not name a remote
 that is already another repository's canonical remote, and a repository may not
@@ -70,7 +73,7 @@ Machine, the host Machine included, runs its git on its daemon, so a result path
 outside that daemon's registered roots is its refusal: the route answers `403`
 `permission_denied` and stores no row.
 
-Every Machine must run the Rust daemon using protocol version 5; see
+Every Machine must run a Rust daemon with the API's protocol version. See
 [remote Machines](machines.md#install-the-daemon). A daemon with an incompatible
 protocol is refused before repository operations begin. An unavailable host
 daemon answers `503` `machine_unavailable` without starting a repository
@@ -100,6 +103,9 @@ curl -X POST localhost:3001/api/v1/checkouts -b "session=…" \
 # Every checkout with the Chats bound to it and the Chat that leased a worktree.
 curl 'localhost:3001/api/v1/checkouts?repositoryId=<id>' -b "session=…"
 
+# One main checkout and its real linked worktrees, observed together.
+curl 'localhost:3001/api/v1/checkouts/<main-checkout-id>/worktrees' -b "session=…"
+
 # Placement override for new worktrees of a main checkout.
 curl -X PATCH localhost:3001/api/v1/checkouts/<id> -b "session=…" \
   -H 'content-type: application/json' -d '{"worktreeBase":"machine://devl/home/me/trees"}'
@@ -111,6 +117,34 @@ curl -X DELETE localhost:3001/api/v1/repositories/<id> -b "session=…"
 # Remove one clean worktree directory, then its row and lease.
 curl -X DELETE localhost:3001/api/v1/checkouts/<id>/worktree -b "session=…"
 ```
+
+### Live worktree inventory
+
+Use the worktree-inventory route with an owned `main` checkout identifier.
+A linked-worktree identifier is invalid. The API checks ownership and root
+policy before it asks the Machine for Git data.
+
+The response combines owner registration metadata with a timestamped daemon
+inventory. It distinguishes observed registrations, discovered paths, missing
+Git registrations, and unavailable observations. A missing Git registration
+does not prove that the directory is absent. A partial or failed read does
+not prove that any registration is missing.
+
+Register a discovered path explicitly before it has checkout-management
+actions. The registration operation checks the path again. A denied live
+observation exposes no observed ref or newly resolved locator. The owner's
+stored registration metadata remains available.
+
+The daemon shares concurrent reads of the same main checkout and reuses a
+successful snapshot for five seconds. It admits at most two distinct listings
+at once and returns a busy result when both slots are occupied. Expanding one
+tree does not run one Git inspection per row. Reads have a five-second budget
+and do not fetch remotes or prune Git metadata.
+
+If the Machine is offline, retain the registered inventory and retry explicitly
+after it recovers. If the result is partial, do not treat absent observations
+as deleted directories. For an update-required failure, deploy matching API
+and daemon versions before retrying. No inventory failure deletes records.
 
 ### Registration
 
@@ -160,14 +194,14 @@ or `machine_update_required`.
 Every Machine daemon, the host Machine's included, answers six typed methods,
 and no owner or model string ever becomes a command line:
 
-| Method               | Inputs                                     | Answer                                                                        |
-| -------------------- | ------------------------------------------ | ----------------------------------------------------------------------------- |
-| `git.inspect`        | `path`                                     | toplevel, common directory, linked flag, main worktree, remotes, branch, head |
-| `git.locate`         | `path`                                     | the nearest `.git` entry inside the registered roots, found without git       |
-| `git.state`          | `path`, `gitEntry`, `limit`, `submodules`  | branch, head, upstream, operation, change counts, and listed changed paths    |
-| `git.worktreeAdd`    | `source`, `branch`, `baseRef`, `directory` | the new worktree's path, branch, and head                                     |
-| `git.worktreeList`   | `source`                                   | each worktree: path, branch, head, locked, prunable                           |
-| `git.worktreeRemove` | `path`                                     | success, or the git standard error                                            |
+| Method               | Inputs                                     | Answer                                                                         |
+| -------------------- | ------------------------------------------ | ------------------------------------------------------------------------------ |
+| `git.inspect`        | `path`                                     | toplevel, common directory, linked flag, main worktree, remotes, branch, head  |
+| `git.locate`         | `path`                                     | the nearest `.git` entry inside the registered roots, found without git        |
+| `git.state`          | `path`, `gitEntry`, `limit`, `submodules`  | branch, head, upstream, operation, change counts, and listed changed paths     |
+| `git.worktreeAdd`    | `source`, `branch`, `baseRef`, `directory` | the new worktree's path, branch, and head                                      |
+| `git.worktreeList`   | `source`                                   | main root, timestamps, completeness, and worktrees with refs and path evidence |
+| `git.worktreeRemove` | `path`                                     | success, or the git standard error                                             |
 
 Each call takes one strict object, passes git an argument vector, runs under the
 fixed environment with an empty hooks directory and `core.fsmonitor=false`, and
@@ -515,6 +549,8 @@ it. A registration answers with that same row, so a Chat bound to the path
 before the registration is listed there too. A lease is a receipt, not a reservation: a second Chat may bind a leased
 path, and a fork copies its binding without writing a lease.
 
-`GET /api/v1/repositories` and `POST /api/v1/repositories/:id/aliases` are the
-other read and declaration surfaces; a repository lists its checkouts through
-the filtered checkout list.
+`GET /api/v1/repositories` includes the owner's linked Project associations.
+Repositories without Project links remain in the list. Declare alternate
+remotes through `POST /api/v1/repositories/:id/aliases`.
+Use the filtered checkout list for stored records and the
+[live inventory](#live-worktree-inventory) for current observations.

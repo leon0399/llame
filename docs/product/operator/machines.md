@@ -243,9 +243,9 @@ to answer for the name gets `machine_identity_mismatch`. Set
 
 ## Upgrading
 
-Protocol version 4 is the gRPC contract. Every Machine daemon must report
-exactly that version; a daemon with another version shows as "update required"
-until you replace the binary. Run `llame-machine info` on each box to read the
+Each Machine daemon must report the protocol version expected by the API.
+A daemon with another version shows as "update required" until you deploy a
+compatible binary. Run `llame-machine info` on each box to read the
 release, the build, the protocol version, and the instance id. An older Node
 daemon cannot answer at all and shows as offline.
 

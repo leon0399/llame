@@ -36,17 +36,47 @@ type Owner = { readonly id: string; readonly cookie: string };
 
 type CheckoutIds = { readonly main: string; readonly child: string };
 
-const entrySchema = z.looseObject({
-  kind: z.enum(['registered', 'discovered']),
-  checkout: z.looseObject({ id: z.guid() }).optional(),
-  observation: z.looseObject({ state: z.string() }),
+const metadataSchema = z.strictObject({
+  id: z.guid(),
+  repositoryId: z.guid(),
+  executorId: z.string(),
+  path: z.string(),
+  kind: z.enum(['main', 'worktree']),
+  parentCheckoutId: z.guid().nullable(),
+  chatIds: z.array(z.guid()),
+  leaseChatId: z.guid().nullable(),
 });
 
-const treeSchema = z.looseObject({
-  main: entrySchema,
-  entries: z.array(entrySchema),
+const observationSchema = z.strictObject({
+  state: z.literal('observed'),
+  path: z.string(),
+  branch: z.string().nullable(),
+  head: z.string().nullable(),
+  locked: z.boolean(),
+  prunable: z.boolean(),
+  pathState: z.literal('present'),
+});
+
+const registeredSchema = z.strictObject({
+  kind: z.literal('registered'),
+  checkout: metadataSchema,
+  observation: observationSchema,
+});
+
+const discoveredSchema = z.strictObject({
+  kind: z.literal('discovered'),
+  observation: observationSchema,
+});
+
+const treeSchema = z.strictObject({
+  main: registeredSchema,
+  entries: z.array(
+    z.discriminatedUnion('kind', [registeredSchema, discoveredSchema]),
+  ),
   complete: z.boolean(),
   mainRoot: z.string(),
+  observedAt: z.string().datetime(),
+  expiresAt: z.string().datetime(),
 });
 
 describe('checkout worktree inventory HTTP isolation', () => {
@@ -74,6 +104,7 @@ describe('checkout worktree inventory HTTP isolation', () => {
           complete: true,
           worktrees: [MAIN, LINKED, DISCOVERED].map((path) => ({
             path,
+            canonicalPath: path,
             branch: 'main',
             head: HEAD,
             locked: false,
@@ -235,7 +266,7 @@ describe('checkout worktree inventory HTTP isolation', () => {
       .expect(200);
 
     const tree = treeSchema.parse(response.body);
-    expect(tree.main.checkout?.id).toBe(owned.main);
+    expect(tree.main.checkout.id).toBe(owned.main);
     expect(tree.complete).toBe(true);
     expect(tree.mainRoot).toBe(MAIN);
     expect(tree.entries).toMatchObject([
@@ -250,7 +281,7 @@ describe('checkout worktree inventory HTTP isolation', () => {
       },
     ]);
     expect(tree.entries).toHaveLength(2);
-    expect(tree.entries[1]?.checkout).toBeUndefined();
+    expect(tree.entries[1]).not.toHaveProperty('checkout');
     expect(
       daemonRequests().filter((method) => method === 'git.worktreeList'),
     ).toHaveLength(before + 1);
