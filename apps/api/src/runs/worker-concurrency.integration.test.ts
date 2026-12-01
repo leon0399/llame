@@ -25,6 +25,7 @@ import { MessagesRepository } from '../chats/chats-repository';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { RunWaitService } from './run-wait.service';
 import { MediaService } from '../media/media.service';
+import { runs } from '../db/schema';
 import { searchChatDocuments } from '../db/schema/search';
 import { waitFor } from '../testing/support';
 import {
@@ -376,14 +377,15 @@ describeIfDb(
         // (a) The datastore itself refuses a second non-terminal run for the
         // SAME chat — the queue never offers two claimable jobs for one
         // chat, independent of any application-level check, even at
-        // concurrency 3. Drizzle surfaces the driver error as a generic
-        // "Failed query" wrapper; the constraint name is on the postgres.js
-        // cause, same as chat-loop.service.ts's own isInflightUniqueViolation.
+        // concurrency 3. Insert directly under RLS: repository admission also
+        // takes the Chat lock, which this datastore-only probe must not hold
+        // while the unique-index check waits for worker startup writes.
+        // Drizzle keeps the constraint name on the postgres.js cause.
         let violation: unknown;
 
         try {
           await harness.tenantDb.runAs(userId, (tx) =>
-            new RunsRepository(tx).create({
+            tx.insert(runs).values({
               chatId: seed.chatId,
               // Reusing the existing message id is fine here: the
               // constraint under test is the partial unique index on
@@ -391,6 +393,7 @@ describeIfDb(
               messageId: seed.userMessage.id,
               userId,
               modelId: hangModel,
+              selector: hangModel,
             }),
           );
         } catch (error) {
@@ -398,6 +401,7 @@ describeIfDb(
         }
 
         expect(violation).toBeDefined();
+        expect(violation).toHaveProperty('cause.code', '23505');
         expect(isInflightUniqueViolation(violation)).toBe(true);
 
         // (b) A DIFFERENT message for the same chat 409s via the real
