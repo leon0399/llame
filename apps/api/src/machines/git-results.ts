@@ -73,26 +73,18 @@ function readOptionalHead(
   return /^0{40}(?:0{24})?$/u.test(head.value) ? { value: null } : head;
 }
 
-function readTimestamp(value: SerializableValue): string | undefined {
-  if (!isText(value) || !RFC3339_TIMESTAMP.safeParse(value).success)
-    return undefined;
-  const year = Number(value.slice(0, 4));
-  const month = Number(value.slice(5, 7));
-  const day = Number(value.slice(8, 10));
-  const calendar = new Date(Date.UTC(year, month - 1, day));
+const RFC3339_TIMESTAMP = z.string().datetime({ offset: true });
 
+function readTimestamp(value: SerializableValue): string | undefined {
   if (
-    Number.isNaN(Date.parse(value)) ||
-    calendar.getUTCFullYear() !== year ||
-    calendar.getUTCMonth() !== month - 1 ||
-    calendar.getUTCDate() !== day
+    !isText(value) ||
+    !RFC3339_TIMESTAMP.safeParse(value).success ||
+    Number.isNaN(Date.parse(value))
   )
     return undefined;
 
   return value;
 }
-
-const RFC3339_TIMESTAMP = z.string().datetime({ offset: true });
 
 const STDERR_FAILURE_TYPES = [
   'not_a_repository',

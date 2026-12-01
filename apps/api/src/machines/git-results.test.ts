@@ -379,6 +379,29 @@ describe('readGitWorktreeAddResult', () => {
 });
 
 describe('readGitWorktreeListResult', () => {
+  it('accepts RFC3339 timestamps with years below 100', () => {
+    expect(
+      readGitWorktreeListResult(
+        {
+          status: 'ok',
+          mainRoot: 'machine://devl/srv/app',
+          observedAt: '0001-01-01T00:00:00Z',
+          expiresAt: '0099-12-31T23:59:59Z',
+          complete: true,
+          worktrees: [],
+        },
+        MACHINE,
+      ),
+    ).toEqual({
+      status: 'ok',
+      mainRoot: 'machine://devl/srv/app',
+      observedAt: '0001-01-01T00:00:00Z',
+      expiresAt: '0099-12-31T23:59:59Z',
+      complete: true,
+      worktrees: [],
+    });
+  });
+
   it('accepts every worktree and re-encodes its raw path', () => {
     expect(
       readGitWorktreeListResult(
