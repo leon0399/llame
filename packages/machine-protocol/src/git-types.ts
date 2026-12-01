@@ -207,6 +207,7 @@ export type GitWorktreeListResult =
 export type GitWorktreeRemoveParams = {
   readonly envelope: RequestEnvelope;
   readonly path: string;
+  readonly repository: string;
   readonly force?: boolean;
   readonly options: NativeDisplayOptions;
 };

@@ -697,6 +697,7 @@ describe('ExecutorGit.inspect', () => {
     const removal = removed.executors.removeWorktree(
       removed.executors.locate(LOCATOR),
       `${LOCATOR}/.llame-worktrees/probe/probe`,
+      { repository: LOCATOR },
     );
 
     const removeSession = await removed.peer.session(0);

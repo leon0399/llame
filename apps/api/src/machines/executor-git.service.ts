@@ -363,7 +363,7 @@ export class ExecutorGit {
   async removeWorktree(
     target: ExecutorTarget,
     address: string,
-    removal: { readonly force?: boolean } = {},
+    removal: { readonly repository: string; readonly force?: boolean },
   ): Promise<GitWorktreeRemoveResult> {
     return askGit(this.connector, target.machine, GIT_WORKTREE_REMOVE_METHOD, {
       build: (envelope, options) => ({
@@ -371,6 +371,7 @@ export class ExecutorGit {
         options,
         path: this.executorPath(target, address),
         force: removal.force ?? false,
+        repository: this.executorPath(target, removal.repository),
       }),
       read: readGitWorktreeRemoveResult,
     });

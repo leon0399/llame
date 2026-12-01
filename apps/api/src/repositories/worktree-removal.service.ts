@@ -60,6 +60,14 @@ export class WorktreeRemovalService {
         );
       }
 
+      const parentPath = await removal.parentPath(ownerUserId, checkout);
+
+      if (parentPath === undefined)
+        throw repositoryFailure(
+          'invalid_path',
+          'The parent checkout is unavailable.',
+        );
+
       if (!force)
         await this.refuseUnsafe(repository, ownerUserId, checkout, target);
 
@@ -69,6 +77,7 @@ export class WorktreeRemovalService {
         checkout,
         target,
         force,
+        parentPath,
       });
     });
   }
@@ -178,11 +187,13 @@ export class WorktreeRemovalService {
     checkout: Checkout;
     target: ExecutorTarget;
     force: boolean;
+    parentPath: string;
   }): Promise<void> {
-    const { repository, ownerUserId, checkout, target, force } = input;
+    const { repository, ownerUserId, checkout, target, force, parentPath } =
+      input;
 
     const removed = await this.executors
-      .removeWorktree(target, checkout.path, { force })
+      .removeWorktree(target, checkout.path, { force, repository: parentPath })
       .catch((error: unknown) => throwExecutorFailure(error));
 
     if (removed.status === 'error') {

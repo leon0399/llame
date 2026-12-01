@@ -433,6 +433,7 @@ async fn worktree_mutations_reject_empty_request_ids() {
     ));
     let response = client
         .delete_worktree(DeleteWorktreeRequest {
+            repository: absolute(&repo),
             force: false,
             request_id: String::new(),
             path: absolute(&valid_path),
@@ -666,6 +667,7 @@ async fn worktree_create_list_delete_and_invalid_branch() {
     assert_eq!(wts.worktrees.len(), 2);
     let response = client
         .delete_worktree(DeleteWorktreeRequest {
+            repository: absolute(&repo),
             force: false,
             request_id: "delete-1".into(),
             path: absolute(&path),
@@ -680,6 +682,7 @@ async fn worktree_create_list_delete_and_invalid_branch() {
     assert!(!path.exists());
     let replay = client
         .delete_worktree(DeleteWorktreeRequest {
+            repository: absolute(&repo),
             force: false,
             request_id: "delete-1".into(),
             path: absolute(&path),
@@ -1708,9 +1711,10 @@ async fn xdg_config_home_ignore_does_not_qualify_a_file() {
     );
 }
 
-async fn delete(client: &mut Client, path: &Path) -> delete_worktree_response::Result {
+async fn delete(client: &mut Client, repo: &Path, path: &Path) -> delete_worktree_response::Result {
     client
         .delete_worktree(DeleteWorktreeRequest {
+            repository: absolute(&repo),
             force: false,
             request_id: format!("delete-{}", path.display()),
             path: absolute(path),
@@ -1735,7 +1739,7 @@ async fn an_edited_ignored_copy_does_not_block_removal() {
     created(&mut client, &repo, &path).await;
     write(&path.join(".env"), "SECRET=edited\n");
     assert!(matches!(
-        delete(&mut client, &path).await,
+        delete(&mut client, &repo, &path).await,
         delete_worktree_response::Result::Deleted(_)
     ));
     assert!(!path.exists());
@@ -1771,7 +1775,7 @@ async fn a_tracked_overwrite_blocks_removal_as_dirty() {
         create_worktree_response::Result::Worktree(_)
     ));
     assert!(matches!(
-        delete(&mut client, &path).await,
+        delete(&mut client, &repo, &path).await,
         delete_worktree_response::Result::Failure(_)
     ));
     assert!(path.exists());

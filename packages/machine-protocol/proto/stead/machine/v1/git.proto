@@ -262,6 +262,8 @@ message DeleteWorktreeRequest {
   string request_id = 1;
   string path = 2;
   bool force = 3;
+  // The recorded parent repository; target paths are never canonicalized.
+  string repository = 4;
 }
 
 message DeleteWorktreeResponse {

@@ -304,9 +304,11 @@ Ordinary removal reads Git status and refuses dirty or unpushed work. Without
 a usable upstream, HEAD must match the base commit recorded by the lease.
 Refusals return `409` `worktree_not_clean`.
 
-Explicit force uses `DELETE /api/v1/checkouts/:id/worktree?force=true` and Git's
-`worktree remove --force`. It discards uncommitted files and bypasses the
-upstream checks. It keeps attached branches and does not unlock locked
+Explicit force uses `DELETE /api/v1/checkouts/:id/worktree?force=true`. It
+discards uncommitted files and bypasses the upstream checks. The daemon deletes
+the selected entry without following symlinks, then removes only its Git
+registration. A symlink is unlinked; its target remains untouched. Symlinked
+ancestor directories are refused. It keeps attached branches and does not unlock locked
 worktrees. Detached commits can become unreachable.
 
 Both modes enforce owner and host access checks. Existing active Runs or

@@ -119,6 +119,9 @@ it.each(runCases)(
         status,
       });
       const repository = new CheckoutRemovalRepository(tx);
+      expect(await repository.parentPath(f.owner, f.checkout)).toBe(
+        'machine://fixture/main',
+      );
       const ids = await repository.lockCheckoutChats(f.owner, f.checkout);
       expect(ids.sort()).toEqual([f.chatId, f.leaseChatId].sort());
       expect(await repository.hasActiveCheckoutWork(f.owner, ids)).toBe(busy);

@@ -33,6 +33,27 @@ export class CheckoutRemovalRepository {
     return checkout;
   }
 
+  async parentPath(
+    ownerUserId: string,
+    checkout: Checkout,
+  ): Promise<string | undefined> {
+    if (checkout.parentCheckoutId === null) return undefined;
+
+    const [parent] = await this.db
+      .select({ path: checkouts.path })
+      .from(checkouts)
+      .where(
+        and(
+          eq(checkouts.ownerUserId, ownerUserId),
+          eq(checkouts.id, checkout.parentCheckoutId),
+          eq(checkouts.kind, 'main'),
+          eq(checkouts.executorId, checkout.executorId),
+        ),
+      );
+
+    return parent?.path;
+  }
+
   /** Hold the existing Chat admission fence through removal, including its lease Chat. */
   async lockCheckoutChats(
     ownerUserId: string,

@@ -400,6 +400,7 @@ export const gitHandlers: GitHandlers = {
         requestId: randomUUID(),
         path: hostPath(session, params.path),
         force: params.force ?? false,
+        repository: hostPath(session, params.repository),
       },
       session.callOptions(options),
     );

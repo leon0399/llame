@@ -20,7 +20,11 @@ when those Chats have a nonterminal Run or running job. Keep these existing
 row locks through Git removal and metadata cleanup so new work on the locked
 Chats cannot start between the busy check and deletion.
 
-Use the existing Git RPC and idempotency cache. Delete the checkout row only
+Use the existing Git RPC and idempotency cache. Carry the recorded parent
+repository separately, so deletion never resolves the target through a link.
+Pin parent directories without following symlinks, remove the selected entry
+with no-follow filesystem operations, and remove only its matching Git
+administrative entry. Delete the checkout row only
 after Git confirms success. On failure or timeout, retain the row and display
 the error. Add no execution-path tables, acknowledgement protocols, physical
 alias registry, durable removal state machine, or operator recovery command.
@@ -29,9 +33,9 @@ track arbitrary external processes or filesystem aliases.
 
 ### D2: Explicit force removal retains authorization
 
-Extend `DELETE /api/v1/checkouts/:id/worktree` with an optional `force` query parameter. Accept only the literal values `true` and `false`, default false, and reject malformed or repeated values with 422. Force removal uses `DELETE /api/v1/checkouts/:id/worktree?force=true`; no request body selects force. Carry that choice through the typed Machine protocol. The daemon adds one `--force` flag only for the explicit force operation. It must not force-unlock a locked worktree or delete its branch.
+Extend `DELETE /api/v1/checkouts/:id/worktree` with an optional `force` query parameter. Accept only the literal values `true` and `false`, default false, and reject malformed or repeated values with 422. Force removal uses `DELETE /api/v1/checkouts/:id/worktree?force=true`; no request body selects force. Carry that choice through the typed Machine protocol. The daemon uses the force choice to bypass ordinary dirty-worktree checks. It must not unlock a locked worktree or delete its branch.
 
-Both modes verify ownership, configured Machine identity, current path authorization, and known active use. Ordinary removal reads Git state and applies dirty, unpushed, and missing-base/upstream checks. Force delegates directly to Git with one explicit force flag after authorization and the busy check. A detached HEAD with commits has no branch to retain; the confirmation must state that its commits can become unreachable.
+Both modes verify ownership, configured Machine identity, current path authorization, and known active use. Ordinary removal reads Git state and applies dirty, unpushed, and missing-base/upstream checks. Force permits no-follow removal after authorization and the busy check. A detached HEAD with commits has no branch to retain; the confirmation must state that its commits can become unreachable.
 
 Delete the checkout row only after confirmed filesystem removal. A missing lease remains safe-mode refusal when upstream proof is absent. Force provides an explicit route for this case without reconstructing lost lease history or changing existing migrations.
 
@@ -85,7 +89,7 @@ Show the branch and abbreviated commit together and make the full commit availab
 ## Threats and trade-offs
 
 - R1: Owner A can target owner B's checkout ID. Resolve ownership before admission or daemon access; prove 404 and zero calls.
-- R2: A path can change through symlinks or directory replacement. Recheck canonical identity and enforce daemon registered roots before each effect.
+- R2: A path can change through symlinks. Keep the target literal, pin its ancestors without following links, unlink a selected symlink, and clean only the registration recorded by its owned parent repository.
 - R3: A timeout can leave deletion outcome uncertain. Retain the checkout record and display the failure; do not retry automatically.
 - R4: Existing Chat records do not identify external processes or filesystem aliases. Do not describe the busy check as a universal filesystem-use guarantee.
 - R5: A ref can change after inspection. Timestamp observations and recheck all deletion preconditions at mutation time.

@@ -450,7 +450,9 @@ async function refuseElsewhere(
   let removed: GitWorktreeRemoveResult;
 
   try {
-    removed = await executors.removeWorktree(target, address);
+    removed = await executors.removeWorktree(target, address, {
+      repository: plan.mainClone,
+    });
   } catch (error) {
     return executorFailure(error, target.machine, plan.directory);
   }

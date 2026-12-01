@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -48,6 +49,7 @@ for (const name of execFileSync('git', ['rev-parse', '--local-env-vars'])
 const CREATED_AT = new Date('2026-10-24T00:00:00.000Z');
 
 const created: Array<string> = [];
+const parentRepositories = new Map<string, string>();
 const connectors: Array<MachineConnector> = [];
 
 afterEach(() => {
@@ -58,6 +60,8 @@ afterEach(() => {
   for (const directory of created.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
+
+  parentRepositories.clear();
 });
 
 function tempDirectory(prefix = 'worktree-removal-'): string {
@@ -94,6 +98,11 @@ function clone(): string {
 function worktree(source: string, branch: string) {
   const directory = join(tempDirectory(), branch.replaceAll('/', '-'));
   runGit(source, ['worktree', 'add', '--quiet', '-b', branch, directory]);
+
+  parentRepositories.set(
+    `machine://${MACHINE}${directory}`,
+    `machine://${MACHINE}${source}`,
+  );
 
   return { directory, head: runGit(directory, ['rev-parse', 'HEAD']).trim() };
 }
@@ -190,6 +199,13 @@ function service(
     CheckoutRemovalRepository.prototype,
     'lockCheckoutChats',
   ).mockResolvedValue(['chat-1']);
+
+  vi.spyOn(
+    CheckoutRemovalRepository.prototype,
+    'parentPath',
+  ).mockImplementation((_owner, checkout) =>
+    Promise.resolve(parentRepositories.get(checkout.path) ?? at('/repo')),
+  );
 
   const config = options.config ?? configWith();
 
@@ -770,6 +786,7 @@ it('explicit force bypasses dirty and upstream checks and is forwarded to Git', 
 
   expect(remove).toHaveBeenCalledWith(expect.anything(), at(tree.directory), {
     force: true,
+    repository: at(source),
   });
   expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
 });
@@ -798,3 +815,30 @@ it.each([false, true])(
     expect(existsSync(tree.directory)).toBe(true);
   },
 );
+
+it('force keeps the selected path literal instead of resolving its symlink', async () => {
+  const source = clone();
+  const tree = worktree(source, 'llame/registered');
+  const other = worktree(source, 'llame/other');
+  rmSync(tree.directory, { recursive: true });
+  symlinkSync(other.directory, tree.directory);
+  const git = executors();
+  const canonical = vi.spyOn(git, 'canonical');
+
+  const remove = vi
+    .spyOn(git, 'removeWorktree')
+    .mockResolvedValue({ status: 'ok' });
+
+  const { removal, deleteCheckout } = service({ executors: git });
+  rowOf(checkoutRow(tree.directory));
+
+  await removal.remove('owner-1', 'checkout-1', true);
+
+  expect(canonical).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledWith(expect.anything(), at(tree.directory), {
+    force: true,
+    repository: at(source),
+  });
+  expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
+  expect(existsSync(other.directory)).toBe(true);
+});

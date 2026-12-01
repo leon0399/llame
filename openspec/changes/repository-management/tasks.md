@@ -32,8 +32,8 @@ Feature [#2042](https://github.com/leon0399/llame/issues/2042) owns the change. 
 - [x] 2.1 Remove the discarded execution-path schema and migrations. Reuse existing lifecycle records; verify no new tables or SQL migrations remain. Record the one-migration-per-PR rule.
 - [ ] 2.2 Guard removal with existing checkout and Chat row locks, nonterminal Runs, and running jobs. Verify known bound and lease Chat use, owner isolation, and concurrent admission against the locked Chat.
 - [ ] 2.3 Retain checkout metadata on Git failure or timeout. Verify no automatic mutation retry or force escalation.
-- [ ] 2.4 Validate the force query, forward it through the existing Git RPC, and add exactly one force flag. Verify ordinary behavior, malformed/repeated input, body input, policy, and foreign IDs.
-- [ ] 2.5 Verify temporary Git repositories: dirty refusal, explicit force removal, locked refusal, branch retention, and registration cleanup.
+- [ ] 2.4 Validate the force query, forward it through the existing Git RPC, and retain the parent repository separately from the target. Verify ordinary behavior, malformed/repeated input, body input, policy, and foreign IDs.
+- [x] 2.5 Verify temporary Git repositories: dirty refusal, explicit force removal, locked refusal, branch retention, registration cleanup, and top-level/nested/dangling symlinks without target deletion.
 - [ ] 2.6 Generate protocol and API/client contracts. Run focused local checks; delegate heavy build, test, coverage, and mutation jobs to CI.
 - [ ] 2.7 Update operator documentation and the changeset. Keep the live daemon, database, and processes unchanged.
 

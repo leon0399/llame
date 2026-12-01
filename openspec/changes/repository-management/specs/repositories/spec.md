@@ -123,6 +123,31 @@ through deletion. Force MUST NOT bypass the busy check.
 - **WHEN** a new Run or job tries to use a Chat locked by removal
 - **THEN** its admission waits until the removal transaction finishes
 
+### Requirement: Worktree removal never follows symlinks
+
+The daemon MUST remove the selected directory entry without resolving it to a
+symlink target. It MUST pin ancestor directories without following symlinks.
+Recursive deletion MUST unlink nested symlinks without traversing them. Git
+registration cleanup MUST use only the selected entry's recorded parent
+repository and matching administrative record.
+
+#### Scenario: The worktree path is a symlink
+
+- **WHEN** the owner force-removes a registered worktree whose path is now a symlink
+- **THEN** the link and its registration are removed
+- **AND** the target's files and worktree registration remain unchanged
+
+#### Scenario: A nested or dangling link is removed
+
+- **WHEN** the worktree contains a nested symlink or its root is a dangling symlink
+- **THEN** removal unlinks it without traversing its target
+
+#### Scenario: An ancestor becomes a symlink
+
+- **WHEN** an ancestor of the selected entry is a symlink before its directory is pinned
+- **THEN** removal refuses before mutation
+- **AND** a later ancestor replacement cannot redirect an already pinned operation
+
 ### Requirement: Failed removal preserves the checkout record
 
 The API MUST delete the checkout record only after Git confirms successful

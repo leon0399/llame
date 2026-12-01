@@ -11,3 +11,5 @@
 - Increase the Machine protocol version to 11. Release the hub and daemon together.
 - Add explicit force worktree removal with ownership, host-policy, and existing
   active Run/job guards. Keep ordinary checkout unregister as metadata-only.
+- Unlink selected and nested symlinks without deleting their targets or other
+  worktree registrations.
