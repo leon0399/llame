@@ -874,6 +874,16 @@ describe('RunsRepository / RunEventsRepository — owner-scoped (#48)', () => {
 
   it('create inserts a run carrying chatId AND userId (tenant boundary)', async () => {
     const { db, queries } = makeMockDb();
+    // Supply the locked Chat so the real INSERT builder reaches its logger.
+    vi.spyOn(db, 'select').mockImplementationOnce(() =>
+      asDbQuery({
+        from: () => ({
+          where: () => ({
+            for: () => ({ limit: () => Promise.resolve([{ id: chatId }]) }),
+          }),
+        }),
+      }),
+    );
     await new RunsRepository(db)
       .create({
         chatId,

@@ -354,7 +354,7 @@ d(
         throw new Error('Expected visitor fork chat response body');
       }
 
-      expect(visitorBody.workspaceRoot).toBeNull();
+      expect(visitorBody.workspace).toEqual({ root: null, pin: null });
 
       const copiedRows = await tenantDb.runAs(visitorId, (tx) =>
         tx.select().from(messages).where(eq(messages.chatId, forkedId)),

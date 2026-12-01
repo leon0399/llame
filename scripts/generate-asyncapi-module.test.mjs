@@ -147,7 +147,6 @@ test("validates nullable quota references without discarding their fields", asyn
     chatId: "22222222-2222-4222-8222-222222222222",
     messageId: null,
     kind: "compaction",
-    workspacePin: null,
     modelId: "configured-model",
     selector: "configured-model",
     permissionMode: "default",
@@ -159,28 +158,7 @@ test("validates nullable quota references without discarding their fields", asyn
     quotaWait,
   };
   const schema = generated.runResponseSchema;
-  assert.equal(schema.parse(run).workspacePin, null);
-  for (const workspacePin of [
-    {
-      kind: "active",
-      root: "machine://host/srv/app",
-      executorId: "host",
-      generation: 4,
-    },
-    { kind: "unavailable", generation: 5 },
-  ]) {
-    assert.deepEqual(
-      schema.parse({ ...run, workspacePin }).workspacePin,
-      workspacePin,
-    );
-  }
-  assert.equal(
-    schema.safeParse({
-      ...run,
-      workspacePin: { kind: "active", generation: 4 },
-    }).success,
-    false,
-  );
+  assert.equal(Object.hasOwn(schema.parse(run), "workspacePin"), false);
   assert.deepEqual(schema.parse(run).quotaWait, quotaWait);
   assert.equal(schema.parse({ ...run, quotaWait: null }).quotaWait, null);
   const { quotaWait: _quotaWait, ...missingQuota } = run;

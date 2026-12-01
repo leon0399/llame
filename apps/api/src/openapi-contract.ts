@@ -129,31 +129,9 @@ function documentFrameworkRefusals(document: OpenAPIObject): void {
   }
 }
 
-/** Swagger drops a declared combinator's type. OpenAPI 3.0 still needs it for nullable objects. */
-function restoreNullableObjectTypes(value: unknown): void {
-  if (Array.isArray(value)) {
-    for (const entry of value) restoreNullableObjectTypes(entry);
-
-    return;
-  }
-
-  if (!isRecord(value)) return;
-
-  if (
-    value.nullable === true &&
-    value.type === undefined &&
-    ('properties' in value || 'additionalProperties' in value)
-  ) {
-    Object.assign(value, { type: 'object' });
-  }
-
-  for (const entry of Object.values(value)) restoreNullableObjectTypes(entry);
-}
-
 /** The generated document, completed with what the framework enforces
  *  outside the decorators. */
 export function completeContract(document: OpenAPIObject): OpenAPIObject {
-  restoreNullableObjectTypes(document);
   closeRequestBodies(document);
   markOptionalBodies(document);
   documentFrameworkRefusals(document);

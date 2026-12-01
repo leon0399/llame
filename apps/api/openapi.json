@@ -6107,7 +6107,7 @@
         "type": "object",
         "properties": {
           "generation": {
-            "type": "number",
+            "type": "integer",
             "minimum": 0,
             "description": "Current Workspace generation required for the change."
           },

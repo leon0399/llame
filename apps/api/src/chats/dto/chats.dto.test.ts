@@ -245,6 +245,15 @@ describe('UpdateChatDto', () => {
     await expect(pipe.transform({}, metadata)).resolves.toEqual({});
   });
 
+  it('rejects a schema-fuzzed fractional generation with a valid pin', async () => {
+    await expect(
+      pipe.transform(
+        { workspace: { generation: 2.1135933558841823e-135, pin: null } },
+        metadata,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it('accepts a generation for pinning and unpinning', async () => {
     await expect(
       pipe.transform(

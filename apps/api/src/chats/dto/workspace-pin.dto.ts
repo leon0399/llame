@@ -5,7 +5,7 @@ import { type ChatWorkspace, type WorkspacePin } from '../workspace-binding';
 
 export class WorkspacePinUpdateDto {
   @ApiProperty({
-    type: Number,
+    type: 'integer',
     minimum: 0,
     description: 'Current Workspace generation required for the change.',
   })

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { OpenAPIObject } from '@nestjs/swagger';
 
 import { completeContract } from './openapi-contract';
@@ -129,30 +131,20 @@ describe('completeContract', () => {
   });
 });
 
-describe('nullable object unions', () => {
-  it('restores the object type Swagger drops from a nullable pin union', () => {
-    const input = document();
+describe('published Workspace contract', () => {
+  it('requires an integer generation, like runtime validation', () => {
+    const published: unknown = JSON.parse(
+      readFileSync(join(__dirname, '../openapi.json'), 'utf8'),
+    );
 
-    const pin = {
-      nullable: true,
-      additionalProperties: true,
-      discriminator: { propertyName: 'kind' },
-      oneOf: [
-        { $ref: '#/components/schemas/ActiveWorkspacePinResponse' },
-        { $ref: '#/components/schemas/UnavailableWorkspacePinResponse' },
-      ],
-    };
-
-    input.components = {
-      schemas: {
-        PinOwner: { type: 'object', properties: { workspacePin: pin } },
+    expect(published).toMatchObject({
+      components: {
+        schemas: {
+          WorkspacePinUpdateDto: {
+            properties: { generation: { type: 'integer', minimum: 0 } },
+          },
+        },
       },
-    };
-    completeContract(input);
-    expect(pin).toMatchObject({ type: 'object', nullable: true });
-    expect(pin.oneOf).toEqual([
-      { $ref: '#/components/schemas/ActiveWorkspacePinResponse' },
-      { $ref: '#/components/schemas/UnavailableWorkspacePinResponse' },
-    ]);
+    });
   });
 });
