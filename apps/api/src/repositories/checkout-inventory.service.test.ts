@@ -274,33 +274,39 @@ describe('CheckoutInventoryService', () => {
     expect(worktreeList).toHaveBeenCalledOnce();
   });
 
-  it('retains an authorized unregistered missing directory as discovered', async () => {
-    const { service } = makeService({
-      rows: [summary(main)],
-      list: {
-        ...observed,
-        worktrees: [observed.worktrees[0], observed.worktrees[2]],
-      },
-    });
-
-    const result = await service.read('owner-a', MAIN_ID);
-
-    expect(result.entries).toEqual([
-      {
-        kind: 'discovered',
-        observation: {
-          state: 'directory_missing',
-          path: 'machine://host-a/srv/discovered',
-          branch: null,
-          head: null,
-          locked: false,
-          prunable: true,
-          pathState: 'missing',
+  it.each([
+    ['observed', observed.worktrees[1]],
+    ['directory_missing', observed.worktrees[2]],
+  ] as const)(
+    'retains an authorized unregistered %s entry as discovered',
+    async (state, entry) => {
+      const { service } = makeService({
+        rows: [summary(main)],
+        list: {
+          ...observed,
+          worktrees: [observed.worktrees[0], entry],
         },
-      },
-    ]);
-    expect(result.complete).toBe(true);
-  });
+      });
+
+      const result = await service.read('owner-a', MAIN_ID);
+
+      expect(result.entries).toEqual([
+        {
+          kind: 'discovered',
+          observation: {
+            state,
+            path: entry.path,
+            branch: entry.branch,
+            head: entry.head,
+            locked: entry.locked,
+            prunable: entry.prunable,
+            pathState: entry.pathState,
+          },
+        },
+      ]);
+      expect(result.complete).toBe(true);
+    },
+  );
 
   it('redacts a denied observed child while retaining its owner metadata', async () => {
     const { service } = makeService({
