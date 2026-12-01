@@ -213,9 +213,8 @@ daemon. A hub newer than the daemon still accepts an old daemon's `edit` and
 that carries `display` drops its `diff`. An old write keeps only `created`,
 `replaced`, and `lineCount`. A hub older than the daemon refuses a status-only
 write or a display-carrying edit, because it still requires the fields this
-protocol revision stopped sending. Those result shapes did not change `PROTOCOL_VERSION`, so only the result
-mapping differs. The current version requirement is described under
-[Upgrading](#upgrading).
+protocol revision stopped sending. These result shapes share a protocol
+version. The hub still checks the daemon version during the handshake.
 
 ## Machine identity
 
