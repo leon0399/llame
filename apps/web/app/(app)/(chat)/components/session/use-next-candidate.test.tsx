@@ -14,7 +14,6 @@ import { modelQueryKeys } from "@/lib/services/models/queries";
 import { useNextCandidateSwitch } from "./use-next-candidate";
 
 const waitingRun: ChatLatestRunResponse = {
-  workspacePin: null,
   kind: "turn",
   id: "11111111-1111-4111-8111-111111111111",
   messageId: "user-1",

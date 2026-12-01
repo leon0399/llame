@@ -516,10 +516,6 @@ export function detachedBinding(params: {
             workspaceRoot: null,
             workspaceExecutorId: null,
             workspaceGeneration: params.generation + 1,
-            workspacePin:
-              params.chat.workspacePin == null
-                ? null
-                : { kind: 'unavailable', generation: params.generation + 1 },
             workspaceDetachReason: params.reason,
           },
     ...(params.removedMachine !== undefined && {

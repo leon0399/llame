@@ -1505,7 +1505,6 @@ describe('RunStreamBridgeService', () => {
     const findById = vi
       .spyOn(RunsRepository.prototype, 'findById')
       .mockResolvedValue({
-        workspacePin: null,
         id: RUN_ID,
         kind: 'turn',
         origin: 'owner',
@@ -1552,7 +1551,6 @@ describe('RunStreamBridgeService', () => {
       .mockResolvedValueOnce([])
       .mockResolvedValue([runEvent(1, 'run.cancelled', null)]);
     vi.spyOn(RunsRepository.prototype, 'findById').mockResolvedValue({
-      workspacePin: null,
       id: RUN_ID,
       kind: 'turn',
       origin: 'owner',
@@ -1614,7 +1612,6 @@ describe('RunStreamBridgeService', () => {
       .mockResolvedValue([runEvent(1, 'run.completed', null)]);
 
     vi.spyOn(RunsRepository.prototype, 'findById').mockResolvedValue({
-      workspacePin: null,
       id: RUN_ID,
       kind: 'turn',
       origin: 'owner',
@@ -1665,7 +1662,6 @@ describe('RunStreamBridgeService', () => {
       firstPoll.resolve();
 
       return Promise.resolve({
-        workspacePin: null,
         id: RUN_ID,
         kind: 'turn',
         origin: 'owner',
@@ -2117,7 +2113,6 @@ describe('RunStreamBridgeService response contract', () => {
 
 describe('RunStreamBridgeService terminal-status fallbacks', () => {
   const terminalRun = (status: Run['status']): Run => ({
-    workspacePin: null,
     id: RUN_ID,
     kind: 'turn',
     origin: 'owner',

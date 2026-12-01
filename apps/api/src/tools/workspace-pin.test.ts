@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
-import { type WorkspacePin } from '../chats/workspace-binding';
+import { type ChatWorkspace } from '../chats/workspace-binding';
 import { type Db } from '../db/tenant-db.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
@@ -41,11 +41,9 @@ const MACHINE = 'devl';
 const ROOT = '/srv/app';
 
 const PIN = {
-  kind: 'active',
+  pin: 'workspace-write',
   root: `machine://${MACHINE}${ROOT}`,
-  executorId: MACHINE,
-  generation: 4,
-} as const satisfies WorkspacePin;
+} as const satisfies ChatWorkspace;
 
 type Fixture = {
   readonly peer: ProtocolPeer;
@@ -92,7 +90,7 @@ function context(
     },
     machines: connector,
     workspaceRoot: createWorkspaceRootCell(PIN.root),
-    workspacePin: PIN satisfies WorkspacePin,
+    workspace: PIN satisfies ChatWorkspace,
     workspacePinAvailable: true,
     configuredCredentials: [],
     ...overrides,
@@ -281,7 +279,7 @@ describe('Workspace pin tool admission', () => {
     expect(peer.sessions).toHaveLength(0);
   });
 
-  it('fails closed when the accepted pin is unavailable', async () => {
+  it('fails closed when the inherited Workspace has a pin and no root', async () => {
     stubFence();
 
     const { peer, connector } = fixture({
@@ -296,7 +294,7 @@ describe('Workspace pin tool admission', () => {
         newText: 'changed',
       },
       context(connector, {
-        workspacePin: { kind: 'unavailable', generation: PIN.generation },
+        workspace: { root: null, pin: 'workspace-write' },
         workspacePinAvailable: false,
       }),
       5,
@@ -610,7 +608,10 @@ describe('Workspace pin tool admission', () => {
     const result = await runTool(
       nativeEditTool,
       { path, oldText: 'old', newText: 'changed' },
-      context(connector, { workspacePin: null, workspacePinAvailable: false }),
+      context(connector, {
+        workspace: { root: null, pin: null },
+        workspacePinAvailable: false,
+      }),
       5,
     );
 
@@ -623,7 +624,7 @@ describe('Workspace pin tool admission', () => {
     const { peer, connector } = fixture();
 
     const base = context(connector, {
-      workspacePin: null,
+      workspace: { root: null, pin: null },
       workspacePinAvailable: false,
     });
 

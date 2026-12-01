@@ -27,5 +27,5 @@ export interface UpdateChatDto {
    */
   archived?: boolean | null;
   /** Set or remove the Workspace pin at this generation. */
-  workspacePin?: WorkspacePinUpdateDto;
+  workspace?: WorkspacePinUpdateDto;
 }

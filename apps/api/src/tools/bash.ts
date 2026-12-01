@@ -73,7 +73,7 @@ export const bashTool: Tool<BashInput> = {
       };
 
     if (routed.target === 'ssh') {
-      if (context.workspacePin != null) return workspacePinDenied();
+      if (context.workspace?.pin != null) return workspacePinDenied();
 
       return executeSshBash(context, routed.input);
     }

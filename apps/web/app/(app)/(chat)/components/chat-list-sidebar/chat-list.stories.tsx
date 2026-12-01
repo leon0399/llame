@@ -55,7 +55,6 @@ function chat(
 
   return {
     workspaceGeneration: 0,
-    workspacePin: null,
     id,
     ownerUserId: "u1",
     title,
@@ -63,7 +62,7 @@ function chat(
     runningJobs: 0,
     visibility: "private",
     projectId,
-    workspaceRoot: null,
+    workspace: { root: null, pin: null },
     modelSelection: null,
     createdAt: now,
     updatedAt: now,

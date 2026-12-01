@@ -132,7 +132,6 @@ function digestCandidate(): RecencyDigestResolution {
 
 function previousRun(overrides: Partial<Run> = {}): Run {
   return {
-    workspacePin: null,
     id: '22222222-2222-4222-8222-222222222222',
     kind: 'turn',
     origin: 'owner',
@@ -521,7 +520,6 @@ describe('ChatLoopService accept/worker context binding', () => {
     const updateForAttempt = vi
       .spyOn(RunsRepository.prototype, 'updateForAttempt')
       .mockResolvedValue({
-        workspacePin: null,
         id: 'run-id',
         kind: 'turn',
         origin: 'owner',

@@ -55,7 +55,6 @@ function job(id: string, state: ChatJob['state']): ChatJob {
 
 function run(overrides: Partial<Run> = {}): Run {
   return {
-    workspacePin: null,
     id: 'run-id',
     kind: 'turn',
     origin: 'owner',

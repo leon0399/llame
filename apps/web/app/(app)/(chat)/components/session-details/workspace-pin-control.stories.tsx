@@ -8,7 +8,7 @@ import {
   SidebarProvider,
 } from "@workspace/ui/components/sidebar";
 
-import type { WorkspacePin } from "@/lib/services/chat/queries";
+import type { ChatWorkspace } from "@/lib/services/chat/queries";
 
 import { WorkspacePinControl } from "./workspace-pin-control";
 
@@ -16,26 +16,21 @@ function StatefulPinControl({
   initialPin,
   onToggle,
 }: {
-  initialPin: WorkspacePin | null;
+  initialPin: ChatWorkspace;
   onToggle: () => void;
 }) {
   const [pin, setPin] = useState(initialPin);
 
   return (
     <WorkspacePinControl
-      pin={pin}
+      workspace={pin}
       pending={false}
       onToggle={() => {
         onToggle();
         setPin(
-          pin === null
-            ? {
-                kind: "active",
-                root: "machine://devbox/home/box/work/shop",
-                executorId: "devbox",
-                generation: 4,
-              }
-            : null,
+          pin.pin === null
+            ? { ...pin, pin: "workspace-write" }
+            : { ...pin, pin: null },
         );
       }}
     />
@@ -58,7 +53,7 @@ const meta = {
     ),
   ],
   args: {
-    pin: null,
+    workspace: { root: "machine://devbox/home/box/work/shop", pin: null },
     pending: false,
     onToggle: fn(),
   },
@@ -70,7 +65,10 @@ type Story = StoryObj<typeof meta>;
 
 export const PinAndUnpin: Story = {
   render: (args) => (
-    <StatefulPinControl initialPin={null} onToggle={args.onToggle} />
+    <StatefulPinControl
+      initialPin={{ root: "machine://devbox/home/box/work/shop", pin: null }}
+      onToggle={args.onToggle}
+    />
   ),
   play: async ({ canvas, userEvent, args }) => {
     await expect(
@@ -95,7 +93,7 @@ export const PinAndUnpin: Story = {
 
 export const Unavailable: Story = {
   args: {
-    pin: { kind: "unavailable", generation: 4 },
+    workspace: { root: null, pin: "workspace-write" },
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText("Workspace pin unavailable")).toBeVisible();

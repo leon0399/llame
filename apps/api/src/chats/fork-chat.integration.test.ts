@@ -1070,9 +1070,10 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
     await tenantDb.runAs(a, (tx) =>
       tx.execute(dsql`
         UPDATE chats
-        SET workspace_root = '/work/project',
+        SET workspace_root = 'machine://worker-a/work/project',
             workspace_executor_id = 'worker-a',
             workspace_generation = 4,
+            workspace_pin = 'workspace-write',
             workspace_told = NULL,
             workspace_told_from = NULL,
             workspace_detach_reason = NULL
@@ -1082,7 +1083,8 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
 
     const forked = await service.forkChat(source.chatId, a);
 
-    expect(forked.workspaceRoot).toBe('/work/project');
+    expect(forked.workspaceRoot).toBe('machine://worker-a/work/project');
+    expect(forked.workspacePin).toBe('workspace-write');
     expect(forked.workspaceExecutorId).toBe('worker-a');
     expect(forked.workspaceGeneration).toBe(4);
     expect(forked.workspaceTold).toBeNull();
@@ -1098,6 +1100,7 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
         SET workspace_root = NULL,
             workspace_executor_id = NULL,
             workspace_generation = 5,
+            workspace_pin = 'workspace-write',
             workspace_told = '/work/project',
             workspace_told_from = '33333333-3333-4333-8333-333333333333',
             workspace_detach_reason = 'root_missing'
@@ -1108,6 +1111,7 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
     const forked = await service.forkChat(source.chatId, a);
 
     expect(forked.workspaceRoot).toBeNull();
+    expect(forked.workspacePin).toBe('workspace-write');
     expect(forked.workspaceExecutorId).toBeNull();
     expect(forked.workspaceGeneration).toBe(5);
     expect(forked.workspaceTold).toBeNull();

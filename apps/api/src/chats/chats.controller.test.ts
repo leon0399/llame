@@ -218,7 +218,11 @@ describe('ChatsController', () => {
 
     await expect(
       controller.getChatById('verified-user', chat.id),
-    ).resolves.toEqual(expect.objectContaining({ workspaceRoot }));
+    ).resolves.toEqual(
+      expect.objectContaining({
+        workspace: { root: workspaceRoot, pin: null },
+      }),
+    );
   });
 
   it('returns null for an owner Chat without a Workspace binding', async () => {
@@ -226,7 +230,9 @@ describe('ChatsController', () => {
 
     await expect(
       controller.getChatById('verified-user', chat.id),
-    ).resolves.toEqual(expect.objectContaining({ workspaceRoot: null }));
+    ).resolves.toEqual(
+      expect.objectContaining({ workspace: { root: null, pin: null } }),
+    );
   });
 
   it('reports the stored model selection without its internal revision', async () => {
@@ -371,29 +377,22 @@ describe('ChatsController', () => {
         workspaceRoot: 'machine://devbox/srv/app',
         workspaceExecutorId: 'devbox',
         workspaceGeneration: 4,
-        workspacePin: {
-          kind: 'active',
-          root: 'machine://devbox/srv/app',
-          executorId: 'devbox',
-          generation: 4,
-        },
+        workspacePin: 'workspace-write',
       }),
     });
 
     const response = await controller.updateChat('verified-user', chat.id, {
-      workspacePin: { generation: 4, pinned: true },
+      workspace: { generation: 4, pin: 'workspace-write' },
     });
 
     expect(chatsService.updateChat).toHaveBeenCalledWith(
       chat.id,
       'verified-user',
-      { workspacePin: { generation: 4, pinned: true } },
+      { workspace: { generation: 4, pin: 'workspace-write' } },
     );
-    expect(response.workspacePin).toEqual({
-      kind: 'active',
+    expect(response.workspace).toEqual({
       root: 'machine://devbox/srv/app',
-      executorId: 'devbox',
-      generation: 4,
+      pin: 'workspace-write',
     });
   });
 

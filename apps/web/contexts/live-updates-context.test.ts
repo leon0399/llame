@@ -34,7 +34,6 @@ const updated = (
     selector: "m",
     modelId: "m",
     permissionMode: "default",
-    workspacePin: null,
     status,
     error: null,
     quotaWait: null,

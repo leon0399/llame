@@ -93,7 +93,6 @@ const userMessage: Message = {
 };
 
 const run: Run = {
-  workspacePin: null,
   id: 'run-id',
   chatId: chat.id,
   messageId: userMessage.id,

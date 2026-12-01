@@ -142,7 +142,7 @@ function useGitState(
 /** The Chat's environment, read from the caches the header already loads. */
 function useEnvironment(chatId: string): EnvironmentSectionProps {
   const chat = useOpenChat(chatId, { fetch: false });
-  const workspaceRoot = chat?.workspaceRoot ?? null;
+  const workspaceRoot = chat?.workspace.root ?? null;
 
   const machineName =
     workspaceRoot === null ? undefined : machineNameFromRoot(workspaceRoot);

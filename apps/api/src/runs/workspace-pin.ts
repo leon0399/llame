@@ -1,22 +1,13 @@
-import { type WorkspacePin } from '../chats/workspace-binding';
-import { type Chat } from '../db/schema';
+import { type ChatWorkspace } from '../chats/workspace-binding';
 
-/** Recovery checks the accepted scope, never reconstructs it from a new binding. */
+/** Each attempt verifies the Workspace inherited from the frozen Chat state. */
 export function workspacePinAvailable(
-  pin: WorkspacePin | null | undefined,
-  chat:
-    | Pick<
-        Chat,
-        'workspaceRoot' | 'workspaceExecutorId' | 'workspaceGeneration'
-      >
-    | undefined,
+  workspace: ChatWorkspace,
   checkedRoot: string | undefined,
 ): boolean {
   return (
-    pin?.kind === 'active' &&
-    chat?.workspaceRoot === pin.root &&
-    chat.workspaceExecutorId === pin.executorId &&
-    chat.workspaceGeneration === pin.generation &&
-    checkedRoot === pin.root
+    workspace.pin === 'workspace-write' &&
+    workspace.root !== null &&
+    checkedRoot === workspace.root
   );
 }

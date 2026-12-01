@@ -324,16 +324,16 @@ export class ChatsService {
   ): Promise<Chat | undefined> {
     try {
       return await this.tenantDb.runAs(ownerUserId, async (tx) => {
-        const { workspacePin, ...fields } = patch;
+        const { workspace, ...fields } = patch;
 
-        if (workspacePin !== undefined) {
+        if (workspace !== undefined) {
           const result = await new WorkspaceBindingRepository(
             tx,
           ).setWorkspacePin({
             chatId,
             ownerUserId,
-            expectedGeneration: workspacePin.generation,
-            pinned: workspacePin.pinned,
+            expectedGeneration: workspace.generation,
+            pinned: workspace.pin === 'workspace-write',
           });
 
           if (!workspacePinChangeSucceeded(result)) return undefined;

@@ -6,7 +6,7 @@
 ---
 
 - Owners can pin or unpin a Chat's current Workspace in Session details. The
-  pin persists across Runs, blocks model Workspace transitions, and rejects
+  pin lives in the Chat Workspace, is inherited by every Run attempt, blocks model Workspace transitions, and rejects
   Machine edits, writes, or Bash working directories outside the pinned root.
   An unavailable pin stays restrictive until the owner removes it from an idle
   Chat.

@@ -172,7 +172,6 @@ const runUpdated = (
     selector: "m",
     modelId: "m",
     permissionMode: "default",
-    workspacePin: null,
     status,
     error: null,
     quotaWait: null,
@@ -186,7 +185,6 @@ const runUpdated = (
 const latestRunFixture = (
   overrides: Partial<ChatLatestRunResponse> = {},
 ): ChatLatestRunResponse => ({
-  workspacePin: null,
   kind: "turn",
   id: runId,
   messageId: null,
@@ -256,7 +254,6 @@ describe("LiveUpdatesProvider", () => {
         type: "chat.upserted",
         chat: {
           workspaceGeneration: 0,
-          workspacePin: null,
           id: chatId,
           ownerUserId: "user-a",
           title: "Pushed",
@@ -265,7 +262,7 @@ describe("LiveUpdatesProvider", () => {
           updatedAt: "2026-10-16T12:00:00.000Z",
           archivedAt: null,
           projectId: null,
-          workspaceRoot: null,
+          workspace: { root: null, pin: null },
           modelSelection: null,
           lastMessage: "hello",
           runningJobs: 0,
@@ -362,7 +359,6 @@ describe("ActiveRunsProvider with live updates", () => {
     );
 
     const latestRun: ChatLatestRunResponse = {
-      workspacePin: null,
       kind: "turn",
       id: runId,
       messageId: null,
@@ -626,7 +622,6 @@ describe("ActiveRunsProvider with live updates", () => {
           messages: [],
           compaction: null,
           latestRun: {
-            workspacePin: null,
             kind: "turn",
             id: completedRunId,
             messageId: null,

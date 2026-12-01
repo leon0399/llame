@@ -94,7 +94,6 @@ const userMessage: Message = {
 };
 
 const sourceRun: Run = {
-  workspacePin: null,
   id: 'run-source',
   kind: 'turn',
   origin: 'owner',

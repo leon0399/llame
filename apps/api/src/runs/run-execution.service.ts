@@ -479,6 +479,7 @@ import {
 } from '../chats/skill-turn-state';
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
 import {
+  type ChatWorkspace,
   isWorkspaceDetachReason,
   type WorkspaceDetachReason,
 } from '../chats/workspace-binding';
@@ -940,7 +941,7 @@ type ExecuteAttemptInput = {
 };
 
 type PreparedAttemptExecution = {
-  workspacePin: Run['workspacePin'];
+  workspace: ChatWorkspace;
   workspacePinAvailable: boolean;
   startDelivered: (
     delivery: DeliveredBoundary,
@@ -2673,11 +2674,10 @@ export class RunExecutionService {
       new ChatsRepository(tx).findById(input.chatId, input.userId),
     );
 
-    const acceptedRun = await this.tenantDb.runAs(input.userId, (tx) =>
-      new RunsRepository(tx).findById(input.runId, input.userId),
-    );
-
-    if (acceptedRun === undefined) throw new RunNotRunnableError(input.runId);
+    if (workspaceChat === undefined)
+      throw new Error(
+        `Chat ${input.chatId} was deleted before context preparation.`,
+      );
 
     const workspacePreparation = await this.prepareWorkspace(
       input,
@@ -2769,10 +2769,15 @@ export class RunExecutionService {
     return {
       kind: 'ready',
       execution: {
-        workspacePin: acceptedRun.workspacePin,
+        workspace: {
+          root: workspacePreparation.chat?.workspaceRoot ?? null,
+          pin: workspaceChat.workspacePin,
+        },
         workspacePinAvailable: workspacePinAvailable(
-          acceptedRun.workspacePin,
-          workspacePreparation.chat,
+          {
+            root: workspacePreparation.chat?.workspaceRoot ?? null,
+            pin: workspaceChat.workspacePin,
+          },
           workspacePreparation.root,
         ),
         startDelivered,
@@ -3332,7 +3337,7 @@ export class RunExecutionService {
     // model (authorization identity from a trusted source only). Matches
     // ToolContext (tools/types.ts) exactly.
     const toolContext: ToolContext = {
-      workspacePin: execution.workspacePin,
+      workspace: execution.workspace,
       workspacePinAvailable: execution.workspacePinAvailable,
       runId: input.runId,
       localMachine: this.machineConnector?.localMachine(),
@@ -7034,10 +7039,13 @@ export class RunExecutionService {
         root: undefined,
         chat,
         detaching: false,
-        machine: await decideUnboundMachine({
-          connector: this.machineConnector,
-          identity,
-        }),
+        machine:
+          chat?.workspacePin != null
+            ? undefined
+            : await decideUnboundMachine({
+                connector: this.machineConnector,
+                identity,
+              }),
       };
     }
 
@@ -11127,17 +11135,12 @@ export class RunExecutionService {
 
     if (availability !== undefined) stagedParts.push(availability);
 
-    const acceptedRun = await new RunsRepository(input.tx).findById(
-      input.input.runId,
-      input.input.userId,
-    );
-
-    if (acceptedRun === undefined)
-      throw new RunNotRunnableError(input.input.runId);
-
     const workspaceContext = this.deriveWorkspaceContext({
       runId: input.input.runId,
-      workspacePin: acceptedRun.workspacePin,
+      workspace: {
+        root: input.prompt.chat.workspaceRoot,
+        pin: input.prompt.chat.workspacePin,
+      },
       chat: input.prompt.chat,
       latestCheckpointId: input.prompt.checkpoint?.id ?? null,
       machine: input.machine,
@@ -11309,7 +11312,7 @@ export class RunExecutionService {
   }
   private deriveWorkspaceContext(input: {
     runId: string;
-    workspacePin: Run['workspacePin'];
+    workspace: ChatWorkspace;
     chat: Chat;
     latestCheckpointId: string | null;
     /** The current Machine's availability as this attempt decided it. */
@@ -11359,8 +11362,8 @@ export class RunExecutionService {
     let writes: WorkspaceWrites | undefined;
     let toldAvailable: boolean | undefined;
 
-    if (input.workspacePin != null) {
-      parts.push(workspacePinNotice(input.runId, input.workspacePin));
+    if (input.workspace.pin != null) {
+      parts.push(workspacePinNotice(input.runId, input.workspace));
     }
 
     if (snapshotOwed && machineName !== undefined) {

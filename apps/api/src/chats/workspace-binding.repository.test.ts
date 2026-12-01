@@ -12,7 +12,7 @@ import {
 } from './workspace-binding';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
 
-type QueryValue = string | number | null | SQL | Date | WorkspacePin;
+type QueryValue = string | number | null | SQL | Date;
 
 type QueryRow = Readonly<Record<string, QueryValue>>;
 
@@ -126,12 +126,7 @@ const unbound = {
   workspacePin: null,
 };
 
-const activePin: WorkspacePin = {
-  kind: 'active',
-  root: current.workspaceRoot,
-  executorId: current.workspaceExecutorId,
-  generation: current.workspaceGeneration,
-};
+const activePin: WorkspacePin = 'workspace-write';
 
 describe('WorkspaceBindingRepository.bindAtCreation', () => {
   const input = {
@@ -264,10 +259,7 @@ describe('WorkspaceBindingRepository', () => {
   });
 
   it('unpins an unavailable binding while preserving owner and generation fencing', async () => {
-    const unavailable: WorkspacePin = {
-      kind: 'unavailable',
-      generation: 8,
-    };
+    const unavailable: WorkspacePin = 'workspace-write';
 
     const { db, calls } = makeDb({
       select: [
@@ -275,7 +267,7 @@ describe('WorkspaceBindingRepository', () => {
           {
             workspaceRoot: null,
             workspaceExecutorId: null,
-            workspaceGeneration: unavailable.generation,
+            workspaceGeneration: 8,
             workspacePin: unavailable,
           },
         ],
@@ -288,7 +280,7 @@ describe('WorkspaceBindingRepository', () => {
       new WorkspaceBindingRepository(db).setWorkspacePin({
         chatId: 'chat-a',
         ownerUserId: 'owner-a',
-        expectedGeneration: unavailable.generation,
+        expectedGeneration: 8,
         pinned: false,
       }),
     ).resolves.toEqual({ status: 'unpinned', workspacePin: null });
@@ -820,12 +812,7 @@ describe('WorkspaceBindingRepository', () => {
       .filter(({ method, value }) => method === 'set' && value !== undefined)
       .map(({ value }) => value);
 
-    expect(sets[0]).toMatchObject({
-      workspacePin: {
-        kind: 'unavailable',
-        generation: current.workspaceGeneration + 1,
-      },
-    });
+    expect(sets[0]).not.toHaveProperty('workspacePin');
   });
 });
 

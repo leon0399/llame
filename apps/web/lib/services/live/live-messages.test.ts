@@ -8,7 +8,6 @@ const runId = "22222222-2222-4222-8222-222222222222";
 describe("parseLiveMessage", () => {
   it("parses records and run messages the server sends", () => {
     const run = {
-      workspacePin: null,
       id: runId,
       kind: "compaction",
       chatId,

@@ -1345,7 +1345,6 @@ const BYPASS_USAGE_MESSAGE: UIMessage = {
   role: "assistant",
   metadata: {
     usage: {
-      workspacePin: null,
       modelId: GPT_4O_MODEL.id,
       effort: "high",
       permissionMode: "bypass",
@@ -1756,7 +1755,6 @@ function turnRun(
   overrides: Partial<ChatLatestRunResponse> = {},
 ): ChatLatestRunResponse {
   return {
-    workspacePin: null,
     kind: "turn",
     id: TURN_RUN_ID,
     messageId: "user-turn",

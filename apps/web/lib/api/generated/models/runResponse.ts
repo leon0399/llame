@@ -5,13 +5,11 @@
  * llame auth and domain API
  * OpenAPI spec version: 0.1
  */
-import type { ActiveWorkspacePinResponse } from "./activeWorkspacePinResponse";
 import type { QuotaWaitResponse } from "./quotaWaitResponse";
 import type { RunResponseError } from "./runResponseError";
 import type { RunResponseKind } from "./runResponseKind";
 import type { RunResponsePermissionMode } from "./runResponsePermissionMode";
 import type { RunResponseStatus } from "./runResponseStatus";
-import type { UnavailableWorkspacePinResponse } from "./unavailableWorkspacePinResponse";
 
 export interface RunResponse {
   id: string;
@@ -26,11 +24,6 @@ export interface RunResponse {
   effort?: string;
   /** Accepted permission mode for this run. */
   permissionMode: RunResponsePermissionMode;
-  /** @nullable */
-  workspacePin:
-    | ActiveWorkspacePinResponse
-    | UnavailableWorkspacePinResponse
-    | null;
   status: RunResponseStatus;
   /** @nullable */
   error: RunResponseError;

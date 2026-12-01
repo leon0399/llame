@@ -82,7 +82,6 @@ const previousCheckpoint: CheckpointMessage = {
 const sourceAttemptId = '22222222-2222-4222-8222-222222222222';
 
 const sourceRun: Run = {
-  workspacePin: null,
   id: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
   kind: 'turn',
   origin: 'owner',

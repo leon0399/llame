@@ -277,7 +277,7 @@ describe('Workspace host tools', () => {
       const cell = createWorkspaceRootCell(undefined);
 
       const entry = context({
-        workspacePin,
+        workspace: { root: null, pin: workspacePin ?? null },
         workspaceRoot: cell,
         machines: connector,
       });
@@ -290,7 +290,7 @@ describe('Workspace host tools', () => {
 
       // A later model step has its own transition slot.
       const later = context({
-        workspacePin,
+        workspace: { root: null, pin: workspacePin ?? null },
         workspaceRoot: cell,
         machines: connector,
       });

@@ -1,4 +1,4 @@
-import { ApiExtraModels, ApiProperty } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 
 import {
@@ -19,19 +19,11 @@ import {
   PERMISSION_MODES,
   type PermissionMode,
 } from '../../tools/permissions/permission-mode';
-import {
-  ActiveWorkspacePinResponse,
-  UnavailableWorkspacePinResponse,
-  toWorkspacePinResponse,
-  type WorkspacePinResponse,
-  workspacePinApiSchema,
-} from './workspace-pin.dto';
 
 /**
  * The Chat's newest Run, reported by its history read (turn-actions D12): the
  * Run the follow-up actions judge and the accepted settings it records.
  */
-@ApiExtraModels(ActiveWorkspacePinResponse, UnavailableWorkspacePinResponse)
 export class ChatLatestRunResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -77,9 +69,6 @@ export class ChatLatestRunResponse {
 
   @ApiProperty({ enum: [...PERMISSION_MODES] })
   permissionMode!: PermissionMode;
-
-  @ApiProperty({ ...workspacePinApiSchema() })
-  workspacePin!: WorkspacePinResponse | null;
 
   @ApiProperty({
     type: String,
@@ -140,7 +129,6 @@ export function toChatLatestRunResponse(run: Run): ChatLatestRunResponse {
     modelId: run.modelId,
     effort: run.effort,
     permissionMode: run.permissionMode,
-    workspacePin: toWorkspacePinResponse(run.workspacePin),
     error: runErrorMessage(run),
     ...runErrorMetadata(run),
     quotaWait: toQuotaWaitResponse(run.status, run.awaiting),

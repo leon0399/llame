@@ -36,21 +36,20 @@ function projectedPinRoot(
   context: ToolContext,
   target: { readonly name: string; readonly path?: string },
 ): string | undefined {
-  const pin = context.workspacePin;
+  const workspace = context.workspace;
 
-  if (pin?.kind !== 'active' || context.workspacePinAvailable !== true)
+  if (
+    workspace?.pin !== 'workspace-write' ||
+    context.workspacePinAvailable !== true
+  )
     return undefined;
 
   const root =
-    machineWorkspaceRoot(pin.root) ??
-    (pin.root.startsWith('/')
-      ? { name: pin.executorId, path: pin.root }
-      : undefined);
+    workspace.root === null ? undefined : machineWorkspaceRoot(workspace.root);
 
   if (
     root === undefined ||
-    root.name !== pin.executorId ||
-    target.name !== pin.executorId ||
+    target.name !== root.name ||
     target.path === undefined ||
     !contains(root.path, target.path)
   )
@@ -64,7 +63,7 @@ export async function admitPinnedTarget(
   context: ToolContext,
   target: { readonly name: string; readonly path?: string },
 ): Promise<ToolErrorResult | undefined> {
-  if (context.workspacePin == null) return undefined;
+  if (context.workspace?.pin == null) return undefined;
 
   const root = projectedPinRoot(context, target);
 

@@ -198,9 +198,9 @@ that chain inside its registered roots, as described in
 ### Workspace pin
 
 The owner can select `Pin Workspace` in Session details while the Chat has a
-live Workspace. Pinning records the current canonical root, Machine, and
-generation without changing the root. The pin persists across Runs. The owner
-can select `Unpin Workspace` only while the Chat has no nonterminal Run.
+live Workspace. The Chat Workspace holds its canonical root and the
+`workspace-write` pin mode. Each Run attempt inherits that state. Pin changes
+require a Chat with no nonterminal Run, including queued and waiting Runs.
 
 An active pin refuses model calls to `enter_workspace` and `exit_workspace`
 before a Workspace probe, worktree creation, or binding change. The first
@@ -218,8 +218,8 @@ calls. Bash keeps the Machine user's native authority: the pin does not inspect
 command text or confine the process. Scripts and previously started jobs can
 still affect paths outside the pinned root.
 
-An owner fork copies the pin with its Workspace binding. Public shares and
-shared forks omit the pin state, accepted scope, private notice, and tool part.
+An owner fork copies the whole Workspace, including a pin with a null root.
+Public shares and shared forks omit the Workspace, private notice, and tool part.
 
 ## Bounds
 

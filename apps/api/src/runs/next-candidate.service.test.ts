@@ -96,7 +96,6 @@ const chat: Chat = {
 };
 
 const parkedRun: Run = {
-  workspacePin: null,
   id: runId,
   kind: 'turn',
   chatId,

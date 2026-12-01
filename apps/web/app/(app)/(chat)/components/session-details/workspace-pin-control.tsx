@@ -15,14 +15,14 @@ import {
 
 import { useSetChatWorkspacePin } from "@/lib/services/chat/management";
 import { useOpenChat } from "@/lib/services/chat/queries";
-import type { WorkspacePin } from "@/lib/services/chat/queries";
+import type { ChatWorkspace } from "@/lib/services/chat/queries";
 
 export function WorkspacePinControl({
-  pin,
+  workspace: { root, pin },
   pending,
   onToggle,
 }: {
-  pin: WorkspacePin | null;
+  workspace: ChatWorkspace;
   pending: boolean;
   onToggle: () => void;
 }) {
@@ -40,12 +40,12 @@ export function WorkspacePinControl({
         <AlertTitle>
           {pin === null
             ? "Workspace unpinned"
-            : pin.kind === "active"
+            : root !== null
               ? "Workspace pinned"
               : "Workspace pin unavailable"}
         </AlertTitle>
         <AlertDescription>
-          {pin?.kind === "unavailable"
+          {pin !== null && root === null
             ? "Covered tools are blocked until you remove the pin. "
             : "Pinning restricts Workspace transitions, Machine edits, writes, and Bash working directories. "}
           Bash retains its native authority. The pin does not inspect commands
@@ -63,19 +63,19 @@ export function ChatWorkspacePinControl({ chatId }: { chatId: string }) {
 
   if (
     chat === undefined ||
-    (chat.workspaceRoot === null && chat.workspacePin === null)
+    (chat.workspace.root === null && chat.workspace.pin === null)
   )
     return null;
 
   return (
     <WorkspacePinControl
-      pin={chat.workspacePin}
+      workspace={chat.workspace}
       pending={mutation.isPending || chat.archivedAt !== null}
       onToggle={() =>
         mutation.mutate({
           id: chatId,
           generation: chat.workspaceGeneration,
-          pinned: chat.workspacePin === null,
+          pinned: chat.workspace.pin === null,
         })
       }
     />

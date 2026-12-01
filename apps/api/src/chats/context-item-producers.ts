@@ -58,7 +58,7 @@ import {
 import {
   WORKSPACE_DETACH_REASONS,
   type WorkspaceDetachReason,
-  type WorkspacePin,
+  type ChatWorkspace,
 } from './workspace-binding';
 
 /* ------------------------------------------------------------------ *
@@ -152,13 +152,13 @@ const renderWorkspacePinTemplate = loadPackagedTemplate<{
   readonly active: boolean;
 }>(__dirname, 'workspace-pin');
 
-export function workspacePinNotice(runId: string, pin: WorkspacePin) {
+export function workspacePinNotice(runId: string, workspace: ChatWorkspace) {
   return createRenderedContextItem({
     producer: 'workspace',
     form: 'notice',
     runId,
-    payload: { pin: pin.kind },
-    body: renderWorkspacePinTemplate({ active: pin.kind === 'active' }),
+    payload: { pin: workspace.pin },
+    body: renderWorkspacePinTemplate({ active: workspace.root !== null }),
   });
 }
 

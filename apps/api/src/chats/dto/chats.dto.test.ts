@@ -1,4 +1,8 @@
-import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
+import {
+  ArgumentMetadata,
+  BadRequestException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { type Chat, type Message } from '../../db/schema';
 import { chatDeliveryRow } from '../../testing/chat-delivery-rows';
 import {
@@ -168,21 +172,14 @@ describe('toChatResponse', () => {
         workspaceRoot: 'machine://devbox/srv/app',
         workspaceExecutorId: 'devbox',
         workspaceGeneration: 4,
-        workspacePin: {
-          kind: 'active',
-          root: 'machine://devbox/srv/app',
-          executorId: 'devbox',
-          generation: 4,
-        },
+        workspacePin: 'workspace-write',
       }),
     );
 
     expect(response.workspaceGeneration).toBe(4);
-    expect(response.workspacePin).toEqual({
-      kind: 'active',
+    expect(response.workspace).toEqual({
       root: 'machine://devbox/srv/app',
-      executorId: 'devbox',
-      generation: 4,
+      pin: 'workspace-write',
     });
   });
 
@@ -190,15 +187,11 @@ describe('toChatResponse', () => {
     const response = toChatResponse(
       ownerChat({
         workspaceGeneration: 5,
-        workspacePin: { kind: 'unavailable', generation: 4 },
+        workspacePin: 'workspace-write',
       }),
     );
 
-    expect(response.workspacePin).toEqual({
-      kind: 'unavailable',
-      generation: 4,
-    });
-    expect(response.workspacePin).not.toHaveProperty('root');
+    expect(response.workspace).toEqual({ root: null, pin: 'workspace-write' });
   });
 });
 
@@ -213,6 +206,24 @@ describe('UpdateChatDto', () => {
     type: 'body',
     metatype: UpdateChatDto,
   };
+
+  it.each(['workspace-only', 'active', '', false, undefined])(
+    'rejects unsupported Workspace mode %s',
+    async (pin) => {
+      await expect(
+        pipe.transform({ workspace: { generation: 1, pin } }, metadata),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it.each(['workspace-write', null])(
+    'accepts Workspace mode %s',
+    async (pin) => {
+      await expect(
+        pipe.transform({ workspace: { generation: 1, pin } }, metadata),
+      ).resolves.toMatchObject({ workspace: { generation: 1, pin } });
+    },
+  );
 
   it('accepts a valid title and an absent title', async () => {
     await expect(
@@ -237,34 +248,31 @@ describe('UpdateChatDto', () => {
   it('accepts a generation for pinning and unpinning', async () => {
     await expect(
       pipe.transform(
-        { workspacePin: { generation: 4, pinned: true } },
+        { workspace: { generation: 4, pin: 'workspace-write' } },
         metadata,
       ),
     ).resolves.toMatchObject({
-      workspacePin: { generation: 4, pinned: true },
+      workspace: { generation: 4, pin: 'workspace-write' },
     });
     await expect(
-      pipe.transform(
-        { workspacePin: { generation: 4, pinned: false } },
-        metadata,
-      ),
+      pipe.transform({ workspace: { generation: 4, pin: null } }, metadata),
     ).resolves.toMatchObject({
-      workspacePin: { generation: 4, pinned: false },
+      workspace: { generation: 4, pin: null },
     });
   });
 
   it('rejects an invalid Workspace pin generation', async () => {
-    for (const workspacePin of [
+    for (const workspace of [
       {},
       { generation: -1 },
       { generation: 1.5 },
       { generation: '4' },
       { generation: 4 },
-      { generation: 4, pinned: 'yes' },
-      { generation: 4, pinned: true, root: '/srv/app' },
+      { generation: 4, pin: 'yes' },
+      { generation: 4, pin: 'workspace-write', root: '/srv/app' },
     ]) {
       await expect(
-        pipe.transform({ workspacePin }, metadata),
+        pipe.transform({ workspace }, metadata),
       ).rejects.toMatchObject({ status: 400 });
     }
   });

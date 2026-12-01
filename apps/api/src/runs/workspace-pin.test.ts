@@ -1,47 +1,20 @@
 import { workspacePinAvailable } from './workspace-pin';
 import { workspacePinNotice } from '../chats/context-item-producers';
 
-const pin = {
-  kind: 'active',
-  root: 'machine://host/srv/app',
-  executorId: 'host',
-  generation: 4,
-} as const;
+const pin = { root: 'machine://host/srv/app', pin: 'workspace-write' } as const;
 
 const RUN_ID = '12345678-1234-4234-8234-123456789abc';
 
-describe('accepted Workspace pin', () => {
-  it('requires the accepted binding and generation on every attempt', () => {
-    const binding = {
-      workspaceRoot: pin.root,
-      workspaceExecutorId: 'host',
-      workspaceGeneration: 4,
-    };
-
-    expect(workspacePinAvailable(pin, binding, pin.root)).toBe(true);
+describe('inherited Chat Workspace pin', () => {
+  it('checks the inherited Chat Workspace on every attempt', () => {
+    expect(workspacePinAvailable(pin, pin.root)).toBe(true);
+    expect(workspacePinAvailable(pin, undefined)).toBe(false);
     expect(
-      workspacePinAvailable(
-        pin,
-        { ...binding, workspaceGeneration: 5 },
-        pin.root,
-      ),
+      workspacePinAvailable({ root: null, pin: 'workspace-write' }, undefined),
     ).toBe(false);
-    expect(
-      workspacePinAvailable(
-        pin,
-        { ...binding, workspaceExecutorId: 'other' },
-        pin.root,
-      ),
-    ).toBe(false);
-    expect(workspacePinAvailable(pin, binding, undefined)).toBe(false);
-    expect(
-      workspacePinAvailable(
-        { kind: 'unavailable', generation: 5 },
-        binding,
-        pin.root,
-      ),
-    ).toBe(false);
-    expect(workspacePinAvailable(pin, undefined, pin.root)).toBe(false);
+    expect(workspacePinAvailable({ root: pin.root, pin: null }, pin.root)).toBe(
+      false,
+    );
   });
 
   it('discloses the dispatch restriction and native process authority privately', () => {
@@ -59,7 +32,7 @@ describe('accepted Workspace pin', () => {
     );
     expect(notice.data.text).not.toContain('/srv/app');
     expect(
-      workspacePinNotice(RUN_ID, { kind: 'unavailable', generation: 5 }).data
+      workspacePinNotice(RUN_ID, { root: null, pin: 'workspace-write' }).data
         .text,
     ).toContain('Workspace pin is unavailable');
   });

@@ -223,7 +223,7 @@ describe("setChatWorkspacePin", () => {
     expect(request.method).toBe("PATCH");
     expect(new URL(request.url).pathname).toBe("/api/v1/chats/c1");
     await expect(request.clone().json()).resolves.toEqual({
-      workspacePin: { generation: 4, pinned: true },
+      workspace: { generation: 4, pin: "workspace-write" },
     });
   });
 
@@ -233,7 +233,7 @@ describe("setChatWorkspacePin", () => {
     await setChatWorkspacePin("c1", 4, false);
 
     await expect(requestFromCall(fetchMock).clone().json()).resolves.toEqual({
-      workspacePin: { generation: 4, pinned: false },
+      workspace: { generation: 4, pin: null },
     });
   });
 });

@@ -5,10 +5,9 @@
  * llame auth and domain API
  * OpenAPI spec version: 0.1
  */
-import type { ActiveWorkspacePinResponse } from "./activeWorkspacePinResponse";
 import type { ChatModelSelectionResponse } from "./chatModelSelectionResponse";
 import type { ChatResponseVisibility } from "./chatResponseVisibility";
-import type { UnavailableWorkspacePinResponse } from "./unavailableWorkspacePinResponse";
+import type { ChatWorkspaceResponse } from "./chatWorkspaceResponse";
 
 export interface ChatResponse {
   id: string;
@@ -22,18 +21,10 @@ export interface ChatResponse {
   archivedAt: string | null;
   /** @nullable */
   projectId: string | null;
-  /**
-   * Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding.
-   * @nullable
-   */
-  workspaceRoot: string | null;
+  /** Owner-only Chat Workspace. */
+  workspace: ChatWorkspaceResponse;
   /** @minimum 0 */
   workspaceGeneration: number;
-  /** @nullable */
-  workspacePin:
-    | ActiveWorkspacePinResponse
-    | UnavailableWorkspacePinResponse
-    | null;
   /**
    * The model selection the Chat stores for its next send; null when none.
    * @nullable

@@ -40,7 +40,6 @@ function chatRow(
 ): ChatListItemResponse {
   return {
     workspaceGeneration: 0,
-    workspacePin: null,
     ownerUserId: "u1",
     title: null,
     visibility: "private",
@@ -48,7 +47,7 @@ function chatRow(
     updatedAt: "2026-01-01T00:00:00.000Z",
     archivedAt: null,
     projectId: null,
-    workspaceRoot: null,
+    workspace: { root: null, pin: null },
     modelSelection: null,
     lastMessage: null,
     runningJobs: 0,

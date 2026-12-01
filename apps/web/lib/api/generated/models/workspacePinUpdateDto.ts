@@ -5,6 +5,7 @@
  * llame auth and domain API
  * OpenAPI spec version: 0.1
  */
+import type { WorkspacePinUpdateDtoPin } from "./workspacePinUpdateDtoPin";
 
 export interface WorkspacePinUpdateDto {
   /**
@@ -12,6 +13,6 @@ export interface WorkspacePinUpdateDto {
    * @minimum 0
    */
   generation: number;
-  /** Whether to keep the pin; false removes it. */
-  pinned: boolean;
+  /** @nullable */
+  pin: WorkspacePinUpdateDtoPin;
 }

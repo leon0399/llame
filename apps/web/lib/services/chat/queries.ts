@@ -44,7 +44,7 @@ export type ChatResponse = Omit<
   runningJobs?: number;
 };
 
-export type WorkspacePin = NonNullable<ApiChatResponse["workspacePin"]>;
+export type ChatWorkspace = ApiChatResponse["workspace"];
 
 // NOTE: no pinnedAt field here. Pin state lives only in the pins subsystem
 // (rework-item-pinning, design D5). The Pinned section is sourced from a

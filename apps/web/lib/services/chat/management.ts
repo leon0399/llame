@@ -162,7 +162,10 @@ export async function setChatWorkspacePin(
   pinned: boolean,
 ): Promise<void> {
   const patch = {
-    workspacePin: { generation, pinned },
+    workspace: {
+      generation,
+      pin: pinned ? ("workspace-write" as const) : null,
+    },
   };
 
   await updateChat(

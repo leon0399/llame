@@ -404,12 +404,7 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
     await expect(change(owner, 1, true)).resolves.toMatchObject({
       status: 'pinned',
     });
-    expect((await readWorkspace()).workspacePin).toEqual({
-      kind: 'active',
-      root: 'machine://executor-a/work/pinned',
-      executorId: 'executor-a',
-      generation: 1,
-    });
+    expect((await readWorkspace()).workspacePin).toEqual('workspace-write');
     await expect(
       tenantDb.runAs(otherOwner, (tx) =>
         new ChatsRepository(tx).findById(chatId, otherOwner),
@@ -432,13 +427,68 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
     await expect(change(owner, 0, false)).resolves.toEqual({
       status: 'stale_generation',
     });
-    expect((await readWorkspace()).workspacePin?.kind).toBe('active');
+    expect((await readWorkspace()).workspacePin).toBe('workspace-write');
     await expect(change(owner, 1, false)).resolves.toEqual({
       status: 'unpinned',
       workspacePin: null,
     });
     expect((await readWorkspace()).workspacePin).toBeNull();
   });
+
+  it('rejects stale owner mutations after A to B to A', async () => {
+    const root = 'machine://executor-a/work/a';
+    await enter(root);
+    await enter('machine://executor-a/work/b');
+    await enter(root);
+    await tenantDb.runAs(owner, (tx) =>
+      new RunsRepository(tx).markFinished(runId, owner, 'completed'),
+    );
+    expect(await readWorkspace()).toMatchObject({
+      workspaceRoot: root,
+      workspaceGeneration: 3,
+    });
+    await expect(
+      tenantDb.runAs(owner, (tx) =>
+        new WorkspaceBindingRepository(tx).setWorkspacePin({
+          chatId,
+          ownerUserId: owner,
+          expectedGeneration: 1,
+          pinned: true,
+        }),
+      ),
+    ).resolves.toEqual({ status: 'stale_generation' });
+  });
+
+  it.each(['queued', 'awaiting_jobs', 'awaiting_quota'] as const)(
+    'freezes owner changes while a %s Run remains nonterminal',
+    async (status) => {
+      await enter('machine://executor-a/work/pinned');
+      await tenantDb.runAs(owner, async (tx) => {
+        await tx
+          .update(schema.chats)
+          .set({ workspacePin: 'workspace-write' })
+          .where(eq(schema.chats.id, chatId));
+        await tx
+          .update(schema.runs)
+          .set({ status })
+          .where(eq(schema.runs.id, runId));
+      });
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId,
+            ownerUserId: owner,
+            expectedGeneration: 1,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'busy' });
+      expect(await readWorkspace()).toMatchObject({
+        workspaceRoot: 'machine://executor-a/work/pinned',
+        workspacePin: 'workspace-write',
+      });
+    },
+  );
 
   it.each(['pin', 'admission'] as const)(
     'orders concurrent %s first against the other transaction',
@@ -525,18 +575,11 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
       expect(changed).toMatchObject({
         status: first === 'pin' ? 'pinned' : 'busy',
       });
-      expect(accepted).toMatchObject({
-        status: 'queued',
-        workspacePin:
-          first === 'pin'
-            ? {
-                kind: 'active',
-                root: 'machine://executor-a/work/pinned',
-                executorId: 'executor-a',
-                generation: 1,
-              }
-            : null,
-      });
+      expect(accepted).toMatchObject({ status: 'queued' });
+      expect(accepted).not.toHaveProperty('workspacePin');
+      expect((await readWorkspace()).workspacePin).toBe(
+        first === 'pin' ? 'workspace-write' : null,
+      );
 
       if (accepted === undefined || !('id' in accepted))
         throw new Error('No admitted Run');
@@ -555,7 +598,7 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
         new RunsRepository(tx).findById(accepted.id, owner),
       );
 
-      expect(recovered?.workspacePin).toEqual(accepted.workspacePin);
+      expect(recovered).not.toHaveProperty('workspacePin');
     },
   );
 
@@ -594,12 +637,7 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
           }),
         ).resolves.toEqual({
           status: 'pinned',
-          workspacePin: {
-            kind: 'active',
-            root: 'machine://executor-a/work/pinned',
-            executorId: 'executor-a',
-            generation: 1,
-          },
+          workspacePin: 'workspace-write',
         });
 
         const message = await new MessagesRepository(tx).create({
@@ -632,12 +670,7 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
 
       pinnedRunId = seeded.run.id;
       pinnedDeliverySequence = seeded.sequence;
-      expect(seeded.run.workspacePin).toEqual({
-        kind: 'active',
-        root: 'machine://executor-a/work/pinned',
-        executorId: 'executor-a',
-        generation: 1,
-      });
+      expect(seeded.run).not.toHaveProperty('workspacePin');
 
       await expect(
         tenantDb.runAs(otherOwner, (tx) =>
@@ -660,6 +693,29 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
           }),
         ),
       ).resolves.toEqual({ status: 'busy' });
+
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).enter({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            runId: seeded.run.id,
+            deliverySequence: seeded.sequence,
+            executorId: 'executor-a',
+            root: 'machine://executor-a/work/other',
+          }),
+        ),
+      ).resolves.toEqual({ status: 'fence_lost' });
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).exit({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            runId: seeded.run.id,
+            deliverySequence: seeded.sequence,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'fence_lost' });
 
       await expect(
         tenantDb.runAs(owner, (tx) =>
@@ -691,33 +747,15 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
           )
           .limit(1);
 
-        const [run] = await tx
-          .select({ workspacePin: schema.runs.workspacePin })
-          .from(schema.runs)
-          .where(
-            and(
-              eq(schema.runs.id, pinnedRunId!),
-              eq(schema.runs.userId, owner),
-            ),
-          )
-          .limit(1);
-
-        return { chat, run };
+        return { chat };
       });
 
       expect(detached.chat).toMatchObject({
         workspaceRoot: null,
         workspaceExecutorId: null,
         workspaceGeneration: 2,
-        workspacePin: { kind: 'unavailable', generation: 2 },
+        workspacePin: 'workspace-write',
       });
-      expect(detached.run?.workspacePin).toEqual({
-        kind: 'active',
-        root: 'machine://executor-a/work/pinned',
-        executorId: 'executor-a',
-        generation: 1,
-      });
-
       await tenantDb.runAs(owner, (tx) =>
         new RunsRepository(tx).markFinished(pinnedRunId!, owner, 'failed'),
       );
@@ -746,9 +784,15 @@ describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
         });
       });
 
-      expect(laterRun.workspacePin).toEqual({
-        kind: 'unavailable',
-        generation: 2,
+      expect(laterRun).not.toHaveProperty('workspacePin');
+
+      const unavailable = await tenantDb.runAs(owner, (tx) =>
+        new ChatsRepository(tx).findById(pinnedChatId, owner),
+      );
+
+      expect(unavailable).toMatchObject({
+        workspaceRoot: null,
+        workspacePin: 'workspace-write',
       });
       await expect(
         tenantDb.runAs(owner, (tx) =>

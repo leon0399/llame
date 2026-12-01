@@ -66,7 +66,8 @@ export class WorkspaceBindingRepository {
     if (!(await this.admitsEffect(input))) return { status: 'fence_lost' };
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
-    if (current === undefined) return { status: 'fence_lost' };
+    if (current === undefined || current.workspacePin !== null)
+      return { status: 'fence_lost' };
 
     const unchanged = this.unchangedEnter(current, input);
 
@@ -98,7 +99,8 @@ export class WorkspaceBindingRepository {
 
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
-    if (current === undefined) return { status: 'fence_lost' };
+    if (current === undefined || current.workspacePin !== null)
+      return { status: 'fence_lost' };
 
     if (current.workspaceRoot === null) return { status: 'unbound' };
 
@@ -135,7 +137,7 @@ export class WorkspaceBindingRepository {
       return 'stale';
     }
 
-    const updated = await this.detachChat(input, current.workspacePin);
+    const updated = await this.detachChat(input);
 
     return updated === 1 ? 'detached' : 'stale';
   }
@@ -200,12 +202,7 @@ export class WorkspaceBindingRepository {
       return { status: 'unbound' };
     }
 
-    const workspacePin: WorkspacePin = {
-      kind: 'active',
-      root: current.workspaceRoot,
-      executorId: current.workspaceExecutorId,
-      generation: current.workspaceGeneration,
-    };
+    const workspacePin: WorkspacePin = 'workspace-write';
 
     await this.updatePin(input, workspacePin);
 
@@ -441,27 +438,18 @@ export class WorkspaceBindingRepository {
     return updated;
   }
 
-  private async detachChat(
-    input: {
-      chatId: string;
-      ownerUserId: string;
-      expectedGeneration: number;
-      reason: WorkspaceDetachReason;
-    },
-    workspacePin: WorkspacePin | null,
-  ): Promise<number> {
-    const nextPin: WorkspacePin | null =
-      workspacePin === null
-        ? null
-        : { kind: 'unavailable', generation: input.expectedGeneration + 1 };
-
+  private async detachChat(input: {
+    chatId: string;
+    ownerUserId: string;
+    expectedGeneration: number;
+    reason: WorkspaceDetachReason;
+  }): Promise<number> {
     const updated = await this.db
       .update(chats)
       .set({
         workspaceRoot: null,
         workspaceExecutorId: null,
         workspaceGeneration: sql<number>`${chats.workspaceGeneration} + 1`,
-        workspacePin: nextPin,
         workspaceDetachReason: input.reason,
         // The detach notice is the whole narration of this transition; the
         // binding it described is gone with it.

@@ -39,12 +39,8 @@ import {
 import { withoutRetainedMedia } from '../retained-media-egress';
 import { withoutProviderMetadata } from '../provider-metadata-egress';
 import {
-  ActiveWorkspacePinResponse,
-  UnavailableWorkspacePinResponse,
-  toWorkspacePinResponse,
-  type WorkspacePinResponse,
+  ChatWorkspaceResponse,
   WorkspacePinUpdateDto,
-  workspacePinApiSchema,
 } from './workspace-pin.dto';
 
 // PATCH /api/v1/chats/:id — partial update. Every field optional; only provided fields
@@ -108,10 +104,10 @@ export class UpdateChatDto {
     type: () => WorkspacePinUpdateDto,
     description: 'Set or remove the Workspace pin at this generation.',
   })
-  @ValidateIf((o: UpdateChatDto) => o.workspacePin !== undefined)
+  @ValidateIf((o: UpdateChatDto) => o.workspace !== undefined)
   @ValidateNested()
   @Type(() => WorkspacePinUpdateDto)
-  workspacePin?: WorkspacePinUpdateDto;
+  workspace?: WorkspacePinUpdateDto;
 }
 
 /**
@@ -245,7 +241,7 @@ export class ChatModelSelectionResponse {
   hold?: ChatFallbackHoldResponse;
 }
 
-@ApiExtraModels(ActiveWorkspacePinResponse, UnavailableWorkspacePinResponse)
+@ApiExtraModels(ChatWorkspaceResponse)
 export class ChatResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -277,27 +273,14 @@ export class ChatResponse {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   projectId!: string | null;
 
-  // The canonical absolute root of the current Workspace binding. This field
-  // is owner-only and null when the Chat has no active binding.
   @ApiProperty({
-    type: String,
-    nullable: true,
-    description:
-      'Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding.',
+    type: () => ChatWorkspaceResponse,
+    description: 'Owner-only Chat Workspace.',
   })
-  workspaceRoot!: string | null;
+  workspace!: ChatWorkspaceResponse;
 
-  // Monotonic generation of the current (or last detached) Workspace
-  // binding. Owner-only; required so a pin change can compare-and-set it.
   @ApiProperty({ type: Number, minimum: 0 })
   workspaceGeneration!: number;
-
-  // Owner-only Workspace restriction. Public projections intentionally omit
-  // this field and the accepted scope carried by Runs.
-  @ApiProperty({
-    ...workspacePinApiSchema(),
-  })
-  workspacePin!: WorkspacePinResponse | null;
 
   // The Chat's stored model selection (openspec `model-roles`): what a send
   // that names no selector continues with. Null when the Chat never stored
@@ -338,9 +321,8 @@ export function toChatResponse(chat: Chat): ChatResponse {
     updatedAt: chat.updatedAt,
     archivedAt: chat.archivedAt,
     projectId: chat.projectId,
-    workspaceRoot: chat.workspaceRoot,
+    workspace: { root: chat.workspaceRoot, pin: chat.workspacePin },
     workspaceGeneration: chat.workspaceGeneration,
-    workspacePin: toWorkspacePinResponse(chat.workspacePin),
     modelSelection:
       chat.modelSelection === null
         ? null

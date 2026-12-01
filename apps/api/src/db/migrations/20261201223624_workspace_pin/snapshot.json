@@ -2,7 +2,7 @@
   "type": "diff",
   "version": "9",
   "dialect": "postgres",
-  "id": "43e86d04-7ae9-4c69-8cbc-3a322bfd3bf9",
+  "id": "db016545-3998-479e-a386-8ca5c47451de",
   "prevIds": ["46e8717f-f3de-4d37-a3ed-f349e33d014a"],
   "footprints": [
     {
@@ -14,16 +14,6 @@
         "e|col|public.chats.workspace_pin"
       ],
       "reads": ["n|tbl|public.chats", "n|sch|public"]
-    },
-    {
-      "statementType": "add_column",
-      "statementTarget": ["column", "public", "runs", "workspace_pin"],
-      "writes": [
-        "s|col|public.runs.workspace_pin",
-        "n|col|public.runs.workspace_pin",
-        "e|col|public.runs.workspace_pin"
-      ],
-      "reads": ["n|tbl|public.runs", "n|sch|public"]
     }
   ],
   "deltas": [
@@ -33,23 +23,7 @@
         "schema": "public",
         "table": "chats",
         "name": "workspace_pin",
-        "type": "jsonb",
-        "typeSchema": null,
-        "notNull": false,
-        "dimensions": 0,
-        "default": null,
-        "generated": null,
-        "identity": null,
-        "entityType": "columns"
-      }
-    },
-    {
-      "op": "create",
-      "row": {
-        "schema": "public",
-        "table": "runs",
-        "name": "workspace_pin",
-        "type": "jsonb",
+        "type": "text",
         "typeSchema": null,
         "notNull": false,
         "dimensions": 0,

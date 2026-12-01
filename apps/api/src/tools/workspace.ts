@@ -166,7 +166,7 @@ async function enterMachineWorkspace(
 
   if (!claimTransition(context)) return transitionConflict();
 
-  if (context.workspacePin != null) return workspacePinDenied();
+  if (context.workspace?.pin != null) return workspacePinDenied();
 
   const submittedRejection = requireSubmittedPermission(context, submittedPath);
 
@@ -370,7 +370,7 @@ export const exitWorkspaceTool: Tool<ExitWorkspaceInput> = {
 
     if (!claimTransition(context)) return transitionConflict();
 
-    if (context.workspacePin != null) return workspacePinDenied();
+    if (context.workspace?.pin != null) return workspacePinDenied();
 
     if (!(await isCurrentDelivery(context, runId))) {
       return executorUnavailable();

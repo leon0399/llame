@@ -2,7 +2,6 @@ import { type Run } from '../../db/schema';
 import { toChatLatestRunResponse } from './latest-run.dto';
 
 const run: Run = {
-  workspacePin: null,
   id: '11111111-1111-4111-8111-111111111111',
   kind: 'turn',
   origin: 'owner',
@@ -44,7 +43,6 @@ describe('toChatLatestRunResponse', () => {
       modelId: 'system:test-model-a',
       effort: 'high',
       permissionMode: 'bypass',
-      workspacePin: null,
       error: null,
       errorCode: null,
       errorResetsAt: null,
@@ -52,19 +50,12 @@ describe('toChatLatestRunResponse', () => {
     });
   });
 
-  it('projects the accepted Workspace pin for the owner', () => {
+  it('omits a separate Run Workspace snapshot', () => {
     const response = toChatLatestRunResponse({
       ...run,
-      workspacePin: {
-        kind: 'unavailable',
-        generation: 4,
-      },
     });
 
-    expect(response.workspacePin).toEqual({
-      kind: 'unavailable',
-      generation: 4,
-    });
+    expect(response).not.toHaveProperty('workspacePin');
   });
 
   it('reports the recorded message of a failed or expired Run as the error', () => {

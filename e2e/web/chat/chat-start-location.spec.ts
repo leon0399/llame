@@ -60,7 +60,7 @@ type CheckoutRow = {
 type ChatRow = {
   id: string;
   projectId: string | null;
-  workspaceRoot: string | null;
+  workspace: { root: string | null; pin: "workspace-write" | null };
 };
 
 /** A project the owner started from, with its one registered checkout. */
@@ -245,7 +245,7 @@ test.describe("chat start location (browser, full stack)", () => {
     await expect
       .poll(async () => {
         const history = await body<{
-          latestRun: { status: string; workspacePin: unknown };
+          latestRun: { status: string };
         }>(
           await request.get(`${apiUrl}/api/v1/chats/${chat.id}/messages`, {
             headers,
@@ -257,11 +257,6 @@ test.describe("chat start location (browser, full stack)", () => {
       })
       .toMatchObject({
         status: "completed",
-        workspacePin: {
-          kind: "active",
-          root: started.checkout.path,
-          executorId: started.checkout.executorId,
-        },
       });
 
     await page.reload();
@@ -282,15 +277,13 @@ test.describe("chat start location (browser, full stack)", () => {
         );
 
         const current = await body<{
-          workspacePin: unknown;
-          workspaceRoot: string | null;
+          workspace: { root: string | null; pin: "workspace-write" | null };
         }>(response, "read unpinned Chat");
 
         return current;
       })
       .toMatchObject({
-        workspacePin: null,
-        workspaceRoot: started.checkout.path,
+        workspace: { root: started.checkout.path, pin: null },
       });
   });
 
@@ -322,7 +315,7 @@ test.describe("chat start location (browser, full stack)", () => {
 
     const chat = await readChat(request, account, chatId);
     expect(chat.projectId).toBe(started.project.id);
-    expect(chat.workspaceRoot).toBe(started.checkout.path);
+    expect(chat.workspace.root).toBe(started.checkout.path);
   });
 
   test("a worktree start binds a new worktree of the clone", async ({
@@ -359,7 +352,7 @@ test.describe("chat start location (browser, full stack)", () => {
     // The placement rule puts it beside the clone, never inside it.
     expect(worktree?.path).toContain("/.llame-worktrees/");
     const chat = await readChat(request, account, chatId);
-    expect(chat.workspaceRoot).toBe(worktree?.path);
+    expect(chat.workspace.root).toBe(worktree?.path);
   });
 
   test("an offline Machine is disabled, and a create naming it keeps the draft", async ({

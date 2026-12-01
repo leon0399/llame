@@ -455,7 +455,6 @@ const run: Run = {
   finishedAt: null,
   effort: null,
   permissionMode: 'default' as const,
-  workspacePin: null,
   followUpAction: null,
   sourceRunId: null,
   wakeGeneration: 0,
@@ -1890,16 +1889,51 @@ describe('RunExecutionService executeRun', () => {
     }
   });
 
-  it('passes the accepted Workspace pin into tool contexts on a retry', async () => {
+  it.each(['missing', 'load_failure'] as const)(
+    'fails closed during recovery when Chat state is %s',
+    async (failure) => {
+      const repositories = mockNormalExecutionRepositories();
+      repositories.listByRunId.mockResolvedValue([
+        { ...event, eventType: 'model.requested' },
+      ]);
+      const read = vi.spyOn(ChatsRepository.prototype, 'findById');
+
+      if (failure === 'missing') read.mockResolvedValue(undefined);
+      else read.mockRejectedValue(new Error('Workspace state unavailable'));
+
+      const capturing = makeCapturingClient();
+
+      const execution = makeExecutionService(
+        capturing.client,
+        undefined,
+        'host-a',
+        {
+          allowed: ['bash'],
+          permissionPolicy: compileTestPermissionPolicy(['bash']),
+        },
+      );
+
+      const bash = vi.spyOn(BashJobRegistry.prototype, 'run');
+      await expect(
+        execution.service.executeRun(executionInput(capturing.client)),
+      ).rejects.toThrow(
+        failure === 'missing'
+          ? 'deleted before context preparation'
+          : 'Workspace state unavailable',
+      );
+      expect(() => capturing.streamOptions()).toThrow(
+        'streamText was never called',
+      );
+      expect(bash).not.toHaveBeenCalled();
+    },
+  );
+
+  it('loads the Chat Workspace into tool contexts on each attempt', async () => {
     const repositories = mockNormalExecutionRepositories();
     const root = mkdtempSync(path.join(tmpdir(), 'workspace-pin-context-'));
 
-    const activePin = {
-      kind: 'active' as const,
-      root,
-      executorId: 'host-a',
-      generation: 4,
-    };
+    const activePin = 'workspace-write' as const;
+    const canonicalRoot = `machine://host-a${root}`;
 
     const observedContexts: Array<ToolContext> = [];
 
@@ -1915,9 +1949,9 @@ describe('RunExecutionService executeRun', () => {
       },
     };
 
-    let currentChat: Chat = {
+    const currentChat: Chat = {
       ...chat,
-      workspaceRoot: root,
+      workspaceRoot: canonicalRoot,
       workspaceExecutorId: 'host-a',
       workspaceGeneration: 4,
       workspacePin: activePin,
@@ -1929,7 +1963,6 @@ describe('RunExecutionService executeRun', () => {
     );
     repositories.findById.mockResolvedValue({
       ...run,
-      workspacePin: activePin,
     });
 
     const executionFor = (client: ModelClient) =>
@@ -1961,9 +1994,7 @@ describe('RunExecutionService executeRun', () => {
         stepCount: 1,
       });
 
-      // Recovery must use the immutable Run row even if the current Chat copy
-      // no longer carries the pin.
-      currentChat = { ...currentChat, workspacePin: null };
+      // Recovery reloads the same Chat state, frozen while this Run is nonterminal.
       repositories.listByRunId.mockResolvedValue([
         { ...event, eventType: 'model.requested' },
       ]);
@@ -1978,9 +2009,9 @@ describe('RunExecutionService executeRun', () => {
       );
 
       expect(observedContexts).toHaveLength(2);
-      expect(observedContexts.map((context) => context.workspacePin)).toEqual([
-        activePin,
-        activePin,
+      expect(observedContexts.map((context) => context.workspace)).toEqual([
+        { root: canonicalRoot, pin: activePin },
+        { root: canonicalRoot, pin: activePin },
       ]);
       expect(
         observedContexts.map((context) => context.workspacePinAvailable),
@@ -1997,9 +2028,81 @@ describe('RunExecutionService executeRun', () => {
     }
   });
 
-  it('keeps an unavailable accepted pin from widening to the default Machine', async () => {
+  it('preserves the Chat root and pin through a Machine outage', async () => {
+    mockNormalExecutionRepositories();
+    const root = 'machine://host-a/srv/app';
+
+    const boundChat = {
+      ...chat,
+      workspaceRoot: root,
+      workspaceExecutorId: 'host-a',
+      workspaceGeneration: 4,
+      workspacePin: 'workspace-write' as const,
+    };
+
+    vi.spyOn(ChatsRepository.prototype, 'findById').mockResolvedValue(
+      boundChat,
+    );
+    const detach = vi.spyOn(WorkspaceBindingRepository.prototype, 'detach');
+
+    const connector = new MachineConnector({
+      machines: { hosts: { 'host-a': { destination: 'box' } } },
+      hubVersion: '9.9.9',
+      bindIdentity: () => Promise.resolve('match'),
+    });
+
+    vi.spyOn(connector, 'reachable').mockResolvedValue(false);
+
+    const request = vi
+      .spyOn(connector, 'request')
+      .mockRejectedValue(new Error('Machine unavailable'));
+
+    const capturing = makeCapturingClient();
+
+    const execution = makeExecutionService(
+      capturing.client,
+      undefined,
+      undefined,
+      {
+        allowed: ['enter_workspace', 'bash'],
+        permissionPolicy: compileTestPermissionPolicy([
+          'enter_workspace',
+          'bash',
+        ]),
+        machineConnector: connector,
+      },
+    );
+
+    const bash = vi.spyOn(BashJobRegistry.prototype, 'run');
+    await execution.service.executeRun(executionInput(capturing.client));
+    const options = capturing.streamOptions();
+    await expect(
+      executeBoundBash(options, { command: 'true' }, 'outage-bash'),
+    ).resolves.toMatchObject({ status: 'error' });
+    expect(bash).not.toHaveBeenCalled();
+    expect(detach).not.toHaveBeenCalled();
+    expect(boundChat).toMatchObject({
+      workspaceRoot: root,
+      workspacePin: 'workspace-write',
+      workspaceGeneration: 4,
+    });
+    expect(request).not.toHaveBeenCalledWith(
+      'host-a',
+      'bash.start',
+      expect.anything(),
+      expect.anything(),
+    );
+    await options.onFinish?.({
+      text: 'answer',
+      usage: ZERO_USAGE,
+      finishReason: 'stop',
+      stepCount: 1,
+    });
+  });
+
+  it('keeps an unavailable Chat pin from widening to the default Machine', async () => {
     const repositories = mockNormalExecutionRepositories();
-    const unavailablePin = { kind: 'unavailable' as const, generation: 5 };
+    const unavailablePin = 'workspace-write' as const;
 
     vi.spyOn(ChatsRepository.prototype, 'findById').mockResolvedValue({
       ...chat,
@@ -2010,7 +2113,6 @@ describe('RunExecutionService executeRun', () => {
     });
     repositories.findById.mockResolvedValue({
       ...run,
-      workspacePin: unavailablePin,
     });
 
     const capturing = makeCapturingClient();
@@ -2072,8 +2174,8 @@ describe('RunExecutionService executeRun', () => {
         },
       };
 
-      // Both pre-feature and newly admitted unpinned rows persist NULL.
-      repositories.findById.mockResolvedValue({ ...run, workspacePin: null });
+      // Neither migrated nor new Runs persist a Workspace snapshot.
+      repositories.findById.mockResolvedValue(run);
       const capturing = makeCapturingClient();
 
       const execution = makeExecutionService(
@@ -2101,7 +2203,7 @@ describe('RunExecutionService executeRun', () => {
       );
 
       expect(observedContexts).toHaveLength(1);
-      expect(observedContexts[0]?.workspacePin).toBeNull();
+      expect(observedContexts[0]?.workspace).toEqual({ root: null, pin: null });
       expect(observedContexts[0]?.workspacePinAvailable).toBe(false);
       expect(
         modelTextParts(capturing.streamOptions().messages).some((text) =>

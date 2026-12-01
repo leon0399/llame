@@ -431,7 +431,7 @@ describe('ChatsService message windows, updates and forks', () => {
 
         const result = makeService().service.updateChat(chat.id, ownerUserId, {
           title: 'Changed',
-          workspacePin: { generation: 1, pinned: true },
+          workspace: { generation: 1, pin: 'workspace-write' },
         });
 
         if (status === 'not_found')
@@ -442,8 +442,6 @@ describe('ChatsService message windows, updates and forks', () => {
     );
 
     it('applies the pin through the owner-scoped repository and returns its persisted state', async () => {
-      const workspacePin = { kind: 'unavailable', generation: 1 } as const;
-
       const pin = vi
         .spyOn(WorkspaceBindingRepository.prototype, 'setWorkspacePin')
         .mockResolvedValue({ status: 'unpinned', workspacePin: null });
@@ -454,7 +452,7 @@ describe('ChatsService message windows, updates and forks', () => {
 
       await expect(
         makeService().service.updateChat(chat.id, ownerUserId, {
-          workspacePin: { generation: workspacePin.generation, pinned: false },
+          workspace: { generation: 1, pin: null },
         }),
       ).resolves.toMatchObject({ workspacePin: null });
       expect(pin).toHaveBeenCalledWith({
@@ -803,17 +801,15 @@ describe('ChatsService message windows, updates and forks', () => {
   describe('forkSharedChat', () => {
     it('omits private pin state and denial records from shares and visitor forks', async () => {
       const workspacePin = {
-        kind: 'active',
+        pin: 'workspace-write',
         root: 'machine://host/private/project',
-        executorId: 'host',
-        generation: 4,
       } as const;
 
       const source = {
         ...chat,
         workspaceRoot: workspacePin.root,
         workspaceGeneration: 4,
-        workspacePin,
+        workspacePin: workspacePin.pin,
       };
 
       const turn = message(1, {
@@ -836,6 +832,7 @@ describe('ChatsService message windows, updates and forks', () => {
       });
 
       const projection = toSharedChatResponse(source, [turn]);
+      expect(projection).not.toHaveProperty('workspace');
       expect(projection).not.toHaveProperty('workspacePin');
       expect(projection).not.toHaveProperty('workspaceGeneration');
       expect(JSON.stringify(projection)).not.toContain('private/project');
@@ -1024,7 +1021,6 @@ describe('ChatsService message windows, updates and forks', () => {
 
   describe('deleteChat', () => {
     const activeRun: Run = {
-      workspacePin: null,
       id: 'run-1',
       kind: 'turn',
       origin: 'owner',

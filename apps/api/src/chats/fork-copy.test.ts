@@ -432,27 +432,29 @@ describe('inheritForkedChatState', () => {
     expect(inherited).not.toHaveProperty('workspaceDetachReason');
   });
 
-  it('copies the Workspace pin with the inherited binding, including unavailable state', () => {
-    const active: Chat['workspacePin'] = {
-      kind: 'active',
-      root: '/work/project',
-      executorId: 'worker-a',
-      generation: 7,
-    };
+  it.each(['machine://host/srv/app', null])(
+    'copies the whole owner Workspace with root %s',
+    (root) => {
+      const inherited = inheritForkedChatState(
+        chat({
+          workspaceRoot: root,
+          workspaceExecutorId: root === null ? null : 'host',
+          workspaceGeneration: 8,
+          workspacePin: 'workspace-write',
+          workspaceDetachReason: 'root_missing',
+        }),
+        prefix,
+      ).inherited;
 
-    const unavailable: Chat['workspacePin'] = {
-      kind: 'unavailable',
-      generation: 8,
-    };
-
-    expect(
-      inheritForkedChatState(chat({ workspacePin: active }), prefix).inherited,
-    ).toMatchObject({ workspacePin: active });
-    expect(
-      inheritForkedChatState(chat({ workspacePin: unavailable }), prefix)
-        .inherited,
-    ).toMatchObject({ workspacePin: unavailable });
-  });
+      expect(inherited).toMatchObject({
+        workspaceRoot: root,
+        workspaceExecutorId: root === null ? null : 'host',
+        workspaceGeneration: 8,
+        workspacePin: 'workspace-write',
+      });
+      expect(inherited).not.toHaveProperty('workspaceDetachReason');
+    },
+  );
 });
 
 describe('copiedMessageRows', () => {

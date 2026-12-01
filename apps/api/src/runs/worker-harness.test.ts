@@ -45,7 +45,6 @@ const message: Message = {
 };
 
 const run: Run = {
-  workspacePin: null,
   id: 'run-1',
   kind: 'turn',
   origin: 'owner',

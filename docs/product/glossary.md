@@ -453,9 +453,10 @@ model. The primary root is where relative paths and a `bash` call without a
 _Avoid_: added directory, folder
 
 **Workspace pin**:
-An owner-selected restriction on the current Workspace binding. It limits
-native Machine file mutation targets and Bash working directories to the pinned
-Workspace root. It does not confine processes.
+The owner's `workspace-write` restriction in the Chat Workspace. It limits
+native Machine file mutation targets and Bash working directories to the
+Workspace root. A null root retains the restriction and denies covered tools.
+It does not confine processes.
 _Avoid_: lockdown, Sandbox
 
 **Workspace generation**:

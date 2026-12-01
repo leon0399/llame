@@ -28,7 +28,6 @@ const attemptId = 'attempt-old';
 const now = new Date('2026-11-08T00:00:00.000Z');
 
 const run: Run = {
-  workspacePin: null,
   id: runId,
   kind: 'turn',
   chatId,
