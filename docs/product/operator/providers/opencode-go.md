@@ -111,6 +111,18 @@ ephemeral cache control, while Responses and Chat Completions retain their
 existing behavior. The gateway reports usage; llame does not promise cache
 reuse.
 
+The operator's
+[follow-up probes](https://github.com/leon0399/llame/issues/919#issuecomment-5769256168),
+reported for 2026-09-22, demonstrated cache reuse under one session identity.
+A repeated prefix of about 200,000 tokens reported
+`prompt_cache_hit_tokens: 89984` and
+`prompt_tokens_details.cached_tokens: 89984`.
+The earlier live proof's prefix of about 860 tokens was below the cache floor.
+Its `cached_tokens: 0` result did not establish that session-keyed reuse was
+unavailable. The follow-up also verified acceptance of a 200,000-token prompt
+by `deepseek-v4.1-flash`. That measurement supports the example's declared
+context window, not a promise about the gateway's current limits.
+
 ## Accepted upstream failures
 
 Failures surface under the selected wire's existing failure contract. llame
@@ -144,15 +156,18 @@ gateway on 2026-09-22, except where noted:
   format-gate rejection with HTTP 401 and the body
   `{"type":"error","error":{"type":"ModelError","message":"Model <id> is not supported for format oa-compat"}}`
   (or `"Model <id> is not supported"`). The deployed gateway did not return
-  that text for `grok-4.6` on this route. At the time of this live proof, the
-  failure surfaced after the SDK's then configured retries as
-  `RetryError: Failed after 3 attempts. Last error: Upstream request failed:
-  Endpoint is unavailable.` That retry count describes the historical client,
-  not current llame behavior; match on the message. Because a model id the
-  route does not serve is the likeliest operator error, check this first:
-  choose a model the selected route accepts, or set the model's `wire` to the
-  protocol the gateway documents for it (for example `openai-responses` for
-  `/responses`).
+  that text for `grok-4.6` on `/chat/completions` in the 2026-09-22 live proof.
+  The recorded failure message was
+  `Failed after 3 attempts. Last error: Upstream request failed: Endpoint is unavailable.`
+  Its error class was `RetryError`, not part of the message to match.
+  The three attempts were the initial request plus two SDK retries.
+  This count describes the historical client, not current llame behavior.
+  For that observed route rejection, match the observed message rather than
+  the documented format-gate text. The probe did not disprove that separate
+  format-gate rejection or establish a fixed message for future failures.
+  Choose a model the selected route accepts, or set the model's `wire` to the
+  protocol the gateway documents for it, such as `openai-responses` for
+  `/responses`.
 - **An invalid credential.** HTTP 401 with the gateway's envelope
   (`{"type":"error","error":{"type":"AuthError","message":"Invalid API key."}}`);
   the Run's failure is exactly `Invalid API key.`, and nothing else — no
@@ -174,14 +189,24 @@ gateway on 2026-09-22, except where noted:
   `MonthlyLimitError` is unverified, and the body's `metadata`, which names
   the workspace and the limit, is stripped from the message before it reaches
   any surface; whether the message text itself names a workspace is unverified.
-- **A missing session header in a hand-made request.** Third-party clients
-  have reported a request without a session header surfacing on some models as
-  a generic 400 rather than a named session error. That report is unverified
-  here. In normal llame requests, Chat identity is required by the
-  model-client input contract, so a client always has a value to render; an
-  operator can replace or remove the default `X-Session-Id` through
-  `providers[].headers`. It is recorded only for debugging a hand-made
-  request.
+- **A missing session header in a hand-made request.** The operator's
+  [follow-up probes](https://github.com/leon0399/llame/issues/919#issuecomment-5769256168),
+  reported for 2026-09-22, verified HTTP 400 without `x-opencode-session`.
+  The envelope was
+  `{"type":"error","error":{"type":"MissingSessionID","message":"Request is missing x-opencode-session and cannot be routed efficiently. Please see https://opencode.ai/docs/go/#where-can-i-use-it"}}`.
+  Normal llame requests have a Chat identity required by the model-client
+  input contract, so the client has a value for `x-opencode-session`.
+  An operator can override or remove that header through `providers[].headers`.
+  The separate `X-Session-Id` header does not replace it.
+
+The same follow-up probes found that `deepseek-v4.1-flash` rejected structured
+generation on the Chat Completions route at every tested reasoning effort,
+including `none`. The forced tool choice failed with
+`Upstream request failed: [invalid_request_error] Thinking mode does not support this tool_choice`.
+Ordinary tool calling with thinking enabled succeeded.
+For that model and route, do not set `titleGenerationModelId` to this model.
+Title generation used the existing text fallback in the probe, not structured
+output. These are dated observations, not a new probe of current gateway behavior.
 
 ## Model privacy terms differ
 

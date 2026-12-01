@@ -208,11 +208,14 @@ with a fixed one, other than for a redirect response. It MUST NOT introduce a
 quota ledger. It MUST NOT send a failed request to another provider, wire, or
 model.
 
-The operator runbook MUST record the accepted upstream shapes. A model that
-the gateway's format gate rejects fails with the gateway's "not supported for
-format" message, and the runbook MUST name the remedy. A `GoUsageLimitError`
-with a `Retry-After` can make the Run wait, as `quota-wait` defines. The runbook
-MUST state this, and it MUST state that llame tracks no quota of its own.
+The operator runbook MUST record the accepted upstream shapes and the remedy
+for a rejected model. It MUST distinguish the documented "not supported for
+format" message from a different route-rejection message observed in a live
+probe. It MUST date that observation and identify the observed message to
+match, without an error-class prefix. The observation does not disprove the
+documented format-gate rejection. A `GoUsageLimitError` with a `Retry-After`
+can make the Run wait, as `quota-wait` defines. The runbook MUST state this,
+and it MUST state that llame tracks no quota of its own.
 
 #### Scenario: A rejected model surfaces at request time
 
@@ -248,7 +251,8 @@ MUST state this, and it MUST state that llame tracks no quota of its own.
 #### Scenario: The runbook names the accepted upstream shapes
 
 - **WHEN** the operator runbook for this provider is read
-- **THEN** it states that a misdeclared model fails with the gateway's "not supported for format" message and names the remedy
+- **THEN** it distinguishes the documented format-gate message from the observed route-rejection message and names the remedy
+- **AND** it dates the observation and identifies the observed message to match without an error-class prefix
 - **AND** it states that a usage-limit rejection with a `Retry-After` waits for that reset, and that llame tracks no quota of its own
 
 ### Requirement: Cost is unknown unless the operator declares pricing
