@@ -146,21 +146,34 @@ impl Drop for ProcessGroup {
     }
 }
 async fn run(directory: &Path, args: &[&str], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, false, None).await
+    run_mode(directory, args, deadline, GitMode::Unpinned, None).await
 }
 async fn run_os(directory: &Path, args: &[std::ffi::OsString], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, false, None).await
+    run_mode(directory, args, deadline, GitMode::Unpinned, None).await
 }
 async fn run_pinned(directory: &Path, args: &[&str], deadline: Instant) -> Output {
-    run_mode(directory, args, deadline, true, None).await
+    run_mode(directory, args, deadline, GitMode::Pinned, None).await
 }
-async fn run_pinned_cancelled(
+async fn run_listing_cancelled(
     directory: &Path,
+    git_dir: &Path,
     args: &[&str],
     deadline: Instant,
     cancellation: &CancellationToken,
 ) -> Output {
-    run_mode(directory, args, deadline, true, Some(cancellation)).await
+    run_mode(
+        directory,
+        args,
+        deadline,
+        GitMode::Listing { git_dir },
+        Some(cancellation),
+    )
+    .await
+}
+enum GitMode<'a> {
+    Unpinned,
+    Pinned,
+    Listing { git_dir: &'a Path },
 }
 fn child_wait_outcome<E>(
     result: &Result<Result<ExitStatus, E>, tokio::time::error::Elapsed>,
@@ -178,12 +191,38 @@ fn git_command(
     args: &[impl AsRef<std::ffi::OsStr> + Sync],
     pinned: bool,
 ) -> Result<(Command, tempfile::TempDir), String> {
-    let ceiling = directory.parent();
-    if pinned && ceiling.is_some_and(|path| path.to_string_lossy().contains(':')) {
+    git_command_with_git_dir(directory, args, pinned, None)
+}
+fn git_command_with_git_dir(
+    directory: &Path,
+    args: &[impl AsRef<std::ffi::OsStr> + Sync],
+    pinned: bool,
+    explicit_git_dir: Option<&Path>,
+) -> Result<(Command, tempfile::TempDir), String> {
+    let ceiling = pinned
+        .then_some(directory.parent())
+        .flatten()
+        .filter(|_| explicit_git_dir.is_none());
+    if explicit_git_dir.is_none()
+        && pinned
+        && ceiling.is_some_and(|path| path.to_string_lossy().contains(':'))
+    {
         return Err("git ceiling path contains ':'".into());
     }
     let mut command = Command::new("git");
-    if pinned {
+    if let Some(git_dir) = explicit_git_dir {
+        command
+            .args(["--git-dir"])
+            .arg(git_dir)
+            .args(["--work-tree"])
+            .arg(directory)
+            .args([
+                "-c",
+                "log.showSignature=false",
+                "-c",
+                "safe.bareRepository=explicit",
+            ]);
+    } else if pinned {
         command
             .arg(format!("--work-tree={}", directory.display()))
             .args([
@@ -241,10 +280,17 @@ async fn run_mode(
     directory: &Path,
     args: &[impl AsRef<std::ffi::OsStr> + Sync],
     deadline: Instant,
-    pinned: bool,
+    mode: GitMode<'_>,
     cancellation: Option<&CancellationToken>,
 ) -> Output {
-    let (mut command, _hooks) = match git_command(directory, args, pinned) {
+    let command = match mode {
+        GitMode::Unpinned => git_command(directory, args, false),
+        GitMode::Pinned => git_command(directory, args, true),
+        GitMode::Listing { git_dir } => {
+            git_command_with_git_dir(directory, args, true, Some(git_dir))
+        }
+    };
+    let (mut command, _hooks) = match command {
         Ok(value) => value,
         Err(message) => {
             return Output {
@@ -946,6 +992,7 @@ struct GitDirectoryHandle {
 }
 struct PinnedGitDirectories {
     git_dir: GitDirectoryHandle,
+    git_dir_path: PathBuf,
     common_dir: GitDirectoryHandle,
 }
 fn open_git_directory(path: &Path) -> Result<GitDirectoryHandle, GitFailure> {
@@ -987,6 +1034,7 @@ fn pin_git_directories(
 ) -> Result<PinnedGitDirectories, GitFailure> {
     Ok(PinnedGitDirectories {
         git_dir: open_git_directory(git_dir)?,
+        git_dir_path: git_dir.to_path_buf(),
         common_dir: open_git_directory(common_dir)?,
     })
 }
@@ -1136,9 +1184,8 @@ fn revalidate_listing_source(
     {
         return Err(failure(GitFailureReason::EntryChanged, ""));
     }
-    let Some(source_entry) = nearest_git(source, guard.roots()) else {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
-    };
+    let source_entry =
+        exact_listing_git_entry(source).map_err(|_| failure(GitFailureReason::EntryChanged, ""))?;
     let Ok((current_git_dir, current_common_dir)) = checked_git_data(&source_entry, guard.roots())
     else {
         return Err(failure(GitFailureReason::EntryChanged, ""));
@@ -1151,13 +1198,18 @@ fn revalidate_listing_source(
     }
     Ok(())
 }
+fn exact_listing_git_entry(source: &Path) -> Result<PathBuf, GitFailure> {
+    let entry = source.join(".git");
+    if fs::metadata(&entry).is_err() {
+        return Err(failure(GitFailureReason::NotARepository, ""));
+    }
+    Ok(entry)
+}
 fn pin_listing_source(
     guard: &machine_core::RootGuard,
     source: &Path,
 ) -> Result<(PathBuf, PinnedGitDirectories), GitFailure> {
-    let Some(entry) = nearest_git(source, guard.roots()) else {
-        return Err(failure(GitFailureReason::NotARepository, ""));
-    };
+    let entry = exact_listing_git_entry(source)?;
     let (git_dir, common_dir) = checked_git_data(&entry, guard.roots())?;
     let pinned = pin_git_directories(&git_dir, &common_dir)?;
     Ok((common_dir, pinned))
@@ -1204,8 +1256,9 @@ async fn list_worktrees_uncached(
     if cancellation.is_cancelled() {
         return Err(failure(GitFailureReason::TimedOut, ""));
     }
-    let output = run_pinned_cancelled(
+    let output = run_listing_cancelled(
         &source,
+        &pinned.git_dir_path,
         &["worktree", "list", "--porcelain", "-z"],
         deadline,
         &cancellation,
@@ -1302,9 +1355,9 @@ fn classify_worktrees(
             partial = true;
             continue;
         };
+        let is_main = index == 0;
         let canonical = &guarded.canonical;
         worktree.canonical_path.clone_from(&canonical_text);
-        let is_main = index == 0;
         if is_main && canonical != source {
             return Err(failure(GitFailureReason::EntryChanged, ""));
         }
@@ -1312,7 +1365,7 @@ fn classify_worktrees(
             return Err(failure(GitFailureReason::EntryChanged, ""));
         }
 
-        if guarded.kind != machine_core::PathKind::Missing {
+        if is_main && guarded.kind != machine_core::PathKind::Missing {
             worktree.path = canonical_text;
         }
         if guarded.kind == machine_core::PathKind::Missing {
@@ -2114,9 +2167,12 @@ mod tests {
     pub static PATH_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 
     fn inventory_git_fixture(temp: &tempfile::TempDir) -> (Arc<Git>, PathBuf) {
-        let root = temp.path().join("allowed");
+        inventory_git_fixture_at(temp, &temp.path().join("allowed"))
+    }
+
+    fn inventory_git_fixture_at(temp: &tempfile::TempDir, root: &Path) -> (Arc<Git>, PathBuf) {
         let repository = root.join("repo");
-        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(root).unwrap();
         assert!(
             std::process::Command::new("git")
                 .args(["init", "-q"])
@@ -2181,6 +2237,93 @@ mod tests {
         (bin, marker)
     }
 
+    fn install_git_capture(temp: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+        let bin = temp.path().join("capture-bin");
+        let output = temp.path().join("git-output");
+        fs::create_dir_all(&bin).unwrap();
+        let real_git = std::env::split_paths(&std::env::var_os("PATH").unwrap())
+            .map(|directory| directory.join("git"))
+            .find(|candidate| candidate.is_file())
+            .unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\n'{}' \"$@\" > '{}' 2>&1\n",
+                real_git.display(),
+                output.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        (bin, output)
+    }
+
+    #[tokio::test]
+    async fn listing_succeeds_when_parent_path_contains_colon() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture_at(&temp, &temp.path().join("allowed:colon"));
+        commit_fixture(&repository);
+
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a worktree inventory")
+        };
+        assert_eq!(worktrees.worktrees.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn listing_missing_exact_git_does_not_read_an_ancestor_repository() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let nested = repository.join("nested");
+        fs::create_dir(&nested).unwrap();
+        let (bin, marker) = install_git_marker(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: nested.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        assert!(!marker.exists());
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
+    #[tokio::test]
+    async fn listing_empty_exact_git_does_not_read_an_ancestor_repository() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let nested = repository.join("nested");
+        fs::create_dir_all(nested.join(".git")).unwrap();
+        let (bin, output_path) = install_git_capture(&temp);
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: nested.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+
+        let output = fs::read_to_string(output_path).unwrap();
+        assert!(!output.contains(&format!("worktree {}\0", repository.display())));
+        assert!(matches!(response.result, Some(ListResult::Failure(_))));
+    }
+
     #[tokio::test]
     async fn listing_does_not_discover_a_repository_above_registered_roots() {
         let _path_lock = PATH_LOCK.lock().await;
@@ -2241,8 +2384,9 @@ mod tests {
         *GIT_PATH_OVERRIDE.lock().unwrap() = None;
 
         let output = fs::read_to_string(output).unwrap();
+        let parent_worktree = format!("worktree {}\0", parent.display());
         assert!(
-            !output.contains(parent.to_string_lossy().as_ref()),
+            !output.contains(&parent_worktree),
             "Git discovered the parent repository outside the registered root: {output:?}"
         );
         assert!(matches!(response.result, Some(ListResult::Failure(_))));
@@ -2302,8 +2446,12 @@ mod tests {
         let retained = open_git_directory(&common).unwrap();
 
         assert!(
-            admin_worktrees_partial(&retained, 0, Instant::now() + Duration::from_secs(1),)
-                .unwrap()
+            admin_worktrees_partial(
+                &retained,
+                WORKTREE_ADMIN_MAX_ENTRIES + 1,
+                Instant::now() + Duration::from_secs(1),
+            )
+            .unwrap()
         );
     }
 
@@ -2906,6 +3054,52 @@ mod tests {
                 .worktrees
                 .iter()
                 .any(|worktree| worktree.path == outside.to_string_lossy())
+        );
+    }
+
+    #[tokio::test]
+    async fn present_linked_worktree_retains_its_git_listed_path_through_a_symlink_parent() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        commit_fixture(&repository);
+        let root = repository.parent().unwrap();
+        let listed_parent = root.join("listed-parent");
+        let linked = listed_parent.join("linked");
+        assert!(
+            std::process::Command::new("git")
+                .args(["-C"])
+                .arg(&repository)
+                .args(["worktree", "add", "--detach", "-q"])
+                .arg(&linked)
+                .status()
+                .unwrap()
+                .success()
+        );
+        let actual_parent = root.join("actual-parent");
+        fs::rename(&listed_parent, &actual_parent).unwrap();
+        std::os::unix::fs::symlink(&actual_parent, &listed_parent).unwrap();
+
+        git.listings.invalidate_all().await;
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a linked worktree inventory")
+        };
+        let linked = worktrees
+            .worktrees
+            .iter()
+            .find(|worktree| worktree.path == linked.to_string_lossy())
+            .unwrap();
+        assert_eq!(linked.path_state, WorktreePathState::Present as i32);
+        assert_eq!(
+            linked.canonical_path,
+            actual_parent.join("linked").to_string_lossy()
         );
     }
 

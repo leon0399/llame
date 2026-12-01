@@ -30,6 +30,9 @@ pub fn started_at() -> std::time::SystemTime {
 /// `sun_path` holds 108 bytes including the terminating zero.
 const MAX_SOCKET_PATH: usize = 107;
 
+// Leave time for attach's ten-second stop wait to observe lock release.
+const RUNTIME_SHUTDOWN_TIMEOUT: Duration = Duration::from_secs(5);
+
 pub fn socket_path(state_dir: &Path) -> PathBuf {
     state_dir.join("daemon.sock")
 }
@@ -101,7 +104,7 @@ fn serve() -> anyhow::Result<()> {
         config_dir,
     };
     let runtime = tokio::runtime::Runtime::new()?;
-    runtime.block_on(async move {
+    let result = runtime.block_on(async move {
         let _ = fs::remove_file(&socket);
         let listener = UnixListener::bind(&socket)
             .with_context(|| format!("cannot bind {}", socket.display()))?;
@@ -121,7 +124,16 @@ fn serve() -> anyhow::Result<()> {
         let _ = fs::remove_file(&socket);
         tracing::info!("daemon stopped");
         anyhow::Ok(())
-    })
+    });
+    finish_runtime(runtime, result)
+}
+
+fn finish_runtime(
+    runtime: tokio::runtime::Runtime,
+    result: anyhow::Result<()>,
+) -> anyhow::Result<()> {
+    runtime.shutdown_timeout(RUNTIME_SHUTDOWN_TIMEOUT);
+    result
 }
 
 async fn shutdown_signal() {
@@ -135,5 +147,42 @@ async fn shutdown_signal() {
     tokio::select! {
         _ = term.recv() => {},
         _ = int.recv() => {},
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{sync::mpsc, time::Instant};
+
+    #[test]
+    fn shutdown_releases_daemon_lock_without_waiting_for_stalled_io() {
+        let directory = tempfile::tempdir().unwrap();
+        let lock = try_lock(directory.path()).unwrap().unwrap();
+        let runtime = tokio::runtime::Runtime::new().unwrap();
+        let (started_tx, started_rx) = mpsc::channel();
+        let (release_tx, release_rx) = mpsc::channel();
+        let (finished_tx, finished_rx) = mpsc::channel();
+        runtime.spawn_blocking(move || {
+            started_tx.send(()).unwrap();
+            let _ = release_rx.recv_timeout(Duration::from_secs(12));
+            let _ = finished_tx.send(());
+        });
+        started_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+        let started = Instant::now();
+        let result = finish_runtime(runtime, Err(anyhow::anyhow!("server stopped")));
+        drop(lock);
+        let elapsed = started.elapsed();
+        let replacement_lock = try_lock(directory.path()).unwrap();
+        let _ = release_tx.send(());
+        finished_rx.recv_timeout(Duration::from_secs(1)).unwrap();
+
+        assert!(elapsed >= RUNTIME_SHUTDOWN_TIMEOUT);
+        assert!(
+            elapsed < Duration::from_secs(10),
+            "shutdown took {elapsed:?}"
+        );
+        assert!(replacement_lock.is_some());
+        assert_eq!(result.unwrap_err().to_string(), "server stopped");
     }
 }

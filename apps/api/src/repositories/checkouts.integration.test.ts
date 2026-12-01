@@ -904,9 +904,9 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
   });
   it('observes external ref changes after expiry without rewriting registration', async () => {
     const original = repository();
-    const inventoryClone = `${original}#%?\\:1`;
+    const inventoryParent = tempDirectory('checkout:inventory-');
+    const inventoryClone = join(inventoryParent, String.raw`repo#%?\:1`);
     renameSync(original, inventoryClone);
-    created.push(inventoryClone);
     const locator = formatMachineLocator(HOST, inventoryClone);
 
     if (locator === undefined)

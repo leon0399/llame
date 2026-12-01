@@ -164,10 +164,10 @@ impl ConfigHandle {
     /// a change to an invalid file that leaves the last valid configuration in
     /// force. A successful retry also advances it when the mtime is unchanged.
     pub fn current_with_generation(&self) -> (Arc<Config>, u64) {
-        let mtime = modified(&self.file);
         let Ok(mut cached) = self.cached.lock() else {
             return (Arc::new(Config::default()), 0);
         };
+        let mtime = modified(&self.file);
         let observed_changed = cached.observed_mtime != mtime;
         if observed_changed {
             cached.observed_mtime = mtime;
