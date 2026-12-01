@@ -44,6 +44,13 @@ pub struct IdempotencyCache<T> {
     slots: Mutex<CacheSlots<T>>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum CachedOutcome<T> {
+    Unknown,
+    Pending,
+    Completed(Result<T, WorkPanicked>),
+}
+
 impl<T> Default for IdempotencyCache<T> {
     fn default() -> Self {
         Self {
@@ -53,6 +60,23 @@ impl<T> Default for IdempotencyCache<T> {
 }
 
 impl<T: Clone> IdempotencyCache<T> {
+    /// Observe a receipt without allocating, replaying, refreshing, or evicting work.
+    pub fn outcome(&self, key: &str) -> CachedOutcome<T> {
+        let Ok(slots) = self.slots.lock() else {
+            return CachedOutcome::Unknown;
+        };
+        let Some((started_at, slot)) = slots.get(key) else {
+            return CachedOutcome::Unknown;
+        };
+        let Some(result) = slot.result.get() else {
+            return CachedOutcome::Pending;
+        };
+        if started_at.elapsed() >= MAX_AGE {
+            return CachedOutcome::Unknown;
+        }
+        CachedOutcome::Completed(result.clone())
+    }
+
     /// Runs `work` once per key; a concurrent or later call with the same key
     /// waits for and returns the first result. An empty key is never cached.
     pub async fn run<F, Fut>(&self, key: &str, work: F) -> Result<T, WorkPanicked>
@@ -143,6 +167,59 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn outcome_lookup_does_not_allocate_unknown_keys() {
+        let cache = IdempotencyCache::<usize>::default();
+        assert_eq!(cache.outcome("missing"), CachedOutcome::Unknown);
+        assert_eq!(cache.outcome(""), CachedOutcome::Unknown);
+        assert!(cache.slots.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn outcome_lookup_observes_pending_and_completed_work_without_replay() {
+        let cache = Arc::new(IdempotencyCache::<usize>::default());
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let (release_tx, release_rx) = tokio::sync::oneshot::channel();
+        let task_cache = Arc::clone(&cache);
+        let task = tokio::spawn(async move {
+            task_cache
+                .run("operation", move || async move {
+                    started_tx.send(()).unwrap();
+                    release_rx.await.unwrap();
+                    42
+                })
+                .await
+        });
+        started_rx.await.unwrap();
+        let pending = cache.outcome("operation");
+        release_tx.send(()).unwrap();
+        assert_eq!(task.await.unwrap(), Ok(42));
+        assert_eq!(pending, CachedOutcome::Pending);
+        assert_eq!(cache.outcome("operation"), CachedOutcome::Completed(Ok(42)));
+        assert_eq!(cache.slots.lock().unwrap().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn expired_outcome_lookup_is_unknown_without_refresh_or_removal() {
+        let cache = IdempotencyCache::<usize>::default();
+        assert_eq!(cache.run("operation", || async { 7 }).await, Ok(7));
+        let expired_at = Instant::now().checked_sub(MAX_AGE).unwrap();
+        cache.slots.lock().unwrap().get_mut("operation").unwrap().0 = expired_at;
+        assert_eq!(cache.outcome("operation"), CachedOutcome::Unknown);
+        let slots = cache.slots.lock().unwrap();
+        assert_eq!(slots.len(), 1);
+        assert_eq!(slots.get("operation").unwrap().0, expired_at);
+    }
+
+    #[tokio::test]
+    async fn fresh_cache_does_not_infer_an_earlier_process_outcome() {
+        let previous = IdempotencyCache::<usize>::default();
+        assert_eq!(previous.run("operation", || async { 7 }).await, Ok(7));
+        let restarted = IdempotencyCache::<usize>::default();
+        assert_eq!(restarted.outcome("operation"), CachedOutcome::Unknown);
+        assert!(restarted.slots.lock().unwrap().is_empty());
+    }
 
     #[tokio::test]
     async fn panicked_work_returns_error_to_waiter_and_resend() {

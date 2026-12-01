@@ -2238,6 +2238,7 @@ mod tests {
         let git = Arc::new(Git {
             context: Context {
                 config: Arc::new(config),
+                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -2899,6 +2900,7 @@ mod tests {
         let config = machine_core::ConfigHandle::open(config_file).unwrap();
         let context = Context {
             config: Arc::new(config),
+            execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
             state_dir: temp.path().join("state"),
             config_dir,
         };
@@ -3074,6 +3076,7 @@ mod tests {
         let git = Git {
             context: Context {
                 config: Arc::new(config),
+                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -3655,6 +3658,7 @@ mod tests {
         let git = Git {
             context: Context {
                 config: Arc::new(config),
+                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -3760,6 +3764,7 @@ mod tests {
         let git = Git {
             context: Context {
                 config: Arc::new(config),
+                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
