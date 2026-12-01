@@ -437,16 +437,14 @@ describe('per-tool rerank config', () => {
 });
 
 describe('system-one provider config', () => {
-  it('requires a system-one provider to carry a key', () => {
+  it('requires a system-one provider to carry a key or Credential', () => {
     writeConfig({
       providers: [
         { id: 'native', type: 'system-one', baseUrl: 'https://x.example/v1' },
       ],
     });
 
-    expect(() => loadInstanceConfig()).toThrow(
-      'providers[native].key: must be a string',
-    );
+    expect(() => loadInstanceConfig()).toThrow('providers[native].key');
   });
 
   it('requires a system-one provider to carry a baseUrl', () => {

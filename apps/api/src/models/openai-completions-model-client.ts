@@ -59,9 +59,9 @@ import {
   createCredentialFetch,
   deferredAuthenticationHeaders,
   type CredentialFetch,
+  type CredentialResolverPort,
   type RequestCredential,
 } from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
 import { applyRequestUsageCallback } from './request-usage';
 import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
 import { forwardChunk } from './stream-parts';
@@ -89,7 +89,7 @@ type StreamOptions = Parameters<typeof streamText>[0] & {
 
 export type OpenAICompletionsModelClientConfig = {
   requestCredential: RequestCredential;
-  resolver: CredentialResolver | null;
+  resolver: CredentialResolverPort | null;
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;

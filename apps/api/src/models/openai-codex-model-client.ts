@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { createOpenAI } from '@ai-sdk/openai';
 import { streamText } from 'ai';
 import { isNumber, isRecord } from '@workspace/runtime-safety';
@@ -11,12 +12,18 @@ import type { ModelInput, TokenPrice } from './model-catalog';
 import type { ProviderOptionRecord } from './provider-options';
 import type { RequestHeaderTemplates } from './request-headers';
 import { ProviderFailure } from './provider-failure/provider-failure';
+import {
+  needsLoginMessage,
+  type CredentialResolverPort,
+} from '../credential-store/credential-request';
 
 export const CODEX_RESPONSES_BASE_URL = 'https://chatgpt.com/backend-api/codex';
 
+const logger = new Logger('OpenAICodexModelClient');
+
 type OpenAICodexModelClientConfig = {
-  credential: string;
-  accountId: string;
+  credentialName: string;
+  resolver: CredentialResolverPort;
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;
@@ -64,26 +71,32 @@ function directHttpStatus(error: unknown): number | undefined {
   return isNumber(statusCode) ? statusCode : undefined;
 }
 
-function codexStatusMessage(statusCode: number | undefined): string {
-  if (statusCode === 401 || statusCode === 403) {
-    return 'Codex subscription authentication failed. Re-login and restart llame.';
-  }
+function codexStatusMessage(
+  statusCode: number | undefined,
+  credentialName: string,
+): string {
+  if (statusCode === 401 || statusCode === 403)
+    return needsLoginMessage(credentialName);
 
-  if (statusCode === 429) {
+  if (statusCode === 429)
     return 'Codex subscription limit reached. Retry manually later.';
-  }
 
   return 'Codex subscription request failed.';
 }
 
-function sanitizeCodexError(error: unknown): Error {
+function sanitizeCodexError(error: unknown, credentialName: string): Error {
   if (error instanceof ProviderFailure) return error;
-
   const statusCode = directHttpStatus(error);
-  const bounded = new Error(codexStatusMessage(statusCode));
 
+  if (statusCode === 401 || statusCode === 403)
+    logger.warn(
+      `Codex Credential ${credentialName} needs login; run pnpm --filter api credential:login ${credentialName}`,
+    );
+
+  const bounded = new Error(codexStatusMessage(statusCode, credentialName));
   // The numeric status is not sensitive, and callers that classify a failure
   // (a hosted web search engine) read it from the bounded error.
+
   return statusCode === undefined
     ? bounded
     : Object.assign(bounded, { statusCode });
@@ -95,8 +108,8 @@ export function createOpenAICodexModelClient(
 ): ModelClient {
   return createOpenAIModelClient(
     {
-      requestCredential: { kind: 'config', key: config.credential },
-      resolver: null,
+      requestCredential: { kind: 'codex', name: config.credentialName },
+      resolver: config.resolver,
       providerModelId: config.providerModelId,
       modelId: config.modelId,
       contextWindowTokens: config.contextWindowTokens,
@@ -104,7 +117,6 @@ export function createOpenAICodexModelClient(
       requestHeaders: config.requestHeaders,
       baseUrl: CODEX_RESPONSES_BASE_URL,
       headers: {
-        'ChatGPT-Account-ID': config.accountId,
         Accept: 'text/event-stream',
         'OpenAI-Beta': 'responses=experimental',
         Originator: 'llame',
@@ -120,7 +132,8 @@ export function createOpenAICodexModelClient(
       firstTokenTimeoutSeconds: config.firstTokenTimeoutSeconds,
       generateObject: false,
       provider: 'openai-codex',
-      sanitizeError: sanitizeCodexError,
+      sanitizeError: (error) =>
+        sanitizeCodexError(error, config.credentialName),
       ...(config.pricing !== undefined && { pricing: config.pricing }),
       ...(config.billing !== undefined && { billing: config.billing }),
       ...(config.compactionThresholdTokens !== undefined && {

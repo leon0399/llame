@@ -34,9 +34,9 @@ import {
   createCredentialFetch,
   deferredAuthenticationHeaders,
   type CredentialFetch,
+  type CredentialResolverPort,
   type RequestCredential,
 } from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
 import {
   KEYLESS_PLACEHOLDER_API_KEY,
   productUserAgentHeaders,
@@ -131,7 +131,7 @@ function messagesProviderOptions(
 
 export type AnthropicModelClientConfig = {
   requestCredential: RequestCredential;
-  resolver: CredentialResolver | null;
+  resolver: CredentialResolverPort | null;
   /**
    * The provider callable's explicit `baseURL`: the entry's configured value,
    * or {@link ANTHROPIC_DEFAULT_BASE_URL} when it configures none

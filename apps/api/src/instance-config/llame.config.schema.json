@@ -427,10 +427,6 @@
           "$ref": "#/$defs/nullableString",
           "description": "Provider endpoint base URL. Required for openai-completions and system-one. Defaults: openai/openai-responses https://api.openai.com/v1; anthropic/anthropic-messages https://api.anthropic.com/v1; openrouter https://openrouter.ai/api/v1; opencode-zen https://opencode.ai/zen/v1; cohere-rerank https://api.cohere.com/v2. A configured non-null endpoint must resolve nonblank. Codex and Go reject baseUrl and keep fixed destinations. Ambient provider endpoint variables never move a request."
         },
-        "accountId": {
-          "$ref": "#/$defs/nullableString",
-          "description": "Codex subscription account identifier. Required for `type: \"openai-codex\"`; rejected for every other type. Resolved values stay private."
-        },
         "headers": {
           "type": "object",
           "propertyNames": { "minLength": 1 },
@@ -441,54 +437,29 @@
       "allOf": [
         { "not": { "required": ["key", "credential"] } },
         {
-          "if": {
-            "properties": {
-              "type": {
-                "enum": ["openai", "anthropic", "openrouter", "opencode-zen"]
-              }
-            }
-          },
-          "then": { "properties": { "accountId": false } }
-        },
-        {
-          "if": { "properties": { "type": { "const": "openai-responses" } } },
-          "then": { "not": { "required": ["accountId"] } }
-        },
-        {
           "if": { "properties": { "type": { "const": "openai-completions" } } },
-          "then": {
-            "required": ["baseUrl"],
-            "not": { "required": ["accountId"] }
-          }
-        },
-        {
-          "if": { "properties": { "type": { "const": "anthropic-messages" } } },
-          "then": { "not": { "required": ["accountId"] } }
+          "then": { "required": ["baseUrl"] }
         },
         {
           "if": { "properties": { "type": { "const": "openai-codex" } } },
           "then": {
-            "required": ["key", "accountId"],
-            "properties": { "baseUrl": false, "credential": false }
+            "required": ["credential"],
+            "properties": {
+              "key": false,
+              "baseUrl": false
+            }
           }
         },
         {
           "if": { "properties": { "type": { "const": "opencode-go" } } },
           "then": {
-            "properties": { "baseUrl": false, "accountId": false }
+            "properties": { "baseUrl": false }
           }
         },
         {
           "if": { "properties": { "type": { "const": "system-one" } } },
           "then": {
-            "required": ["baseUrl"],
-            "properties": { "accountId": false }
-          }
-        },
-        {
-          "if": { "properties": { "type": { "const": "cohere-rerank" } } },
-          "then": {
-            "properties": { "accountId": false }
+            "required": ["baseUrl"]
           }
         }
       ]

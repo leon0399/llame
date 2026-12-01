@@ -1,17 +1,13 @@
 import { InstanceConfigError } from '@workspace/config-interpolation';
 
 import { headerCredentialNames } from '../models/request-headers';
-import type { OpenAICodexProviderConfig, ProviderConfig } from './llame-config';
+import type { ProviderConfig } from './llame-config';
 import type { CredentialKind } from '../credential-store/credential-resolver';
-
-type ProviderWithCodexCredential =
-  | ProviderConfig
-  | (OpenAICodexProviderConfig & { readonly credential: string });
 
 type Reference = { readonly kind: CredentialKind; readonly path: string };
 
 export function collectCredentialReferences(
-  providers: ReadonlyArray<ProviderWithCodexCredential>,
+  providers: ReadonlyArray<ProviderConfig>,
 ): ReadonlyMap<string, CredentialKind> {
   const references = new Map<string, Reference>();
 

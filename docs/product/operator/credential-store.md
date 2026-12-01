@@ -68,6 +68,35 @@ its value. The header's consumer sets the kind to `api-key`.
 A name exists for command use only when configuration refers to it. The
 configuration does not declare Credential names or kinds separately.
 
+## Log in to Codex
+
+Configure an `openai-codex` provider with a `credential` name before login.
+The provider reference sets the Credential kind. No separate declaration is
+required.
+
+Run the login command:
+
+```bash
+pnpm --filter api credential:login <name>
+```
+
+Follow the loopback login instructions. If the browser cannot open the
+loopback address, paste the redirect address into the command. Use
+`--device` to use the device-code flow instead.
+
+Check the login state, account label, and expiry with `credential:status`.
+Status does not decrypt or show tokens. llame refreshes the Codex login before
+the access token expires. If a refresh cannot complete safely, the owner sees
+that the Credential needs a new login by the operator. Run the login command
+again, then ask the owner to retry the failed request.
+
+`credential:disconnect <name>` deletes the stored login, then tries to revoke
+the grant when its encryption key is available. If the key is missing, the
+command deletes the row without attempting revocation.
+
+See the [Codex subscription provider guide](providers/codex-subscription.md)
+for provider configuration and request behavior.
+
 ## Commands
 
 Import a provider key from standard input. Use a file redirect so the key does
@@ -92,8 +121,8 @@ available. It deletes the row when that key is missing.
 
 The commands return exit code `0` on success. They return `1` when an operation
 fails or key rotation leaves rows to rotate. They return `2` when the command
-syntax is invalid. A Codex login command exists for `openai-codex` providers
-after the Codex cutover. See the Codex subscription page after that cutover.
+syntax is invalid. Use `credential:login <name>` for Codex Credentials.
+See the [Codex subscription provider guide](providers/codex-subscription.md).
 
 ## Rotate encryption keys
 

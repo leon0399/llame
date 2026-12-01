@@ -1,18 +1,33 @@
+import * as fs from 'node:fs';
+import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { isString } from '@workspace/runtime-safety';
 import type { Server } from 'node:http';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 import type { Sql } from 'postgres';
 
 import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { StoredCredentialRepository } from './stored-credential.repository';
 import { DEFAULT_ATTEMPT_MS, CodexLoginService } from './codex-login';
 import type { CodexLoginIo } from './codex-login';
 import { parseCredentialKeys } from './credential-keys';
+import { CredentialResolver } from './credential-resolver';
+import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from './credential-refresh-options';
+import { createCredentialFetch } from './credential-request';
 import { openCodexLogin, sealPayload } from './credential-cipher';
 import {
   CodexDeviceLoginDisabledError,
@@ -334,6 +349,70 @@ describe('Codex login', () => {
           row,
         ),
       ).toEqual({ accessToken, refreshToken, idToken, accountId });
+  });
+
+  it('The Codex CLI file is untouched', async () => {
+    const name = `codex-${randomUUID()}`;
+    const home = fs.mkdtempSync(path.join(tmpdir(), 'codex-cli-home-'));
+    const codexHome = path.join(home, '.codex');
+    fs.mkdirSync(codexHome);
+    const authFile = path.join(codexHome, 'auth.json');
+    fs.mkdirSync(authFile);
+    const authFileBefore = fs.statSync(authFile);
+    const previousHome = process.env.HOME;
+    const previousCodexHome = process.env.CODEX_HOME;
+
+    try {
+      process.env.HOME = home;
+      process.env.CODEX_HOME = codexHome;
+      const fake = await issuer();
+      const running = start({ service, name, issuer: fake.issuer });
+      await running.waitOutput(1);
+      await completeLocal(running.outputs);
+      await running.promise;
+      ids.push(name);
+
+      const resolver = new CredentialResolver(
+        {
+          config: {
+            ...BUILT_IN_DEFAULTS,
+            credentialStore: {
+              keys: [Buffer.alloc(32, 21).toString('base64')],
+            },
+          },
+        },
+        ring,
+        repository,
+        DEFAULT_CREDENTIAL_REFRESH_OPTIONS,
+      );
+
+      const base = vi.fn<typeof fetch>().mockResolvedValue(new Response('ok'));
+
+      const request = createCredentialFetch({
+        base,
+        resolver,
+        credential: { kind: 'codex', name },
+        authorize: () => undefined,
+      });
+
+      await request('https://chatgpt.com/backend-api/codex/responses');
+
+      const headers = new Headers(base.mock.calls[0]?.[1]?.headers);
+      expect(headers.get('authorization')).toBe(`Bearer ${accessToken}`);
+      expect(headers.get('chatgpt-account-id')).toBe(accountId);
+      const authFileAfter = fs.statSync(authFile);
+      expect(authFileAfter.isDirectory()).toBe(true);
+      expect(authFileAfter.ino).toBe(authFileBefore.ino);
+      expect(authFileAfter.mtimeMs).toBe(authFileBefore.mtimeMs);
+    } finally {
+      if (previousHome === undefined) delete process.env.HOME;
+      else process.env.HOME = previousHome;
+
+      if (previousCodexHome === undefined) delete process.env.CODEX_HOME;
+      else process.env.CODEX_HOME = previousCodexHome;
+
+      fs.rmSync(home, { recursive: true, force: true });
+    }
   });
 
   it('A callback with another state is refused', async () => {

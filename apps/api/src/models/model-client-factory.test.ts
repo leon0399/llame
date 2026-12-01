@@ -2,6 +2,8 @@ import type { ModelMessage } from 'ai';
 import type { ProviderConfig } from '../instance-config/llame-config';
 import type { SystemModelCatalogEntry } from './model-catalog';
 import { createModelClient } from './model-client-factory';
+import { vi } from 'vitest';
+import type { CredentialResolverPort } from '../credential-store/credential-request';
 
 const KEY = 'provider-credential-9f8e7d6c5b4a';
 
@@ -72,12 +74,14 @@ async function request(
       | 'reasoning'
     >
   > = {},
+  resolver?: CredentialResolverPort,
 ) {
   const client = createModelClient({
     provider,
     model: { ...model, ...overrides },
     userAgent: 'llame/test',
     credentials: [KEY],
+    resolver,
   });
 
   if (provider.type === 'opencode-go')
@@ -108,6 +112,40 @@ const account: ProviderConfig = {
   baseUrl: null,
   headers: {},
 };
+
+it('Operator-chosen provider identity', async () => {
+  const sentResolver = {
+    resolve: vi.fn(() =>
+      Promise.resolve({
+        kind: 'openai-codex' as const,
+        version: 1,
+        accessToken: 'codex-access-token',
+        accountId: 'codex-account-id',
+      }),
+    ),
+    recover: vi.fn(() => Promise.resolve(null)),
+  };
+
+  const sent = await request(
+    {
+      id: 'operator-selected-id',
+      type: 'openai-codex',
+      credential: 'operator-codex',
+      headers: {},
+    },
+    { providerModelId: 'codex-model' },
+    sentResolver,
+  );
+
+  expect(sent?.url).toBe('https://chatgpt.com/backend-api/codex/responses');
+  expect(sent?.headers.get('authorization')).toBe('Bearer codex-access-token');
+  expect(sent?.headers.get('chatgpt-account-id')).toBe('codex-account-id');
+  expect(sent?.body).toMatchObject({ model: 'codex-model' });
+  expect(sentResolver.resolve).toHaveBeenCalledWith(
+    'operator-codex',
+    'openai-codex',
+  );
+});
 
 describe('account routing through real SDK clients', () => {
   it('applies Go Messages options and output limits on the wire', async () => {

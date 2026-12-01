@@ -470,7 +470,6 @@ These placements and forms are not members:
   `{path:}` instead.
 - A stdio MCP `command` or `args` substitution.
 - A literal header value, even under a credential-shaped name.
-- The `openai-codex` `accountId`.
 - The whole `POSTGRES_URL` string. Only its password is a member.
 - A JSON-escaped form of a leaf value.
 

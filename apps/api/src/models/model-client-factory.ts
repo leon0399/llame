@@ -1,4 +1,4 @@
-import type { CredentialResolver } from '../credential-store/credential-resolver';
+import type { CredentialResolverPort } from '../credential-store/credential-request';
 import type {
   AnthropicMessagesProviderConfig,
   OpenAICodexProviderConfig,
@@ -35,7 +35,7 @@ type ModelClientDependencies = {
 type ModelClientContext = {
   userAgent: string;
   dependencies: ModelClientDependencies;
-  resolver: CredentialResolver | null;
+  resolver: CredentialResolverPort | null;
 };
 
 /**
@@ -54,7 +54,7 @@ export function createModelClient(
     model: SystemModelCatalogEntry;
     userAgent: string;
     credentials: ReadonlyArray<string>;
-    resolver?: CredentialResolver | null;
+    resolver?: CredentialResolverPort | null;
   },
   /**
    * Test seam (anti-slop/no-module-mocking): overrides the per-provider
@@ -212,9 +212,12 @@ function createCodexClient(
   model: SystemModelCatalogEntry,
   context: ModelClientContext,
 ): ModelClient {
+  if (context.resolver === null)
+    throw new Error('An openai-codex provider requires a CredentialResolver');
+
   const config: Parameters<typeof createOpenAICodexModelClient>[0] = {
-    credential: provider.key,
-    accountId: provider.accountId,
+    credentialName: provider.credential,
+    resolver: context.resolver,
     providerModelId: model.providerModelId,
     modelId: model.id,
     contextWindowTokens: model.contextWindowTokens,

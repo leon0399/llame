@@ -1,7 +1,13 @@
 ---
-"api": minor
+"api": major
 ---
 
+- **BREAKING:** `openai-codex` providers no longer accept `key` or
+  `accountId`. Configure `credentialStore.keys`, set `credential` on each
+  Codex provider, run `pnpm --filter api db:migrate`, and run
+  `pnpm --filter api credential:login <name>`. Start the API and worker
+  processes after migration and login. Codex requests fail as authentication
+  errors until login completes.
 - Installation Credentials have an encrypted store. The new
   `stored_credentials` table is visible only in the system context under
   forced row-level security, and each payload is AES-256-GCM ciphertext bound
@@ -9,7 +15,7 @@
   encrypts and every listed key decrypts. When a configuration file is
   present, the API and the worker refuse to start if the store holds rows and
   `credentialStore.keys` is empty, or if a row uses a key id that no listed key
-  has; the second error names that key id. Nothing reads the store yet.
+  has; the second error names that key id.
 - A stored Codex login refreshes before it expires, in every API and worker
   process. One process refreshes under a database lease, and the others wait
   for its result. The start of each exchange is recorded before the refresh
@@ -20,4 +26,3 @@
   llame user session: Codex login through the loopback redirect, a pasted
   redirect address, or a device code; static key import from standard input;
   status; disconnect with Codex revocation; and offline key rotation.
-  They are not exposed as package scripts yet.

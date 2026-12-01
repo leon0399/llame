@@ -4,6 +4,7 @@ import { isString } from '@workspace/runtime-safety';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ProviderFailure } from '../../models/provider-failure/provider-failure';
+import { staticCodexResolver } from '../../testing/codex-test-resolver';
 import { asDouble } from '../../testing/support';
 
 import {
@@ -606,6 +607,11 @@ describe('provider failures', () => {
 describe('provider failures through the real clients', () => {
   const secret = 'secret-token';
 
+  const codexCredential = {
+    credentialName: 'codex',
+    resolver: staticCodexResolver(secret, 'account-id'),
+  };
+
   const FAILURES = [
     [401, 'auth'],
     [403, 'auth'],
@@ -663,8 +669,7 @@ describe('provider failures through the real clients', () => {
         const failure = await failureOf(
           'openai-codex',
           createOpenAICodexModelClient({
-            credential: secret,
-            accountId: 'account-id',
+            ...codexCredential,
             providerModelId: 'gpt-test',
             modelId: 'system:codex:gpt-test',
             contextWindowTokens: 128_000,
@@ -744,8 +749,7 @@ describe('provider failures through the real clients', () => {
       await failureOf(
         'openai-codex',
         createOpenAICodexModelClient({
-          credential: secret,
-          accountId: 'account-id',
+          ...codexCredential,
           providerModelId: 'gpt-test',
           modelId: 'system:codex:gpt-test',
           contextWindowTokens: 128_000,

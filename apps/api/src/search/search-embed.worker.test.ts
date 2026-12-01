@@ -425,8 +425,7 @@ describe('resolveEmbeddingBackendConfig', () => {
         {
           id: 'codex',
           type: 'openai-codex',
-          key: 'token',
-          accountId: 'account',
+          credential: 'codex',
           headers: {},
         },
       ]),

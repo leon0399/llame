@@ -83,6 +83,7 @@ export function createDecisionClient(
   resolver: CredentialResolver | null = null,
 ): DecisionClient {
   const headers = resolveDecisionHeaders(provider);
+  const providerKey = 'key' in provider ? provider.key : null;
 
   const credential = requestCredentialOf(provider);
 
@@ -92,7 +93,7 @@ export function createDecisionClient(
     headers: headers.headers,
     protectedValues:
       dependencies.protectedValues ??
-      (provider.key === null ? [] : [provider.key]),
+      (providerKey === null ? [] : [providerKey]),
     fetch: createCredentialFetch({
       base: (input: RequestInfo | URL, init?: RequestInit) =>
         dependencies.fetch === undefined

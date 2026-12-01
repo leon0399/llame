@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { InstanceConfigError } from '@workspace/config-interpolation';
+import { renderRequestHeaders } from '../models/request-headers';
 import { toPublicModel } from '../models/model-catalog';
 import { resolveEmbeddingBackendConfig } from '../search/search-embed.worker';
 import {
@@ -471,7 +472,7 @@ timeoutSeconds = 120
       process.env.LLAME_CONFIG_PATH = file;
       const config = loadInstanceConfig();
 
-      expect(config.providers[0]?.key).toBe(credential);
+      expect(config.providers[0]).toMatchObject({ key: credential });
       expect(warning).not.toHaveBeenCalled();
     } finally {
       warning.mockRestore();
@@ -2318,84 +2319,131 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
     ]);
   });
 
-  it('loads nonblank Codex credentials once from provider interpolation', () => {
+  it.each([
+    'A referenced Credential with no login starts',
+    'Codex credentials resolve at startup',
+  ])('%s', () => {
     writeConfig(`{
       "providers": [{
         "id": "personal-codex",
         "type": "openai-codex",
-        "key": "{env:CODEX_ACCESS_TOKEN}",
-        "accountId": "{env:CODEX_ACCOUNT_ID}"
+        "credential": "codex"
       }]
     }`);
 
-    expect(
-      loadInstanceConfig({
-        CODEX_ACCESS_TOKEN: 'access-token',
-        CODEX_ACCOUNT_ID: 'account-id',
-      }).providers,
-    ).toEqual([
+    const config = loadInstanceConfig();
+
+    expect(config.providers).toEqual([
       {
         id: 'personal-codex',
         type: 'openai-codex',
-        key: 'access-token',
-        accountId: 'account-id',
+        credential: 'codex',
         headers: {},
       },
     ]);
+    expect(config.credentialReferences).toEqual(
+      new Map([['codex', 'openai-codex']]),
+    );
+  });
+  it.each([
+    [{ id: 'personal-codex', type: 'openai-codex' }, 'credential'],
+    [
+      {
+        id: 'personal-codex',
+        type: 'openai-codex',
+        credential: '   ',
+      },
+      'credential',
+    ],
+    [
+      {
+        id: 'personal-codex',
+        type: 'openai-codex',
+        credential: 'codex',
+        key: 'inline-secret',
+      },
+      'key',
+    ],
+    [
+      {
+        id: 'personal-codex',
+        type: 'openai-codex',
+        credential: 'codex',
+        accountId: 'account-id',
+      },
+      'accountId',
+    ],
+    [
+      {
+        id: 'personal-codex',
+        type: 'openai-codex',
+        credential: 'codex',
+        baseUrl: 'https://untrusted.example.test',
+      },
+      'baseUrl',
+    ],
+  ] as const)('Missing or invalid Codex configuration', (provider, field) => {
+    writeConfig(JSON.stringify({ providers: [provider] }));
+
+    try {
+      loadInstanceConfig();
+      expect.unreachable('expected Codex configuration to fail');
+    } catch (error) {
+      const message = errorMessage(error);
+
+      const fieldPath =
+        field === 'accountId' || field === 'baseUrl'
+          ? `/providers[personal-codex]/${field}`
+          : field === 'credential' && !('credential' in provider)
+            ? "/providers[personal-codex]: must have required property 'credential'"
+            : `providers[personal-codex].${field}`;
+
+      expect(message).toContain(fieldPath);
+      expect(message).not.toContain('inline-secret');
+      expect(message).not.toContain('account-id');
+    }
+  });
+  it('A header and a Codex provider share a name', () => {
+    writeConfig(`{
+      "providers": [
+        {
+          "id": "codex",
+          "type": "openai-codex",
+          "credential": "shared"
+        },
+        {
+          "id": "gateway",
+          "type": "openai-responses",
+          "headers": { "Authorization": "{credential:shared}" }
+        }
+      ]
+    }`);
+
+    expect(() => loadInstanceConfig()).toThrow(
+      'providers[codex].credential and providers[gateway].headers',
+    );
   });
 
-  it.each(['key', 'accountId'] as const)(
-    'rejects a blank resolved Codex %s without exposing the other credential',
-    (field) => {
-      const secret = 'codex-secret-canary';
-
-      const fields = {
-        key: field === 'key' ? '{env:CODEX_BLANK:-}' : secret,
-        accountId: field === 'accountId' ? '{env:CODEX_BLANK:-}' : secret,
-      };
-
-      writeConfig(`{
-        "providers": [{
-          "id": "personal-codex",
-          "type": "openai-codex",
-          "key": "${fields.key}",
-          "accountId": "${fields.accountId}"
-        }]
-      }`);
-
-      try {
-        loadInstanceConfig({ CODEX_BLANK: '' });
-        expect.unreachable('expected blank Codex credential rejection');
-      } catch (error) {
-        expect(errorMessage(error)).toContain(
-          `providers[personal-codex].${field}`,
-        );
-        expect(errorMessage(error)).not.toContain(secret);
-      }
-    },
-  );
-
-  it('names a Codex JSON-pointer credential failure without exposing file content', () => {
+  it('does not read a Codex auth document or include its tokens', () => {
     const credentialFile = path.join(tmpDir, 'codex-auth.json');
     const secret = 'codex-secret-canary';
-    writeFileSync(credentialFile, `{ "tokens": { "refresh": "${secret}" } }`);
+    writeFileSync(
+      credentialFile,
+      `{ "tokens": { "access_token": "${secret}" } }`,
+    );
     writeConfig(`{
       "providers": [{
         "id": "personal-codex",
         "type": "openai-codex",
-        "key": "{path:${credentialFile}|json:/tokens/access_token}",
-        "accountId": "account-id"
+        "credential": "codex"
       }]
     }`);
 
-    try {
-      loadInstanceConfig();
-      expect.unreachable('expected missing Codex JSON pointer rejection');
-    } catch (error) {
-      expect(errorMessage(error)).toContain('providers[personal-codex].key');
-      expect(errorMessage(error)).not.toContain(secret);
-      expect(errorMessage(error)).not.toContain(credentialFile);
-    }
+    const config = loadInstanceConfig();
+
+    expect(configuredCredentials(config)).not.toContain(secret);
+    expect(config.providers[0]).not.toHaveProperty('key');
+    expect(config.providers[0]).not.toHaveProperty('accountId');
   });
 
   it('accepts headers on a Codex provider without adding a default', () => {
@@ -2403,8 +2451,7 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
       "providers": [{
         "id": "personal-codex",
         "type": "openai-codex",
-        "key": "access-token",
-        "accountId": "account-id",
+        "credential": "codex",
         "headers": { "X-Session-Id": "{session:id}", "x-custom": "value" }
       }]
     }`);
@@ -2413,8 +2460,7 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
       {
         id: 'personal-codex',
         type: 'openai-codex',
-        key: 'access-token',
-        accountId: 'account-id',
+        credential: 'codex',
         headers: {
           'X-Session-Id': [{ session: true }],
           'x-custom': [{ literal: 'value' }],
@@ -2428,8 +2474,7 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
       "providers": [{
         "id": "personal-codex",
         "type": "openai-codex",
-        "key": "access-token",
-        "accountId": "account-id",
+        "credential": "codex",
         "baseUrl": "https://untrusted.example.test"
       }]
     }`);
@@ -2511,8 +2556,7 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
       "providers": [{
         "id": "personal-codex",
         "type": "openai-codex",
-        "key": "access-token",
-        "accountId": "account-id"
+        "credential": "codex"
       }],
       "embeddingModels": [{
         "id": "codex-embedding",
@@ -2855,7 +2899,7 @@ describe('loadInstanceConfig — billing mode (run-usage-accounting M9)', () => 
     ['anthropic-messages', '"id": "p", "type": "anthropic-messages"', 'usage'],
     [
       'openai-codex',
-      '"id": "p", "type": "openai-codex", "key": "codex-key", "accountId": "account"',
+      '"id": "p", "type": "openai-codex", "credential": "codex"',
       'subscription',
     ],
     [
@@ -3008,8 +3052,7 @@ describe('loadInstanceConfig — billing mode (run-usage-accounting M9)', () => 
       "providers": [{
         "id": "p",
         "type": "openai-codex",
-        "key": "codex-key",
-        "accountId": "account"
+        "credential": "codex"
       }],
       "models": [{
         "id": "m",
@@ -4494,7 +4537,7 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     ],
     [
       'openai-codex',
-      '"id": "codex", "type": "openai-codex", "key": "key", "accountId": "account"',
+      '"id": "codex", "type": "openai-codex", "credential": "codex"',
       {},
     ],
     [
@@ -5547,30 +5590,55 @@ describe('loadInstanceConfig — configured credential set', () => {
     ]);
   });
 
-  it('takes the key of every provider type and nothing from a keyless provider', () => {
-    const members = credentialsOf(`{
+  it('The account ID, session value, and folder ID are not members', () => {
+    writeConfig(`{
       "providers": [
         { "id": "r", "type": "openai-responses", "key": "sk-responses-canary-9f3a2b7c" },
         { "id": "c", "type": "openai-completions", "key": "sk-completions-canary-9f3a2b7c", "baseUrl": "https://endpoint.invalid/v1" },
         { "id": "a", "type": "anthropic-messages", "key": "sk-anthropic-canary-9f3a2b7c" },
-        { "id": "x", "type": "openai-codex", "key": "codex-key-canary-9f3a2b7c", "accountId": "account-canary-9f3a2b" },
+        { "id": "x", "type": "openai-codex", "credential": "managed-codex", "headers": { "X-Session-Id": "{session:id}" } },
         { "id": "g", "type": "opencode-go", "key": "sk-opencode-go-canary-9f3a2b7c" },
         { "id": "s", "type": "system-one", "key": "sk-system-one-canary-9f3a2b7c", "baseUrl": "https://system-one.invalid/v1" },
         { "id": "keyless", "type": "openai-responses" }
-      ]
+      ],
+      "mcpServers": {
+        "remote": {
+          "type": "http",
+          "url": "https://mcp.example/mcp",
+          "headers": { "X-Account-Id": "account-canary-9f3a2b" }
+        }
+      },
+      "webSearch": {
+        "engines": [
+          { "id": "yandex", "type": "yandex", "key": "yandex-canary-9f3a2b7c", "searchType": "com", "folderId": "b1g-folder-id" }
+        ],
+        "chain": ["yandex"]
+      }
     }`);
+    const config = loadInstanceConfig();
+    const sessionValue = 'sess-canary-9f3a2b';
 
+    const sessionHeader = renderRequestHeaders(
+      config.providers.find((provider) => provider.id === 'x')?.headers ?? {},
+      sessionValue,
+    );
+
+    const members = configuredCredentials(config);
+
+    expect(sessionHeader.headers['X-Session-Id']).toBe(sessionValue);
     expect(members).toEqual(
       expect.arrayContaining([
         'sk-responses-canary-9f3a2b7c',
         'sk-completions-canary-9f3a2b7c',
         'sk-anthropic-canary-9f3a2b7c',
-        'codex-key-canary-9f3a2b7c',
         'sk-opencode-go-canary-9f3a2b7c',
         'sk-system-one-canary-9f3a2b7c',
+        'yandex-canary-9f3a2b7c',
       ]),
     );
     expect(members).not.toContain('account-canary-9f3a2b');
+    expect(members).not.toContain(sessionValue);
+    expect(members).not.toContain('b1g-folder-id');
   });
 
   it('takes web search engine keys and not a yandex folderId', () => {
@@ -5717,15 +5785,7 @@ describe('loadInstanceConfig — configured credential set', () => {
     },
   );
 
-  it('takes no Codex accountId', () => {
-    const members = credentialsOf(
-      `{ "providers": [{ "id": "c", "type": "openai-codex", "key": "codex-key-canary-9f3a2b7c", "accountId": "account-canary-9f3a2b" }] }`,
-    );
-
-    expect(members).toEqual(['codex-key-canary-9f3a2b7c']);
-  });
-
-  it('takes Codex document leaves and no timestamp or JSON-escaped spelling', () => {
+  it('A Codex auth document contributes its tokens', () => {
     const authFile = path.join(tmpDir, 'codex-auth.json');
     writeFileSync(
       authFile,
@@ -5734,15 +5794,13 @@ describe('loadInstanceConfig — configured credential set', () => {
           access_token: 'at-1234567890abcdef',
           refresh_token: 'rt-1234567890abcdef',
           id_token: 'id-1234567890abcdef',
-          note: 'note-canary-9f3a2b7c',
         },
-        auth: { apiKey: 'quote"canary-9f3a2b' },
-        last_refresh: '2026-01-01T00:00:00Z',
+        last_refresh: '2026-11-30T12:00:00Z',
       }),
     );
 
     const members = credentialsOf(
-      `{ "providers": [{ "id": "c", "type": "openai-codex", "accountId": "account-canary-9f3a2b", "key": "{path:${authFile}|json:/tokens/access_token}" }] }`,
+      `{ "providers": [{ "id": "c", "type": "openai-responses", "key": "{path:${authFile}|json:/tokens/access_token}" }] }`,
     );
 
     expect(members).toEqual(
@@ -5750,12 +5808,9 @@ describe('loadInstanceConfig — configured credential set', () => {
         'at-1234567890abcdef',
         'rt-1234567890abcdef',
         'id-1234567890abcdef',
-        'quote"canary-9f3a2b',
       ]),
     );
-    expect(members).not.toContain('note-canary-9f3a2b7c');
-    expect(members).not.toContain('2026-01-01T00:00:00Z');
-    expect(members).not.toContain(String.raw`quote\"canary-9f3a2b`);
+    expect(members).not.toContain('2026-11-30T12:00:00Z');
   });
 
   it('takes the POSTGRES_URL password and PGPASSWORD, never the whole URL', () => {
@@ -6022,7 +6077,7 @@ describe('loadInstanceConfig — managed provider Credentials', () => {
     expect(config.credentialReferences).toEqual(new Map([['gw', 'api-key']]));
   });
 
-  it('OpenCode Go provider requires a non-empty key', () => {
+  it('OpenCode Go provider requires a key or Credential', () => {
     writeConfig('{ "providers": [{ "id": "go", "type": "opencode-go" }] }');
     expect(() => loadInstanceConfig()).toThrow('providers[go].key');
   });

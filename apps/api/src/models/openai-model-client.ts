@@ -32,9 +32,9 @@ import {
   createCredentialFetch,
   deferredAuthenticationHeaders,
   type CredentialFetch,
+  type CredentialResolverPort,
   type RequestCredential,
 } from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
 import { applyRequestUsageCallback } from './request-usage';
 import type { ModelInput, TokenPrice } from './model-catalog';
 import { installStepPreparation } from './step-composer';
@@ -98,7 +98,7 @@ function streamSanitizer(
 
 export type OpenAIModelClientConfig = {
   requestCredential: RequestCredential;
-  resolver: CredentialResolver | null;
+  resolver: CredentialResolverPort | null;
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;

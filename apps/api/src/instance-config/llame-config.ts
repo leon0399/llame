@@ -81,8 +81,7 @@ export type OpenAICodexProviderConfig = {
   id: string;
   type: 'openai-codex';
   billing?: BillingMode;
-  key: string;
-  accountId: string;
+  credential: string;
   headers: RequestHeaderTemplates;
 };
 
@@ -279,8 +278,7 @@ export type RawProviderEntry =
       id: string;
       type: 'openai-codex';
       billing?: BillingMode;
-      key: string | null;
-      accountId: string | null;
+      credential?: unknown;
       headers?: Record<string, string | null>;
     }
   | {

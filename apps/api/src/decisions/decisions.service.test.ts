@@ -1008,7 +1008,8 @@ describe('DecisionsService', () => {
     const config = configWith(CATALOGUE);
     const provider = config.config.providers[0];
 
-    if (provider === undefined) throw new Error('test provider is missing');
+    if (provider === undefined || !('key' in provider))
+      throw new Error('test provider has no key');
 
     provider.key = 'weak';
     const bodies: Array<string> = [];

@@ -5,22 +5,32 @@ import type {
   RenderedRequestHeaders,
 } from '../models/request-headers';
 import { ProviderFailure } from '../models/provider-failure/provider-failure';
-import type { CredentialResolver } from './credential-resolver';
+import type {
+  CredentialKind,
+  CredentialResolver,
+  ResolvedCredential,
+} from './credential-resolver';
 import {
   CredentialRefreshUnavailableError,
   CredentialStoreError,
   CredentialUnusableError,
 } from './credential-refresh-options';
 
+export type CredentialResolverPort = Pick<
+  CredentialResolver,
+  'resolve' | 'recover'
+>;
+
 export type RequestCredential =
   | { readonly kind: 'config'; readonly key: string | null }
-  | { readonly kind: 'stored'; readonly name: string };
+  | { readonly kind: 'stored'; readonly name: string }
+  | { readonly kind: 'codex'; readonly name: string };
 
 export function requestCredentialOf(
   provider: ProviderConfig,
 ): RequestCredential {
   if (provider.type === 'openai-codex')
-    return { kind: 'config', key: provider.key };
+    return { kind: 'codex', name: provider.credential };
 
   return provider.credential !== null
     ? { kind: 'stored', name: provider.credential }
@@ -73,14 +83,18 @@ type DeferredHeader = {
 
 type CredentialFetchInput = {
   readonly base: typeof fetch;
-  readonly resolver: CredentialResolver | null;
+  readonly resolver: CredentialResolverPort | null;
   readonly credential: RequestCredential;
   readonly authorize: (headers: Headers, key: string) => void;
   readonly deferredHeaders?: ReadonlyArray<DeferredHeader>;
   readonly sessionId?: string | null;
 };
 
-type SentCredential = { readonly name: string; readonly value: string };
+type SentCredential = {
+  readonly name: string;
+  readonly kind: CredentialKind;
+  readonly value: string;
+};
 
 type PreparedHeaders = {
   readonly headers: Headers;
@@ -89,16 +103,25 @@ type PreparedHeaders = {
 
 const logger = new Logger('CredentialRequest');
 
-export function credentialFailure(error: unknown): ProviderFailure | undefined {
+export function needsLoginMessage(name: string): string {
+  return `Credential \`${name}\` needs a new login by the operator.`;
+}
+
+export function credentialFailure(
+  error: unknown,
+  kind: CredentialKind,
+): ProviderFailure | undefined {
   if (error instanceof CredentialUnusableError) {
+    const command =
+      kind === 'openai-codex' ? 'credential:login' : 'credential:import';
+
     logger.warn(
-      `Credential ${error.credentialName} is unusable; run pnpm --filter api credential:import ${error.credentialName}`,
+      `Credential ${error.credentialName} needs renewal; run pnpm --filter api ${command} ${error.credentialName}`,
     );
 
-    return new ProviderFailure(
-      `Credential \`${error.credentialName}\` needs a new login by the operator.`,
-      { code: 'auth' },
-    );
+    return new ProviderFailure(needsLoginMessage(error.credentialName), {
+      code: 'auth',
+    });
   }
 
   if (error instanceof CredentialRefreshUnavailableError) {
@@ -121,11 +144,7 @@ export function createCredentialFetch(
   ) => {
     lastSent = [];
 
-    const prepared = await prepareHeaders(input, request, init).catch(
-      (error: unknown) => {
-        throw mapResolverError(error);
-      },
-    );
+    const prepared = await prepareHeaders(input, request, init);
 
     lastSent = prepared.sent;
 
@@ -135,23 +154,23 @@ export function createCredentialFetch(
   const recover = async (): Promise<boolean> => {
     if (lastSent.length === 0) return false;
 
-    try {
-      let changed = false;
+    let changed = false;
 
-      for (const sent of lastSent) {
+    for (const sent of lastSent) {
+      try {
         const result = await resolver(input).recover(
           sent.name,
-          'api-key',
+          sent.kind,
           sent.value,
         );
 
         changed ||= result !== null;
+      } catch (error) {
+        throw mapResolverError(error, sent.kind);
       }
-
-      return changed;
-    } catch (error) {
-      throw mapResolverError(error);
     }
+
+    return changed;
   };
 
   return Object.assign(fetcher, { recover });
@@ -168,12 +187,15 @@ async function prepareHeaders(
 
   new Headers(init?.headers).forEach((value, name) => headers.set(name, value));
   const sent: Array<SentCredential> = [];
-  const key = await requestKey(input, sent);
+  const resolved = await requestCredential(input, sent);
 
-  if (key === null) {
+  if (resolved?.kind === 'openai-codex') {
+    bearerAuthorization(headers, resolved.accessToken);
+    headers.set('ChatGPT-Account-ID', resolved.accountId);
+  } else if (resolved === null) {
     headers.delete('authorization');
     headers.delete('x-api-key');
-  } else input.authorize(headers, key);
+  } else input.authorize(headers, resolved.key);
 
   for (const header of input.deferredHeaders ?? []) {
     const value = await renderHeader(input, header.parts, sent);
@@ -185,38 +207,54 @@ async function prepareHeaders(
   return { headers, sent };
 }
 
-async function requestKey(
+async function requestCredential(
   input: CredentialFetchInput,
   sent: Array<SentCredential>,
-): Promise<string | null> {
-  if (input.credential.kind === 'config') return input.credential.key;
+): Promise<
+  ResolvedCredential | { readonly kind: 'api-key'; readonly key: string } | null
+> {
+  if (input.credential.kind === 'config')
+    return input.credential.key === null
+      ? null
+      : { kind: 'api-key', key: input.credential.key };
 
-  return resolveApiKey(input, input.credential.name, sent);
+  const kind = input.credential.kind === 'codex' ? 'openai-codex' : 'api-key';
+
+  return resolveStored(input, input.credential.name, kind, sent);
 }
 
-async function resolveApiKey(
+function resolver(input: CredentialFetchInput): CredentialResolverPort {
+  if (input.resolver === null)
+    throw new Error('A managed Credential requires a CredentialResolver');
+
+  return input.resolver;
+}
+
+async function resolveStored(
   input: CredentialFetchInput,
   name: string,
+  kind: CredentialKind,
   sent: Array<SentCredential>,
-): Promise<string> {
-  const resolved = await resolver(input).resolve(name, 'api-key');
+): Promise<ResolvedCredential> {
+  const resolved = await resolver(input)
+    .resolve(name, kind)
+    .catch((error: unknown) => {
+      throw mapResolverError(error, kind);
+    });
 
-  if (resolved.kind !== 'api-key') {
+  if (resolved.kind !== kind)
     throw new CredentialStoreError(
       new Error('Stored Credential has the wrong kind'),
     );
-  }
 
-  sent.push({ name, value: resolved.key });
+  sent.push({
+    name,
+    kind,
+    value:
+      resolved.kind === 'openai-codex' ? resolved.accessToken : resolved.key,
+  });
 
-  return resolved.key;
-}
-
-function resolver(input: CredentialFetchInput): CredentialResolver {
-  if (input.resolver === null)
-    throw new Error('A stored Credential requires a CredentialResolver');
-
-  return input.resolver;
+  return resolved;
 }
 
 async function renderHeader(
@@ -229,14 +267,27 @@ async function renderHeader(
   for (const part of parts) {
     if ('literal' in part) values.push(part.literal);
     else if ('session' in part) values.push(input.sessionId ?? '');
-    else values.push(await resolveApiKey(input, part.credential, sent));
+    else {
+      const resolved = await resolveStored(
+        input,
+        part.credential,
+        'api-key',
+        sent,
+      );
+
+      if (resolved.kind !== 'api-key')
+        throw new CredentialStoreError(
+          new Error('Stored Credential has the wrong kind'),
+        );
+      values.push(resolved.key);
+    }
   }
 
   return values.join('');
 }
 
-function mapResolverError(error: unknown): Error {
-  const failure = credentialFailure(error);
+function mapResolverError(error: unknown, kind: CredentialKind): Error {
+  const failure = credentialFailure(error, kind);
 
   if (failure !== undefined) return failure;
 

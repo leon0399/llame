@@ -8,8 +8,10 @@ import {
   type HeaderPart,
   type RequestHeaderTemplates,
 } from './request-headers';
-import type { RequestCredential } from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
+import type {
+  CredentialResolverPort,
+  RequestCredential,
+} from '../credential-store/credential-request';
 import {
   createOpenAICompletionsModelClient,
   type OpenAICompletionsModelClientDependencies,
@@ -40,7 +42,7 @@ const OPENCODE_GO_SESSION_HEADER = 'x-opencode-session';
 
 type OpenCodeGoModelClientConfig = {
   requestCredential: RequestCredential;
-  resolver: CredentialResolver | null;
+  resolver: CredentialResolverPort | null;
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;

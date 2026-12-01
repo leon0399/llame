@@ -401,7 +401,7 @@ describe('provider route boundaries', () => {
     'rejects the %s wire on subscription accounts',
     (wire) => {
       for (const account of [
-        { id: 'account', type: 'openai-codex', key: 'key', accountId: 'acct' },
+        { id: 'account', type: 'openai-codex', credential: 'codex' },
         { id: 'account', type: 'opencode-go', key: 'key' },
       ]) {
         expect(() =>
@@ -457,8 +457,7 @@ describe('provider route boundaries', () => {
     const codex: ProviderConfig = {
       id: 'subscription',
       type: 'openai-codex',
-      key: 'key',
-      accountId: 'account',
+      credential: 'subscription',
       headers: {},
     };
 

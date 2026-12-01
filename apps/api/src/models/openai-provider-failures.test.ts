@@ -8,6 +8,8 @@ import { createOpenAICodexModelClient } from './openai-codex-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
 import { ProviderFailure } from './provider-failure/provider-failure';
 import { createAnthropicModelClient } from './anthropic-model-client';
+import type { CredentialResolverPort } from '../credential-store/credential-request';
+import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 vi.mock('node:timers/promises', () => ({
   setTimeout: () => Promise.resolve(),
@@ -34,6 +36,13 @@ async function rejectionOf(promise: PromiseLike<unknown>): Promise<Error> {
 
 function fixtureFetch(respond: () => Response): typeof globalThis.fetch {
   return () => Promise.resolve(respond());
+}
+
+function codexResolver(
+  accessToken: string,
+  accountId: string,
+): CredentialResolverPort {
+  return staticCodexResolver(accessToken, accountId);
 }
 
 describe('OpenAI Responses provider failures', () => {
@@ -73,7 +82,11 @@ describe('OpenAI Responses provider failures', () => {
       const clients = {
         responses: () => createOpenAIModelClient(common),
         codex: () =>
-          createOpenAICodexModelClient({ ...common, accountId: 'account-id' }),
+          createOpenAICodexModelClient({
+            ...common,
+            credentialName: 'codex',
+            resolver: codexResolver('credential-canary', 'account-id'),
+          }),
         anthropic: () =>
           createAnthropicModelClient({
             ...common,
@@ -228,8 +241,8 @@ describe('OpenAI Responses provider failures', () => {
 
     try {
       const client = createOpenAICodexModelClient({
-        credential: 'credential-canary',
-        accountId: 'account-canary',
+        credentialName: 'codex',
+        resolver: codexResolver('credential-canary', 'account-canary'),
         providerModelId: 'gpt-test',
         modelId: 'codex-test',
         contextWindowTokens: 32_000,
