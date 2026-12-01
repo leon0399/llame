@@ -131,6 +131,11 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
+import {
+  CredentialKeyError,
+  parseCredentialKeys,
+} from '../credential-store/credential-keys';
+
 const DEFAULT_CONFIG_FILENAME = 'llame.config.jsonc';
 const CONFIG_EXTENSIONS = ['.jsonc', '.json', '.yaml', '.yml', '.toml'];
 
@@ -751,6 +756,62 @@ export function loadInstanceConfig(
   return config;
 }
 
+function resolveCredentialStore(
+  raw: RawInstanceConfig | undefined,
+  env: NodeJS.ProcessEnv,
+  credentials: ConfiguredCredentialCollector,
+): LlameConfig['credentialStore'] {
+  const keys = resolveCredentialKeys(raw, env, credentials);
+
+  try {
+    parseCredentialKeys(keys);
+  } catch (error) {
+    if (!(error instanceof CredentialKeyError)) throw error;
+    throw credentialKeyConfigError(error);
+  }
+
+  return { keys };
+}
+
+function resolveCredentialKeys(
+  raw: RawInstanceConfig | undefined,
+  env: NodeJS.ProcessEnv,
+  credentials: ConfiguredCredentialCollector,
+): Array<string> {
+  const rawKeys = raw?.credentialStore?.keys;
+  const resolvedKeys: Array<string> = [];
+
+  if (rawKeys === undefined) return resolvedKeys;
+
+  if (!Array.isArray(rawKeys)) {
+    throw new InstanceConfigError(
+      'credentialStore.keys: must be an array of strings',
+    );
+  }
+
+  for (const [index, key] of rawKeys.entries()) {
+    const configPath = `credentialStore.keys[${index}]`;
+
+    if (!isString(key)) {
+      throw new InstanceConfigError(`${configPath}: must be a string`);
+    }
+
+    resolvedKeys.push(
+      requireNonBlankString(configPath, key, env, credentials.onSecret),
+    );
+  }
+
+  return resolvedKeys;
+}
+
+function credentialKeyConfigError(
+  error: CredentialKeyError,
+): InstanceConfigError {
+  return new InstanceConfigError(
+    `credentialStore.keys[${error.index}]: ${error.message}`,
+  );
+}
+
 /**
  * Build the one `LlameConfig` boot publishes from the validated document.
  * Construction has no side effect: `loadInstanceConfig` applies the boot-time
@@ -796,6 +857,7 @@ function buildInstanceConfig(
     embeddingModels,
     ...(decisionModels !== undefined && { decisionModels }),
     ...(rerankModels !== undefined && { rerankModels }),
+    credentialStore: resolveCredentialStore(raw, env, credentials),
     search,
     ...(webSearch !== undefined && { webSearch }),
   };

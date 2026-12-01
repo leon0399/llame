@@ -899,6 +899,27 @@
       "$ref": "#/$defs/failoverMatrix",
       "description": "Automatic failover policy, keyed by Run origin and failure group. Unset cells are off."
     },
+    "credentialStore": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Ordered Credential keys; base64 of 32 bytes each. The first encrypts and every listed key decrypts. Required only once a Credential is stored.",
+      "properties": {
+        "keys": {
+          "type": "array",
+          "description": "Ordered Credential encryption keys. Values may use a whole-value {env:...} or {path:...} interpolation token.",
+          "items": {
+            "oneOf": [
+              {
+                "type": "string",
+                "not": { "$ref": "#/$defs/interpolationToken" }
+              },
+              { "$ref": "#/$defs/interpolationToken" }
+            ]
+          }
+        }
+      }
+    },
+
     "providers": {
       "type": "array",
       "description": "Provider connections (providers-and-models-as-code, #167). Supersedes the OPENAI_API_KEY / OPENAI_BASE_URL bare environment variables — those names remain valid {env:...} interpolation inputs for an entry's key/baseUrl.",

@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { Injectable } from '@nestjs/common';
 
 import { loadInstanceConfig, resolveConfigPath } from './config-loader';
@@ -30,6 +31,7 @@ export type InstanceConfigReader = {
 @Injectable()
 export class InstanceConfigService {
   readonly configPath?: string;
+  readonly configFileFound?: boolean;
   readonly config: LlameConfig;
   /**
    * llame's own identity (`llame/<version>`) for every language-model request
@@ -42,6 +44,8 @@ export class InstanceConfigService {
 
   constructor() {
     this.configPath = resolveConfigPath();
+    this.configFileFound =
+      this.configPath !== undefined && existsSync(this.configPath);
     this.config = loadInstanceConfig();
     this.productUserAgent = loadProductUserAgent();
   }

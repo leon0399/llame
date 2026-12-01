@@ -561,6 +561,7 @@ export interface RawInstanceConfig extends Record<string, unknown> {
   rerankModels?: Array<Rerank.RerankModelConfig>;
   search?: RawSearchConfig;
   webSearch?: RawWebSearchConfig;
+  credentialStore?: { keys?: unknown };
 }
 
 export type RewriteWebAdapterConfig = {
@@ -651,6 +652,7 @@ export type WebAdapterConfig =
   | LinkedInWebAdapterConfig;
 
 export type LlameConfig = {
+  credentialStore: { readonly keys: ReadonlyArray<string> };
   defaults: {
     selector: string | null;
     titleGenerationSelector: string | null;
@@ -842,6 +844,7 @@ export type LlameConfig = {
  * key) — the current documented defaults for the migrated run timers.
  */
 export const BUILT_IN_DEFAULTS: LlameConfig = {
+  credentialStore: { keys: [] },
   defaults: {
     selector: null,
     titleGenerationSelector: null,

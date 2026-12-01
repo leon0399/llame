@@ -16,6 +16,8 @@ export * from './machine-bindings';
 
 export * from './machines-status';
 
+export * from './stored-credentials';
+
 export * from './media';
 
 export * from './model-context';

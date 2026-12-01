@@ -78,6 +78,7 @@ const ENV_KEYS = [
   'ROLE_MODEL',
   'ROLE_EFFORT',
   'ROLE_UNKNOWN_MODEL',
+  'K',
 ] as const;
 
 let originalEnv: Record<string, string | undefined>;
@@ -5478,7 +5479,7 @@ describe('loadInstanceConfig — configured credential set', () => {
     expect(config).not.toHaveProperty('configuredCredentials');
     expect(
       Object.keys(config).filter((key) => /credential/iu.test(key)),
-    ).toEqual([]);
+    ).toEqual(['credentialStore']);
   });
 
   it('returns a fresh configuration, never the shared built-in defaults', () => {
@@ -5809,5 +5810,91 @@ describe('loadInstanceConfig — configured credential set', () => {
     ],
   ])('takes none of %s', (_title, json, env) => {
     expect(credentialsOf(json, env)).toEqual([]);
+  });
+});
+
+describe('loadInstanceConfig — credentialStore.keys', () => {
+  const keyMaterial = Buffer.from(
+    Array.from({ length: 32 }, (_, index) => index + 1),
+  );
+
+  const key = keyMaterial.toString('base64');
+
+  it('A short key fails startup', () => {
+    const shortKey = Buffer.alloc(16, 23).toString('base64');
+    writeConfig('{ "credentialStore": { "keys": ["{env:K}"] } }');
+    const configPath = process.env.LLAME_CONFIG_PATH;
+
+    if (configPath === undefined) throw new Error('config path missing');
+
+    let caught: unknown;
+
+    try {
+      loadInstanceConfig({ K: shortKey });
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(InstanceConfigError);
+    expect(caught).toBeInstanceOf(Error);
+
+    if (!(caught instanceof Error)) throw new Error('expected Error instance');
+    expect(caught.name).toBe('InstanceConfigError');
+    expect(caught.message).toBe(
+      'credentialStore.keys[0]: must be base64 of exactly 32 bytes',
+    );
+    expect(caught.message).not.toContain(shortKey);
+  });
+
+  it('loads a valid key via interpolation and adds it to configured credentials', () => {
+    writeConfig('{ "credentialStore": { "keys": ["{env:K}"] } }');
+    const config = loadInstanceConfig({ K: key });
+
+    expect(config.credentialStore.keys).toEqual([key]);
+    expect(configuredCredentials(config)).toContain(key);
+  });
+
+  it('A duplicate key fails startup at the duplicate index', () => {
+    writeConfig(`{ "credentialStore": { "keys": ["${key}", "${key}"] } }`);
+
+    expect(() => loadInstanceConfig()).toThrow(
+      'credentialStore.keys[1]: duplicates an earlier key',
+    );
+  });
+
+  it('uses an empty key list when the section is absent', () => {
+    writeConfig('{}');
+
+    expect(loadInstanceConfig().credentialStore.keys).toEqual([]);
+  });
+
+  it('rejects unknown fields under credentialStore', () => {
+    writeConfig('{ "credentialStore": { "entries": {} } }');
+
+    expect(() => loadInstanceConfig()).toThrow(
+      /credentialStore\/entries: unrecognized key/,
+    );
+  });
+
+  it('reports the indexed key path when interpolation is missing', () => {
+    writeConfig(
+      '{ "credentialStore": { "keys": ["{env:ABSENT_CREDENTIAL_KEY}"] } }',
+    );
+    let caught: unknown;
+
+    try {
+      loadInstanceConfig({});
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(InstanceConfigError);
+    expect(caught).toBeInstanceOf(Error);
+
+    if (!(caught instanceof Error)) throw new Error('expected Error instance');
+    expect(caught.name).toBe('InstanceConfigError');
+    expect(caught.message).toBe(
+      'credentialStore.keys[0]: required environment variable ABSENT_CREDENTIAL_KEY is not set',
+    );
   });
 });

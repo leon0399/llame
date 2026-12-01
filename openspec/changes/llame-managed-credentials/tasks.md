@@ -44,24 +44,24 @@ Rules for all layers:
 
 ## 2. Store
 
-- [ ] 2.1 Add the `stored_credentials` table (D1), its migration with `FORCE ROW LEVEL SECURITY`,
+- [x] 2.1 Add the `stored_credentials` table (D1), its migration with `FORCE ROW LEVEL SECURITY`,
       and the marker constant. Proof, in an API integration test that also reads `relrowsecurity`
       and `relforcerowsecurity` (as `machines-status.integration.test.ts:129-136`): "An owner reads
       an installation Credential", "A transaction with no identity reads the table", "An owner
       inserts an installation Credential", "An owner changes or deletes an installation Credential",
       "A request cannot set the system marker".
-- [ ] 2.2 Add the cipher, key parse, and key ids (D2). Proof: "A copied ciphertext does not
+- [x] 2.2 Add the cipher, key parse, and key ids (D2). Proof: "A copied ciphertext does not
       decrypt", "A swap of two names does not decrypt", the decryption part of "A changed
       ciphertext does not decrypt", "A database dump holds no secret" (`pg_dump` of a seeded table),
       and two writes of one value with different nonces.
-- [ ] 2.3 Add `credentialStore.keys` to the schema, `llame-config.ts`, and `config-loader.ts` (D3).
+- [x] 2.3 Add `credentialStore.keys` to the schema, `llame-config.ts`, and `config-loader.ts` (D3).
       Proof, in config-loader tests: "A short key fails startup", and no key in any error.
-- [ ] 2.4 Add the repository with the row-version rule (D1). Proof, against a real database: "A
+- [x] 2.4 Add the repository with the row-version rule (D1). Proof, against a real database: "A
       stale write changes no row" (two writers), "Two keys load in order" (round trip).
-- [ ] 2.5 Add the startup key check to the API and worker graphs (D4). Proof, in a test that starts
+- [x] 2.5 Add the startup key check to the API and worker graphs (D4). Proof, in a test that starts
       each graph: "A removed key stops startup", "No stored Credential needs no key", "No config file skips the key check", "A stored
       Credential without keys stops startup".
-- [ ] 2.6 Create the changeset. Proof:
+- [x] 2.6 Create the changeset. Proof:
       `pnpm lint:markdown`.
 
 ## 3. Refresh

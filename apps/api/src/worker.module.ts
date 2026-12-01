@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CredentialStoreModule } from './credential-store/credential-store.module';
 
 import { AuthModule } from './auth/auth.module';
 import { CoreInfraModule } from './core-infra.module';
@@ -44,6 +45,7 @@ import { SearchModule } from './search/search.module';
     SearchModule,
     AuthModule,
     MachinesModule,
+    CredentialStoreModule,
   ],
 })
 export class WorkerModule {}

@@ -1,0 +1,1 @@
+export const CREDENTIAL_KEY_RING = Symbol('CREDENTIAL_KEY_RING');
