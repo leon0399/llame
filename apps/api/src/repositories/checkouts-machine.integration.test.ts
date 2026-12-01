@@ -341,7 +341,7 @@ describe('/api/v1/checkouts on a Machine', () => {
     }
   });
 
-  it('stores the canonical locator when the daemon sends a raw host path', async () => {
+  it('preserves canonical Git locators after raw filesystem canonicalization', async () => {
     const raw = '/srv/a#b/100%';
     const canonical = 'machine://nas/srv/a%23b/100%25';
 
@@ -359,8 +359,8 @@ describe('/api/v1/checkouts on a Machine', () => {
           'git.inspect': {
             value: {
               ...INSPECTED,
-              toplevel: `machine://${MACHINE}${raw}`,
-              commonDir: `machine://${MACHINE}${raw}/.git`,
+              toplevel: canonical,
+              commonDir: `${canonical}/.git`,
             },
           },
         },
