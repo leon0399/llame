@@ -205,8 +205,12 @@ daemon as Machine unusable; an old API reports a new daemon's refusal as
 `invalid_input` (the Machine refused the request as invalid). Deploy the API
 and every daemon together.
 
-For mutation-result changes within one protocol version, update the hub before
-the daemon. Within that version, a newer hub accepts an older daemon's `edit` and
+The mutation-result compatibility below applies only within one protocol
+version. The handshake rejects peers with different protocol versions. For the
+protocol-11 inventory release, upgrade the hub and daemon together.
+
+Mutation results are additive in the same way, so update the hub before the
+daemon. A hub newer than the daemon still accepts an old daemon's `edit` and
 `write` results. An old edit keeps its post-edit `content`, `shownRange`, and
 `diff`, because the owner UI numbers such a part from the `diff` header;
 `lineCount` and `display` are mapped when the daemon sends them, and an edit
@@ -214,9 +218,7 @@ that carries `display` drops its `diff`. An old write keeps only `created`,
 `replaced`, and `lineCount`. A hub older than the daemon refuses a status-only
 write or a display-carrying edit, because it still requires the fields this
 protocol revision stopped sending. These result shapes share a protocol
-version. The hub rejects a different daemon protocol version during the
-handshake. For the protocol-11 inventory release, upgrade the hub and daemon
-together.
+version. The hub still checks the daemon version during the handshake.
 
 ## Machine identity
 
