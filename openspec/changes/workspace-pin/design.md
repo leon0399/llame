@@ -20,7 +20,7 @@ Put the owner control beside the current Workspace in Session details, not in th
 
 Persist the accepted Machine, root, and Workspace generation with the Run's immutable scope. Recovery must not reconstruct authority from the latest Chat state. Test initial sends, queued follow-ups, and recovery through the shared admission seam. A new Run takes the current Chat state. An owner fork copies the pin only with its Workspace under the existing owner-fork rules.
 
-Keep the current attempt's binding re-check and detach. The detach transaction leaves an unavailable pin until the owner clears it. Store that state separately from the detach notice, which is consumed after narration. A later attempt must not recover covered authority merely because the old path exists again. An unavailable pin is not a new working root: unbound defaults must never authorize covered operations. A temporary Machine outage denies dispatch without removing the pin. The owner and model get a short explanation of the restriction and its limits, without paths from failed probes.
+Keep the current attempt's binding re-check and detach. The detach transaction leaves an unavailable pin until the owner clears it. Store that state separately from the detach notice, which is consumed after narration. A later attempt must not recover covered authority merely because the old path exists again. An unavailable pin is not a new working root: unbound defaults must never authorize covered operations. A temporary Machine outage denies dispatch without removing the pin. The owner and model get a short explanation of the restriction and its limits, without paths from failed probes. Use existing owner-only binding state, private context items, and tool parts. Public shares and visitor forks already omit context items and tool parts. Do not redact ordinary message text or change stored history.
 
 ### Check at the Hub before effects, using Machine path metadata
 
@@ -49,4 +49,5 @@ Existing Chats and Runs start unpinned. Deploy the nullable state before the fea
 
 ## Revision history
 
+- Second review: clarified the existing share projection and added regression evidence for unpinned Chats and Runs.
 - Initial review: made detach and recovery generation-aware, preserved transition order, made canonical metadata explicit, and closed share and rollback gaps.

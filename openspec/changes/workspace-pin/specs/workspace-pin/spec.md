@@ -27,7 +27,7 @@ The Hub MUST let only the authenticated Chat owner set or remove a Workspace pin
 
 ### Requirement: A Run keeps its accepted Workspace scope
 
-The Hub MUST record the Workspace pin and its accepted generation with the Run at admission. All attempts of that Run MUST keep that restriction. The Hub MUST refuse an owner pin change while the Chat has nonterminal Runs. An owner fork that copies the Workspace MUST copy its pin. The Hub MUST omit the pin and accepted scope from public shares and visitor forks.
+The Hub MUST record the Workspace pin and its accepted generation with the Run at admission. All attempts of that Run MUST keep that restriction. The Hub MUST refuse an owner pin change while the Chat has nonterminal Runs. An owner fork that copies the Workspace MUST copy its pin. The Hub MUST omit structured pin state and accepted scope from public shares and visitor forks.
 
 #### Scenario: A queued Run keeps its pin
 
@@ -39,6 +39,12 @@ The Hub MUST record the Workspace pin and its accepted generation with the Run a
 
 - **WHEN** the owner forks a Chat with a pinned Workspace
 - **THEN** the fork inherits the Workspace pin with the copied Workspace
+
+#### Scenario: A share does not expose system pin records
+
+- **WHEN** a visitor reads or forks a public share after a Workspace pin denial
+- **THEN** the projection omits pin state, the accepted scope, and the system records for the pin
+- **AND** ordinary transcript text follows the existing share rules
 
 ### Requirement: A stale Workspace pin does not grant fallback access
 
@@ -110,19 +116,19 @@ The Hub MUST dispatch `bash` in a pinned Run only on the pinned Machine. The pro
 
 ### Requirement: The pin adds a restriction without granting access
 
-The Hub MUST apply the Workspace pin in every permission mode. The pin MUST NOT change existing restrictions on a tool. The pin MUST NOT restrict reads, Knowledge operations, or connector calls. The Hub MUST report that a Workspace pin does not confine Bash or other processes.
+The Hub MUST apply the Workspace pin in every permission mode. The pin MUST NOT change existing restrictions on a tool. The pin MUST NOT restrict reads, Knowledge operations, or connector calls. The Hub MUST report that a Workspace pin does not confine Bash or other processes. The Hub MUST use the existing tool rules for Chats and Runs without a pin.
 
 #### Scenario: Bypass does not bypass the pin
 
 - **WHEN** a Run in `bypass` mode requests a Machine mutation outside the Workspace
 - **THEN** the Hub refuses the call before dispatch
 
-#### Scenario: A share does not expose a Workspace pin
-
-- **WHEN** a visitor reads or forks a public share of a Chat with a Workspace pin
-- **THEN** the Hub does not expose the pin or the Run's accepted scope
-
 #### Scenario: An authorized read outside the Workspace still works
 
 - **WHEN** a pinned Run asks to read a file outside the Workspace under an existing allow
 - **THEN** the Workspace pin does not block the read
+
+#### Scenario: An unpinned Run uses existing tool rules
+
+- **WHEN** a Run without a pin requests an otherwise permitted tool call
+- **THEN** the Hub applies no Workspace pin check
