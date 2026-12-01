@@ -4,7 +4,7 @@
  * unusable answer narrows to `undefined` instead of a wrong value.
  *
  * Every path field is rebuilt as the canonical Machine locator, not copied: the
- * daemon answers its display prefix plus the host path, and only
+ * decoder parses the daemon's canonical locator once, then only
  * `formatMachineLocator` decides where the reserved characters (`%`, `#`, `?`,
  * `\`, a selector colon) go.
  */
@@ -26,7 +26,7 @@ import {
 } from '@workspace/machine-protocol';
 import { z } from 'zod';
 
-import { formatMachineLocator, MACHINE_SCHEME } from './machine-locator';
+import { formatMachineLocator, parseMachineLocator } from './machine-locator';
 import { isCount, isFlag, isText, isTextList } from './machine-results';
 
 /** One path field of a git result, as the canonical locator of this Machine. */
@@ -35,10 +35,15 @@ function readLocatorPath(
   value: SerializableValue,
 ): { readonly value: string } | undefined {
   if (!isText(value)) return undefined;
-  const prefix = `${MACHINE_SCHEME}://${machine}`;
+  const parsed = parseMachineLocator(value);
 
-  if (!value.startsWith(`${prefix}/`)) return undefined;
-  const locator = formatMachineLocator(machine, value.slice(prefix.length));
+  if (
+    parsed.kind !== 'path' ||
+    parsed.name !== machine.toLowerCase() ||
+    parsed.selector !== undefined
+  )
+    return undefined;
+  const locator = formatMachineLocator(machine, parsed.path);
 
   return locator === undefined ? undefined : { value: locator };
 }

@@ -271,6 +271,17 @@ export class CheckoutInventoryService {
       );
     }
 
+    if (
+      listed.worktrees[0]?.path !== prepared.canonical ||
+      listed.worktrees[0]?.canonicalPath !== prepared.canonical ||
+      listed.worktrees[0]?.pathState !== 'present'
+    ) {
+      throw repositoryFailure(
+        'git_failed',
+        'The worktree inventory failed on the Machine.',
+      );
+    }
+
     return listed;
   }
 }

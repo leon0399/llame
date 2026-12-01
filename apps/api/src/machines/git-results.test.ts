@@ -75,22 +75,60 @@ describe('readGitInspectResult', () => {
     ).toMatchObject({ linked: true, branch: null });
   });
 
-  it('re-encodes the reserved characters the daemon sent raw', () => {
+  it.each([
+    ['a hash', 'machine://devl/srv/a%23b', 'machine://devl/srv/a%23b/.git'],
+    [
+      'a query marker',
+      'machine://devl/srv/a%3Fb',
+      'machine://devl/srv/a%3Fb/.git',
+    ],
+    [
+      'a percent sign',
+      'machine://devl/srv/a%25b',
+      'machine://devl/srv/a%25b/.git',
+    ],
+    [
+      'a backslash',
+      'machine://devl/srv/a%5Cb',
+      'machine://devl/srv/a%5Cb/.git',
+    ],
+    [
+      'a selector-like colon',
+      'machine://devl/srv/a%3A1-5',
+      'machine://devl/srv/a:1-5/.git',
+    ],
+    [
+      'a literal filename containing %23',
+      'machine://devl/srv/percent%2523',
+      'machine://devl/srv/percent%2523/.git',
+    ],
+  ])('accepts a canonical locator containing %s', (_case, path, commonDir) => {
     expect(
       readGitInspectResult(
         {
           ...INSPECTED,
-          toplevel: 'machine://devl/srv/a#b/100%',
-          commonDir: 'machine://devl/srv/a#b/100%/.git',
-          mainWorktree: 'machine://devl/srv/a#b/100%',
+          toplevel: path,
+          commonDir,
+          mainWorktree: path,
         },
         MACHINE,
       ),
     ).toMatchObject({
-      toplevel: 'machine://devl/srv/a%23b/100%25',
-      commonDir: 'machine://devl/srv/a%23b/100%25/.git',
-      mainWorktree: 'machine://devl/srv/a%23b/100%25',
+      toplevel: path,
+      commonDir,
+      mainWorktree: path,
     });
+  });
+
+  it.each([
+    ['a raw hash', 'machine://devl/srv/a#b'],
+    ['a raw query marker', 'machine://devl/srv/a?b'],
+    ['a raw backslash', String.raw`machine://devl/srv/a\b`],
+    ['a selector-like colon', 'machine://devl/srv/a:1-5'],
+  ])('refuses %s in a locator response', (_case, toplevel) => {
+    expect(
+      readGitInspectResult({ ...INSPECTED, toplevel }, MACHINE),
+    ).toBeUndefined();
   });
 
   it.each([
@@ -343,12 +381,12 @@ describe('readGitWorktreeAddResult', () => {
     });
   });
 
-  it('re-encodes a raw host path and refuses a foreign prefix', () => {
+  it('accepts a canonical host path and refuses a foreign prefix', () => {
     expect(
       readGitWorktreeAddResult(
         {
           status: 'ok',
-          path: 'machine://devl/srv/trees/100%',
+          path: 'machine://devl/srv/trees/100%25',
           branch: 'llame/shop',
           head: 'b'.repeat(40),
         },
@@ -402,7 +440,7 @@ describe('readGitWorktreeListResult', () => {
     });
   });
 
-  it('accepts every worktree and re-encodes its raw path', () => {
+  it('accepts every worktree in the canonical wire format', () => {
     expect(
       readGitWorktreeListResult(
         {
@@ -422,8 +460,8 @@ describe('readGitWorktreeListResult', () => {
               pathState: 'present',
             },
             {
-              path: 'machine://devl/srv/trees/100%',
-              canonicalPath: 'machine://devl/srv/trees/100%',
+              path: 'machine://devl/srv/trees/100%25',
+              canonicalPath: 'machine://devl/srv/trees/100%25',
               branch: null,
               head: '0'.repeat(64),
               locked: true,

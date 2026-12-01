@@ -326,6 +326,50 @@ describe('CheckoutInventoryService', () => {
     ).resolves.toMatchObject({ statusCode: 502, code: 'git_failed' });
   });
 
+  it.each([
+    ['empty', []],
+    [
+      'children-only',
+      [
+        {
+          ...observed.worktrees[1],
+          path: 'machine://host-a/srv/other',
+          canonicalPath: 'machine://host-a/srv/other',
+        },
+      ],
+    ],
+    [
+      'wrong-main',
+      [
+        {
+          ...observed.worktrees[0],
+          path: 'machine://host-a/srv/other',
+          canonicalPath: 'machine://host-a/srv/other',
+        },
+      ],
+    ],
+    [
+      'missing-main-directory',
+      [{ ...observed.worktrees[0], pathState: 'missing' as const }],
+    ],
+  ] as const)(
+    'rejects a %s inventory without a verified main entry',
+    async (_label, worktrees) => {
+      const { service } = makeService({
+        list: { ...observed, worktrees },
+      });
+
+      await expect(
+        failureOf(service.read('owner-a', MAIN_ID)),
+      ).resolves.toEqual({
+        statusCode: 502,
+        error: 'Bad Gateway',
+        code: 'git_failed',
+        message: 'The worktree inventory failed on the Machine.',
+      });
+    },
+  );
+
   it('refuses the main root before the worktree list when policy denies it', async () => {
     const { service, worktreeList } = makeService({
       decide: () => reject,
