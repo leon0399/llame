@@ -246,28 +246,6 @@ function hostConnector(): MachineFilesConnector {
   return connector;
 }
 
-type ExecutionPaths = NonNullable<ToolContext['executionPaths']>;
-
-function executionPathCapability(): ExecutionPaths {
-  let sequence = 0;
-
-  return {
-    admit: vi.fn((input: Parameters<ExecutionPaths['admit']>[0]) => {
-      sequence += 1;
-
-      return Promise.resolve({
-        useId: `use-${sequence}`,
-        ownerUserId: input.ownerUserId,
-        machineName: input.machineName,
-        machineInstanceId: 'instance-1',
-        ack: { epoch: 'epoch-1', evidenceId: `evidence-${sequence}` },
-      });
-    }),
-    markUnknown: vi.fn(() => Promise.resolve(undefined)),
-    settleConfirmed: vi.fn(() => Promise.resolve(undefined)),
-  };
-}
-
 function context(overrides: Partial<ToolContext> = {}): ToolContext {
   const db: Db = drizzle.mock();
 
@@ -288,7 +266,6 @@ function context(overrides: Partial<ToolContext> = {}): ToolContext {
     tenantDb,
     permissionPolicy: policy(),
     executorGit: executors(),
-    executionPaths: executionPathCapability(),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
   };
@@ -913,7 +890,7 @@ describe('enter_workspace with a worktree', () => {
     expect(database.createRepository).not.toHaveBeenCalled();
   });
 
-  it('retains the worktree when its resolved path was not authorized', async () => {
+  it('removes the worktree a policy never decided on', async () => {
     const database = stubbedDatabase();
     const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
     const executorsOf = executors();
@@ -936,19 +913,16 @@ describe('enter_workspace with a worktree', () => {
       type: 'worktree_failed',
       message: expect.stringContaining('different path'),
     });
-    expect(result).toHaveProperty(
-      'leftDirectory',
-      onHost(join(source, '..', '.llame-worktrees', 'llame', 'taken')),
-    );
+    expect(result).not.toHaveProperty('leftDirectory');
     expect(canonical).toHaveBeenCalledWith(
       expect.anything(),
       onHost(join(source, '..', '.llame-worktrees', 'llame', 'taken')),
     );
-    expect(remove).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledOnce();
     expect(database.createCheckout).not.toHaveBeenCalled();
   });
 
-  it('reports the decided locator without exposing the unexpected resolved path', async () => {
+  it('names the directory a failed removal leaves behind', async () => {
     stubbedDatabase();
     const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
 
@@ -976,12 +950,11 @@ describe('enter_workspace with a worktree', () => {
       { name: 'clear-field-0192' },
     );
 
-    expect(errorOf(result)).toMatchObject({
+    expect(errorOf(result)).toStrictEqual({
       type: 'worktree_failed',
-      message: expect.stringContaining('different path'),
+      message: 'fatal: not a working tree',
     });
     expect(result).toHaveProperty('leftDirectory', onHost(directory));
-    expect(JSON.stringify(result)).not.toContain('/tmp/elsewhere');
   });
 
   it('answers a refused real-path check with the executor code it raised', async () => {
@@ -1212,70 +1185,6 @@ describe('the decisions of a worktree entry', () => {
     ]);
   });
 
-  it('admits source, copy, destination, and retained root uses around creation', async () => {
-    stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
-    const paths = executionPathCapability();
-    const admit = vi.spyOn(paths, 'admit');
-    const executorsOf = executors();
-    const add = vi.spyOn(executorsOf, 'worktreeAdd');
-
-    const result = await enterWorktreeCall(
-      context({ executorGit: executorsOf, executionPaths: paths }),
-      source,
-      { name: 'clear-field-0192' },
-    );
-
-    const directoryPath = join(
-      source,
-      '..',
-      '.llame-worktrees',
-      'llame',
-      'clear-field-0192',
-    );
-
-    const directory = onHost(directoryPath);
-
-    expect(result).toMatchObject({ status: 'success', root: directory });
-    expect(admit).toHaveBeenCalledTimes(4);
-
-    expect(admit.mock.calls.map(([input]) => input)).toMatchObject([
-      {
-        source: { kind: 'native_attempt', toolCallId: 'call-1' },
-        machineName: HOST,
-        canonicalPath: source,
-        fileOperation: false,
-      },
-      {
-        source: { kind: 'native_attempt', toolCallId: 'call-1' },
-        machineName: HOST,
-        canonicalPath: source,
-        fileOperation: false,
-      },
-      {
-        source: { kind: 'native_attempt', toolCallId: 'call-1' },
-        machineName: HOST,
-        canonicalPath: directoryPath,
-        fileOperation: true,
-      },
-      {
-        source: { kind: 'run_root' },
-        machineName: HOST,
-        canonicalPath: directoryPath,
-        fileOperation: false,
-      },
-    ]);
-    expect(paths.settleConfirmed).toHaveBeenCalledTimes(3);
-    expect(add).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        sourceUse: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
-        copySourceUse: { epoch: 'epoch-1', evidenceId: 'evidence-2' },
-        destinationUse: { epoch: 'epoch-1', evidenceId: 'evidence-3' },
-      }),
-    );
-  });
-
   it('decides the root of a linked worktree behind a subdirectory as copy_source', async () => {
     stubbedDatabase();
     const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
@@ -1483,13 +1392,12 @@ describe('worktree failures that come from the executor', () => {
     );
 
     const executorsOf = executors();
-    const paths = executionPathCapability();
     vi.spyOn(executorsOf, 'worktreeAdd').mockRejectedValue(
       new ExecutorGitError('machine_unavailable', 'refused', true),
     );
 
     const result = await enterWorktreeCall(
-      context({ executorGit: executorsOf, executionPaths: paths }),
+      context({ executorGit: executorsOf }),
       source,
       { name: 'clear-field-0192' },
     );
@@ -1507,40 +1415,6 @@ describe('worktree failures that come from the executor', () => {
     // An unknown outcome keeps its result absent: only an inspection can decide
     // whether the directory exists.
     expect(database.append).not.toHaveBeenCalled();
-    expect(paths.markUnknown).toHaveBeenCalledTimes(3);
-    expect(paths.settleConfirmed).not.toHaveBeenCalled();
-  });
-
-  it('settles earlier path uses when a later pre-effect admission fails', async () => {
-    stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
-    const executorsOf = executors();
-    const add = vi.spyOn(executorsOf, 'worktreeAdd');
-    const paths = executionPathCapability();
-    const admit = vi.spyOn(paths, 'admit');
-    admit
-      .mockImplementationOnce((input) =>
-        Promise.resolve({
-          useId: 'use-source',
-          ownerUserId: input.ownerUserId,
-          machineName: input.machineName,
-          machineInstanceId: 'instance-1',
-          ack: { epoch: 'epoch-1', evidenceId: 'evidence-source' },
-        }),
-      )
-      .mockRejectedValueOnce(new Error('copy path is protected'));
-
-    const result = await enterWorktreeCall(
-      context({ executorGit: executorsOf, executionPaths: paths }),
-      source,
-      { name: 'clear-field-0192' },
-    );
-
-    expect(errorOf(result).type).toBe('executor_unavailable');
-    expect(admit).toHaveBeenCalledTimes(2);
-    expect(paths.settleConfirmed).toHaveBeenCalledOnce();
-    expect(paths.markUnknown).not.toHaveBeenCalled();
-    expect(add).not.toHaveBeenCalled();
   });
 
   it('answers a link lost before the add as unavailable, with no directory', async () => {

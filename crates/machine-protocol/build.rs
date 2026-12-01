@@ -9,7 +9,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let files = [
         "stead/machine/bootstrap/v1/bootstrap.proto",
         "stead/machine/v1/errors.proto",
-        "stead/machine/v1/execution_path.proto",
         "stead/machine/v1/machine.proto",
         "stead/machine/v1/file.proto",
         "stead/machine/v1/git.proto",

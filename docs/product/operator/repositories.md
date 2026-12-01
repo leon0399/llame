@@ -116,9 +116,6 @@ curl -X DELETE localhost:3001/api/v1/repositories/<id> -b "session=…"
 
 # Remove one clean worktree directory, then its row and lease.
 curl -X DELETE localhost:3001/api/v1/checkouts/<id>/worktree -b "session=…"
-
-# Explicitly discard Git-state changes after reviewing the target and ref.
-curl -X DELETE 'localhost:3001/api/v1/checkouts/<id>/worktree?force=true' -b "session=…"
 ```
 
 ### Live worktree inventory
@@ -303,37 +300,20 @@ linked worktree of it: the source is the main tree git reports.
   Chats that adopt one clone at once end with one repository and one main
   checkout.
 
-### Worktree removal
+Ordinary removal reads Git status and refuses dirty or unpushed work. Without
+a usable upstream, HEAD must match the base commit recorded by the lease.
+Refusals return `409` `worktree_not_clean`.
 
-Use ordinary removal first. It refuses uncommitted changes, unpublished
-commits, and an unusable upstream unless HEAD equals the recorded lease base.
-A worktree without a lease cannot use that last exception.
-These Git-state refusals answer `409 worktree_not_clean`.
+Explicit force uses `DELETE /api/v1/checkouts/:id/worktree?force=true` and Git's
+`worktree remove --force`. It discards uncommitted files and bypasses the
+upstream checks. It keeps attached branches and does not unlock locked
+worktrees. Detached commits can become unreachable.
 
-Use `force=true` only after reviewing the path, Machine, and latest known ref.
-Force can discard staged, unstaged, untracked, and submodule files.
-Attached branches remain. Detached commits can become unreachable.
-An absent query or `force=false` selects ordinary removal.
-Malformed or repeated values answer `422 invalid_force`.
-A JSON body cannot enable force.
-
-Both modes require the same path permissions and registered Machine roots.
-They refuse overlap with live or unresolved execution, physical path aliases,
-mounted targets, and nested mounts, including ignored same-filesystem binds.
-Neither mode unlocks worktrees, deletes branches, or unmounts paths.
-The API uses fresh inspection for removal safety rather than inventory snapshots.
-Protection covers declared managed locations.
-It does not trace arbitrary shell or external-process filesystem access.
-
-An unknown outcome keeps its record and protection.
-An incomplete removal keeps them when filesystem and Git registration disagree.
-Neither state offers another force attempt.
-Follow [repository recovery](repository-recovery.md) after establishing quiescence.
-
-The metadata list reports `removalState` as `pending`, `unknown`, `incomplete`,
-or `null`. Unregister requires no daemon connection and keeps files.
-It refuses an unresolved physical removal with `409 worktree_removal_pending`.
-Removing a repository from a Project removes only that association and its defaults.
+Both modes enforce owner and host access checks. Existing active Runs or
+running jobs on bound or lease Chats return `409` `worktree_in_use`. The route
+holds those Chat locks through removal. On success it deletes the checkout row
+and lease. On failure or timeout it keeps the row and reports the error.
+Physical removal is never retried automatically.
 
 ## Project links
 

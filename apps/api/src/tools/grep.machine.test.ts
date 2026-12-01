@@ -131,17 +131,6 @@ function context(
         callback(db),
     },
     machines: connector,
-    executionPaths: {
-      admit: vi.fn().mockResolvedValue({
-        useId: 'test-use',
-        ownerUserId: 'owner',
-        machineName: 'devl',
-        machineInstanceId: 'test-instance',
-        ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
-      }),
-      settleConfirmed: vi.fn().mockResolvedValue(undefined),
-      markUnknown: vi.fn().mockResolvedValue(undefined),
-    },
     machineStatus: { list: () => Promise.resolve(STATUS) },
     machineAttemptKey: 'attempt-1',
     // The operator bounds these tests' budget mirrors; an override replaces
@@ -1244,66 +1233,6 @@ describe('Machine scope addresses', () => {
       name: 'AbortError',
     });
     expect(peer.sessions).toHaveLength(0);
-  });
-
-  it('admits an explicit Machine search scope before dispatch', async () => {
-    const { peer, connector } = fixture({
-      answers: { 'fs.grep': { value: page([]) } },
-    });
-
-    const handle = {
-      useId: 'use-1',
-      ownerUserId: 'owner',
-      machineName: 'devl',
-      machineInstanceId: 'instance-1',
-      ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
-    };
-
-    const admit = vi.fn().mockResolvedValue(handle);
-
-    const settleConfirmed = vi.fn().mockResolvedValue(undefined);
-
-    const markUnknown = vi.fn().mockResolvedValue(undefined);
-
-    const searchContext = context(connector, {
-      executionPaths: { admit, settleConfirmed, markUnknown },
-    });
-
-    const search: MachineGrepSearch = {
-      context: searchContext,
-      scope: {
-        index: 0,
-        name: 'devl',
-        path: '/srv/app',
-        globSuffix: undefined,
-        endsWithSeparator: false,
-      },
-      args: { patterns: ['needle'], literal: false, ignoreCase: false },
-      budget: BUDGET,
-      progressed: false,
-      admission: createGrepReadAdmission(searchContext),
-      keepPassages: () => true,
-    };
-
-    const result = await executeMachineScope(search);
-
-    expect(result.status).toBe('success');
-    expect(admit).toHaveBeenCalledWith({
-      ownerUserId: 'owner',
-      chatId: 'chat',
-      runId: 'run',
-      source: { kind: 'native_attempt', toolCallId: 'call' },
-      machineName: 'devl',
-      canonicalPath: '/srv/app',
-      fileOperation: false,
-    });
-    expect(settleConfirmed).toHaveBeenCalledWith(handle);
-    const session = await peer.session(0);
-    expect(
-      session.calls.find((call) => call.method === 'fs.grep')?.params,
-    ).toMatchObject({
-      executionPathAck: handle.ack,
-    });
   });
 });
 

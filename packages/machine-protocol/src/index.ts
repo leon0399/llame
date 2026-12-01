@@ -51,20 +51,6 @@ export {
 export { MachineService } from "./generated/stead/machine/v1/machine_pb";
 
 export {
-  ExecutionPathAckSchema,
-  ExecutionPathFailureReason,
-  ExecutionPathFailureReasonSchema,
-  ExecutionPathFailureSchema,
-  ExecutionPathReleasedSchema,
-} from "./generated/stead/machine/v1/execution_path_pb";
-
-export type {
-  ExecutionPathAck,
-  ExecutionPathFailure,
-  ExecutionPathReleased,
-} from "./generated/stead/machine/v1/execution_path_pb";
-
-export {
   GetInfoRequestSchema,
   GetInfoResponseSchema,
 } from "./generated/stead/machine/bootstrap/v1/bootstrap_pb";
@@ -75,25 +61,6 @@ export {
   ListPathsRequestSchema,
   ListPathsResponseSchema,
   PathEntrySchema,
-  PrepareWorktreeRemovalRequestSchema,
-  PrepareWorktreeRemovalResponseSchema,
-  RegisterExecutionPathUseRequestSchema,
-  RegisterExecutionPathUseResponseSchema,
-  ReleaseExecutionPathUseRequestSchema,
-  ReleaseExecutionPathUseResponseSchema,
-  ReleaseWorktreeRemovalRequestSchema,
-  ReleaseWorktreeRemovalResponseSchema,
-} from "./generated/stead/machine/v1/machine_pb";
-
-export type {
-  PrepareWorktreeRemovalRequest,
-  PrepareWorktreeRemovalResponse,
-  RegisterExecutionPathUseRequest,
-  RegisterExecutionPathUseResponse,
-  ReleaseExecutionPathUseRequest,
-  ReleaseExecutionPathUseResponse,
-  ReleaseWorktreeRemovalRequest,
-  ReleaseWorktreeRemovalResponse,
 } from "./generated/stead/machine/v1/machine_pb";
 
 export * from "./generated/stead/machine/v1/file_pb";
@@ -102,28 +69,18 @@ export * from "./generated/stead/machine/v1/job_pb";
 
 export {
   CreateWorktreeRequestSchema,
-  DeleteWorktreeRequestSchema,
-  GetWorktreeRemovalOutcomeRequestSchema,
   GitService,
   GitFailureReason,
-  InspectWorktreeRemovalRequestSchema,
-  InspectWorktreeRemovalResponseSchema,
   OperationKind,
   SubmoduleMode,
-  WorktreeRemovalInspectionSchema,
-  WorktreeRemovalInspectionState,
-  WorktreeRemovalInspectionStateSchema,
   WorktreePathState,
 } from "./generated/stead/machine/v1/git_pb";
 
 export type {
   Change,
   CreateWorktreeRequest,
-  InspectWorktreeRemovalRequest,
-  InspectWorktreeRemovalResponse,
   Operation,
   Status,
-  WorktreeRemovalInspection,
 } from "./generated/stead/machine/v1/git_pb";
 
 export * from "./generated/stead/machine/v1/mcp_pb";

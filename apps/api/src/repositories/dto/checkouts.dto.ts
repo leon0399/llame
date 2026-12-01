@@ -8,10 +8,7 @@ import {
 } from 'class-validator';
 
 import { type CheckoutKind, type CheckoutOrigin } from '../../db/schema';
-import {
-  type CheckoutRemovalState,
-  type CheckoutSummary,
-} from '../checkouts.service';
+import { type CheckoutSummary } from '../checkouts.service';
 
 const PATH_MAX = 4096;
 
@@ -134,13 +131,6 @@ export class CheckoutResponse {
   })
   leaseChatId!: string | null;
 
-  @ApiProperty({
-    enum: ['pending', 'unknown', 'incomplete'],
-    nullable: true,
-    description: 'The current protected removal state, when one exists.',
-  })
-  removalState!: CheckoutRemovalState;
-
   @ApiProperty({ format: 'date-time' })
   createdAt!: Date;
 
@@ -163,7 +153,6 @@ export function toCheckoutResponse(
     worktreeBase: checkout.worktreeBase,
     chatIds: [...checkout.chatIds],
     leaseChatId: checkout.leaseChatId,
-    removalState: checkout.removalState,
     createdAt: checkout.createdAt,
     updatedAt: checkout.updatedAt,
   };

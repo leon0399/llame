@@ -1,32 +1,39 @@
 import {
   type GitFailure,
   type GitInspectSuccess,
+  type GitWorktreeAddResult,
+  type GitWorktreeRemoveResult,
 } from '@workspace/machine-protocol';
 
+import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
+import { type Checkout } from '../db/schema';
+import { type Db } from '../db/tenant-db.service';
 import { type ExecutorTarget } from '../machines/executor-git.service';
 import { gitFailureMessage } from '../machines/git-failure';
+import { derivedDisplayName } from '../repositories/display-name';
+import { canonicalOrigin } from '../repositories/remote';
+import { RepositoriesRepository } from '../repositories/repositories.repository';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { type ToolContext, type ToolResult, type WorktreeGit } from './types';
+import { adoptSource } from './workspace-worktree-adoption';
 import {
-  settlePathUses,
-  type PathUseHandles,
-  type PathUseHandle,
-} from './workspace-worktree-path-uses';
-import {
-  admitNativeAttemptWorktreeUses,
-  admitNativeRunRootUse,
-} from './workspace-worktree-entry-admission';
-import {
-  commitProtectedWorktree,
-  dispatchWorktreeAdd,
-} from './workspace-worktree-entry-add';
-import { planWorktree } from './workspace-worktree-entry-planning';
-import { commitWorktree, Rollback } from './workspace-worktree-entry-commit';
-import { executorFailure, type Failed } from './workspace-worktree-failure';
+  addFailureOutcome,
+  executorFailure,
+  type Failed,
+} from './workspace-worktree-failure';
 import { entryMachine, type EntryMachine } from './workspace-worktree-target';
-import { type WorkspaceAuthority } from './workspace-binding';
-import { type WorktreeName } from './workspace-worktree';
+import {
+  requireDerivedPermission,
+  type WorkspaceAuthority,
+} from './workspace-binding';
+import {
+  defaultWorktreeBase,
+  generatedWorktreeName,
+  WORKTREE_NAME_ATTEMPTS,
+  worktreeDirectory,
+  type WorktreeName,
+} from './workspace-worktree';
 
 /*
  * The effectful half of a worktree entry (openspec `repositories`, design D5).
@@ -77,6 +84,12 @@ export type WorktreeOutcome =
  * `runAs` discards every row the transaction wrote, and the caller outside
  * answers the outcome it carries.
  */
+class Rollback extends Error {
+  constructor(readonly outcome: Failed) {
+    super('The worktree entry rolled back.');
+  }
+}
+
 export function worktreeFailed(message: string): Failed {
   return {
     status: 'failed',
@@ -89,7 +102,7 @@ export function gitFailureOutcome(failure: GitFailure): Failed {
   return worktreeFailed(gitFailureMessage(failure));
 }
 
-export type Creation = {
+type Creation = {
   readonly context: ToolContext;
   readonly worktree: WorktreeEntryInput;
   readonly executors: WorktreeGit;
@@ -100,7 +113,7 @@ export type Creation = {
 };
 
 /** The decided source, name, and directory of one entry, before any write. */
-export type Plan = {
+type Plan = {
   /** The canonical locator of the main clone, where every decision applies. */
   readonly mainClone: string;
   /** The absolute path of the main clone, where placement does math. */
@@ -112,8 +125,6 @@ export type Plan = {
   readonly branch: string;
   readonly baseRef: string | undefined;
 };
-
-type NativePathUseHandles = PathUseHandles;
 
 export async function enterWorktree(
   context: ToolContext,
@@ -166,81 +177,150 @@ async function createWorktree(creation: Creation): Promise<WorktreeOutcome> {
 
   if ('status' in added) return added;
 
-  return commitAddedWorktree(creation, plan, inspection, added);
+  // The base ref the lease records is the one the add used: the supplied one,
+  // else the source HEAD the plan pinned. The reported head is the commit the
+  // guard compares.
+  try {
+    return await creation.context.tenantDb.runAs(
+      creation.context.userId,
+      (db) =>
+        commitWorktree(db, {
+          ...creation,
+          inspection,
+          plan,
+          leaseBaseRef: plan.baseRef ?? added.head,
+          baseCommit: added.head,
+        }),
+    );
+  } catch (error) {
+    if (error instanceof Rollback) return error.outcome;
+    throw error;
+  }
 }
 
-async function commitAddedWorktree(
+/**
+ * The three decisions after the canonical source clone: the main clone git
+ * reports, the name, and the canonical worktree directory. Each one precedes
+ * the write it guards, and a rejection ends the call with nothing written.
+ */
+async function planWorktree(
   creation: Creation,
-  plan: Plan,
   inspection: GitInspectSuccess,
-  added: { readonly head: string; readonly pathUses: NativePathUseHandles },
-): Promise<WorktreeOutcome> {
-  const rootUse = await admitAddedRoot(creation, plan, added.pathUses);
+): Promise<Plan | Failed> {
+  const { executors, target, worktree } = creation;
 
-  if ('status' in rootUse) return rootUse;
+  const roots = decideRoots(creation, inspection);
 
-  const paths = creation.context.executionPaths;
+  if ('status' in roots) return roots;
 
-  if (paths === undefined)
-    return {
-      status: 'failed',
-      result: {
-        status: 'error',
-        type: 'executor_unavailable',
-        message: 'Execution-path admission is unavailable.',
-      },
-    };
+  const { mainClone, mainPath, copySource } = roots;
 
-  const commit = {
-    ...creation,
+  const directoryAt = await placement(
+    creation,
     inspection,
-    plan,
-    pathUses: added.pathUses,
-    leaseBaseRef: plan.baseRef ?? added.head,
-    baseCommit: added.head,
-  };
+    mainClone,
+    mainPath,
+  );
 
-  return commitProtectedWorktree({
-    capability: paths,
-    pathUses: added.pathUses,
-    rootUse,
-    commit: () =>
-      creation.context.tenantDb.runAs(creation.context.userId, (db) =>
-        commitWorktree(db, commit),
-      ),
-    rollback: (error) =>
-      error instanceof Rollback ? error.outcome : undefined,
-  });
+  const name = await chosenName(executors, target, directoryAt, worktree.name);
+
+  if ('status' in name) return name;
+
+  const decided = await decidedDirectory(creation, name, directoryAt);
+
+  if ('status' in decided) return decided;
+
+  return {
+    mainClone,
+    mainPath,
+    copySource,
+    directory: decided.directory,
+    branch: name.branch,
+    // An omitted base starts at the SOURCE's HEAD, not the main clone's: a
+    // linked worktree can stand on a different commit than the clone behind it.
+    baseRef: worktree.baseRef ?? inspection.head ?? undefined,
+  };
 }
 
-async function admitAddedRoot(
+/**
+ * The main clone git reports and the selected Checkout root, each decided
+ * before any write. The main clone is the toplevel, or the main worktree of a
+ * linked one by its real path; a subdirectory source decides on its clone. The
+ * address is the executor's; the decision, the rows, and the catalogue see the
+ * canonical locator of the same directory.
+ */
+function decideRoots(
   creation: Creation,
-  plan: Plan,
-  pathUses: NativePathUseHandles,
-): Promise<PathUseHandle | Failed> {
-  const rootUse = await admitNativeRunRootUse(creation.context.executionPaths, {
-    ownerUserId: creation.context.userId,
-    chatId: creation.context.chatId,
-    runId: creation.runId,
-    machineName: creation.target.machine,
-    canonicalPath: creation.executors.executorPath(
-      creation.target,
-      plan.directory,
-    ),
-  });
+  inspection: GitInspectSuccess,
+):
+  | {
+      readonly mainClone: string;
+      readonly mainPath: string;
+      readonly copySource: string;
+    }
+  | Failed {
+  const { context, machine, worktree } = creation;
 
-  if ('status' in rootUse) {
-    const paths = creation.context.executionPaths;
+  const mainAddress = inspection.linked
+    ? (inspection.mainWorktree ?? inspection.toplevel)
+    : inspection.toplevel;
 
-    if (paths !== undefined) await settlePathUses(paths, pathUses, true);
+  const mainClone = machine.locator(mainAddress);
 
-    return {
-      status: 'failed',
-      result: { ...rootUse.result, leftDirectory: plan.directory },
-    };
+  if (mainClone !== worktree.canonical) {
+    const rejection = requireDerivedPermission(
+      context,
+      'main_clone',
+      mainClone,
+    );
+
+    if (rejection !== undefined) return { status: 'failed', result: rejection };
   }
 
-  return rootUse;
+  const copySource = machine.locator(inspection.toplevel);
+
+  // A root other than the canonical path or main clone needs its own decision.
+  if (copySource !== worktree.canonical && copySource !== mainClone) {
+    const rejection = requireDerivedPermission(
+      context,
+      'copy_source',
+      copySource,
+    );
+
+    if (rejection !== undefined) return { status: 'failed', result: rejection };
+  }
+
+  return { mainClone, mainPath: machine.pathOf(mainAddress), copySource };
+}
+
+/**
+ * The canonical directory of one chosen name, and the policy decision on it: a
+ * symlinked parent decides where it lands, and a Machine refuses an address no
+ * registered root contains before any git call.
+ */
+async function decidedDirectory(
+  creation: Creation,
+  name: WorktreeName,
+  directoryAt: (slug: string) => string,
+): Promise<{ readonly directory: string } | Failed> {
+  const { context, executors, machine, target } = creation;
+
+  const address = await executors.canonicalTarget(
+    target,
+    directoryAt(name.slug),
+  );
+
+  const directory = machine.locator(address);
+
+  const rejection = requireDerivedPermission(
+    context,
+    'worktree_directory',
+    directory,
+  );
+
+  return rejection === undefined
+    ? { directory }
+    : { status: 'failed', result: rejection };
 }
 
 /**
@@ -250,64 +330,37 @@ async function admitAddedRoot(
 async function addedWorktree(
   creation: Creation,
   plan: Plan,
-): Promise<
-  { readonly head: string; readonly pathUses: NativePathUseHandles } | Failed
-> {
-  const paths = creation.context.executionPaths;
+): Promise<{ readonly head: string } | Failed> {
+  const guarded = await recordAttempt(creation, plan);
 
-  if (paths === undefined)
-    return {
-      status: 'failed',
-      result: {
-        status: 'error',
-        type: 'executor_unavailable',
-        message: 'Execution-path admission is unavailable.',
-      },
-    };
+  if (guarded !== undefined) return guarded;
 
-  return dispatchWorktreeAdd({
-    plan: {
+  let added: GitWorktreeAddResult;
+
+  try {
+    added = await creation.executors.worktreeAdd(creation.target, {
       source: plan.mainClone,
       branch: plan.branch,
-      baseRef: plan.baseRef,
+      ...(plan.baseRef !== undefined && { baseRef: plan.baseRef }),
       copySource: plan.copySource,
       directory: plan.directory,
-    },
-    recordAttempt: () => recordAttempt(creation, plan),
-    admitPathUses: () => admitAttemptPaths(creation, plan, paths),
-    worktreeAdd: (request) =>
-      creation.executors.worktreeAdd(creation.target, request),
-    settlePathUses: (handles, unknown) =>
-      settlePathUses(paths, handles, unknown),
-    transportFailure: (error) =>
+    });
+  } catch (error) {
+    // The add is the one mutation this call sends, so it is the one place a
+    // lost link can leave the decided directory behind.
+    return settledFailure(
+      creation,
       executorFailure(error, creation.target.machine, plan.directory),
-    refuseElsewhere: () => refuseElsewhere(creation, plan),
-    settledFailure: (failure) => settledFailure(creation, failure),
-  });
-}
+    );
+  }
 
-function admitAttemptPaths(
-  creation: Creation,
-  plan: Plan,
-  paths: NonNullable<ToolContext['executionPaths']>,
-) {
-  return admitNativeAttemptWorktreeUses(
-    paths,
-    {
-      ownerUserId: creation.context.userId,
-      chatId: creation.context.chatId,
-      runId: creation.runId,
-      toolCallId: creation.toolCallId,
-      machineName: creation.target.machine,
-      canonicalPath: (address) =>
-        creation.executors.executorPath(creation.target, address),
-    },
-    {
-      source: plan.mainClone,
-      copySource: plan.copySource,
-      destination: plan.directory,
-    },
-  );
+  if (added.status === 'error')
+    return settledFailure(creation, addFailureOutcome(added, plan.directory));
+  const refused = await refuseElsewhere(creation, plan);
+
+  return refused === undefined
+    ? { head: added.head }
+    : settledFailure(creation, refused);
 }
 
 /**
@@ -374,8 +427,8 @@ async function recordAttempt(
 }
 
 /**
- * A directory that lands elsewhere is retained for explicit owner recovery.
- * Its actual location has no removal authority or durable removal reservation.
+ * A directory that lands elsewhere would place files where the policy never
+ * looked, so the new worktree is removed and the call fails.
  */
 async function refuseElsewhere(
   creation: Creation,
@@ -394,14 +447,242 @@ async function refuseElsewhere(
 
   if (machine.locator(actual) === plan.directory) return undefined;
 
+  let removed: GitWorktreeRemoveResult;
+
+  try {
+    removed = await executors.removeWorktree(target, address);
+  } catch (error) {
+    return executorFailure(error, target.machine, plan.directory);
+  }
+
+  if (removed.status === 'error')
+    return {
+      status: 'failed',
+      result: {
+        ...gitFailureOutcome(removed).result,
+        leftDirectory: plan.directory,
+      },
+    };
+
+  return worktreeFailed(
+    'The new worktree resolved to a different path than the decided one.',
+  );
+}
+
+/**
+ * The directory one slug takes on the executor, from the owner's catalog: a
+ * recorded main checkout supplies the display name and the worktree base, and
+ * an unregistered clone is placed beside its own toplevel.
+ */
+async function placement(
+  creation: Creation,
+  inspection: GitInspectSuccess,
+  mainClone: string,
+  mainPath: string,
+): Promise<(slug: string) => string> {
+  const { context, machine, worktree } = creation;
+
+  const source = await context.tenantDb.runAs(context.userId, async (db) => {
+    const catalog = new RepositoriesRepository(db);
+
+    const row = await catalog.findCheckoutByPath(
+      context.userId,
+      worktree.authority.executorId,
+      mainClone,
+    );
+
+    const repository =
+      row === undefined
+        ? undefined
+        : await catalog.findRepository(context.userId, row.repositoryId);
+
+    const parent =
+      row?.kind === 'worktree' && row.parentCheckoutId !== null
+        ? await catalog.findCheckout(context.userId, row.parentCheckoutId)
+        : undefined;
+
+    const recordedBase =
+      row?.kind === 'main' ? row.worktreeBase : (parent?.worktreeBase ?? null);
+
+    return {
+      // A recorded base is an address on this Machine: a locator written since
+      // the migration, or a bare host path an older row still carries.
+      base:
+        recordedBase === null
+          ? defaultWorktreeBase(mainPath)
+          : machine.pathOf(recordedBase),
+      displayName:
+        repository?.displayName ??
+        derivedDisplayName(canonicalOrigin(inspection.remotes), mainPath),
+    };
+  });
+
+  return (slug: string) =>
+    machine.locator(worktreeDirectory(source.base, source.displayName, slug));
+}
+
+/**
+ * The name the call uses. A supplied one is used as written, and a collision is
+ * the call's own failure; a generated one retries with a new suffix while its
+ * directory is taken. Either way a collision never creates a second row or a
+ * second branch.
+ */
+export async function chosenName(
+  executors: WorktreeGit,
+  target: ExecutorTarget,
+  directoryAt: (slug: string) => string,
+  supplied: WorktreeName | undefined,
+): Promise<WorktreeName | Failed> {
+  if (supplied !== undefined) {
+    return (await executors.exists(target, directoryAt(supplied.slug)))
+      ? worktreeFailed('A worktree directory with that name already exists.')
+      : supplied;
+  }
+
+  for (let attempt = 0; attempt < WORKTREE_NAME_ATTEMPTS; attempt += 1) {
+    const candidate = generatedWorktreeName();
+
+    if (!(await executors.exists(target, directoryAt(candidate.slug)))) {
+      return candidate;
+    }
+  }
+
+  return worktreeFailed('No free worktree name was found.');
+}
+
+type Commit = Creation & {
+  readonly inspection: GitInspectSuccess;
+  readonly plan: Plan;
+  readonly leaseBaseRef: string;
+  readonly baseCommit: string;
+};
+
+/**
+ * The one transaction of a successful entry: the adopted repository and main
+ * checkout, the Worktree checkout, its lease, the binding, and the attempt's
+ * result. Every failure throws {@link Rollback}, so nothing it wrote commits.
+ */
+async function commitWorktree(
+  db: Db,
+  commit: Commit,
+): Promise<WorktreeOutcome> {
+  const catalog = new RepositoriesRepository(db);
+
+  const source = await adoptSource(catalog, {
+    ownerUserId: commit.context.userId,
+    executorId: commit.worktree.authority.executorId,
+    mainClone: commit.plan.mainClone,
+    mainPath: commit.plan.mainPath,
+    // The inspector reports every path as its canonical locator, so the rows
+    // record what it returned.
+    inspection: commit.inspection,
+  });
+
+  if (source === undefined) {
+    throw new Rollback(
+      worktreeFailed(
+        'The source clone cannot be recorded in this repository catalog.',
+      ),
+    );
+  }
+
+  const created = await recordCreated(catalog, commit, source);
+  await catalog.createLease({
+    ownerUserId: commit.context.userId,
+    chatId: commit.context.chatId,
+    checkoutId: created.id,
+    baseRef: commit.leaseBaseRef,
+    baseCommit: commit.baseCommit,
+  });
+
+  return bindWorktree(db, commit);
+}
+
+/** The Worktree checkout row of the same transaction, or the rollback it earns. */
+async function recordCreated(
+  catalog: RepositoriesRepository,
+  commit: Commit,
+  source: {
+    readonly main: Checkout;
+    readonly repository: { readonly id: string };
+  },
+): Promise<Checkout> {
+  const created = await catalog.createCheckout({
+    ownerUserId: commit.context.userId,
+    repositoryId: source.repository.id,
+    executorId: commit.worktree.authority.executorId,
+    path: commit.plan.directory,
+    kind: 'worktree',
+    parentCheckoutId: source.main.id,
+    branch: commit.plan.branch,
+    origin: 'created',
+  });
+
+  if (created === undefined) {
+    throw new Rollback(
+      worktreeFailed('This worktree path is already recorded.'),
+    );
+  }
+
+  return created;
+}
+
+/** The binding write of the same transaction, and the result it reports. */
+async function bindWorktree(db: Db, commit: Commit): Promise<WorktreeOutcome> {
+  const { context, worktree, runId } = commit;
+
+  const binding = await new WorkspaceBindingRepository(db).enter({
+    chatId: context.chatId,
+    ownerUserId: context.userId,
+    runId,
+    deliverySequence: context.nativeDeliverySequence,
+    attemptId: context.attemptId,
+    executorId: worktree.authority.executorId,
+    root: commit.plan.directory,
+  });
+
+  if (binding.status === 'fence_lost') {
+    throw new Rollback({
+      status: 'failed',
+      result: {
+        status: 'error',
+        type: 'executor_unavailable',
+        message:
+          'The Workspace binding was superseded; the worktree directory remains on disk.',
+        leftDirectory: commit.plan.directory,
+      },
+    });
+  }
+
+  return settleWorktree(db, commit, binding.status, binding.generation);
+}
+
+/**
+ * The settled observation of the committed worktree. Its `native.result`
+ * commits with the rows it describes, so a later replay of this call reads a
+ * settled outcome instead of repeating the add.
+ */
+async function settleWorktree(
+  db: Db,
+  commit: Commit,
+  status: 'bound' | 'switched' | 'unchanged',
+  generation: number,
+): Promise<WorktreeOutcome> {
+  const worktree = {
+    path: commit.plan.directory,
+    branch: commit.plan.branch,
+    baseCommit: commit.baseCommit,
+  };
+
+  await new RunEventsRepository(db).append(commit.runId, 'native.result', {
+    toolCallId: commit.toolCallId,
+    result: { status: 'success', root: commit.plan.directory, worktree },
+  });
+
   return {
-    status: 'failed',
-    result: {
-      status: 'error',
-      type: 'worktree_failed',
-      message:
-        'The new worktree resolved to a different path than the decided one; automatic cleanup was refused.',
-      leftDirectory: plan.directory,
-    },
+    status,
+    root: commit.plan.directory,
+    generation,
+    worktree,
   };
 }

@@ -119,17 +119,6 @@ function context(
         callback(db),
     },
     machines: connector,
-    executionPaths: {
-      admit: vi.fn().mockResolvedValue({
-        useId: 'test-use',
-        ownerUserId: 'owner',
-        machineName: 'devl',
-        machineInstanceId: 'test-instance',
-        ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
-      }),
-      settleConfirmed: vi.fn().mockResolvedValue(undefined),
-      markUnknown: vi.fn().mockResolvedValue(undefined),
-    },
     machineStatus: { list: () => Promise.resolve(STATUS) },
     machineAttemptKey: 'attempt-1',
     ...overrides,
@@ -219,59 +208,11 @@ describe('Machine native reads', () => {
             deliverySeq: 1,
             budgetMs: 5000,
           },
-          executionPathAck: {
-            epoch: 'test-epoch',
-            evidenceId: 'test-evidence',
-          },
           path: '/srv/app/README.md',
           options: { displayPrefix: 'machine://devl' },
         },
       },
     ]);
-  });
-
-  it('admits the canonical Machine file before reading and settles it after the response', async () => {
-    const { peer, connector } = fixture({
-      answers: { 'fs.read': { value: READ_FILE } },
-    });
-
-    const handle = {
-      useId: 'use-1',
-      ownerUserId: 'owner',
-      machineName: 'devl',
-      machineInstanceId: 'instance-1',
-      ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
-    };
-
-    const admit = vi.fn().mockResolvedValue(handle);
-    const settleConfirmed = vi.fn().mockResolvedValue(undefined);
-    const markUnknown = vi.fn().mockResolvedValue(undefined);
-
-    await expect(
-      runTool(
-        nativeReadTool,
-        { path: 'machine://devl/srv/app/README.md' },
-        context(connector, {
-          executionPaths: { admit, settleConfirmed, markUnknown },
-        }),
-        5,
-      ),
-    ).resolves.toEqual(READ_FILE);
-    expect(admit).toHaveBeenCalledWith({
-      ownerUserId: 'owner',
-      chatId: 'chat',
-      runId: 'run',
-      source: { kind: 'native_attempt', toolCallId: 'call' },
-      machineName: 'devl',
-      canonicalPath: '/srv/app/README.md',
-      fileOperation: true,
-    });
-    expect(settleConfirmed).toHaveBeenCalledWith(handle);
-    expect(markUnknown).not.toHaveBeenCalled();
-    const session = await peer.session(0);
-    expect(session.calls[0]?.params).toMatchObject({
-      executionPathAck: handle.ack,
-    });
   });
 
   it('reads a selector from an exact entry when the literal filename is unregistered', async () => {
@@ -381,10 +322,6 @@ describe('Machine native reads', () => {
         toolCallId: 'call',
         deliverySeq: 1,
         budgetMs: 5000,
-      },
-      executionPathAck: {
-        epoch: 'test-epoch',
-        evidenceId: 'test-evidence',
       },
       path: '/srv/report:2',
       options: { displayPrefix: 'machine://devl' },
@@ -2412,10 +2349,6 @@ describe('Machine mutation addressing and results', () => {
         toolCallId: 'call',
         deliverySeq: 1,
         budgetMs: 5000,
-      },
-      executionPathAck: {
-        epoch: 'test-epoch',
-        evidenceId: 'test-evidence',
       },
       path: '/srv/app/new.txt',
       options: { displayPrefix: 'machine://devl' },

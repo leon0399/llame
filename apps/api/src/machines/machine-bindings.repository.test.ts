@@ -232,24 +232,3 @@ describe('MachineBindingsRepository.forget', () => {
     expect(fake.deletes).toHaveLength(1);
   });
 });
-
-describe('MachineBindingsRepository.findInstanceId', () => {
-  it('reads the trusted binding inside the marked system transaction', async () => {
-    const fake = bindingsDb({ stored: BOUND_ID });
-
-    await expect(
-      new MachineBindingsRepository(fake.db).findInstanceId(NAME),
-    ).resolves.toBe(BOUND_ID);
-
-    expect(fake.events).toEqual(['execute', 'select']);
-    const predicate = dialect.sqlToQuery(fake.selects[0]?.where);
-
-    expect(predicate.params).toEqual([NAME]);
-  });
-
-  it('fails closed when the Machine has no trusted binding', async () => {
-    await expect(
-      new MachineBindingsRepository(bindingsDb().db).findInstanceId(NAME),
-    ).resolves.toBeUndefined();
-  });
-});

@@ -10,7 +10,6 @@
 
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 
-import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
@@ -22,7 +21,6 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { ChatsService } from './chats.service';
 import { RUN_CONTROL_CHANNEL } from '../runs/run-control';
-import { RunsRepository } from '../runs/runs-repository';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;
@@ -140,36 +138,18 @@ describeIfDb('chat deletion — RLS + cascade + run cancel', () => {
         noopQueryEmbedder(),
       );
 
+      let deleted: boolean;
+
       try {
-        await expect(service.deleteChat(a, chat)).rejects.toThrow(
-          'The Chat has a Run that has not stopped.',
-        );
+        deleted = await service.deleteChat(a, chat);
         await vi.waitFor(() => expect(control).toHaveLength(1));
-
-        const requested = await tenantDb.runAs(a, (tx) =>
-          new RunsRepository(tx).findById(runId, a),
-        );
-
-        if (requested === undefined) throw new Error('Run disappeared');
-
-        expect(requested.status).toBe(status);
-        expect(requested.cancelRequestedAt).not.toBeNull();
-
-        await tenantDb.runAs(a, (tx) =>
-          tx
-            .update(schema.runs)
-            .set({ status: 'cancelled', finishedAt: new Date() })
-            .where(eq(schema.runs.id, runId)),
-        );
-
-        await expect(service.deleteChat(a, chat)).resolves.toBe(true);
       } finally {
         await listener.unlisten();
       }
 
+      expect(deleted).toBe(true);
       // The cancellation was sent on the run-control channel, delivered on
-      // commit. The first delete remains fenced until that executor/worker
-      // confirmation is durable.
+      // commit, so the process executing the run stops it.
       expect(JSON.parse(control[0])).toEqual({ runId, kind: 'cancel' });
 
       const [{ n }] =

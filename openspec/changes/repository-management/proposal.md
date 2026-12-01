@@ -24,9 +24,9 @@ None. The repository capability owns these additions.
 
 ## Impact
 
-The API repository module, Run/tool admission, background-job lifecycle, Machine Git listing/deletion protocol, and web repository components change. Generated protocol bindings and OpenAPI clients change with their source contracts. Tree reads extend the existing daemon worktree-list operation. No new package is required.
+The API repository module, existing Run/job lifecycle queries, Machine Git listing/deletion protocol, and web repository components change. Generated protocol bindings and OpenAPI clients change with their source contracts. Tree reads extend the existing daemon worktree-list operation. No new package is required.
 
-Execution protection can require additive durable operation records. No current migration is rewritten. Implementation must prove recovery before it enables force removal. The live installation, its database, and its processes are outside this development task.
+Removal reuses existing lifecycle records and needs no new schema or durable operation framework. The live installation, its database, and its processes are outside this development task.
 
 ## Intent and acceptance
 
@@ -60,3 +60,11 @@ The catalog starts from registered main checkouts and discovers only their Git-l
 ## Delivery reference
 
 The proposal branch was created through `gh stack` before these artifacts. [PR #2039](https://github.com/leon0399/llame/pull/2039) owns proposal review. Leo requested the draft PR before issue creation. Issue links and published-revision approval remain prerequisites for implementation. The delivery Project owns live status.
+
+## Scope correction approved 2026-12-01
+
+Leo requested a thin Git removal flow with an explicit force flag and existing
+active-use guards. This supersedes the proposed execution-path reservations,
+physical identity registry, acknowledgement RPCs, and operator recovery commands.
+No new migration is needed. The catalog, metadata actions, and confirmation UI
+remain in scope.

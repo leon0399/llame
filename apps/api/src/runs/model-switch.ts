@@ -129,7 +129,7 @@ export type ModelSwitchResult = {
 };
 
 /**
- * Lock the Chat, then its Run, and collect the boundary items the switch
+ * Lock the Run, then its Chat, and collect the boundary items the switch
  * delivers: every pending steer or notice, but no compact command (that is an
  * interrupt, not content of a switch).
  */
@@ -215,7 +215,7 @@ async function recordSwitch(
 /**
  * Close the segment's reply as failed, store the host message of the switch,
  * move the Run onto it, and record the new model and the event. Runs in the
- * caller's transaction, in the Chat-then-Run lock order.
+ * caller's transaction, in the Run-then-Chat lock order.
  */
 export async function deliverModelSwitch(
   tx: Db,

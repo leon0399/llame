@@ -11,7 +11,7 @@ import { configureApp } from '../app.setup';
 import { checkouts, repositories } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
@@ -51,7 +51,6 @@ const metadataSchema = z.strictObject({
   parentCheckoutId: z.guid().nullable(),
   chatIds: z.array(z.guid()),
   leaseChatId: z.guid().nullable(),
-  removalState: z.enum(['pending', 'unknown', 'incomplete']).nullable(),
 });
 
 const observationSchema = z.strictObject({

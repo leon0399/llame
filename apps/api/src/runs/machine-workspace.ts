@@ -410,7 +410,7 @@ async function probeMachineRoot(params: {
             }),
             path: params.path,
           },
-          { signal: params.identity.signal, controlRead: true },
+          { signal: params.identity.signal },
         ),
       ),
     };

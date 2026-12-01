@@ -43,7 +43,6 @@ export const MACHINE_GIT_BUDGET_MS =
 export type ExecutorGitCallOptions = {
   readonly signal?: AbortSignal;
   readonly budgetMs?: number;
-  readonly controlRead?: boolean;
 };
 
 /** One `git.state` call's budget, unless the caller named its own timeout. */
@@ -67,7 +66,7 @@ export function machineAddress(machine: string, value: string): string {
 
 /** The daemon's `fs.stat` answer for one path, or the typed failure. */
 export async function statOn(
-  connector: Pick<MachineConnector, 'request'>,
+  connector: MachineConnector,
   machine: string,
   machinePath: string,
   options: ExecutorGitCallOptions = {},
@@ -83,11 +82,7 @@ export async function statOn(
         envelope: { budgetMs },
         path: machinePath,
       },
-      {
-        signal: options.signal,
-        budgetMs,
-        controlRead: true,
-      },
+      { signal: options.signal, budgetMs },
     );
   } catch (error) {
     throw dispatchFailure(machine, 'fs.stat', error);
@@ -107,7 +102,7 @@ export async function statOn(
 
 /** The daemon's real path for one directory, in its canonical locator form. */
 export async function machineCanonical(
-  connector: Pick<MachineConnector, 'request'>,
+  connector: MachineConnector,
   machine: string,
   machinePath: string,
   options: ExecutorGitCallOptions = {},
@@ -145,7 +140,7 @@ export async function machineCanonical(
 
 /** The daemon's real path for an existing ancestor of one future directory. */
 export async function machineCanonicalTarget(
-  connector: Pick<MachineConnector, 'request'>,
+  connector: MachineConnector,
   machine: string,
   segments: ReadonlyArray<string>,
   options: ExecutorGitCallOptions = {},

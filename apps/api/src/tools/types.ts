@@ -33,7 +33,6 @@ import { type MachineConnector } from '../machines/machine-connector.service';
 import { type ExecutorGit } from '../machines/executor-git.service';
 import { type MachineStatusView } from '../machines/machines-status';
 import { type SshBinding, type SshClient } from '../ssh/ssh-client';
-import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 
 /**
  * A JSON Schema document used as a tool's input schema. Accepted as-is from
@@ -88,6 +87,7 @@ export type WorktreeGit = Pick<
   | 'executorPath'
   | 'exists'
   | 'inspect'
+  | 'removeWorktree'
   | 'worktreeAdd'
 >;
 
@@ -320,11 +320,6 @@ export interface ToolContext {
    * fails before it probes anything.
    */
   readonly executorGit?: WorktreeGit;
-  /** Durable Machine-root admission and settlement for this Run. */
-  readonly executionPaths?: Pick<
-    ExecutionPathAdmissionService,
-    'admit' | 'markUnknown' | 'settleConfirmed'
-  >;
 }
 
 /** SPEC §13.5 classification. Code-owned non-read-only execution requires an

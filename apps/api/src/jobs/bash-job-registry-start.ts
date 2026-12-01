@@ -17,15 +17,10 @@ import {
 } from '@workspace/machine-protocol';
 import { ChatsRepository } from '../chats/chats-repository';
 import { type ChatJob } from '../db/schema';
-import {
-  type AdmittedExecutionPath,
-  ExecutionPathAdmissionService,
-} from '../execution-paths/execution-path-admission.service';
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { mapMachineRefusal } from '../machines/machine-session-errors';
 import type { MachineRequestOptions } from '../machines/machine-session';
-import { MachineConnector } from '../machines/machine-connector.service';
 import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
 import {
   machineProtocolFailureResult,
@@ -34,8 +29,6 @@ import {
 import { type BashInput, type BashMachineTarget } from '../tools/bash-target';
 import { type ToolContext, type ToolResult } from '../tools/types';
 import { NativeFilesRepository } from '../runs/native-files-repository';
-import { insertBashBinding } from './bash-job-binding';
-import { resolveMachineCwd } from './bash-job-registry-cwd';
 import { ChatJobsRepository } from './chat-jobs.repository';
 
 type JobsClient = Client<typeof JobService>;
@@ -49,18 +42,13 @@ type MachineJobsSession = {
   callOptions: JobsCallOptions;
 };
 
-type Connector = Pick<
-  MachineConnector,
-  'jobsClient' | 'executionPathsClient' | 'request'
->;
+type Connector = {
+  jobsClient(machineName: string): Promise<MachineJobsSession>;
+};
 
 type BashJobStartDependencies = {
   tenantDb: TenantRunner;
   connector: Connector;
-  admission: Pick<
-    ExecutionPathAdmissionService,
-    'admit' | 'settleConfirmed' | 'markUnknown'
-  >;
   config: InstanceConfigReader;
   context: ToolContext;
   machine: BashMachineTarget;
@@ -78,7 +66,6 @@ export type BashJobStart =
       daemonJobId: string;
       startedAt: Date;
       lifetimeMs: number;
-      executionPath: AdmittedExecutionPath;
     }
   | { kind: 'failed'; result: ToolResult };
 
@@ -114,14 +101,12 @@ type CreateBoundBashJobInput = {
   daemonJobId: string;
   startedAt: Date;
   lifetimeMs: number;
-  executionPath: AdmittedExecutionPath;
-  cwd: string;
 };
 
 async function dispatchBashJob(
   deps: BashJobStartDependencies,
 ): Promise<BashJobStart> {
-  const { connector, config, machine, input } = deps;
+  const { tenantDb, connector, config, context, machine, input } = deps;
   const startedAt = new Date();
   const daemonJobId = randomBytes(16).toString('hex');
 
@@ -130,120 +115,28 @@ async function dispatchBashJob(
 
   const machineClient = await connector.jobsClient(machine.name);
 
-  const resolved = await resolveMachineCwd(deps.connector, machine);
-
-  const executionPath = await admitExecutionPath(deps, resolved.path);
-
-  const bound = await bindAdmittedBashJob({
-    deps,
-    machineClient,
-    resolved,
-    startedAt,
+  const binding = await bindBashAttempt({
+    tenantDb,
+    context,
+    machine,
     daemonJobId,
+    startedAt,
     lifetimeMs,
-    executionPath,
+    instanceId: machineClient.instanceId,
+    delivery: input.async === true ? 'background' : 'foreground',
+    command: input.command,
   });
 
-  if (bound.kind === 'failed') return bound;
+  if ('prior' in binding) return { kind: 'failed', result: binding.prior };
 
   return createBoundBashJob({
     deps,
-    binding: bound.binding,
+    binding: binding.row,
     machineClient,
     daemonJobId,
     startedAt,
     lifetimeMs,
-    executionPath,
-    cwd: resolved.path,
   });
-}
-
-async function admitExecutionPath(
-  deps: BashJobStartDependencies,
-  canonicalPath: string,
-): Promise<AdmittedExecutionPath> {
-  const { context, machine } = deps;
-  const runId = context.runId;
-  const toolCallId = context.toolCallId;
-
-  if (runId === undefined || toolCallId === undefined)
-    throw new Error('The Run identity is unavailable.');
-
-  return deps.admission.admit({
-    ownerUserId: context.userId,
-    chatId: context.chatId,
-    runId,
-    source: { kind: 'native_attempt', toolCallId },
-    machineName: machine.name,
-    canonicalPath,
-    fileOperation: false,
-  });
-}
-
-async function bindAdmittedBashJob(input: {
-  readonly deps: BashJobStartDependencies;
-  readonly machineClient: MachineJobsSession;
-  readonly resolved: { readonly path: string; readonly locator: string };
-  readonly startedAt: Date;
-  readonly daemonJobId: string;
-  readonly lifetimeMs: number;
-  readonly executionPath: AdmittedExecutionPath;
-}): Promise<
-  | {
-      readonly kind: 'bound';
-      readonly binding: ChatJob;
-      readonly executionPath: AdmittedExecutionPath;
-    }
-  | { readonly kind: 'failed'; readonly result: ToolResult }
-> {
-  const {
-    deps,
-    machineClient,
-    resolved,
-    startedAt,
-    daemonJobId,
-    lifetimeMs,
-    executionPath,
-  } = input;
-  const { context, machine, input: bashInput } = deps;
-
-  try {
-    const binding = await bindBashAttempt({
-      tenantDb: deps.tenantDb,
-      context,
-      machine,
-      daemonJobId,
-      startedAt,
-      lifetimeMs,
-      instanceId: machineClient.instanceId,
-      delivery: bashInput.async === true ? 'background' : 'foreground',
-      command: bashInput.command,
-      executionPath,
-      cwd: resolved.path,
-    });
-
-    if ('prior' in binding) {
-      await releaseBeforeDispatch(deps, executionPath);
-
-      return { kind: 'failed', result: binding.prior };
-    }
-
-    return { kind: 'bound', binding: binding.row, executionPath };
-  } catch (error) {
-    await releaseBeforeDispatch(deps, executionPath);
-    throw error;
-  }
-}
-
-async function releaseBeforeDispatch(
-  deps: BashJobStartDependencies,
-  executionPath: AdmittedExecutionPath,
-): Promise<void> {
-  try {
-    await deps.admission.settleConfirmed(executionPath);
-  } catch {
-    await deps.admission.markUnknown(executionPath).catch(() => undefined);
-  }
 }
 
 async function createBoundBashJob(
@@ -260,8 +153,6 @@ async function createBoundBashJob(
     input: deps.input,
     daemonJobId,
     lifetimeMs,
-    executionPath: input.executionPath,
-    cwd: input.cwd,
   }).catch(() => settleUnknownCreate(input));
 
   if (result.kind === 'failed') return result;
@@ -269,14 +160,12 @@ async function createBoundBashJob(
   if (result.kind === 'started') return result;
 
   if (result.kind === 'known-refusal')
-    return settleRefusedStart({
-      admission: deps.admission,
-      tenantDb: deps.tenantDb,
-      context: deps.context,
-      row: binding,
-      result: result.result,
-      executionPath: input.executionPath,
-    });
+    return settleRefusedStart(
+      deps.tenantDb,
+      deps.context,
+      binding,
+      result.result,
+    );
 
   deps.context.onHostCommandStarted?.();
 
@@ -289,7 +178,6 @@ async function createBoundBashJob(
     daemonJobId,
     startedAt,
     lifetimeMs,
-    executionPath: input.executionPath,
   };
 }
 
@@ -323,23 +211,14 @@ async function settleUnknownCreate(
   return { kind: 'failed', result: unknown };
 }
 
-async function settleRefusedStart(input: {
-  readonly admission: Pick<ExecutionPathAdmissionService, 'settleConfirmed'>;
-  readonly tenantDb: TenantRunner;
-  readonly context: ToolContext;
-  readonly row: ChatJob;
-  readonly result: ToolResult;
-  readonly executionPath: AdmittedExecutionPath;
-}): Promise<BashJobStart> {
-  await removeUnstartedRow(input.tenantDb, input.row);
-
-  const settled = await recordNativeResult(
-    input.tenantDb,
-    input.context,
-    input.result,
-  );
-
-  await input.admission.settleConfirmed(input.executionPath);
+async function settleRefusedStart(
+  tenantDb: TenantRunner,
+  context: ToolContext,
+  row: ChatJob,
+  result: ToolResult,
+): Promise<BashJobStart> {
+  await removeUnstartedRow(tenantDb, row);
+  const settled = await recordNativeResult(tenantDb, context, result);
 
   return { kind: 'failed', result: settled };
 }
@@ -356,8 +235,6 @@ type BindBashAttemptInput = {
   instanceId: string;
   delivery: 'foreground' | 'background';
   command: string;
-  executionPath: AdmittedExecutionPath;
-  cwd: string;
 };
 
 type NativeBashIdentity = {
@@ -453,10 +330,62 @@ async function insertChatJobBinding(
       deadlineAt,
       runId,
       toolCallId,
-      executionPathUseId: input.executionPath.useId,
-      cwd: input.cwd,
     }),
   };
+}
+
+type InsertBashBindingInput = {
+  context: ToolContext;
+  machine: BashMachineTarget;
+  daemonJobId: string;
+  startedAt: Date;
+  instanceId: string;
+  delivery: 'foreground' | 'background';
+  command: string;
+  seq: number;
+  deadlineAt: Date | undefined;
+  runId: string;
+  toolCallId: string;
+};
+
+async function insertBashBinding(
+  repository: ChatJobsRepository,
+  input: InsertBashBindingInput,
+): Promise<ChatJob> {
+  const {
+    context,
+    machine,
+    daemonJobId,
+    startedAt,
+    instanceId,
+    seq,
+    deadlineAt,
+    runId,
+    toolCallId,
+  } = input;
+
+  return repository.insert({
+    chatId: context.chatId,
+    ownerUserId: context.userId,
+    kind: 'bash',
+    seq,
+    runId,
+    toolCallId,
+    intent: context.toolIntent,
+    machineName: machine.name,
+    daemonInstanceId: instanceId,
+    daemonJobId,
+    delivery: input.delivery,
+    command: input.command,
+    startedAt,
+    ...(deadlineAt !== undefined && { deadlineAt }),
+    outputs: ['stdout', 'stderr'],
+    artifactReadable: context.artifactReadable === true,
+    settings: context.jobSettings ?? {
+      selector: 'unknown',
+      permissionMode: 'default',
+    },
+  });
 }
 
 type CreateDaemonJobInput = {
@@ -467,8 +396,6 @@ type CreateDaemonJobInput = {
   input: BashInput;
   daemonJobId: string;
   lifetimeMs: number;
-  executionPath: AdmittedExecutionPath;
-  cwd: string;
 };
 
 type CreateDaemonJobResult =
@@ -510,11 +437,10 @@ async function sendCreateJob(
     client,
     callOptions,
     context,
+    machine,
     input: bashInput,
     daemonJobId,
     lifetimeMs,
-    executionPath,
-    cwd,
   } = input;
 
   const toolCallId = context.toolCallId;
@@ -526,8 +452,7 @@ async function sendCreateJob(
       jobId: daemonJobId,
       owner: context.userId,
       command: bashInput.command,
-      cwd,
-      executionPathUse: executionPath.ack,
+      ...(machine.path !== undefined && { cwd: machine.path }),
       ...(bashInput.env !== undefined && { env: bashInput.env }),
       ...(lifetimeMs > 0 && {
         timeout: { seconds: BigInt(lifetimeMs / 1000), nanos: 0 },

@@ -14,7 +14,7 @@ use std::{
 };
 
 use anyhow::{Context as _, bail};
-use machine_core::{ConfigHandle, Context, ExecutionPathRegistry, config::config_file, paths};
+use machine_core::{ConfigHandle, Context, config::config_file, paths};
 use rustix::fs::{FlockOperation, flock};
 use tokio::net::UnixListener;
 use tokio_stream::wrappers::UnixListenerStream;
@@ -101,7 +101,6 @@ fn serve() -> anyhow::Result<()> {
         let config = ConfigHandle::open(config_file(&config_dir))?;
         let context = Context {
             config: Arc::new(config),
-            execution_paths: Arc::new(ExecutionPathRegistry::new()),
             state_dir: server_state_dir,
             config_dir,
         };

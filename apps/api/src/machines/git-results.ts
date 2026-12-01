@@ -101,8 +101,6 @@ const STDERR_FAILURE_TYPES = [
   'outside_registered_root',
   'output_bound',
   'busy',
-  'worktree_mount_present',
-  'removal_protection_conflict',
 ] as const;
 
 function isStderrFailureType(

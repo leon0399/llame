@@ -34,7 +34,6 @@ import {
   machineConnector,
   machineNotFoundResult,
   machineUnusableResult,
-  withNativePathUse,
 } from './machine-call';
 import {
   admitMachineFile,
@@ -126,10 +125,6 @@ export type MachineGrepSearch = {
   /** Whether the call already progressed in an earlier scope or page. */
   readonly progressed: boolean;
   readonly admission: GrepReadAdmission;
-  readonly executionPathAck?: {
-    readonly epoch: string;
-    readonly evidenceId: string;
-  };
   /**
    * Keep one page's passages in the call's artifact text. Returns false when
    * the artifact bound stops the call, so the walk asks for no next page.
@@ -164,35 +159,14 @@ export async function executeMachineScope(
     return { status: 'error', result: machineNotFoundResult(scope.name) };
 
   try {
-    const result = await withNativePathUse(
-      context,
-      {
-        machineName: scope.name,
-        canonicalPath: scope.path,
-        fileOperation: scope.singleFile === true,
-      },
-      (handle) =>
-        runDaemonPages(
-          { ...search, executionPathAck: handle?.ack },
-          connector,
-          Date.now() + Math.max(1, search.budget.deadlineMs),
-        ),
-      (segment) =>
-        segment.status === 'error' &&
-        (segment.result.type === 'outcome_unknown' ||
-          segment.result.type === 'machine_unavailable'),
+    return await runDaemonPages(
+      search,
+      connector,
+      Date.now() + Math.max(1, search.budget.deadlineMs),
     );
-
-    return isMachineGrepSegment(result) ? result : { status: 'error', result };
   } catch (error) {
     return { status: 'error', result: machineGrepFailure(scope.name, error) };
   }
-}
-
-function isMachineGrepSegment(
-  result: MachineGrepSegment | ToolResult,
-): result is MachineGrepSegment {
-  return 'page' in result || 'result' in result;
 }
 
 /** One `fs.grep` answer, or the result that ends the call. */

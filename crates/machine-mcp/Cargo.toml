@@ -19,7 +19,6 @@ futures.workspace = true
 reqwest.workspace = true
 tonic.workspace = true
 rustix.workspace = true
-uuid.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

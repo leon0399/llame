@@ -54,7 +54,6 @@ import {
 } from './machine-workspace';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { ExecutorGit } from '../machines/executor-git.service';
-import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import {
   createSshClient,
   SSH_CLIENT_FACTORY,
@@ -1553,9 +1552,6 @@ export class RunExecutionService {
     @Inject(RUN_MODEL_SWITCH_DECISION)
     private readonly decideModelSwitch: ModelSwitchDecision = () =>
       Promise.resolve(undefined),
-    @Optional()
-    @Inject(ExecutionPathAdmissionService)
-    private readonly executionPaths?: ExecutionPathAdmissionService,
   ) {
     this.webSearch = webSearchEngineItems(this.instanceConfig.config.webSearch);
     this.toolPromptRenderer = createToolPromptRenderer({
@@ -2673,11 +2669,6 @@ export class RunExecutionService {
       new ChatsRepository(tx).findById(input.chatId, input.userId),
     );
 
-    await this.executionPaths?.admitPendingForRun({
-      ownerUserId: input.userId,
-      runId: input.runId,
-    });
-
     const workspacePreparation = await this.prepareWorkspace(
       input,
       nativeDeliverySequence,
@@ -3380,7 +3371,6 @@ export class RunExecutionService {
       decisions: this.decisions,
       permissionMode: effectivePermissionMode,
       machines: this.machineConnector,
-      executionPaths: this.executionPaths,
       machineStatus: this.machinesStatus,
       machineAttemptKey: machineAttemptKey(input.runId, nativeDeliverySequence),
       sshClient: this.sshClient,
@@ -7489,7 +7479,6 @@ export class RunExecutionService {
       decisions: this.decisions,
       permissionMode: effectivePermissionMode,
       machines: this.machineConnector,
-      executionPaths: this.executionPaths,
       machineStatus: this.machinesStatus,
       machineAttemptKey: machineAttemptKey(input.runId, nativeDeliverySequence),
       sshClient: this.sshClient,
@@ -8281,19 +8270,6 @@ export class RunExecutionService {
   private async finishRun(input: FinishRunInput): Promise<FinishRunResult> {
     const finish = await this.commitFinishRun(input);
 
-    if (finish.outcome === 'won' && this.executionPaths !== undefined) {
-      await this.executionPaths
-        .settleConfirmedRunRoots({
-          ownerUserId: input.userId,
-          runId: input.runId,
-        })
-        .catch((error: unknown) => {
-          this.logger.warn(
-            `Could not release confirmed root uses for Run ${input.runId}: ${String(error)}`,
-          );
-        });
-    }
-
     if (
       finish.outcome === 'won' &&
       finish.promoted !== undefined &&
@@ -8560,7 +8536,6 @@ export class RunExecutionService {
             models: this.models,
             enabledPermissionModes:
               this.instanceConfig.config.tools.permissionModes,
-            executionPaths: this.executionPaths,
           })
         : undefined;
 
@@ -9800,7 +9775,7 @@ export class RunExecutionService {
   }): Promise<AttemptRun | undefined> {
     const boundary = await retryRunTransaction(() =>
       this.tenantDb.runAs(input.run.userId, async (tx) => {
-        // The dispatch lock order: the Chat/Run fence, then the reply.
+        // The dispatch lock order: the run fence, then the reply.
         if (
           !(await new RunRowFenceRepository(tx).lockForDelivery(
             input.run.runId,
@@ -10501,7 +10476,7 @@ export class RunExecutionService {
       quotaRequest?: QuotaRequestState;
     },
   ): Promise<string> {
-    // Keep the write fence first: delivery takes the Chat lock before the Run
+    // Keep the write fence first: delivery takes the Run lock before the Chat
     // lock, so reversing this order can deadlock against a concurrent delivery.
     const fenced = await new RunsRepository(tx).updateForAttempt(
       input.run.runId,

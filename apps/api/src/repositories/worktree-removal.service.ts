@@ -15,8 +15,8 @@ import {
   WORKSPACE_TOOL_ID,
 } from '../tools/permissions/workspace-entry-admission';
 import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
+import { CheckoutRemovalRepository } from './checkout-removal.repository';
 import { RepositoriesRepository } from './repositories.repository';
-import { WorktreeRemovalCoordinator } from './worktree-removal-coordinator';
 
 /*
  * Owner-initiated worktree removal (openspec `repositories`, "Worktree removal
@@ -39,7 +39,6 @@ export class WorktreeRemovalService {
     private readonly tenantDb: TenantDbService,
     private readonly admission: WorkspaceEntryAdmission,
     private readonly executors: ExecutorGit,
-    private readonly coordinator: WorktreeRemovalCoordinator,
   ) {}
 
   async remove(
@@ -47,45 +46,40 @@ export class WorktreeRemovalService {
     checkoutId: string,
     force = false,
   ): Promise<void> {
-    const checkout = await this.worktreeRow(ownerUserId, checkoutId);
-    const target = this.canRemove(checkout);
+    await this.tenantDb.runAs(ownerUserId, async (tx) => {
+      const repository = new RepositoriesRepository(tx);
+      const removal = new CheckoutRemovalRepository(tx);
+      const checkout = await this.worktreeRow(removal, ownerUserId, checkoutId);
+      const target = this.canRemove(checkout);
+      const chatIds = await removal.lockCheckoutChats(ownerUserId, checkout);
 
-    const canonical = await this.executors
-      .canonical(target, checkout.path)
-      .catch((error: unknown) => throwExecutorFailure(error));
+      if (await removal.hasActiveCheckoutWork(ownerUserId, chatIds)) {
+        throw repositoryFailure(
+          'worktree_in_use',
+          'The worktree is in use by an active Run or job.',
+        );
+      }
 
-    this.canRemove({ ...checkout, path: canonical });
+      if (!force)
+        await this.refuseUnsafe(repository, ownerUserId, checkout, target);
 
-    if (
-      this.executors.executorPath(target, canonical) !==
-      this.executors.executorPath(target, checkout.path)
-    ) {
-      throw repositoryFailure(
-        'worktree_in_use',
-        'The worktree path changed after registration.',
-      );
-    }
-
-    await this.coordinator.remove({
-      ownerUserId,
-      checkout,
-      target,
-      force,
-      beforeMutation: () =>
-        force
-          ? Promise.resolve()
-          : this.refuseUnsafe(ownerUserId, checkout, target),
+      await this.removeDirectory({
+        repository,
+        ownerUserId,
+        checkout,
+        target,
+        force,
+      });
     });
   }
 
   /** The worktree row this owner holds, or the status that hides a foreign id. */
   private async worktreeRow(
+    repository: CheckoutRemovalRepository,
     ownerUserId: string,
     checkoutId: string,
   ): Promise<Checkout> {
-    const checkout = await this.tenantDb.runAs(ownerUserId, (tx) =>
-      new RepositoriesRepository(tx).findCheckout(ownerUserId, checkoutId),
-    );
+    const checkout = await repository.lockCheckout(ownerUserId, checkoutId);
 
     if (checkout === undefined) throw notFound();
 
@@ -106,6 +100,7 @@ export class WorktreeRemovalService {
    * holds no unpushed commit.
    */
   private async refuseUnsafe(
+    repository: RepositoriesRepository,
     ownerUserId: string,
     checkout: Checkout,
     target: ExecutorTarget,
@@ -127,7 +122,12 @@ export class WorktreeRemovalService {
 
     if (
       (upstream === null || upstream.gone || upstream.ahead === null) &&
-      !(await this.holdsBaseCommit(ownerUserId, checkout, state.head))
+      !(await this.holdsBaseCommit(
+        repository,
+        ownerUserId,
+        checkout,
+        state.head,
+      ))
     ) {
       throw repositoryFailure(
         'worktree_not_clean',
@@ -171,6 +171,27 @@ export class WorktreeRemovalService {
     return state;
   }
 
+  /** Remove the directory first; the row leaves only after git succeeds. */
+  private async removeDirectory(input: {
+    repository: RepositoriesRepository;
+    ownerUserId: string;
+    checkout: Checkout;
+    target: ExecutorTarget;
+    force: boolean;
+  }): Promise<void> {
+    const { repository, ownerUserId, checkout, target, force } = input;
+
+    const removed = await this.executors
+      .removeWorktree(target, checkout.path, { force })
+      .catch((error: unknown) => throwExecutorFailure(error));
+
+    if (removed.status === 'error') {
+      throw repositoryFailure('git_failed', gitFailureMessage(removed));
+    }
+
+    await repository.deleteCheckout(ownerUserId, checkout.id);
+  }
+
   /**
    * The gates every route that runs git passes: a derivable executor, an
    * allowlisted `enter_workspace`, and a stored path the group allows. An
@@ -208,13 +229,12 @@ export class WorktreeRemovalService {
 
   /** Whether HEAD is still the commit the lease recorded at creation. */
   private async holdsBaseCommit(
+    repository: RepositoriesRepository,
     ownerUserId: string,
     checkout: Checkout,
     head: string | null,
   ): Promise<boolean> {
-    const lease = await this.tenantDb.runAs(ownerUserId, (tx) =>
-      new RepositoriesRepository(tx).findLease(ownerUserId, checkout.id),
-    );
+    const lease = await repository.findLease(ownerUserId, checkout.id);
 
     return lease !== undefined && head !== null && lease.baseCommit === head;
   }

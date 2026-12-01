@@ -1,5 +1,4 @@
 import type { NativeDisplayOptions, RequestEnvelope } from "./types";
-import type { ExecutionPathAck } from "./generated/stead/machine/v1/execution_path_pb";
 
 export type GitRepositoryRemote = {
   readonly name: string;
@@ -31,8 +30,6 @@ export type GitFailure =
         | "git_entry_changed"
         | "outside_registered_root"
         | "output_bound"
-        | "worktree_mount_present"
-        | "removal_protection_conflict"
         | "busy";
       /** Empty when the failure came from no git process. */
       readonly stderr: string;
@@ -157,12 +154,6 @@ export type GitWorktreeAddParams = {
    */
   readonly copySource: string;
   readonly directory: string;
-  /** Private daemon proof for the main checkout path. */
-  readonly sourceUse: Pick<ExecutionPathAck, "epoch" | "evidenceId">;
-  /** Private daemon proof for the selected copy-source path. */
-  readonly copySourceUse: Pick<ExecutionPathAck, "epoch" | "evidenceId">;
-  /** Private daemon proof for the destination path, admitted as a file/missing path. */
-  readonly destinationUse: Pick<ExecutionPathAck, "epoch" | "evidenceId">;
   readonly options: NativeDisplayOptions;
 };
 
@@ -212,33 +203,12 @@ export type GitWorktreeListResult =
     }
   | GitFailure;
 
-/** `git.worktreeRemove`: one explicitly prepared worktree removal. */
+/** `git.worktreeRemove`: the explicit removal of one registered worktree. */
 export type GitWorktreeRemoveParams = {
   readonly envelope: RequestEnvelope;
   readonly path: string;
-  readonly operationId: string;
-  readonly force: boolean;
-  readonly removalGuard: {
-    readonly epoch: string;
-    readonly evidenceId: string;
-  };
+  readonly force?: boolean;
   readonly options: NativeDisplayOptions;
 };
 
 export type GitWorktreeRemoveResult = { readonly status: "ok" } | GitFailure;
-
-/** A read-only receipt for one previously requested worktree removal. */
-export type GitWorktreeRemovalOutcome =
-  | { readonly status: "unknown" }
-  | { readonly status: "pending" }
-  | { readonly status: "succeeded" }
-  | { readonly status: "failed"; readonly failure: GitFailure };
-
-/** Fresh filesystem and Git-registration evidence for one removal target. */
-export type GitWorktreeRemovalInspection =
-  | {
-      readonly status: "ok";
-      readonly directory: "present" | "missing" | "unknown";
-      readonly registration: "present" | "missing" | "unknown";
-    }
-  | GitFailure;

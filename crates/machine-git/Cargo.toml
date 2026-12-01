@@ -20,5 +20,4 @@ tempfile.workspace = true
 rustix.workspace = true
 ignore.workspace = true
 libc.workspace = true
-uuid.workspace = true
 

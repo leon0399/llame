@@ -1,6 +1,6 @@
 import { and, eq, isNull } from 'drizzle-orm';
 
-import { chats, runs, type Run } from '../db/schema';
+import { runs, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { nonTerminalRun } from './run-status';
 
@@ -8,36 +8,12 @@ import { nonTerminalRun } from './run-status';
 export class RunRowFenceRepository {
   constructor(private readonly db: Db) {}
 
-  /** The Chat-first fence for steering delivery, followed by the Run lock. */
+  /** The Run-first fence for steering delivery, followed by the Chat lock. */
   async lockForDelivery(
     runId: string,
     userId: string,
     attemptId: string,
   ): Promise<Run | undefined> {
-    const [candidate] = await this.db
-      .select({ chatId: runs.chatId })
-      .from(runs)
-      .where(
-        and(
-          eq(runs.id, runId),
-          eq(runs.userId, userId),
-          eq(runs.activeAttemptId, attemptId),
-          nonTerminalRun(),
-        ),
-      )
-      .limit(1);
-
-    if (candidate === undefined) return undefined;
-
-    const [chat] = await this.db
-      .select({ id: chats.id })
-      .from(chats)
-      .where(and(eq(chats.id, candidate.chatId), eq(chats.ownerUserId, userId)))
-      .for('update')
-      .limit(1);
-
-    if (chat === undefined) return undefined;
-
     const [locked] = await this.db
       .select()
       .from(runs)
@@ -49,8 +25,7 @@ export class RunRowFenceRepository {
           nonTerminalRun(),
         ),
       )
-      .for('update')
-      .limit(1);
+      .for('update');
 
     return locked;
   }

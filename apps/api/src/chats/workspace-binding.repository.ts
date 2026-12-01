@@ -14,10 +14,10 @@ type WorkspaceChatState = {
  * Owner-scoped Workspace binding state and its delivery fence.
  *
  * Callers construct this repository with the transaction supplied by
- * TenantDbService.runAs. Enter, exit, and detach deliberately take the Chat
- * lock before their Run delivery fence, then keep both in that transaction so
- * a caller cannot observe or commit only part of a Workspace transition; none
- * of them pins the Run to a worker (design D15).
+ * TenantDbService.runAs. Enter, exit, and detach deliberately keep the Run
+ * lock and the Chat mutation in that transaction so a caller cannot observe or
+ * commit only part of a Workspace transition; none of them pins the Run to a
+ * worker (design D15).
  */
 export class WorkspaceBindingRepository {
   constructor(private readonly db: Db) {}
@@ -53,11 +53,10 @@ export class WorkspaceBindingRepository {
       }
     | { status: 'fence_lost' }
   > {
+    if (!(await this.admitsEffect(input))) return { status: 'fence_lost' };
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
     if (current === undefined) return { status: 'fence_lost' };
-
-    if (!(await this.admitsEffect(input))) return { status: 'fence_lost' };
 
     const unchanged = this.unchangedEnter(current, input);
 
@@ -85,11 +84,11 @@ export class WorkspaceBindingRepository {
     | { status: 'unbound' }
     | { status: 'fence_lost' }
   > {
+    if (!(await this.admitsExit(input))) return { status: 'fence_lost' };
+
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
     if (current === undefined) return { status: 'fence_lost' };
-
-    if (!(await this.admitsExit(input))) return { status: 'fence_lost' };
 
     if (current.workspaceRoot === null) return { status: 'unbound' };
 
@@ -113,11 +112,11 @@ export class WorkspaceBindingRepository {
     expectedGeneration: number;
     reason: WorkspaceDetachReason;
   }): Promise<'detached' | 'stale' | 'fence_lost'> {
+    if (!(await this.isCurrentDelivery(input))) return 'fence_lost';
+
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
     if (current === undefined) return 'stale';
-
-    if (!(await this.isCurrentDelivery(input))) return 'fence_lost';
 
     if (
       current.workspaceRoot === null ||

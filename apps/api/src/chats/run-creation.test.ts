@@ -1,11 +1,9 @@
 import { ConflictException } from '@nestjs/common';
 
-import { type Chat, type Message, type Run, type RunEvent } from '../db/schema';
+import type { Message } from '../db/schema';
 import type { Db } from '../db/tenant-db.service';
-import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { asDouble } from '../testing/support';
-import { ChatsRepository } from './chats-repository';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
+import { RunsRepository } from '../runs/runs-repository';
 import { createCompactionRun, createRunForMessage } from './run-creation';
 
 afterEach(() => vi.restoreAllMocks());
@@ -44,66 +42,6 @@ describe('createCompactionRun', () => {
 });
 
 describe('createRunForMessage', () => {
-  it('reserves a bound Chat root before the creator transaction returns', async () => {
-    const tx = asDouble<Db>({
-      transaction: async <T>(callback: (inner: Db) => Promise<T>) =>
-        callback(asDouble<Db>({})),
-    });
-
-    const run = asDouble<Run>({ id: 'run-1' });
-
-    const chat = asDouble<Chat>({
-      workspaceRoot: '/work/project',
-      workspaceExecutorId: 'machine-1',
-    });
-
-    const beginPendingInTransaction = vi
-      .fn()
-      .mockResolvedValue({ id: 'use-1' });
-
-    const executionPaths = asDouble<ExecutionPathAdmissionService>({
-      beginPendingInTransaction,
-    });
-
-    vi.spyOn(
-      RunsRepository.prototype,
-      'cancelActiveRunsForMessage',
-    ).mockResolvedValue([]);
-    vi.spyOn(RunsRepository.prototype, 'create').mockResolvedValue(run);
-    vi.spyOn(ChatsRepository.prototype, 'lock').mockResolvedValue(chat);
-    vi.spyOn(RunEventsRepository.prototype, 'append').mockResolvedValue(
-      asDouble<RunEvent>({}),
-    );
-
-    const result = await createRunForMessage(
-      tx,
-      {
-        userId: 'owner-1',
-        chatId: 'chat-1',
-        modelId: 'model-1',
-        selector: 'model-1',
-        effort: undefined,
-        selectedEffort: undefined,
-        selectionRevision: null,
-        permissionMode: 'default',
-        targetRunId: 'run-1',
-        executionPaths,
-      },
-      asDouble<Message>({ id: 'message-1' }),
-    );
-
-    expect(beginPendingInTransaction).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
-        runId: 'run-1',
-        machineName: 'machine-1',
-        canonicalPath: '/work/project',
-        source: { kind: 'run_root' },
-      }),
-    );
-    expect(result).toMatchObject({ run, rootAdmission: { useId: 'use-1' } });
-  });
-
   it('maps a duplicate message Run to the owner-facing conflict', async () => {
     const tx = asDouble<Db>({
       transaction: async <T>(callback: (inner: Db) => Promise<T>) =>

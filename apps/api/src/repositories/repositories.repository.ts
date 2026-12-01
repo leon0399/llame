@@ -26,12 +26,6 @@ import {
   worktreeLeases,
 } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import {
-  readCheckoutRemovalStates,
-  type CheckoutRemovalState,
-} from './checkout-removal-state';
-
-export type { CheckoutRemovalState } from './checkout-removal-state';
 
 export class RepositoriesRepository {
   constructor(private readonly db: Db) {}
@@ -334,13 +328,6 @@ export class RepositoriesRepository {
       .limit(1);
 
     return rows[0];
-  }
-
-  async checkoutRemovalStates(
-    ownerUserId: string,
-    checkoutIds: ReadonlyArray<string>,
-  ): Promise<Map<string, CheckoutRemovalState>> {
-    return readCheckoutRemovalStates(this.db, ownerUserId, checkoutIds);
   }
 
   async findCheckoutByPath(

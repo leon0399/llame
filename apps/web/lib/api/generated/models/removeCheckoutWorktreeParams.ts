@@ -8,7 +8,7 @@
 
 export type RemoveCheckoutWorktreeParams = {
   /**
-   * Discard Git-state changes. Execution and mount protection still apply.
+   * Discard uncommitted changes and bypass unpushed-commit checks.
    */
   force?: boolean;
 };

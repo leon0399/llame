@@ -473,14 +473,6 @@ _Avoid_: branch checkout
 **Worktree lease**:
 The record of which Chat created a worktree. It locks nothing.
 
-**Execution path use**:
-An owner's declaration that a Run root, native attempt, background job,
-or Chat creation still uses a filesystem location on a Machine.
-
-**Removal reservation**:
-An owner's unresolved request to remove one physical worktree, including
-its target and chosen removal mode.
-
 **Isolation policy**:
 A Project's choice, per linked repository, of whether new Chats get their own
 worktree.

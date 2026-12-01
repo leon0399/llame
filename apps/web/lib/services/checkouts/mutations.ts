@@ -64,7 +64,12 @@ export function useRegisterCheckout() {
 
 /** The guarded removal: the route refuses a dirty tree or unpushed commits. */
 export async function removeCheckoutWorktree(id: string): Promise<void> {
-  await removeCheckoutWorktreeEndpoint(id, undefined, authenticatedFetch());
+  await removeCheckoutWorktreeEndpoint(
+    id,
+    undefined,
+    undefined,
+    authenticatedFetch(),
+  );
 }
 
 export function useRemoveCheckoutWorktree() {

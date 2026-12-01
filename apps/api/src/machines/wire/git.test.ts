@@ -18,12 +18,11 @@ type GitClientStubs = Partial<
     | 'getStatus'
     | 'createWorktree'
     | 'listWorktrees'
-    | 'deleteWorktree'
   >
 >;
 
 type FileClientStubs = Partial<
-  Pick<MachineSession['clients']['files'], 'getEntry' | 'getEntryControl'>
+  Pick<MachineSession['clients']['files'], 'getEntry'>
 >;
 
 const sessions: Array<MachineSession> = [];
@@ -65,7 +64,6 @@ function sessionWith(
 
 const options = { displayPrefix: 'machine://host-a' };
 const envelope = { budgetMs: 30_000 };
-const PATH_ACK = { epoch: 'epoch', evidenceId: 'evidence' };
 
 type TimestampFixture = { readonly seconds: bigint; readonly nanos: number };
 
@@ -114,49 +112,6 @@ function listResponse(overrides: ListResponseOverrides = {}) {
 }
 
 describe('Git wire handlers', () => {
-  it('forwards a prepared removal guard and stable operation id', async () => {
-    const deleteWorktree = vi.fn().mockResolvedValue({
-      result: { case: 'deleted', value: {} },
-    });
-
-    const session = sessionWith({ deleteWorktree });
-
-    const removalGuard = {
-      epoch: '11111111-1111-4111-8111-111111111111',
-      evidenceId: '22222222-2222-4222-8222-222222222222',
-    };
-
-    await expect(
-      gitHandlers['git.worktreeRemove'](
-        session,
-        {
-          envelope,
-          path: 'machine://host-a/srv/repo',
-          operationId: 'operation-1',
-          force: true,
-          removalGuard,
-          options,
-        },
-        {},
-      ),
-    ).resolves.toEqual({ status: 'ok' });
-
-    expect(deleteWorktree).toHaveBeenCalledWith(
-      expect.objectContaining({
-        requestId: 'operation-1',
-        path: '/srv/repo',
-        force: true,
-      }),
-      {},
-    );
-    expect(JSON.stringify(deleteWorktree.mock.calls)).toContain(
-      removalGuard.epoch,
-    );
-    expect(JSON.stringify(deleteWorktree.mock.calls)).toContain(
-      removalGuard.evidenceId,
-    );
-  });
-
   it('maps inspect to GetRepository and renders repository paths as locators', async () => {
     const getRepository = vi.fn().mockResolvedValue({
       result: {
@@ -399,14 +354,7 @@ describe('Git wire handlers', () => {
       result: { case: 'entry', value: { kind: EntryKind.DIRECTORY } },
     });
 
-    const getEntryControl = vi.fn().mockResolvedValue({
-      result: { case: 'entry', value: { kind: EntryKind.DIRECTORY } },
-    });
-
-    const session = sessionWith({ locateRepository }, ['/srv'], {
-      getEntry,
-      getEntryControl,
-    });
+    const session = sessionWith({ locateRepository }, ['/srv'], { getEntry });
 
     const result = await gitHandlers['git.locate'](
       session,
@@ -418,10 +366,7 @@ describe('Git wire handlers', () => {
       { path: '/srv/repo/src' },
       {},
     );
-    expect(getEntryControl).toHaveBeenCalledWith(
-      { path: '/srv/repo/.git' },
-      {},
-    );
+    expect(getEntry).toHaveBeenCalledWith({ path: '/srv/repo/.git' }, {});
     expect(result).toEqual({
       status: 'ok',
       gitEntry: 'machine://host-a/srv/repo/.git',
@@ -611,9 +556,6 @@ describe('Git wire handlers', () => {
         baseRef: '-option',
         copySource: '/srv/repo',
         directory: '/srv/worktree',
-        sourceUse: PATH_ACK,
-        copySourceUse: PATH_ACK,
-        destinationUse: PATH_ACK,
         options,
       },
       {},
@@ -650,9 +592,6 @@ describe('Git wire handlers', () => {
         branch: 'feature',
         copySource: 'machine://host-a/srv/linked',
         directory: '/srv/worktree',
-        sourceUse: PATH_ACK,
-        copySourceUse: PATH_ACK,
-        destinationUse: PATH_ACK,
         options,
       },
       {},
@@ -665,11 +604,6 @@ describe('Git wire handlers', () => {
       }),
       {},
     );
-    expect(createWorktree.mock.calls[0]?.[0]).toMatchObject({
-      sourceUse: PATH_ACK,
-      copySourceUse: PATH_ACK,
-      destinationUse: PATH_ACK,
-    });
     expect(result).toEqual({
       status: 'error',
       type: 'copy_failed',

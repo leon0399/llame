@@ -159,7 +159,6 @@ export function machineServerClientFactory(
       machine: target.machine,
       root: target.path,
       server: config.server,
-      kind: config.kind,
       envelope: MACHINE_MCP_ENVELOPE,
       signal: config.signal,
       onDiagnostic: config.onDiagnostic,
@@ -168,7 +167,6 @@ export function machineServerClientFactory(
     return McpServerClient.connectTransport({
       serverId: config.serverId,
       transport,
-      nativePath: () => transport.nativePath(),
       protectedValues: () => transport.protectedValues(),
       unavailable: () => transport.lost,
       onDisconnect: config.onDisconnect,

@@ -16,7 +16,6 @@ import {
   Inject,
   Injectable,
   NotFoundException,
-  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -57,7 +56,6 @@ import {
   type RegenerateDecision,
 } from './follow-up-decisions';
 import { type PermissionMode } from '../tools/permissions/permission-mode';
-import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import {
   createRunForMessage,
   runSelectionFields,
@@ -132,7 +130,6 @@ function admittedOutcome(input: {
   userMessage: Message;
   run: Run;
   modelId: string;
-  rootAdmission?: AcceptedRun['rootAdmission'];
 }): AcceptedRun {
   return {
     runId: input.run.id,
@@ -140,9 +137,6 @@ function admittedOutcome(input: {
     chatId: input.request.chatId,
     userId: input.request.userId,
     modelId: input.modelId,
-    ...(input.rootAdmission !== undefined && {
-      rootAdmission: input.rootAdmission,
-    }),
   };
 }
 
@@ -201,10 +195,6 @@ function regenerateRunFields(input: {
 
 @Injectable()
 export class FollowUpAdmissionService {
-  @Optional()
-  @Inject(ExecutionPathAdmissionService)
-  private readonly executionPaths?: ExecutionPathAdmissionService;
-
   constructor(
     @Inject(TenantDbService)
     private readonly tenantDb: TenantRunner,
@@ -455,12 +445,9 @@ export class FollowUpAdmissionService {
       decision.source,
     );
 
-    const { rootAdmission, run } = await createRunForMessage(
+    const { run } = await createRunForMessage(
       tx,
-      {
-        ...continueRunFields({ ...input, followUp }),
-        executionPaths: this.executionPaths,
-      },
+      continueRunFields({ ...input, followUp }),
       turn.userMessage,
     );
 
@@ -469,7 +456,6 @@ export class FollowUpAdmissionService {
       userMessage: turn.userMessage,
       run,
       modelId: decision.latestRun.modelId,
-      rootAdmission,
     });
   }
 
@@ -504,7 +490,6 @@ export class FollowUpAdmissionService {
       decision,
       permissionMode,
       config: this.instanceConfig.config,
-      executionPaths: this.executionPaths,
     });
 
     return admittedOutcome({
@@ -512,7 +497,6 @@ export class FollowUpAdmissionService {
       userMessage: opened.message,
       run: opened.run,
       modelId: opened.modelId,
-      rootAdmission: opened.rootAdmission,
     });
   }
 
@@ -605,12 +589,9 @@ export class FollowUpAdmissionService {
 
     await storeSelectionUpdate(new ChatsRepository(tx), turn.chat, resolved);
 
-    const { rootAdmission, run } = await createRunForMessage(
+    const { run } = await createRunForMessage(
       tx,
-      {
-        ...regenerateRunFields({ request, resolved, decision }),
-        executionPaths: this.executionPaths,
-      },
+      regenerateRunFields({ request, resolved, decision }),
       turn.userMessage,
     );
 
@@ -619,7 +600,6 @@ export class FollowUpAdmissionService {
       userMessage: turn.userMessage,
       run,
       modelId: resolved.modelId,
-      rootAdmission,
     });
   }
 }

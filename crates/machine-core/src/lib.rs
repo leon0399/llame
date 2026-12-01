@@ -1,23 +1,17 @@
 //! State and rules shared by every Machine daemon service.
 
 pub mod config;
-pub mod execution_paths;
 pub mod facts;
 pub mod guard;
 pub mod idempotency;
 pub mod instance;
 pub mod paths;
-pub mod physical_paths;
 pub mod refusal;
 pub mod time;
 
 use std::sync::Arc;
 
 pub use config::{Config, ConfigHandle, Limits};
-pub use execution_paths::{
-    ExecutionPathAck, ExecutionPathError, ExecutionPathPathProof, ExecutionPathRegistry,
-    RemovalVerificationRequest,
-};
 pub use guard::{GuardedPath, PathKind, RootGuard};
 pub use idempotency::IdempotencyCache;
 pub use paths::PathEntry;
@@ -27,7 +21,6 @@ pub use paths::PathEntry;
 #[derive(Clone, Debug)]
 pub struct Context {
     pub config: Arc<ConfigHandle>,
-    pub execution_paths: Arc<ExecutionPathRegistry>,
     pub state_dir: std::path::PathBuf,
     pub config_dir: std::path::PathBuf,
 }

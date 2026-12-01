@@ -2,8 +2,6 @@ syntax = "proto3";
 
 package stead.machine.v1;
 
-import "stead/machine/v1/execution_path.proto";
-
 // MachineService reports what this daemon serves: its registered paths and its limits. Both are
 // set on the Machine with `llame-machine paths` and `llame-machine limits`; the installation
 // never changes them.
@@ -14,12 +12,6 @@ service MachineService {
   rpc GetLimits(GetLimitsRequest) returns (GetLimitsResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Private API coordination. These calls are available only over the existing
-  // authenticated Machine session and return no owner-visible data.
-  rpc RegisterExecutionPathUse(RegisterExecutionPathUseRequest) returns (RegisterExecutionPathUseResponse) {}
-  rpc PrepareWorktreeRemoval(PrepareWorktreeRemovalRequest) returns (PrepareWorktreeRemovalResponse) {}
-  rpc ReleaseExecutionPathUse(ReleaseExecutionPathUseRequest) returns (ReleaseExecutionPathUseResponse) {}
-  rpc ReleaseWorktreeRemoval(ReleaseWorktreeRemovalRequest) returns (ReleaseWorktreeRemovalResponse) {}
 }
 
 message ListPathsRequest {}
@@ -49,55 +41,6 @@ message GetLimitsRequest {}
 
 message GetLimitsResponse {
   Limits limits = 1;
-}
-
-message RegisterExecutionPathUseRequest {
-  string use_id = 1;
-  string path = 2;
-  // True for an exact regular-file use; false registers a directory use.
-  bool file_operation = 3;
-}
-
-message RegisterExecutionPathUseResponse {
-  oneof result {
-    ExecutionPathAck ack = 1;
-    ExecutionPathFailure failure = 2;
-  }
-}
-
-message PrepareWorktreeRemovalRequest {
-  string operation_id = 1;
-  string path = 2;
-  bool force = 3;
-}
-
-message PrepareWorktreeRemovalResponse {
-  oneof result {
-    ExecutionPathAck ack = 1;
-    ExecutionPathFailure failure = 2;
-  }
-}
-
-message ReleaseExecutionPathUseRequest {
-  ExecutionPathAck ack = 1;
-}
-
-message ReleaseExecutionPathUseResponse {
-  oneof result {
-    ExecutionPathReleased released = 1;
-    ExecutionPathFailure failure = 2;
-  }
-}
-
-message ReleaseWorktreeRemovalRequest {
-  ExecutionPathAck ack = 1;
-}
-
-message ReleaseWorktreeRemovalResponse {
-  oneof result {
-    ExecutionPathReleased released = 1;
-    ExecutionPathFailure failure = 2;
-  }
 }
 
 message Limits {

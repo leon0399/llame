@@ -4,15 +4,13 @@
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
-import type { ExecutionPathAck } from "./execution_path_pb";
-import { file_stead_machine_v1_execution_path } from "./execution_path_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file stead/machine/v1/mcp.proto.
  */
 export const file_stead_machine_v1_mcp: GenFile = /*@__PURE__*/
-  fileDesc("ChpzdGVhZC9tYWNoaW5lL3YxL21jcC5wcm90bxIQc3RlYWQubWFjaGluZS52MSInChJMaXN0U2VydmVyc1JlcXVlc3QSEQoJd29ya3NwYWNlGAEgASgJIkAKE0xpc3RTZXJ2ZXJzUmVzcG9uc2USKQoHc2VydmVycxgBIAMoCzIYLnN0ZWFkLm1hY2hpbmUudjEuU2VydmVyIm0KBlNlcnZlchIMCgRuYW1lGAEgASgJEi4KCXRyYW5zcG9ydBgCIAEoDjIbLnN0ZWFkLm1hY2hpbmUudjEuVHJhbnNwb3J0EhEKCWF2YWlsYWJsZRgDIAEoCBISCgpkaWFnbm9zdGljGAQgASgJIrkBChJPcGVuU2Vzc2lvblJlcXVlc3QSJgoEb3BlbhgBIAEoCzIWLnN0ZWFkLm1hY2hpbmUudjEuT3BlbkgAEhIKCGpzb25fcnBjGAIgASgJSAASGgoQcHJvdG9jb2xfdmVyc2lvbhgDIAEoCUgAEkAKEnByb3RlY3RlZF9qc29uX3JwYxgEIAEoCzIiLnN0ZWFkLm1hY2hpbmUudjEuUHJvdGVjdGVkSnNvblJwY0gAQgkKB21lc3NhZ2UiZAoQUHJvdGVjdGVkSnNvblJwYxIQCghqc29uX3JwYxgBIAEoCRI+ChJleGVjdXRpb25fcGF0aF9hY2sYAiABKAsyIi5zdGVhZC5tYWNoaW5lLnYxLkV4ZWN1dGlvblBhdGhBY2siKQoET3BlbhIRCgl3b3Jrc3BhY2UYASABKAkSDgoGc2VydmVyGAIgASgJItEBChNPcGVuU2Vzc2lvblJlc3BvbnNlEioKBm9wZW5lZBgBIAEoCzIYLnN0ZWFkLm1hY2hpbmUudjEuT3BlbmVkSAASEgoIanNvbl9ycGMYAiABKAlIABIQCgZzdGRlcnIYAyABKAlIABIsCgdzZWNyZXRzGAQgASgLMhkuc3RlYWQubWFjaGluZS52MS5TZWNyZXRzSAASLwoHZmFpbHVyZRgFIAEoCzIcLnN0ZWFkLm1hY2hpbmUudjEuTWNwRmFpbHVyZUgAQgkKB21lc3NhZ2UiTAoGT3BlbmVkEioKB3NlY3JldHMYASABKAsyGS5zdGVhZC5tYWNoaW5lLnYxLlNlY3JldHMSFgoOZXhlY3V0aW9uX3BhdGgYAiABKAkiGQoHU2VjcmV0cxIOCgZ2YWx1ZXMYASADKAkiUQoKTWNwRmFpbHVyZRIyCgZyZWFzb24YASABKA4yIi5zdGVhZC5tYWNoaW5lLnYxLk1jcEZhaWx1cmVSZWFzb24SDwoHbWVzc2FnZRgCIAEoCSpPCglUcmFuc3BvcnQSGQoVVFJBTlNQT1JUX1VOU1BFQ0lGSUVEEAASEwoPVFJBTlNQT1JUX1NURElPEAESEgoOVFJBTlNQT1JUX0hUVFAQAipaChBNY3BGYWlsdXJlUmVhc29uEiIKHk1DUF9GQUlMVVJFX1JFQVNPTl9VTlNQRUNJRklFRBAAEiIKHk1DUF9GQUlMVVJFX1JFQVNPTl9VTkFWQUlMQUJMRRABMs8BCgpNY3BTZXJ2aWNlEl8KC0xpc3RTZXJ2ZXJzEiQuc3RlYWQubWFjaGluZS52MS5MaXN0U2VydmVyc1JlcXVlc3QaJS5zdGVhZC5tYWNoaW5lLnYxLkxpc3RTZXJ2ZXJzUmVzcG9uc2UiA5ACARJgCgtPcGVuU2Vzc2lvbhIkLnN0ZWFkLm1hY2hpbmUudjEuT3BlblNlc3Npb25SZXF1ZXN0GiUuc3RlYWQubWFjaGluZS52MS5PcGVuU2Vzc2lvblJlc3BvbnNlIgAoATABYgZwcm90bzM", [file_stead_machine_v1_execution_path]);
+  fileDesc("ChpzdGVhZC9tYWNoaW5lL3YxL21jcC5wcm90bxIQc3RlYWQubWFjaGluZS52MSInChJMaXN0U2VydmVyc1JlcXVlc3QSEQoJd29ya3NwYWNlGAEgASgJIkAKE0xpc3RTZXJ2ZXJzUmVzcG9uc2USKQoHc2VydmVycxgBIAMoCzIYLnN0ZWFkLm1hY2hpbmUudjEuU2VydmVyIm0KBlNlcnZlchIMCgRuYW1lGAEgASgJEi4KCXRyYW5zcG9ydBgCIAEoDjIbLnN0ZWFkLm1hY2hpbmUudjEuVHJhbnNwb3J0EhEKCWF2YWlsYWJsZRgDIAEoCBISCgpkaWFnbm9zdGljGAQgASgJIncKEk9wZW5TZXNzaW9uUmVxdWVzdBImCgRvcGVuGAEgASgLMhYuc3RlYWQubWFjaGluZS52MS5PcGVuSAASEgoIanNvbl9ycGMYAiABKAlIABIaChBwcm90b2NvbF92ZXJzaW9uGAMgASgJSABCCQoHbWVzc2FnZSIpCgRPcGVuEhEKCXdvcmtzcGFjZRgBIAEoCRIOCgZzZXJ2ZXIYAiABKAki0QEKE09wZW5TZXNzaW9uUmVzcG9uc2USKgoGb3BlbmVkGAEgASgLMhguc3RlYWQubWFjaGluZS52MS5PcGVuZWRIABISCghqc29uX3JwYxgCIAEoCUgAEhAKBnN0ZGVychgDIAEoCUgAEiwKB3NlY3JldHMYBCABKAsyGS5zdGVhZC5tYWNoaW5lLnYxLlNlY3JldHNIABIvCgdmYWlsdXJlGAUgASgLMhwuc3RlYWQubWFjaGluZS52MS5NY3BGYWlsdXJlSABCCQoHbWVzc2FnZSI0CgZPcGVuZWQSKgoHc2VjcmV0cxgBIAEoCzIZLnN0ZWFkLm1hY2hpbmUudjEuU2VjcmV0cyIZCgdTZWNyZXRzEg4KBnZhbHVlcxgBIAMoCSJRCgpNY3BGYWlsdXJlEjIKBnJlYXNvbhgBIAEoDjIiLnN0ZWFkLm1hY2hpbmUudjEuTWNwRmFpbHVyZVJlYXNvbhIPCgdtZXNzYWdlGAIgASgJKk8KCVRyYW5zcG9ydBIZChVUUkFOU1BPUlRfVU5TUEVDSUZJRUQQABITCg9UUkFOU1BPUlRfU1RESU8QARISCg5UUkFOU1BPUlRfSFRUUBACKloKEE1jcEZhaWx1cmVSZWFzb24SIgoeTUNQX0ZBSUxVUkVfUkVBU09OX1VOU1BFQ0lGSUVEEAASIgoeTUNQX0ZBSUxVUkVfUkVBU09OX1VOQVZBSUxBQkxFEAEyzwEKCk1jcFNlcnZpY2USXwoLTGlzdFNlcnZlcnMSJC5zdGVhZC5tYWNoaW5lLnYxLkxpc3RTZXJ2ZXJzUmVxdWVzdBolLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFNlcnZlcnNSZXNwb25zZSIDkAIBEmAKC09wZW5TZXNzaW9uEiQuc3RlYWQubWFjaGluZS52MS5PcGVuU2Vzc2lvblJlcXVlc3QaJS5zdGVhZC5tYWNoaW5lLnYxLk9wZW5TZXNzaW9uUmVzcG9uc2UiACgBMAFiBnByb3RvMw");
 
 /**
  * @generated from message stead.machine.v1.ListServersRequest
@@ -115,15 +113,6 @@ export type OpenSessionRequest = Message<"stead.machine.v1.OpenSessionRequest"> 
      */
     value: string;
     case: "protocolVersion";
-  } | {
-    /**
-     * Private envelope for exactly one Machine-stdio tools/call. The
-     * acknowledgement never enters the MCP JSON-RPC payload.
-     *
-     * @generated from field: stead.machine.v1.ProtectedJsonRpc protected_json_rpc = 4;
-     */
-    value: ProtectedJsonRpc;
-    case: "protectedJsonRpc";
   } | { case: undefined; value?: undefined };
 };
 
@@ -133,28 +122,6 @@ export type OpenSessionRequest = Message<"stead.machine.v1.OpenSessionRequest"> 
  */
 export const OpenSessionRequestSchema: GenMessage<OpenSessionRequest> = /*@__PURE__*/
   messageDesc(file_stead_machine_v1_mcp, 3);
-
-/**
- * @generated from message stead.machine.v1.ProtectedJsonRpc
- */
-export type ProtectedJsonRpc = Message<"stead.machine.v1.ProtectedJsonRpc"> & {
-  /**
-   * @generated from field: string json_rpc = 1;
-   */
-  jsonRpc: string;
-
-  /**
-   * @generated from field: stead.machine.v1.ExecutionPathAck execution_path_ack = 2;
-   */
-  executionPathAck?: ExecutionPathAck | undefined;
-};
-
-/**
- * Describes the message stead.machine.v1.ProtectedJsonRpc.
- * Use `create(ProtectedJsonRpcSchema)` to create a new message.
- */
-export const ProtectedJsonRpcSchema: GenMessage<ProtectedJsonRpc> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_mcp, 4);
 
 /**
  * @generated from message stead.machine.v1.Open
@@ -176,7 +143,7 @@ export type Open = Message<"stead.machine.v1.Open"> & {
  * Use `create(OpenSchema)` to create a new message.
  */
 export const OpenSchema: GenMessage<Open> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_mcp, 5);
+  messageDesc(file_stead_machine_v1_mcp, 4);
 
 /**
  * @generated from message stead.machine.v1.OpenSessionResponse
@@ -227,7 +194,7 @@ export type OpenSessionResponse = Message<"stead.machine.v1.OpenSessionResponse"
  * Use `create(OpenSessionResponseSchema)` to create a new message.
  */
 export const OpenSessionResponseSchema: GenMessage<OpenSessionResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_mcp, 6);
+  messageDesc(file_stead_machine_v1_mcp, 5);
 
 /**
  * @generated from message stead.machine.v1.Opened
@@ -239,13 +206,6 @@ export type Opened = Message<"stead.machine.v1.Opened"> & {
    * @generated from field: stead.machine.v1.Secrets secrets = 1;
    */
   secrets?: Secrets | undefined;
-
-  /**
-   * Private canonical working directory of the stdio child. Empty for HTTP.
-   *
-   * @generated from field: string execution_path = 2;
-   */
-  executionPath: string;
 };
 
 /**
@@ -253,7 +213,7 @@ export type Opened = Message<"stead.machine.v1.Opened"> & {
  * Use `create(OpenedSchema)` to create a new message.
  */
 export const OpenedSchema: GenMessage<Opened> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_mcp, 7);
+  messageDesc(file_stead_machine_v1_mcp, 6);
 
 /**
  * @generated from message stead.machine.v1.Secrets
@@ -270,7 +230,7 @@ export type Secrets = Message<"stead.machine.v1.Secrets"> & {
  * Use `create(SecretsSchema)` to create a new message.
  */
 export const SecretsSchema: GenMessage<Secrets> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_mcp, 8);
+  messageDesc(file_stead_machine_v1_mcp, 7);
 
 /**
  * @generated from message stead.machine.v1.McpFailure
@@ -292,7 +252,7 @@ export type McpFailure = Message<"stead.machine.v1.McpFailure"> & {
  * Use `create(McpFailureSchema)` to create a new message.
  */
 export const McpFailureSchema: GenMessage<McpFailure> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_mcp, 9);
+  messageDesc(file_stead_machine_v1_mcp, 8);
 
 /**
  * @generated from enum stead.machine.v1.Transport

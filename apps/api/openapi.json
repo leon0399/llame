@@ -4147,7 +4147,7 @@
             "name": "force",
             "required": false,
             "in": "query",
-            "description": "Discard Git-state changes. Execution and mount protection still apply.",
+            "description": "Discard uncommitted changes and bypass unpushed-commit checks.",
             "schema": {
               "type": "boolean"
             }
@@ -4232,7 +4232,7 @@
             "bearer": []
           }
         ],
-        "summary": "Remove a worktree directory, then its row",
+        "summary": "Remove a clean worktree directory, then its row",
         "tags": ["checkouts"]
       }
     },
@@ -8259,16 +8259,12 @@
               "path_taken",
               "worktrees_present",
               "worktree_not_clean",
-              "worktree_removal_pending",
               "worktree_in_use",
-              "worktree_mount_present",
-              "worktree_removal_unknown",
-              "worktree_removal_incomplete",
               "invalid_display_name",
-              "invalid_force",
               "invalid_path",
               "invalid_remote",
               "invalid_selector",
+              "invalid_force",
               "not_a_directory",
               "origin_mismatch",
               "not_a_repository",
@@ -8484,12 +8480,6 @@
             "nullable": true,
             "description": "The chat whose lease records this worktree, when one does."
           },
-          "removalState": {
-            "type": "string",
-            "enum": ["pending", "unknown", "incomplete"],
-            "nullable": true,
-            "description": "The current protected removal state, when one exists."
-          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -8511,7 +8501,6 @@
           "worktreeBase",
           "chatIds",
           "leaseChatId",
-          "removalState",
           "createdAt",
           "updatedAt"
         ]
@@ -8552,11 +8541,6 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
-          },
-          "removalState": {
-            "type": "string",
-            "enum": ["pending", "unknown", "incomplete"],
-            "nullable": true
           }
         },
         "required": [
@@ -8567,8 +8551,7 @@
           "kind",
           "parentCheckoutId",
           "chatIds",
-          "leaseChatId",
-          "removalState"
+          "leaseChatId"
         ]
       },
       "CheckoutWorktreeObservedResponse": {

@@ -1,3 +1,4 @@
+import { type Request } from 'express';
 import {
   Body,
   Controller,
@@ -10,6 +11,7 @@ import {
   Patch,
   Post,
   Query,
+  Req,
   Res,
 } from '@nestjs/common';
 import {
@@ -39,6 +41,7 @@ import {
 } from '../chats/chat-stream-response';
 import { CheckoutInventoryService } from './checkout-inventory.service';
 import { CheckoutsService } from './checkouts.service';
+import { repositoryFailure } from './failure';
 import { WorktreeRemovalService } from './worktree-removal.service';
 import {
   CheckoutResponse,
@@ -49,10 +52,6 @@ import {
 } from './dto/checkouts.dto';
 import { RepositoryFailureResponse } from './dto/failure.dto';
 import { CheckoutWorktreeTreeResponse } from './dto/checkouts-worktrees.dto';
-import { parseWorktreeRemovalForce } from './worktree-removal-query';
-import { type Request } from 'express';
-
-type WorktreeRemovalForceQuery = Request['query'][string];
 
 @ApiTags('checkouts')
 @ApiBearerAuth('bearer')
@@ -171,14 +170,7 @@ export class CheckoutsController {
   @Delete(':id/worktree')
   @ApiOperation({
     operationId: 'removeCheckoutWorktree',
-    summary: 'Remove a worktree directory, then its row',
-  })
-  @ApiQuery({
-    name: 'force',
-    required: false,
-    type: Boolean,
-    description:
-      'Discard Git-state changes. Execution and mount protection still apply.',
+    summary: 'Remove a clean worktree directory, then its row',
   })
   @HttpCode(204)
   @ApiParam({ name: 'id', format: 'uuid' })
@@ -191,12 +183,23 @@ export class CheckoutsController {
   @ApiBadGatewayResponse({ type: RepositoryFailureResponse })
   @ApiServiceUnavailableResponse({ type: RepositoryFailureResponse })
   @ApiUnauthorizedResponse()
+  @ApiQuery({
+    name: 'force',
+    required: false,
+    type: Boolean,
+    description:
+      'Discard uncommitted changes and bypass unpushed-commit checks.',
+  })
   async removeCheckoutWorktree(
     @CurrentUser() userId: string,
     @Param('id', ParseUUIDPipe) id: string,
-    @Query('force') force?: WorktreeRemovalForceQuery,
+    @Req() request?: Request,
   ): Promise<void> {
-    await this.worktrees.remove(userId, id, parseWorktreeRemovalForce(force));
+    await this.worktrees.remove(
+      userId,
+      id,
+      readWorktreeRemovalForce(request?.query.force),
+    );
   }
 
   // Row-only deletion: a chat keeps its stored Workspace path, and the next
@@ -221,4 +224,17 @@ export class CheckoutsController {
   ): Promise<void> {
     await this.checkouts.deleteCheckout(userId, id);
   }
+}
+
+type ForceQueryValue = Request['query'][string];
+
+export function readWorktreeRemovalForce(value: ForceQueryValue): boolean {
+  if (value === undefined || value === 'false') return false;
+
+  if (value === 'true') return true;
+
+  throw repositoryFailure(
+    'invalid_force',
+    'force must be exactly true or false.',
+  );
 }

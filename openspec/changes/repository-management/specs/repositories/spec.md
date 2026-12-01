@@ -73,10 +73,10 @@ After successful removal, the system MUST delete the checkout row. The branch MU
 
 ### Requirement: Worktree removal reads a complete worktree state
 
-Both removal modes MUST read the current worktree state before removal.
+Ordinary removal MUST read the current worktree state before removal.
 The guard MUST treat a gone upstream as unknown.
 It MUST count submodule changes as uncommitted changes.
-It MUST refuse removal if it cannot read the state.
+Ordinary removal MUST refuse removal if it cannot read the state.
 Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass those vetoes.
 
 #### Scenario: A gone upstream fails closed
@@ -91,7 +91,7 @@ Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass thos
 
 #### Scenario: An unreadable state keeps the worktree
 
-- **WHEN** Git fails or times out before either removal mode can read the state
+- **WHEN** Git fails or times out before ordinary removal can read the state
 - **THEN** the request fails, and the directory and row remain
 
 #### Scenario: Worktree removal reads the state method
@@ -101,168 +101,39 @@ Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass thos
 
 ## ADDED Requirements
 
-### Requirement: Worktree removal protects live execution
+### Requirement: Worktree removal protects known active use
 
-The system MUST refuse physical removal during overlapping use by a nonterminal Run, unsettled native attempt, or unsettled background job.
-Paths overlap if they are equal or either is an ancestor of the other on the same Machine instance.
-It MUST coordinate removal with new execution admission across owners on the same Machine.
-Force MUST NOT bypass this protection.
-Conflict responses MUST NOT disclose another owner's records.
+Both modes MUST refuse removal when an owned Chat bound to the checkout or a
+descendant path, or its lease Chat, has a nonterminal Run or running job.
+The busy check and removal MUST hold the existing checkout and Chat row locks
+through deletion. Force MUST NOT bypass the busy check.
 
-#### Scenario: A Run uses a secondary root
+#### Scenario: An active Run uses a bound Chat
 
-- **WHEN** a nonterminal Run uses the worktree through any Workspace root
-- **THEN** both removal modes refuse the request and preserve its files
+- **WHEN** a Chat bound to the checkout has a nonterminal Run
+- **THEN** both removal modes return 409 `worktree_in_use` without deleting files or metadata
 
-#### Scenario: A Run uses an ancestor of the worktree
+#### Scenario: A background job survives its Run
 
-- **WHEN** a nonterminal Run uses a Workspace root that contains the worktree directory
-- **THEN** both removal modes refuse the request and preserve its files
+- **WHEN** a bound or lease Chat has a running background job after its Run ends
+- **THEN** both removal modes refuse removal
 
-#### Scenario: Similar path prefixes do not overlap
+#### Scenario: New work starts while removal holds the Chat fence
 
-- **WHEN** a Run uses `/application` and removal targets the physically unrelated `/app` on the same Machine
-- **THEN** that use does not prevent removal of `/app`
+- **WHEN** a new Run or job tries to use a Chat locked by removal
+- **THEN** its admission waits until the removal transaction finishes
 
-#### Scenario: A job survives its originating Run
+### Requirement: Failed removal preserves the checkout record
 
-- **WHEN** an unsettled background job uses a directory inside the worktree
-- **THEN** both removal modes refuse the request even if its Run is terminal
+The API MUST delete the checkout record only after Git confirms successful
+removal. Failure or timeout MUST retain the record and display the error.
+The client MUST NOT automatically retry physical removal or escalate to force.
 
-#### Scenario: A native attempt outlives its Run
+#### Scenario: Git removal fails or loses its response
 
-- **WHEN** a Run becomes terminal before its native attempt settles on the executor
-- **THEN** both removal modes refuse overlap with that attempt
-- **AND** caller cancellation or an unknown outcome does not release its use
-
-#### Scenario: Admission races with removal
-
-- **WHEN** execution admission and physical removal target overlapping paths at the same time
-- **THEN** the system admits at most one conflicting operation
-- **AND** no admitted execution loses its files to that removal
-
-#### Scenario: Another owner uses the same path
-
-- **WHEN** another owner's live execution uses the same physical worktree
-- **THEN** removal returns a generic conflict without that owner's identifiers
-
-### Requirement: Physical path aliases preserve removal protection
-
-Admission and removal MUST detect equal and ancestor/descendant physical locations through aliases on the same Machine.
-Canonical path spelling alone MUST NOT prove separation.
-The system MUST refuse physical removal if identity or mount-topology evidence is incomplete or changes.
-Force MUST NOT bypass this check.
-Physical identity evidence MUST remain private.
-
-#### Scenario: A Run uses a bind-mounted alias
-
-- **WHEN** a Run uses a bind-mounted alias of the target directory or its ancestor
-- **THEN** both removal modes refuse the conflicting physical removal
-
-#### Scenario: A descendant bind mount has a different spelling
-
-- **WHEN** removal targets a bound descendant of a directory that a Run uses through another path
-- **THEN** the physical ancestry check refuses removal despite different canonical prefixes
-
-#### Scenario: Mount topology changes after admission
-
-- **WHEN** current mount topology differs from the evidence that protects an active use
-- **THEN** physical removal refuses the request and preserves the use
-
-### Requirement: Worktree removal refuses mount points in the target
-
-Both removal modes MUST refuse a mounted target or any mount point beneath it before filesystem mutation.
-The API MUST return 409 `worktree_mount_present`.
-This check MUST include same-filesystem bind mounts and Git-ignored paths.
-Force MUST NOT bypass the check. The system MUST NOT automatically unmount paths.
-
-#### Scenario: An ignored cache mounts another live location
-
-- **WHEN** a Git-ignored directory beneath the worktree mounts a location that a Run uses through another path
-- **THEN** ordinary and force removal both fail before mutation
-- **AND** mounted contents and Git registration remain intact
-
-#### Scenario: A nested mount has no recorded live use
-
-- **WHEN** the target contains a mount point without a recorded live use
-- **THEN** both removal modes return `worktree_mount_present` without mutation
-
-#### Scenario: The worktree root is a mount point
-
-- **WHEN** the removal target itself is a mount point
-- **THEN** both removal modes refuse the request before mutation
-
-#### Scenario: A mount refusal reaches the UI
-
-- **WHEN** removal returns `worktree_mount_present`
-- **THEN** the UI shows the refusal and offers no force override for it
-
-### Requirement: Operators explicitly resolve unknown execution uses
-
-A lost or unknown execution use MUST retain removal protection until an operator confirms quiescence.
-Resolution MUST require operator authority, recorded attestation, and consistent terminal Run and job state.
-It MUST resolve only the named use. It MUST NOT cancel execution or clear a removal reservation.
-
-#### Scenario: A lost job lacks quiescence attestation
-
-- **WHEN** an operator requests use resolution without explicit quiescence attestation
-- **THEN** the system retains the use and removal protection
-
-#### Scenario: An operator resolves a lost job use
-
-- **WHEN** the operator confirms Machine quiescence and the Run is terminal and the job is terminal or lost
-- **THEN** the system records the attestation and resolves only the named use after consistent daemon reconciliation
-
-#### Scenario: Use recovery finds active or inconsistent state
-
-- **WHEN** use recovery finds active execution, a mismatched Machine, or unavailable daemon state
-- **THEN** the system refuses resolution and retains removal protection
-
-### Requirement: Unknown removal outcomes retain protection
-
-The system MUST preserve execution protection until it resolves a removal outcome.
-A timeout or API restart MUST NOT permit mutation replay or new overlapping execution.
-The system MUST delete the checkout row only after confirmed filesystem removal.
-An unknown receipt MUST require explicit operator recovery after proof that the original operation cannot continue.
-
-#### Scenario: The API loses the daemon response
-
-- **WHEN** the daemon starts removal and the API loses the result
-- **THEN** the system retains the checkout record and execution protection
-- **AND** it does not automatically repeat removal
-
-#### Scenario: A daemon restarts before reconciliation
-
-- **WHEN** the daemon cannot report the recorded removal outcome after restart
-- **THEN** the system retains execution protection and reports that operator recovery is required
-
-#### Scenario: A failed removal leaves a directory without Git registration
-
-- **WHEN** a failed removal receipt accompanies a surviving directory with no Git worktree registration
-- **THEN** the system retains the checkout row and execution protection
-- **AND** it reports incomplete removal and requires operator recovery without automatic mutation replay
-
-### Requirement: Operators explicitly resolve unknown removal outcomes
-
-Recovery MUST require operator authority and an explicit attestation that the original removal process cannot continue.
-The system MUST record the attestation and inspect the directory and Git registration before it releases protection.
-An inconsistent result MUST retain protection. Recovery MUST NOT repeat removal.
-An owner UI action MUST NOT release an unknown operation.
-
-#### Scenario: Recovery lacks an attestation
-
-- **WHEN** an operator requests resolution without explicit quiescence attestation
-- **THEN** the system refuses the request and preserves the reservation
-
-#### Scenario: An operator confirms completed removal
-
-- **WHEN** the operator attests quiescence and inspection confirms absent directory and worktree registration
-- **THEN** the system records the resolution, deletes the checkout row, and releases protection
-
-#### Scenario: Recovery finds inconsistent state
-
-- **WHEN** the directory and Git registration disagree after operator attestation
-- **THEN** the system retains protection and reports the mismatch
+- **WHEN** Git removal fails or its response is unavailable
+- **THEN** the checkout record remains and the owner sees the failure
+- **AND** the client sends no automatic retry
 
 ### Requirement: Force removal requires explicit UI confirmation
 

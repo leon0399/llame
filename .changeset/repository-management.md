@@ -8,12 +8,6 @@
   owner Project associations.
 - Bound shared daemon inventory reads, reuse snapshots for five seconds, and
   preserve registered metadata when live inspection is denied or unavailable.
-- Increase the Machine protocol version to 10. Release the hub and daemon together.
-- Preserve durable execution-path and worktree-removal protection across API
-  disconnects. Keep unsettled daemon evidence until confirmed settlement.
-- Refuse checkout unregister while a physical removal remains unresolved.
-  Unregister keeps the checkout directory and terminal removal audit records.
-- Add explicit guarded force removal, read-only removal outcomes, and
-  operator-attested recovery for unknown or incomplete operations.
-- Protect declared Run, native-tool, Chat-creation, MCP, and job paths before
-  effects. Preserve unknown uses through cancellation and terminal Run states.
+- Increase the Machine protocol version to 11. Release the hub and daemon together.
+- Add explicit force worktree removal with ownership, host-policy, and existing
+  active Run/job guards. Keep ordinary checkout unregister as metadata-only.

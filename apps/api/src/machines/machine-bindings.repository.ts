@@ -79,19 +79,4 @@ export class MachineBindingsRepository {
       return removed[0]?.instanceId;
     });
   }
-
-  /** Read the trusted installation binding, or fail closed when it is absent. */
-  async findInstanceId(name: string): Promise<string | undefined> {
-    return this.db.transaction(async (tx) => {
-      await tx.execute(SYSTEM_MARKER);
-
-      const [stored] = await tx
-        .select({ instanceId: machineBindings.instanceId })
-        .from(machineBindings)
-        .where(eq(machineBindings.name, name))
-        .limit(1);
-
-      return stored?.instanceId;
-    });
-  }
 }

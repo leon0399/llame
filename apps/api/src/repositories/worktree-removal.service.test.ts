@@ -21,6 +21,7 @@ import { type LlameConfig } from '../instance-config/llame-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
+import { CheckoutRemovalRepository } from './checkout-removal.repository';
 import { RepositoriesRepository } from './repositories.repository';
 import { createProtocolPeer } from '../testing/machine-protocol-peer';
 import { machineFilesConnector } from '../testing/machine-files-peer';
@@ -28,15 +29,6 @@ import { compileToolPermissionMap } from '../tools/permissions/compile-permissio
 import { type PermissionGroup } from '../tools/permissions/types';
 import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import { WorktreeRemovalService } from './worktree-removal.service';
-import { WorktreeRemovalCoordinator } from './worktree-removal-coordinator';
-import { RemovalOperationsRepository } from '../execution-paths/removal-operations.repository';
-import { asDouble } from '../testing/support';
-import * as unregisterFence from './checkout-removal-fence';
-import {
-  create,
-  PrepareWorktreeRemovalResponseSchema,
-  ReleaseWorktreeRemovalResponseSchema,
-} from '@workspace/machine-protocol';
 
 /*
  * Owner-initiated worktree removal (openspec `repositories` "Worktree removal is
@@ -166,6 +158,7 @@ type RemovalUnderTest = {
   readonly removal: WorktreeRemovalService;
   readonly deleteCheckout: Mock;
   readonly findLease: Mock;
+  readonly activeWork: Mock;
 };
 
 function service(
@@ -187,6 +180,17 @@ function service(
   // eslint-disable-next-line typescript/no-unsafe-type-assertion
   const tenantDb = runner as never;
 
+  vi.spyOn(
+    CheckoutRemovalRepository.prototype,
+    'lockCheckout',
+  ).mockImplementation((owner, id) =>
+    new RepositoriesRepository(db).findCheckout(owner, id),
+  );
+  vi.spyOn(
+    CheckoutRemovalRepository.prototype,
+    'lockCheckoutChats',
+  ).mockResolvedValue(['chat-1']);
+
   const config = options.config ?? configWith();
 
   const admission = new WorkspaceEntryAdmission(
@@ -198,64 +202,18 @@ function service(
     ),
   );
 
-  const selectedExecutors = options.executors ?? executors();
-  const ack = { epoch: crypto.randomUUID(), evidenceId: crypto.randomUUID() };
-
-  const session = asDouble<
-    Awaited<ReturnType<MachineConnector['executionPathsClient']>>
-  >({
-    instanceId: crypto.randomUUID(),
-    callOptions: () => ({}),
-    client: {
-      prepareWorktreeRemoval: () =>
-        Promise.resolve(
-          create(PrepareWorktreeRemovalResponseSchema, {
-            result: { case: 'ack', value: ack },
-          }),
-        ),
-      releaseWorktreeRemoval: () =>
-        Promise.resolve(
-          create(ReleaseWorktreeRemovalResponseSchema, {
-            result: { case: 'released', value: {} },
-          }),
-        ),
-    },
-  });
-
-  vi.spyOn(
-    RemovalOperationsRepository.prototype,
-    'reserve',
-  ).mockResolvedValue();
-  vi.spyOn(RemovalOperationsRepository.prototype, 'seal').mockResolvedValue();
-  vi.spyOn(
-    RemovalOperationsRepository.prototype,
-    'recordOutcome',
-  ).mockResolvedValue();
-  vi.spyOn(unregisterFence, 'prepareCheckoutUnregister').mockResolvedValue(
-    'ready',
-  );
-  vi.spyOn(selectedExecutors, 'inspectWorktreeRemoval').mockResolvedValue({
-    status: 'ok',
-    directory: 'present',
-    registration: 'present',
-  });
-
-  const coordinator = new WorktreeRemovalCoordinator(
-    runner,
-    { executionPathsClient: () => Promise.resolve(session) },
-    selectedExecutors,
-  );
-
   return {
     removal: new WorktreeRemovalService(
       tenantDb,
       admission,
-      selectedExecutors,
-      coordinator,
+      options.executors ?? executors(),
     ),
     deleteCheckout: vi
       .spyOn(RepositoriesRepository.prototype, 'deleteCheckout')
       .mockResolvedValue(true),
+    activeWork: vi
+      .spyOn(CheckoutRemovalRepository.prototype, 'hasActiveCheckoutWork')
+      .mockResolvedValue(false),
     findLease: vi
       .spyOn(RepositoriesRepository.prototype, 'findLease')
       .mockResolvedValue(undefined),
@@ -310,32 +268,6 @@ async function failureOf(promise: Promise<void>): Promise<{
 }
 
 describe('WorktreeRemovalService', () => {
-  it('force bypasses the Git-state veto and forwards the explicit force choice', async () => {
-    const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    rowOf(checkoutRow(directory));
-    const executor = executors();
-
-    const state = vi
-      .spyOn(executor, 'state')
-      .mockRejectedValue(new Error('Git-state veto was read'));
-
-    const remove = vi
-      .spyOn(executor, 'removeWorktree')
-      .mockResolvedValue({ status: 'ok' });
-
-    const { removal } = service({ executors: executor });
-    await expect(
-      removal.remove('owner-1', 'checkout-1', true),
-    ).resolves.toBeUndefined();
-    expect(state).not.toHaveBeenCalled();
-    expect(remove).toHaveBeenCalledWith(
-      expect.anything(),
-      at(directory),
-      expect.objectContaining({ force: true }),
-    );
-  });
-
   it('removes a clean worktree with an upstream and keeps its branch', async () => {
     const source = clone();
     const { directory } = worktree(source, 'llame/x');
@@ -812,9 +744,57 @@ describe('WorktreeRemovalService', () => {
 
     const failure = await failureOf(removal.remove('owner-1', 'checkout-1'));
 
-    expect(failure).toMatchObject({ code: 'invalid_path', status: 422 });
-    // Canonical inspection refuses an absent directory before deletion dispatch.
+    expect(failure).toMatchObject({ code: 'git_failed', status: 502 });
+    // Git states the path is not a worktree; the service reports its words.
     expect(failure.message).not.toBe('');
     expect(deleteCheckout).not.toHaveBeenCalled();
   });
 });
+
+it('explicit force bypasses dirty and upstream checks and is forwarded to Git', async () => {
+  const source = clone();
+  const tree = worktree(source, 'llame/force');
+  writeFileSync(join(tree.directory, 'untracked.txt'), 'discarded');
+  const git = executors();
+
+  const remove = vi
+    .spyOn(git, 'removeWorktree')
+    .mockResolvedValue({ status: 'ok' });
+
+  const { removal, deleteCheckout } = service({ executors: git });
+  vi.spyOn(RepositoriesRepository.prototype, 'findCheckout').mockResolvedValue(
+    checkoutRow(tree.directory),
+  );
+
+  await removal.remove('owner-1', 'checkout-1', true);
+
+  expect(remove).toHaveBeenCalledWith(expect.anything(), at(tree.directory), {
+    force: true,
+  });
+  expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
+});
+
+it.each([false, true])(
+  'refuses active work even when force is %s',
+  async (force) => {
+    const source = clone();
+    const tree = worktree(source, 'llame/busy');
+    const git = executors();
+    const remove = vi.spyOn(git, 'removeWorktree');
+    const { removal, activeWork, deleteCheckout } = service({ executors: git });
+    activeWork.mockResolvedValue(true);
+    vi.spyOn(
+      RepositoriesRepository.prototype,
+      'findCheckout',
+    ).mockResolvedValue(checkoutRow(tree.directory));
+
+    await expect(
+      removal.remove('owner-1', 'checkout-1', force),
+    ).rejects.toMatchObject({
+      response: { statusCode: 409, code: 'worktree_in_use' },
+    });
+    expect(remove).not.toHaveBeenCalled();
+    expect(deleteCheckout).not.toHaveBeenCalled();
+    expect(existsSync(tree.directory)).toBe(true);
+  },
+);

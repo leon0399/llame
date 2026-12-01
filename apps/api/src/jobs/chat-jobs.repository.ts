@@ -27,8 +27,6 @@ export type NewChatJob = {
   readonly machineName: string;
   readonly daemonInstanceId: string;
   readonly daemonJobId: string;
-  readonly executionPathUseId?: string | null;
-  readonly cwd?: string | null;
   readonly startedAt?: Date;
   readonly deadlineAt?: Date;
   readonly outputs: ReadonlyArray<string>;

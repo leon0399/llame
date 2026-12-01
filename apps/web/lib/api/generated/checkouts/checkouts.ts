@@ -297,7 +297,7 @@ export const getRemoveCheckoutWorktreeUrl = (
 };
 
 /**
- * @summary Remove a worktree directory, then its row
+ * @summary Remove a clean worktree directory, then its row
  */
 export const removeCheckoutWorktree = async (
   id: string,

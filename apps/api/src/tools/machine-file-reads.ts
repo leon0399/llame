@@ -26,11 +26,11 @@ import {
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
   machineCallEnvelope,
+  machineConnector,
   machineNotFoundResult,
   machineReadResult,
   machineUnusableResult,
   readBytesChunk,
-  withNativePathUse,
 } from './machine-call';
 import { type ToolContext, type ToolResult } from './types';
 import { NativeFileError, readMediaBytes } from '@workspace/native-file-tools';
@@ -68,25 +68,8 @@ export async function readMachinePath(
     envelope,
   };
 
-  return withNativePathUse(
-    context,
-    {
-      machineName: machine.name,
-      canonicalPath: machine.path,
-      fileOperation: true,
-    },
-    (handle) =>
-      machineReadResult(machine.name, () =>
-        readMachinePathResult({
-          ...request,
-          submitted,
-          executionPathAck: handle?.ack,
-        }),
-      ),
-    (result) =>
-      result.status === 'error' &&
-      (result.type === 'outcome_unknown' ||
-        result.type === 'machine_unavailable'),
+  return machineReadResult(machine.name, () =>
+    readMachinePathResult(request),
   ).then((result) => hideMalformedMachineFileSpelling(machine.path, result));
 }
 
@@ -96,10 +79,6 @@ type MachineReadRequest = {
   readonly machine: MachinePath;
   readonly submitted: string;
   readonly envelope: MachineRequestEnvelope;
-  readonly executionPathAck?: {
-    readonly epoch: string;
-    readonly evidenceId: string;
-  };
   readonly mediaMachine?: MachinePath;
 };
 
@@ -143,17 +122,18 @@ async function readMachineLiteralPath({
   machine,
   submitted,
   envelope,
-  executionPathAck,
   mediaMachine,
 }: MachineReadRequest): Promise<ToolResult | undefined> {
-  const raw = await requestMachineRead({
-    context,
-    connector,
-    machine,
-    submitted,
-    envelope,
-    executionPathAck,
-  });
+  const raw = await connector.request(
+    machine.name,
+    'fs.read',
+    {
+      envelope,
+      path: machine.path,
+      options: { displayPrefix: machinePrefix(machine.name) },
+    },
+    { signal: context.abortSignal },
+  );
 
   const result = readFsReadResult(raw);
 
@@ -168,14 +148,12 @@ async function readMachineLiteralPath({
 
   if (settled.type === 'invalid_utf8' && context.media !== undefined)
     return (
-      (await readMachineMedia({
+      (await readMachineMedia(
         context,
-        connector,
-        machine: mediaMachine ?? machine,
+        mediaMachine ?? machine,
         submitted,
         envelope,
-        executionPathAck,
-      })) ?? settled
+      )) ?? settled
     );
 
   return settled;
@@ -187,16 +165,22 @@ async function readMachineSelectedPath({
   machine,
   submitted,
   envelope,
-  executionPathAck,
 }: MachineReadRequest): Promise<ToolResult> {
-  const raw = await requestMachineRead({
-    context,
-    connector,
-    machine,
-    submitted,
-    envelope,
-    executionPathAck,
-  });
+  const raw = await connector.request(
+    machine.name,
+    'fs.read',
+    {
+      envelope,
+      path: machine.path,
+      options: {
+        displayPrefix: machinePrefix(machine.name),
+        ...(machine.selector !== undefined && {
+          selector: machine.selector,
+        }),
+      },
+    },
+    { signal: context.abortSignal },
+  );
 
   const result = readFsReadResult(raw);
 
@@ -211,37 +195,7 @@ async function readMachineSelectedPath({
     return settled;
 
   return (
-    (await readMachineMedia({
-      context,
-      connector,
-      machine,
-      submitted,
-      envelope,
-      executionPathAck,
-    })) ?? settled
-  );
-}
-
-async function requestMachineRead(
-  request: MachineReadRequest,
-): Promise<JsonValue> {
-  const { context, connector, machine, envelope, executionPathAck } = request;
-
-  return connector.request(
-    machine.name,
-    'fs.read',
-    {
-      envelope,
-      path: machine.path,
-      options: {
-        displayPrefix: machinePrefix(machine.name),
-        ...(machine.selector !== undefined && {
-          selector: machine.selector,
-        }),
-      },
-      ...(executionPathAck !== undefined && { executionPathAck }),
-    },
-    { signal: context.abortSignal },
+    (await readMachineMedia(context, machine, submitted, envelope)) ?? settled
   );
 }
 
@@ -256,14 +210,23 @@ async function requestMachineRead(
  * selector is refused exactly as before.
  */
 async function readMachineMedia(
-  request: MachineReadRequest,
+  context: ToolContext,
+  machine: MachinePath,
+  submitted: string,
+  envelope: MachineRequestEnvelope,
 ): Promise<ToolResult | undefined> {
-  const { context, connector, machine } = request;
+  const connector = machineConnector(context);
   const store = context.media;
 
   if (connector === undefined || store === undefined) return undefined;
 
-  const media: MachineMediaRead = { ...request, store };
+  const media: MachineMediaRead = {
+    context,
+    connector,
+    store,
+    envelope,
+    submitted,
+  };
 
   if (machine.selector !== undefined) {
     const literal = await machineMediaAttempt({
@@ -298,10 +261,6 @@ type MachineMediaRead = {
   readonly store: ToolMediaStore;
   readonly envelope: MachineRequestEnvelope;
   readonly submitted: string;
-  readonly executionPathAck?: {
-    readonly epoch: string;
-    readonly evidenceId: string;
-  };
 };
 
 /** What one media attempt settled: a result, or no regular file to read. */
@@ -317,9 +276,14 @@ type MediaAttempt =
 async function machineMediaAttempt(
   attempt: MachineMediaRead & { readonly machine: MachinePath },
 ): Promise<MediaAttempt> {
-  const { context, machine } = attempt;
+  const { context, connector, machine, envelope } = attempt;
 
-  const { raw, bytes } = await readMachineBytes(attempt);
+  const { raw, bytes } = await readMachineBytes(
+    context,
+    connector,
+    machine,
+    envelope,
+  );
 
   const meta = readFsBytesResult(raw);
 
@@ -409,18 +373,15 @@ async function handMachineBytes(
  * it is, so a failed read never leaves a stream open.
  */
 async function readMachineBytes(
-  request: MachineMediaRead & { readonly machine: MachinePath },
+  context: ToolContext,
+  connector: MachineConnector,
+  machine: MachinePath,
+  envelope: MachineRequestEnvelope,
 ): Promise<{ readonly raw: JsonValue; readonly bytes: Buffer }> {
-  const { context, connector, machine, envelope, executionPathAck } = request;
-
   const handle = await connector.openChannel(
     machine.name,
     'fs.bytes',
-    {
-      envelope,
-      path: machine.path,
-      ...(executionPathAck !== undefined && { executionPathAck }),
-    },
+    { envelope, path: machine.path },
     { signal: context.abortSignal },
   );
 

@@ -3,28 +3,21 @@
 mod include;
 mod listing;
 
-use machine_core::idempotency::CachedOutcome;
-use machine_core::{Context, ExecutionPathError, IdempotencyCache};
+use machine_core::{Context, IdempotencyCache};
 use machine_protocol::v1::{
     Change, ChangeCounts, Commit, CreateWorktreeRequest, CreateWorktreeResponse,
     DeleteWorktreeRequest, DeleteWorktreeResponse, GetRepositoryRequest, GetRepositoryResponse,
-    GetStatusRequest, GetStatusResponse, GitFailure, GitFailureReason,
-    InspectWorktreeRemovalRequest, InspectWorktreeRemovalResponse, ListWorktreesRequest,
+    GetStatusRequest, GetStatusResponse, GitFailure, GitFailureReason, ListWorktreesRequest,
     ListWorktreesResponse, LocateRepositoryRequest, LocateRepositoryResponse, Operation,
     OperationKind, Remote, Repository, Status, SubmoduleMode, Upstream, Worktree,
-    WorktreePathState, WorktreeRemovalInspection, WorktreeRemovalInspectionState, Worktrees,
+    WorktreePathState, Worktrees,
     create_worktree_response::Result as CreateResult,
     delete_worktree_response::Result as DeleteResult,
     get_repository_response::Result as RepoResult,
     get_status_response::Result as StatusResult,
     git_service_server::{GitService, GitServiceServer},
-    inspect_worktree_removal_response::Result as InspectionResult,
     list_worktrees_response::Result as ListResult,
     locate_repository_response::Result as LocateResult,
-};
-use machine_protocol::v1::{
-    GetWorktreeRemovalOutcomeRequest, GetWorktreeRemovalOutcomeResponse, RemovalOutcomePending,
-    RemovalOutcomeUnknown, get_worktree_removal_outcome_response::Result as RemovalOutcome,
 };
 use prost_types::Timestamp;
 use std::{
@@ -71,38 +64,6 @@ const LIST_TIMEOUT: Duration = Duration::from_secs(5);
 const WORKTREE_ADMIN_MAX_ENTRIES: usize = 256;
 const WORKTREE_ADMIN_MAX_BYTES: usize = 64 * 1024;
 
-fn removal_cache_key(id: &str, path: &str, force: bool) -> String {
-    format!("{}:{id}:{}:{path}:{force}", id.len(), path.len())
-}
-
-fn removal_refusal(error: ExecutionPathError) -> GitFailure {
-    let reason = match error {
-        ExecutionPathError::MountedTarget | ExecutionPathError::NestedMount => {
-            GitFailureReason::WorktreeMountPresent
-        }
-        ExecutionPathError::Busy
-        | ExecutionPathError::Capacity
-        | ExecutionPathError::InvalidIdentifier
-        | ExecutionPathError::IdentifierConflict
-        | ExecutionPathError::StaleEpoch
-        | ExecutionPathError::UseNotFound
-        | ExecutionPathError::RemovalNotFound
-        | ExecutionPathError::UseConflict
-        | ExecutionPathError::RemovalConflict
-        | ExecutionPathError::RemovalStarted
-        | ExecutionPathError::RequestMismatch
-        | ExecutionPathError::PathAdmissionChanged
-        | ExecutionPathError::DirectoryMissing
-        | ExecutionPathError::NotDirectory
-        | ExecutionPathError::PhysicalPathChanged
-        | ExecutionPathError::TopologyChanged
-        | ExecutionPathError::PhysicalEvidenceUnavailable => {
-            GitFailureReason::RemovalProtectionConflict
-        }
-    };
-    failure(reason, "")
-}
-
 pub fn service(context: Context) -> GitServiceServer<Git> {
     GitServiceServer::new(Git {
         context,
@@ -140,31 +101,6 @@ fn invalid(message: &str) -> GitFailure {
         stderr: String::new(),
     }
 }
-
-fn parse_creation_ack(
-    value: Option<&machine_protocol::v1::ExecutionPathAck>,
-    field: &str,
-) -> Result<machine_core::ExecutionPathAck, GitFailure> {
-    let Some(value) = value else {
-        return Err(invalid(&format!("{field} is required")));
-    };
-    let Ok(epoch) = uuid::Uuid::parse_str(&value.epoch) else {
-        return Err(invalid("execution path acknowledgement is invalid"));
-    };
-    let Ok(evidence_id) = uuid::Uuid::parse_str(&value.evidence_id) else {
-        return Err(invalid("execution path acknowledgement is invalid"));
-    };
-
-    Ok(machine_core::ExecutionPathAck::from_parts(
-        epoch,
-        evidence_id,
-    ))
-}
-
-fn creation_refusal(_: ExecutionPathError) -> GitFailure {
-    failure(GitFailureReason::RemovalProtectionConflict, "")
-}
-
 fn process_failure(out: &Output) -> GitFailure {
     let reason = if out.bounded {
         GitFailureReason::OutputTooLarge
@@ -1499,79 +1435,6 @@ fn classify_worktrees(
     }
     Ok((worktrees, partial))
 }
-
-fn removal_directory_state(path: &Path) -> WorktreeRemovalInspectionState {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) if metadata.is_dir() => WorktreeRemovalInspectionState::Present,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            WorktreeRemovalInspectionState::Missing
-        }
-        Ok(_) | Err(_) => WorktreeRemovalInspectionState::Unknown,
-    }
-}
-
-async fn inspect_worktree_removal_fresh(
-    guard: &machine_core::RootGuard,
-    repository: &Path,
-    target: &Path,
-) -> Result<WorktreeRemovalInspection, GitFailure> {
-    let deadline = Instant::now() + LIST_TIMEOUT;
-    let (source_common_dir, pinned) = pin_listing_source(guard, repository)?;
-    let directory_before = removal_directory_state(target);
-    let output = run_mode(
-        repository,
-        &["worktree", "list", "--porcelain", "-z"],
-        deadline,
-        GitMode::Listing {
-            git_dir: &pinned.git_dir_path,
-        },
-        None,
-    )
-    .await;
-    if !succeed(&output) {
-        return Err(process_failure(&output));
-    }
-    let parsed = parse_worktrees(&output.stdout);
-    if parsed.is_empty() {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
-    }
-    let (worktrees, classification_partial) =
-        classify_worktrees(guard, repository, &source_common_dir, parsed)?;
-    if worktrees.is_empty() {
-        return Err(failure(GitFailureReason::EntryChanged, ""));
-    }
-    let listed_linked = worktrees.len().saturating_sub(1);
-    let admin_partial = match pinned.admin_dir.as_ref() {
-        Some(admin_directory) => {
-            admin_worktrees_partial_from_directory(admin_directory, listed_linked, deadline)?
-        }
-        None => false,
-    };
-    revalidate_listing_source(guard, repository, &source_common_dir, &pinned)?;
-    let directory_after = removal_directory_state(target);
-    let state_changed = directory_before != directory_after;
-    let complete = !classification_partial && !admin_partial && !state_changed;
-    let target_text = target.to_string_lossy();
-    let registration_present = worktrees
-        .iter()
-        .any(|worktree| worktree.canonical_path == target_text);
-    let registration_state = if !complete {
-        WorktreeRemovalInspectionState::Unknown
-    } else if registration_present {
-        WorktreeRemovalInspectionState::Present
-    } else {
-        WorktreeRemovalInspectionState::Missing
-    };
-    Ok(WorktreeRemovalInspection {
-        directory_state: if state_changed {
-            WorktreeRemovalInspectionState::Unknown as i32
-        } else {
-            directory_after as i32
-        },
-        registration_state: registration_state as i32,
-    })
-}
-
 fn resolve_worktree_path(
     guard: &machine_core::RootGuard,
     path: &str,
@@ -1816,82 +1679,6 @@ async fn upstream_status(
 #[allow(clippy::too_many_lines)]
 #[tonic::async_trait]
 impl GitService for Git {
-    async fn get_worktree_removal_outcome(
-        &self,
-        request: Request<GetWorktreeRemovalOutcomeRequest>,
-    ) -> Result<Response<GetWorktreeRemovalOutcomeResponse>, RpcStatus> {
-        let input = request.into_inner();
-        if input.request_id.is_empty() || input.request_id.len() > 256 {
-            return Err(RpcStatus::invalid_argument(
-                "request_id is required and bounded",
-            ));
-        }
-        let guard = self.context.guard();
-        let path = guard.resolve(&input.path)?;
-        let canonical = path
-            .canonical
-            .to_str()
-            .ok_or_else(|| RpcStatus::invalid_argument("path must be UTF-8"))?;
-        let key = removal_cache_key(&input.request_id, canonical, input.force);
-        let result = match self.delete_cache.outcome(&key) {
-            CachedOutcome::Unknown | CachedOutcome::Completed(Err(_)) => {
-                RemovalOutcome::Unknown(RemovalOutcomeUnknown {})
-            }
-            CachedOutcome::Pending => RemovalOutcome::Pending(RemovalOutcomePending {}),
-            CachedOutcome::Completed(Ok(Ok(()))) => {
-                RemovalOutcome::Deleted(machine_protocol::v1::Deleted {})
-            }
-            CachedOutcome::Completed(Ok(Err(error))) => RemovalOutcome::Failure(error),
-        };
-        guard.verify_unchanged(&path)?;
-        Ok(Response::new(GetWorktreeRemovalOutcomeResponse {
-            result: Some(result),
-        }))
-    }
-    async fn inspect_worktree_removal(
-        &self,
-        request: Request<InspectWorktreeRemovalRequest>,
-    ) -> Result<Response<InspectWorktreeRemovalResponse>, RpcStatus> {
-        let input = request.into_inner();
-        if input.repository.is_empty()
-            || input.path.is_empty()
-            || option_like(&[&input.repository, &input.path])
-        {
-            return Ok(Response::new(InspectWorktreeRemovalResponse {
-                result: Some(InspectionResult::Failure(invalid(
-                    "repository and path are required and must not start with '-'",
-                ))),
-            }));
-        }
-        let guard = self.context.guard();
-        let repository = guard.resolve(&input.repository)?;
-        let target = guard.resolve(&input.path)?;
-        if repository.kind != machine_core::PathKind::Directory
-            || repository.path != repository.canonical
-            || target.path != target.canonical
-        {
-            return Ok(Response::new(InspectWorktreeRemovalResponse {
-                result: Some(InspectionResult::Failure(failure(
-                    GitFailureReason::EntryChanged,
-                    "",
-                ))),
-            }));
-        }
-        let result =
-            match inspect_worktree_removal_fresh(&guard, &repository.canonical, &target.canonical)
-                .await
-            {
-                Ok(inspection) => {
-                    guard.verify_unchanged(&repository)?;
-                    guard.verify_unchanged(&target)?;
-                    InspectionResult::Inspection(inspection)
-                }
-                Err(error) => InspectionResult::Failure(error),
-            };
-        Ok(Response::new(InspectWorktreeRemovalResponse {
-            result: Some(result),
-        }))
-    }
     async fn get_repository(
         &self,
         request: Request<GetRepositoryRequest>,
@@ -2132,32 +1919,6 @@ impl GitService for Git {
                 result: Some(CreateResult::Failure(invalid("copy_source is required"))),
             }));
         }
-        let source_use = match parse_creation_ack(input.source_use.as_ref(), "source_use") {
-            Ok(ack) => ack,
-            Err(error) => {
-                return Ok(Response::new(CreateWorktreeResponse {
-                    result: Some(CreateResult::Failure(error)),
-                }));
-            }
-        };
-        let copy_source_use =
-            match parse_creation_ack(input.copy_source_use.as_ref(), "copy_source_use") {
-                Ok(ack) => ack,
-                Err(error) => {
-                    return Ok(Response::new(CreateWorktreeResponse {
-                        result: Some(CreateResult::Failure(error)),
-                    }));
-                }
-            };
-        let destination_use =
-            match parse_creation_ack(input.destination_use.as_ref(), "destination_use") {
-                Ok(ack) => ack,
-                Err(error) => {
-                    return Ok(Response::new(CreateWorktreeResponse {
-                        result: Some(CreateResult::Failure(error)),
-                    }));
-                }
-            };
         let guard = self.context.guard();
         let source = guard.resolve(&input.repository)?;
         let copy_source = guard.resolve(&input.copy_source)?;
@@ -2182,14 +1943,10 @@ impl GitService for Git {
             }));
         };
         let destination = directory.path.clone();
-        let source_requested = input.repository.clone();
-        let copy_source_requested = input.copy_source.clone();
-        let destination_requested = input.path.clone();
         let requested = PathBuf::from(&input.path);
+        let cache_guard = guard.clone();
         let cache_branch = branch.clone();
         let mutation_listings = self.listings.clone();
-        let execution_paths = self.context.execution_paths.clone();
-        let context = self.context.clone();
         let result = self
             .create_cache
             .run(&input.request_id, move || {
@@ -2197,30 +1954,11 @@ impl GitService for Git {
                 async move {
                     mutation_listings.invalidate_all().await;
                     let result = async {
-                        let effect_guard = context.guard();
-                        execution_paths
-                            .verify_use_for_path(source_use, &effect_guard, &source_requested)
-                            .map_err(creation_refusal)?;
-                        execution_paths
-                            .verify_use_for_path(
-                                copy_source_use,
-                                &effect_guard,
-                                &copy_source_requested,
-                            )
-                            .map_err(creation_refusal)?;
-                        execution_paths
-                            .verify_file_use_for_path(
-                                destination_use,
-                                &effect_guard,
-                                &destination_requested,
-                            )
-                            .map_err(creation_refusal)?;
-                        let roots = effect_guard.roots().to_vec();
-                        let Some(entry) = nearest_git(&src, &roots) else {
+                        let Some(entry) = nearest_git(&src, cache_guard.roots()) else {
                             return Err(failure(GitFailureReason::NotARepository, ""));
                         };
-                        let (_, common_dir) = checked_git_data(&entry, &roots)?;
-                        check_copy_source(&copy, &common_dir, &roots)?;
+                        let (_, common_dir) = checked_git_data(&entry, cache_guard.roots())?;
+                        check_copy_source(&copy, &common_dir, cache_guard.roots())?;
                         match fs::symlink_metadata(&destination) {
                             Ok(_) => return Err(invalid("worktree destination already exists")),
                             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
@@ -2229,7 +1967,7 @@ impl GitService for Git {
                             }
                         }
                         let deadline = Instant::now() + Duration::from_secs(120);
-                        repository(&src, &effect_guard, true, deadline).await?;
+                        repository(&src, &cache_guard, true, deadline).await?;
                         // Create the checkout detached first. The branch ref is created only after this
                         // succeeds, so a failed checkout cannot leave a ref that this request must guess
                         // ownership of.
@@ -2247,7 +1985,7 @@ impl GitService for Git {
                         if !succeed(&out) {
                             return Err(process_failure(&out));
                         }
-                        verify_created_worktree(&dst, &common_dir, &roots)?;
+                        verify_created_worktree(&dst, &common_dir, cache_guard.roots())?;
                         let switch_args = vec![
                             std::ffi::OsString::from("-C"),
                             dst.as_os_str().to_os_string(),
@@ -2267,7 +2005,9 @@ impl GitService for Git {
                                 std::ffi::OsString::from("--end-of-options"),
                                 dst.as_os_str().to_os_string(),
                             ];
-                            if verify_created_worktree(&dst, &common_dir, &roots).is_ok() {
+                            if verify_created_worktree(&dst, &common_dir, cache_guard.roots())
+                                .is_ok()
+                            {
                                 let _ =
                                     run_os(&src, &remove_args, Instant::now() + DEFAULT_TIMEOUT)
                                         .await;
@@ -2387,11 +2127,9 @@ impl GitService for Git {
         request: Request<DeleteWorktreeRequest>,
     ) -> Result<Response<DeleteWorktreeResponse>, RpcStatus> {
         let input = request.into_inner();
-        if input.request_id.is_empty() || input.request_id.len() > 256 {
+        if input.request_id.is_empty() {
             return Ok(Response::new(DeleteWorktreeResponse {
-                result: Some(DeleteResult::Failure(invalid(
-                    "request_id is required and bounded",
-                ))),
+                result: Some(DeleteResult::Failure(invalid("request_id is required"))),
             }));
         }
         if option_like(&[&input.path]) {
@@ -2401,44 +2139,19 @@ impl GitService for Git {
                 ))),
             }));
         }
-        let acknowledgement = input
-            .removal_guard
-            .as_ref()
-            .ok_or_else(|| RpcStatus::failed_precondition("prepared removal guard is required"))?;
-        let epoch = uuid::Uuid::parse_str(&acknowledgement.epoch)
-            .map_err(|_| RpcStatus::invalid_argument("invalid removal guard"))?;
-        let evidence_id = uuid::Uuid::parse_str(&acknowledgement.evidence_id)
-            .map_err(|_| RpcStatus::invalid_argument("invalid removal guard"))?;
-        let ack = machine_core::ExecutionPathAck::from_parts(epoch, evidence_id);
+        let force = input.force;
         let guard = self.context.guard();
         let path = guard.resolve(&input.path)?;
+        let roots = guard.roots().to_vec();
         let p = path.canonical.clone();
         let mutation_listings = self.listings.clone();
-        let canonical = p
-            .to_str()
-            .ok_or_else(|| RpcStatus::invalid_argument("path must be UTF-8"))?
-            .to_owned();
-        let key = removal_cache_key(&input.request_id, &canonical, input.force);
-        let execution_paths = self.context.execution_paths.clone();
-        let context = self.context.clone();
         let result = self
             .delete_cache
-            .run(&key, move || {
+            .run(&input.request_id, move || {
                 let mutation_listings = mutation_listings.clone();
                 async move {
                     mutation_listings.invalidate_all().await;
                     let result = async {
-                        let effect_guard = context.guard();
-                        let roots = effect_guard.roots().to_vec();
-                        execution_paths
-                            .verify_removal_for_path(&machine_core::RemovalVerificationRequest {
-                                operation_id: &input.request_id,
-                                ack,
-                                guard: &effect_guard,
-                                path: &canonical,
-                                force: input.force,
-                            })
-                            .map_err(removal_refusal)?;
                         let Some(entry) = nearest_git(&p, &roots) else {
                             return Err(failure(GitFailureReason::NotARepository, ""));
                         };
@@ -2447,7 +2160,7 @@ impl GitService for Git {
                             std::ffi::OsString::from("worktree"),
                             std::ffi::OsString::from("remove"),
                         ];
-                        if input.force {
+                        if force {
                             args.push(std::ffi::OsString::from("--force"));
                         }
                         args.push(std::ffi::OsString::from("--end-of-options"));
@@ -2468,7 +2181,7 @@ impl GitService for Git {
             .await
             .map_err(|_| RpcStatus::internal("idempotent work panicked"))?;
         if result.is_ok() {
-            self.context.guard().verify_unchanged(&path)?;
+            guard.verify_unchanged(&path)?;
         }
         Ok(Response::new(DeleteWorktreeResponse {
             result: Some(match result {
@@ -2491,593 +2204,95 @@ mod tests {
     static FIXTURE_HOME: std::sync::OnceLock<tempfile::TempDir> = std::sync::OnceLock::new();
 
     #[tokio::test]
-    async fn queued_deletion_rechecks_revoked_root_policy() {
+    async fn explicit_force_removes_dirty_worktree_but_keeps_branch_and_respects_lock() {
         let _path_lock = PATH_LOCK.lock().await;
         let temp = tempfile::tempdir().unwrap();
         let (git, repository) = inventory_git_fixture(&temp);
         commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
+        let target = repository.parent().unwrap().join("force-target");
         assert!(
             fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "--detach", "-q"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        let id = uuid::Uuid::new_v4().to_string();
-        let path = target.to_str().unwrap();
-        let ack = git
-            .context
-            .execution_paths
-            .prepare_removal(&id, &git.context.guard(), path, false)
-            .unwrap();
-        let request = DeleteWorktreeRequest {
-            request_id: id,
-            path: path.into(),
-            force: false,
-            removal_guard: Some(machine_protocol::v1::ExecutionPathAck {
-                epoch: ack.epoch().to_string(),
-                evidence_id: ack.evidence_id().to_string(),
-            }),
-        };
-        let mut operation = Box::pin(git.delete_worktree(Request::new(request)));
-        let mut poll_context = std::task::Context::from_waker(std::task::Waker::noop());
-        assert!(std::future::Future::poll(operation.as_mut(), &mut poll_context).is_pending());
-        fs::write(git.context.config_dir.join("config.toml"), "paths = []\n").unwrap();
-        let response = operation.await.unwrap().into_inner();
-        assert!(matches!(response.result, Some(DeleteResult::Failure(_))));
-        assert!(target.exists());
-        assert!(repository.join(".git/worktrees").exists());
-    }
-
-    #[tokio::test]
-    async fn deletion_requires_a_prepared_guard_before_running_git() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        let result = git
-            .delete_worktree(Request::new(DeleteWorktreeRequest {
-                request_id: uuid::Uuid::new_v4().to_string(),
-                path: repository.to_str().unwrap().into(),
-                force: true,
-                removal_guard: None,
-            }))
-            .await;
-        assert!(result.is_err_and(|error| error.code() == tonic::Code::FailedPrecondition));
-        assert!(repository.exists());
-    }
-
-    #[tokio::test]
-    async fn create_worktree_requires_three_execution_path_acknowledgements() {
-        let _path_lock = PATH_LOCK.lock().await;
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let destination = repository.parent().unwrap().join("missing-proof");
-        let response = git
-            .create_worktree(Request::new(CreateWorktreeRequest {
-                request_id: "missing-create-proofs".into(),
-                repository: repository.to_string_lossy().into_owned(),
-                branch: "missing-create-proofs".into(),
-                base: None,
-                path: destination.to_string_lossy().into_owned(),
-                copy_source: repository.to_string_lossy().into_owned(),
-                source_use: None,
-                copy_source_use: None,
-                destination_use: None,
-            }))
-            .await
-            .unwrap()
-            .into_inner();
-
-        assert!(matches!(response.result, Some(CreateResult::Failure(_))));
-        assert!(!destination.exists());
-    }
-
-    #[tokio::test]
-    async fn create_worktree_refuses_an_acknowledgement_for_another_path() {
-        let _path_lock = PATH_LOCK.lock().await;
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let destination = repository.parent().unwrap().join("wrong-proof");
-        let mut request = prepared_create_request(
-            &git,
-            "wrong-create-proof",
-            &repository,
-            &repository,
-            &destination,
-            "wrong-create-proof",
-        );
-        let other_repository = repository.parent().unwrap().join("other-repository");
-        fs::create_dir(&other_repository).unwrap();
-        request.repository = other_repository.to_string_lossy().into_owned();
-
-        let response = git
-            .create_worktree(Request::new(request))
-            .await
-            .unwrap()
-            .into_inner();
-
-        assert!(matches!(response.result, Some(CreateResult::Failure(_))));
-        assert!(!destination.exists());
-    }
-
-    #[tokio::test]
-    async fn create_worktree_accepts_matching_path_uses_and_copies_files() {
-        let _path_lock = PATH_LOCK.lock().await;
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        fs::write(repository.join(".git/info/exclude"), ".env\n").unwrap();
-        fs::write(repository.join(".worktreeinclude"), ".env\n").unwrap();
-        fs::write(repository.join(".env"), "SECRET=copy\n").unwrap();
-        let destination = repository.parent().unwrap().join("matching-proof");
-        let response = git
-            .create_worktree(Request::new(prepared_create_request(
-                &git,
-                "matching-create-proof",
-                &repository,
-                &repository,
-                &destination,
-                "matching-create-proof",
-            )))
-            .await
-            .unwrap()
-            .into_inner();
-
-        assert!(matches!(response.result, Some(CreateResult::Worktree(_))));
-        assert_eq!(
-            fs::read_to_string(destination.join(".env")).unwrap(),
-            "SECRET=copy\n"
-        );
-    }
-
-    #[tokio::test]
-    async fn removal_outcome_is_bound_and_read_only() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        let path = repository.to_str().unwrap();
-        let id = uuid::Uuid::new_v4().to_string();
-        let read = |request_id: String, force| GetWorktreeRemovalOutcomeRequest {
-            request_id,
-            path: path.into(),
-            force,
-        };
-        let outcome = git
-            .get_worktree_removal_outcome(Request::new(read(id.clone(), false)))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(matches!(outcome.result, Some(RemovalOutcome::Unknown(_))));
-        let key = removal_cache_key(&id, path, false);
-        git.delete_cache
-            .run(&key, || async { Ok(()) })
-            .await
-            .unwrap()
-            .unwrap();
-        let known = git
-            .get_worktree_removal_outcome(Request::new(read(id.clone(), false)))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(matches!(known.result, Some(RemovalOutcome::Deleted(_))));
-        let mismatch = git
-            .get_worktree_removal_outcome(Request::new(read(id, true)))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(matches!(mismatch.result, Some(RemovalOutcome::Unknown(_))));
-        assert!(repository.exists());
-    }
-
-    #[tokio::test]
-    async fn fresh_removal_inspection_reports_an_intact_worktree() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "--detach", "-q"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        let admin = fs::read_dir(repository.join(".git/worktrees"))
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .next()
-            .unwrap();
-        let admin_gitdir = fs::read(admin.join("gitdir")).unwrap();
-        let target_was_directory = fs::metadata(&target).unwrap().is_dir();
-        let response = git
-            .inspect_worktree_removal(Request::new(
-                machine_protocol::v1::InspectWorktreeRemovalRequest {
-                    repository: repository.to_string_lossy().into_owned(),
-                    path: target.to_string_lossy().into_owned(),
-                },
-            ))
-            .await
-            .unwrap();
-        let inspection = response.into_inner();
-        assert!(matches!(
-            inspection.result,
-            Some(InspectionResult::Inspection(_))
-        ));
-        assert_eq!(fs::read(admin.join("gitdir")).unwrap(), admin_gitdir);
-        assert_eq!(
-            fs::metadata(&target).unwrap().is_dir(),
-            target_was_directory
-        );
-    }
-
-    #[tokio::test]
-    async fn fresh_removal_inspection_reports_fully_removed_worktree() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "--detach", "-q"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "remove", "--force"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        let inspection = git
-            .inspect_worktree_removal(Request::new(InspectWorktreeRemovalRequest {
-                repository: repository.to_string_lossy().into_owned(),
-                path: target.to_string_lossy().into_owned(),
-            }))
-            .await
-            .unwrap()
-            .into_inner();
-        let Some(InspectionResult::Inspection(inspection)) = inspection.result else {
-            panic!("expected a removal inspection");
-        };
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.directory_state).unwrap(),
-            WorktreeRemovalInspectionState::Missing
-        );
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.registration_state).unwrap(),
-            WorktreeRemovalInspectionState::Missing
-        );
-    }
-
-    #[tokio::test]
-    async fn fresh_removal_inspection_reports_surviving_directory_without_registration() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "--detach", "-q"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        let admin = fs::read_dir(repository.join(".git/worktrees"))
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .next()
-            .unwrap();
-        fs::remove_dir_all(admin).unwrap();
-        let inspection = git
-            .inspect_worktree_removal(Request::new(InspectWorktreeRemovalRequest {
-                repository: repository.to_string_lossy().into_owned(),
-                path: target.to_string_lossy().into_owned(),
-            }))
-            .await
-            .unwrap()
-            .into_inner();
-        let Some(InspectionResult::Inspection(inspection)) = inspection.result else {
-            panic!("expected a removal inspection");
-        };
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.directory_state).unwrap(),
-            WorktreeRemovalInspectionState::Present
-        );
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.registration_state).unwrap(),
-            WorktreeRemovalInspectionState::Missing
-        );
-    }
-
-    #[tokio::test]
-    async fn fresh_removal_inspection_reports_registration_without_directory() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "--detach", "-q"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        fs::remove_dir_all(&target).unwrap();
-        let inspection = git
-            .inspect_worktree_removal(Request::new(InspectWorktreeRemovalRequest {
-                repository: repository.to_string_lossy().into_owned(),
-                path: target.to_string_lossy().into_owned(),
-            }))
-            .await
-            .unwrap()
-            .into_inner();
-        let Some(InspectionResult::Inspection(inspection)) = inspection.result else {
-            panic!("expected a removal inspection");
-        };
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.directory_state).unwrap(),
-            WorktreeRemovalInspectionState::Missing
-        );
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.registration_state).unwrap(),
-            WorktreeRemovalInspectionState::Present
-        );
-    }
-
-    #[tokio::test]
-    async fn fresh_removal_inspection_keeps_registration_unknown_on_partial_admin_data() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "--detach", "-q"])
-                .arg(&target)
-                .status()
-                .unwrap()
-                .success()
-        );
-        let admin = fs::read_dir(repository.join(".git/worktrees"))
-            .unwrap()
-            .map(|entry| entry.unwrap().path())
-            .next()
-            .unwrap();
-        fs::write(admin.join("gitdir"), []).unwrap();
-        let inspection = git
-            .inspect_worktree_removal(Request::new(InspectWorktreeRemovalRequest {
-                repository: repository.to_string_lossy().into_owned(),
-                path: target.to_string_lossy().into_owned(),
-            }))
-            .await
-            .unwrap()
-            .into_inner();
-        let Some(InspectionResult::Inspection(inspection)) = inspection.result else {
-            panic!("expected a removal inspection");
-        };
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.directory_state).unwrap(),
-            WorktreeRemovalInspectionState::Present
-        );
-        assert_eq!(
-            WorktreeRemovalInspectionState::try_from(inspection.registration_state).unwrap(),
-            WorktreeRemovalInspectionState::Unknown
-        );
-    }
-
-    #[tokio::test]
-    async fn receipt_reports_pending_then_failure_without_replaying_work() {
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        let path = repository.to_str().unwrap().to_owned();
-        let id = uuid::Uuid::new_v4().to_string();
-        let key = removal_cache_key(&id, &path, false);
-        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
-        let (finish_tx, finish_rx) = tokio::sync::oneshot::channel();
-        let task_git = git.clone();
-        let task = tokio::spawn(async move {
-            task_git
-                .delete_cache
-                .run(&key, || async move {
-                    started_tx.send(()).unwrap();
-                    finish_rx.await.unwrap();
-                    Err(invalid("fixture failure"))
-                })
-                .await
-                .unwrap()
-        });
-        started_rx.await.unwrap();
-        let request = GetWorktreeRemovalOutcomeRequest {
-            request_id: id,
-            path,
-            force: false,
-        };
-        let pending = git
-            .get_worktree_removal_outcome(Request::new(request.clone()))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(matches!(pending.result, Some(RemovalOutcome::Pending(_))));
-        finish_tx.send(()).unwrap();
-        assert!(task.await.unwrap().is_err());
-        let failed = git
-            .get_worktree_removal_outcome(Request::new(request))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(
-            matches!(failed.result, Some(RemovalOutcome::Failure(error)) if error.message == "fixture failure")
-        );
-        assert!(repository.exists());
-    }
-
-    #[tokio::test]
-    async fn guarded_force_removes_dirty_worktree_and_retains_branch() {
-        let _path_lock = PATH_LOCK.lock().await;
-        let temp = tempfile::tempdir().unwrap();
-        let (git, repository) = inventory_git_fixture(&temp);
-        commit_fixture(&repository);
-        let target = repository.parent().unwrap().join("linked");
-        assert!(
-            fixture_git()
-                .current_dir(&repository)
-                .args(["worktree", "add", "-qb", "retained"])
+                .arg("-C")
+                .arg(&repository)
+                .args(["worktree", "add", "-b", "force-kept"])
                 .arg(&target)
                 .status()
                 .unwrap()
                 .success()
         );
         fs::write(target.join("untracked.txt"), "discarded").unwrap();
-        let path = target.to_str().unwrap();
-        let request = prepared_removal_request(&git, &target, true);
-        let id = request.request_id.clone();
-        let mut wrong_force = request.clone();
-        wrong_force.force = false;
-        let refused = git
-            .delete_worktree(Request::new(wrong_force))
+
+        let ordinary = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                request_id: "ordinary".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: false,
+            }))
             .await
             .unwrap()
             .into_inner();
-        assert!(matches!(refused.result, Some(DeleteResult::Failure(_))));
-        assert!(target.join("untracked.txt").exists());
-        let mut wrong_id = request.clone();
-        wrong_id.request_id = uuid::Uuid::new_v4().to_string();
-        let refused = git
-            .delete_worktree(Request::new(wrong_id))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(matches!(refused.result, Some(DeleteResult::Failure(_))));
-        assert!(target.join("untracked.txt").exists());
-        let result = git
-            .delete_worktree(Request::new(request.clone()))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(
-            matches!(result.result, Some(DeleteResult::Deleted(_))),
-            "{result:?}"
-        );
-        assert!(!target.exists());
+        assert!(matches!(ordinary.result, Some(DeleteResult::Failure(_))));
+        assert!(target.exists());
+
         assert!(
             fixture_git()
-                .current_dir(&repository)
-                .args(["show-ref", "--verify", "refs/heads/retained"])
-                .output()
+                .arg("-C")
+                .arg(&repository)
+                .args(["worktree", "lock"])
+                .arg(&target)
+                .status()
                 .unwrap()
-                .status
                 .success()
         );
-        let replay = git
-            .delete_worktree(Request::new(request))
-            .await
-            .unwrap()
-            .into_inner();
-        assert!(matches!(replay.result, Some(DeleteResult::Deleted(_))));
-        let receipt = git
-            .get_worktree_removal_outcome(Request::new(GetWorktreeRemovalOutcomeRequest {
-                request_id: id,
-                path: path.into(),
+        let locked = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                request_id: "locked".into(),
+                path: target.to_string_lossy().into_owned(),
                 force: true,
             }))
             .await
             .unwrap()
             .into_inner();
-        assert!(matches!(receipt.result, Some(RemovalOutcome::Deleted(_))));
-    }
+        assert!(matches!(locked.result, Some(DeleteResult::Failure(_))));
+        assert!(target.exists());
+        assert!(
+            fixture_git()
+                .arg("-C")
+                .arg(&repository)
+                .args(["worktree", "unlock"])
+                .arg(&target)
+                .status()
+                .unwrap()
+                .success()
+        );
 
-    fn prepared_removal_request(git: &Git, target: &Path, force: bool) -> DeleteWorktreeRequest {
-        let id = uuid::Uuid::new_v4().to_string();
-        let path = target.to_str().unwrap();
-        let ack = git
-            .context
-            .execution_paths
-            .prepare_removal(&id, &git.context.guard(), path, force)
+        let forced = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                request_id: "forced".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: true,
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(forced.result, Some(DeleteResult::Deleted(_))));
+        assert!(!target.exists());
+        assert!(
+            fixture_git()
+                .arg("-C")
+                .arg(&repository)
+                .args(["rev-parse", "--verify", "refs/heads/force-kept"])
+                .status()
+                .unwrap()
+                .success()
+        );
+        let listed = fixture_git()
+            .arg("-C")
+            .arg(&repository)
+            .args(["worktree", "list", "--porcelain"])
+            .output()
             .unwrap();
-        DeleteWorktreeRequest {
-            request_id: id,
-            path: path.into(),
-            force,
-            removal_guard: Some(machine_protocol::v1::ExecutionPathAck {
-                epoch: ack.epoch().to_string(),
-                evidence_id: ack.evidence_id().to_string(),
-            }),
-        }
-    }
-
-    fn prepared_create_request(
-        git: &Git,
-        request_id: &str,
-        repository: &Path,
-        copy_source: &Path,
-        destination: &Path,
-        branch: &str,
-    ) -> CreateWorktreeRequest {
-        let guard = git.context.guard();
-        let source_use = git
-            .context
-            .execution_paths
-            .register_use(
-                &format!("{request_id}-source"),
-                &guard,
-                repository.to_str().unwrap(),
-            )
-            .unwrap();
-        let copy_source_use = git
-            .context
-            .execution_paths
-            .register_use(
-                &format!("{request_id}-copy"),
-                &guard,
-                copy_source.to_str().unwrap(),
-            )
-            .unwrap();
-        let destination_use = git
-            .context
-            .execution_paths
-            .register_file_use(
-                &format!("{request_id}-destination"),
-                &guard,
-                destination.to_str().unwrap(),
-            )
-            .unwrap();
-
-        CreateWorktreeRequest {
-            request_id: request_id.into(),
-            repository: repository.to_string_lossy().into_owned(),
-            branch: branch.into(),
-            base: None,
-            path: destination.to_string_lossy().into_owned(),
-            copy_source: copy_source.to_string_lossy().into_owned(),
-            source_use: Some(machine_protocol::v1::ExecutionPathAck {
-                epoch: source_use.epoch().to_string(),
-                evidence_id: source_use.evidence_id().to_string(),
-            }),
-            copy_source_use: Some(machine_protocol::v1::ExecutionPathAck {
-                epoch: copy_source_use.epoch().to_string(),
-                evidence_id: copy_source_use.evidence_id().to_string(),
-            }),
-            destination_use: Some(machine_protocol::v1::ExecutionPathAck {
-                epoch: destination_use.epoch().to_string(),
-                evidence_id: destination_use.evidence_id().to_string(),
-            }),
-        }
+        assert!(!String::from_utf8_lossy(&listed.stdout).contains(target.to_str().unwrap()));
     }
 
     fn fixture_git() -> std::process::Command {
@@ -3119,7 +2334,6 @@ mod tests {
         let git = Arc::new(Git {
             context: Context {
                 config: Arc::new(config),
-                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -3781,7 +2995,6 @@ mod tests {
         let config = machine_core::ConfigHandle::open(config_file).unwrap();
         let context = Context {
             config: Arc::new(config),
-            execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
             state_dir: temp.path().join("state"),
             config_dir,
         };
@@ -3957,7 +3170,6 @@ mod tests {
         let git = Git {
             context: Context {
                 config: Arc::new(config),
-                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -4416,14 +3628,14 @@ mod tests {
         *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
         let destination = repository.parent().unwrap().join("partial");
         let response = git
-            .create_worktree(Request::new(prepared_create_request(
-                &git,
-                "partial-create",
-                &repository,
-                &repository,
-                &destination,
-                "partial",
-            )))
+            .create_worktree(Request::new(CreateWorktreeRequest {
+                request_id: "partial-create".into(),
+                repository: repository.to_string_lossy().into_owned(),
+                branch: "partial".into(),
+                base: None,
+                path: destination.to_string_lossy().into_owned(),
+                copy_source: repository.to_string_lossy().into_owned(),
+            }))
             .await
             .unwrap()
             .into_inner();
@@ -4539,7 +3751,6 @@ mod tests {
         let git = Git {
             context: Context {
                 config: Arc::new(config),
-                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -4645,7 +3856,6 @@ mod tests {
         let git = Git {
             context: Context {
                 config: Arc::new(config),
-                execution_paths: Arc::new(machine_core::ExecutionPathRegistry::new()),
                 state_dir: temp.path().join("state"),
                 config_dir,
             },
@@ -4654,14 +3864,14 @@ mod tests {
             listings: listing::ListingCoordinator::default(),
         };
         let response = git
-            .create_worktree(Request::new(prepared_create_request(
-                &git,
-                "isolation-test",
-                &repository,
-                &repository,
-                &target,
-                "must-not-exist",
-            )))
+            .create_worktree(Request::new(CreateWorktreeRequest {
+                request_id: "isolation-test".into(),
+                repository: repository.to_string_lossy().into_owned(),
+                branch: "must-not-exist".into(),
+                base: None,
+                path: target.to_string_lossy().into_owned(),
+                copy_source: repository.to_string_lossy().into_owned(),
+            }))
             .await
             .unwrap()
             .into_inner();

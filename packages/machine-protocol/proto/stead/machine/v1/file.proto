@@ -3,7 +3,6 @@ syntax = "proto3";
 package stead.machine.v1;
 
 import "google/protobuf/timestamp.proto";
-import "stead/machine/v1/execution_path.proto";
 
 // FileService is the daemon's view of the filesystem under the roots: entries, bytes, lines, and
 // two exact mutations. It renders nothing. Selectors, numbering, outlines, suggestions, and page
@@ -19,29 +18,16 @@ service FileService {
   rpc GetEntry(GetEntryRequest) returns (GetEntryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // Private owner/control metadata read; native Run calls use GetEntry with an acknowledgement.
-  rpc GetEntryControl(GetEntryRequest) returns (GetEntryResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
   // ListDirectory returns one directory level, sorted by name, starting at an offset.
   rpc ListDirectory(ListDirectoryRequest) returns (ListDirectoryResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-  rpc ListDirectoryControl(ListDirectoryRequest) returns (ListDirectoryResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // ReadBytes streams a byte range of a regular file.
   rpc ReadBytes(ReadBytesRequest) returns (stream ReadBytesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  rpc ReadBytesControl(ReadBytesRequest) returns (stream ReadBytesResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
   // ReadLines returns a window of lines of a UTF-8 text file with the file's line count.
   rpc ReadLines(ReadLinesRequest) returns (ReadLinesResponse) {
-    option idempotency_level = NO_SIDE_EFFECTS;
-  }
-  rpc ReadLinesControl(ReadLinesRequest) returns (ReadLinesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   // WriteFile creates or replaces a regular file atomically.
@@ -130,7 +116,6 @@ message Occurrence {
 
 message GetEntryRequest {
   string path = 1;
-  ExecutionPathAck execution_path_ack = 2;
 }
 
 message GetEntryResponse {
@@ -146,7 +131,6 @@ message ListDirectoryRequest {
   uint32 offset = 2;
   // Most entries to return; 0 means the daemon's default of 1000.
   uint32 limit = 3;
-  ExecutionPathAck execution_path_ack = 4;
 }
 
 message ListDirectoryResponse {
@@ -167,7 +151,6 @@ message ReadBytesRequest {
   uint64 offset = 2;
   // Most bytes to send; 0 means to the end.
   uint64 limit = 3;
-  ExecutionPathAck execution_path_ack = 4;
 }
 
 message ReadBytesResponse {
@@ -189,7 +172,6 @@ message ReadLinesRequest {
   // Most bytes of lines to return; 0 means the daemon's default of 4 MiB. A line that would cross
   // it is not returned, and `truncated` is set.
   uint64 max_bytes = 4;
-  ExecutionPathAck execution_path_ack = 5;
 }
 
 message ReadLinesResponse {
@@ -230,7 +212,6 @@ message WriteFileRequest {
   WriteMode mode = 4;
   // Create missing parent directories inside the roots.
   bool create_parents = 5;
-  ExecutionPathAck execution_path_ack = 6;
 }
 
 message WriteFileResponse {
@@ -251,7 +232,6 @@ message ReplaceTextRequest {
   // Must occur exactly once; empty is INVALID_ARGUMENT.
   string old_text = 3;
   string new_text = 4;
-  ExecutionPathAck execution_path_ack = 5;
 }
 
 message ReplaceTextResponse {
@@ -284,7 +264,6 @@ message SearchFilesRequest {
   // Resume after this position of an earlier search with the same inputs.
   optional SearchPosition after = 8;
   SearchBounds bounds = 9;
-  ExecutionPathAck execution_path_ack = 10;
 }
 
 // Where a search is in its walk. Files are walked in a stable order.

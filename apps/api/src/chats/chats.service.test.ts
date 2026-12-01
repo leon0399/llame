@@ -15,26 +15,8 @@ import { RunsRepository } from '../runs/runs-repository';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { ChatsService } from './chats.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ExecutionPathUsesRepository } from '../execution-paths/execution-path-uses.repository';
 import { type MachineConnector } from '../machines/machine-connector.service';
 import { localMachineConnector } from '../testing/local-machine';
-
-function asDbQuery<T extends object>(query: T): never {
-  // SAFETY: this test double implements the fluent SELECT ... FOR UPDATE
-  // methods used by the final Chat deletion fence.
-  // eslint-disable-next-line typescript/no-unsafe-type-assertion
-  return query as never;
-}
-
-function mockEmptyDeletionFence(db: Db): void {
-  const rows = Promise.resolve([]);
-  const forUpdate = vi.fn(() => Promise.resolve([]));
-  const orderBy = vi.fn(() => ({ for: forUpdate }));
-  const where = vi.fn(() => Object.assign(rows, { orderBy }));
-  const from = vi.fn(() => ({ where }));
-
-  vi.spyOn(db, 'select').mockImplementation(() => asDbQuery({ from }));
-}
 
 describe('ChatsService.searchChats', () => {
   it('maps internal ranked candidates to the public web result shape', async () => {
@@ -951,10 +933,6 @@ describe('ChatsService message windows, updates and forks', () => {
     beforeEach(() => {
       vi.spyOn(ChatsRepository.prototype, 'lock').mockResolvedValue(chat);
       vi.spyOn(
-        ExecutionPathUsesRepository.prototype,
-        'listSettledByChat',
-      ).mockResolvedValue([]);
-      vi.spyOn(
         ChatJobsRepository.prototype,
         'listBindingsByChat',
       ).mockResolvedValue([]);
@@ -978,8 +956,7 @@ describe('ChatsService message windows, updates and forks', () => {
         .spyOn(ChatsRepository.prototype, 'deleteById')
         .mockResolvedValue(true);
 
-      const { service, db } = makeService();
-      mockEmptyDeletionFence(db);
+      const { service } = makeService();
 
       await expect(service.deleteChat(ownerUserId, chat.id)).resolves.toBe(
         true,
@@ -998,8 +975,7 @@ describe('ChatsService message windows, updates and forks', () => {
       vi.spyOn(ChatsRepository.prototype, 'deleteById').mockResolvedValue(
         false,
       );
-      const { service, db } = makeService();
-      mockEmptyDeletionFence(db);
+      const { service } = makeService();
 
       await expect(service.deleteChat(ownerUserId, chat.id)).resolves.toBe(
         false,

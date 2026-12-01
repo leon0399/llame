@@ -1,6 +1,5 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
-import { ExecutionPathsModule } from '../execution-paths/execution-paths.module';
 import { GitStateModule } from '../git-state/git-state.module';
 import { MachinesModule } from '../machines/machines.module';
 import { MediaModule } from '../media/media.module';
@@ -40,7 +39,6 @@ import { SharedChatsController } from './shared-chats.controller';
 @Module({
   imports: [
     AuthModule,
-    ExecutionPathsModule,
     GitStateModule,
     MachinesModule,
     MediaModule,

@@ -8,11 +8,9 @@ import {
   JobSchema,
   JobService,
   JobState,
-  ListPathsResponseSchema,
 } from '@workspace/machine-protocol';
 import { type BashResult } from './bash-contract';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { asDouble } from '../testing/support';
 import { type Db } from '../db/tenant-db.service';
 import type { Chat, ChatJob } from '../db/schema';
 import { ChatsRepository } from '../chats/chats-repository';
@@ -23,7 +21,6 @@ import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { MachineConnector } from '../machines/machine-connector.service';
-import type { MachineSession } from '../machines/machine-session';
 import { bashTool } from './bash';
 import { toToolResult } from './bash-result';
 import { runTool } from './runner';
@@ -86,51 +83,6 @@ function runStage(
     { startOnSettlement: () => Promise.resolve(undefined) },
     { wakeForChatInTransaction: () => Promise.resolve(false) },
   );
-}
-
-function configureExecutionPaths(
-  connector: MachineConnector,
-  jobs: BashJobRegistry,
-): BashJobRegistry {
-  vi.spyOn(connector, 'request').mockResolvedValue({
-    kind: 'directory',
-    isLink: false,
-    realPath: '/srv/work',
-  });
-  vi.spyOn(connector, 'executionPathsClient').mockResolvedValue({
-    client: asDouble<MachineSession['executionPathsClient']>({
-      listPaths: () =>
-        Promise.resolve(
-          create(ListPathsResponseSchema, {
-            paths: [{ path: '/srv', recursive: true }],
-          }),
-        ),
-    }),
-    callOptions: () => ({}),
-    ended: new Promise(() => undefined),
-    instanceId: '00000000-0000-4000-8000-000000000013',
-  });
-  Object.defineProperty(jobs, 'executionPaths', {
-    value: {
-      admit: () =>
-        Promise.resolve({
-          useId: '00000000-0000-4000-8000-000000000014',
-          ownerUserId: 'owner',
-          machineName: 'host-a',
-          machineInstanceId: '00000000-0000-4000-8000-000000000013',
-          ack: {
-            epoch: '00000000-0000-4000-8000-000000000015',
-            evidenceId: '00000000-0000-4000-8000-000000000016',
-          },
-        }),
-      settleConfirmed: () => Promise.resolve(undefined),
-      settleConfirmedByUse: () => Promise.resolve(undefined),
-      markUnknown: () => Promise.resolve(undefined),
-      promoteExistingInTransaction: () => Promise.resolve(undefined),
-    },
-  });
-
-  return jobs;
 }
 
 describe('bash input validation', () => {
@@ -267,14 +219,11 @@ describe('bash daemon job dispatch', () => {
 
     const tenantDb = testContext().tenantDb;
 
-    const bashJobs = configureExecutionPaths(
+    const bashJobs = new BashJobRegistry(
+      tenantDb,
       connector,
-      new BashJobRegistry(
-        tenantDb,
-        connector,
-        { config: BUILT_IN_DEFAULTS },
-        runStage(tenantDb),
-      ),
+      { config: BUILT_IN_DEFAULTS },
+      runStage(tenantDb),
     );
 
     await expect(
@@ -441,14 +390,11 @@ describe('bash daemon job dispatch', () => {
 
     const context = testContext();
 
-    const bashJobs = configureExecutionPaths(
+    const bashJobs = new BashJobRegistry(
+      context.tenantDb,
       connector,
-      new BashJobRegistry(
-        context.tenantDb,
-        connector,
-        { config: BUILT_IN_DEFAULTS },
-        runStage(context.tenantDb),
-      ),
+      { config: BUILT_IN_DEFAULTS },
+      runStage(context.tenantDb),
     );
 
     await expect(
@@ -536,14 +482,11 @@ describe('bash daemon job dispatch', () => {
       'deleteRunning',
     );
 
-    const bashJobs = configureExecutionPaths(
+    const bashJobs = new BashJobRegistry(
+      context.tenantDb,
       connector,
-      new BashJobRegistry(
-        context.tenantDb,
-        connector,
-        { config: BUILT_IN_DEFAULTS },
-        runStage(context.tenantDb),
-      ),
+      { config: BUILT_IN_DEFAULTS },
+      runStage(context.tenantDb),
     );
 
     await expect(
@@ -573,14 +516,11 @@ describe('bash daemon job dispatch', () => {
 
     const jobsClient = vi.spyOn(connector, 'jobsClient');
 
-    const bashJobs = configureExecutionPaths(
+    const bashJobs = new BashJobRegistry(
+      context.tenantDb,
       connector,
-      new BashJobRegistry(
-        context.tenantDb,
-        connector,
-        { config: BUILT_IN_DEFAULTS },
-        runStage(context.tenantDb),
-      ),
+      { config: BUILT_IN_DEFAULTS },
+      runStage(context.tenantDb),
     );
 
     await expect(

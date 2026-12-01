@@ -4,7 +4,6 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 import { createFailoverDecision } from '../models/model-failover';
 import { PostgresChangeListener } from '../live/change-listener';
 import { CompactionModule } from '../compaction/compaction.module';
-import { ExecutionPathsModule } from '../execution-paths/execution-paths.module';
 import { DecisionsModule } from '../decisions/decisions.module';
 import { RecencyDigestModule } from '../chats/recency-digest.module';
 import { GitStateModule } from '../git-state/git-state.module';
@@ -63,7 +62,6 @@ import { CompactionRunService } from './compaction-run.service';
     RunQueueModule,
     ModelsModule,
     CompactionModule,
-    ExecutionPathsModule,
     DecisionsModule,
     KnowledgeModule,
     SkillsModule,
@@ -121,6 +119,6 @@ import { CompactionRunService } from './compaction-run.service';
       useValue: createInstructionsProducer(),
     },
   ],
-  exports: [RunQueueModule, RunStreamBridgeService, ExecutionPathsModule],
+  exports: [RunQueueModule, RunStreamBridgeService],
 })
 export class RunWorkerModule {}

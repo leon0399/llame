@@ -69,8 +69,6 @@ export type MachineRequestOptions = {
   readonly machineName?: string;
   readonly signal?: AbortSignal;
   readonly budgetMs?: number;
-  /** Server-built owner/control read purpose; native Run calls never set it. */
-  readonly controlRead?: boolean;
   readonly envelope?: MachineRequestEnvelope;
   readonly onNotification?: (notification: {
     readonly method: string;
@@ -246,12 +244,6 @@ export class MachineSession {
   }
   get jobsClient(): Client<typeof JobService> {
     return this.clients.jobs;
-  }
-  get executionPathsClient(): Client<typeof MachineService> {
-    return this.clients.machine;
-  }
-  get gitClient(): Client<typeof GitService> {
-    return this.clients.git;
   }
   ready(): Promise<HelloResult> {
     this.handshake ??= this.performHandshake();

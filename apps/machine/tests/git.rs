@@ -433,9 +433,9 @@ async fn worktree_mutations_reject_empty_request_ids() {
     ));
     let response = client
         .delete_worktree(DeleteWorktreeRequest {
+            force: false,
             request_id: String::new(),
             path: absolute(&valid_path),
-            ..Default::default()
         })
         .await
         .unwrap()
@@ -601,7 +601,7 @@ async fn worktree_create_list_delete_and_invalid_branch() {
     repository(&repo);
     let path = root.join("linked");
     let (mut child, channel) = machine.attach().await;
-    let mut client = GitServiceClient::new(channel.clone());
+    let mut client = GitServiceClient::new(channel);
     let invalid = client
         .create_worktree(CreateWorktreeRequest {
             request_id: "bad".into(),
@@ -664,9 +664,12 @@ async fn worktree_create_list_delete_and_invalid_branch() {
         panic!("worktree list failed")
     };
     assert_eq!(wts.worktrees.len(), 2);
-    let deletion = prepared_delete(channel, &path).await;
     let response = client
-        .delete_worktree(deletion.clone())
+        .delete_worktree(DeleteWorktreeRequest {
+            force: false,
+            request_id: "delete-1".into(),
+            path: absolute(&path),
+        })
         .await
         .unwrap()
         .into_inner();
@@ -675,7 +678,15 @@ async fn worktree_create_list_delete_and_invalid_branch() {
         Some(delete_worktree_response::Result::Deleted(_))
     ));
     assert!(!path.exists());
-    let replay = client.delete_worktree(deletion).await.unwrap().into_inner();
+    let replay = client
+        .delete_worktree(DeleteWorktreeRequest {
+            force: false,
+            request_id: "delete-1".into(),
+            path: absolute(&path),
+        })
+        .await
+        .unwrap()
+        .into_inner();
     assert!(matches!(
         replay.result,
         Some(delete_worktree_response::Result::Deleted(_))
@@ -1697,38 +1708,13 @@ async fn xdg_config_home_ignore_does_not_qualify_a_file() {
     );
 }
 
-async fn prepared_delete(channel: tonic::transport::Channel, path: &Path) -> DeleteWorktreeRequest {
-    let id = uuid::Uuid::new_v4().to_string();
-    let response = machine_protocol::v1::machine_service_client::MachineServiceClient::new(channel)
-        .prepare_worktree_removal(machine_protocol::v1::PrepareWorktreeRemovalRequest {
-            operation_id: id.clone(),
-            path: absolute(path),
-            force: false,
-        })
-        .await
-        .unwrap()
-        .into_inner();
-    let Some(machine_protocol::v1::prepare_worktree_removal_response::Result::Ack(ack)) =
-        response.result
-    else {
-        panic!("removal guard refused")
-    };
-    DeleteWorktreeRequest {
-        request_id: id,
-        path: absolute(path),
-        force: false,
-        removal_guard: Some(ack),
-    }
-}
-
-async fn delete(
-    client: &mut Client,
-    channel: tonic::transport::Channel,
-    path: &Path,
-) -> delete_worktree_response::Result {
-    let request = prepared_delete(channel, path).await;
+async fn delete(client: &mut Client, path: &Path) -> delete_worktree_response::Result {
     client
-        .delete_worktree(request)
+        .delete_worktree(DeleteWorktreeRequest {
+            force: false,
+            request_id: format!("delete-{}", path.display()),
+            path: absolute(path),
+        })
         .await
         .unwrap()
         .into_inner()
@@ -1744,12 +1730,12 @@ async fn an_edited_ignored_copy_does_not_block_removal() {
     write(&repo.join(".env"), "SECRET=1\n");
     write(&repo.join(".worktreeinclude"), ".env\n");
     let (mut child, channel) = machine.attach().await;
-    let mut client = GitServiceClient::new(channel.clone());
+    let mut client = GitServiceClient::new(channel);
     let path = machine.root().join("seeded");
     created(&mut client, &repo, &path).await;
     write(&path.join(".env"), "SECRET=edited\n");
     assert!(matches!(
-        delete(&mut client, channel, &path).await,
+        delete(&mut client, &path).await,
         delete_worktree_response::Result::Deleted(_)
     ));
     assert!(!path.exists());
@@ -1770,7 +1756,7 @@ async fn a_tracked_overwrite_blocks_removal_as_dirty() {
     write(&repo.join(".env"), "source\n");
     write(&repo.join(".worktreeinclude"), ".env\n");
     let (mut child, channel) = machine.attach().await;
-    let mut client = GitServiceClient::new(channel.clone());
+    let mut client = GitServiceClient::new(channel);
     let path = machine.root().join("differing");
     let result = create(
         &mut client,
@@ -1785,7 +1771,7 @@ async fn a_tracked_overwrite_blocks_removal_as_dirty() {
         create_worktree_response::Result::Worktree(_)
     ));
     assert!(matches!(
-        delete(&mut client, channel, &path).await,
+        delete(&mut client, &path).await,
         delete_worktree_response::Result::Failure(_)
     ));
     assert!(path.exists());

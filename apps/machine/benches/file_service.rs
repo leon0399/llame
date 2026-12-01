@@ -6,7 +6,7 @@
 use std::{fs, sync::Arc};
 
 use criterion::{BenchmarkId, Criterion, Throughput, criterion_group, criterion_main};
-use machine_core::{Config, ConfigHandle, Context, ExecutionPathRegistry};
+use machine_core::{Config, ConfigHandle, Context};
 use machine_protocol::v1::{
     FileFailureReason, ReplaceTextRequest, SearchBounds, SearchFilesRequest, SearchStop,
     file_service_client::FileServiceClient, replace_text_response, search_files_response,
@@ -42,7 +42,6 @@ impl Fixture {
             config: Arc::new(
                 ConfigHandle::open(config_path).expect("load benchmark configuration"),
             ),
-            execution_paths: Arc::new(ExecutionPathRegistry::new()),
             config_dir: root.clone(),
             state_dir: root.join("state"),
         };

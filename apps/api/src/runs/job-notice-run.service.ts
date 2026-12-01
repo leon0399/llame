@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import { Inject, Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
@@ -9,7 +9,6 @@ import { createRunForMessage, runSelectionFields } from '../chats/run-creation';
 import { storeSelectionUpdate } from '../chats/selection-update';
 import { type ChatDelivery, type ChatJob, runs, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
@@ -33,10 +32,6 @@ type ChatOwner = Pick<ChatJob, 'chatId' | 'ownerUserId'>;
 
 @Injectable()
 export class JobNoticeRunService {
-  @Optional()
-  @Inject(ExecutionPathAdmissionService)
-  private readonly executionPaths?: ExecutionPathAdmissionService;
-
   constructor(
     @Inject(ModelsService)
     private readonly models: ModelSelectionValidator,
@@ -255,7 +250,6 @@ export class JobNoticeRunService {
         ...runSelectionFields(resolved),
         origin,
         targetRunId: randomUUID(),
-        executionPaths: this.executionPaths,
       },
       message,
     );

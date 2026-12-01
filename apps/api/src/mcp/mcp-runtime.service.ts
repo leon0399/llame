@@ -7,7 +7,6 @@ import {
 import {
   McpProtocolUnsupportedError,
   McpServerClient,
-  type McpNativePathCapability,
   type McpCallOutcome,
   type McpDiscoveredTool,
   type McpDiscoveryResult,
@@ -30,8 +29,7 @@ import {
 import { capHeadResult } from '../tools/artifacts/spill';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
-import { type AdmittedExecutionPath } from '../execution-paths/execution-path-admission.service';
-import { type Tool, type ToolContext, type ToolResult } from '../tools/types';
+import { type Tool, type ToolContext } from '../tools/types';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 import {
   frozenRuntimeDefinition,
@@ -67,9 +65,7 @@ export const STDIO_MAX_FAST_ATTEMPTS = 5;
  */
 export const STDIO_STABLE_AFTER_MS = 60_000;
 
-export type McpRuntimeClient = Pick<McpServerClient, 'discover' | 'close'> & {
-  readonly nativePath?: () => McpNativePathCapability | undefined;
-};
+export type McpRuntimeClient = Pick<McpServerClient, 'discover' | 'close'>;
 
 export type McpRuntimeServerState = Readonly<{
   serverId: string;
@@ -149,27 +145,6 @@ type ConnectionContext = Readonly<{
   generation: number;
   client: McpRuntimeClient;
 }>;
-
-type McpDispatchInput = {
-  readonly context: ToolContext;
-  readonly args: UnknownRecord;
-  readonly toolId: string;
-  readonly execute: McpToolExecutor;
-  readonly nativePath?: McpNativePathCapability;
-  readonly machineName?: string;
-};
-
-function unknownMcpOutcome(): McpCallOutcome {
-  return {
-    disposition: 'reconnect',
-    result: {
-      status: 'error',
-      type: 'outcome_unknown',
-      message:
-        'The MCP operation may have executed; inspect the current state before retrying. It will not be repeated automatically.',
-    },
-  };
-}
 
 /** Whether this server is a child process — on this host, or on a Machine —
  *  which is what the fast-retry budget below is sized for. */
@@ -637,196 +612,52 @@ export class McpRuntimeService
 
   /** Records MCP dispatches before invocation for Run recovery. */
   private async executeMcpDispatch(
-    input: McpDispatchInput,
+    context: ToolContext,
+    args: UnknownRecord,
+    toolId: string,
+    execute: McpToolExecutor,
   ): Promise<McpCallOutcome> {
-    const { context, toolId, nativePath, machineName } = input;
     const runId = context.runId;
     const toolCallId = context.toolCallId ?? toolId;
 
-    if (runId === undefined) {
-      return this.invokeMcp(input, undefined);
-    }
+    if (runId !== undefined) {
+      context.abortSignal?.throwIfAborted();
 
-    context.abortSignal?.throwIfAborted();
-
-    const prior = await this.recordMcpAttempt({
-      context,
-      runId,
-      toolCallId,
-      toolId,
-    });
-
-    if (prior !== undefined) return { disposition: 'none', result: prior };
-
-    this.afterMcpAttempt(context);
-
-    const admission = await this.admitNativeMcpUse({
-      context,
-      runId,
-      toolCallId,
-      nativePath,
-      machineName,
-    });
-
-    if (admission !== undefined && 'result' in admission) {
-      return this.persistMcpResult(context, runId, toolCallId, admission);
-    }
-
-    const nativeHandle = admission;
-
-    const observed = await this.invokeMcp(input, nativeHandle);
-
-    const persisted = await this.persistMcpResult(
-      context,
-      runId,
-      toolCallId,
-      observed,
-    );
-
-    if (nativeHandle !== undefined)
-      await this.settleNativeMcpUse(context, nativeHandle, persisted);
-
-    return persisted;
-  }
-
-  private afterMcpAttempt(context: ToolContext): void {
-    context.onMcpDispatchRecorded?.();
-    context.abortSignal?.throwIfAborted();
-  }
-
-  private recordMcpAttempt(input: {
-    context: ToolContext;
-    runId: string;
-    toolCallId: string;
-    toolId: string;
-  }): Promise<ToolResult | undefined> {
-    return input.context.tenantDb.runAs(input.context.userId, (db) =>
-      new NativeFilesRepository(db).begin({
-        runId: input.runId,
-        userId: input.context.userId,
-        fence: { bound: false },
-        deliverySequence: input.context.nativeDeliverySequence,
-        attemptId: input.context.attemptId,
-        toolCallId: input.toolCallId,
-        operation: 'mcp',
-        path: input.toolId,
-      }),
-    );
-  }
-
-  private async admitNativeMcpUse(input: {
-    context: ToolContext;
-    runId: string;
-    toolCallId: string;
-    nativePath: McpNativePathCapability | undefined;
-    machineName: string | undefined;
-  }): Promise<AdmittedExecutionPath | McpCallOutcome | undefined> {
-    const { context, runId, toolCallId, nativePath, machineName } = input;
-
-    if (nativePath === undefined) return undefined;
-
-    if (context.executionPaths === undefined || machineName === undefined) {
-      return {
-        disposition: 'call_local',
-        result: {
-          status: 'error',
-          type: 'executor_unavailable',
-          message: 'The MCP tool is unavailable.',
-        },
-      };
-    }
-
-    try {
-      return await context.executionPaths.admit({
-        ownerUserId: context.userId,
-        chatId: context.chatId,
-        runId,
-        source: { kind: 'native_attempt', toolCallId },
-        machineName,
-        canonicalPath: nativePath.canonicalPath,
-        fileOperation: false,
-      });
-    } catch {
-      return {
-        disposition: 'call_local',
-        result: {
-          status: 'error',
-          type: 'executor_unavailable',
-          message: 'The MCP tool is unavailable.',
-        },
-      };
-    }
-  }
-
-  private async invokeMcp(
-    input: McpDispatchInput,
-    nativeHandle: AdmittedExecutionPath | undefined,
-  ): Promise<McpCallOutcome> {
-    const { context, args, toolId, execute, nativePath } = input;
-    const toolCallId = context.toolCallId ?? toolId;
-
-    try {
-      const invoke = () =>
-        execute(args, {
+      const prior = await context.tenantDb.runAs(context.userId, (db) =>
+        new NativeFilesRepository(db).begin({
+          runId,
+          userId: context.userId,
+          fence: { bound: false },
+          deliverySequence: context.nativeDeliverySequence,
+          attemptId: context.attemptId,
           toolCallId,
-          messages: [],
-          abortSignal: context.abortSignal,
-        });
+          operation: 'mcp',
+          path: toolId,
+        }),
+      );
 
-      const outcome =
-        nativeHandle === undefined || nativePath === undefined
-          ? await invoke()
-          : await nativePath.withExecutionPathAck(nativeHandle.ack, invoke);
-
-      return {
-        ...outcome,
-        result: await capHeadResult(context, toolId, outcome.result),
-      };
-    } catch {
-      if (nativeHandle !== undefined && context.executionPaths !== undefined) {
-        await context.executionPaths
-          .markUnknown({
-            ownerUserId: context.userId,
-            useId: nativeHandle.useId,
-          })
-          .catch(() => undefined);
+      if (prior !== undefined) {
+        return { disposition: 'none', result: prior };
       }
 
-      return unknownMcpOutcome();
-    }
-  }
-
-  private async settleNativeMcpUse(
-    context: ToolContext,
-    handle: AdmittedExecutionPath,
-    outcome: McpCallOutcome,
-  ): Promise<void> {
-    const executionPaths = context.executionPaths;
-
-    if (executionPaths === undefined) return;
-
-    const known =
-      outcome.disposition !== 'reconnect' &&
-      (outcome.result.status === 'success' ||
-        (outcome.result.status === 'error' &&
-          (outcome.result.type === 'remote_error' ||
-            outcome.result.type === 'invalid_input')));
-
-    if (!known) {
-      await executionPaths
-        .markUnknown({ ownerUserId: context.userId, useId: handle.useId })
-        .catch(() => undefined);
-
-      return;
+      context.onMcpDispatchRecorded?.();
+      context.abortSignal?.throwIfAborted();
     }
 
-    await executionPaths
-      .settleConfirmed(handle)
-      .catch(() =>
-        executionPaths
-          .markUnknown({ ownerUserId: context.userId, useId: handle.useId })
-          .catch(() => undefined),
-      );
+    const outcome = await execute(args, {
+      toolCallId,
+      messages: [],
+      abortSignal: context.abortSignal,
+    });
+
+    const observed = {
+      ...outcome,
+      result: await capHeadResult(context, toolId, outcome.result),
+    };
+
+    if (runId === undefined) return observed;
+
+    return this.persistMcpResult(context, runId, toolCallId, observed);
   }
 
   private async persistMcpResult(
@@ -862,6 +693,7 @@ export class McpRuntimeService
     discovered: McpDiscoveredTool,
     declarationHash: string,
   ): Tool {
+    const { record, generation, client } = connection;
     const definition = discovered.definition;
 
     return Object.freeze({
@@ -869,88 +701,37 @@ export class McpRuntimeService
       description: definition.description,
       classification: 'unverified',
       inputSchema: definition.inputSchema,
-      execute: (context: ToolContext, args: UnknownRecord) =>
-        this.runMcpExecutor({
-          connection,
-          definition,
-          declarationHash,
-          execute: discovered.execute,
+      execute: async (context: ToolContext, args: UnknownRecord) => {
+        const current = record.catalog.entries.get(definition.id);
+
+        if (
+          this.shuttingDown ||
+          record.generation !== generation ||
+          record.client !== client ||
+          record.state !== 'ready' ||
+          current?.declarationHash !== declarationHash
+        ) {
+          return {
+            status: 'error',
+            type: 'not_available',
+            message: `Tool "${definition.id}" is not available.`,
+          } as const;
+        }
+
+        const outcome = await this.executeMcpDispatch(
           context,
           args,
-        }),
+          definition.id,
+          discovered.execute,
+        );
+
+        if (outcome.disposition === 'reconnect') {
+          this.handleDisconnect(record, generation, client);
+        }
+
+        return outcome.result;
+      },
     });
-  }
-
-  private async runMcpExecutor(input: {
-    connection: ConnectionContext;
-    definition: McpDiscoveredTool['definition'];
-    declarationHash: string;
-    execute: McpToolExecutor;
-    context: ToolContext;
-    args: UnknownRecord;
-  }): Promise<ToolResult> {
-    const { connection, definition, declarationHash, context, args } = input;
-    const current = connection.record.catalog.entries.get(definition.id);
-
-    if (
-      !this.executorIsCurrent(
-        connection,
-        current?.declarationHash,
-        declarationHash,
-      )
-    ) {
-      return {
-        status: 'error',
-        type: 'not_available',
-        message: `Tool "${definition.id}" is not available.`,
-      };
-    }
-
-    const outcome = await this.executeMcpDispatch({
-      context,
-      args,
-      toolId: definition.id,
-      execute: input.execute,
-      ...this.nativeMcpInput(connection.record, connection.client),
-    });
-
-    if (outcome.disposition === 'reconnect')
-      this.handleDisconnect(
-        connection.record,
-        connection.generation,
-        connection.client,
-      );
-
-    return outcome.result;
-  }
-
-  private nativeMcpInput(
-    record: ServerRecord,
-    client: McpRuntimeClient,
-  ): Pick<McpDispatchInput, 'nativePath' | 'machineName'> {
-    return {
-      nativePath: client.nativePath?.(),
-      machineName:
-        record.definition.transport === 'machine'
-          ? record.definition.machine
-          : undefined,
-    };
-  }
-
-  private executorIsCurrent(
-    connection: ConnectionContext,
-    currentHash: string | undefined,
-    declarationHash: string,
-  ): boolean {
-    const { record, generation, client } = connection;
-
-    return (
-      !this.shuttingDown &&
-      record.generation === generation &&
-      record.client === client &&
-      record.state === 'ready' &&
-      currentHash === declarationHash
-    );
   }
 
   private failCurrentOperation(

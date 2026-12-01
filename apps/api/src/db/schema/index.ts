@@ -8,8 +8,6 @@ export * from './chat-jobs';
 
 export * from './chats';
 
-export * from './execution-paths';
-
 export * from './identity';
 
 export * from './knowledge-spaces';

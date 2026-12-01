@@ -101,7 +101,7 @@ const reject: PermissionDecision = {
 };
 
 function summary(row: Checkout): CheckoutSummary {
-  return { ...row, chatIds: [], leaseChatId: null, removalState: null };
+  return { ...row, chatIds: [], leaseChatId: null };
 }
 
 function makeService(
@@ -385,7 +385,6 @@ describe('CheckoutInventoryService', () => {
       'leaseChatId',
       'parentCheckoutId',
       'path',
-      'removalState',
       'repositoryId',
     ]);
     expect(result.complete).toBe(false);

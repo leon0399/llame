@@ -1107,46 +1107,6 @@ describe('Workspace host tools', () => {
     expect(cell.commit).toHaveBeenNthCalledWith(1, onLocal(root));
     expect(cell.commit).toHaveBeenNthCalledWith(2, onLocal(nextRoot));
   });
-
-  it('admits a root use before committing the Workspace binding', async () => {
-    const admission = {
-      admit: vi.fn().mockResolvedValue({
-        useId: 'use-1',
-        ownerUserId: 'owner-1',
-        machineName: LOCAL,
-        machineInstanceId: 'instance-1',
-        ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
-      }),
-      markUnknown: vi.fn(),
-      settleConfirmed: vi.fn(),
-    };
-
-    const enter = vi
-      .spyOn(WorkspaceBindingRepository.prototype, 'enter')
-      .mockResolvedValue({
-        status: 'bound',
-        previousRoot: null,
-        generation: 1,
-      });
-
-    await enterWorkspaceTool.execute(context({ executionPaths: admission }), {
-      path: root,
-    });
-
-    expect(admission.admit).toHaveBeenCalledWith({
-      ownerUserId: 'owner-1',
-      chatId: 'chat-1',
-      runId: 'run-1',
-      source: { kind: 'run_root' },
-      machineName: LOCAL,
-      canonicalPath: onLocal(root),
-      fileOperation: false,
-    });
-    expect(admission.admit.mock.invocationCallOrder[0]).toBeLessThan(
-      enter.mock.invocationCallOrder[0] ?? Number.MAX_SAFE_INTEGER,
-    );
-  });
-
   it('keeps Workspace MCP state and transfers only a started attempt', async () => {
     const { additions } = seededAdditions();
     additions.disableAll();
@@ -1801,7 +1761,6 @@ describe('Machine Workspace entry', () => {
     });
     expect(request).toHaveBeenCalledWith('devl', 'fs.stat', expect.anything(), {
       signal: controller.signal,
-      controlRead: true,
     });
     expect(enter).not.toHaveBeenCalled();
   });

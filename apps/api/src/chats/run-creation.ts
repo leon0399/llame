@@ -9,16 +9,10 @@ import { ConflictException } from '@nestjs/common';
 
 import { type Message, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { isInflightUniqueViolation } from './inflight-unique-violation';
 import { notifyRunControl } from '../runs/run-control';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { type PermissionMode } from '../tools/permissions/permission-mode';
-import {
-  beginPendingRootAdmission,
-  type PendingRootAdmission,
-} from './run-root-admission';
-import { ChatsRepository } from './chats-repository';
 
 /** What every follow-up Run records about the Run it acts on. */
 type FollowUpRunIdentity = {
@@ -100,28 +94,7 @@ export type CreateRunForMessageInput = RunSelection & {
   followUpAction?: 'continue' | 'regenerate';
   origin?: Run['origin'];
   sourceRunId?: string;
-  executionPaths?: ExecutionPathAdmissionService;
 };
-
-async function beginRootForCreatedRun(
-  tx: Db,
-  input: CreateRunForMessageInput,
-  runId: string,
-): Promise<PendingRootAdmission | undefined> {
-  if (input.executionPaths === undefined) return undefined;
-
-  const chat = await new ChatsRepository(tx).lock(input.chatId, input.userId);
-
-  if (chat === undefined) throw new ConflictException('Chat not found');
-
-  return beginPendingRootAdmission(input.executionPaths, {
-    tx,
-    userId: input.userId,
-    chatId: input.chatId,
-    runId,
-    chat,
-  });
-}
 
 /**
  * The Run row, atomically with canceling any (defensively impossible, but
@@ -134,7 +107,7 @@ export async function createRunForMessage(
   tx: Db,
   input: CreateRunForMessageInput,
   userMessage: Message,
-): Promise<{ run: Run; rootAdmission?: PendingRootAdmission }> {
+): Promise<{ run: Run }> {
   const runsRepo = new RunsRepository(tx);
   const eventsRepo = new RunEventsRepository(tx);
 
@@ -152,8 +125,6 @@ export async function createRunForMessage(
   }
 
   const run = await createRunRow(tx, input, userMessage);
-  const rootAdmission = await beginRootForCreatedRun(tx, input, run.id);
-
   const followUp = input.followUp;
   await eventsRepo.append(run.id, 'run.created', {
     chatId: input.chatId,
@@ -179,10 +150,7 @@ export async function createRunForMessage(
     });
   }
 
-  return {
-    run,
-    ...(rootAdmission !== undefined && { rootAdmission }),
-  };
+  return { run };
 }
 
 /** What a `/compact` Run records; every field the selection resolved. */

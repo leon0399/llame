@@ -15,19 +15,12 @@ import {
   type RegisterCheckoutInput,
 } from './checkout-registration.service';
 import { notFound, repositoryFailure, worktreesPresent } from './failure';
-import {
-  RepositoriesRepository,
-  type CheckoutRemovalState,
-} from './repositories.repository';
-import { prepareCheckoutUnregister } from './checkout-removal-fence';
-
-export type { CheckoutRemovalState } from './repositories.repository';
+import { RepositoriesRepository } from './repositories.repository';
 
 /** One checkout as the owner reads it: the row plus who is bound to it. */
 export type CheckoutSummary = Checkout & {
   readonly chatIds: ReadonlyArray<string>;
   readonly leaseChatId: string | null;
-  readonly removalState: CheckoutRemovalState;
 };
 
 @Injectable()
@@ -117,21 +110,6 @@ export class CheckoutsService {
   /** Row-only deletion: the directory on the executor is never touched. */
   async deleteCheckout(ownerUserId: string, checkoutId: string): Promise<void> {
     await this.tenantDb.runAs(ownerUserId, async (tx) => {
-      const eligibility = await prepareCheckoutUnregister(
-        tx,
-        ownerUserId,
-        checkoutId,
-      );
-
-      if (eligibility === 'not_found') throw notFound();
-
-      if (eligibility === 'protected') {
-        throw repositoryFailure(
-          'worktree_removal_pending',
-          'A worktree removal remains unresolved. Metadata cannot be removed until it is resolved.',
-        );
-      }
-
       const repository = new RepositoriesRepository(tx);
 
       // A `main` row with worktree children would cascade them while their
@@ -171,16 +149,10 @@ async function summarize(
     rows.flatMap((row) => (row.kind === 'worktree' ? [row.id] : [])),
   );
 
-  const removalStates = await repository.checkoutRemovalStates(
-    ownerUserId,
-    rows.map((row) => row.id),
-  );
-
   return rows.map((row) => ({
     ...row,
     chatIds: bound.get(row.path) ?? [],
     leaseChatId: leases.get(row.id) ?? null,
-    removalState: removalStates.get(row.id) ?? null,
   }));
 }
 

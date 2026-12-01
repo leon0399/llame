@@ -1,1 +1,0 @@
-ALTER TABLE "chat_jobs" ADD COLUMN "cwd" text;

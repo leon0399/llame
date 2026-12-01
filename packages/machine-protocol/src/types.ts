@@ -33,12 +33,6 @@ export type RequestEnvelope = {
   readonly trace?: RequestTrace;
 };
 
-/** Private Run-native path proof, built by the trusted execution boundary. */
-export type ExecutionPathAckValue = {
-  readonly epoch: string;
-  readonly evidenceId: string;
-};
-
 export type HelloParams = {
   readonly protocolVersion: number;
   readonly hubVersion: string;
@@ -103,7 +97,6 @@ export type FsListEntry = {
 export type FsListParams = {
   readonly envelope: RequestEnvelope;
   readonly path: string;
-  readonly executionPathAck?: ExecutionPathAckValue;
 };
 
 export type FsListResult =
@@ -127,7 +120,6 @@ export type FsReadParams = {
   readonly envelope: RequestEnvelope;
   readonly path: string;
   readonly options: NativeDisplayOptions;
-  readonly executionPathAck?: ExecutionPathAckValue;
 };
 
 /** The failure vocabulary of `@workspace/native-file-tools`; a refusal is a
@@ -204,7 +196,6 @@ export type FsMutateParams = {
   readonly options: NativeDisplayOptions;
   readonly oldText: string;
   readonly newText: string;
-  readonly executionPathAck?: ExecutionPathAckValue;
 };
 
 export type FsWriteParams = {
@@ -213,7 +204,6 @@ export type FsWriteParams = {
   readonly options: NativeDisplayOptions;
   readonly content: string;
   readonly replace?: boolean;
-  readonly executionPathAck?: ExecutionPathAckValue;
 };
 
 /** Display-only data for the owner UI: the exact replaced and replacement
@@ -262,7 +252,6 @@ export type FsMutateResult = NativeMutationResult | NativeFailureResult;
 export type FsBytesParams = {
   readonly envelope: RequestEnvelope;
   readonly path: string;
-  readonly executionPathAck?: ExecutionPathAckValue;
 };
 
 export type FsBytesChunk = {
@@ -302,7 +291,6 @@ export type FsGrepParams = {
   /** The daemon's own page key, issued for the same search inputs. */
   readonly cursor?: string;
   readonly bounds: FsGrepBounds;
-  readonly executionPathAck?: ExecutionPathAckValue;
 };
 
 /** The skips a walk counts, by kind; the same vocabulary as the local walk. */
@@ -477,6 +465,7 @@ export type MachineMethodParams = {
   readonly "fs.write": FsWriteParams;
   readonly "fs.bytes": FsBytesParams;
   readonly "fs.grep": FsGrepParams;
+  readonly "proc.bash": ProcBashParams;
   readonly "mcp.servers": McpServersParams;
   readonly "mcp.open": McpOpenParams;
   readonly "git.inspect": GitInspectParams;
@@ -498,6 +487,7 @@ export type MachineMethodResults = {
   readonly "fs.write": FsMutateResult;
   readonly "fs.bytes": FsBytesResult;
   readonly "fs.grep": FsGrepResult;
+  readonly "proc.bash": ProcBashResult;
   readonly "mcp.servers": McpServersResult;
   readonly "mcp.open": McpOpenResult;
   readonly "git.inspect": GitInspectResult;

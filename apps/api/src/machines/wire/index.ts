@@ -9,6 +9,7 @@ import type {
 } from '../machine-session.js';
 import { filesHandlers } from './files.js';
 import { gitHandlers } from './git.js';
+import { jobsHandlers } from './jobs.js';
 import { machineHandlers } from './machine.js';
 import { mcpHandlers } from './mcp.js';
 import { searchHandlers } from './search.js';
@@ -26,6 +27,7 @@ const handlers: WireHandlers = {
   ...searchHandlers,
   ...gitHandlers,
   ...mcpHandlers,
+  ...jobsHandlers,
   ...machineHandlers,
 };
 
