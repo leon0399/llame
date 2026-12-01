@@ -1,0 +1,1180 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "5d3d238d-5069-495c-a80a-1a1929e8ff5b",
+  "prevIds": ["891590cb-d80b-4e1e-bcee-2e77934bfef5"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "checkout_removal_operations"],
+      "writes": [
+        "s|tbl|public.checkout_removal_operations",
+        "n|tbl|public.checkout_removal_operations",
+        "e|tbl|public.checkout_removal_operations",
+        "n|rel|public.checkout_removal_operations",
+        "n|type|public.checkout_removal_operations",
+        "n|rel|public.checkout_removal_operations_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "execution_path_uses"],
+      "writes": [
+        "s|tbl|public.execution_path_uses",
+        "n|tbl|public.execution_path_uses",
+        "e|tbl|public.execution_path_uses",
+        "n|rel|public.execution_path_uses",
+        "n|type|public.execution_path_uses",
+        "n|rel|public.execution_path_uses_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "checkout_removal_operations",
+        "checkout_removal_operations_machine_active_idx"
+      ],
+      "writes": [
+        "s|idx|public.checkout_removal_operations_machine_active_idx",
+        "n|idx|public.checkout_removal_operations_machine_active_idx",
+        "e|idx|public.checkout_removal_operations_machine_active_idx",
+        "n|rel|public.checkout_removal_operations_machine_active_idx"
+      ],
+      "reads": [
+        "n|tbl|public.checkout_removal_operations",
+        "n|sch|public",
+        "n|col|public.checkout_removal_operations.machine_instance_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "checkout_removal_operations",
+        "checkout_removal_operations_active_checkout_idx"
+      ],
+      "writes": [
+        "s|idx|public.checkout_removal_operations_active_checkout_idx",
+        "n|idx|public.checkout_removal_operations_active_checkout_idx",
+        "e|idx|public.checkout_removal_operations_active_checkout_idx",
+        "n|rel|public.checkout_removal_operations_active_checkout_idx"
+      ],
+      "reads": [
+        "n|tbl|public.checkout_removal_operations",
+        "n|sch|public",
+        "n|col|public.checkout_removal_operations.checkout_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "execution_path_uses",
+        "execution_path_uses_machine_active_idx"
+      ],
+      "writes": [
+        "s|idx|public.execution_path_uses_machine_active_idx",
+        "n|idx|public.execution_path_uses_machine_active_idx",
+        "e|idx|public.execution_path_uses_machine_active_idx",
+        "n|rel|public.execution_path_uses_machine_active_idx"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "n|col|public.execution_path_uses.machine_instance_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "execution_path_uses",
+        "execution_path_uses_run_idx"
+      ],
+      "writes": [
+        "s|idx|public.execution_path_uses_run_idx",
+        "n|idx|public.execution_path_uses_run_idx",
+        "e|idx|public.execution_path_uses_run_idx",
+        "n|rel|public.execution_path_uses_run_idx"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "n|col|public.execution_path_uses.run_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "execution_path_uses",
+        "execution_path_uses_active_run_root_idx"
+      ],
+      "writes": [
+        "s|idx|public.execution_path_uses_active_run_root_idx",
+        "n|idx|public.execution_path_uses_active_run_root_idx",
+        "e|idx|public.execution_path_uses_active_run_root_idx",
+        "n|rel|public.execution_path_uses_active_run_root_idx"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "n|col|public.execution_path_uses.run_id",
+        "n|col|public.execution_path_uses.machine_instance_id",
+        "n|col|public.execution_path_uses.canonical_path"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "checkout_removal_operations"],
+      "writes": [
+        "s|fk|public.checkout_removal_operations.checkout_removal_operations_owner_user_id_users_id_fkey",
+        "n|fk|public.checkout_removal_operations.checkout_removal_operations_owner_user_id_users_id_fkey",
+        "e|fk|public.checkout_removal_operations.checkout_removal_operations_owner_user_id_users_id_fkey",
+        "n|con|public.checkout_removal_operations.checkout_removal_operations_owner_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.checkout_removal_operations",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.checkout_removal_operations.owner_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "checkout_removal_operations"],
+      "writes": [
+        "s|fk|public.checkout_removal_operations.checkout_removal_operations_checkout_owner_fk",
+        "n|fk|public.checkout_removal_operations.checkout_removal_operations_checkout_owner_fk",
+        "e|fk|public.checkout_removal_operations.checkout_removal_operations_checkout_owner_fk",
+        "n|con|public.checkout_removal_operations.checkout_removal_operations_checkout_owner_fk"
+      ],
+      "reads": [
+        "n|tbl|public.checkout_removal_operations",
+        "n|sch|public",
+        "n|tbl|public.checkouts",
+        "n|sch|public",
+        "n|col|public.checkout_removal_operations.owner_user_id",
+        "n|col|public.checkout_removal_operations.checkout_id",
+        "n|col|public.checkouts.owner_user_id",
+        "n|col|public.checkouts.id",
+        "e|uniqueness|public.checkouts.id.owner_user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "execution_path_uses"],
+      "writes": [
+        "s|fk|public.execution_path_uses.execution_path_uses_owner_user_id_users_id_fkey",
+        "n|fk|public.execution_path_uses.execution_path_uses_owner_user_id_users_id_fkey",
+        "e|fk|public.execution_path_uses.execution_path_uses_owner_user_id_users_id_fkey",
+        "n|con|public.execution_path_uses.execution_path_uses_owner_user_id_users_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "n|tbl|public.users",
+        "n|sch|public",
+        "n|col|public.execution_path_uses.owner_user_id",
+        "n|col|public.users.id",
+        "e|uniqueness|public.users.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "execution_path_uses"],
+      "writes": [
+        "s|fk|public.execution_path_uses.execution_path_uses_run_owner_fk",
+        "n|fk|public.execution_path_uses.execution_path_uses_run_owner_fk",
+        "e|fk|public.execution_path_uses.execution_path_uses_run_owner_fk",
+        "n|con|public.execution_path_uses.execution_path_uses_run_owner_fk"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "n|tbl|public.runs",
+        "n|sch|public",
+        "n|col|public.execution_path_uses.run_id",
+        "n|col|public.execution_path_uses.owner_user_id",
+        "n|col|public.runs.id",
+        "n|col|public.runs.user_id",
+        "e|uniqueness|public.runs.id.user_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "execution_path_uses"],
+      "writes": [
+        "s|fk|public.execution_path_uses.execution_path_uses_job_owner_fk",
+        "n|fk|public.execution_path_uses.execution_path_uses_job_owner_fk",
+        "e|fk|public.execution_path_uses.execution_path_uses_job_owner_fk",
+        "n|con|public.execution_path_uses.execution_path_uses_job_owner_fk"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "n|tbl|public.chat_jobs",
+        "n|sch|public",
+        "n|col|public.execution_path_uses.job_id",
+        "n|col|public.execution_path_uses.owner_user_id",
+        "n|col|public.chat_jobs.id",
+        "n|col|public.chat_jobs.owner_user_id",
+        "e|uniqueness|public.chat_jobs.id.owner_user_id"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "checkout_removal_operations"],
+      "writes": [
+        "s|pol|public.checkout_removal_operations.checkout_removal_operations_owner",
+        "n|pol|public.checkout_removal_operations.checkout_removal_operations_owner",
+        "e|pol|public.checkout_removal_operations.checkout_removal_operations_owner"
+      ],
+      "reads": [
+        "n|tbl|public.checkout_removal_operations",
+        "n|sch|public",
+        "e|rls|public.checkout_removal_operations"
+      ]
+    },
+    {
+      "statementType": "create_policy",
+      "statementTarget": ["table", "public", "execution_path_uses"],
+      "writes": [
+        "s|pol|public.execution_path_uses.execution_path_uses_owner",
+        "n|pol|public.execution_path_uses.execution_path_uses_owner",
+        "e|pol|public.execution_path_uses.execution_path_uses_owner"
+      ],
+      "reads": [
+        "n|tbl|public.execution_path_uses",
+        "n|sch|public",
+        "e|rls|public.execution_path_uses"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "checkout_removal_operations",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "execution_path_uses",
+        "isRlsEnabled": true,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "owner_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "machine_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "machine_instance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "canonical_path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "force",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "daemon_epoch",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "evidence_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "completed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "attested_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "attested_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "owner_user_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "run_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "job_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "tool_call_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "machine_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "machine_instance_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "canonical_path",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "daemon_epoch",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "evidence_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "settled_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "attested_by",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "attested_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_machine_active_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "machine_instance_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" NOT IN ('succeeded', 'failed')",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_active_checkout_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "checkout_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"state\" NOT IN ('succeeded', 'failed')",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_machine_active_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "machine_instance_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" <> 'settled'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_run_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_active_run_root_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "run_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "machine_instance_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "canonical_path",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"kind\" = 'run_root' AND \"state\" <> 'settled'",
+        "with": "",
+        "method": "btree",
+        "concurrently": false,
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_owner_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": ["owner_user_id"],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_checkout_owner_fk",
+        "nameExplicit": true,
+        "columns": ["owner_user_id", "checkout_id"],
+        "schemaTo": "public",
+        "tableTo": "checkouts",
+        "columnsTo": ["owner_user_id", "id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_owner_user_id_users_id_fkey",
+        "nameExplicit": false,
+        "columns": ["owner_user_id"],
+        "schemaTo": "public",
+        "tableTo": "users",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_run_owner_fk",
+        "nameExplicit": true,
+        "columns": ["run_id", "owner_user_id"],
+        "schemaTo": "public",
+        "tableTo": "runs",
+        "columnsTo": ["id", "user_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_job_owner_fk",
+        "nameExplicit": true,
+        "columns": ["job_id", "owner_user_id"],
+        "schemaTo": "public",
+        "tableTo": "chat_jobs",
+        "columnsTo": ["id", "owner_user_id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "RESTRICT",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_state_check",
+        "value": "\"state\" IN ('pending', 'sealed', 'unknown', 'incomplete', 'succeeded', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_path_check",
+        "value": "left(\"canonical_path\", 1) = '/'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_checkout_check",
+        "value": "\"checkout_id\" IS NOT NULL OR \"state\" IN ('succeeded', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_evidence_check",
+        "value": "(\"daemon_epoch\" IS NULL) = (\"evidence_id\" IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_sealed_check",
+        "value": "\"state\" <> 'sealed' OR \"evidence_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_completed_check",
+        "value": "(\"state\" IN ('succeeded', 'failed')) = (\"completed_at\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_attestation_check",
+        "value": "(\"attested_by\" IS NULL) = (\"attested_at\" IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_kind_check",
+        "value": "\"kind\" IN ('run_root', 'native_attempt', 'background_job')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_state_check",
+        "value": "\"state\" IN ('pending', 'admitted', 'unknown', 'settled')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_path_check",
+        "value": "left(\"canonical_path\", 1) = '/'",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_evidence_check",
+        "value": "(\"daemon_epoch\" IS NULL) = (\"evidence_id\" IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_admitted_check",
+        "value": "\"state\" <> 'admitted' OR \"evidence_id\" IS NOT NULL",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_settled_check",
+        "value": "(\"state\" = 'settled') = (\"settled_at\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_source_check",
+        "value": "(\"kind\" = 'run_root' AND \"tool_call_id\" IS NULL AND \"job_id\" IS NULL) OR (\"kind\" = 'native_attempt' AND \"tool_call_id\" IS NOT NULL AND \"job_id\" IS NULL) OR (\"kind\" = 'background_job' AND \"tool_call_id\" IS NOT NULL AND \"job_id\" IS NOT NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_attestation_check",
+        "value": "(\"attested_by\" IS NULL) = (\"attested_at\" IS NULL)",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "checkout_removal_operations",
+        "name": "checkout_removal_operations_owner",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "owner_user_id = current_setting('app.current_user_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "execution_path_uses",
+        "name": "execution_path_uses_owner",
+        "as": "PERMISSIVE",
+        "for": "ALL",
+        "roles": ["public"],
+        "using": "owner_user_id = current_setting('app.current_user_id', true)",
+        "withCheck": null,
+        "entityType": "policies"
+      }
+    }
+  ]
+}
