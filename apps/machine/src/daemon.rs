@@ -162,6 +162,15 @@ mod tests {
 
     #[test]
     fn shutdown_keeps_daemon_lock_until_bounded_runtime_shutdown() {
+        assert_shutdown_lock_lifecycle(Duration::ZERO);
+    }
+
+    #[test]
+    fn completed_shutdown_does_not_report_premature_lock_release() {
+        assert_shutdown_lock_lifecycle(Duration::from_secs(6));
+    }
+
+    fn assert_shutdown_lock_lifecycle(observer_delay: Duration) {
         let directory = tempfile::tempdir().unwrap();
         let state_dir = directory.path().to_owned();
         let (started_tx, started_rx) = mpsc::channel();
@@ -181,8 +190,9 @@ mod tests {
         started_rx.recv_timeout(Duration::from_secs(1)).unwrap();
         let mut released_early = false;
         while !runner.is_finished() {
+            std::thread::sleep(observer_delay);
             if try_lock(directory.path()).unwrap().is_some() {
-                released_early = true;
+                released_early = started.elapsed() < RUNTIME_SHUTDOWN_TIMEOUT;
                 break;
             }
             std::thread::sleep(Duration::from_millis(10));
