@@ -28,7 +28,7 @@ Rules for all layers:
 - The stack is linear. Sections 2 to 6 all change `apps/api/src/credential-store/` and the
   instance config.
 - Use `$gh-stack` for each branch and `$openspec-apply-change` for its tasks. Stop at each layer
-  for the gates of [CONTRIBUTING.md](../../../CONTRIBUTING.md). The PR checklist holds SR and GR.
+  for the gates of [CONTRIBUTING.md](../../../../CONTRIBUTING.md). The PR checklist holds SR and GR.
 - Estimates are authored lines against the parent. Drizzle snapshots count zero. Estimate again at
   each layer.
 - Each task says what to build, and then "Proof:" with the scenarios that its tests must show.
@@ -36,10 +36,10 @@ Rules for all layers:
 
 ## 1. Proposal
 
-- [ ] 1.1 Commit the proposal, design, eleven delta specs, and tasks. Proof:
+- [x] 1.1 Commit the proposal, design, eleven delta specs, and tasks. Proof:
       `pnpm exec openspec validate llame-managed-credentials --strict`, `pnpm lint:markdown`,
       `pnpm format:check`, `git diff --check`.
-- [ ] 1.2 Run review rounds with `$iterative-review-refinement`. Record each round in design.md, in
+- [x] 1.2 Run review rounds with `$iterative-review-refinement`. Record each round in design.md, in
       its own commit.
 
 ## 2. Store
@@ -108,7 +108,7 @@ Rules for all layers:
       writers and logger: "A command starts no worker", "A failed exchange logs no login material",
       and "A removed key stops startup" and "A stored Credential without keys stops startup" for
       `login`.
-- [ ] 4.6 Do one live Codex login, refresh, and revoke at `auth.openai.com` through the harness,
+- [x] 4.6 Do one live Codex login, refresh, and revoke at `auth.openai.com` through the harness,
       with an account from Leo. Record the result in the PR. If the issuer refuses
       `originator=llame` or another detail, stop before section 5 and tell Leo.
 - [x] 4.7 Amend the changeset. Proof: `pnpm lint:markdown`.
@@ -177,12 +177,12 @@ Rules for all layers:
 
 ## 7. Finalize
 
-- [ ] 7.1 Enter `llame-managed-credentials/finalize` with `$gh-stack` from the stack top before any
+- [x] 7.1 Enter `llame-managed-credentials/finalize` with `$gh-stack` from the stack top before any
       spec write. Proof: `gh stack view --json` shows it on top.
-- [ ] 7.2 Run `$openspec-sync-specs` and set the Purpose of `credential-store` and
+- [x] 7.2 Run `$openspec-sync-specs` and set the Purpose of `credential-store` and
       `credential-refresh`. Proof: `openspec status --change llame-managed-credentials --json` shows
       each artifact done and each task above checked.
-- [ ] 7.3 Proof: `pnpm exec openspec validate --specs --strict` and
+- [x] 7.3 Proof: `pnpm exec openspec validate --specs --strict` and
       `pnpm exec openspec validate --all --strict` pass.
 
 The finalize commit records, one time and as prose, the readiness evidence from GitHub. Then
