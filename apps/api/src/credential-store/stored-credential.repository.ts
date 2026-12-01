@@ -10,7 +10,9 @@ import {
 
 import type { SealedPayload } from './credential-cipher';
 
-type Row = typeof storedCredentials.$inferSelect;
+export type StoredCredentialRow = typeof storedCredentials.$inferSelect;
+
+type Row = StoredCredentialRow;
 
 const CREDENTIAL_SYSTEM_MARKER = sql`select set_config('app.credential_system', '1', true)`;
 
@@ -107,6 +109,31 @@ export class StoredCredentialRepository {
           updatedAt: sql`now()`,
         })
         .where(atVersion(input.id, input.expectedVersion))
+        .returning();
+
+      return row;
+    });
+  }
+  async reencrypt(
+    input: {
+      readonly id: string;
+      readonly expectedVersion: number;
+    } & SealedPayload,
+  ): Promise<Row | undefined> {
+    return this.systemTransaction(async (tx) => {
+      const [row] = await tx
+        .update(storedCredentials)
+        .set({
+          keyId: input.keyId,
+          payloadFormat: input.payloadFormat,
+          payload: input.payload,
+          version: sql`${storedCredentials.version} + 1`,
+          ...CLEAR_REFRESH_STATE,
+          updatedAt: sql`now()`,
+        })
+        .where(sql`${atVersion(input.id, input.expectedVersion)}
+          and ${storedCredentials.exchangeVersion} is null
+          and (${storedCredentials.refreshLeaseUntil} is null or ${storedCredentials.refreshLeaseUntil} <= now())`)
         .returning();
 
       return row;

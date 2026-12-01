@@ -11,11 +11,17 @@ import {
 } from './credential-refresh-options';
 import { CredentialKeyCheck } from './credential-key-check';
 import { StoredCredentialRepository } from './stored-credential.repository';
+import { CREDENTIAL_REFERENCES } from './credential-operations';
+import type { CredentialKind } from './credential-resolver';
 
 export const CREDENTIAL_KEY_RING = KEY_RING_TOKEN;
 
 @Module({
   providers: [
+    {
+      provide: CREDENTIAL_REFERENCES,
+      useValue: new Map<string, CredentialKind>(),
+    },
     StoredCredentialRepository,
     CredentialKeyCheck,
     {
@@ -33,6 +39,7 @@ export const CREDENTIAL_KEY_RING = KEY_RING_TOKEN;
   exports: [
     StoredCredentialRepository,
     CREDENTIAL_KEY_RING,
+    CREDENTIAL_REFERENCES,
     CredentialResolver,
     CREDENTIAL_REFRESH_OPTIONS,
   ],

@@ -102,7 +102,7 @@ function hasPreSendCause(error: unknown, depth = 0): boolean {
   );
 }
 
-async function readBodyText(response: Response): Promise<string> {
+export async function readBodyText(response: Response): Promise<string> {
   if (response.body === null) return '';
 
   const reader = response.body.getReader();
