@@ -1077,15 +1077,13 @@ fn classify_worktrees(
             prunable: parsed.flags & PARSED_PRUNABLE != 0,
             path_state: WorktreePathState::Unspecified as i32,
         };
-        let Ok(guarded) = guard.resolve(&worktree.path) else {
-            if index == 0 {
-                return Err(failure(GitFailureReason::EntryChanged, ""));
-            }
+        let Some((guarded, canonical_text)) = resolve_worktree_path(guard, &worktree.path, index)?
+        else {
             partial = true;
             continue;
         };
-        let canonical = guarded.canonical.clone();
-        worktree.canonical_path = canonical.to_string_lossy().into_owned();
+        let canonical = &guarded.canonical;
+        worktree.canonical_path.clone_from(&canonical_text);
         let is_main = index == 0;
         if is_main && canonical != source {
             return Err(failure(GitFailureReason::EntryChanged, ""));
@@ -1095,7 +1093,7 @@ fn classify_worktrees(
         }
 
         if guarded.kind != machine_core::PathKind::Missing {
-            worktree.path = canonical.to_string_lossy().into_owned();
+            worktree.path = canonical_text;
         }
         if guarded.kind == machine_core::PathKind::Missing {
             worktree.path_state = WorktreePathState::Missing as i32;
@@ -1112,7 +1110,7 @@ fn classify_worktrees(
                 match metadata {
                     Ok((git_dir, common_dir))
                         if common_dir == source_common_dir
-                            && linked_metadata_matches(&canonical, &git_dir, guard.roots()) =>
+                            && linked_metadata_matches(canonical, &git_dir, guard.roots()) =>
                     {
                         worktree.path_state = WorktreePathState::Present as i32;
                     }
@@ -1131,6 +1129,24 @@ fn classify_worktrees(
         worktrees.push(worktree);
     }
     Ok((worktrees, partial))
+}
+fn resolve_worktree_path(
+    guard: &machine_core::RootGuard,
+    path: &str,
+    index: usize,
+) -> Result<Option<(machine_core::GuardedPath, String)>, GitFailure> {
+    let guarded = match guard.resolve(path) {
+        Ok(guarded) => guarded,
+        Err(_) if index == 0 => return Err(failure(GitFailureReason::EntryChanged, "")),
+        Err(_) => return Ok(None),
+    };
+    let Some(canonical_text) = guarded.canonical.to_str().map(str::to_owned) else {
+        if index == 0 {
+            return Err(failure(GitFailureReason::EntryChanged, ""));
+        }
+        return Ok(None);
+    };
+    Ok(Some((guarded, canonical_text)))
 }
 fn linked_metadata_matches(path: &Path, git_dir: &Path, roots: &[PathBuf]) -> bool {
     let Ok(Some(value)) = read_git_metadata(&git_dir.join("gitdir"), roots) else {
@@ -2469,6 +2485,47 @@ mod tests {
         assert_eq!(missing.path_state, WorktreePathState::Missing as i32);
         assert_eq!(missing.branch.as_deref(), Some("missing"));
         assert!(worktrees.complete);
+    }
+
+    #[tokio::test]
+    async fn missing_worktree_with_non_utf8_canonical_path_is_omitted() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository) = inventory_git_fixture(&temp);
+        let root = repository.parent().unwrap();
+        let non_utf8_target = root.join(std::ffi::OsString::from_vec(b"target-\xff".to_vec()));
+        let alias = root.join("alias");
+        fs::create_dir_all(&non_utf8_target).unwrap();
+        std::os::unix::fs::symlink(&non_utf8_target, &alias).unwrap();
+        let listed = alias.join("missing");
+        let bin = temp.path().join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        let shim = bin.join("git");
+        fs::write(
+            &shim,
+            format!(
+                "#!/bin/sh\nprintf 'worktree {}\\000HEAD 0000000000000000000000000000000000000000\\000branch refs/heads/main\\000\\000worktree {}\\000HEAD aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\000branch refs/heads/missing\\000\\000'\n",
+                repository.display(),
+                listed.display()
+            ),
+        )
+        .unwrap();
+        fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = Some(bin);
+        let response = git
+            .list_worktrees(Request::new(ListWorktreesRequest {
+                repository: repository.to_string_lossy().into_owned(),
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        *GIT_PATH_OVERRIDE.lock().unwrap() = None;
+        let Some(ListResult::Worktrees(worktrees)) = response.result else {
+            panic!("expected a partial inventory with the invalid canonical path omitted")
+        };
+        assert!(!worktrees.complete);
+        assert_eq!(worktrees.worktrees.len(), 1);
+        assert_eq!(worktrees.worktrees[0].path, repository.to_string_lossy());
     }
 
     #[tokio::test]
