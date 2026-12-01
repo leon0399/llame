@@ -16,7 +16,10 @@ import {
   renderSystemPromptTemplate,
   type TemporalAnchor,
 } from './prompt-loader';
-import { configuredCredentials } from './configured-credentials';
+import {
+  configuredCredentials,
+  protectStoredValue,
+} from './configured-credentials';
 
 const TEST_ANCHOR: TemporalAnchor = {
   systemTime: '2000-01-01 00:00+00:00',
@@ -5491,17 +5494,25 @@ describe('loadInstanceConfig — configured credential set', () => {
     expect(configuredCredentials(BUILT_IN_DEFAULTS)).toEqual([]);
   });
 
-  it('freezes the set and sorts longest first without duplicates', () => {
-    const members = credentialsOf(
-      `{ "providers": [
-        { "id": "a", "type": "openai-responses", "key": "0123456789abcdef" },
-        { "id": "b", "type": "openai-responses", "key": "0123456789abcdefX" },
-        { "id": "c", "type": "openai-responses", "key": "0123456789abcdef" }
-      ] }`,
-    );
+  it('sorts the set longest first without duplicates', () => {
+    writeConfig(`{ "providers": [
+      { "id": "a", "type": "openai-responses", "key": "0123456789abcdef" },
+      { "id": "b", "type": "openai-responses", "key": "0123456789abcdefX" },
+      { "id": "c", "type": "openai-responses", "key": "0123456789abcdef" }
+    ] }`);
+    const config = loadInstanceConfig();
+    const members = configuredCredentials(config);
 
     expect(members).toEqual(['0123456789abcdefX', '0123456789abcdef']);
-    expect(Object.isFrozen(members)).toBe(true);
+
+    protectStoredValue(config, 'sk-stored-7Qx2Lm9Vb4Rt8Wn3');
+
+    expect(configuredCredentials(config)).toBe(members);
+    expect(members).toEqual([
+      'sk-stored-7Qx2Lm9Vb4Rt8Wn3',
+      '0123456789abcdefX',
+      '0123456789abcdef',
+    ]);
   });
 
   it('takes the key of every provider type and nothing from a keyless provider', () => {

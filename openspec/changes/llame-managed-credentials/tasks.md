@@ -66,24 +66,24 @@ Rules for all layers:
 
 ## 3. Refresh
 
-- [ ] 3.1 Add the Codex refresh client with injected endpoints (D9). Proof, against a fake
+- [x] 3.1 Add the Codex refresh client with injected endpoints (D9). Proof, against a fake
       authorization server: "An answer without a new refresh token", "An invalid grant is
       permanent", and the three permanent codes.
-- [ ] 3.2 Add the resolver (D5) and the refresh with the 5-minute margin (D6). Proof: "An idle
+- [x] 3.2 Add the resolver (D5) and the refresh with the 5-minute margin (D6). Proof: "An idle
       Credential is not refreshed", "A reused refresh token needs login" (at the resolver), "A login
       replaces the Credential during a refresh" (the test writes the login), "An unknown outcome does
       not mark a new login", "A cancelled request does not force a login", "A first-token deadline
       during a refresh".
-- [ ] 3.3 Prove the lease and the exchange start with two real Node processes, one database, and
+- [x] 3.3 Prove the lease and the exchange start with two real Node processes, one database, and
       the fake server. Use the short values that D6 makes injectable. Proof: "Two processes need a
       refresh at the same time", "A waiter finds no new token", "A waiter uses a token that is
       still valid", "The process stops after the send" (kill the process after the send), "A lease
       expires during a slow exchange", "A refused connection retries", "A server error after the
       send needs login", "A busy write recovers", "A write that fails for 60 seconds needs login".
-- [ ] 3.4 Add `ProtectedCredentialSet` (D8). The resolver adds each value it reads. Proof: each
+- [x] 3.4 Add `ProtectedCredentialSet` (D8). The resolver adds each value it reads. Proof: each
       secret field and the account id are members before the resolver returns, and a replaced value
       stays a member.
-- [ ] 3.5 Amend the changeset. Proof: `pnpm lint:markdown`.
+- [x] 3.5 Amend the changeset. Proof: `pnpm lint:markdown`.
 
 ## 4. Operations
 
