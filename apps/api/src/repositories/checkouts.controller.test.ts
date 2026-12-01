@@ -266,6 +266,55 @@ describe('CheckoutsController', () => {
     expect(call?.[1]).toBe(summary.id);
     expect(call?.[2]?.signal).toBeInstanceOf(AbortSignal);
   });
+
+  it('does not inspect a checkout after the response has disconnected', async () => {
+    const read = vi.fn<CheckoutInventoryService['read']>();
+    const { controller } = makeController({ read });
+    const httpResponse = requestResponse();
+    httpResponse.destroy();
+
+    await expect(
+      controller.listCheckoutWorktrees('owner-a', summary.id, httpResponse),
+    ).resolves.toBeUndefined();
+    expect(read).not.toHaveBeenCalled();
+    expect(httpResponse.listenerCount('close')).toBe(0);
+  });
+
+  it('propagates inventory failure while the response remains connected', async () => {
+    const failure = new Error('Inventory unavailable');
+
+    const read = vi
+      .fn<CheckoutInventoryService['read']>()
+      .mockRejectedValue(failure);
+
+    const { controller } = makeController({ read });
+    const httpResponse = requestResponse();
+
+    await expect(
+      controller.listCheckoutWorktrees('owner-a', summary.id, httpResponse),
+    ).rejects.toBe(failure);
+    expect(httpResponse.listenerCount('close')).toBe(0);
+  });
+
+  it('suppresses an inventory failure after disconnect and removes its listener', async () => {
+    const httpResponse = requestResponse();
+
+    const read = vi
+      .fn<CheckoutInventoryService['read']>()
+      .mockImplementation(() => {
+        httpResponse.emit('close');
+
+        return Promise.reject(new Error('Cancelled inventory'));
+      });
+
+    const { controller } = makeController({ read });
+
+    await expect(
+      controller.listCheckoutWorktrees('owner-a', summary.id, httpResponse),
+    ).resolves.toBeUndefined();
+    expect(read.mock.calls[0]?.[2]?.signal?.aborted).toBe(true);
+    expect(httpResponse.listenerCount('close')).toBe(0);
+  });
 });
 
 describe('toCheckoutResponse', () => {

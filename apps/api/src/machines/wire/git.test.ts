@@ -144,6 +144,34 @@ describe('Git wire handlers', () => {
     });
   });
 
+  it('redacts a malformed inspect path with a fixed boundary error', async () => {
+    const secretPath = 'secret-relative-path';
+
+    const getRepository = vi.fn().mockResolvedValue({
+      result: {
+        case: 'repository',
+        value: {
+          worktree: secretPath,
+          gitDir: secretPath,
+          commonDir: secretPath,
+          remotes: [],
+          branch: 'main',
+          head: 'a'.repeat(40),
+        },
+      },
+    });
+
+    await expect(
+      gitHandlers['git.inspect'](
+        sessionWith({ getRepository }),
+        { envelope, path: '/srv/repo', options },
+        {},
+      ),
+    ).rejects.toMatchObject({
+      message: 'Git returned a path that cannot be rendered.',
+    });
+  });
+
   it('maps one worktree inventory with freshness and path evidence', async () => {
     const listWorktrees = vi.fn().mockResolvedValue({
       result: {

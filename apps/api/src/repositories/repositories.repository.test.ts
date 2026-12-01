@@ -221,6 +221,14 @@ describe('RepositoriesRepository catalog reads', () => {
       archivedAt: null,
     };
 
+    const secondLink: RepositoryProjectAssociation = {
+      repositoryId: first.id,
+      projectId: 'project-2',
+      name: 'Docs',
+      alias: 'docs',
+      archivedAt: null,
+    };
+
     const repository = new RepositoriesRepository(makeStubDb({}));
 
     const listRepositories = vi
@@ -229,12 +237,12 @@ describe('RepositoriesRepository catalog reads', () => {
 
     const listRepositoryProjects = vi
       .spyOn(repository, 'listRepositoryProjects')
-      .mockResolvedValue([firstLink]);
+      .mockResolvedValue([firstLink, secondLink]);
 
     await expect(
       repository.listRepositoriesWithProjects('owner-a'),
     ).resolves.toStrictEqual([
-      { repository: first, projects: [firstLink] },
+      { repository: first, projects: [firstLink, secondLink] },
       { repository: second, projects: [] },
     ]);
     expect(listRepositories).toHaveBeenCalledWith('owner-a');

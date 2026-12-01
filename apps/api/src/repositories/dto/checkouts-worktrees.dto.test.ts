@@ -6,8 +6,49 @@ import { CheckoutInventoryService } from '../checkout-inventory.service';
 import { CheckoutsController } from '../checkouts.controller';
 import { CheckoutsService } from '../checkouts.service';
 import { WorktreeRemovalService } from '../worktree-removal.service';
+import { registeredEntry } from './checkouts-worktrees.dto';
 
 const PATH = '/api/v1/checkouts/{id}/worktrees';
+
+it('retains a separate copy of every owner Chat association on denied entries', () => {
+  const chatIds = ['chat-a', 'chat-b'];
+
+  const entry = registeredEntry(
+    {
+      id: 'checkout-a',
+      ownerUserId: 'owner-a',
+      repositoryId: 'repository-a',
+      executorId: 'machine-a',
+      path: 'machine://machine-a/repository',
+      kind: 'worktree',
+      parentCheckoutId: 'main-a',
+      branch: 'private-branch',
+      origin: 'registered',
+      worktreeBase: null,
+      createdAt: new Date(0),
+      updatedAt: new Date(0),
+      chatIds,
+      leaseChatId: 'chat-a',
+    },
+    { state: 'permission_denied' },
+  );
+
+  expect(entry).toEqual({
+    kind: 'registered',
+    checkout: {
+      id: 'checkout-a',
+      repositoryId: 'repository-a',
+      executorId: 'machine-a',
+      path: 'machine://machine-a/repository',
+      kind: 'worktree',
+      parentCheckoutId: 'main-a',
+      chatIds: ['chat-a', 'chat-b'],
+      leaseChatId: 'chat-a',
+    },
+    observation: { state: 'permission_denied' },
+  });
+  expect(entry.checkout.chatIds).not.toBe(chatIds);
+});
 
 interface OpenApiRecord {
   readonly [key: string]: OpenApiValue;

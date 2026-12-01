@@ -1,3 +1,4 @@
+import { getEventListeners } from 'node:events';
 import { HttpException } from '@nestjs/common';
 import { type GitWorktreeListResult } from '@workspace/machine-protocol';
 
@@ -184,11 +185,51 @@ describe('CheckoutInventoryService', () => {
   it('rejects a linked checkout with 422 before any Git call', async () => {
     const { service, canonical, worktreeList } = makeService();
 
-    await expect(
-      failureOf(service.read('owner-a', CHILD_ID)),
-    ).resolves.toMatchObject({ statusCode: 422, code: 'invalid_path' });
+    await expect(failureOf(service.read('owner-a', CHILD_ID))).resolves.toEqual(
+      {
+        statusCode: 422,
+        error: 'Unprocessable Entity',
+        code: 'invalid_path',
+        message: 'A linked checkout does not own a worktree inventory.',
+      },
+    );
     expect(canonical).not.toHaveBeenCalled();
     expect(worktreeList).not.toHaveBeenCalled();
+  });
+
+  it('keeps only worktrees whose parent is the selected main checkout', async () => {
+    const otherMainId = '4b6f5499-dde4-43cf-89fe-037998a0fe64';
+    const otherChildId = '5b6f5499-dde4-43cf-89fe-037998a0fe64';
+
+    const otherMain: Checkout = {
+      ...main,
+      id: otherMainId,
+      path: 'machine://host-a/srv/other-repository',
+    };
+
+    const otherChild: Checkout = {
+      ...child,
+      id: otherChildId,
+      path: 'machine://host-a/srv/other-worktree',
+      parentCheckoutId: otherMainId,
+    };
+
+    const { service } = makeService({
+      rows: [
+        summary(main),
+        summary(child),
+        summary(otherMain),
+        summary(otherChild),
+      ],
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    expect(
+      result.entries
+        .filter((entry) => entry.kind === 'registered')
+        .map((entry) => entry.checkout.id),
+    ).toEqual([CHILD_ID]);
   });
 
   it('reconciles registered, absent, and discovered entries without writing rows', async () => {
@@ -231,6 +272,34 @@ describe('CheckoutInventoryService', () => {
     expect(result.complete).toBe(true);
     expect(listCheckouts).toHaveBeenCalledWith('owner-a');
     expect(worktreeList).toHaveBeenCalledOnce();
+  });
+
+  it('retains an authorized unregistered missing directory as discovered', async () => {
+    const { service } = makeService({
+      rows: [summary(main)],
+      list: {
+        ...observed,
+        worktrees: [observed.worktrees[0], observed.worktrees[2]],
+      },
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    expect(result.entries).toEqual([
+      {
+        kind: 'discovered',
+        observation: {
+          state: 'directory_missing',
+          path: 'machine://host-a/srv/discovered',
+          branch: null,
+          head: null,
+          locked: false,
+          prunable: true,
+          pathState: 'missing',
+        },
+      },
+    ]);
+    expect(result.complete).toBe(true);
   });
 
   it('redacts a denied observed child while retaining its owner metadata', async () => {
@@ -321,9 +390,51 @@ describe('CheckoutInventoryService', () => {
       list: { ...observed, mainRoot: 'machine://host-a/srv/other' },
     });
 
-    await expect(
-      failureOf(service.read('owner-a', MAIN_ID)),
-    ).resolves.toMatchObject({ statusCode: 502, code: 'git_failed' });
+    await expect(failureOf(service.read('owner-a', MAIN_ID))).resolves.toEqual({
+      statusCode: 502,
+      error: 'Bad Gateway',
+      code: 'git_failed',
+      message:
+        'The Git worktree inventory root changed while it was being read.',
+    });
+  });
+
+  it('refuses a canonical root change before listing worktrees', async () => {
+    const canonical = vi
+      .fn<ExecutorGit['canonical']>()
+      .mockResolvedValue('machine://host-a/srv/other');
+
+    const { service, worktreeList } = makeService({ canonical });
+
+    await expect(failureOf(service.read('owner-a', MAIN_ID))).resolves.toEqual({
+      statusCode: 502,
+      error: 'Bad Gateway',
+      code: 'git_failed',
+      message:
+        'The registered main checkout root changed while it was being read.',
+    });
+    expect(worktreeList).not.toHaveBeenCalled();
+  });
+
+  it('checks a changed canonical root against policy before listing worktrees', async () => {
+    const canonicalPath = 'machine://host-a/srv/private/root';
+
+    const canonical = vi
+      .fn<ExecutorGit['canonical']>()
+      .mockResolvedValue(canonicalPath);
+
+    const { service, worktreeList } = makeService({
+      canonical,
+      decide: (path) => (path === canonicalPath ? reject : allow),
+    });
+
+    await expect(failureOf(service.read('owner-a', MAIN_ID))).resolves.toEqual({
+      statusCode: 403,
+      error: 'Forbidden',
+      code: 'permission_denied',
+      message: 'The host access policy does not allow this path.',
+    });
+    expect(worktreeList).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -344,6 +455,26 @@ describe('CheckoutInventoryService', () => {
         {
           ...observed.worktrees[0],
           path: 'machine://host-a/srv/other',
+          canonicalPath: 'machine://host-a/srv/other',
+        },
+      ],
+    ],
+    [
+      'path-mismatch-only',
+      [
+        {
+          ...observed.worktrees[0],
+          path: 'machine://host-a/srv/other',
+          canonicalPath: MAIN_PATH,
+        },
+      ],
+    ],
+    [
+      'canonical-path-mismatch-only',
+      [
+        {
+          ...observed.worktrees[0],
+          path: MAIN_PATH,
           canonicalPath: 'machine://host-a/srv/other',
         },
       ],
@@ -375,9 +506,12 @@ describe('CheckoutInventoryService', () => {
       decide: () => reject,
     });
 
-    await expect(
-      failureOf(service.read('owner-a', MAIN_ID)),
-    ).resolves.toMatchObject({ statusCode: 403, code: 'permission_denied' });
+    await expect(failureOf(service.read('owner-a', MAIN_ID))).resolves.toEqual({
+      statusCode: 403,
+      error: 'Forbidden',
+      code: 'permission_denied',
+      message: 'The host access policy does not allow this path.',
+    });
     expect(worktreeList).not.toHaveBeenCalled();
   });
 
@@ -386,11 +520,37 @@ describe('CheckoutInventoryService', () => {
       allowsTool: false,
     });
 
-    await expect(
-      failureOf(service.read('owner-a', MAIN_ID)),
-    ).resolves.toMatchObject({ statusCode: 403, code: 'tool_not_allowed' });
+    await expect(failureOf(service.read('owner-a', MAIN_ID))).resolves.toEqual({
+      statusCode: 403,
+      error: 'Forbidden',
+      code: 'tool_not_allowed',
+      message:
+        'enter_workspace is not in tools.allowed, so this path may not be inspected.',
+    });
     expect(canonical).not.toHaveBeenCalled();
     expect(worktreeList).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the observed main root becomes denied during reconciliation', async () => {
+    let denyMain = false;
+
+    const { service } = makeService({
+      decide: (path) => {
+        return path === MAIN_PATH && denyMain ? reject : allow;
+      },
+      worktreeList: vi.fn().mockImplementation(() => {
+        denyMain = true;
+
+        return Promise.resolve(observed);
+      }),
+    });
+
+    await expect(failureOf(service.read('owner-a', MAIN_ID))).resolves.toEqual({
+      statusCode: 403,
+      error: 'Forbidden',
+      code: 'permission_denied',
+      message: 'The host access policy does not allow this path.',
+    });
   });
 
   it('keeps unmatched registered rows unknown for a partial snapshot', async () => {
@@ -481,6 +641,36 @@ describe('CheckoutInventoryService', () => {
     expect(result.entries).toHaveLength(1);
   });
 
+  it('denies a listed alias before checking its authorized canonical path', async () => {
+    const aliasPath = 'machine://host-a/srv/private/alias';
+    const canonicalPath = 'machine://host-a/srv/allowed/work';
+    const aliasChild: Checkout = { ...child, path: aliasPath };
+
+    const aliasEntry = {
+      ...observed.worktrees[1],
+      path: aliasPath,
+      canonicalPath,
+      pathState: 'missing' as const,
+    };
+
+    const { service } = makeService({
+      rows: [summary(main), summary(aliasChild)],
+      list: { ...observed, worktrees: [observed.worktrees[0], aliasEntry] },
+      decide: (path) => (path === aliasPath ? reject : allow),
+    });
+
+    const result = await service.read('owner-a', MAIN_ID);
+
+    expect(result.entries).toMatchObject([
+      {
+        kind: 'registered',
+        checkout: { id: aliasChild.id },
+        observation: { state: 'permission_denied' },
+      },
+    ]);
+    expect(result.complete).toBe(false);
+  });
+
   it('matches a missing registered row by listed path, not canonical ancestor', async () => {
     const listedPath = 'machine://host-a/srv/alias/work';
     const canonicalPath = 'machine://host-a/srv/private/work';
@@ -547,6 +737,68 @@ describe('CheckoutInventoryService', () => {
     expect(rpcAborted).toBe(true);
   });
 
+  it('rejects an already-aborted caller without waiting for the deadline', async () => {
+    const caller = new AbortController();
+    caller.abort(new Error('client disconnected'));
+    const { service } = makeService();
+
+    await expect(
+      service.read('owner-a', MAIN_ID, { signal: caller.signal }),
+    ).rejects.toMatchObject({ message: 'The request was aborted.' });
+  });
+
+  it('passes the remaining end-to-end budget to each Git RPC', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(1000);
+    const seen: Array<number | undefined> = [];
+
+    const canonical = vi
+      .fn<ExecutorGit['canonical']>()
+      .mockImplementation((_target, _address, options = {}) => {
+        seen.push(options.budgetMs);
+
+        return new Promise<string>((resolve) => {
+          setTimeout(() => resolve(MAIN_PATH), 100);
+        });
+      });
+
+    const worktreeList = vi
+      .fn<ExecutorGit['worktreeList']>()
+      .mockImplementation((_target, _address, options = {}) => {
+        seen.push(options.budgetMs);
+
+        return Promise.resolve(observed);
+      });
+
+    try {
+      const { service } = makeService({ canonical, worktreeList });
+      const pending = service.read('owner-a', MAIN_ID);
+
+      await vi.advanceTimersByTimeAsync(100);
+      await pending;
+
+      expect(seen).toEqual([5000, 4900]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cleans the deadline timer and caller abort listener after a successful read', async () => {
+    vi.useFakeTimers();
+    const caller = new AbortController();
+
+    try {
+      const { service } = makeService();
+
+      await service.read('owner-a', MAIN_ID, { signal: caller.signal });
+
+      expect(vi.getTimerCount()).toBe(0);
+      expect(getEventListeners(caller.signal, 'abort')).toHaveLength(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('bounds canonicalization by the five-second end-to-end deadline', async () => {
     vi.useFakeTimers();
 
@@ -593,6 +845,7 @@ describe('CheckoutInventoryService', () => {
   it.each([
     ['busy', 'worktree_inventory_busy', 503],
     ['output_bound', 'worktree_inventory_limit', 502],
+    ['git_failed', 'git_failed', 502],
   ] as const)(
     'maps a %s daemon result to a typed API failure',
     async (type, code, status) => {
@@ -608,7 +861,9 @@ describe('CheckoutInventoryService', () => {
         message:
           type === 'busy'
             ? 'The Machine is already serving its worktree listing limit.'
-            : 'The worktree inventory exceeded its result limit.',
+            : type === 'output_bound'
+              ? 'The worktree inventory exceeded its result limit.'
+              : 'The worktree inventory failed on the Machine.',
       });
     },
   );
@@ -626,6 +881,12 @@ describe('CheckoutInventoryService', () => {
       'machine_update_required',
       'The Machine daemon requires an update.',
     ],
+    [
+      'path_not_registered',
+      403,
+      'permission_denied',
+      'The host access policy does not allow this path.',
+    ],
   ] as const)(
     'maps %s with a fixed redacted message',
     async (errorCode, statusCode, responseCode, message) => {
@@ -641,7 +902,7 @@ describe('CheckoutInventoryService', () => {
         failureOf(service.read('owner-a', MAIN_ID)),
       ).resolves.toEqual({
         statusCode,
-        error: 'Service Unavailable',
+        error: statusCode === 403 ? 'Forbidden' : 'Service Unavailable',
         code: responseCode,
         message,
       });
