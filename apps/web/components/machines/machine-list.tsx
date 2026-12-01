@@ -60,9 +60,11 @@ export function MachineStatusDot({
   );
 }
 
-/** "Online · seen 2 minutes ago", or why the last attempt failed. */
+/** "Online · seen 2 minutes ago", or, for an offline Machine, why the last
+ *  attempt failed. An online Machine's earlier failure no longer explains its
+ *  state, so it waits in Details instead. */
 export function MachineContact({ machine }: { machine: MachineResponse }) {
-  const failure = machine.failureReason;
+  const failure = machine.status === "offline" ? machine.failureReason : null;
 
   return (
     <>
@@ -153,6 +155,11 @@ function MachineDetails({ machine }: { machine: MachineResponse }) {
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="space-y-2 pt-1 pb-1 text-xs">
+          {machine.status === "online" && machine.failureReason !== null ? (
+            <p className="text-muted-foreground">
+              Last error: {MACHINE_FAILURE_LABELS[machine.failureReason]}
+            </p>
+          ) : null}
           <p>Registered directory trees</p>
           <DirectoryRoots machine={machine} />
           <p className="font-mono text-muted-foreground">
