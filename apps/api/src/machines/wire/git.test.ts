@@ -65,6 +65,52 @@ function sessionWith(
 const options = { displayPrefix: 'machine://host-a' };
 const envelope = { budgetMs: 30_000 };
 
+type TimestampFixture = { readonly seconds: bigint; readonly nanos: number };
+
+type WorktreeFixture = {
+  readonly path: string;
+  readonly canonicalPath: string;
+  readonly branch: string | null;
+  readonly head: string | null;
+  readonly locked: boolean;
+  readonly prunable: boolean;
+  readonly pathState: WorktreePathState | number;
+};
+
+type ListResponseOverrides = {
+  readonly mainRoot?: string;
+  readonly observedAt?: TimestampFixture | undefined;
+  readonly expiresAt?: TimestampFixture | undefined;
+  readonly complete?: boolean;
+  readonly worktrees?: ReadonlyArray<WorktreeFixture>;
+};
+
+function listResponse(overrides: ListResponseOverrides = {}) {
+  return {
+    result: {
+      case: 'worktrees',
+      value: {
+        mainRoot: '/srv/repo',
+        observedAt: { seconds: 1_700_000_000n, nanos: 0 },
+        expiresAt: { seconds: 1_700_000_005n, nanos: 0 },
+        complete: true,
+        worktrees: [
+          {
+            path: '/srv/repo',
+            canonicalPath: '/srv/repo',
+            branch: 'main',
+            head: 'a'.repeat(40),
+            locked: false,
+            prunable: false,
+            pathState: WorktreePathState.PRESENT,
+          },
+        ],
+        ...overrides,
+      },
+    },
+  };
+}
+
 describe('Git wire handlers', () => {
   it('maps inspect to GetRepository and renders repository paths as locators', async () => {
     const getRepository = vi.fn().mockResolvedValue({
@@ -199,6 +245,60 @@ describe('Git wire handlers', () => {
       ),
     ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
   });
+
+  it.each([
+    [
+      'unknown path state',
+      listResponse({
+        worktrees: [
+          {
+            path: '/srv/repo',
+            canonicalPath: '/srv/repo',
+            branch: 'main',
+            head: 'a'.repeat(40),
+            locked: false,
+            prunable: false,
+            pathState: 99,
+          },
+        ],
+      }),
+    ],
+    ['missing timestamps', listResponse({ observedAt: undefined })],
+    [
+      'out-of-range timestamp',
+      listResponse({
+        observedAt: { seconds: 9_000_000_000_000n, nanos: 0 },
+      }),
+    ],
+  ] as const)(
+    'redacts malformed %s inventory payloads',
+    async (_label, response) => {
+      const listWorktrees = vi.fn().mockResolvedValue(response);
+
+      await expect(
+        gitHandlers['git.worktreeList'](
+          sessionWith({ listWorktrees }),
+          { envelope, source: '/srv/repo', options },
+          {},
+        ),
+      ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
+    },
+  );
+
+  it.each([{}, { result: { case: undefined } }])(
+    'redacts a missing inventory result',
+    async (response) => {
+      const listWorktrees = vi.fn().mockResolvedValue(response);
+
+      await expect(
+        gitHandlers['git.worktreeList'](
+          sessionWith({ listWorktrees }),
+          { envelope, source: '/srv/repo', options },
+          {},
+        ),
+      ).resolves.toEqual({ status: 'error', type: 'git_failed', stderr: '' });
+    },
+  );
 
   it('maps a saturated inventory to a typed busy failure', async () => {
     const listWorktrees = vi.fn().mockResolvedValue({

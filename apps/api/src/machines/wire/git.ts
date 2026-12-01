@@ -119,6 +119,10 @@ function failure(
     : { status: 'error', type, stderr: rewriteRoots(value.stderr, session) };
 }
 
+function malformedInventory(): GitFailure {
+  return { status: 'error', type: 'git_failed', stderr: '' };
+}
+
 function mapUpstream(upstream: Status['upstream']) {
   if (upstream === undefined) return null;
 
@@ -341,13 +345,12 @@ export const gitHandlers: GitHandlers = {
       session.callOptions(options),
     );
 
-    if (response.result.case === 'failure')
-      return failure(response.result.value, session);
-
-    if (response.result.case !== 'worktrees')
-      throw new Error('GitService.ListWorktrees returned no result.');
-
     try {
+      if (response.result.case === 'failure')
+        return failure(response.result.value, session);
+
+      if (response.result.case !== 'worktrees') return malformedInventory();
+
       const observedAt = response.result.value.observedAt;
       const expiresAt = response.result.value.expiresAt;
       const mainRoot = locator(session, response.result.value.mainRoot);
@@ -365,11 +368,8 @@ export const gitHandlers: GitHandlers = {
         complete: response.result.value.complete,
         worktrees: mapWorktreeEntries(session, response.result.value.worktrees),
       };
-    } catch (error) {
-      if (error instanceof Error && error.message === INVALID_GIT_PATH_ERROR)
-        return { status: 'error', type: 'git_failed', stderr: '' };
-
-      throw error;
+    } catch {
+      return malformedInventory();
     }
   },
   'git.worktreeRemove': async (session, params, options) => {
