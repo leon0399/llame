@@ -362,6 +362,44 @@ describe('CheckoutInventoryService', () => {
     expect(result.complete).toBe(false);
   });
 
+  it.each([false, true])(
+    'finalizes omitted-row permissions before absence claims (denied first: %s)',
+    async (deniedFirst) => {
+      const allowedChild: Checkout = {
+        ...child,
+        id: '3b6f5499-dde4-43cf-89fe-037998a0fe64',
+        path: 'machine://host-a/srv/other-worktree',
+      };
+
+      const children = deniedFirst
+        ? [child, allowedChild]
+        : [allowedChild, child];
+
+      const { service } = makeService({
+        rows: [summary(main), ...children.map(summary)],
+        list: { ...observed, worktrees: [observed.worktrees[0]] },
+        decide: (path) => (path === CHILD_PATH ? reject : allow),
+      });
+
+      const result = await service.read('owner-a', MAIN_ID);
+
+      expect(result.complete).toBe(false);
+      expect(
+        result.entries.find(
+          (entry) =>
+            entry.kind === 'registered' &&
+            entry.checkout.id === allowedChild.id,
+        ),
+      ).toMatchObject({ observation: { state: 'unknown' } });
+      expect(
+        result.entries.find(
+          (entry) =>
+            entry.kind === 'registered' && entry.checkout.id === CHILD_ID,
+        ),
+      ).toMatchObject({ observation: { state: 'permission_denied' } });
+    },
+  );
+
   it('does not expose stale refs for an unknown listed path', async () => {
     const { service } = makeService({
       list: {

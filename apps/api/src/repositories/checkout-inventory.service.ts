@@ -521,13 +521,15 @@ function completeRegisteredRows(
     ) {
       complete = false;
       observations.set(row.id, { state: 'permission_denied' });
-      continue;
     }
+  }
 
-    observations.set(
-      row.id,
-      complete ? { state: 'git_registration_missing' } : { state: 'unknown' },
-    );
+  for (const row of registeredRows) {
+    if (observations.has(row.id)) continue;
+
+    const state = complete ? 'git_registration_missing' : 'unknown';
+
+    observations.set(row.id, { state });
   }
 
   return { observations, complete };
