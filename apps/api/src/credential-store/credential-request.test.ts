@@ -14,7 +14,6 @@ import {
   deferredAuthenticationHeaders,
   deferredRenderedHeaders,
 } from './credential-request';
-import type { CredentialKind, ResolvedCredential } from './credential-resolver';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 describe('credential request', () => {
