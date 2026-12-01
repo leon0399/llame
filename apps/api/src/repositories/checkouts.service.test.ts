@@ -7,6 +7,7 @@ import { type MachineConnector } from '../machines/machine-connector.service';
 import { localMachineConnector } from '../testing/local-machine';
 import { type CheckoutRegistrationService } from './checkout-registration.service';
 import { CheckoutsService } from './checkouts.service';
+import * as removalFence from './checkout-removal-fence';
 import { RepositoriesRepository } from './repositories.repository';
 
 const checkout: Checkout = {
@@ -68,6 +69,10 @@ function makeService() {
     tenantDb,
     registrationDouble(register),
     connector,
+  );
+
+  vi.spyOn(removalFence, 'prepareCheckoutUnregister').mockResolvedValue(
+    'ready',
   );
 
   vi.spyOn(RepositoriesRepository.prototype, 'chatsBoundTo').mockResolvedValue(
@@ -519,6 +524,41 @@ describe('CheckoutsService', () => {
   });
 
   describe('deleteCheckout', () => {
+    it('refuses an unresolved removal before deleting metadata', async () => {
+      const { service } = makeService();
+      vi.spyOn(removalFence, 'prepareCheckoutUnregister').mockResolvedValue(
+        'protected',
+      );
+
+      const remove = vi
+        .spyOn(RepositoriesRepository.prototype, 'deleteCheckout')
+        .mockResolvedValue(true);
+
+      await expect(
+        failureOf(service.deleteCheckout('owner-a', checkout.id)),
+      ).resolves.toMatchObject({
+        statusCode: 409,
+        code: 'worktree_removal_pending',
+      });
+      expect(remove).not.toHaveBeenCalled();
+    });
+
+    it('hides a checkout absent from the owner row fence', async () => {
+      const { service } = makeService();
+      vi.spyOn(removalFence, 'prepareCheckoutUnregister').mockResolvedValue(
+        'not_found',
+      );
+
+      const remove = vi
+        .spyOn(RepositoriesRepository.prototype, 'deleteCheckout')
+        .mockResolvedValue(true);
+
+      await expect(
+        failureOf(service.deleteCheckout('owner-a', checkout.id)),
+      ).resolves.toMatchObject({ statusCode: 404, code: 'not_found' });
+      expect(remove).not.toHaveBeenCalled();
+    });
+
     it('deletes an owned row and answers nothing', async () => {
       const { service } = makeService();
 

@@ -16,6 +16,7 @@ import {
 } from './checkout-registration.service';
 import { notFound, repositoryFailure, worktreesPresent } from './failure';
 import { RepositoriesRepository } from './repositories.repository';
+import { prepareCheckoutUnregister } from './checkout-removal-fence';
 
 /** One checkout as the owner reads it: the row plus who is bound to it. */
 export type CheckoutSummary = Checkout & {
@@ -110,6 +111,21 @@ export class CheckoutsService {
   /** Row-only deletion: the directory on the executor is never touched. */
   async deleteCheckout(ownerUserId: string, checkoutId: string): Promise<void> {
     await this.tenantDb.runAs(ownerUserId, async (tx) => {
+      const eligibility = await prepareCheckoutUnregister(
+        tx,
+        ownerUserId,
+        checkoutId,
+      );
+
+      if (eligibility === 'not_found') throw notFound();
+
+      if (eligibility === 'protected') {
+        throw repositoryFailure(
+          'worktree_removal_pending',
+          'A worktree removal remains unresolved. Metadata cannot be removed until it is resolved.',
+        );
+      }
+
       const repository = new RepositoriesRepository(tx);
 
       // A `main` row with worktree children would cascade them while their
