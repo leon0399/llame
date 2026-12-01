@@ -6,7 +6,7 @@ A Workspace pin restricts selected tool targets to a Chat's Workspace without a 
 
 ### Requirement: The owner controls the Workspace pin
 
-The Hub MUST let only the authenticated Chat owner set or remove a Workspace pin. The owner MUST identify the current Workspace generation. The Hub MUST refuse a pin on an unbound Chat or a change for an old generation. The pin MUST persist across Runs. The Hub MUST NOT include the pin in a public share.
+The Hub MUST let only the authenticated Chat owner set or remove a Workspace pin. The owner MUST identify the current generation, even after detach. The Hub MUST refuse a new pin without a live binding. The Hub MUST refuse changes for an old generation. The pin MUST persist across Runs.
 
 #### Scenario: An owner pins the current Workspace
 
@@ -27,7 +27,7 @@ The Hub MUST let only the authenticated Chat owner set or remove a Workspace pin
 
 ### Requirement: A Run keeps its accepted Workspace scope
 
-The Hub MUST record the Workspace pin with the Run at admission. All attempts of that Run MUST keep that restriction. The Hub MUST refuse an owner pin change while the Chat has nonterminal Runs. An owner fork that copies the Workspace MUST copy its pin.
+The Hub MUST record the Workspace pin and its accepted generation with the Run at admission. All attempts of that Run MUST keep that restriction. The Hub MUST refuse an owner pin change while the Chat has nonterminal Runs. An owner fork that copies the Workspace MUST copy its pin. The Hub MUST omit the pin and accepted scope from public shares and visitor forks.
 
 #### Scenario: A queued Run keeps its pin
 
@@ -42,7 +42,7 @@ The Hub MUST record the Workspace pin with the Run at admission. All attempts of
 
 ### Requirement: A stale Workspace pin does not grant fallback access
 
-The Hub MUST refuse covered tool calls if it cannot verify the pinned Workspace. If the Hub detaches that Workspace, it MUST keep an unavailable pin until the owner removes it. The Hub MUST NOT substitute the default Machine or a different root for an unavailable pin.
+The Hub MUST refuse covered tool calls if it cannot verify the Workspace and generation that the Run accepted. If the Hub detaches that Workspace, it MUST keep an unavailable pin in the same transaction. The pin MUST stay unavailable until the owner removes it. The Hub MUST NOT substitute the default Machine or a different root for an unavailable pin.
 
 #### Scenario: The pinned root moves
 
@@ -57,7 +57,7 @@ The Hub MUST refuse covered tool calls if it cannot verify the pinned Workspace.
 
 ### Requirement: Model calls cannot change a pinned Workspace
 
-The Hub MUST refuse `enter_workspace` and `exit_workspace` in a Run with a Workspace pin. The Hub MUST refuse the call before a Workspace probe, worktree creation, or change to the binding.
+The Hub MUST refuse `enter_workspace` and `exit_workspace` in a Run with a Workspace pin. The Hub MUST refuse the call before a Workspace probe, worktree creation, or change to the binding. The Hub MUST keep the existing Workspace transition order.
 
 #### Scenario: The model asks for a new Worktree
 
@@ -116,6 +116,11 @@ The Hub MUST apply the Workspace pin in every permission mode. The pin MUST NOT 
 
 - **WHEN** a Run in `bypass` mode requests a Machine mutation outside the Workspace
 - **THEN** the Hub refuses the call before dispatch
+
+#### Scenario: A share does not expose a Workspace pin
+
+- **WHEN** a visitor reads or forks a public share of a Chat with a Workspace pin
+- **THEN** the Hub does not expose the pin or the Run's accepted scope
 
 #### Scenario: An authorized read outside the Workspace still works
 
