@@ -242,6 +242,33 @@ export const Offline: Story = {
   },
 };
 
+/**
+ * An online Machine whose last attempt failed keeps that failure out of the
+ * contact line, since it no longer explains the state, and names it in
+ * Details as the last error.
+ *
+ * @summary an online Machine keeps its last failure in Details
+ */
+export const OnlineWithLastError: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () =>
+    listed([machine({ name: "hel1", failureReason: "unreachable" })]),
+  play: async ({ canvasElement }) => {
+    const hel1 = row(canvasElement, "hel1");
+
+    await expect(metaLine(hel1)).toHaveTextContent(
+      "Online · seen 3 minutes ago",
+    );
+    await expect(metaLine(hel1)).not.toHaveTextContent("Could not be reached");
+    await userEvent.click(
+      within(hel1).getByRole("button", { name: "Details" }),
+    );
+    await expect(
+      await within(hel1).findByText("Last error: Could not be reached"),
+    ).toBeVisible();
+  },
+};
+
 const sharedFilesystem = () =>
   machine({
     name: "nas",
