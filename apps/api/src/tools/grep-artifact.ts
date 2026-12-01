@@ -72,10 +72,11 @@ export async function finishGrepCall(
 ): Promise<ToolResult> {
   const artifact = state.artifact;
   dropDanglingCut(artifact);
+  await context.decisions?.ready?.();
   protectPresentation(state, context);
-
   // UTF-16 units are at least a third of the UTF-8 bytes, so a larger
   // artifact cannot fit and needs no render.
+
   const withinReach =
     grepArtifactBytes(artifact) <= 3 * GREP_LIMITS.pageCodeUnits;
 

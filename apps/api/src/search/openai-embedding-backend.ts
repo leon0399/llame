@@ -1,6 +1,19 @@
 import { createOpenAI, type OpenAIProvider } from '@ai-sdk/openai';
 import { APICallError, embedMany } from 'ai';
 
+import {
+  bearerAuthorization,
+  createCredentialFetch,
+  deferredRenderedHeaders,
+  type RequestCredential,
+} from '../credential-store/credential-request';
+import type { CredentialResolver } from '../credential-store/credential-resolver';
+import {
+  renderRequestHeaders,
+  type RenderedRequestHeaders,
+  type RequestHeaderTemplates,
+} from '../models/request-headers';
+import { nonChatHeaders } from '../instance-config/provider-routing';
 import { KEYLESS_PLACEHOLDER_API_KEY } from '../models/openai-model-client';
 import {
   type EmbeddingBackend,
@@ -15,9 +28,9 @@ import {
 } from '@workspace/runtime-safety';
 
 export type OpenAIEmbeddingBackendConfig = {
-  credential?: string;
+  credential?: RequestCredential;
   baseUrl?: string;
-  headers?: Record<string, string>;
+  headers?: RequestHeaderTemplates;
   providerModelId: string;
   dimensions: number;
   batchSize?: number;
@@ -51,6 +64,7 @@ export class EmbeddingBackendError extends Error {
 /** Terminal HTTP-status classification (design D16) — a small predicate over the error's status, not an error taxonomy. Written against `APICallError.statusCode` directly rather than the SDK's own `.isRetryable` (which treats other statuses, e.g. 409, as retryable — the design's terminal rule is 4xx-excluding-408/429, not the SDK's opinion). Passes an already-classified `EmbeddingBackendError` straight through (rather than re-wrapping it into the generic fallback message below) — that's how `assertResponseOrderPreserved`'s verification failure, thrown from inside the custom `fetch`, reaches the caller with its own specific message intact. */
 export function classifyEmbeddingFailure(
   error: unknown,
+  storedCredential = false,
 ): EmbeddingBackendError {
   if (error instanceof EmbeddingBackendError) {
     return error;
@@ -64,7 +78,8 @@ export function classifyEmbeddingFailure(
       status >= 400 &&
       status < 500 &&
       status !== 408 &&
-      status !== 429;
+      status !== 429 &&
+      !(storedCredential && status === 401);
 
     return new EmbeddingBackendError(
       `embedding provider request failed${status !== undefined ? ` (HTTP ${status})` : ''}`,
@@ -227,18 +242,69 @@ export type OpenAIEmbeddingProvider = Pick<
  * either — the default is the real SDK and the real global `fetch`.
  */
 export type OpenAIEmbeddingBackendDependencies = {
-  createOpenAI: (settings: {
+  createOpenAI?: (settings: {
     apiKey: string;
     baseURL?: string;
     headers?: Record<string, string>;
     fetch?: typeof fetch;
   }) => OpenAIEmbeddingProvider;
   fetch?: typeof fetch;
+  resolver?: CredentialResolver | null;
 };
 
-const DEFAULT_DEPENDENCIES: OpenAIEmbeddingBackendDependencies = {
-  createOpenAI: (settings) => createOpenAI(settings),
+const DEFAULT_DEPENDENCIES = {
+  createOpenAI: (settings: {
+    apiKey: string;
+    baseURL?: string;
+    headers?: Record<string, string>;
+    fetch?: typeof fetch;
+  }) => createOpenAI(settings),
 };
+
+type EmbeddingRuntime = {
+  readonly model: OpenAIEmbeddingProvider['textEmbeddingModel'] extends (
+    modelId: string,
+  ) => infer R
+    ? R
+    : never;
+  readonly batchSize: number;
+  readonly dimensions: number;
+  readonly credential: RequestCredential;
+  readonly storedCredential: boolean;
+};
+
+async function embedWithBatchSize(
+  runtime: EmbeddingRuntime,
+  documents: ReadonlyArray<EmbeddingDocumentInput>,
+  prefix: string | undefined,
+): Promise<Array<EmbeddingResult>> {
+  const results: Array<EmbeddingResult> = [];
+
+  // Chunk ourselves so the configured batchSize is what actually reaches the
+  // provider and is observable, rather than relying on embedMany's own split.
+  for (let start = 0; start < documents.length; start += runtime.batchSize) {
+    const chunk = documents.slice(start, start + runtime.batchSize);
+    results.push(...(await embedChunk(runtime, chunk, prefix)));
+  }
+
+  return results;
+}
+
+function createAuthenticatedFetch(
+  dependencies: OpenAIEmbeddingBackendDependencies,
+  credential: RequestCredential,
+  rendered: RenderedRequestHeaders,
+): typeof fetch {
+  const deferredHeaders = deferredRenderedHeaders(rendered);
+
+  return createCredentialFetch({
+    base: wrapFetchWithOrderVerification(dependencies.fetch ?? fetch),
+    resolver: dependencies.resolver ?? null,
+    credential,
+    authorize: bearerAuthorization,
+    deferredHeaders,
+  });
+}
 
 /**
  * Embeds one already-batchSize-bounded chunk and pairs each result back to
@@ -257,11 +323,12 @@ const DEFAULT_DEPENDENCIES: OpenAIEmbeddingBackendDependencies = {
  * with this one concrete reason.
  */
 async function embedChunk(
-  model: ReturnType<OpenAIProvider['textEmbeddingModel']>,
+  runtime: EmbeddingRuntime,
   chunk: ReadonlyArray<EmbeddingDocumentInput>,
   prefix: string | undefined,
-  config: Pick<OpenAIEmbeddingBackendConfig, 'dimensions'>,
 ): Promise<Array<EmbeddingResult>> {
+  const { model, dimensions } = runtime;
+
   const values = chunk.map((doc) =>
     prefix ? prefix + doc.content : doc.content,
   );
@@ -274,7 +341,7 @@ async function embedChunk(
     // top of it.
     ({ embeddings } = await embedMany({ model, values, maxRetries: 0 }));
   } catch (error) {
-    throw classifyEmbeddingFailure(error);
+    throw classifyEmbeddingFailure(error, runtime.storedCredential);
   }
 
   if (embeddings.length !== chunk.length) return [];
@@ -284,10 +351,10 @@ async function embedChunk(
   for (let i = 0; i < chunk.length; i++) {
     const vector = embeddings[i];
 
-    if (!isValidVector(vector, config.dimensions)) {
+    if (!isValidVector(vector, dimensions)) {
       // Terminal: see isValidVector's doc comment.
       throw new EmbeddingBackendError(
-        describeInvalidVector(vector, config.dimensions),
+        describeInvalidVector(vector, dimensions),
         true,
       );
     }
@@ -332,41 +399,58 @@ function resolveBatchSize(configuredBatchSize: number | undefined): number {
  */
 export function createOpenAIEmbeddingBackend(
   config: OpenAIEmbeddingBackendConfig,
-  dependencies: OpenAIEmbeddingBackendDependencies = DEFAULT_DEPENDENCIES,
+  dependencies: OpenAIEmbeddingBackendDependencies = {},
 ): EmbeddingBackend {
-  const openai = dependencies.createOpenAI({
-    apiKey: config.credential || KEYLESS_PLACEHOLDER_API_KEY,
+  const credential = config.credential ?? { kind: 'config', key: null };
+
+  const rendered = renderRequestHeaders(
+    nonChatHeaders(config.headers ?? {}),
+    null,
+  );
+
+  const authenticatedFetch = createAuthenticatedFetch(
+    dependencies,
+    credential,
+    rendered,
+  );
+
+  const openai = (
+    dependencies.createOpenAI ?? DEFAULT_DEPENDENCIES.createOpenAI
+  )({
+    apiKey: KEYLESS_PLACEHOLDER_API_KEY,
     ...(config.baseUrl && { baseURL: config.baseUrl }),
-    ...(config.headers !== undefined && { headers: config.headers }),
-    fetch: wrapFetchWithOrderVerification(dependencies.fetch ?? fetch),
+    headers: rendered.headers,
+    fetch: authenticatedFetch,
   });
 
   const model = openai.textEmbeddingModel(config.providerModelId);
   const batchSize = resolveBatchSize(config.batchSize);
 
-  async function embed(
-    documents: ReadonlyArray<EmbeddingDocumentInput>,
-    prefix: string | undefined,
-  ): Promise<Array<EmbeddingResult>> {
-    const results: Array<EmbeddingResult> = [];
+  const runtime: EmbeddingRuntime = {
+    model,
+    batchSize,
+    dimensions: config.dimensions,
+    credential,
+    storedCredential:
+      credential.kind === 'stored' ||
+      rendered.deferred.some(({ parts }) =>
+        parts.some((part) => 'credential' in part),
+      ),
+  };
 
-    // Chunk ourselves so the configured batchSize is what actually reaches
-    // the provider and is observable, rather than relying on embedMany's own
-    // internal splitting (design D5). In practice a caller already sizes its
-    // input to one model's batchSize (the embed worker re-queries a batch at
-    // a time); this loop is defense-in-depth for a caller that passes more.
-    for (let start = 0; start < documents.length; start += batchSize) {
-      const chunk = documents.slice(start, start + batchSize);
-      results.push(...(await embedChunk(model, chunk, prefix, config)));
-    }
+  return createEmbeddingBackend(runtime, config);
+}
 
-    return results;
-  }
-
+function createEmbeddingBackend(
+  runtime: EmbeddingRuntime,
+  config: OpenAIEmbeddingBackendConfig,
+): EmbeddingBackend {
   return {
-    embedDocuments: (documents) => embed(documents, config.documentPrefix),
+    embedDocuments: (documents) =>
+      embedWithBatchSize(runtime, documents, config.documentPrefix),
     async embedQuery(text) {
-      const [result] = await embed(
+      const [result] = await embedWithBatchSize(
+        runtime,
         [{ documentId: '__query__', contentHash: '', content: text }],
         config.queryPrefix,
       );

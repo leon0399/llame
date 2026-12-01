@@ -7,10 +7,8 @@ import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type Db } from '../db/tenant-db.service';
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { WorkerModule } from '../worker.module';
 import { QUEUE } from '../queue/queue';

@@ -10,7 +10,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { type ProductIdentityReader } from '../instance-config/product-identity';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
@@ -60,7 +60,7 @@ function configuredCodexModels(): ModelsService {
     },
   };
 
-  return new ModelsService(instanceConfig);
+  return new ModelsService(instanceConfig, null);
 }
 
 describeIfDb('Codex system-model owner isolation', () => {

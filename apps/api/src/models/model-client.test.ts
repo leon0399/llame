@@ -11,6 +11,7 @@ import type { createOpenAI } from '@ai-sdk/openai';
 import type { JSONValue } from '@ai-sdk/provider';
 import { z } from 'zod';
 
+import { KEYLESS_PLACEHOLDER_API_KEY } from './openai-model-client';
 import {
   agentTelemetry,
   MissingModelCredentialError,
@@ -119,7 +120,8 @@ describe('ModelClient', () => {
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -136,10 +138,12 @@ describe('ModelClient', () => {
       model: 'system:openai:gpt-test',
       provider: 'openai',
     });
-    expect(createOpenAIMock).toHaveBeenCalledWith({
-      apiKey: 'sk-user-supplied',
+    const settings = createOpenAIMock.mock.calls[0]?.[0];
+    expect(settings).toMatchObject({
+      apiKey: KEYLESS_PLACEHOLDER_API_KEY,
       baseURL: 'https://openrouter.ai/api/v1',
     });
+    expect(settings).toHaveProperty('fetch');
     // A non-OpenAI endpoint still speaks the Responses wire the entry's type
     // selects; a base URL never moves the request to Chat Completions.
     expect(streamTextMock.mock.calls[0]?.[0]).toMatchObject({
@@ -165,7 +169,8 @@ describe('ModelClient', () => {
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -196,7 +201,8 @@ describe('ModelClient', () => {
 
       return createOpenAIModelClient(
         {
-          credential: 'sk-user-supplied',
+          requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+          resolver: null,
           providerModelId: 'gpt-test',
           modelId: 'system:openai:gpt-test',
           contextWindowTokens: 128_000,
@@ -229,7 +235,8 @@ describe('ModelClient', () => {
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -296,7 +303,8 @@ describe('ModelClient', () => {
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -379,7 +387,8 @@ describe('ModelClient', () => {
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -457,7 +466,8 @@ describe('ModelClient', () => {
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -505,7 +515,8 @@ describe('ModelClient', () => {
 
       return createOpenAIModelClient(
         {
-          credential: 'sk-user-supplied',
+          requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+          resolver: null,
           providerModelId: 'gpt-test',
           modelId: 'system:openai:gpt-test',
           contextWindowTokens: 128_000,
@@ -589,7 +600,8 @@ describe('ModelClient', () => {
 
       return createOpenAIModelClient(
         {
-          credential: 'sk-user-supplied',
+          requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+          resolver: null,
           providerModelId: 'gpt-test',
           modelId: 'system:openai:gpt-test',
           contextWindowTokens: 128_000,
@@ -770,7 +782,8 @@ describe('ModelClient', () => {
       const onError = vi.fn<StreamTextOnErrorCallback>();
 
       const client = createOpenAIModelClient({
-        credential: 'sk-user-supplied',
+        requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -831,7 +844,8 @@ describe('ModelClient', () => {
 
         const client = createOpenAIModelClient(
           {
-            credential: 'sk-user-supplied',
+            requestCredential: { kind: 'config', key: 'sk-user-supplied' },
+            resolver: null,
             providerModelId: 'gpt-test',
             modelId: 'system:openai:gpt-test',
             contextWindowTokens: 128_000,
@@ -941,7 +955,9 @@ describe('ModelClient', () => {
 
       it("lets an operator User-Agent replace llame's token on structured generation", async () => {
         const generateCall = await generateTitle({
-          requestHeaders: { 'User-Agent': ['acme-gateway-client/1'] },
+          requestHeaders: {
+            'User-Agent': [{ literal: 'acme-gateway-client/1' }],
+          },
         });
 
         expect(generateCall?.headers?.['user-agent']).toMatch(
@@ -978,7 +994,8 @@ describe('ModelClient', () => {
         );
 
         const client = createOpenAIModelClient({
-          credential: 'sk-test',
+          requestCredential: { kind: 'config', key: 'sk-test' },
+          resolver: null,
           providerModelId: 'gpt-test',
           modelId: 'system:openai:gpt-test',
           contextWindowTokens: 128_000,
@@ -1051,7 +1068,8 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
       .mockImplementation(() => Promise.resolve(responsesStream()));
 
     const client = createOpenAIModelClient({
-      credential: 'sk-test',
+      requestCredential: { kind: 'config', key: 'sk-test' },
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'system:openai:gpt-test',
       contextWindowTokens: 128_000,
@@ -1107,12 +1125,15 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
 
     const client = createOpenAIModelClient(
       {
-        credential: 'sk-test',
+        requestCredential: { kind: 'config', key: 'sk-test' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
         userAgent: PRODUCT_USER_AGENT,
-        requestHeaders: { 'X-Session-Id': ['', ''] },
+        requestHeaders: {
+          'X-Session-Id': [{ session: true }],
+        },
       },
       { createOpenAI: createOpenAIStub, streamText },
     );
@@ -1140,7 +1161,7 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
   });
   it('renders the configured session header on the serialized streaming request', async () => {
     const { client, fetchMock } = buildClient({
-      'X-Session-Id': ['', ''],
+      'X-Session-Id': [{ session: true }],
     });
 
     await expect(
@@ -1153,7 +1174,7 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
 
   it('renders the search lane in the configured session header', async () => {
     const { client, fetchMock } = buildClient({
-      'X-Session-Id': ['', ''],
+      'X-Session-Id': [{ session: true }],
     });
 
     await expect(
@@ -1169,7 +1190,7 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
 
   it("lets an operator User-Agent replace llame's token on the serialized request", async () => {
     const { client, fetchMock } = buildClient({
-      'User-Agent': ['acme-gateway-client/1'],
+      'User-Agent': [{ literal: 'acme-gateway-client/1' }],
     });
 
     await expect(

@@ -10,6 +10,7 @@ import {
   ProviderFailure,
   type FailureInput,
 } from './provider-failure/provider-failure';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 
 export type ProviderFailureMiddlewareOptions = {
   provider: string;
@@ -74,6 +75,7 @@ export function classifiedFailure(
 ): ModelFailure {
   if (
     error instanceof ProviderFailure ||
+    error instanceof CredentialStoreError ||
     (options.abortSignal !== undefined && error === options.abortSignal.reason)
   ) {
     return error;

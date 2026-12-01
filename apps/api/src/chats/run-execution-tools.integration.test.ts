@@ -90,7 +90,7 @@ import {
 } from './context-builder';
 import { mergeRetainedMedia } from '../media/attempt-media';
 import { toChatMessageResponse } from './dto/chats.dto';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import type { RunModelCapability } from '../runs/run-execution.service';
 import {

@@ -6,7 +6,7 @@ import request from 'supertest';
 
 import { AuthService } from '../auth/auth.service';
 import { SessionAuthGuard } from '../auth/session-auth.guard';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import {
   InstanceConfigService,
   type InstanceConfigReader,

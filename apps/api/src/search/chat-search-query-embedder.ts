@@ -1,6 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { CredentialResolver } from '../credential-store/credential-resolver';
+
 import { type EmbeddingBackend } from './core';
 import { createOpenAIEmbeddingBackend } from './openai-embedding-backend';
 import { resolveEmbeddingBackendConfig } from './search-embed.worker';
@@ -42,7 +44,11 @@ export class ChatSearchQueryEmbedder {
   private readonly declaredDimensions: number | undefined;
   private readonly modelKey: string | undefined;
 
-  constructor(instanceConfig: InstanceConfigService) {
+  constructor(
+    instanceConfig: InstanceConfigService,
+    @Inject(CredentialResolver)
+    resolver: CredentialResolver | null = null,
+  ) {
     const config = instanceConfig.config;
     const modelId = config.search.chats.embeddingModelId;
 
@@ -64,9 +70,9 @@ export class ChatSearchQueryEmbedder {
     this.declaredDimensions = model.dimensions;
     this.backend = createOpenAIEmbeddingBackend(
       resolveEmbeddingBackendConfig(model, config.providers),
+      { resolver },
     );
   }
-
   async embedQueryForSearch(
     surface: EmbedSurface,
     query: string,

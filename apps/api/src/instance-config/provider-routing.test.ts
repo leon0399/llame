@@ -318,6 +318,7 @@ const router: ProviderConfig = {
   id: 'account',
   type: 'openrouter',
   key: 'key',
+  credential: null,
   baseUrl: null,
   headers: {},
 };
@@ -435,12 +436,21 @@ describe('provider route boundaries', () => {
   it('does not invent session identifiers for non-chat requests', () => {
     expect(
       nonChatHeaders({
-        Authorization: ['Bearer protected'],
-        'X-Session-Id': ['', ''],
-        Custom: ['before-', '-after'],
-        Empty: [''],
+        Authorization: [{ literal: 'Bearer protected' }],
+        'X-Session-Id': [{ session: true }],
+        Custom: [
+          { literal: 'before-' },
+          { session: true },
+          { literal: '-after' },
+        ],
+        Static: [{ literal: 'before-' }, { literal: '-after' }],
+        Empty: [{ literal: '' }],
       }),
-    ).toEqual({ Authorization: ['Bearer protected'] });
+    ).toEqual({
+      Authorization: [{ literal: 'Bearer protected' }],
+      Static: [{ literal: 'before-' }, { literal: '-after' }],
+      Empty: [{ literal: '' }],
+    });
   });
 
   it('cannot use a subscription account on another authentication transport', () => {

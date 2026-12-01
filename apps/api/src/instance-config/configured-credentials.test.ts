@@ -10,7 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { interpolateStringWithSubstitutions } from '@workspace/config-interpolation';
-import { BUILT_IN_DEFAULTS, type LlameConfig } from './llame-config';
+import { type LlameConfig } from './llame-config';
+import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
 import {
   ConfiguredCredentialCollector,
   configuredCredentials,

@@ -56,7 +56,7 @@ import type { Mock } from 'vitest';
 import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from './recency-digest.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { heartbeatSeconds } from '../runs/run-queues';
 import { type CompactionCapability } from '../compaction/compaction.service';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';

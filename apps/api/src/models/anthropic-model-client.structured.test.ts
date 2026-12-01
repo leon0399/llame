@@ -190,7 +190,9 @@ describe('createAnthropicModelClient — structured output (3.8)', () => {
     const harness = buildHarness({ respond: structuredRespond });
 
     const client = buildClient(harness, {
-      requestHeaders: { 'X-Session-Id': ['', ''] },
+      requestHeaders: {
+        'X-Session-Id': [{ session: true }],
+      },
     });
 
     if (!client.generateObject) {
@@ -208,7 +210,9 @@ describe('createAnthropicModelClient — structured output (3.8)', () => {
 
   it('lets an operator User-Agent replace llame’s token on structured requests', async () => {
     const { harness } = await generateTitle({
-      requestHeaders: { 'User-Agent': ['acme-gateway-client/1'] },
+      requestHeaders: {
+        'User-Agent': [{ literal: 'acme-gateway-client/1' }],
+      },
     });
 
     expect(firstRequest(harness).headers.get('user-agent')).toMatch(
@@ -401,7 +405,11 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
 
   it('fails an authentication rejection once, sanitized, with no credential in the diagnostics', async () => {
     const harness = failedHarness(401, `invalid x-api-key: Bearer ${secret}`);
-    const client = buildClient(harness, { credential: secret });
+
+    const client = buildClient(harness, {
+      requestCredential: { kind: 'config', key: secret },
+    });
+
     const { errors, onError } = captureErrors();
 
     await expect(
@@ -439,7 +447,11 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
 
   it('reports an exhausted rate limit without a fallback destination', async () => {
     const harness = failedHarness(429, `slow down: ${secret}`);
-    const client = buildClient(harness, { credential: secret });
+
+    const client = buildClient(harness, {
+      requestCredential: { kind: 'config', key: secret },
+    });
+
     const { errors, onError } = captureErrors();
 
     await expect(
@@ -481,7 +493,10 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
 
     const client = buildClient(harness, {
       baseUrl: `https://${MESSAGES_CANARIES.endpoint}`,
-      credential: MESSAGES_CANARIES.credential,
+      requestCredential: {
+        kind: 'config',
+        key: MESSAGES_CANARIES.credential,
+      },
     });
 
     const { errors, onError } = captureErrors();
@@ -509,7 +524,10 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
     const harness = buildHarness({ streamEvents: truncatedEchoStream() });
 
     const client = buildClient(harness, {
-      credential: MESSAGES_CANARIES.credential,
+      requestCredential: {
+        kind: 'config',
+        key: MESSAGES_CANARIES.credential,
+      },
     });
 
     const { errors, onError } = captureErrors();
@@ -575,7 +593,8 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
 
     const client = createAnthropicModelClient(
       {
-        credential: 'test',
+        requestCredential: { kind: 'config', key: 'test' },
+        resolver: null,
         providerModelId: 'claude-sonnet-4-6',
         modelId: 'cancellation-test',
         contextWindowTokens: 100_000,

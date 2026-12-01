@@ -30,7 +30,7 @@ import {
   MessagesRepository,
 } from '../../chats/chats-repository';
 import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
 import { CHUNKER_VERSION } from '../chat/conversation-chunker';
 import { EMBED_INPUT_VERSION } from '../embed-input-version';
 import { SearchIndexService } from '../search-index.service';

@@ -34,10 +34,8 @@ import { z } from 'zod';
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import { MachineBindingsRepository } from '../machines/machine-bindings.repository';

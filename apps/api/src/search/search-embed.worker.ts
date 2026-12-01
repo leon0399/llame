@@ -1,5 +1,5 @@
+import { requestCredentialOf } from '../credential-store/credential-request';
 import {
-  nonChatHeaders,
   providerBaseUrl,
   resolveModelWire,
 } from '../instance-config/provider-routing';
@@ -23,6 +23,8 @@ import {
   type ProviderConfig,
 } from '../instance-config/llame-config';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
+import { CredentialResolver } from '../credential-store/credential-resolver';
+
 import { QUEUE, type Queue } from '../queue/queue';
 import {
   type EmbeddingBackend,
@@ -108,15 +110,9 @@ export function resolveEmbeddingBackendConfig(
     dimensions: model.dimensions,
     batchSize: model.batchSize,
     baseUrl: providerBaseUrl(provider),
-    headers: Object.fromEntries(
-      Object.entries(nonChatHeaders(provider.headers)).map(([name, parts]) => [
-        name,
-        parts.join(''),
-      ]),
-    ),
+    headers: provider.headers,
+    credential: requestCredentialOf(provider),
   };
-
-  if (provider.key !== null) config.credential = provider.key;
 
   if (model.documentPrefix !== undefined) {
     config.documentPrefix = model.documentPrefix;
@@ -327,6 +323,8 @@ export class SearchEmbedWorker implements OnApplicationBootstrap {
     private readonly workerProfile: WorkerProfileService,
     @Inject(InstanceConfigService)
     private readonly instanceConfig: InstanceConfigReader,
+    @Inject(CredentialResolver)
+    private readonly credentialResolver: CredentialResolver,
   ) {}
 
   /** Off-by-default gating (design D14): undefined means "register nothing" —
@@ -383,6 +381,7 @@ export class SearchEmbedWorker implements OnApplicationBootstrap {
         model,
         this.instanceConfig.config.providers,
       ),
+      { resolver: this.credentialResolver },
     );
 
     return { model, backend, concurrency };

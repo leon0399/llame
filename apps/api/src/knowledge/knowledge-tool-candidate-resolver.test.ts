@@ -5,7 +5,7 @@ import {
   nativeWriteTool,
 } from '../tools/native-files';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { nativeGrepTool } from '../tools/grep';
 import {

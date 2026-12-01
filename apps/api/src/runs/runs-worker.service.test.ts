@@ -12,10 +12,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type ConsumeOptions, type QueueConsumer } from '../queue/queue';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type WorkerConcurrencyResolver } from '../instance-config/worker-profile.service';
 import {
   ModelNotAvailableError,

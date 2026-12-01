@@ -115,7 +115,7 @@ Rules for all layers:
 
 ## 5. Consumers
 
-- [ ] 5.1 Add `credential` to each non-Codex provider variant, and the reference map with derived
+- [x] 5.1 Add `credential` to each non-Codex provider variant, and the reference map with derived
       kinds (D3). Proof, in config-loader tests: "A provider with a Credential starts without its
       key", "A key and a Credential on one entry fail startup", "A decision provider with a
       Credential starts", "One name with two kinds fails startup", "A blank Credential name fails
@@ -123,10 +123,10 @@ Rules for all layers:
       requires a non-empty key", "System One provider requires a key and a base URL", and
       `opencode-go-provider` "A missing credential fails at boot". The tests of unchanged scenarios
       stay green.
-- [ ] 5.2 Add typed header parts and `{credential:…}` (D5). Proof: "A header and a Codex
+- [x] 5.2 Add typed header parts and `{credential:…}` (D5). Proof: "A header and a Codex
       provider share a name", "A Credential placeholder renders the current key", "A Credential placeholder without
       a stored key", "A rerank request renders a Credential header".
-- [ ] 5.3 Give the four chat wires and each side-lane site of D5 a `credentialSource`. Proof,
+- [x] 5.3 Give the four chat wires and each side-lane site of D5 a `credentialSource`. Proof,
       against stub endpoints: "A replaced key applies to the next step", "A decision request uses a
       stored key", "A rerank request uses a stored key", "An embedding request uses a stored key",
       "An embedding Credential imported later", `decision-models` "A decision provider with a
@@ -134,16 +134,16 @@ Rules for all layers:
       the modified "A self-hosted reranker needs no key" and "The default endpoint needs a key",
       `opencode-go-provider` "An entry with a Credential uses the stored key", and the request part
       of "A changed ciphertext does not decrypt".
-- [ ] 5.4 Add the 401 recovery (D7). Proof, with an imported newer key: "A static key with no newer
+- [x] 5.4 Add the 401 recovery (D7). Proof, with an imported newer key: "A static key with no newer
       value fails at once", "A second rejection fails as auth", "A rejection after output fails as
       auth", `provider-failures` "A Credential recovery is not a request retry".
-- [ ] 5.5 Give each reader in the design Context the live array (D8), also `withRedactedFailures`
+- [x] 5.5 Give each reader in the design Context the live array (D8), also `withRedactedFailures`
       and `DecisionsService.protectText`. Proof, in the API integration suite: "A stored value joins
       the set before its first use", "A replaced value stays protected", "An owner uses a provider
       with a Credential". The redaction tests stay green.
-- [ ] 5.6 Register the `credential:*` package scripts. Proof: "An imported key serves a request",
+- [x] 5.6 Register the `credential:*` package scripts. Proof: "An imported key serves a request",
       with a Run after `pnpm --filter api credential:import`.
-- [ ] 5.7 Add the glossary terms Credential recovery and refresh lease. Add the Credentials operator
+- [x] 5.7 Add the glossary terms Credential recovery and refresh lease. Add the Credentials operator
       page: references and derived kinds, keys, import, status, disconnect, the rotation maintenance window, key
       loss, backups. Update `native-files.md`, `providers/routing.md`, the example config, and the
       changeset. Proof: `pnpm lint:markdown`.

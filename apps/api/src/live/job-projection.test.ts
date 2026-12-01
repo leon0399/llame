@@ -1,5 +1,5 @@
 import { type ChatListItemResponse } from '../chats/dto/chats.dto';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import {
   LIVE_CHAT_ID,
   LIVE_OWNER,

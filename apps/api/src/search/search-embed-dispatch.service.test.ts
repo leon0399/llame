@@ -9,7 +9,7 @@
 import { Logger } from '@nestjs/common';
 
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type Queue } from '../queue/queue';
 import { SEARCH_EMBED_QUEUE } from './reindex-queues';
 import { SearchEmbedDispatchService } from './search-embed-dispatch.service';

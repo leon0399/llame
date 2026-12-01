@@ -14,6 +14,7 @@ import { isCancelledBeforeExecution } from '../tools/cancelled-before-execution'
 import { interruptFateOf } from '../tools/registry';
 import { isNativeFileTool } from '../tools/native-files';
 import { NativeFilesRepository } from './native-files-repository';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import {
   INTERRUPT_ABORT_REASON,
   newSegmentControl,
@@ -508,7 +509,7 @@ import {
   type QuotaRequestState,
 } from './quota-wake-projection';
 import { quotaWaitForFailure } from './quota-wait';
-import { MAX_SENDS, retryable } from '../models/request-recovery';
+import { MAX_SENDS, retryable } from '../models/request-retry-policy';
 import { WAIT_SUSPENSION, type WaitRequest } from '../tools/wait-suspension';
 import { WAIT_NOT_STARTED } from '../tools/wait';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
@@ -6282,6 +6283,8 @@ export class RunExecutionService {
               return;
             }
 
+            rethrowCredentialStoreError(error);
+
             if (error instanceof ProviderFailure && !callSignal?.aborted) {
               const awaiting = quotaWaitForFailure(
                 error,
@@ -6748,6 +6751,8 @@ export class RunExecutionService {
 
           if (switched !== undefined) return switched;
         }
+
+        rethrowCredentialStoreError(error);
 
         await this.failSynchronousThrow(input, attemptId, error);
 
@@ -11852,4 +11857,8 @@ function titleInputText(userMessage: RunUserMessage): string {
   ]
     .join('\n')
     .trim();
+}
+
+function rethrowCredentialStoreError(error: unknown): void {
+  if (error instanceof CredentialStoreError) throw error;
 }

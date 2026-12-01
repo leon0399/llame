@@ -27,10 +27,8 @@ import { isRecord } from '@workspace/runtime-safety';
 import { type Message } from '../db/schema';
 import { type ContextItemPart, isContextItemPart } from './context-item';
 import { TenantDbService } from '../db/tenant-db.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type ChatModelSelection } from '../models/model-selection';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
@@ -116,6 +114,7 @@ const CONFIG: LlameConfig = {
       id: 'openai',
       type: 'openai-completions',
       key: null,
+      credential: null,
       baseUrl: 'https://next-candidate.example.test/v1',
       headers: {},
     },
@@ -123,6 +122,7 @@ const CONFIG: LlameConfig = {
       id: 'anthropic',
       type: 'anthropic',
       key: null,
+      credential: null,
       baseUrl: 'https://next-candidate.example.test/v1',
       headers: {},
     },
@@ -204,7 +204,7 @@ describeIfDb('Continue on the next candidate', () => {
       productUserAgent: string;
     } = { config: CONFIG, productUserAgent: 'llame/next-candidate-test' };
 
-    models = new ModelsService(instanceConfig);
+    models = new ModelsService(instanceConfig, null);
 
     const dispatch: RunDispatcher = {
       dispatch: vi.fn(async () => {}),

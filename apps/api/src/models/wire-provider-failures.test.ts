@@ -189,6 +189,8 @@ describe('provider failure classification on real SDK wires', () => {
       );
 
     const budgetClient = createOpenAICompletionsModelClient({
+      requestCredential: { kind: 'config', key: null },
+      resolver: null,
       modelId: 'test',
       providerModelId: 'test-model',
       contextWindowTokens: 100,
@@ -208,6 +210,8 @@ describe('provider failure classification on real SDK wires', () => {
     expect(budgetFailure).not.toHaveProperty('responseHeaders');
 
     const numericClient = createOpenAICompletionsModelClient({
+      requestCredential: { kind: 'config', key: null },
+      resolver: null,
       modelId: 'test',
       providerModelId: 'test-model',
       contextWindowTokens: 100,
@@ -232,6 +236,8 @@ describe('provider failure classification on real SDK wires', () => {
   it('bounds malformed, redirected, and unknown Completions failures with the established messages', async () => {
     const makeClient = (fetch: typeof globalThis.fetch) =>
       createOpenAICompletionsModelClient({
+        requestCredential: { kind: 'config', key: null },
+        resolver: null,
         modelId: 'test',
         providerModelId: 'test-model',
         contextWindowTokens: 100,
@@ -303,7 +309,8 @@ describe('provider failure classification on real SDK wires', () => {
     );
 
     const messagesClient = createOpenCodeGoModelClient({
-      credential: 'test',
+      requestCredential: { kind: 'config', key: 'test' },
+      resolver: null,
       providerModelId: 'claude-test',
       modelId: 'go-messages',
       contextWindowTokens: 100,
@@ -342,7 +349,8 @@ describe('provider failure classification on real SDK wires', () => {
     );
 
     const completionsClient = createOpenCodeGoModelClient({
-      credential: 'test',
+      requestCredential: { kind: 'config', key: 'test' },
+      resolver: null,
       providerModelId: 'test-model',
       modelId: 'go-completions',
       contextWindowTokens: 100,

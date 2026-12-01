@@ -116,8 +116,9 @@ describe('ModelsController', () => {
       id: 'provider-with-headers',
       type: 'openai-responses',
       key: null,
+      credential: null,
       baseUrl: null,
-      headers: { [headerName]: [headerValue] },
+      headers: { [headerName]: [{ literal: headerValue }] },
     } satisfies ProviderConfig;
 
     const internalModel = Object.assign(
@@ -338,7 +339,7 @@ describe('GET /api/v1/models with a configured credential set', () => {
     );
 
     const controller = new ModelsController(
-      new ModelsService({ config, productUserAgent: 'llame/0.0.0-test' }),
+      new ModelsService({ config, productUserAgent: 'llame/0.0.0-test' }, null),
     );
 
     const body = JSON.stringify(controller.listModels());

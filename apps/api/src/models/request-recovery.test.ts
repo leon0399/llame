@@ -4,6 +4,7 @@ import type {
 } from '@ai-sdk/provider';
 import { MockLanguageModelV3 } from 'ai/test';
 
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { classifyCompletions } from './provider-failure/classify-completions';
 import {
   FAILURE_CLASSES,
@@ -1356,6 +1357,207 @@ describe('withRequestRecovery', () => {
     });
 
     await expect(collect(model, controller.signal)).rejects.toBe(reason);
+    expect(fixture.sends()).toBe(1);
+  });
+
+  it('A second rejection fails as auth', async () => {
+    const auth = () =>
+      new ProviderFailure('Unauthorized', { code: 'auth', statusCode: 401 });
+
+    const fixture = scriptedModel([[{ type: 'error', error: auth() }], auth()]);
+    const recoverCredential = vi.fn(() => Promise.resolve(true));
+
+    const result = await collect(
+      withRequestRecovery(
+        fixture.model,
+        {
+          ...options,
+          recoverCredential,
+        },
+        immediate,
+      ),
+    );
+
+    expect(providerFailureFrom(result)).toMatchObject({ code: 'auth' });
+    expect(recoverCredential).toHaveBeenCalledTimes(1);
+    expect(fixture.sends()).toBe(2);
+  });
+
+  it('A static key with no newer value fails at once', async () => {
+    const auth = new ProviderFailure('Unauthorized', {
+      code: 'auth',
+      statusCode: 401,
+    });
+
+    const fixture = scriptedModel([[{ type: 'error', error: auth }]]);
+    const recoverCredential = vi.fn(() => Promise.resolve(false));
+
+    const result = await collect(
+      withRequestRecovery(
+        fixture.model,
+        {
+          ...options,
+          recoverCredential,
+        },
+        immediate,
+      ),
+    );
+
+    expect(providerFailureFrom(result)).toBe(auth);
+    expect(recoverCredential).toHaveBeenCalledTimes(1);
+    expect(fixture.sends()).toBe(1);
+  });
+
+  it('A rejection after output fails as auth', async () => {
+    const auth = new ProviderFailure('Unauthorized', {
+      code: 'auth',
+      statusCode: 401,
+    });
+
+    const fixture = scriptedModel([
+      [
+        { type: 'text-start', id: 'partial' },
+        { type: 'text-delta', id: 'partial', delta: 'Visible' },
+        { type: 'error', error: auth },
+      ],
+    ]);
+
+    const recoverCredential = vi.fn(() => Promise.resolve(true));
+
+    const result = await collect(
+      withRequestRecovery(
+        fixture.model,
+        {
+          ...options,
+          recoverCredential,
+        },
+        immediate,
+      ),
+    );
+
+    expect(providerFailureFrom(result)).toBe(auth);
+    expect(recoverCredential).not.toHaveBeenCalled();
+    expect(fixture.sends()).toBe(1);
+  });
+
+  it('A Credential recovery is not a request retry', async () => {
+    const auth = new ProviderFailure('Unauthorized', {
+      code: 'auth',
+      statusCode: 401,
+    });
+
+    const unavailable = () =>
+      new ProviderFailure('Unavailable', {
+        code: 'overloaded',
+        statusCode: 503,
+      });
+
+    const fixture = scriptedModel([
+      [{ type: 'error', error: auth }],
+      ...Array.from({ length: 11 }, () => unavailable()),
+    ]);
+
+    const retries: Array<number> = [];
+
+    const onRetry = ({ retry }: { retry: number }) => {
+      retries.push(retry);
+    };
+
+    const result = await collect(
+      withRequestRecovery(
+        fixture.model,
+        {
+          ...options,
+          recoverCredential: () => Promise.resolve(true),
+          onRetry,
+        },
+        immediate,
+      ),
+    );
+
+    expect(providerFailureFrom(result)).toMatchObject({ code: 'overloaded' });
+    expect(fixture.sends()).toBe(12);
+    expect(retries).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  });
+
+  it('a recovered send succeeds without a request retry', async () => {
+    const auth = new ProviderFailure('Unauthorized', {
+      code: 'auth',
+      statusCode: 401,
+    });
+
+    const fixture = scriptedModel([[{ type: 'error', error: auth }], complete]);
+    const onRetry = vi.fn();
+
+    await expect(
+      collect(
+        withRequestRecovery(
+          fixture.model,
+          {
+            ...options,
+            recoverCredential: () => Promise.resolve(true),
+            onRetry,
+          },
+          immediate,
+        ),
+      ),
+    ).resolves.toEqual(complete);
+    expect(fixture.sends()).toBe(2);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('recovers a structured generation credential rejection once', async () => {
+    let sends = 0;
+
+    const auth = new ProviderFailure('Unauthorized', {
+      code: 'auth',
+      statusCode: 401,
+    });
+
+    const base = new MockLanguageModelV3({
+      doGenerate: () => {
+        sends += 1;
+
+        return sends <= 2
+          ? Promise.reject(auth)
+          : Promise.resolve({
+              content: [{ type: 'text', text: 'Recovered' }],
+              finishReason: { unified: 'stop', raw: undefined },
+              usage,
+              warnings: [],
+            });
+      },
+    });
+
+    const recoverCredential = vi.fn(() => Promise.resolve(true));
+    const onRetry = vi.fn();
+
+    await expect(
+      withRequestRecovery(
+        base,
+        {
+          ...options,
+          recoverCredential,
+          onRetry,
+        },
+        immediate,
+      ).doGenerate({ prompt: [] }),
+    ).rejects.toBe(auth);
+    expect(sends).toBe(2);
+    expect(recoverCredential).toHaveBeenCalledTimes(1);
+    expect(onRetry).not.toHaveBeenCalled();
+  });
+
+  it('passes a CredentialStoreError through unclassified', async () => {
+    const storeError = new CredentialStoreError(
+      new Error('database unavailable'),
+    );
+
+    const fixture = scriptedModel([storeError]);
+
+    await expect(
+      collect(withRequestRecovery(fixture.model, options, immediate)),
+    ).rejects.toBe(storeError);
     expect(fixture.sends()).toBe(1);
   });
 

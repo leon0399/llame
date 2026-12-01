@@ -38,7 +38,7 @@ import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { type RunStreamResponder } from '../runs/run-stream-bridge';
 import { type TerminalRunStatus } from '../runs/run-status';
 import type { PermissionMode } from '../tools/permissions/permission-mode';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { fakeResolveSelection } from '../testing/fake-model-selection';

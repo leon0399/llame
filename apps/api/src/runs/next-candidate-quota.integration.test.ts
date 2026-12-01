@@ -22,10 +22,8 @@ import { isContextItemPart, type ContextItemPart } from '../chats/context-item';
 import { isModelChangePayload } from '../chats/context-item-producers';
 import { RunningReplyRepository } from '../chats/running-reply-repository';
 import { type AwaitingQuota, type Message } from '../db/schema';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import {
@@ -102,6 +100,7 @@ const CONFIG: LlameConfig = {
       id: 'openai',
       type: 'openai-completions',
       key: null,
+      credential: null,
       baseUrl: 'https://next-candidate.example.test/v1',
       headers: {},
     },
@@ -131,7 +130,7 @@ describe('Continue on next candidate from a quota wait', () => {
   /** The API surface, over a real catalog and the harness's queue. */
   function endpoint(): RunsController {
     const reader = { config: CONFIG, productUserAgent: 'llame/nc-test' };
-    const models = new ModelsService(reader);
+    const models = new ModelsService(reader, null);
 
     return new RunsController(
       fx.harness.tenantDb,

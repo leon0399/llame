@@ -1,4 +1,4 @@
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { workerDeadAfterSeconds } from './worker-liveness';
 
 describe('workerDeadAfterSeconds', () => {

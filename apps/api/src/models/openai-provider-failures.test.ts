@@ -57,7 +57,12 @@ describe('OpenAI Responses provider failures', () => {
       );
 
       const common = {
+        requestCredential: {
+          kind: 'config',
+          key: 'credential-canary',
+        } as const,
         credential: 'credential-canary',
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'usage-first-test',
         contextWindowTokens: 32_000,
@@ -136,7 +141,8 @@ describe('OpenAI Responses provider failures', () => {
     );
 
     const client = createOpenAIModelClient({
-      credential: 'credential-canary',
+      requestCredential: { kind: 'config', key: 'credential-canary' },
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
@@ -166,7 +172,8 @@ describe('OpenAI Responses provider failures', () => {
     );
 
     const client = createOpenAIModelClient({
-      credential: 'credential-canary',
+      requestCredential: { kind: 'config', key: 'credential-canary' },
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
@@ -281,7 +288,8 @@ describe('OpenAI Responses provider failures', () => {
     const onError = vi.fn<StreamTextOnErrorCallback>();
 
     const client = createOpenAIModelClient({
-      credential: 'credential-canary',
+      requestCredential: { kind: 'config', key: 'credential-canary' },
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
@@ -333,7 +341,8 @@ describe('OpenAI Responses provider failures', () => {
     );
 
     const client = createOpenAIModelClient({
-      credential: 'credential-canary',
+      requestCredential: { kind: 'config', key: 'credential-canary' },
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,

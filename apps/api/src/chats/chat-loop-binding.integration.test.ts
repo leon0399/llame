@@ -52,7 +52,7 @@ import type { RunWaitService } from '../runs/run-wait.service';
 import { type RunStreamResponder } from '../runs/run-stream-bridge';
 import { ChatLoopService } from './chat-loop.service';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import {

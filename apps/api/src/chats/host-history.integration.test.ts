@@ -11,7 +11,7 @@ import { configureApp } from '../app.setup';
 import { searchChatDocuments } from '../db/schema/search';
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { loadProductUserAgent } from '../instance-config/product-identity';
 import { ModelsService } from '../models/models.service';
 import { RunDispatchService } from '../runs/run-dispatch.service';

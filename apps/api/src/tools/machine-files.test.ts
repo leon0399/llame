@@ -7,7 +7,7 @@ import {
 import { type MediaReadHook } from '@workspace/native-file-tools';
 import { isRecord } from '@workspace/runtime-safety';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { type Db } from '../db/tenant-db.service';

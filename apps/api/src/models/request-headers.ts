@@ -1,15 +1,21 @@
 import type { ChatIdentity } from './model-client';
 
-/**
- * A provider entry's effective header map after startup resolution
- * (provider-request-headers D2/D5), type defaults merged under the operator
- * map. Each value is the list of resolved literal parts between the authored
- * `{session:id}` tokens, so `{ 'X-Session-Id': ['', ''] }` is the default and
- * interpolated text is never rescanned for the variable.
- */
+export type HeaderPart =
+  | { readonly literal: string }
+  | { readonly session: true }
+  | { readonly credential: string };
+
 export type RequestHeaderTemplates = Readonly<
-  Record<string, ReadonlyArray<string>>
+  Record<string, ReadonlyArray<HeaderPart>>
 >;
+
+export type RenderedRequestHeaders = {
+  readonly headers: Readonly<Record<string, string>>;
+  readonly deferred: ReadonlyArray<{
+    readonly name: string;
+    readonly parts: ReadonlyArray<HeaderPart>;
+  }>;
+};
 
 /** Header name to value, as sent on one request. */
 export type RequestHeaders = Record<string, string>;
@@ -17,8 +23,7 @@ export type RequestHeaders = Record<string, string>;
 /**
  * The Chat identity as a session value (opencode-go-provider D4/D5): the Chat's
  * own id on the main lane, or a lane prefix for title and hosted-search
- * generation. A prefix, not a suffix, because the Go gateway picks its first
- * upstream from a hash of the value's last four characters.
+ * generation.
  */
 export function renderSessionId(chat: ChatIdentity): string {
   switch (chat.lane) {
@@ -35,33 +40,59 @@ export function renderSessionId(chat: ChatIdentity): string {
   }
 }
 
-/**
- * Renders the templates for one request and overlays them on the base headers,
- * matching names case-insensitively so the operator's rendered value wins.
- * Joining each value's parts with the session id keeps interpolation startup-
- * resolved and omits values that render empty (D5/D6).
- */
-export function withRequestHeaders(
-  base: Readonly<RequestHeaders>,
+export function renderRequestHeaders(
   templates: RequestHeaderTemplates,
-  chat: ChatIdentity,
+  sessionId: string | null,
+): RenderedRequestHeaders {
+  const headers: Record<string, string> = {};
+
+  const deferred: Array<{
+    name: string;
+    parts: ReadonlyArray<HeaderPart>;
+  }> = [];
+
+  for (const [name, parts] of Object.entries(templates)) {
+    if (parts.some((part) => 'credential' in part)) {
+      deferred.push({ name, parts });
+      continue;
+    }
+
+    const value = parts
+      .map((part) => ('literal' in part ? part.literal : (sessionId ?? '')))
+      .join('');
+
+    if (value.length > 0) headers[name] = value;
+  }
+
+  return { headers, deferred };
+}
+
+export function headerCredentialNames(
+  templates: RequestHeaderTemplates,
+): ReadonlyArray<string> {
+  return [
+    ...new Set(
+      Object.values(templates).flatMap((parts) =>
+        parts.flatMap((part) =>
+          'credential' in part ? [part.credential] : [],
+        ),
+      ),
+    ),
+  ];
+}
+
+export function mergeRequestHeaders(
+  base: Readonly<RequestHeaders>,
+  overrides: Readonly<Record<string, string>>,
 ): RequestHeaders {
-  const sessionId = renderSessionId(chat);
-
-  const rendered = Object.fromEntries(
-    Object.entries(templates)
-      .map(([name, parts]) => [name, parts.join(sessionId)] as const)
-      .filter(([, value]) => value.length > 0),
-  );
-
   const overridden = new Set(
-    Object.keys(rendered).map((name) => name.toLowerCase()),
+    Object.keys(overrides).map((name) => name.toLowerCase()),
   );
 
   return Object.fromEntries([
     ...Object.entries(base).filter(
       ([name]) => !overridden.has(name.toLowerCase()),
     ),
-    ...Object.entries(rendered),
+    ...Object.entries(overrides),
   ]);
 }

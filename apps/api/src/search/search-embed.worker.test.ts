@@ -22,16 +22,16 @@ import type { SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 import { TenantDbService } from '../db/tenant-db.service';
+import { CredentialResolver } from '../credential-store/credential-resolver';
+
 import {
   embeddingModelBindings,
   searchChatDocuments,
 } from '../db/schema/search';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type EmbeddingModelCatalogEntry,
-} from '../instance-config/llame-config';
+import { type EmbeddingModelCatalogEntry } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import {
   QUEUE,
@@ -76,6 +76,7 @@ function instanceConfig(embeddingModelId: string | null): InstanceConfigReader {
           id: 'provider-a',
           type: 'openai-responses',
           key: 'k',
+          credential: null,
           baseUrl: null,
           headers: {},
         },
@@ -115,6 +116,7 @@ async function buildWorker(
         provide: InstanceConfigService,
         useValue: instanceConfig(embeddingModelId),
       },
+      { provide: CredentialResolver, useValue: { resolve: vi.fn() } },
     ],
   }).compile();
 
@@ -289,6 +291,7 @@ function dataWorkerHarness(options: {
         useValue: { concurrencyFor: () => 1 },
       },
       { provide: InstanceConfigService, useValue: config },
+      { provide: CredentialResolver, useValue: { resolve: vi.fn() } },
     ],
   })
     .compile()
@@ -407,6 +410,7 @@ describe('resolveEmbeddingBackendConfig', () => {
             id: 'provider-a',
             type: 'openai-responses',
             key: 'k',
+            credential: null,
             baseUrl: null,
             headers: {},
           },
@@ -435,6 +439,7 @@ describe('resolveEmbeddingBackendConfig', () => {
           id: 'anthropic',
           type: 'anthropic-messages',
           key: 'sk-anthropic',
+          credential: null,
           baseUrl: null,
           headers: {},
         },

@@ -22,7 +22,7 @@ import {
   type Job as MachineJob,
 } from '@workspace/machine-protocol';
 import type { ChatJob } from '../db/schema';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { MachineSessionEnd } from '../machines/machine-session';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachineUnavailableError } from '../machines/machine-session-errors';

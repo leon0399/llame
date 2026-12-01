@@ -116,6 +116,7 @@ async function rankedSpillSource(
   received: SearchChainSuccess,
   { limit, fetchSize, objective }: WebSearchSpill,
 ): Promise<SpillSource> {
+  await context.decisions?.ready?.();
   const prepared = prepareSource(context, received);
 
   const count = retainsMergedSet(context, prepared)

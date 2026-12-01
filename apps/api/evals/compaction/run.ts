@@ -196,7 +196,7 @@ function createEvalModelClient(): ModelClient {
     throw new CompactionEvalSetupError('configuration', errorMessage(error));
   }
 
-  const modelsService = new ModelsService({ config, productUserAgent });
+  const modelsService = new ModelsService({ config, productUserAgent }, null);
 
   try {
     return modelsService.createClient(

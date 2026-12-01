@@ -18,7 +18,7 @@ import postgres from 'postgres';
 
 import * as schema from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { runTool } from '../tools/runner';
 import { type ToolContext, type ToolResult } from '../tools/types';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';

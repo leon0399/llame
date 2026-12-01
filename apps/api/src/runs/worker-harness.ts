@@ -31,10 +31,8 @@ import { type Sql } from 'postgres';
 
 import { WorkerModule } from '../worker.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+import { type LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ModelsService } from '../models/models.service';
 import {
   RUN_MODEL_SWITCH_DECISION,
@@ -118,6 +116,10 @@ type HarnessOverrides = {
   modelRoles?: LlameConfig['modelRoles'];
   /** Candidate billing metadata used by production decision-provider tests. */
   models?: LlameConfig['models'];
+  /** Provider entries used by real ModelClient integration tests. */
+  providers?: LlameConfig['providers'];
+  /** Encryption keys used by stored-Credential worker tests. */
+  credentialStore?: LlameConfig['credentialStore'];
   /** Maximum time a Run may wait for a provider quota reset. */
   quotaWaitMaxSeconds?: number;
   timeoutSeconds?: number;
@@ -174,6 +176,12 @@ function resolveHarnessConfig(overrides: HarnessOverrides = {}): LlameConfig {
       modelRoles: overrides.modelRoles,
     }),
     ...(overrides.models !== undefined && { models: overrides.models }),
+    ...(overrides.providers !== undefined && {
+      providers: overrides.providers,
+    }),
+    ...(overrides.credentialStore !== undefined && {
+      credentialStore: overrides.credentialStore,
+    }),
     ...(machines !== undefined && { machines }),
     tools: {
       ...BUILT_IN_DEFAULTS.tools,

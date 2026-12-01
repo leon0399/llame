@@ -15,7 +15,7 @@ import {
   livePinRecords,
   liveRunRecord,
 } from '../testing/live-records';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 
 /** A listener that records the hub's callbacks so tests can drive them. */
 function makeListener() {

@@ -5,12 +5,14 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import {
-  BUILT_IN_DEFAULTS,
   type LlameConfig,
   type SystemOneProviderConfig,
 } from '../instance-config/llame-config';
 import { type CohereRerankProviderConfig } from '../instance-config/rerank-config';
+import { recordConfiguredCredentials } from '../instance-config/configured-credentials';
+
 import { type InstanceConfigService } from '../instance-config/instance-config.service';
 import { createDecisionClient, type DecisionClient } from './decision-client';
 import {
@@ -672,6 +674,7 @@ describe('judgeCandidatesWith', () => {
         id: 'p',
         type: 'system-one',
         key: KEY,
+        credential: null,
         baseUrl: 'https://judge.example/v1',
         headers: {},
       };
@@ -706,21 +709,22 @@ describe('judgeCandidatesWith', () => {
 function configWith(
   decisionModels: LlameConfig['decisionModels'],
 ): Pick<InstanceConfigService, 'config'> {
-  return {
-    config: {
-      ...BUILT_IN_DEFAULTS,
-      providers: [
-        {
-          id: 'opencode-decisions',
-          type: 'system-one',
-          key: KEY,
-          baseUrl: 'https://opencode.ai/zen/v1',
-          headers: {},
-        },
-      ],
-      ...(decisionModels !== undefined && { decisionModels }),
-    },
+  const config: LlameConfig = {
+    ...BUILT_IN_DEFAULTS,
+    providers: [
+      {
+        id: 'opencode-decisions',
+        type: 'system-one',
+        key: KEY,
+        credential: null,
+        baseUrl: 'https://opencode.ai/zen/v1',
+        headers: {},
+      },
+    ],
+    ...(decisionModels !== undefined && { decisionModels }),
   };
+
+  return { config };
 }
 
 const CATALOGUE: LlameConfig['decisionModels'] = [
@@ -1000,8 +1004,45 @@ describe('DecisionsService', () => {
     expect(JSON.stringify(judgement)).not.toContain(KEY);
   });
 
-  it('exposes the exact-key sanitizer to tools without a generic detector', () => {
+  it('protects a weak configured key in requests and served-model checks', async () => {
+    const config = configWith(CATALOGUE);
+    const provider = config.config.providers[0];
+
+    if (provider === undefined) throw new Error('test provider is missing');
+
+    provider.key = 'weak';
+    const bodies: Array<string> = [];
+
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (_url, init) => {
+        bodies.push(await new Response(init?.body).text());
+
+        return new Response(
+          JSON.stringify({
+            model: 'jev-1.13-weak',
+            answers: { p0: { type: 'noul', noul: 0.9 } },
+            usage: { input_tokens: 5, output_tokens: 1, cost: 0.01 },
+          }),
+        );
+      });
+
+    const service = new DecisionsService(config);
+
+    const judgement = await service.judgeCandidates(
+      input({ query: 'weak', cards: [{ key: 'only', text: 'weak' }] }),
+    );
+
+    fetchSpy.mockRestore();
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).not.toContain('"weak"');
+    expect(judgement.status).toBe('unavailable');
+    expect(service.protectText('jev', 'weak')).toBe('[REDACTED]');
+  });
+
+  it('exposes the exact-key sanitizer to tools without a generic detector', async () => {
     const service = new DecisionsService(configWith(CATALOGUE));
+    await service.ready();
 
     expect(service.protectText('jev', `a ${KEY} b ${KEY}`)).toBe(
       'a [REDACTED] b [REDACTED]',
@@ -1083,6 +1124,7 @@ describe('DecisionsService decision wires', () => {
             id: 'router',
             type: 'openrouter',
             key: KEY,
+            credential: null,
             baseUrl: null,
             headers: {},
           },
@@ -1434,6 +1476,7 @@ describe('DecisionsService rerank catalogue', () => {
     id: 'rerank',
     type: 'cohere-rerank',
     key: KEY,
+    credential: null,
     baseUrl: 'https://openrouter.ai/api/v1',
     headers: {},
   };
@@ -1441,19 +1484,21 @@ describe('DecisionsService rerank catalogue', () => {
   function rerankConfig(
     provider: CohereRerankProviderConfig = RERANK_PROVIDER,
   ): Pick<InstanceConfigService, 'config'> {
-    return {
-      config: {
-        ...BUILT_IN_DEFAULTS,
-        providers: [provider],
-        rerankModels: [
-          {
-            id: 'rr-fast',
-            provider: provider.id,
-            providerModelId: 'cohere/rerank-5-fast',
-          },
-        ],
-      },
+    const config: LlameConfig = {
+      ...BUILT_IN_DEFAULTS,
+      providers: [provider],
+      rerankModels: [
+        {
+          id: 'rr-fast',
+          provider: provider.id,
+          providerModelId: 'cohere/rerank-5-fast',
+        },
+      ],
     };
+
+    recordConfiguredCredentials(config, [KEY]);
+
+    return { config };
   }
 
   function stubRerankFetch(responseModel: string) {

@@ -31,10 +31,8 @@ import {
   resolveConfigPath,
   resolvePermissionModes,
 } from './config-loader';
-import {
-  BUILT_IN_DEFAULTS,
-  DEFAULT_EMBEDDING_BATCH_SIZE,
-} from './llame-config';
+import { DEFAULT_EMBEDDING_BATCH_SIZE } from './llame-config';
+import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';
 
 /** Narrows a `catch`-clause `unknown` to its message without a cast; fails the test loudly if the caught value is not an `Error`. */
@@ -2216,8 +2214,9 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
         id: 'openai',
         type: 'openai-responses',
         key: null,
+        credential: null,
         baseUrl: null,
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
     ]);
     expect(config.models).toHaveLength(1);
@@ -2239,8 +2238,9 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
         id: 'hosted',
         type: 'openai-responses',
         key: 'sk-responses',
+        credential: null,
         baseUrl: null,
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
     ]);
   });
@@ -2259,8 +2259,9 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
         id: 'local',
         type: 'openai-completions',
         key: null,
+        credential: null,
         baseUrl: 'http://localhost:11434/v1',
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
     ]);
   });
@@ -2277,8 +2278,9 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
           id: 'local',
           type: 'openai-completions',
           key: null,
+          credential: null,
           baseUrl: 'https://endpoint.invalid/v1',
-          headers: { 'X-Session-Id': ['', ''] },
+          headers: { 'X-Session-Id': [{ session: true }] },
         },
       ]);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -2301,15 +2303,17 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
         id: 'openai',
         type: 'openai-completions',
         key: null,
+        credential: null,
         baseUrl: 'https://api.openai.test/v1',
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
       {
         id: 'ollama',
         type: 'openai-completions',
         key: null,
+        credential: null,
         baseUrl: 'http://localhost:11434/v1',
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
     ]);
   });
@@ -2412,8 +2416,8 @@ describe('loadInstanceConfig — providers[] / models[] (providers-and-models-as
         key: 'access-token',
         accountId: 'account-id',
         headers: {
-          'X-Session-Id': ['', ''],
-          'x-custom': ['value'],
+          'X-Session-Id': [{ session: true }],
+          'x-custom': [{ literal: 'value' }],
         },
       },
     ]);
@@ -3497,8 +3501,9 @@ describe('loadInstanceConfig — embeddingModels[] / search.* (chat-search-embed
       id: 'local',
       type: 'openai-completions',
       key: null,
+      credential: null,
       baseUrl: 'http://localhost:11434/v1',
-      headers: { 'X-Session-Id': ['', ''] },
+      headers: { 'X-Session-Id': [{ session: true }] },
     });
   });
 });
@@ -4059,15 +4064,17 @@ describe('loadInstanceConfig — anthropic-messages providers (anthropic-provide
           id: 'anthropic',
           type: 'anthropic-messages',
           key: 'sk-anthropic',
+          credential: null,
           baseUrl: null,
-          headers: { 'X-Session-Id': ['', ''] },
+          headers: { 'X-Session-Id': [{ session: true }] },
         },
         {
           id: 'gateway',
           type: 'anthropic-messages',
           key: null,
+          credential: null,
           baseUrl: 'https://api.z.ai/api/anthropic',
-          headers: { 'X-Session-Id': ['', ''] },
+          headers: { 'X-Session-Id': [{ session: true }] },
         },
       ]);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -4091,8 +4098,9 @@ describe('loadInstanceConfig — anthropic-messages providers (anthropic-provide
         id: 'anthropic',
         type: 'anthropic-messages',
         key: 'sk-anthropic',
+        credential: null,
         baseUrl: null,
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
     ]);
   });
@@ -4107,8 +4115,9 @@ describe('loadInstanceConfig — anthropic-messages providers (anthropic-provide
         id: 'anthropic',
         type: 'anthropic-messages',
         key: null,
+        credential: null,
         baseUrl: null,
-        headers: { 'X-Session-Id': ['', ''] },
+        headers: { 'X-Session-Id': [{ session: true }] },
       },
     ]);
   });
@@ -4256,7 +4265,8 @@ describe('loadInstanceConfig — opencode-go providers (opencode-go-provider, ta
           id: 'opencode-go',
           type: 'opencode-go',
           key: 'go-key',
-          headers: { 'X-Session-Id': ['', ''] },
+          credential: null,
+          headers: { 'X-Session-Id': [{ session: true }] },
         },
       ]);
       expect(fetchSpy).not.toHaveBeenCalled();
@@ -4290,19 +4300,16 @@ describe('loadInstanceConfig — opencode-go providers (opencode-go-provider, ta
     },
   );
 
-  it('fails boot naming the entry and field when key is omitted', () => {
+  it('A missing credential fails at boot', () => {
     writeConfig(
       '{ "providers": [{ "id": "opencode-go", "type": "opencode-go" }] }',
     );
 
     try {
       loadInstanceConfig();
-      expect.unreachable('expected a missing Go key to fail');
+      expect.unreachable('expected a missing Go credential to fail');
     } catch (error) {
-      expect(errorMessage(error)).toContain('/providers[opencode-go]');
-      expect(errorMessage(error)).toContain(
-        "must have required property 'key'",
-      );
+      expect(errorMessage(error)).toContain('providers[opencode-go].key');
     }
   });
 
@@ -4442,7 +4449,8 @@ describe('loadInstanceConfig — llame.config.jsonc.example opencode-go entries 
       id: 'opencode-go',
       type: 'opencode-go',
       key: 'go-key',
-      headers: { 'X-Session-Id': ['', ''] },
+      credential: null,
+      headers: { 'X-Session-Id': [{ session: true }] },
     });
 
     const goModels = config.models.filter((m) => m.provider === 'opencode-go');
@@ -4472,17 +4480,17 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     [
       'openai-responses',
       '"id": "responses", "type": "openai-responses"',
-      { 'X-Session-Id': ['', ''] },
+      { 'X-Session-Id': [{ session: true }] },
     ],
     [
       'openai-completions',
       '"id": "completions", "type": "openai-completions", "baseUrl": "https://example.test/v1"',
-      { 'X-Session-Id': ['', ''] },
+      { 'X-Session-Id': [{ session: true }] },
     ],
     [
       'anthropic-messages',
       '"id": "anthropic", "type": "anthropic-messages"',
-      { 'X-Session-Id': ['', ''] },
+      { 'X-Session-Id': [{ session: true }] },
     ],
     [
       'openai-codex',
@@ -4492,7 +4500,7 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     [
       'opencode-go',
       '"id": "go", "type": "opencode-go", "key": "key"',
-      { 'X-Session-Id': ['', ''] },
+      { 'X-Session-Id': [{ session: true }] },
     ],
   ] as const)(
     'resolves the %s default header map when headers is absent',
@@ -4525,7 +4533,7 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     }`);
 
     expect(loadInstanceConfig().providers[0]?.headers).toEqual({
-      'X-Session-Id': ['', ''],
+      'X-Session-Id': [{ session: true }],
     });
   });
 
@@ -4539,7 +4547,7 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     }`);
 
     expect(loadInstanceConfig().providers[0]?.headers).toEqual({
-      'x-session-id': ['llame-', ''],
+      'x-session-id': [{ literal: 'llame-' }, { session: true }],
     });
   });
 
@@ -4579,6 +4587,22 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
       'providers[p].headers.X-Test: unsupported interpolation token',
     );
   });
+  it.each(['{session:other}', '{credential:valid!}', '{credential:!valid}'])(
+    'rejects malformed provider header token %s',
+    (token) => {
+      writeConfig(`{
+        "providers": [{
+          "id": "p",
+          "type": "openai-responses",
+          "headers": { "X-Test": "${token}" }
+        }]
+      }`);
+
+      expect(() => loadInstanceConfig()).toThrow(
+        'providers[p].headers.X-Test: unsupported interpolation token',
+      );
+    },
+  );
 
   it('rejects an unknown interpolation token inside escaped braces', () => {
     writeConfig(`{
@@ -4635,24 +4659,32 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     if (headers === undefined) return;
     expect(Object.getPrototypeOf(headers)).toBeNull();
     expect(Object.hasOwn(headers, '__proto__')).toBe(true);
-    expect(headers['__proto__']).toEqual(['literal']);
+    expect(headers['__proto__']).toEqual([{ literal: 'literal' }]);
   });
 
-  it('does not rescan an environment value for session tokens', () => {
+  it('does not rescan interpolated output for header placeholders', () => {
     writeConfig(`{
       "providers": [{
         "id": "p",
         "type": "openai-responses",
-        "headers": { "X-Test": "{env:TAG}" }
+        "headers": {
+          "X-Test": "{env:TAG}",
+          "X-Other": "{env:CREDENTIAL_TOKEN}"
+        }
       }]
     }`);
 
-    expect(
-      loadInstanceConfig({ TAG: '{session:id}' }).providers[0]?.headers,
-    ).toEqual({
-      'X-Session-Id': ['', ''],
-      'X-Test': ['{session:id}'],
+    const config = loadInstanceConfig({
+      TAG: '{session:id}',
+      CREDENTIAL_TOKEN: '{credential:gw}',
     });
+
+    expect(config.providers[0]?.headers).toEqual({
+      'X-Session-Id': [{ session: true }],
+      'X-Test': [{ literal: '{session:id}' }],
+      'X-Other': [{ literal: '{credential:gw}' }],
+    });
+    expect(config.credentialReferences.size).toBe(0);
   });
 
   it('keeps an escaped session token as one literal part', () => {
@@ -4665,8 +4697,8 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     }`);
 
     expect(loadInstanceConfig().providers[0]?.headers).toEqual({
-      'X-Session-Id': ['', ''],
-      'X-Test': ['{session:id}'],
+      'X-Session-Id': [{ session: true }],
+      'X-Test': [{ literal: '{session:id}' }],
     });
   });
 
@@ -4684,8 +4716,8 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     );
 
     expect(loadInstanceConfig().providers[0]?.headers).toEqual({
-      'X-Session-Id': ['', ''],
-      'X-Test': ['{"_user":"llame"}'],
+      'X-Session-Id': [{ session: true }],
+      'X-Test': [{ literal: '{"_user":"llame"}' }],
     });
   });
 
@@ -4701,8 +4733,8 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
     expect(
       loadInstanceConfig({ DEPLOY: 'prod' }).providers[0]?.headers,
     ).toEqual({
-      'X-Session-Id': ['', ''],
-      'X-Test': ['prod:', ''],
+      'X-Session-Id': [{ session: true }],
+      'X-Test': [{ literal: 'prod:' }, { session: true }],
     });
   });
 
@@ -4717,8 +4749,8 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
 
     const headers = loadInstanceConfig({}).providers[0]?.headers;
     expect(headers).toEqual({
-      'X-Session-Id': ['', ''],
-      'X-Test': [''],
+      'X-Session-Id': [{ session: true }],
+      'X-Test': [{ literal: '' }],
     });
   });
 
@@ -5482,7 +5514,7 @@ describe('loadInstanceConfig — configured credential set', () => {
     expect(config).not.toHaveProperty('configuredCredentials');
     expect(
       Object.keys(config).filter((key) => /credential/iu.test(key)),
-    ).toEqual(['credentialStore']);
+    ).toEqual(['credentialReferences', 'credentialStore']);
   });
 
   it('returns a fresh configuration, never the shared built-in defaults', () => {
@@ -5907,5 +5939,112 @@ describe('loadInstanceConfig — credentialStore.keys', () => {
     expect(caught.message).toBe(
       'credentialStore.keys[0]: required environment variable ABSENT_CREDENTIAL_KEY is not set',
     );
+  });
+});
+
+describe('loadInstanceConfig — managed provider Credentials', () => {
+  it('A provider with a Credential starts without its key', () => {
+    writeConfig(
+      '{ "providers": [{ "id": "gateway", "type": "openai-responses", "credential": "gw" }] }',
+    );
+
+    const config = loadInstanceConfig();
+    expect(config.providers[0]).toMatchObject({
+      id: 'gateway',
+      key: null,
+      credential: 'gw',
+    });
+    expect(config.credentialReferences).toEqual(new Map([['gw', 'api-key']]));
+  });
+
+  it('A key and a Credential on one entry fail startup', () => {
+    writeConfig(
+      '{ "providers": [{ "id": "gateway", "type": "openai-responses", "key": "key", "credential": "gw" }] }',
+    );
+
+    try {
+      loadInstanceConfig();
+      expect.unreachable('expected key and Credential to fail startup');
+    } catch (error) {
+      expect(errorMessage(error)).toContain('providers[gateway]');
+      expect(errorMessage(error)).toContain('key');
+      expect(errorMessage(error)).toContain('credential');
+    }
+  });
+
+  it('A decision provider with a Credential starts', () => {
+    writeConfig(`{
+      "providers": [{
+        "id": "decisions",
+        "type": "system-one",
+        "credential": "decision-login",
+        "baseUrl": "https://decision.example/v1"
+      }],
+      "decisionModels": [{
+        "id": "judge",
+        "provider": "decisions",
+        "providerModelId": "judge-model"
+      }]
+    }`);
+
+    const config = loadInstanceConfig();
+    expect(config.providers[0]).toMatchObject({
+      id: 'decisions',
+      credential: 'decision-login',
+      key: null,
+    });
+    expect(config.credentialReferences).toEqual(
+      new Map([['decision-login', 'api-key']]),
+    );
+  });
+
+  it('A blank Credential name fails startup', () => {
+    writeConfig(
+      '{ "providers": [{ "id": "gateway", "type": "openai-responses", "credential": "  " }] }',
+    );
+    expect(() => loadInstanceConfig()).toThrow(
+      'providers[gateway].credential: must be a nonblank name',
+    );
+  });
+
+  it('A {credential:gw} header boots and records gw as api-key', () => {
+    writeConfig(`{
+      "providers": [{
+        "id": "gateway",
+        "type": "openai-responses",
+        "headers": { "X-Gateway-Key": "{credential:gw}" }
+      }]
+    }`);
+    const config = loadInstanceConfig();
+    expect(config.providers[0]?.headers['X-Gateway-Key']).toEqual([
+      { credential: 'gw' },
+    ]);
+    expect(config.credentialReferences).toEqual(new Map([['gw', 'api-key']]));
+  });
+
+  it('OpenCode Go provider requires a non-empty key', () => {
+    writeConfig('{ "providers": [{ "id": "go", "type": "opencode-go" }] }');
+    expect(() => loadInstanceConfig()).toThrow('providers[go].key');
+  });
+
+  it.each([{}, { key: '' }])('The default endpoint needs a key', (entry) => {
+    writeConfig(
+      JSON.stringify({
+        providers: [{ id: 'rank', type: 'cohere-rerank', ...entry }],
+      }),
+    );
+
+    expect(() => loadInstanceConfig()).toThrow('providers[rank].key');
+  });
+
+  it('System One provider requires a key and a base URL', () => {
+    writeConfig(
+      '{ "providers": [{ "id": "decisions", "type": "system-one", "baseUrl": "https://decision.example/v1" }] }',
+    );
+    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
+    writeConfig(
+      '{ "providers": [{ "id": "decisions", "type": "system-one", "credential": "decision-login" }] }',
+    );
+    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
   });
 });

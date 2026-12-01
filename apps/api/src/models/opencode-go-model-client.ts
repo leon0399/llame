@@ -5,14 +5,16 @@ import type { BillingMode, ModelClient } from './model-client';
 import type { ModelInput, TokenPrice } from './model-catalog';
 import { rejectRedirects } from './openai-codex-model-client';
 import {
+  type HeaderPart,
+  type RequestHeaderTemplates,
+} from './request-headers';
+import type { RequestCredential } from '../credential-store/credential-request';
+import type { CredentialResolver } from '../credential-store/credential-resolver';
+import {
   createOpenAICompletionsModelClient,
   type OpenAICompletionsModelClientDependencies,
 } from './openai-completions-model-client';
 import type { ProviderOptionRecord } from './provider-options';
-import {
-  renderSessionId,
-  type RequestHeaderTemplates,
-} from './request-headers';
 import { createOpenAIModelClient } from './openai-model-client';
 import { createAnthropicModelClient } from './anthropic-model-client';
 import type { ModelWire } from '../instance-config/provider-routing';
@@ -37,8 +39,8 @@ const OPENCODE_GO_CLIENT_HEADER = 'x-opencode-client';
 const OPENCODE_GO_SESSION_HEADER = 'x-opencode-session';
 
 type OpenCodeGoModelClientConfig = {
-  /** The entry's own credential, required by the schema and resolved once at boot. */
-  credential: string;
+  requestCredential: RequestCredential;
+  resolver: CredentialResolver | null;
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;
@@ -133,14 +135,11 @@ export function createOpenCodeGoModelClient(
       providerType: 'opencode-go',
       headers: { [OPENCODE_GO_CLIENT_HEADER]: 'llame' },
       fetch: rejectRedirects(globalThis.fetch),
-      // The gateway answers `stream_options.include_usage` with a stream that
-      // carries no finish reason and ends in a malformed cost chunk, which
-      // fails the Run (anomalyco/opencode#42918); without it the stream is
-      // clean, so Go requests never ask.
+      // OpenCode Go rejects `include_usage`; see anomalyco/opencode#42918.
       includeUsage: false,
-      sessionHeader: (chat) => ({
+      sessionHeader: (_chat, sessionId) => ({
         name: OPENCODE_GO_SESSION_HEADER,
-        value: renderSessionId(chat),
+        value: sessionId,
       }),
     },
     dependencies,
@@ -151,8 +150,8 @@ function goRequestHeaders(
   headers: RequestHeaderTemplates,
 ): RequestHeaderTemplates {
   const nonempty = Object.fromEntries(
-    Object.entries(headers).filter(
-      ([, parts]) => parts.length > 1 || parts.some((part) => part.length > 0),
+    Object.entries(headers).filter(([, parts]) =>
+      parts.some((part) => !('literal' in part) || part.literal.length > 0),
     ),
   );
 
@@ -160,9 +159,16 @@ function goRequestHeaders(
     Object.keys(nonempty).map((name) => name.toLowerCase()),
   );
 
+  const sessionPart: HeaderPart = { session: true };
+  const clientPart: HeaderPart = { literal: 'llame' };
+
   return {
-    ...(!names.has('x-opencode-client') && { 'x-opencode-client': ['llame'] }),
-    ...(!names.has('x-opencode-session') && { 'x-opencode-session': ['', ''] }),
+    ...(!names.has('x-opencode-client') && {
+      'x-opencode-client': [clientPart],
+    }),
+    ...(!names.has('x-opencode-session') && {
+      'x-opencode-session': [sessionPart],
+    }),
     ...nonempty,
   };
 }

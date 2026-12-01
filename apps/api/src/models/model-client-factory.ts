@@ -1,3 +1,4 @@
+import type { CredentialResolver } from '../credential-store/credential-resolver';
 import type {
   AnthropicMessagesProviderConfig,
   OpenAICodexProviderConfig,
@@ -6,7 +7,8 @@ import type {
   OpenAIResponsesProviderConfig,
   ProviderConfig,
 } from '../instance-config/llame-config';
-import { toTokenPrice, type SystemModelCatalogEntry } from './model-catalog';
+import { requestCredentialOf } from '../credential-store/credential-request';
+import { type SystemModelCatalogEntry, toTokenPrice } from './model-catalog';
 import type { ModelClient } from './model-client';
 import {
   ANTHROPIC_DEFAULT_BASE_URL,
@@ -30,6 +32,12 @@ type ModelClientDependencies = {
   createOpenCodeGoModelClient?: typeof createOpenCodeGoModelClient;
 };
 
+type ModelClientContext = {
+  userAgent: string;
+  dependencies: ModelClientDependencies;
+  resolver: CredentialResolver | null;
+};
+
 /**
  * Type-dispatch client factory (providers-and-models-as-code, #167): the
  * seam that makes adding a provider `type` a localized addition — one new
@@ -44,19 +52,9 @@ export function createModelClient(
   input: {
     provider: ProviderConfig;
     model: SystemModelCatalogEntry;
-    /**
-     * llame's product token and version (`llame/<version>`), read once at
-     * boot under the instance-configuration contract (design D6) and threaded
-     * into every client config, which sends it per call.
-     */
     userAgent: string;
-    /**
-     * The instance's configured credentials (design D1's accessor, passed by
-     * `ModelsService`), which every failure this client reports is redacted
-     * against (`provider-api-selection`, "Provider failures never carry a
-     * configured credential"). May be empty.
-     */
     credentials: ReadonlyArray<string>;
+    resolver?: CredentialResolver | null;
   },
   /**
    * Test seam (anti-slop/no-module-mocking): overrides the per-provider
@@ -72,7 +70,11 @@ export function createModelClient(
   },
 ): ModelClient {
   return withRedactedFailures(
-    buildClient(input.provider, input.model, input.userAgent, dependencies),
+    buildClient(input.provider, input.model, {
+      userAgent: input.userAgent,
+      dependencies,
+      resolver: input.resolver ?? null,
+    }),
     input.credentials,
   );
 }
@@ -80,8 +82,7 @@ export function createModelClient(
 function buildClient(
   provider: ProviderConfig,
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const wire = resolveModelWire(
     provider,
@@ -90,31 +91,20 @@ function buildClient(
   );
 
   if (provider.type === 'openai-codex') {
-    return createCodexClient(provider, model, userAgent, dependencies);
+    return createCodexClient(provider, model, context);
   }
 
   if (provider.type === 'opencode-go') {
-    return createOpenCodeGoClient(
-      provider,
-      { ...model, wire },
-      userAgent,
-      dependencies,
-    );
+    return createOpenCodeGoClient(provider, { ...model, wire }, context);
   }
 
-  return createWireClient(
-    provider,
-    { ...model, wire },
-    userAgent,
-    dependencies,
-  );
+  return createWireClient(provider, { ...model, wire }, context);
 }
 
 function createWireClient(
   provider: Exclude<ProviderConfig, { type: 'openai-codex' | 'opencode-go' }>,
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const wire = model.wire;
   const baseUrl = providerBaseUrl(provider);
@@ -124,22 +114,19 @@ function createWireClient(
       return createResponsesClient(
         { ...provider, type: wire, baseUrl, providerType: provider.type },
         model,
-        userAgent,
-        dependencies,
+        context,
       );
     case 'openai-completions':
       return createCompletionsClient(
         { ...provider, type: wire, baseUrl, providerType: provider.type },
         model,
-        userAgent,
-        dependencies,
+        context,
       );
     case 'anthropic-messages':
       return createMessagesClient(
         { ...provider, type: wire, baseUrl, providerType: provider.type },
         model,
-        userAgent,
-        dependencies,
+        context,
       );
     default:
       throw new Error(`Unsupported chat wire: ${wire}`);
@@ -149,47 +136,47 @@ function createWireClient(
 function createResponsesClient(
   provider: OpenAIResponsesProviderConfig & { providerType: string },
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenAIModelClient>[0] = {
-    credential: provider.key ?? undefined,
+    requestCredential: requestCredentialOf(provider),
+    resolver: context.resolver,
     providerType: provider.providerType,
     baseUrl: provider.baseUrl ?? undefined,
     providerModelId: model.providerModelId,
     modelId: model.id,
     contextWindowTokens: model.contextWindowTokens,
-    userAgent,
+    userAgent: context.userAgent,
     requestHeaders: provider.headers,
     reasoningDeclared: model.reasoning !== undefined,
   };
 
   assignModelMetadata(config, model);
 
-  return dependencies.createOpenAIModelClient(config);
+  return context.dependencies.createOpenAIModelClient(config);
 }
 
 function createCompletionsClient(
   provider: OpenAICompletionsProviderConfig & { providerType: string },
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenAICompletionsModelClient>[0] = {
-    credential: provider.key ?? undefined,
+    requestCredential: requestCredentialOf(provider),
+    resolver: context.resolver,
     providerType: provider.providerType,
     baseUrl: provider.baseUrl,
     providerModelId: model.providerModelId,
     modelId: model.id,
     contextWindowTokens: model.contextWindowTokens,
     requestHeaders: provider.headers,
-    userAgent,
+    userAgent: context.userAgent,
   };
 
   assignModelMetadata(config, model);
 
   return (
-    dependencies.createOpenAICompletionsModelClient ??
+    context.dependencies.createOpenAICompletionsModelClient ??
     createOpenAICompletionsModelClient
   )(config);
 }
@@ -197,39 +184,33 @@ function createCompletionsClient(
 function createMessagesClient(
   provider: AnthropicMessagesProviderConfig & { providerType: string },
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createAnthropicModelClient>[0] = {
-    credential: provider.key ?? undefined,
+    requestCredential: requestCredentialOf(provider),
+    resolver: context.resolver,
     providerType: provider.providerType,
-    // Always explicit (anthropic-provider D3): the configured endpoint, or
-    // the Anthropic API when the entry configures none — never omitted, so
-    // the adapter's `ANTHROPIC_BASE_URL` environment fallback never applies.
     baseUrl: provider.baseUrl ?? ANTHROPIC_DEFAULT_BASE_URL,
     providerModelId: model.providerModelId,
     modelId: model.id,
     contextWindowTokens: model.contextWindowTokens,
-    userAgent,
+    userAgent: context.userAgent,
     requestHeaders: provider.headers,
-    // The client's adaptive-thinking default is gated on the entry's
-    // `reasoning` declaration (D11): presence of the vocabulary is the
-    // declaration, so this boolean is the whole signal the client needs.
     reasoningDeclared: model.reasoning !== undefined,
   };
 
   assignModelMetadata(config, model);
 
   return (
-    dependencies.createAnthropicModelClient ?? createAnthropicModelClient
+    context.dependencies.createAnthropicModelClient ??
+    createAnthropicModelClient
   )(config);
 }
 
 function createCodexClient(
   provider: OpenAICodexProviderConfig,
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenAICodexModelClient>[0] = {
     credential: provider.key,
@@ -238,29 +219,30 @@ function createCodexClient(
     modelId: model.id,
     contextWindowTokens: model.contextWindowTokens,
     requestHeaders: provider.headers,
-    userAgent,
+    userAgent: context.userAgent,
   };
 
   assignModelMetadata(config, model);
 
   return (
-    dependencies.createOpenAICodexModelClient ?? createOpenAICodexModelClient
+    context.dependencies.createOpenAICodexModelClient ??
+    createOpenAICodexModelClient
   )(config);
 }
 
 function createOpenCodeGoClient(
   provider: OpenCodeGoProviderConfig,
   model: SystemModelCatalogEntry,
-  userAgent: string,
-  dependencies: ModelClientDependencies,
+  context: ModelClientContext,
 ): ModelClient {
   const config: Parameters<typeof createOpenCodeGoModelClient>[0] = {
-    credential: provider.key,
+    requestCredential: requestCredentialOf(provider),
+    resolver: context.resolver,
     providerModelId: model.providerModelId,
-    modelId: model.id,
     contextWindowTokens: model.contextWindowTokens,
+    modelId: model.id,
     requestHeaders: provider.headers,
-    userAgent,
+    userAgent: context.userAgent,
     wire: model.wire,
     reasoningDeclared: model.reasoning !== undefined,
   };
@@ -268,7 +250,8 @@ function createOpenCodeGoClient(
   assignModelMetadata(config, model);
 
   return (
-    dependencies.createOpenCodeGoModelClient ?? createOpenCodeGoModelClient
+    context.dependencies.createOpenCodeGoModelClient ??
+    createOpenCodeGoModelClient
   )(config);
 }
 

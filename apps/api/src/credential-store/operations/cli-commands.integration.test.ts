@@ -14,7 +14,7 @@ import { isString } from '@workspace/runtime-safety';
 import { z } from 'zod';
 
 import { CoreInfraModule } from '../../core-infra.module';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { PgBossQueueService } from '../../queue/pgboss-queue.service';
 import {

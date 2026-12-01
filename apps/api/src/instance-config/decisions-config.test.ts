@@ -445,7 +445,7 @@ describe('system-one provider config', () => {
     });
 
     expect(() => loadInstanceConfig()).toThrow(
-      /\/providers\[native\]: must have required property 'key'/u,
+      'providers[native].key: must be a string',
     );
   });
 
@@ -525,7 +525,7 @@ describe('system-one provider config', () => {
     });
 
     expect(loadInstanceConfig().providers[0]).toMatchObject({
-      headers: { 'X-Tag': ['decisions'] },
+      headers: { 'X-Tag': [{ literal: 'decisions' }] },
     });
   });
 
@@ -550,7 +550,7 @@ describe('system-one provider config', () => {
 
     expect(
       loadInstanceConfig({ TAG: '{session:id}' }).providers[0],
-    ).toMatchObject({ headers: { 'X-Tag': ['{session:id}'] } });
+    ).toMatchObject({ headers: { 'X-Tag': [{ literal: '{session:id}' }] } });
   });
 
   it('still renders {session:id} for a chat provider', () => {
@@ -561,7 +561,7 @@ describe('system-one provider config', () => {
     });
 
     expect(loadInstanceConfig().providers[0]).toMatchObject({
-      headers: { 'X-Tag': ['run-', ''] },
+      headers: { 'X-Tag': [{ literal: 'run-' }, { session: true }] },
     });
   });
 });

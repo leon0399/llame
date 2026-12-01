@@ -15,7 +15,7 @@ import { TitleService } from '../../titles/title.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { ModelsService } from '../../models/models.service';
 import type { SystemModelCatalogEntry } from '../../models/model-catalog';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
 import {
   RunEventsRepository,
   RunsRepository,

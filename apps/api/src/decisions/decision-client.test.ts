@@ -4,8 +4,12 @@ import path from 'node:path';
 import { z } from 'zod';
 
 import { type SystemOneProviderConfig } from '../instance-config/llame-config';
+import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { createAttemptSlots } from './attempt-slots';
-import { createDecisionClient } from './decision-client';
+import {
+  createDecisionClient,
+  credentialAttemptFailure,
+} from './decision-client';
 import {
   DECISION_RESPONSE_MAX_BYTES,
   type DecisionQuestions,
@@ -58,6 +62,7 @@ function provider(
     id: 'judge',
     type: 'system-one',
     key: KEY,
+    credential: null,
     baseUrl: 'https://judge.example/v1',
     headers: {},
     ...overrides,
@@ -146,16 +151,15 @@ describe('decision client request', () => {
       fetch,
       {},
       undefined,
-      provider({ headers: { 'x-team': ['ab'] } }),
+      provider({ headers: { 'x-team': [{ literal: 'ab' }] } }),
     );
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://judge.example/v1/systemone');
     expect(calls[0]?.init.method).toBe('POST');
-    expect(calls[0]?.init.headers).toMatchObject({
-      authorization: `Bearer ${KEY}`,
-      'x-team': 'ab',
-    });
+    const headers = new Headers(calls[0]?.init.headers);
+    expect(headers.get('authorization')).toBe(`Bearer ${KEY}`);
+    expect(headers.get('x-team')).toBe('ab');
     expect(JSON.parse(bodyText(calls[0]))).toEqual({
       model: 'jev-latest',
       state: { query: 'retry' },
@@ -180,18 +184,12 @@ describe('decision client request', () => {
       fetch,
       {},
       undefined,
-      provider({ headers: { Authorization: ['Bearer other'] } }),
+      provider({ headers: { Authorization: [{ literal: 'Bearer other' }] } }),
     );
 
-    const headers = z
-      .record(z.string(), z.string())
-      .parse(calls[0]?.init.headers);
+    const headers = new Headers(calls[0]?.init.headers);
 
-    const auth = Object.entries(headers).filter(
-      ([name]) => name.toLowerCase() === 'authorization',
-    );
-
-    expect(auth).toEqual([['Authorization', 'Bearer other']]);
+    expect(headers.get('authorization')).toBe('Bearer other');
   });
 
   it('refuses redirects without a second call', async () => {
@@ -348,6 +346,19 @@ describe('decision client credential safety', () => {
     expect(JSON.stringify(outcome)).not.toContain(KEY);
   });
 
+  it('rejects a served model containing any protected value', async () => {
+    const { fetch } = scripted(() =>
+      json(okBody({ model: 'prefix-first-secret-suffix' })),
+    );
+
+    await expect(
+      decide(fetch, { protectedValues: ['first-secret', 'second-secret'] }),
+    ).resolves.toMatchObject({
+      status: 'unavailable',
+      reason: 'invalid_response',
+    });
+  });
+
   it('keeps the key out of the outcome when fetch throws it', async () => {
     const { fetch } = scripted(() => {
       throw new Error(`failed with ${KEY}`);
@@ -356,6 +367,19 @@ describe('decision client credential safety', () => {
     const outcome = await decide(fetch);
     expect(outcome.status).toBe('unavailable');
     expect(JSON.stringify(outcome)).not.toContain(KEY);
+  });
+});
+
+describe('decision client credential store failures', () => {
+  it('maps store errors to a terminal upstream failure', () => {
+    expect(
+      credentialAttemptFailure(
+        new CredentialStoreError(new Error('database unavailable')),
+      ),
+    ).toEqual({ kind: 'failed', reason: 'upstream_error' });
+    expect(
+      credentialAttemptFailure(new Error('other failure')),
+    ).toBeUndefined();
   });
 });
 
@@ -691,6 +715,7 @@ describe('decision client OpenRouter routes', () => {
     id: 'account',
     type: 'openrouter' as const,
     key: KEY,
+    credential: null,
     baseUrl: null,
     headers: {},
   };

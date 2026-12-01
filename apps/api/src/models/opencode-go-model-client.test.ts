@@ -151,12 +151,13 @@ function buildClient(
   overrides: Partial<Parameters<typeof createOpenCodeGoModelClient>[0]> = {},
 ) {
   return createOpenCodeGoModelClient({
-    credential: CREDENTIAL,
+    requestCredential: { kind: 'config', key: CREDENTIAL },
+    resolver: null,
     providerModelId: 'glm-5.3-flash',
     modelId: 'system:opencode-go:glm-5.3-flash',
     contextWindowTokens: 200_000,
     userAgent: USER_AGENT,
-    requestHeaders: { 'X-Session-Id': ['', ''] },
+    requestHeaders: { 'X-Session-Id': [{ session: true }] },
     ...overrides,
   });
 }
@@ -467,7 +468,9 @@ describe('createOpenCodeGoModelClient — the Chat identity as the session heade
 
     try {
       const client = buildClient({
-        requestHeaders: { 'X-Session-Id': ['', ''] },
+        requestHeaders: {
+          'X-Session-Id': [{ session: true }],
+        },
       });
 
       await expect(
@@ -655,8 +658,8 @@ describe('createOpenCodeGoModelClient — the headers and body llame sends (desi
     try {
       const client = buildClient({
         requestHeaders: {
-          'x-opencode-client': ['custom'],
-          'X-Session-Id': ['', ''],
+          'x-opencode-client': [{ literal: 'custom' }],
+          'X-Session-Id': [{ session: true }],
         },
       });
 
@@ -676,8 +679,8 @@ describe('createOpenCodeGoModelClient — the headers and body llame sends (desi
     try {
       const client = buildClient({
         requestHeaders: {
-          'x-opencode-session': [''],
-          'X-Session-Id': ['', ''],
+          'x-opencode-session': [{ literal: '' }],
+          'X-Session-Id': [{ session: true }],
         },
       });
 
@@ -880,6 +883,7 @@ describe('createOpenCodeGoModelClient — cost is unknown unless declared (desig
         id: 'opencode-go',
         type: 'opencode-go',
         key: CREDENTIAL,
+        credential: null,
         headers: {},
       },
       model: {

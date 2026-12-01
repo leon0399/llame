@@ -23,7 +23,7 @@ import {
   judgeCandidatesWith,
   DecisionsService,
 } from '../../decisions/decisions.service';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
 import { type WebSearchConfig } from '../../instance-config/web-search-config';
 import { ArtifactsRepository } from '../artifacts/artifacts-repository';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
@@ -1051,6 +1051,7 @@ describe('ranking with a rerank model', () => {
             id: 'rerank',
             type: 'cohere-rerank',
             key: RERANK_KEY,
+            credential: null,
             baseUrl: 'https://openrouter.ai/api/v1',
             headers: {},
           },

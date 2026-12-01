@@ -23,10 +23,8 @@ import {
   type ModelObjectInput,
   type ModelStreamInput,
 } from './model-client';
-import {
-  createOpenAIModelClient,
-  hasStreamChannel,
-} from './openai-model-client';
+import { createOpenAIModelClient } from './openai-model-client';
+import { hasStreamChannel } from './stream-channel';
 import { createAssistantPartCollector } from '../runs/assistant-transcript';
 
 const tools = {
@@ -171,6 +169,8 @@ function buildClient(model: MockLanguageModelV3) {
 
   return createOpenAIModelClient(
     {
+      requestCredential: { kind: 'config', key: null },
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'system:openai:gpt-test',
       contextWindowTokens: 128_000,
@@ -1048,6 +1048,8 @@ describe('createOpenAIModelClient — capability surface', () => {
 
     const client = createOpenAIModelClient(
       {
+        requestCredential: { kind: 'config', key: null },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -1147,6 +1149,8 @@ describe('createOpenAIModelClient — structured output', () => {
 
     const client = createOpenAIModelClient(
       {
+        requestCredential: { kind: 'config', key: null },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -1316,7 +1320,8 @@ describe('createOpenAIModelClient — reasoning channel settlement (D18)', () =>
 
     return createOpenAIModelClient(
       {
-        credential: 'sk-test',
+        requestCredential: { kind: 'config', key: 'sk-test' },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,

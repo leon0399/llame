@@ -35,19 +35,33 @@ import {
   composeProviderOptions,
 } from './provider-options';
 import {
+  KEYLESS_PLACEHOLDER_API_KEY,
+  productUserAgentHeaders,
+} from './openai-model-client';
+import {
   applyToolCallingOptions,
   awaitSettlementAfter,
   deferTerminalCallbacks,
   hasStreamChannel,
-  KEYLESS_PLACEHOLDER_API_KEY,
-  productUserAgentHeaders,
   trackAbortSettlement,
-} from './openai-model-client';
+  type AbortSettlement,
+} from './stream-channel';
 import { generateToolBoundObject } from './model-object-generation';
 import {
-  withRequestHeaders,
+  mergeRequestHeaders,
+  renderRequestHeaders,
+  renderSessionId,
   type RequestHeaderTemplates,
+  type RenderedRequestHeaders,
 } from './request-headers';
+import {
+  bearerAuthorization,
+  createCredentialFetch,
+  deferredAuthenticationHeaders,
+  type CredentialFetch,
+  type RequestCredential,
+} from '../credential-store/credential-request';
+import type { CredentialResolver } from '../credential-store/credential-resolver';
 import { applyRequestUsageCallback } from './request-usage';
 import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
 import { forwardChunk } from './stream-parts';
@@ -74,7 +88,8 @@ type StreamOptions = Parameters<typeof streamText>[0] & {
 };
 
 export type OpenAICompletionsModelClientConfig = {
-  credential?: string;
+  requestCredential: RequestCredential;
+  resolver: CredentialResolver | null;
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;
@@ -119,7 +134,10 @@ export type OpenAICompletionsModelClientConfig = {
    * and the structured request alike; absent means the identity reaches no
    * header at all.
    */
-  sessionHeader?: (chat: ChatIdentity) => { name: string; value: string };
+  sessionHeader?: (
+    chat: ChatIdentity,
+    sessionId: string,
+  ) => { name: string; value: string };
   pricing?: TokenPrice;
   billing?: BillingMode;
   compactionThresholdTokens?: number;
@@ -261,18 +279,43 @@ function composeStructuredProviderOptions(
  * Builds the headers for one request, including the product user-agent,
  * optional transport session identity, and rendered operator templates.
  */
+type PerCallRequestHeaders = {
+  headers: RenderedRequestHeaders['headers'];
+  deferred: RenderedRequestHeaders['deferred'];
+};
+
 function perCallHeaders(
   config: OpenAICompletionsModelClientConfig,
   chat: ChatIdentity,
-) {
+  sessionId = renderSessionId(chat),
+): PerCallRequestHeaders {
+  const rendered = renderRequestHeaders(config.requestHeaders, sessionId);
   const baseHeaders = productUserAgentHeaders(config);
 
   if (config.sessionHeader !== undefined) {
-    const { name, value } = config.sessionHeader(chat);
+    const { name, value } = config.sessionHeader(chat, sessionId);
     baseHeaders[name] = value;
   }
 
-  return withRequestHeaders(baseHeaders, config.requestHeaders, chat);
+  return {
+    headers: mergeRequestHeaders(baseHeaders, rendered.headers),
+    deferred: rendered.deferred,
+  };
+}
+
+function credentialFetch(
+  config: OpenAICompletionsModelClientConfig,
+  sessionId: string,
+  rendered: PerCallRequestHeaders,
+): CredentialFetch {
+  return createCredentialFetch({
+    base: config.fetch ?? globalThis.fetch,
+    resolver: config.resolver,
+    credential: config.requestCredential,
+    authorize: bearerAuthorization,
+    deferredHeaders: deferredAuthenticationHeaders(rendered),
+    sessionId,
+  });
 }
 
 /** The redirect statuses a response can answer with (the web-read set). */
@@ -516,16 +559,25 @@ function captureSendFailure(
   );
 }
 
-function runOpenAICompatibleStream(
-  provider: OpenAICompatibleProvider,
-  config: OpenAICompletionsModelClientConfig,
-  dependencies: OpenAICompletionsModelClientDependencies,
-  input: ModelStreamInput,
-) {
-  const settlement = trackAbortSettlement(input);
+type OpenAICompatibleStreamContext = {
+  config: OpenAICompletionsModelClientConfig;
+  input: ModelStreamInput;
+  provider: OpenAICompatibleProvider;
+  requestFetch: CredentialFetch;
+  settlement: AbortSettlement;
+  failureOptions: Parameters<typeof classifiedFailure>[1];
+  rendered: PerCallRequestHeaders;
+};
 
-  const failureOptions = completionsFailureOptions(config, input.abortSignal);
-
+function buildOpenAICompatibleStreamOptions({
+  config,
+  input,
+  provider,
+  requestFetch,
+  settlement,
+  failureOptions,
+  rendered,
+}: OpenAICompatibleStreamContext): StreamOptions {
   const streamOptions: StreamOptions = {
     model: provider(config.providerModelId),
     messages: input.messages,
@@ -534,14 +586,48 @@ function runOpenAICompatibleStream(
     onError: reportBoundedFailure(input.onError, failureOptions),
     onAbort: settlement.onAbort,
     onFinish: createModelStreamFinishCallback(input.onFinish),
-    headers: perCallHeaders(config, input.chat),
+    headers: rendered.headers,
     experimental_telemetry: agentTelemetry(input.chat),
     ...composeCompletionsOptions(config, input),
     maxOutputTokens: config.maxOutputTokens,
     maxRetries: 0,
   };
 
-  applyRequestRecovery(streamOptions, input, failureOptions);
+  applyRequestRecovery(streamOptions, input, {
+    ...failureOptions,
+    recoverCredential: requestFetch.recover,
+  });
+
+  return streamOptions;
+}
+
+function runOpenAICompatibleStream(
+  config: OpenAICompletionsModelClientConfig,
+  dependencies: OpenAICompletionsModelClientDependencies,
+  input: ModelStreamInput,
+) {
+  const sessionId = renderSessionId(input.chat);
+  const rendered = perCallHeaders(config, input.chat, sessionId);
+  const requestFetch = credentialFetch(config, sessionId, rendered);
+
+  const provider = createOpenAICompatibleProvider(
+    config,
+    dependencies,
+    requestFetch,
+  );
+
+  const settlement = trackAbortSettlement(input);
+  const failureOptions = completionsFailureOptions(config, input.abortSignal);
+
+  const streamOptions = buildOpenAICompatibleStreamOptions({
+    config,
+    input,
+    provider,
+    requestFetch,
+    rendered,
+    settlement,
+    failureOptions,
+  });
 
   const terminals = prepareOpenAICompatibleStream(
     streamOptions,
@@ -563,27 +649,34 @@ function runOpenAICompatibleStream(
 function createOpenAICompatibleProvider(
   config: OpenAICompletionsModelClientConfig,
   dependencies: OpenAICompletionsModelClientDependencies,
+  fetcher: CredentialFetch,
 ): OpenAICompatibleProvider {
   return dependencies.createOpenAICompatible({
     name: configuredProviderName(config),
     baseURL: config.baseUrl,
-    // A keyless provider still needs a non-empty apiKey passed through —
-    // see KEYLESS_PLACEHOLDER_API_KEY.
-    apiKey: config.credential || KEYLESS_PLACEHOLDER_API_KEY,
-    // Chat Completions servers report a streaming request's usage only when
-    // the request asks (`stream_options.include_usage`).
+    apiKey: KEYLESS_PLACEHOLDER_API_KEY,
     includeUsage: config.includeUsage ?? true,
     ...(config.headers && { headers: config.headers }),
-    ...(config.fetch && { fetch: config.fetch }),
+    fetch: fetcher,
   });
 }
 
 /** Builds structured generation against the Completions wire. */
 function createCompletionsObjectGenerator(
-  provider: OpenAICompatibleProvider,
   config: OpenAICompletionsModelClientConfig,
+  dependencies: OpenAICompletionsModelClientDependencies,
 ) {
   return <OBJECT>(input: ModelObjectInput<OBJECT>) => {
+    const sessionId = renderSessionId(input.chat);
+    const rendered = perCallHeaders(config, input.chat, sessionId);
+    const requestFetch = credentialFetch(config, sessionId, rendered);
+
+    const provider = createOpenAICompatibleProvider(
+      config,
+      dependencies,
+      requestFetch,
+    );
+
     const failureOptions = completionsFailureOptions(config, input.abortSignal);
 
     return generateToolBoundObject(
@@ -591,10 +684,11 @@ function createCompletionsObjectGenerator(
         ...failureOptions,
         firstTokenTimeoutSeconds: config.firstTokenTimeoutSeconds,
         bufferWholeSend: true,
+        recoverCredential: requestFetch.recover,
       }),
       input,
       {
-        headers: perCallHeaders(config, input.chat),
+        headers: rendered.headers,
         ...composeStructuredProviderOptions(config),
         ...(config.maxOutputTokens !== undefined && {
           maxOutputTokens: config.maxOutputTokens,
@@ -618,7 +712,6 @@ export function createOpenAICompletionsModelClient(
   },
 ): ModelClient {
   const providerName = configuredProviderName(config);
-  const provider = createOpenAICompatibleProvider(config, dependencies);
 
   return {
     model: config.modelId,
@@ -631,7 +724,7 @@ export function createOpenAICompletionsModelClient(
     }),
     ...(config.input !== undefined && { input: config.input }),
     streamText: (input: ModelStreamInput) =>
-      runOpenAICompatibleStream(provider, config, dependencies, input),
-    generateObject: createCompletionsObjectGenerator(provider, config),
+      runOpenAICompatibleStream(config, dependencies, input),
+    generateObject: createCompletionsObjectGenerator(config, dependencies),
   };
 }

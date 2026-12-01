@@ -64,6 +64,8 @@ below state additional ordering where a change needs it.
   composition and reserved keys, `store: false`, `maxOutputTokens`, Anthropic
   thinking and caching defaults, and cache-write pricing.
 - [Codex subscription](providers/codex-subscription.md): `openai-codex`.
+- [Credential store](credential-store.md): installation keys, provider and
+  header references, operator commands, key rotation, and recovery.
 - [OpenCode Go](providers/opencode-go.md): `opencode-go`.
 - [LiteLLM gateway](providers/litellm-gateway.md): `openai-completions`
   entries for vLLM-served models, token usage, and reasoning effort.

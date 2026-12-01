@@ -20,13 +20,14 @@ import {
   type PublicModelCatalogEntry,
   type SystemModelCatalogEntry,
 } from './model-catalog';
-import { createModelClient } from './model-client-factory';
+import { CredentialResolver } from '../credential-store/credential-resolver';
 import {
   requireModelCredential,
   resolveModelCredential as resolveModelCredentialSeam,
   type ModelClient,
   type ModelCredentialResolver,
 } from './model-client';
+import { createModelClient } from './model-client-factory';
 import { ROLE_SIGN, parseModelSelector } from './model-selector';
 import {
   chooseEffort,
@@ -439,6 +440,8 @@ export class ModelsService {
     @Inject(InstanceConfigService)
     private readonly instanceConfig: InstanceConfigReader &
       ProductIdentityReader,
+    @Inject(CredentialResolver)
+    private readonly credentialResolver: CredentialResolver | null,
     @Optional()
     @Inject(CREATE_MODEL_CLIENT)
     private readonly createModelClientOverride?: typeof createModelClient,
@@ -636,10 +639,9 @@ export class ModelsService {
       provider,
       model,
       userAgent: this.instanceConfig.productUserAgent,
-      // Read through the loader's accessor (design D1), never from
-      // `LlameConfig` itself: every failure this client reports is redacted
-      // against the instance's configured credentials.
+      // Read through the loader accessor: stored values join this live set on first use.
       credentials: configuredCredentials(this.instanceConfig.config),
+      resolver: this.credentialResolver,
     });
   }
 

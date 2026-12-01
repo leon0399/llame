@@ -627,6 +627,14 @@ An operator-supplied key that encrypts stored Credentials. The operator lists
 one or more; the first encrypts new data and any listed key can decrypt.
 _Avoid_: master key, encryption key (unqualified)
 
+**Credential recovery**:
+One attempt to use a newer stored Credential after an upstream request rejects
+the value that llame sent.
+
+**Refresh lease**:
+A time-limited claim on the right to refresh a stored Credential. The lease
+reduces duplicate refresh work; the Credential version prevents stale writes.
+
 **Provider entry**:
 One configured account with a model vendor or gateway: its configured key or
 stored Credential reference, destination, and headers. Keyless entries have

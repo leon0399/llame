@@ -40,7 +40,7 @@ import {
   type KeptStepNumbers,
 } from '../chats/continue-projection';
 import { RunningReplyRepository } from '../chats/running-reply-repository';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { type ModelClient } from '../models/model-client';
 import { RunExecutionService } from '../runs/run-execution.service';

@@ -27,6 +27,13 @@
     // }
   },
 
+  // Installation Credentials use these keys for encryption. Generate one with
+  // `openssl rand -base64 32`; the first key encrypts new data and all listed
+  // keys decrypt existing data.
+  // "credentialStore": {
+  //   "keys": ["{env:LLAME_CREDENTIAL_KEY}"],
+  // },
+
   // Each selector names either an id from models[] or a model role — `@`
   // plus a key from modelRoles. A selector that names neither fails startup.
   "defaults": {
@@ -79,6 +86,14 @@
       // to "X-Session-Id": "{session:id}"; use null to remove that default:
       // "headers": { "X-Session-Id": null },
     },
+    // A static provider can reference an imported installation key instead
+    // of setting `key`. Do not set both fields on one provider.
+    // {
+    //   "id": "managed-gateway",
+    //   "type": "openai-completions",
+    //   "baseUrl": "https://gw.example/v1",
+    //   "credential": "gateway",
+    // },
 
     // Add another provider for a local or compatible endpoint; the baseUrl
     // must resolve non-blank:

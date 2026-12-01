@@ -14,7 +14,7 @@ import {
   type TenantRunner,
 } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import {
   EffortNotAvailableError,
   type ModelSelectionValidator,

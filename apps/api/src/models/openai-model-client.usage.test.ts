@@ -106,6 +106,8 @@ describe('provider request usage receipts', () => {
 
     const client = createOpenAIModelClient(
       {
+        requestCredential: { kind: 'config', key: null },
+        resolver: null,
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
@@ -217,6 +219,8 @@ describe('provider request usage receipts', () => {
 
       const client = createOpenAIModelClient(
         {
+          requestCredential: { kind: 'config', key: null },
+          resolver: null,
           providerModelId: 'gpt-test',
           modelId: 'system:openai:gpt-test',
           contextWindowTokens: 128_000,
@@ -251,6 +255,8 @@ describe('provider request usage receipts', () => {
     provider.mockReturnValue(model);
 
     const config = {
+      requestCredential: { kind: 'config', key: null } as const,
+      resolver: null,
       providerModelId: 'gpt-test',
       modelId: 'system:openai:gpt-test',
       contextWindowTokens: 128_000,

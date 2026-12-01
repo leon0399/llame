@@ -53,6 +53,7 @@ export type ClientHarness = {
   requests: Array<RecordedRequest>;
   settings: Array<AnthropicProviderSettings>;
   dependencies: AnthropicModelClientDependencies;
+  fetch: typeof fetch;
 };
 
 type ErrorCapture = {
@@ -149,19 +150,18 @@ export function buildHarness(
     );
   };
 
-  // The client passes an explicit baseURL plus the apiKey; only the capturing
-  // transport is added here, so the recorded body is the adapter's own.
   const createAnthropicStub = (
     options?: AnthropicProviderSettings,
   ): AnthropicProvider => {
     if (options !== undefined) settings.push(options);
 
-    return createAnthropic({ ...options, fetch: fetchStub });
+    return createAnthropic(options);
   };
 
   return {
     requests,
     settings,
+    fetch: fetchStub,
     dependencies: {
       createAnthropic: createAnthropicStub,
       streamText,
@@ -175,7 +175,8 @@ export function buildClient(
   overrides: Partial<AnthropicModelClientConfig> = {},
 ) {
   const config: AnthropicModelClientConfig = {
-    credential: 'sk-test',
+    requestCredential: { kind: 'config', key: 'sk-test' },
+    resolver: null,
     baseUrl: ANTHROPIC_DEFAULT_BASE_URL,
     providerModelId: 'claude-opus-4-8',
     modelId: 'system:anthropic:claude-opus-4-8',
@@ -183,6 +184,7 @@ export function buildClient(
     userAgent: USER_AGENT,
     requestHeaders: {},
     reasoningDeclared: true,
+    fetch: harness.fetch,
     ...overrides,
   };
 

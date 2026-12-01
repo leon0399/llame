@@ -4,10 +4,8 @@ import type { InstanceConfigReader } from '../instance-config/instance-config.se
 import type { ProductIdentityReader } from '../instance-config/product-identity';
 import { loadInstanceConfig } from '../instance-config/config-loader';
 import { type DecisionModelConfig } from '../instance-config/decision-catalog';
-import {
-  BUILT_IN_DEFAULTS,
-  type ProviderConfig,
-} from '../instance-config/llame-config';
+import { type ProviderConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { ModelRoleConfig } from '../instance-config/model-roles-config';
 import type { RerankModelConfig } from '../instance-config/rerank-config';
 import type { ModelReasoning, SystemModelCatalogEntry } from './model-catalog';
@@ -63,6 +61,7 @@ const DEFAULT_PROVIDER: ProviderConfig = {
   id: 'openai',
   type: 'openai-responses',
   key: null,
+  credential: null,
   baseUrl: null,
   headers: {},
 };
@@ -203,7 +202,7 @@ function createService(overrides: {
     },
   };
 
-  return new ModelsService(instanceConfig, createModelClientOverride);
+  return new ModelsService(instanceConfig, null, createModelClientOverride);
 }
 
 describe('ModelsService', () => {
@@ -255,6 +254,7 @@ describe('ModelsService', () => {
           id: 'decisions',
           type: 'system-one',
           key: 'decision-key',
+          credential: null,
           baseUrl: 'https://decisions.example/v1',
           headers: {},
         },
@@ -305,6 +305,7 @@ describe('ModelsService', () => {
           id: 'rerank',
           type: 'cohere-rerank',
           key: 'rerank-key',
+          credential: null,
           baseUrl: 'https://rerank.example/v2',
           headers: {},
         },
@@ -1099,7 +1100,11 @@ describe('ModelsService — GET /api/v1/models contract stability (#161, provide
     const config = loadInstanceConfig({ LLAME_CONFIG_PATH: copy });
     rmSync(dir, { recursive: true, force: true });
 
-    const service = new ModelsService({ config, productUserAgent: USER_AGENT });
+    const service = new ModelsService(
+      { config, productUserAgent: USER_AGENT },
+      null,
+    );
+
     const response = service.getAvailableModels();
 
     for (const model of response.models) {

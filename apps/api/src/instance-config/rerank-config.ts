@@ -22,6 +22,7 @@ export type CohereRerankProviderConfig = {
   billing?: BillingMode;
   type: 'cohere-rerank';
   key: string | null;
+  credential: string | null;
   baseUrl: string;
   headers: RequestHeaderTemplates;
 };
@@ -33,6 +34,7 @@ export type RawCohereRerankProviderEntry = {
   billing?: BillingMode;
   /** Optional: absent, `null`, or blank after interpolation means keyless. */
   key?: string | null;
+  credential?: unknown;
   /** Optional: omission or `null` selects the Cohere API. */
   baseUrl?: string | null;
   headers?: Record<string, string | null>;

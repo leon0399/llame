@@ -11,7 +11,7 @@ import {
   type RunEvent,
 } from '../db/schema';
 import { type Db, type TenantDbService } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { asDouble } from '../testing/support';
 import {

@@ -38,10 +38,8 @@ import {
 import { isTextPart } from '../../chats/context-builder';
 import type { CompactionCapability } from '../../compaction/compaction.service';
 import { loadInstanceConfig } from '../../instance-config/config-loader';
-import {
-  BUILT_IN_DEFAULTS,
-  type LlameConfig,
-} from '../../instance-config/llame-config';
+import { type LlameConfig } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
 import { type WebSearchConfig } from '../../instance-config/web-search-config';
 import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
 import { MemoryService } from '../../memory/memory.service';
@@ -632,6 +630,7 @@ const HOSTED_INSTANCE: Pick<LlameConfig, 'defaults' | 'providers' | 'models'> =
         id: testModelEntry.provider,
         type: 'openai-completions',
         key: null,
+        credential: null,
         baseUrl: 'https://run-model.example.test/v1',
         headers: {},
       },
@@ -639,6 +638,7 @@ const HOSTED_INSTANCE: Pick<LlameConfig, 'defaults' | 'providers' | 'models'> =
         id: HOSTED_MODEL.provider,
         type: 'openai-responses',
         key: null,
+        credential: null,
         baseUrl: null,
         headers: {},
       },
@@ -741,6 +741,7 @@ function service(options: ServiceOptions): RunExecutionService {
       ? fakeModels
       : new ModelsService(
           { config: config.config, productUserAgent: 'llame/web-search-test' },
+          null,
           hostedModelFactory(options.hosted),
         );
 

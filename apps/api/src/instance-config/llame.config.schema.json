@@ -415,7 +415,13 @@
         "billing": { "$ref": "#/$defs/billingMode" },
         "key": {
           "$ref": "#/$defs/nullableString",
-          "description": "Provider credential; absent, null, or resolved-empty means keyless where supported. Codex, Go, and system-one require a nonblank key. Every account used by decisionModels also requires a nonblank key. A cohere-rerank profile permits keyless access only with an explicit baseUrl. Credentials support interpolation and remain private."
+          "description": "Provider key; absent, null, or resolved-empty means no inline key where supported. Go and system-one require either a nonblank key or a Credential. Every account used by decisionModels also requires a nonblank key or Credential. A cohere-rerank profile permits keyless access only with an explicit baseUrl. Keys support interpolation and remain private."
+        },
+        "credential": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^[^{}]+$",
+          "description": "Name of an installation Credential. This is a plain name with no interpolation. Use either `key` or `credential`, not both."
         },
         "baseUrl": {
           "$ref": "#/$defs/nullableString",
@@ -429,10 +435,11 @@
           "type": "object",
           "propertyNames": { "minLength": 1 },
           "additionalProperties": { "type": ["string", "null"] },
-          "description": "Optional operator headers. X-Session-Id: {session:id} defaults on openai, anthropic, openrouter, opencode-zen, openai-responses, openai-completions, anthropic-messages, and opencode-go. Codex, system-one, and cohere-rerank have no default. null removes a default; operator values override base headers case-insensitively. Environment and path tokens resolve at startup. Chat calls render session tokens per request; non-chat calls omit session templates and retain static headers. Authored session tokens are rejected on system-one and cohere-rerank profiles."
+          "description": "Optional operator headers. X-Session-Id: {session:id} defaults on openai, anthropic, openrouter, opencode-zen, openai-responses, openai-completions, anthropic-messages, and opencode-go. Codex, system-one, and cohere-rerank have no default. null removes a default; operator values override base headers case-insensitively. Environment and path tokens resolve at startup; {credential:<name>} defers an installation Credential to request time. Chat calls render session tokens per request; non-chat calls omit session templates and retain static headers. Authored session tokens are rejected on system-one and cohere-rerank profiles."
         }
       },
       "allOf": [
+        { "not": { "required": ["key", "credential"] } },
         {
           "if": {
             "properties": {
@@ -462,20 +469,19 @@
           "if": { "properties": { "type": { "const": "openai-codex" } } },
           "then": {
             "required": ["key", "accountId"],
-            "properties": { "baseUrl": false }
+            "properties": { "baseUrl": false, "credential": false }
           }
         },
         {
           "if": { "properties": { "type": { "const": "opencode-go" } } },
           "then": {
-            "required": ["key"],
             "properties": { "baseUrl": false, "accountId": false }
           }
         },
         {
           "if": { "properties": { "type": { "const": "system-one" } } },
           "then": {
-            "required": ["key", "baseUrl"],
+            "required": ["baseUrl"],
             "properties": { "accountId": false }
           }
         },

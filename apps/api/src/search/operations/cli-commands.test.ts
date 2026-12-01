@@ -14,7 +14,7 @@
  * `cli-commands.integration.test.ts`.
  */
 import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
 import {
   failIfAnyOwnerFailed,
   requireEmbeddingModelId,

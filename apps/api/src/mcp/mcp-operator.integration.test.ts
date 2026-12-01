@@ -16,7 +16,7 @@ import postgres from 'postgres';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import {
   type ModelClient,

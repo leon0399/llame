@@ -40,7 +40,7 @@ import { RunningReplyRepository } from '../chats/running-reply-repository';
 import { type CompactionCapability } from '../compaction/compaction.service';
 import { loadInstanceConfig } from '../instance-config/config-loader';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { MediaService } from '../media/media.service';
 import { MemoryService } from '../memory/memory.service';
 import { type ModelClient } from '../models/model-client';
@@ -423,10 +423,13 @@ describeIfDb(
         CODEX_KEY: CREDENTIAL_CANARY.codex,
       });
 
-      wireClients = new ModelsService({
-        config: wireConfig,
-        productUserAgent: WIRE_USER_AGENT,
-      });
+      wireClients = new ModelsService(
+        {
+          config: wireConfig,
+          productUserAgent: WIRE_USER_AGENT,
+        },
+        null,
+      );
     });
 
     afterEach(() => {

@@ -69,6 +69,8 @@ function buildClient(
   } = {},
 ): ModelClient {
   return createOpenAICompletionsModelClient({
+    requestCredential: { kind: 'config', key: null },
+    resolver: null,
     providerModelId: 'test-model',
     modelId: 'system:test:test-model',
     contextWindowTokens: 128_000,

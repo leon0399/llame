@@ -5,7 +5,6 @@ import { InstanceConfigService } from '../../instance-config/instance-config.ser
 import { CodexLoginService } from '../codex-login';
 import { CREDENTIAL_KEY_RING } from '../credential-key-ring';
 import { parseCredentialKeys } from '../credential-keys';
-import type { CredentialKind } from '../credential-resolver';
 import { CredentialStoreModule } from '../credential-store.module';
 import { StoredCredentialRepository } from '../stored-credential.repository';
 import {
@@ -31,7 +30,9 @@ export class CredentialCommandModule {}
     },
     {
       provide: CREDENTIAL_REFERENCES,
-      useValue: new Map<string, CredentialKind>(),
+      inject: [InstanceConfigService],
+      useFactory: (config: InstanceConfigService) =>
+        config.config.credentialReferences,
     },
     CredentialOperations,
     CodexLoginService,
