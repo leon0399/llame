@@ -1,0 +1,24 @@
+apps/web/components/machines/machine-list.tsx
+  49ebd8282603c0e3 63-65,67,158-162
+apps/web/app/(app)/(settings)/settings/components/machines-section.stories.tsx
+  49ebd8282603c0e3 245-271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "d8f0ccdf0d9cd963525876d1ca6c0ceeb673c277",
+  "prompts": {
+    "49ebd8282603c0e3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fe8695dc-73c9-49f6-a534-b231e026038b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 36,
+      "total_deletions": 2,
+      "accepted_lines": 36,
+      "overriden_lines": 0
+    }
+  }
+}
