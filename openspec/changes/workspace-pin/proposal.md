@@ -4,6 +4,13 @@ A Workspace selects where tools start, but the model can still switch it or dire
 
 ## What Changes
 
+This amendment replaces the persisted Run scope in [merged proposal #2050](https://github.com/leon0399/llame/pull/2050). [Implementation #2054](https://github.com/leon0399/llame/pull/2054) remains draft and paused until the owner approves this amendment's published revision. Approval permits implementation to resume without requiring this amendment to merge first.
+
+- Keep one Chat Workspace object: `{ root: string | null, pin: 'workspace-write' | null }`. The canonical `machine://` root identifies Machine and directory. Keep the existing generation internally, not inside the pin.
+- Runs inherit Chat Workspace state into execution context. Do not persist a separate Run scope snapshot. Serialize owner changes with admission and refuse changes while any Run is nonterminal, including queued and waiting Runs.
+- Detach retains the pin with a null root. Recovery fails closed if it cannot load Workspace state. A temporary outage does not clear root or pin.
+- Reserve `workspace-only` for separate future design, not as an accepted mode here. Neither mode describes process confinement.
+
 - Add **Pin Workspace** and **Unpin Workspace** to the owner controls for a Chat's existing Workspace. The pin persists across Runs and does not change the root.
 - Refuse model requests to enter, switch, create a worktree, or exit while the binding is pinned. Refuse covered calls if the pinned scope cannot be verified.
 - Check the original projected path and the Machine-resolved destination for Machine `edit` and `write`. Check the Machine and both forms of the working directory for `bash`. Existing policies and registered roots still apply.
