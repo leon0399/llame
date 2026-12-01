@@ -1105,19 +1105,6 @@ fn read_admin_gitdir(
         .ok()?;
     (value.len() <= limit).then_some(value)
 }
-#[cfg(test)]
-fn admin_worktrees_partial(
-    common_dir: &GitDirectoryHandle,
-    listed_linked: usize,
-    deadline: Instant,
-) -> Result<bool, GitFailure> {
-    let admin_dir = match open_admin_directory(common_dir) {
-        Ok(Some(admin_dir)) => admin_dir,
-        Ok(None) => return Ok(false),
-        Err(_) => return Ok(true),
-    };
-    admin_worktrees_partial_from_directory(&admin_dir, listed_linked, deadline)
-}
 fn admin_worktrees_partial_from_directory(
     admin_dir: &GitDirectoryHandle,
     listed_linked: usize,
@@ -2569,10 +2556,11 @@ mod tests {
             fs::write(entry.join("gitdir"), "/allowed/linked/.git\n").unwrap();
         }
         let retained = open_git_directory(&common).unwrap();
+        let retained_admin = open_admin_directory(&retained).unwrap().unwrap();
 
         assert!(
-            admin_worktrees_partial(
-                &retained,
+            admin_worktrees_partial_from_directory(
+                &retained_admin,
                 WORKTREE_ADMIN_MAX_ENTRIES + 1,
                 Instant::now() + Duration::from_secs(1),
             )
@@ -2597,30 +2585,18 @@ mod tests {
             .unwrap();
         }
         let retained = open_git_directory(&common).unwrap();
+        let retained_admin = open_admin_directory(&retained).unwrap().unwrap();
         ADMIN_GITDIR_READS.with(|reads| reads.set(0));
 
         assert!(
-            admin_worktrees_partial(&retained, 2, Instant::now() + Duration::from_secs(1),)
-                .unwrap()
+            admin_worktrees_partial_from_directory(
+                &retained_admin,
+                2,
+                Instant::now() + Duration::from_secs(1),
+            )
+            .unwrap()
         );
         assert_eq!(ADMIN_GITDIR_READS.with(std::cell::Cell::get), 1);
-    }
-
-    #[test]
-    fn admin_worktree_directory_symlink_outside_roots_is_partial() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("allowed");
-        let common = root.join("repo/.git");
-        let outside = temp.path().join("outside-worktrees");
-        fs::create_dir_all(&common).unwrap();
-        fs::create_dir_all(&outside).unwrap();
-        std::os::unix::fs::symlink(&outside, common.join("worktrees")).unwrap();
-        let retained = open_git_directory(&common).unwrap();
-
-        assert!(
-            admin_worktrees_partial(&retained, 0, Instant::now() + Duration::from_secs(1),)
-                .unwrap()
-        );
     }
 
     #[test]
@@ -2636,14 +2612,19 @@ mod tests {
         fs::write(linked.join("gitdir"), "/allowed/linked/.git\n").unwrap();
         fs::create_dir_all(&outside).unwrap();
         let retained = open_git_directory(&common).unwrap();
+        let retained_admin = open_admin_directory(&retained).unwrap().unwrap();
         fs::rename(&common, &parked).unwrap();
         fs::create_dir(&replacement).unwrap();
         std::os::unix::fs::symlink(&outside, replacement.join("worktrees")).unwrap();
         fs::rename(replacement, &common).unwrap();
 
         assert!(
-            !admin_worktrees_partial(&retained, 1, Instant::now() + Duration::from_secs(1),)
-                .unwrap()
+            !admin_worktrees_partial_from_directory(
+                &retained_admin,
+                1,
+                Instant::now() + Duration::from_secs(1),
+            )
+            .unwrap()
         );
     }
 
