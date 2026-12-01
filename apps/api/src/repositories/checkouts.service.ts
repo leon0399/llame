@@ -15,13 +15,19 @@ import {
   type RegisterCheckoutInput,
 } from './checkout-registration.service';
 import { notFound, repositoryFailure, worktreesPresent } from './failure';
-import { RepositoriesRepository } from './repositories.repository';
+import {
+  RepositoriesRepository,
+  type CheckoutRemovalState,
+} from './repositories.repository';
 import { prepareCheckoutUnregister } from './checkout-removal-fence';
+
+export type { CheckoutRemovalState } from './repositories.repository';
 
 /** One checkout as the owner reads it: the row plus who is bound to it. */
 export type CheckoutSummary = Checkout & {
   readonly chatIds: ReadonlyArray<string>;
   readonly leaseChatId: string | null;
+  readonly removalState: CheckoutRemovalState;
 };
 
 @Injectable()
@@ -165,10 +171,16 @@ async function summarize(
     rows.flatMap((row) => (row.kind === 'worktree' ? [row.id] : [])),
   );
 
+  const removalStates = await repository.checkoutRemovalStates(
+    ownerUserId,
+    rows.map((row) => row.id),
+  );
+
   return rows.map((row) => ({
     ...row,
     chatIds: bound.get(row.path) ?? [],
     leaseChatId: leases.get(row.id) ?? null,
+    removalState: removalStates.get(row.id) ?? null,
   }));
 }
 

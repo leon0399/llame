@@ -2,6 +2,8 @@ syntax = "proto3";
 
 package stead.machine.v1;
 
+import "stead/machine/v1/execution_path.proto";
+
 // McpService lists and runs the MCP servers a Workspace declares in `.mcp.json` and
 // `.llame/mcp.json` under a root, with `{env:...}` and `{path:...}` resolved against the
 // Machine's own environment. One OpenSession stream is one server session: closing the stream ends
@@ -47,7 +49,15 @@ message OpenSessionRequest {
     string json_rpc = 2;
     // The negotiated MCP protocol version, which HTTP servers want on later requests.
     string protocol_version = 3;
+    // Private envelope for exactly one Machine-stdio tools/call. The
+    // acknowledgement never enters the MCP JSON-RPC payload.
+    ProtectedJsonRpc protected_json_rpc = 4;
   }
+}
+
+message ProtectedJsonRpc {
+  string json_rpc = 1;
+  ExecutionPathAck execution_path_ack = 2;
 }
 
 message Open {
@@ -70,6 +80,8 @@ message OpenSessionResponse {
 message Opened {
   // Secret values the installation must redact from everything it shows.
   Secrets secrets = 1;
+  // Private canonical working directory of the stdio child. Empty for HTTP.
+  string execution_path = 2;
 }
 
 message Secrets {

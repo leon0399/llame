@@ -19,6 +19,8 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import {
+  JobState,
+  OutputStream,
   type JsonValue,
   type MachineMethod,
   type MachineMethodParams,
@@ -86,7 +88,7 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
     await fixture.dispose();
   });
 
-  it('resolves the included alias through the bastion and runs paths.list, fs.read, and proc.bash', async () => {
+  it('resolves the included alias through the bastion and runs paths.list, fs.read, and JobService', async () => {
     const harness = connect(fixture.connection());
 
     try {
@@ -110,12 +112,8 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
       // what the content must still hold.
       expect(read.content).toContain(MACHINE_SSHD_NOTES_CONTENT.trim());
       await expect(
-        request(harness, 'proc.bash', { envelope: ENVELOPE, command: 'pwd' }),
-      ).resolves.toMatchObject({
-        status: 'success',
-        exitCode: 0,
-        stdout: `${MACHINE_SSHD_ROOT}\n`,
-      });
+        runMachineJob(harness, 'pwd', MACHINE_SSHD_ROOT),
+      ).resolves.toBe(`${MACHINE_SSHD_ROOT}\n`);
       // All three rode one SSH process: the box is reached once, not per call.
       expect(harness.transports).toHaveLength(1);
     } finally {
@@ -271,20 +269,14 @@ describe('Machine SSH transport over a jump host (remote-machines)', () => {
     const harness = connect(fixture.connection());
 
     try {
-      const slow = request(harness, 'proc.bash', {
-        envelope: ENVELOPE,
-        command: 'sleep 2',
-      });
+      const slow = runMachineJob(harness, 'sleep 2', MACHINE_SSHD_ROOT);
 
       await expect(
         request(harness, 'paths.list', { envelope: ENVELOPE }),
       ).resolves.toEqual(PATHS_LIST);
       // The second call did not wait for the first, and did not open a link.
       expect(sshProcessCount()).toBe(1);
-      await expect(slow).resolves.toMatchObject({
-        status: 'success',
-        exitCode: 0,
-      });
+      await expect(slow).resolves.toBe('');
       expect(harness.transports).toHaveLength(1);
     } finally {
       harness.dispose();
@@ -355,6 +347,72 @@ function request<M extends MachineMethod>(
   return harness.connector.request(MACHINE_SSHD_NAME, method, params, {
     budgetMs: ENVELOPE.budgetMs,
   });
+}
+
+async function runMachineJob(
+  harness: Harness,
+  command: string,
+  cwd: string,
+): Promise<string> {
+  const control =
+    await harness.connector.executionPathsClient(MACHINE_SSHD_NAME);
+
+  const registration = await control.client.registerExecutionPathUse(
+    {
+      useId: randomBytes(16).toString('hex'),
+      path: cwd,
+      fileOperation: false,
+    },
+    control.callOptions(),
+  );
+
+  if (registration.result.case !== 'ack')
+    throw new Error('job cwd registration failed');
+
+  const jobs = await harness.connector.jobsClient(MACHINE_SSHD_NAME);
+  const jobId = randomBytes(16).toString('hex');
+
+  const created = await jobs.client.createJob(
+    {
+      jobId,
+      owner: 'hub',
+      command,
+      cwd,
+      executionPathUse: registration.result.value,
+    },
+    jobs.callOptions(),
+  );
+
+  if (created.result.case !== 'job') throw new Error('job creation failed');
+
+  let settled = created.result.value;
+
+  for await (const response of jobs.client.watchJobs({}, jobs.callOptions())) {
+    if (response.event.case === 'job' && response.event.value.id === jobId) {
+      settled = response.event.value;
+
+      if (settled.state !== JobState.RUNNING) break;
+    }
+  }
+
+  const chunks: Array<Buffer> = [];
+
+  for await (const chunk of jobs.client.readOutput(
+    { jobId, owner: 'hub', stream: OutputStream.STDOUT, offset: 0n, limit: 0n },
+    jobs.callOptions(),
+  ))
+    chunks.push(Buffer.from(chunk.data));
+
+  await control.client.releaseExecutionPathUse(
+    { ack: registration.result.value },
+    control.callOptions(),
+  );
+  await jobs.client.deleteJob(
+    { requestId: jobId, jobId, owner: 'hub' },
+    jobs.callOptions(),
+  );
+
+  return Buffer.concat(chunks).toString('utf8');
 }
 
 function rejection(error: unknown): Error {

@@ -42,11 +42,14 @@ import {
   type SharedChatMessageResponse,
 } from './dto/chats.dto';
 import { fileMediaIds } from '../media/media-descriptors';
+import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import {
   finishChatDeletion,
+  releaseSettledChatPaths,
   prepareChatDeletion,
   stopAndReleaseJob,
 } from './chat-deletion-stages';
+import { listSettledChatPaths } from '../execution-paths/chat-deletion-fence';
 
 /** Title for a forked chat. */
 export function forkTitle(title: string): string {
@@ -94,6 +97,9 @@ function sharedForkRows(
 
 @Injectable()
 export class ChatsService {
+  @Inject(ExecutionPathAdmissionService)
+  private readonly executionPaths!: ExecutionPathAdmissionService;
+
   constructor(
     private readonly tenantDb: TenantDbService,
     @Inject(SearchReindexDispatchService)
@@ -506,16 +512,36 @@ export class ChatsService {
     }
 
     for (const job of jobs) {
-      await stopAndReleaseJob(job, this.machines, () =>
-        this.tenantDb.runAs(userId, (tx) =>
-          new ChatJobsRepository(tx).hasCreatingAttempt(chatId, userId, job.id),
-        ),
+      await stopAndReleaseJob(
+        job,
+        this.machines,
+        () =>
+          this.tenantDb.runAs(userId, (tx) =>
+            new ChatJobsRepository(tx).hasCreatingAttempt(
+              chatId,
+              userId,
+              job.id,
+            ),
+          ),
+        this.executionPaths,
       );
     }
 
+    const settledPaths = await this.tenantDb.runAs(userId, (tx) =>
+      listSettledChatPaths(tx, userId, chatId),
+    );
+
+    const releasedUseIds = await releaseSettledChatPaths(
+      settledPaths,
+      this.executionPaths,
+    );
+
     return retryRunTransaction(() =>
       this.tenantDb.runAs(userId, (tx) =>
-        finishChatDeletion(tx, userId, chatId, jobs),
+        finishChatDeletion(tx, userId, chatId, {
+          stoppedJobs: jobs,
+          releasedUseIds,
+        }),
       ),
     );
   }

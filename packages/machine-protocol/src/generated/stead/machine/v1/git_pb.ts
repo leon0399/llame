@@ -6,13 +6,15 @@ import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobu
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { ExecutionPathAck } from "./execution_path_pb";
+import { file_stead_machine_v1_execution_path } from "./execution_path_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file stead/machine/v1/git.proto.
  */
 export const file_stead_machine_v1_git: GenFile = /*@__PURE__*/
-  fileDesc("ChpzdGVhZC9tYWNoaW5lL3YxL2dpdC5wcm90bxIQc3RlYWQubWFjaGluZS52MSJhCgpHaXRGYWlsdXJlEjIKBnJlYXNvbhgBIAEoDjIiLnN0ZWFkLm1hY2hpbmUudjEuR2l0RmFpbHVyZVJlYXNvbhIPCgdtZXNzYWdlGAIgASgJEg4KBnN0ZGVychgDIAEoCSIjCgZSZW1vdGUSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkiJAoUR2V0UmVwb3NpdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSKGAQoVR2V0UmVwb3NpdG9yeVJlc3BvbnNlEjIKCnJlcG9zaXRvcnkYASABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLlJlcG9zaXRvcnlIABIvCgdmYWlsdXJlGAIgASgLMhwuc3RlYWQubWFjaGluZS52MS5HaXRGYWlsdXJlSABCCAoGcmVzdWx0IicKF0xvY2F0ZVJlcG9zaXRvcnlSZXF1ZXN0EgwKBHBhdGgYASABKAkiagoYTG9jYXRlUmVwb3NpdG9yeVJlc3BvbnNlEhMKCWdpdF9lbnRyeRgBIAEoCUgAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQi2AEKClJlcG9zaXRvcnkSEAoId29ya3RyZWUYASABKAkSDwoHZ2l0X2RpchgCIAEoCRISCgpjb21tb25fZGlyGAMgASgJEhoKDW1haW5fd29ya3RyZWUYBCABKAlIAIgBARIpCgdyZW1vdGVzGAUgAygLMhguc3RlYWQubWFjaGluZS52MS5SZW1vdGUSEwoGYnJhbmNoGAYgASgJSAGIAQESEQoEaGVhZBgHIAEoCUgCiAEBQhAKDl9tYWluX3dvcmt0cmVlQgkKB19icmFuY2hCBwoFX2hlYWQikgEKEEdldFN0YXR1c1JlcXVlc3QSDAoEcGF0aBgBIAEoCRITCgttYXhfZW50cmllcxgCIAEoDRIzCgpzdWJtb2R1bGVzGAMgASgOMh8uc3RlYWQubWFjaGluZS52MS5TdWJtb2R1bGVNb2RlEhMKC21heF9jb21taXRzGAQgASgNEhEKCWdpdF9lbnRyeRgFIAEoCSJ6ChFHZXRTdGF0dXNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyGC5zdGVhZC5tYWNoaW5lLnYxLlN0YXR1c0gAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQi/wIKBlN0YXR1cxIwCgpyZXBvc2l0b3J5GAEgASgLMhwuc3RlYWQubWFjaGluZS52MS5SZXBvc2l0b3J5EhUKDXJlbGF0aXZlX3BhdGgYAiABKAkSMQoIdXBzdHJlYW0YAyABKAsyGi5zdGVhZC5tYWNoaW5lLnYxLlVwc3RyZWFtSACIAQESMwoJb3BlcmF0aW9uGAQgASgLMhsuc3RlYWQubWFjaGluZS52MS5PcGVyYXRpb25IAYgBARIuCgZjb3VudHMYBSABKAsyHi5zdGVhZC5tYWNoaW5lLnYxLkNoYW5nZUNvdW50cxIpCgdjaGFuZ2VzGAYgAygLMhguc3RlYWQubWFjaGluZS52MS5DaGFuZ2USDwoHb21pdHRlZBgHIAEoDRISCgpzdWJtb2R1bGVzGAggAygJEikKB2NvbW1pdHMYCSADKAsyGC5zdGVhZC5tYWNoaW5lLnYxLkNvbW1pdEILCglfdXBzdHJlYW1CDAoKX29wZXJhdGlvbiKoAQoIVXBzdHJlYW0SDAoEbmFtZRgBIAEoCRIMCgRnb25lGAIgASgIEhIKBWFoZWFkGAMgASgNSACIAQESEwoGYmVoaW5kGAQgASgNSAGIAQESMwoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAogBAUIICgZfYWhlYWRCCQoHX2JlaGluZEINCgtfdXBkYXRlZF9hdCJ0CglPcGVyYXRpb24SLQoEa2luZBgBIAEoDjIfLnN0ZWFkLm1hY2hpbmUudjEuT3BlcmF0aW9uS2luZBIRCgRzdGVwGAIgASgNSACIAQESEgoFdG90YWwYAyABKA1IAYgBAUIHCgVfc3RlcEIICgZfdG90YWwiVwoMQ2hhbmdlQ291bnRzEg4KBnN0YWdlZBgBIAEoDRIQCgh1bnN0YWdlZBgCIAEoDRIRCgl1bnRyYWNrZWQYAyABKA0SEgoKY29uZmxpY3RlZBgEIAEoDSJCCgZDaGFuZ2USDgoGc3RhdHVzGAEgASgJEgwKBHBhdGgYAiABKAkSEQoEZnJvbRgDIAEoCUgAiAEBQgcKBV9mcm9tIiUKBkNvbW1pdBIKCgJpZBgBIAEoCRIPCgdzdWJqZWN0GAIgASgJIo4BChVDcmVhdGVXb3JrdHJlZVJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEg4KBmJyYW5jaBgDIAEoCRIRCgRiYXNlGAQgASgJSACIAQESDAoEcGF0aBgFIAEoCRITCgtjb3B5X3NvdXJjZRgGIAEoCUIHCgVfYmFzZSKDAQoWQ3JlYXRlV29ya3RyZWVSZXNwb25zZRIuCgh3b3JrdHJlZRgBIAEoCzIaLnN0ZWFkLm1hY2hpbmUudjEuV29ya3RyZWVIABIvCgdmYWlsdXJlGAIgASgLMhwuc3RlYWQubWFjaGluZS52MS5HaXRGYWlsdXJlSABCCAoGcmVzdWx0IioKFExpc3RXb3JrdHJlZXNSZXF1ZXN0EhIKCnJlcG9zaXRvcnkYASABKAkihAEKFUxpc3RXb3JrdHJlZXNSZXNwb25zZRIwCgl3b3JrdHJlZXMYASABKAsyGy5zdGVhZC5tYWNoaW5lLnYxLldvcmt0cmVlc0gAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQiwAEKCVdvcmt0cmVlcxItCgl3b3JrdHJlZXMYASADKAsyGi5zdGVhZC5tYWNoaW5lLnYxLldvcmt0cmVlEhEKCW1haW5fcm9vdBgCIAEoCRIvCgtvYnNlcnZlZF9hdBgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASLgoKZXhwaXJlc19hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEAoIY29tcGxldGUYBSABKAgixwEKCFdvcmt0cmVlEgwKBHBhdGgYASABKAkSEwoGYnJhbmNoGAIgASgJSACIAQESEQoEaGVhZBgDIAEoCUgBiAEBEg4KBmxvY2tlZBgEIAEoCBIQCghwcnVuYWJsZRgFIAEoCBI3CgpwYXRoX3N0YXRlGAYgASgOMiMuc3RlYWQubWFjaGluZS52MS5Xb3JrdHJlZVBhdGhTdGF0ZRIWCg5jYW5vbmljYWxfcGF0aBgHIAEoCUIJCgdfYnJhbmNoQgcKBV9oZWFkIjkKFURlbGV0ZVdvcmt0cmVlUmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkigQEKFkRlbGV0ZVdvcmt0cmVlUmVzcG9uc2USLAoHZGVsZXRlZBgBIAEoCzIZLnN0ZWFkLm1hY2hpbmUudjEuRGVsZXRlZEgAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQiCQoHRGVsZXRlZCrUAwoQR2l0RmFpbHVyZVJlYXNvbhIiCh5HSVRfRkFJTFVSRV9SRUFTT05fVU5TUEVDSUZJRUQQABInCiNHSVRfRkFJTFVSRV9SRUFTT05fTk9UX0FfUkVQT1NJVE9SWRABEiQKIEdJVF9GQUlMVVJFX1JFQVNPTl9PVVRTSURFX1JPT1RTEAISJAogR0lUX0ZBSUxVUkVfUkVBU09OX0lOVkFMSURfSU5QVVQQAxIgChxHSVRfRkFJTFVSRV9SRUFTT05fVElNRURfT1VUEAQSJwojR0lUX0ZBSUxVUkVfUkVBU09OX09VVFBVVF9UT09fTEFSR0UQBRIkCiBHSVRfRkFJTFVSRV9SRUFTT05fRU5UUllfQ0hBTkdFRBAGEiMKH0dJVF9GQUlMVVJFX1JFQVNPTl9ST09UX01JU1NJTkcQBxIsCihHSVRfRkFJTFVSRV9SRUFTT05fTk9fUkVQT1NJVE9SWV9JTl9ST09UEAgSIgoeR0lUX0ZBSUxVUkVfUkVBU09OX0NPUFlfRkFJTEVEEAkSGwoXR0lUX0ZBSUxVUkVfUkVBU09OX0JVU1kQChIiCh1HSVRfRkFJTFVSRV9SRUFTT05fR0lUX0ZBSUxFRBD/ASpiCg1TdWJtb2R1bGVNb2RlEh4KGlNVQk1PRFVMRV9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTU1VCTU9EVUxFX01PREVfU0tJUBABEhgKFFNVQk1PRFVMRV9NT0RFX0NIRUNLEAIq0QEKDU9wZXJhdGlvbktpbmQSHgoaT1BFUkFUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIYChRPUEVSQVRJT05fS0lORF9NRVJHRRABEhkKFU9QRVJBVElPTl9LSU5EX1JFQkFTRRACEhUKEU9QRVJBVElPTl9LSU5EX0FNEAMSHgoaT1BFUkFUSU9OX0tJTkRfQ0hFUlJZX1BJQ0sQBBIZChVPUEVSQVRJT05fS0lORF9SRVZFUlQQBRIZChVPUEVSQVRJT05fS0lORF9CSVNFQ1QQBiqbAQoRV29ya3RyZWVQYXRoU3RhdGUSIwofV09SS1RSRUVfUEFUSF9TVEFURV9VTlNQRUNJRklFRBAAEh8KG1dPUktUUkVFX1BBVEhfU1RBVEVfUFJFU0VOVBABEh8KG1dPUktUUkVFX1BBVEhfU1RBVEVfTUlTU0lORxACEh8KG1dPUktUUkVFX1BBVEhfU1RBVEVfVU5LTk9XThADMvMECgpHaXRTZXJ2aWNlEmUKDUdldFJlcG9zaXRvcnkSJi5zdGVhZC5tYWNoaW5lLnYxLkdldFJlcG9zaXRvcnlSZXF1ZXN0Gicuc3RlYWQubWFjaGluZS52MS5HZXRSZXBvc2l0b3J5UmVzcG9uc2UiA5ACARJuChBMb2NhdGVSZXBvc2l0b3J5Eikuc3RlYWQubWFjaGluZS52MS5Mb2NhdGVSZXBvc2l0b3J5UmVxdWVzdBoqLnN0ZWFkLm1hY2hpbmUudjEuTG9jYXRlUmVwb3NpdG9yeVJlc3BvbnNlIgOQAgESWQoJR2V0U3RhdHVzEiIuc3RlYWQubWFjaGluZS52MS5HZXRTdGF0dXNSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5HZXRTdGF0dXNSZXNwb25zZSIDkAIBEmUKDkNyZWF0ZVdvcmt0cmVlEicuc3RlYWQubWFjaGluZS52MS5DcmVhdGVXb3JrdHJlZVJlcXVlc3QaKC5zdGVhZC5tYWNoaW5lLnYxLkNyZWF0ZVdvcmt0cmVlUmVzcG9uc2UiABJlCg1MaXN0V29ya3RyZWVzEiYuc3RlYWQubWFjaGluZS52MS5MaXN0V29ya3RyZWVzUmVxdWVzdBonLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFdvcmt0cmVlc1Jlc3BvbnNlIgOQAgESZQoORGVsZXRlV29ya3RyZWUSJy5zdGVhZC5tYWNoaW5lLnYxLkRlbGV0ZVdvcmt0cmVlUmVxdWVzdBooLnN0ZWFkLm1hY2hpbmUudjEuRGVsZXRlV29ya3RyZWVSZXNwb25zZSIAYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("ChpzdGVhZC9tYWNoaW5lL3YxL2dpdC5wcm90bxIQc3RlYWQubWFjaGluZS52MSJhCgpHaXRGYWlsdXJlEjIKBnJlYXNvbhgBIAEoDjIiLnN0ZWFkLm1hY2hpbmUudjEuR2l0RmFpbHVyZVJlYXNvbhIPCgdtZXNzYWdlGAIgASgJEg4KBnN0ZGVychgDIAEoCSIjCgZSZW1vdGUSDAoEbmFtZRgBIAEoCRILCgN1cmwYAiABKAkiJAoUR2V0UmVwb3NpdG9yeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSKGAQoVR2V0UmVwb3NpdG9yeVJlc3BvbnNlEjIKCnJlcG9zaXRvcnkYASABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLlJlcG9zaXRvcnlIABIvCgdmYWlsdXJlGAIgASgLMhwuc3RlYWQubWFjaGluZS52MS5HaXRGYWlsdXJlSABCCAoGcmVzdWx0IicKF0xvY2F0ZVJlcG9zaXRvcnlSZXF1ZXN0EgwKBHBhdGgYASABKAkiagoYTG9jYXRlUmVwb3NpdG9yeVJlc3BvbnNlEhMKCWdpdF9lbnRyeRgBIAEoCUgAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQi2AEKClJlcG9zaXRvcnkSEAoId29ya3RyZWUYASABKAkSDwoHZ2l0X2RpchgCIAEoCRISCgpjb21tb25fZGlyGAMgASgJEhoKDW1haW5fd29ya3RyZWUYBCABKAlIAIgBARIpCgdyZW1vdGVzGAUgAygLMhguc3RlYWQubWFjaGluZS52MS5SZW1vdGUSEwoGYnJhbmNoGAYgASgJSAGIAQESEQoEaGVhZBgHIAEoCUgCiAEBQhAKDl9tYWluX3dvcmt0cmVlQgkKB19icmFuY2hCBwoFX2hlYWQikgEKEEdldFN0YXR1c1JlcXVlc3QSDAoEcGF0aBgBIAEoCRITCgttYXhfZW50cmllcxgCIAEoDRIzCgpzdWJtb2R1bGVzGAMgASgOMh8uc3RlYWQubWFjaGluZS52MS5TdWJtb2R1bGVNb2RlEhMKC21heF9jb21taXRzGAQgASgNEhEKCWdpdF9lbnRyeRgFIAEoCSJ6ChFHZXRTdGF0dXNSZXNwb25zZRIqCgZzdGF0dXMYASABKAsyGC5zdGVhZC5tYWNoaW5lLnYxLlN0YXR1c0gAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQi/wIKBlN0YXR1cxIwCgpyZXBvc2l0b3J5GAEgASgLMhwuc3RlYWQubWFjaGluZS52MS5SZXBvc2l0b3J5EhUKDXJlbGF0aXZlX3BhdGgYAiABKAkSMQoIdXBzdHJlYW0YAyABKAsyGi5zdGVhZC5tYWNoaW5lLnYxLlVwc3RyZWFtSACIAQESMwoJb3BlcmF0aW9uGAQgASgLMhsuc3RlYWQubWFjaGluZS52MS5PcGVyYXRpb25IAYgBARIuCgZjb3VudHMYBSABKAsyHi5zdGVhZC5tYWNoaW5lLnYxLkNoYW5nZUNvdW50cxIpCgdjaGFuZ2VzGAYgAygLMhguc3RlYWQubWFjaGluZS52MS5DaGFuZ2USDwoHb21pdHRlZBgHIAEoDRISCgpzdWJtb2R1bGVzGAggAygJEikKB2NvbW1pdHMYCSADKAsyGC5zdGVhZC5tYWNoaW5lLnYxLkNvbW1pdEILCglfdXBzdHJlYW1CDAoKX29wZXJhdGlvbiKoAQoIVXBzdHJlYW0SDAoEbmFtZRgBIAEoCRIMCgRnb25lGAIgASgIEhIKBWFoZWFkGAMgASgNSACIAQESEwoGYmVoaW5kGAQgASgNSAGIAQESMwoKdXBkYXRlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAogBAUIICgZfYWhlYWRCCQoHX2JlaGluZEINCgtfdXBkYXRlZF9hdCJ0CglPcGVyYXRpb24SLQoEa2luZBgBIAEoDjIfLnN0ZWFkLm1hY2hpbmUudjEuT3BlcmF0aW9uS2luZBIRCgRzdGVwGAIgASgNSACIAQESEgoFdG90YWwYAyABKA1IAYgBAUIHCgVfc3RlcEIICgZfdG90YWwiVwoMQ2hhbmdlQ291bnRzEg4KBnN0YWdlZBgBIAEoDRIQCgh1bnN0YWdlZBgCIAEoDRIRCgl1bnRyYWNrZWQYAyABKA0SEgoKY29uZmxpY3RlZBgEIAEoDSJCCgZDaGFuZ2USDgoGc3RhdHVzGAEgASgJEgwKBHBhdGgYAiABKAkSEQoEZnJvbRgDIAEoCUgAiAEBQgcKBV9mcm9tIiUKBkNvbW1pdBIKCgJpZBgBIAEoCRIPCgdzdWJqZWN0GAIgASgJIsACChVDcmVhdGVXb3JrdHJlZVJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRISCgpyZXBvc2l0b3J5GAIgASgJEg4KBmJyYW5jaBgDIAEoCRIRCgRiYXNlGAQgASgJSACIAQESDAoEcGF0aBgFIAEoCRITCgtjb3B5X3NvdXJjZRgGIAEoCRI2Cgpzb3VyY2VfdXNlGAggASgLMiIuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoQWNrEjsKD2NvcHlfc291cmNlX3VzZRgJIAEoCzIiLnN0ZWFkLm1hY2hpbmUudjEuRXhlY3V0aW9uUGF0aEFjaxI7Cg9kZXN0aW5hdGlvbl91c2UYCiABKAsyIi5zdGVhZC5tYWNoaW5lLnYxLkV4ZWN1dGlvblBhdGhBY2tCBwoFX2Jhc2UigwEKFkNyZWF0ZVdvcmt0cmVlUmVzcG9uc2USLgoId29ya3RyZWUYASABKAsyGi5zdGVhZC5tYWNoaW5lLnYxLldvcmt0cmVlSAASLwoHZmFpbHVyZRgCIAEoCzIcLnN0ZWFkLm1hY2hpbmUudjEuR2l0RmFpbHVyZUgAQggKBnJlc3VsdCIqChRMaXN0V29ya3RyZWVzUmVxdWVzdBISCgpyZXBvc2l0b3J5GAEgASgJIoQBChVMaXN0V29ya3RyZWVzUmVzcG9uc2USMAoJd29ya3RyZWVzGAEgASgLMhsuc3RlYWQubWFjaGluZS52MS5Xb3JrdHJlZXNIABIvCgdmYWlsdXJlGAIgASgLMhwuc3RlYWQubWFjaGluZS52MS5HaXRGYWlsdXJlSABCCAoGcmVzdWx0IsABCglXb3JrdHJlZXMSLQoJd29ya3RyZWVzGAEgAygLMhouc3RlYWQubWFjaGluZS52MS5Xb3JrdHJlZRIRCgltYWluX3Jvb3QYAiABKAkSLwoLb2JzZXJ2ZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEi4KCmV4cGlyZXNfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhAKCGNvbXBsZXRlGAUgASgIIscBCghXb3JrdHJlZRIMCgRwYXRoGAEgASgJEhMKBmJyYW5jaBgCIAEoCUgAiAEBEhEKBGhlYWQYAyABKAlIAYgBARIOCgZsb2NrZWQYBCABKAgSEAoIcHJ1bmFibGUYBSABKAgSNwoKcGF0aF9zdGF0ZRgGIAEoDjIjLnN0ZWFkLm1hY2hpbmUudjEuV29ya3RyZWVQYXRoU3RhdGUSFgoOY2Fub25pY2FsX3BhdGgYByABKAlCCQoHX2JyYW5jaEIHCgVfaGVhZCKDAQoVRGVsZXRlV29ya3RyZWVSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCRINCgVmb3JjZRgDIAEoCBI5Cg1yZW1vdmFsX2d1YXJkGAQgASgLMiIuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoQWNrIlMKIEdldFdvcmt0cmVlUmVtb3ZhbE91dGNvbWVSZXF1ZXN0EhIKCnJlcXVlc3RfaWQYASABKAkSDAoEcGF0aBgCIAEoCRINCgVmb3JjZRgDIAEoCCKEAgohR2V0V29ya3RyZWVSZW1vdmFsT3V0Y29tZVJlc3BvbnNlEjoKB3Vua25vd24YASABKAsyJy5zdGVhZC5tYWNoaW5lLnYxLlJlbW92YWxPdXRjb21lVW5rbm93bkgAEjoKB3BlbmRpbmcYAiABKAsyJy5zdGVhZC5tYWNoaW5lLnYxLlJlbW92YWxPdXRjb21lUGVuZGluZ0gAEiwKB2RlbGV0ZWQYAyABKAsyGS5zdGVhZC5tYWNoaW5lLnYxLkRlbGV0ZWRIABIvCgdmYWlsdXJlGAQgASgLMhwuc3RlYWQubWFjaGluZS52MS5HaXRGYWlsdXJlSABCCAoGcmVzdWx0IhcKFVJlbW92YWxPdXRjb21lVW5rbm93biIXChVSZW1vdmFsT3V0Y29tZVBlbmRpbmciQQodSW5zcGVjdFdvcmt0cmVlUmVtb3ZhbFJlcXVlc3QSEgoKcmVwb3NpdG9yeRgBIAEoCRIMCgRwYXRoGAIgASgJIp4BCh5JbnNwZWN0V29ya3RyZWVSZW1vdmFsUmVzcG9uc2USQQoKaW5zcGVjdGlvbhgBIAEoCzIrLnN0ZWFkLm1hY2hpbmUudjEuV29ya3RyZWVSZW1vdmFsSW5zcGVjdGlvbkgAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQitAEKGVdvcmt0cmVlUmVtb3ZhbEluc3BlY3Rpb24SSQoPZGlyZWN0b3J5X3N0YXRlGAEgASgOMjAuc3RlYWQubWFjaGluZS52MS5Xb3JrdHJlZVJlbW92YWxJbnNwZWN0aW9uU3RhdGUSTAoScmVnaXN0cmF0aW9uX3N0YXRlGAIgASgOMjAuc3RlYWQubWFjaGluZS52MS5Xb3JrdHJlZVJlbW92YWxJbnNwZWN0aW9uU3RhdGUigQEKFkRlbGV0ZVdvcmt0cmVlUmVzcG9uc2USLAoHZGVsZXRlZBgBIAEoCzIZLnN0ZWFkLm1hY2hpbmUudjEuRGVsZXRlZEgAEi8KB2ZhaWx1cmUYAiABKAsyHC5zdGVhZC5tYWNoaW5lLnYxLkdpdEZhaWx1cmVIAEIICgZyZXN1bHQiCQoHRGVsZXRlZCq3BAoQR2l0RmFpbHVyZVJlYXNvbhIiCh5HSVRfRkFJTFVSRV9SRUFTT05fVU5TUEVDSUZJRUQQABInCiNHSVRfRkFJTFVSRV9SRUFTT05fTk9UX0FfUkVQT1NJVE9SWRABEiQKIEdJVF9GQUlMVVJFX1JFQVNPTl9PVVRTSURFX1JPT1RTEAISJAogR0lUX0ZBSUxVUkVfUkVBU09OX0lOVkFMSURfSU5QVVQQAxIgChxHSVRfRkFJTFVSRV9SRUFTT05fVElNRURfT1VUEAQSJwojR0lUX0ZBSUxVUkVfUkVBU09OX09VVFBVVF9UT09fTEFSR0UQBRIkCiBHSVRfRkFJTFVSRV9SRUFTT05fRU5UUllfQ0hBTkdFRBAGEiMKH0dJVF9GQUlMVVJFX1JFQVNPTl9ST09UX01JU1NJTkcQBxIsCihHSVRfRkFJTFVSRV9SRUFTT05fTk9fUkVQT1NJVE9SWV9JTl9ST09UEAgSIgoeR0lUX0ZBSUxVUkVfUkVBU09OX0NPUFlfRkFJTEVEEAkSGwoXR0lUX0ZBSUxVUkVfUkVBU09OX0JVU1kQChItCilHSVRfRkFJTFVSRV9SRUFTT05fV09SS1RSRUVfTU9VTlRfUFJFU0VOVBALEjIKLkdJVF9GQUlMVVJFX1JFQVNPTl9SRU1PVkFMX1BST1RFQ1RJT05fQ09ORkxJQ1QQDBIiCh1HSVRfRkFJTFVSRV9SRUFTT05fR0lUX0ZBSUxFRBD/ASpiCg1TdWJtb2R1bGVNb2RlEh4KGlNVQk1PRFVMRV9NT0RFX1VOU1BFQ0lGSUVEEAASFwoTU1VCTU9EVUxFX01PREVfU0tJUBABEhgKFFNVQk1PRFVMRV9NT0RFX0NIRUNLEAIq0QEKDU9wZXJhdGlvbktpbmQSHgoaT1BFUkFUSU9OX0tJTkRfVU5TUEVDSUZJRUQQABIYChRPUEVSQVRJT05fS0lORF9NRVJHRRABEhkKFU9QRVJBVElPTl9LSU5EX1JFQkFTRRACEhUKEU9QRVJBVElPTl9LSU5EX0FNEAMSHgoaT1BFUkFUSU9OX0tJTkRfQ0hFUlJZX1BJQ0sQBBIZChVPUEVSQVRJT05fS0lORF9SRVZFUlQQBRIZChVPUEVSQVRJT05fS0lORF9CSVNFQ1QQBiqbAQoRV29ya3RyZWVQYXRoU3RhdGUSIwofV09SS1RSRUVfUEFUSF9TVEFURV9VTlNQRUNJRklFRBAAEh8KG1dPUktUUkVFX1BBVEhfU1RBVEVfUFJFU0VOVBABEh8KG1dPUktUUkVFX1BBVEhfU1RBVEVfTUlTU0lORxACEh8KG1dPUktUUkVFX1BBVEhfU1RBVEVfVU5LTk9XThADKuABCh5Xb3JrdHJlZVJlbW92YWxJbnNwZWN0aW9uU3RhdGUSMQotV09SS1RSRUVfUkVNT1ZBTF9JTlNQRUNUSU9OX1NUQVRFX1VOU1BFQ0lGSUVEEAASLQopV09SS1RSRUVfUkVNT1ZBTF9JTlNQRUNUSU9OX1NUQVRFX1BSRVNFTlQQARItCilXT1JLVFJFRV9SRU1PVkFMX0lOU1BFQ1RJT05fU1RBVEVfTUlTU0lORxACEi0KKVdPUktUUkVFX1JFTU9WQUxfSU5TUEVDVElPTl9TVEFURV9VTktOT1dOEAMyggcKCkdpdFNlcnZpY2USZQoNR2V0UmVwb3NpdG9yeRImLnN0ZWFkLm1hY2hpbmUudjEuR2V0UmVwb3NpdG9yeVJlcXVlc3QaJy5zdGVhZC5tYWNoaW5lLnYxLkdldFJlcG9zaXRvcnlSZXNwb25zZSIDkAIBEm4KEExvY2F0ZVJlcG9zaXRvcnkSKS5zdGVhZC5tYWNoaW5lLnYxLkxvY2F0ZVJlcG9zaXRvcnlSZXF1ZXN0Giouc3RlYWQubWFjaGluZS52MS5Mb2NhdGVSZXBvc2l0b3J5UmVzcG9uc2UiA5ACARJZCglHZXRTdGF0dXMSIi5zdGVhZC5tYWNoaW5lLnYxLkdldFN0YXR1c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkdldFN0YXR1c1Jlc3BvbnNlIgOQAgESZQoOQ3JlYXRlV29ya3RyZWUSJy5zdGVhZC5tYWNoaW5lLnYxLkNyZWF0ZVdvcmt0cmVlUmVxdWVzdBooLnN0ZWFkLm1hY2hpbmUudjEuQ3JlYXRlV29ya3RyZWVSZXNwb25zZSIAEmUKDUxpc3RXb3JrdHJlZXMSJi5zdGVhZC5tYWNoaW5lLnYxLkxpc3RXb3JrdHJlZXNSZXF1ZXN0Gicuc3RlYWQubWFjaGluZS52MS5MaXN0V29ya3RyZWVzUmVzcG9uc2UiA5ACARJlCg5EZWxldGVXb3JrdHJlZRInLnN0ZWFkLm1hY2hpbmUudjEuRGVsZXRlV29ya3RyZWVSZXF1ZXN0Giguc3RlYWQubWFjaGluZS52MS5EZWxldGVXb3JrdHJlZVJlc3BvbnNlIgASiQEKGUdldFdvcmt0cmVlUmVtb3ZhbE91dGNvbWUSMi5zdGVhZC5tYWNoaW5lLnYxLkdldFdvcmt0cmVlUmVtb3ZhbE91dGNvbWVSZXF1ZXN0GjMuc3RlYWQubWFjaGluZS52MS5HZXRXb3JrdHJlZVJlbW92YWxPdXRjb21lUmVzcG9uc2UiA5ACARKAAQoWSW5zcGVjdFdvcmt0cmVlUmVtb3ZhbBIvLnN0ZWFkLm1hY2hpbmUudjEuSW5zcGVjdFdvcmt0cmVlUmVtb3ZhbFJlcXVlc3QaMC5zdGVhZC5tYWNoaW5lLnYxLkluc3BlY3RXb3JrdHJlZVJlbW92YWxSZXNwb25zZSIDkAIBYgZwcm90bzM", [file_google_protobuf_timestamp, file_stead_machine_v1_execution_path]);
 
 /**
  * @generated from message stead.machine.v1.GitFailure
@@ -552,6 +554,27 @@ export type CreateWorktreeRequest = Message<"stead.machine.v1.CreateWorktreeRequ
    * @generated from field: string copy_source = 6;
    */
   copySource: string;
+
+  /**
+   * Private execution-path proof for the main checkout. The API admits the path before dispatch.
+   *
+   * @generated from field: stead.machine.v1.ExecutionPathAck source_use = 8;
+   */
+  sourceUse?: ExecutionPathAck | undefined;
+
+  /**
+   * Private execution-path proof for the selected copy source. The API admits the path before dispatch.
+   *
+   * @generated from field: stead.machine.v1.ExecutionPathAck copy_source_use = 9;
+   */
+  copySourceUse?: ExecutionPathAck | undefined;
+
+  /**
+   * Private execution-path proof for the destination, which may be absent at admission time.
+   *
+   * @generated from field: stead.machine.v1.ExecutionPathAck destination_use = 10;
+   */
+  destinationUse?: ExecutionPathAck | undefined;
 };
 
 /**
@@ -751,6 +774,16 @@ export type DeleteWorktreeRequest = Message<"stead.machine.v1.DeleteWorktreeRequ
    * @generated from field: string path = 2;
    */
   path: string;
+
+  /**
+   * @generated from field: bool force = 3;
+   */
+  force: boolean;
+
+  /**
+   * @generated from field: stead.machine.v1.ExecutionPathAck removal_guard = 4;
+   */
+  removalGuard?: ExecutionPathAck | undefined;
 };
 
 /**
@@ -759,6 +792,177 @@ export type DeleteWorktreeRequest = Message<"stead.machine.v1.DeleteWorktreeRequ
  */
 export const DeleteWorktreeRequestSchema: GenMessage<DeleteWorktreeRequest> = /*@__PURE__*/
   messageDesc(file_stead_machine_v1_git, 21);
+
+/**
+ * @generated from message stead.machine.v1.GetWorktreeRemovalOutcomeRequest
+ */
+export type GetWorktreeRemovalOutcomeRequest = Message<"stead.machine.v1.GetWorktreeRemovalOutcomeRequest"> & {
+  /**
+   * @generated from field: string request_id = 1;
+   */
+  requestId: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * @generated from field: bool force = 3;
+   */
+  force: boolean;
+};
+
+/**
+ * Describes the message stead.machine.v1.GetWorktreeRemovalOutcomeRequest.
+ * Use `create(GetWorktreeRemovalOutcomeRequestSchema)` to create a new message.
+ */
+export const GetWorktreeRemovalOutcomeRequestSchema: GenMessage<GetWorktreeRemovalOutcomeRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 22);
+
+/**
+ * @generated from message stead.machine.v1.GetWorktreeRemovalOutcomeResponse
+ */
+export type GetWorktreeRemovalOutcomeResponse = Message<"stead.machine.v1.GetWorktreeRemovalOutcomeResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.GetWorktreeRemovalOutcomeResponse.result
+   */
+  result: {
+    /**
+     * @generated from field: stead.machine.v1.RemovalOutcomeUnknown unknown = 1;
+     */
+    value: RemovalOutcomeUnknown;
+    case: "unknown";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.RemovalOutcomePending pending = 2;
+     */
+    value: RemovalOutcomePending;
+    case: "pending";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.Deleted deleted = 3;
+     */
+    value: Deleted;
+    case: "deleted";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.GitFailure failure = 4;
+     */
+    value: GitFailure;
+    case: "failure";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.GetWorktreeRemovalOutcomeResponse.
+ * Use `create(GetWorktreeRemovalOutcomeResponseSchema)` to create a new message.
+ */
+export const GetWorktreeRemovalOutcomeResponseSchema: GenMessage<GetWorktreeRemovalOutcomeResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 23);
+
+/**
+ * @generated from message stead.machine.v1.RemovalOutcomeUnknown
+ */
+export type RemovalOutcomeUnknown = Message<"stead.machine.v1.RemovalOutcomeUnknown"> & {
+};
+
+/**
+ * Describes the message stead.machine.v1.RemovalOutcomeUnknown.
+ * Use `create(RemovalOutcomeUnknownSchema)` to create a new message.
+ */
+export const RemovalOutcomeUnknownSchema: GenMessage<RemovalOutcomeUnknown> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 24);
+
+/**
+ * @generated from message stead.machine.v1.RemovalOutcomePending
+ */
+export type RemovalOutcomePending = Message<"stead.machine.v1.RemovalOutcomePending"> & {
+};
+
+/**
+ * Describes the message stead.machine.v1.RemovalOutcomePending.
+ * Use `create(RemovalOutcomePendingSchema)` to create a new message.
+ */
+export const RemovalOutcomePendingSchema: GenMessage<RemovalOutcomePending> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 25);
+
+/**
+ * @generated from message stead.machine.v1.InspectWorktreeRemovalRequest
+ */
+export type InspectWorktreeRemovalRequest = Message<"stead.machine.v1.InspectWorktreeRemovalRequest"> & {
+  /**
+   * The registered main checkout root.
+   *
+   * @generated from field: string repository = 1;
+   */
+  repository: string;
+
+  /**
+   * The target checkout root, which may be absent after removal.
+   *
+   * @generated from field: string path = 2;
+   */
+  path: string;
+};
+
+/**
+ * Describes the message stead.machine.v1.InspectWorktreeRemovalRequest.
+ * Use `create(InspectWorktreeRemovalRequestSchema)` to create a new message.
+ */
+export const InspectWorktreeRemovalRequestSchema: GenMessage<InspectWorktreeRemovalRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 26);
+
+/**
+ * @generated from message stead.machine.v1.InspectWorktreeRemovalResponse
+ */
+export type InspectWorktreeRemovalResponse = Message<"stead.machine.v1.InspectWorktreeRemovalResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.InspectWorktreeRemovalResponse.result
+   */
+  result: {
+    /**
+     * @generated from field: stead.machine.v1.WorktreeRemovalInspection inspection = 1;
+     */
+    value: WorktreeRemovalInspection;
+    case: "inspection";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.GitFailure failure = 2;
+     */
+    value: GitFailure;
+    case: "failure";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.InspectWorktreeRemovalResponse.
+ * Use `create(InspectWorktreeRemovalResponseSchema)` to create a new message.
+ */
+export const InspectWorktreeRemovalResponseSchema: GenMessage<InspectWorktreeRemovalResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 27);
+
+/**
+ * @generated from message stead.machine.v1.WorktreeRemovalInspection
+ */
+export type WorktreeRemovalInspection = Message<"stead.machine.v1.WorktreeRemovalInspection"> & {
+  /**
+   * @generated from field: stead.machine.v1.WorktreeRemovalInspectionState directory_state = 1;
+   */
+  directoryState: WorktreeRemovalInspectionState;
+
+  /**
+   * @generated from field: stead.machine.v1.WorktreeRemovalInspectionState registration_state = 2;
+   */
+  registrationState: WorktreeRemovalInspectionState;
+};
+
+/**
+ * Describes the message stead.machine.v1.WorktreeRemovalInspection.
+ * Use `create(WorktreeRemovalInspectionSchema)` to create a new message.
+ */
+export const WorktreeRemovalInspectionSchema: GenMessage<WorktreeRemovalInspection> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_git, 28);
 
 /**
  * @generated from message stead.machine.v1.DeleteWorktreeResponse
@@ -787,7 +991,7 @@ export type DeleteWorktreeResponse = Message<"stead.machine.v1.DeleteWorktreeRes
  * Use `create(DeleteWorktreeResponseSchema)` to create a new message.
  */
 export const DeleteWorktreeResponseSchema: GenMessage<DeleteWorktreeResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_git, 22);
+  messageDesc(file_stead_machine_v1_git, 29);
 
 /**
  * @generated from message stead.machine.v1.Deleted
@@ -800,7 +1004,7 @@ export type Deleted = Message<"stead.machine.v1.Deleted"> & {
  * Use `create(DeletedSchema)` to create a new message.
  */
 export const DeletedSchema: GenMessage<Deleted> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_git, 23);
+  messageDesc(file_stead_machine_v1_git, 30);
 
 /**
  * @generated from enum stead.machine.v1.GitFailureReason
@@ -871,6 +1075,16 @@ export enum GitFailureReason {
    * @generated from enum value: GIT_FAILURE_REASON_BUSY = 10;
    */
   BUSY = 10,
+
+  /**
+   * @generated from enum value: GIT_FAILURE_REASON_WORKTREE_MOUNT_PRESENT = 11;
+   */
+  WORKTREE_MOUNT_PRESENT = 11,
+
+  /**
+   * @generated from enum value: GIT_FAILURE_REASON_REMOVAL_PROTECTION_CONFLICT = 12;
+   */
+  REMOVAL_PROTECTION_CONFLICT = 12,
 
   /**
    * git exited non-zero for a reason without its own value; `stderr` says why. Kept last so a
@@ -991,6 +1205,37 @@ export const WorktreePathStateSchema: GenEnum<WorktreePathState> = /*@__PURE__*/
   enumDesc(file_stead_machine_v1_git, 3);
 
 /**
+ * @generated from enum stead.machine.v1.WorktreeRemovalInspectionState
+ */
+export enum WorktreeRemovalInspectionState {
+  /**
+   * @generated from enum value: WORKTREE_REMOVAL_INSPECTION_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: WORKTREE_REMOVAL_INSPECTION_STATE_PRESENT = 1;
+   */
+  PRESENT = 1,
+
+  /**
+   * @generated from enum value: WORKTREE_REMOVAL_INSPECTION_STATE_MISSING = 2;
+   */
+  MISSING = 2,
+
+  /**
+   * @generated from enum value: WORKTREE_REMOVAL_INSPECTION_STATE_UNKNOWN = 3;
+   */
+  UNKNOWN = 3,
+}
+
+/**
+ * Describes the enum stead.machine.v1.WorktreeRemovalInspectionState.
+ */
+export const WorktreeRemovalInspectionStateSchema: GenEnum<WorktreeRemovalInspectionState> = /*@__PURE__*/
+  enumDesc(file_stead_machine_v1_git, 4);
+
+/**
  * GitService reads repositories under the roots and manages their worktrees. Every path is
  * absolute and goes through root enforcement, including the repository's own data (git dir,
  * common dir, objects, alternates): data outside every root is OUTSIDE_ROOTS. Failures carry git's
@@ -1049,7 +1294,7 @@ export const GitService: GenService<{
     output: typeof ListWorktreesResponseSchema;
   },
   /**
-   * DeleteWorktree removes a registered worktree without force.
+   * DeleteWorktree requires a prepared removal guard and a durable request id.
    *
    * @generated from rpc stead.machine.v1.GitService.DeleteWorktree
    */
@@ -1057,6 +1302,26 @@ export const GitService: GenService<{
     methodKind: "unary";
     input: typeof DeleteWorktreeRequestSchema;
     output: typeof DeleteWorktreeResponseSchema;
+  },
+  /**
+   * Reads an existing outcome without allocating a slot or repeating deletion.
+   *
+   * @generated from rpc stead.machine.v1.GitService.GetWorktreeRemovalOutcome
+   */
+  getWorktreeRemovalOutcome: {
+    methodKind: "unary";
+    input: typeof GetWorktreeRemovalOutcomeRequestSchema;
+    output: typeof GetWorktreeRemovalOutcomeResponseSchema;
+  },
+  /**
+   * Reads fresh filesystem and Git-registration state without mutation or cache reuse.
+   *
+   * @generated from rpc stead.machine.v1.GitService.InspectWorktreeRemoval
+   */
+  inspectWorktreeRemoval: {
+    methodKind: "unary";
+    input: typeof InspectWorktreeRemovalRequestSchema;
+    output: typeof InspectWorktreeRemovalResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_stead_machine_v1_git, 0);

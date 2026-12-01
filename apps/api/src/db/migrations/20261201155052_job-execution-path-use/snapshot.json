@@ -1,0 +1,42 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "9efb9178-b3c6-4bcc-8771-a1fb4f987bcc",
+  "prevIds": ["6d59145b-196b-453e-b1d2-037b1a3b099c"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": [
+        "column",
+        "public",
+        "chat_jobs",
+        "execution_path_use_id"
+      ],
+      "writes": [
+        "s|col|public.chat_jobs.execution_path_use_id",
+        "n|col|public.chat_jobs.execution_path_use_id",
+        "e|col|public.chat_jobs.execution_path_use_id"
+      ],
+      "reads": ["n|tbl|public.chat_jobs", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chat_jobs",
+        "name": "execution_path_use_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

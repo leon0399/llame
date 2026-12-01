@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
 import { type Checkout, type Repository } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
@@ -8,6 +8,7 @@ import {
   type ExecutorTarget,
 } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
+import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
 import {
@@ -109,6 +110,9 @@ type DecisionLog = {
 
 @Injectable()
 export class ChatCreationWorkspace {
+  @Inject(ExecutionPathAdmissionService)
+  private readonly executionPaths!: ExecutionPathAdmissionService;
+
   constructor(
     private readonly tenantDb: TenantDbService,
     private readonly executors: ExecutorGit,
@@ -208,6 +212,7 @@ export class ChatCreationWorkspace {
         tenantDb: this.tenantDb,
         userId: log.input.ownerUserId,
         chatId: log.input.chatId,
+        executionPaths: this.executionPaths,
       },
       this.executors,
       { ...planInput, decide: () => undefined },

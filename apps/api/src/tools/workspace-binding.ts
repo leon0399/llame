@@ -1,5 +1,9 @@
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
 import {
+  ExecutionPathConflictError,
+  ExecutionPathLockBusyError,
+} from '../execution-paths/execution-path-uses.repository';
+import {
   type WorkspaceMcpClients,
   type WorkspaceMcpEntryState,
   type WorkspaceMcpKey,
@@ -278,6 +282,15 @@ export async function bindCanonicalRoot(
   authority: WorkspaceAuthority,
   canonical: string,
 ): Promise<ToolResult> {
+  const currentRoot = context.workspaceRoot?.current();
+
+  const admitted =
+    currentRoot === canonical
+      ? undefined
+      : await admitRootUse(context, authority, canonical);
+
+  if (admitted !== undefined && 'status' in admitted) return admitted;
+
   const result = await context.tenantDb.runAs(context.userId, (db) =>
     new WorkspaceBindingRepository(db).enter({
       chatId: context.chatId,
@@ -290,7 +303,16 @@ export async function bindCanonicalRoot(
     }),
   );
 
-  if (result.status === 'fence_lost') return executorUnavailable();
+  if (result.status === 'fence_lost') {
+    if (admitted !== undefined)
+      await context.executionPaths?.markUnknown({
+        ownerUserId: context.userId,
+        useId: admitted.useId,
+      });
+
+    return executorUnavailable();
+  }
+
   await applyBindingTransition(context, canonical, result.status);
 
   return boundResult(context, {
@@ -299,6 +321,40 @@ export async function bindCanonicalRoot(
     generation: result.generation,
   });
 }
+
+async function admitRootUse(
+  context: ToolContext,
+  authority: WorkspaceAuthority,
+  canonical: string,
+): Promise<AdmittedRootUse | ToolResult | undefined> {
+  const executionPaths = context.executionPaths;
+
+  if (executionPaths === undefined) return undefined;
+
+  try {
+    return await executionPaths.admit({
+      ownerUserId: context.userId,
+      chatId: context.chatId,
+      runId: authority.runId,
+      source: { kind: 'run_root' },
+      machineName: authority.executorId,
+      canonicalPath: canonical,
+      fileOperation: false,
+    });
+  } catch (error) {
+    if (
+      error instanceof ExecutionPathConflictError ||
+      error instanceof ExecutionPathLockBusyError
+    )
+      return executorUnavailable();
+
+    throw error;
+  }
+}
+
+type AdmittedRootUse = Awaited<
+  ReturnType<NonNullable<ToolContext['executionPaths']>['admit']>
+>;
 
 /**
  * The observation of a committed binding: the root, its state, the authority it

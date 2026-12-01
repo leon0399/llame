@@ -748,6 +748,124 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
     expect(list.body).toEqual([]);
   });
 
+  it('requires a strict force query and keeps the attached branch after dirty removal', async () => {
+    const mainPath = repository();
+    await post({ path: mainPath }).expect(201);
+    const linked = linkedWorktree(mainPath, 'force-removal');
+
+    const registered = checkoutSchema.parse(
+      (await post({ path: linked }).expect(201)).body,
+    );
+
+    writeFileSync(join(linked, 'README.md'), 'dirty fixture\n');
+    writeFileSync(join(linked, 'untracked.txt'), 'discard fixture\n');
+    const route = `/api/v1/checkouts/${registered.id}/worktree`;
+
+    const bodyOnly = await request(harness.http)
+      .delete(route)
+      .set('Cookie', harness.cookie)
+      .send({ force: true })
+      .expect(409);
+
+    expect(bodyOnly.body).toMatchObject({ code: 'worktree_not_clean' });
+    expect(existsSync(join(linked, 'untracked.txt'))).toBe(true);
+
+    for (const query of ['force=garbage', 'force=true&force=false']) {
+      const invalid = await request(harness.http)
+        .delete(`${route}?${query}`)
+        .set('Cookie', harness.cookie)
+        .expect(422);
+
+      expect(invalid.body).toMatchObject({ code: 'invalid_force' });
+    }
+
+    const ordinary = await request(harness.http)
+      .delete(`${route}?force=false`)
+      .set('Cookie', harness.cookie)
+      .expect(409);
+
+    expect(ordinary.body).toMatchObject({ code: 'worktree_not_clean' });
+    await request(harness.http)
+      .delete(`${route}?force=true`)
+      .set('Cookie', harness.cookie)
+      .expect(204);
+    expect(existsSync(linked)).toBe(false);
+    expect(
+      runGit(mainPath, ['show-ref', '--verify', 'refs/heads/force-removal']),
+    ).not.toBe('');
+
+    const rows = await request(harness.http)
+      .get(`/api/v1/checkouts?repositoryId=${registered.repositoryId}`)
+      .set('Cookie', harness.cookie)
+      .expect(200);
+
+    expect(
+      z
+        .array(checkoutSchema)
+        .parse(rows.body)
+        .some((row) => row.id === registered.id),
+    ).toBe(false);
+  });
+
+  it('force refuses another owners admitted use without revealing its identity', async () => {
+    const mainPath = repository();
+    await post({ path: mainPath }).expect(201);
+    const linked = linkedWorktree(mainPath, 'protected-removal');
+
+    const registered = checkoutSchema.parse(
+      (await post({ path: linked }).expect(201)).body,
+    );
+
+    writeFileSync(join(linked, 'untracked.txt'), 'keep fixture\n');
+    const owner = crypto.randomUUID();
+    const chat = crypto.randomUUID();
+    const run = crypto.randomUUID();
+    const use = crypto.randomUUID();
+    const connector = harness.app.get(MachineConnector);
+    const session = await connector.executionPathsClient(HOST);
+
+    const response = await session.client.registerExecutionPathUse(
+      { useId: use, path: linked, fileOperation: false },
+      session.callOptions(),
+    );
+
+    if (response.result.case !== 'ack')
+      throw new Error('Fixture admission was refused');
+    const ack = response.result.value;
+    await sql`insert into users (id, name) values (${owner}, 'Protected fixture')`;
+    await sql.begin(async (tx) => {
+      await tx`select set_config('app.current_user_id', ${owner}, true)`;
+      await tx`insert into chats (id, owner_user_id) values (${chat}, ${owner})`;
+      await tx`insert into runs (id, chat_id, user_id, model_id, selector, status) values (${run}, ${chat}, ${owner}, 'fixture', 'fixture', 'queued')`;
+      await tx`insert into execution_path_uses (id, owner_user_id, run_id, kind, machine_name, machine_instance_id, canonical_path, daemon_epoch, evidence_id, state) values (${use}, ${owner}, ${run}, 'run_root', ${HOST}, ${session.instanceId}, ${linked}, ${ack.epoch}, ${ack.evidenceId}, 'admitted')`;
+    });
+
+    try {
+      const refused = await request(harness.http)
+        .delete(`/api/v1/checkouts/${registered.id}/worktree?force=true`)
+        .set('Cookie', harness.cookie)
+        .expect(409);
+
+      expect(refused.body).toMatchObject({ code: 'worktree_in_use' });
+
+      for (const privateId of [owner, chat, run, use])
+        expect(JSON.stringify(refused.body)).not.toContain(privateId);
+      expect(existsSync(join(linked, 'untracked.txt'))).toBe(true);
+      expect(runGit(mainPath, ['worktree', 'list', '--porcelain'])).toContain(
+        linked,
+      );
+    } finally {
+      await sql.begin(async (tx) => {
+        await tx`select set_config('app.current_user_id', ${owner}, true)`;
+        await tx`update execution_path_uses set state = 'settled', settled_at = now() where id = ${use}`;
+      });
+      await session.client.releaseExecutionPathUse(
+        { ack },
+        session.callOptions(),
+      );
+    }
+  });
+
   it('stores a subdirectory of a clone as the clone root, once', async () => {
     const parent = repository();
     const subdirectory = join(parent, 'apps', 'web');

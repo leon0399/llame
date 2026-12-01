@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   existsSync,
@@ -19,6 +20,55 @@ import { MachineSession } from '../machine-session';
 const NAME = 'git-wire-test';
 const OPTIONS = { displayPrefix: `machine://${NAME}` };
 const ENVELOPE = { budgetMs: 60_000 };
+
+async function admitCreationUses(
+  session: MachineSession,
+  source: string,
+  copySource: string,
+  destination: string,
+) {
+  const admit = async (input: {
+    readonly path: string;
+    readonly fileOperation: boolean;
+  }) => {
+    const response = await session.clients.machine.registerExecutionPathUse(
+      { useId: randomUUID(), ...input },
+      session.callOptions(),
+    );
+
+    if (response.result.case !== 'ack')
+      throw new Error(
+        `creation path admission refused: ${response.result.case === 'failure' ? response.result.value.reason : 'empty'}`,
+      );
+
+    return response.result.value;
+  };
+
+  const sourceUse = await admit({ path: source, fileOperation: false });
+  const copySourceUse = await admit({ path: copySource, fileOperation: false });
+
+  const destinationUse = await admit({
+    path: destination,
+    fileOperation: true,
+  });
+
+  return {
+    sourceUse,
+    copySourceUse,
+    destinationUse,
+  };
+}
+
+async function releaseCreationUses(
+  session: MachineSession,
+  uses: Awaited<ReturnType<typeof admitCreationUses>>,
+): Promise<void> {
+  for (const ack of Object.values(uses))
+    await session.clients.machine.releaseExecutionPathUse(
+      { ack },
+      session.callOptions(),
+    );
+}
 
 describe('Git wire handlers against the real daemon', () => {
   let configDir: string;
@@ -131,7 +181,43 @@ describe('Git wire handlers against the real daemon', () => {
         commits: [{ subject: 'initial' }],
       });
 
+      const wrongUses = await admitCreationUses(
+        session,
+        repository,
+        repository,
+        worktreePath,
+      );
+
+      const refused = await session.call('git.worktreeAdd', {
+        ...wrongUses,
+        sourceUse: {
+          ...wrongUses.sourceUse,
+          evidenceId: randomUUID(),
+        },
+        envelope: ENVELOPE,
+        source: path,
+        branch: 'git-wire-wrong-proof',
+        copySource: path,
+        directory: `machine://${NAME}${worktreePath}`,
+        options: OPTIONS,
+      });
+
+      expect(refused).toMatchObject({
+        status: 'error',
+        type: 'removal_protection_conflict',
+      });
+      expect(existsSync(worktreePath)).toBe(false);
+      await releaseCreationUses(session, wrongUses);
+
+      const uses = await admitCreationUses(
+        session,
+        repository,
+        repository,
+        worktreePath,
+      );
+
       const added = await session.call('git.worktreeAdd', {
+        ...uses,
         envelope: ENVELOPE,
         source: path,
         branch: 'git-wire-branch',
@@ -150,6 +236,8 @@ describe('Git wire handlers against the real daemon', () => {
         'SECRET=copied\n',
       );
       expect(JSON.stringify(added)).not.toContain('copied');
+
+      await releaseCreationUses(session, uses);
 
       const listed = await session.call('git.worktreeList', {
         envelope: ENVELOPE,
@@ -173,13 +261,32 @@ describe('Git wire handlers against the real daemon', () => {
         ),
       ).toBe(true);
 
+      const operationId = randomUUID();
+
+      const prepared = await session.clients.machine.prepareWorktreeRemoval(
+        { operationId, path: worktreePath, force: false },
+        session.callOptions(),
+      );
+
+      if (prepared.result.case !== 'ack')
+        throw new Error(
+          'removal preparation did not return an acknowledgement',
+        );
+
       const removed = await session.call('git.worktreeRemove', {
         envelope: ENVELOPE,
         path: `machine://${NAME}${worktreePath}`,
+        operationId,
+        force: false,
+        removalGuard: prepared.result.value,
         options: OPTIONS,
       });
 
       expect(removed).toEqual({ status: 'ok' });
+      await session.clients.machine.releaseWorktreeRemoval(
+        { ack: prepared.result.value },
+        session.callOptions(),
+      );
     } finally {
       session.close();
     }
@@ -207,7 +314,10 @@ describe('Git wire handlers against the real daemon', () => {
     writeFileSync(join(source, '.worktreeinclude'), '../SECRET_PATTERN\n');
 
     try {
+      const uses = await admitCreationUses(session, source, source, target);
+
       const added = await session.call('git.worktreeAdd', {
+        ...uses,
         envelope: ENVELOPE,
         source: `machine://${NAME}${source}`,
         branch: 'git-wire-bad',
@@ -220,6 +330,51 @@ describe('Git wire handlers against the real daemon', () => {
       expect(JSON.stringify(added)).not.toContain('SECRET_PATTERN');
       // The worktree is retained for the owner to inspect.
       expect(existsSync(target)).toBe(true);
+      await releaseCreationUses(session, uses);
+    } finally {
+      session.close();
+    }
+  });
+
+  it('refuses creation path admission while an overlapping removal is prepared', async () => {
+    const factory = createLocalChildTransportFactory({
+      command: MACHINE_BINARY,
+      env: {
+        ...process.env,
+        LLAME_MACHINE_CONFIG_DIR: configDir,
+        LLAME_MACHINE_STATE_DIR: stateDir,
+      },
+    });
+
+    const session = new MachineSession({
+      name: NAME,
+      transport: factory.open({ name: NAME }),
+      hubVersion: `0.0.0-${PROTOCOL_VERSION}`,
+    });
+
+    const operationId = randomUUID();
+
+    try {
+      const prepared = await session.clients.machine.prepareWorktreeRemoval(
+        { operationId, path: repository, force: false },
+        session.callOptions(),
+      );
+
+      if (prepared.result.case !== 'ack')
+        throw new Error(
+          'removal preparation did not return an acknowledgement',
+        );
+
+      const blocked = await session.clients.machine.registerExecutionPathUse(
+        { useId: randomUUID(), path: repository, fileOperation: false },
+        session.callOptions(),
+      );
+
+      expect(blocked.result.case).toBe('failure');
+      await session.clients.machine.releaseWorktreeRemoval(
+        { ack: prepared.result.value },
+        session.callOptions(),
+      );
     } finally {
       session.close();
     }

@@ -303,6 +303,48 @@ export class MachineConnector {
     };
   }
 
+  /** The typed private execution-path RPC client and lifetime of its session. */
+  async executionPathsClient(name: string): Promise<{
+    readonly client: MachineSession['executionPathsClient'];
+    readonly callOptions: MachineSession['callOptions'];
+    readonly ended: Promise<MachineSessionEnd>;
+    readonly instanceId: string;
+  }> {
+    const session = await this.session(name);
+    const hello = session.hello;
+
+    if (hello === undefined)
+      throw new Error('Machine handshake is incomplete.');
+
+    return {
+      client: session.executionPathsClient,
+      callOptions: (options) => session.callOptions(options),
+      ended: session.ended,
+      instanceId: hello.instanceId,
+    };
+  }
+
+  /** The typed private Git client and lifetime of its established session. */
+  async gitClient(name: string): Promise<{
+    readonly client: MachineSession['gitClient'];
+    readonly callOptions: MachineSession['callOptions'];
+    readonly ended: Promise<MachineSessionEnd>;
+    readonly instanceId: string;
+  }> {
+    const session = await this.session(name);
+    const hello = session.hello;
+
+    if (hello === undefined)
+      throw new Error('Machine handshake is incomplete.');
+
+    return {
+      client: session.gitClient,
+      callOptions: (options) => session.callOptions(options),
+      ended: session.ended,
+      instanceId: hello.instanceId,
+    };
+  }
+
   /**
    * Run `operation` after every earlier Machine mutation finished, for this
    * Machine only: a slow Machine must never block local or Knowledge writes

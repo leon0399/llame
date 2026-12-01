@@ -1,3 +1,4 @@
+import { chosenName } from './workspace-worktree-entry-planning';
 import { type GitWorktreeAddResult } from '@workspace/machine-protocol';
 
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
@@ -5,12 +6,14 @@ import { type Checkout, type Repository } from '../db/schema';
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { type ExecutorTarget } from '../machines/executor-git.service';
 import { RepositoriesRepository } from '../repositories/repositories.repository';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { type ToolErrorResult, type WorktreeGit } from './types';
 import {
-  chosenName,
-  gitFailureOutcome,
-  worktreeFailed,
-} from './workspace-worktree-entry';
+  admitThreePathUses,
+  settlePathUses,
+  type PathUseHandles,
+} from './workspace-worktree-path-uses';
+import { gitFailureOutcome, worktreeFailed } from './workspace-worktree-entry';
 import {
   addFailureOutcome,
   executorFailure,
@@ -47,7 +50,13 @@ export type CreationEntryContext = {
   readonly tenantDb: TenantRunner;
   readonly userId: string;
   readonly chatId: string;
+  readonly executionPaths: Pick<
+    ExecutionPathAdmissionService,
+    'admitChatCreation' | 'markUnknown' | 'settleConfirmed'
+  >;
 };
+
+type ChatCreationPathUseHandles = PathUseHandles;
 
 /** The registered source a creation worktree branches from. */
 export type CreationSource = {
@@ -233,11 +242,17 @@ export async function addCreationWorktree(
   plan: CreationPlan,
 ): Promise<CreationWorktreeOutcome> {
   try {
-    const added = await addWorktree(executors, input, plan);
+    const added = await addWorktree(context, executors, input, plan);
 
     if ('status' in added) return added;
 
-    return await commitCreation(context, input, plan, added.head);
+    return await commitCreation({
+      context,
+      input,
+      plan,
+      baseCommit: added.head,
+      pathUses: added.pathUses,
+    });
   } catch (error) {
     if (error instanceof CreationConflict) return { status: 'conflict' };
 
@@ -261,10 +276,18 @@ class RollbackError extends Error {
 
 /** The one mutation of the entry, and the leftover it can claim. */
 async function addWorktree(
+  context: CreationEntryContext,
   executors: WorktreeGit,
   input: CreationWorktreeInput,
   plan: CreationPlan,
-): Promise<{ readonly head: string } | Failed> {
+): Promise<
+  | { readonly head: string; readonly pathUses: ChatCreationPathUseHandles }
+  | Failed
+> {
+  const pathUses = await admitCreationPathUses(context, executors, input, plan);
+
+  if ('status' in pathUses) return pathUses;
+
   let added: GitWorktreeAddResult;
 
   try {
@@ -274,23 +297,85 @@ async function addWorktree(
       ...(input.baseRef !== undefined && { baseRef: input.baseRef }),
       copySource: plan.copySource,
       directory: plan.directory,
+      sourceUse: pathUses[0].ack,
+      copySourceUse: pathUses[1].ack,
+      destinationUse: pathUses[2].ack,
     });
   } catch (error) {
+    await settlePathUses(context.executionPaths, pathUses, true);
+
     return executorFailure(error, input.target.machine, plan.directory);
   }
 
-  if (added.status === 'error') return addFailureOutcome(added, plan.directory);
+  if (added.status === 'error') {
+    await settlePathUses(context.executionPaths, pathUses, false);
 
-  return { head: added.head };
+    return addFailureOutcome(added, plan.directory);
+  }
+
+  return { head: added.head, pathUses };
+}
+
+async function admitCreationPathUses(
+  context: CreationEntryContext,
+  executors: WorktreeGit,
+  input: CreationWorktreeInput,
+  plan: CreationPlan,
+): Promise<ChatCreationPathUseHandles | Failed> {
+  const admit = (address: string, fileOperation: boolean) =>
+    context.executionPaths.admitChatCreation({
+      ownerUserId: context.userId,
+      chatId: context.chatId,
+      machineName: input.target.machine,
+      canonicalPath: executors.executorPath(input.target, address),
+      fileOperation,
+    });
+
+  return admitThreePathUses(context.executionPaths, admit, {
+    source: plan.mainClone,
+    copySource: plan.copySource,
+    destination: plan.directory,
+  });
 }
 
 /** The one transaction: the Worktree row, its lease, and the bound root. */
+type CreationCommit = {
+  readonly context: CreationEntryContext;
+  readonly input: CreationWorktreeInput;
+  readonly plan: CreationPlan;
+  readonly baseCommit: string;
+  readonly pathUses: ChatCreationPathUseHandles;
+};
+
 async function commitCreation(
-  context: CreationEntryContext,
-  input: CreationWorktreeInput,
-  plan: CreationPlan,
-  baseCommit: string,
+  commit: CreationCommit,
 ): Promise<CreationWorktreeOutcome> {
+  const { context, plan, baseCommit, pathUses } = commit;
+
+  try {
+    await writeCreationCommit(commit);
+  } catch (error) {
+    await settlePathUses(context.executionPaths, pathUses, true);
+
+    throw error;
+  }
+
+  await settlePathUses(context.executionPaths, pathUses, false);
+
+  return {
+    status: 'bound',
+    root: plan.directory,
+    worktree: {
+      path: plan.directory,
+      branch: plan.branch,
+      baseCommit,
+    },
+  };
+}
+
+async function writeCreationCommit(commit: CreationCommit): Promise<void> {
+  const { context, input, plan, baseCommit } = commit;
+
   await context.tenantDb.runAs(context.userId, async (db) => {
     const created = await recordWorktree(db, context, input, plan);
     await new RepositoriesRepository(db).createLease({
@@ -314,16 +399,6 @@ async function commitCreation(
       throw new Error('The chat row of this creation vanished under its lock.');
     }
   });
-
-  return {
-    status: 'bound',
-    root: plan.directory,
-    worktree: {
-      path: plan.directory,
-      branch: plan.branch,
-      baseCommit,
-    },
-  };
 }
 
 /** The Worktree checkout row, or the rollback its conflict earns. */

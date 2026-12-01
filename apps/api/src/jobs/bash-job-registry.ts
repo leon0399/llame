@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { type CallOptions, type Client } from '@connectrpc/connect';
-import { JobService, type Job } from '@workspace/machine-protocol';
+import { JobService, JobState, type Job } from '@workspace/machine-protocol';
 import { type ManagedOutput } from '../tools/bash-contract';
 import { type ChatJob } from '../db/schema';
+import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
 import {
   InstanceConfigService,
@@ -59,6 +60,8 @@ export class BashJobRegistry implements OnModuleInit {
   private reconcileTimer: ReturnType<typeof setInterval> | undefined;
   private closeWait: Promise<void>;
   private close!: () => void;
+  @Inject(ExecutionPathAdmissionService)
+  private readonly executionPaths!: ExecutionPathAdmissionService;
 
   constructor(
     @Inject(TenantDbService)
@@ -94,6 +97,7 @@ export class BashJobRegistry implements OnModuleInit {
     const started = await startBashJobStage({
       tenantDb: this.tenantDb,
       connector: this.connector,
+      admission: this.executionPaths,
       config: this.config,
       context,
       machine,
@@ -228,6 +232,7 @@ export class BashJobRegistry implements OnModuleInit {
     );
 
     await this.settleDaemonJob(row, job, output, false);
+    await this.settleExecutionPath(row);
     await this.release(client, callOptions, row);
 
     return finalResult;
@@ -285,6 +290,7 @@ export class BashJobRegistry implements OnModuleInit {
     );
 
     await this.settleDaemonJob(row, job, output, false);
+    await this.settleExecutionPath(row);
     await this.release(client, callOptions, row);
 
     return finalResult;
@@ -417,7 +423,7 @@ export class BashJobRegistry implements OnModuleInit {
           credentials: configuredCredentials(this.config.config),
         }),
       settle: (row, job, output, isBackgrounded) =>
-        this.settleDaemonJob(row, job, output, isBackgrounded),
+        this.settleAndReleasePath(row, job, output, isBackgrounded),
       release: (watchClient, watchOptions, row) =>
         this.release(watchClient, watchOptions, row),
     });
@@ -461,6 +467,17 @@ export class BashJobRegistry implements OnModuleInit {
     return this.runStage.settle(row, job, output, backgrounded);
   }
 
+  private async settleAndReleasePath(
+    row: ChatJob,
+    job: Job,
+    output: ManagedOutput | null,
+    backgrounded: boolean,
+  ): Promise<void> {
+    await this.settleDaemonJob(row, job, output, backgrounded);
+
+    if (job.state !== JobState.LOST) await this.settleExecutionPath(row);
+  }
+
   private release(
     client: JobsClient,
     callOptions: JobsCallOptions,
@@ -495,13 +512,33 @@ export class BashJobRegistry implements OnModuleInit {
   }
 
   private async promoteBackground(row: ChatJob): Promise<void> {
-    await this.tenantDb.runAs(row.ownerUserId, (db) =>
-      new ChatJobsRepository(db).promoteToBackground(
+    await this.tenantDb.runAs(row.ownerUserId, async (db) => {
+      if (
+        row.executionPathUseId !== null &&
+        row.executionPathUseId !== undefined
+      )
+        await this.executionPaths.promoteExistingInTransaction(
+          db,
+          { ownerUserId: row.ownerUserId, useId: row.executionPathUseId },
+          row.id,
+        );
+
+      await new ChatJobsRepository(db).promoteToBackground(
         row.chatId,
         row.ownerUserId,
         row.id,
-      ),
-    );
+      );
+    });
+  }
+
+  private settleExecutionPath(row: ChatJob): Promise<void> {
+    if (row.executionPathUseId === null || row.executionPathUseId === undefined)
+      return Promise.resolve();
+
+    return this.executionPaths.settleConfirmedByUse({
+      ownerUserId: row.ownerUserId,
+      useId: row.executionPathUseId,
+    });
   }
   private findRunningById(jobId: string): Promise<ChatJob | undefined> {
     return findRunningJob({

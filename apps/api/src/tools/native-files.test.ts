@@ -119,6 +119,17 @@ function trustedContext(root?: string): ToolContext {
     localMachine: LOCAL_MACHINE,
     defaultMachine: LOCAL_MACHINE,
     machines: machineFilesConnector(),
+    executionPaths: {
+      admit: vi.fn().mockResolvedValue({
+        useId: 'test-use',
+        ownerUserId: 'owner',
+        machineName: LOCAL_MACHINE,
+        machineInstanceId: 'test-instance',
+        ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
+      }),
+      settleConfirmed: vi.fn().mockResolvedValue(undefined),
+      markUnknown: vi.fn().mockResolvedValue(undefined),
+    },
     nativeDeliverySequence: 1,
     toolCallId: 'call',
     permissionPolicy: compileTestPermissionPolicy(),
@@ -137,6 +148,17 @@ describe('native tool admission', () => {
     configuredCredentials: [],
     userId: 'owner',
     chatId: 'chat',
+    executionPaths: {
+      admit: vi.fn().mockResolvedValue({
+        useId: 'test-use',
+        ownerUserId: 'owner',
+        machineName: LOCAL_MACHINE,
+        machineInstanceId: 'test-instance',
+        ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
+      }),
+      settleConfirmed: vi.fn().mockResolvedValue(undefined),
+      markUnknown: vi.fn().mockResolvedValue(undefined),
+    },
     permissionPolicy: compileTestPermissionPolicy(),
     tenantDb: {
       runAs: () => Promise.reject(new Error('Database unavailable')),
@@ -1322,6 +1344,17 @@ describe('knowledge locator resolution', () => {
       chatId: 'chat',
       runId: 'run',
       toolCallId: 'call',
+      executionPaths: {
+        admit: vi.fn().mockResolvedValue({
+          useId: 'test-use',
+          ownerUserId: 'owner',
+          machineName: 'host-a',
+          machineInstanceId: 'test-instance',
+          ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
+        }),
+        settleConfirmed: vi.fn().mockResolvedValue(undefined),
+        markUnknown: vi.fn().mockResolvedValue(undefined),
+      },
       permissionPolicy: compileTestPermissionPolicy(),
       tenantDb: {
         runAs: () => {
@@ -1898,6 +1931,17 @@ describe('skill locator resolution', () => {
       permissionPolicy:
         overrides.permissionPolicy ?? compileTestPermissionPolicy(),
       skillCatalog: overrides.catalog ?? new SkillCatalog([source]),
+      executionPaths: {
+        admit: vi.fn().mockResolvedValue({
+          useId: 'test-use',
+          ownerUserId: 'owner',
+          machineName: overrides.localMachine ?? 'host-a',
+          machineInstanceId: 'test-instance',
+          ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
+        }),
+        settleConfirmed: vi.fn().mockResolvedValue(undefined),
+        markUnknown: vi.fn().mockResolvedValue(undefined),
+      },
       tenantDb: {
         runAs: () => Promise.reject(new Error('Database unavailable')),
       },
@@ -2886,6 +2930,17 @@ describe('Machine Workspace skill reads', () => {
       permissionPolicy: compileTestPermissionPolicy(),
       skillCatalog: machineSkillCatalog(),
       machines: connector,
+      executionPaths: {
+        admit: vi.fn().mockResolvedValue({
+          useId: 'test-use',
+          ownerUserId: 'owner',
+          machineName: 'devl',
+          machineInstanceId: 'test-instance',
+          ack: { epoch: 'test-epoch', evidenceId: 'test-evidence' },
+        }),
+        settleConfirmed: vi.fn().mockResolvedValue(undefined),
+        markUnknown: vi.fn().mockResolvedValue(undefined),
+      },
       tenantDb: {
         runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
           operation(db),

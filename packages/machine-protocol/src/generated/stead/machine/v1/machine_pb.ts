@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { ExecutionPathAck, ExecutionPathFailure, ExecutionPathReleased } from "./execution_path_pb";
+import { file_stead_machine_v1_execution_path } from "./execution_path_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file stead/machine/v1/machine.proto.
  */
 export const file_stead_machine_v1_machine: GenFile = /*@__PURE__*/
-  fileDesc("Ch5zdGVhZC9tYWNoaW5lL3YxL21hY2hpbmUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiEgoQTGlzdFBhdGhzUmVxdWVzdCJzChFMaXN0UGF0aHNSZXNwb25zZRIqCgVwYXRocxgBIAMoCzIbLnN0ZWFkLm1hY2hpbmUudjEuUGF0aEVudHJ5Eh0KEGluc3RydWN0aW9uX2ZpbGUYAiABKAlIAIgBAUITChFfaW5zdHJ1Y3Rpb25fZmlsZSJgCglQYXRoRW50cnkSDAoEcGF0aBgBIAEoCRIRCglyZWN1cnNpdmUYAiABKAgSHQoQZmlsZXN5c3RlbV9ieXRlcxgDIAEoBEgAiAEBQhMKEV9maWxlc3lzdGVtX2J5dGVzIhIKEEdldExpbWl0c1JlcXVlc3QiPQoRR2V0TGltaXRzUmVzcG9uc2USKAoGbGltaXRzGAEgASgLMhguc3RlYWQubWFjaGluZS52MS5MaW1pdHMiQAoGTGltaXRzEhgKEG1heF9ydW5uaW5nX2pvYnMYASABKA0SHAoUbWF4X2pvYl9vdXRwdXRfYnl0ZXMYAiABKAQyxgEKDk1hY2hpbmVTZXJ2aWNlElkKCUxpc3RQYXRocxIiLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFBhdGhzUmVxdWVzdBojLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFBhdGhzUmVzcG9uc2UiA5ACARJZCglHZXRMaW1pdHMSIi5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1Jlc3BvbnNlIgOQAgFiBnByb3RvMw");
+  fileDesc("Ch5zdGVhZC9tYWNoaW5lL3YxL21hY2hpbmUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiEgoQTGlzdFBhdGhzUmVxdWVzdCJzChFMaXN0UGF0aHNSZXNwb25zZRIqCgVwYXRocxgBIAMoCzIbLnN0ZWFkLm1hY2hpbmUudjEuUGF0aEVudHJ5Eh0KEGluc3RydWN0aW9uX2ZpbGUYAiABKAlIAIgBAUITChFfaW5zdHJ1Y3Rpb25fZmlsZSJgCglQYXRoRW50cnkSDAoEcGF0aBgBIAEoCRIRCglyZWN1cnNpdmUYAiABKAgSHQoQZmlsZXN5c3RlbV9ieXRlcxgDIAEoBEgAiAEBQhMKEV9maWxlc3lzdGVtX2J5dGVzIhIKEEdldExpbWl0c1JlcXVlc3QiPQoRR2V0TGltaXRzUmVzcG9uc2USKAoGbGltaXRzGAEgASgLMhguc3RlYWQubWFjaGluZS52MS5MaW1pdHMiVwofUmVnaXN0ZXJFeGVjdXRpb25QYXRoVXNlUmVxdWVzdBIOCgZ1c2VfaWQYASABKAkSDAoEcGF0aBgCIAEoCRIWCg5maWxlX29wZXJhdGlvbhgDIAEoCCKaAQogUmVnaXN0ZXJFeGVjdXRpb25QYXRoVXNlUmVzcG9uc2USMQoDYWNrGAEgASgLMiIuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoQWNrSAASOQoHZmFpbHVyZRgCIAEoCzImLnN0ZWFkLm1hY2hpbmUudjEuRXhlY3V0aW9uUGF0aEZhaWx1cmVIAEIICgZyZXN1bHQiUgodUHJlcGFyZVdvcmt0cmVlUmVtb3ZhbFJlcXVlc3QSFAoMb3BlcmF0aW9uX2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDQoFZm9yY2UYAyABKAgimAEKHlByZXBhcmVXb3JrdHJlZVJlbW92YWxSZXNwb25zZRIxCgNhY2sYASABKAsyIi5zdGVhZC5tYWNoaW5lLnYxLkV4ZWN1dGlvblBhdGhBY2tIABI5CgdmYWlsdXJlGAIgASgLMiYuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoRmFpbHVyZUgAQggKBnJlc3VsdCJRCh5SZWxlYXNlRXhlY3V0aW9uUGF0aFVzZVJlcXVlc3QSLwoDYWNrGAEgASgLMiIuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoQWNrIqMBCh9SZWxlYXNlRXhlY3V0aW9uUGF0aFVzZVJlc3BvbnNlEjsKCHJlbGVhc2VkGAEgASgLMicuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoUmVsZWFzZWRIABI5CgdmYWlsdXJlGAIgASgLMiYuc3RlYWQubWFjaGluZS52MS5FeGVjdXRpb25QYXRoRmFpbHVyZUgAQggKBnJlc3VsdCJQCh1SZWxlYXNlV29ya3RyZWVSZW1vdmFsUmVxdWVzdBIvCgNhY2sYASABKAsyIi5zdGVhZC5tYWNoaW5lLnYxLkV4ZWN1dGlvblBhdGhBY2siogEKHlJlbGVhc2VXb3JrdHJlZVJlbW92YWxSZXNwb25zZRI7CghyZWxlYXNlZBgBIAEoCzInLnN0ZWFkLm1hY2hpbmUudjEuRXhlY3V0aW9uUGF0aFJlbGVhc2VkSAASOQoHZmFpbHVyZRgCIAEoCzImLnN0ZWFkLm1hY2hpbmUudjEuRXhlY3V0aW9uUGF0aEZhaWx1cmVIAEIICgZyZXN1bHQiQAoGTGltaXRzEhgKEG1heF9ydW5uaW5nX2pvYnMYASABKA0SHAoUbWF4X2pvYl9vdXRwdXRfYnl0ZXMYAiABKAQyzQUKDk1hY2hpbmVTZXJ2aWNlElkKCUxpc3RQYXRocxIiLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFBhdGhzUmVxdWVzdBojLnN0ZWFkLm1hY2hpbmUudjEuTGlzdFBhdGhzUmVzcG9uc2UiA5ACARJZCglHZXRMaW1pdHMSIi5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLkdldExpbWl0c1Jlc3BvbnNlIgOQAgESgwEKGFJlZ2lzdGVyRXhlY3V0aW9uUGF0aFVzZRIxLnN0ZWFkLm1hY2hpbmUudjEuUmVnaXN0ZXJFeGVjdXRpb25QYXRoVXNlUmVxdWVzdBoyLnN0ZWFkLm1hY2hpbmUudjEuUmVnaXN0ZXJFeGVjdXRpb25QYXRoVXNlUmVzcG9uc2UiABJ9ChZQcmVwYXJlV29ya3RyZWVSZW1vdmFsEi8uc3RlYWQubWFjaGluZS52MS5QcmVwYXJlV29ya3RyZWVSZW1vdmFsUmVxdWVzdBowLnN0ZWFkLm1hY2hpbmUudjEuUHJlcGFyZVdvcmt0cmVlUmVtb3ZhbFJlc3BvbnNlIgASgAEKF1JlbGVhc2VFeGVjdXRpb25QYXRoVXNlEjAuc3RlYWQubWFjaGluZS52MS5SZWxlYXNlRXhlY3V0aW9uUGF0aFVzZVJlcXVlc3QaMS5zdGVhZC5tYWNoaW5lLnYxLlJlbGVhc2VFeGVjdXRpb25QYXRoVXNlUmVzcG9uc2UiABJ9ChZSZWxlYXNlV29ya3RyZWVSZW1vdmFsEi8uc3RlYWQubWFjaGluZS52MS5SZWxlYXNlV29ya3RyZWVSZW1vdmFsUmVxdWVzdBowLnN0ZWFkLm1hY2hpbmUudjEuUmVsZWFzZVdvcmt0cmVlUmVtb3ZhbFJlc3BvbnNlIgBiBnByb3RvMw", [file_stead_machine_v1_execution_path]);
 
 /**
  * @generated from message stead.machine.v1.ListPathsRequest
@@ -121,6 +123,212 @@ export const GetLimitsResponseSchema: GenMessage<GetLimitsResponse> = /*@__PURE_
   messageDesc(file_stead_machine_v1_machine, 4);
 
 /**
+ * @generated from message stead.machine.v1.RegisterExecutionPathUseRequest
+ */
+export type RegisterExecutionPathUseRequest = Message<"stead.machine.v1.RegisterExecutionPathUseRequest"> & {
+  /**
+   * @generated from field: string use_id = 1;
+   */
+  useId: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * True for an exact regular-file use; false registers a directory use.
+   *
+   * @generated from field: bool file_operation = 3;
+   */
+  fileOperation: boolean;
+};
+
+/**
+ * Describes the message stead.machine.v1.RegisterExecutionPathUseRequest.
+ * Use `create(RegisterExecutionPathUseRequestSchema)` to create a new message.
+ */
+export const RegisterExecutionPathUseRequestSchema: GenMessage<RegisterExecutionPathUseRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 5);
+
+/**
+ * @generated from message stead.machine.v1.RegisterExecutionPathUseResponse
+ */
+export type RegisterExecutionPathUseResponse = Message<"stead.machine.v1.RegisterExecutionPathUseResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.RegisterExecutionPathUseResponse.result
+   */
+  result: {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathAck ack = 1;
+     */
+    value: ExecutionPathAck;
+    case: "ack";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathFailure failure = 2;
+     */
+    value: ExecutionPathFailure;
+    case: "failure";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.RegisterExecutionPathUseResponse.
+ * Use `create(RegisterExecutionPathUseResponseSchema)` to create a new message.
+ */
+export const RegisterExecutionPathUseResponseSchema: GenMessage<RegisterExecutionPathUseResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 6);
+
+/**
+ * @generated from message stead.machine.v1.PrepareWorktreeRemovalRequest
+ */
+export type PrepareWorktreeRemovalRequest = Message<"stead.machine.v1.PrepareWorktreeRemovalRequest"> & {
+  /**
+   * @generated from field: string operation_id = 1;
+   */
+  operationId: string;
+
+  /**
+   * @generated from field: string path = 2;
+   */
+  path: string;
+
+  /**
+   * @generated from field: bool force = 3;
+   */
+  force: boolean;
+};
+
+/**
+ * Describes the message stead.machine.v1.PrepareWorktreeRemovalRequest.
+ * Use `create(PrepareWorktreeRemovalRequestSchema)` to create a new message.
+ */
+export const PrepareWorktreeRemovalRequestSchema: GenMessage<PrepareWorktreeRemovalRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 7);
+
+/**
+ * @generated from message stead.machine.v1.PrepareWorktreeRemovalResponse
+ */
+export type PrepareWorktreeRemovalResponse = Message<"stead.machine.v1.PrepareWorktreeRemovalResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.PrepareWorktreeRemovalResponse.result
+   */
+  result: {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathAck ack = 1;
+     */
+    value: ExecutionPathAck;
+    case: "ack";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathFailure failure = 2;
+     */
+    value: ExecutionPathFailure;
+    case: "failure";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.PrepareWorktreeRemovalResponse.
+ * Use `create(PrepareWorktreeRemovalResponseSchema)` to create a new message.
+ */
+export const PrepareWorktreeRemovalResponseSchema: GenMessage<PrepareWorktreeRemovalResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 8);
+
+/**
+ * @generated from message stead.machine.v1.ReleaseExecutionPathUseRequest
+ */
+export type ReleaseExecutionPathUseRequest = Message<"stead.machine.v1.ReleaseExecutionPathUseRequest"> & {
+  /**
+   * @generated from field: stead.machine.v1.ExecutionPathAck ack = 1;
+   */
+  ack?: ExecutionPathAck | undefined;
+};
+
+/**
+ * Describes the message stead.machine.v1.ReleaseExecutionPathUseRequest.
+ * Use `create(ReleaseExecutionPathUseRequestSchema)` to create a new message.
+ */
+export const ReleaseExecutionPathUseRequestSchema: GenMessage<ReleaseExecutionPathUseRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 9);
+
+/**
+ * @generated from message stead.machine.v1.ReleaseExecutionPathUseResponse
+ */
+export type ReleaseExecutionPathUseResponse = Message<"stead.machine.v1.ReleaseExecutionPathUseResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.ReleaseExecutionPathUseResponse.result
+   */
+  result: {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathReleased released = 1;
+     */
+    value: ExecutionPathReleased;
+    case: "released";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathFailure failure = 2;
+     */
+    value: ExecutionPathFailure;
+    case: "failure";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.ReleaseExecutionPathUseResponse.
+ * Use `create(ReleaseExecutionPathUseResponseSchema)` to create a new message.
+ */
+export const ReleaseExecutionPathUseResponseSchema: GenMessage<ReleaseExecutionPathUseResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 10);
+
+/**
+ * @generated from message stead.machine.v1.ReleaseWorktreeRemovalRequest
+ */
+export type ReleaseWorktreeRemovalRequest = Message<"stead.machine.v1.ReleaseWorktreeRemovalRequest"> & {
+  /**
+   * @generated from field: stead.machine.v1.ExecutionPathAck ack = 1;
+   */
+  ack?: ExecutionPathAck | undefined;
+};
+
+/**
+ * Describes the message stead.machine.v1.ReleaseWorktreeRemovalRequest.
+ * Use `create(ReleaseWorktreeRemovalRequestSchema)` to create a new message.
+ */
+export const ReleaseWorktreeRemovalRequestSchema: GenMessage<ReleaseWorktreeRemovalRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 11);
+
+/**
+ * @generated from message stead.machine.v1.ReleaseWorktreeRemovalResponse
+ */
+export type ReleaseWorktreeRemovalResponse = Message<"stead.machine.v1.ReleaseWorktreeRemovalResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.ReleaseWorktreeRemovalResponse.result
+   */
+  result: {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathReleased released = 1;
+     */
+    value: ExecutionPathReleased;
+    case: "released";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.ExecutionPathFailure failure = 2;
+     */
+    value: ExecutionPathFailure;
+    case: "failure";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.ReleaseWorktreeRemovalResponse.
+ * Use `create(ReleaseWorktreeRemovalResponseSchema)` to create a new message.
+ */
+export const ReleaseWorktreeRemovalResponseSchema: GenMessage<ReleaseWorktreeRemovalResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_machine, 12);
+
+/**
  * @generated from message stead.machine.v1.Limits
  */
 export type Limits = Message<"stead.machine.v1.Limits"> & {
@@ -144,7 +352,7 @@ export type Limits = Message<"stead.machine.v1.Limits"> & {
  * Use `create(LimitsSchema)` to create a new message.
  */
 export const LimitsSchema: GenMessage<Limits> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_machine, 5);
+  messageDesc(file_stead_machine_v1_machine, 13);
 
 /**
  * MachineService reports what this daemon serves: its registered paths and its limits. Both are
@@ -169,6 +377,41 @@ export const MachineService: GenService<{
     methodKind: "unary";
     input: typeof GetLimitsRequestSchema;
     output: typeof GetLimitsResponseSchema;
+  },
+  /**
+   * Private API coordination. These calls are available only over the existing
+   * authenticated Machine session and return no owner-visible data.
+   *
+   * @generated from rpc stead.machine.v1.MachineService.RegisterExecutionPathUse
+   */
+  registerExecutionPathUse: {
+    methodKind: "unary";
+    input: typeof RegisterExecutionPathUseRequestSchema;
+    output: typeof RegisterExecutionPathUseResponseSchema;
+  },
+  /**
+   * @generated from rpc stead.machine.v1.MachineService.PrepareWorktreeRemoval
+   */
+  prepareWorktreeRemoval: {
+    methodKind: "unary";
+    input: typeof PrepareWorktreeRemovalRequestSchema;
+    output: typeof PrepareWorktreeRemovalResponseSchema;
+  },
+  /**
+   * @generated from rpc stead.machine.v1.MachineService.ReleaseExecutionPathUse
+   */
+  releaseExecutionPathUse: {
+    methodKind: "unary";
+    input: typeof ReleaseExecutionPathUseRequestSchema;
+    output: typeof ReleaseExecutionPathUseResponseSchema;
+  },
+  /**
+   * @generated from rpc stead.machine.v1.MachineService.ReleaseWorktreeRemoval
+   */
+  releaseWorktreeRemoval: {
+    methodKind: "unary";
+    input: typeof ReleaseWorktreeRemovalRequestSchema;
+    output: typeof ReleaseWorktreeRemovalResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_stead_machine_v1_machine, 0);

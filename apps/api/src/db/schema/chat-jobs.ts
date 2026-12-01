@@ -81,6 +81,10 @@ export const chatJobs = pgTable(
     machineName: text('machine_name').notNull(),
     daemonInstanceId: text('daemon_instance_id').notNull(),
     daemonJobId: text('daemon_job_id').notNull(),
+    /** Private execution-path use retained through foreground promotion. */
+    executionPathUseId: uuid('execution_path_use_id'),
+    /** Canonical Machine cwd used for the daemon job, never owner-visible. */
+    cwd: text('cwd'),
     delivery: text('delivery')
       .notNull()
       .default('background')
@@ -125,7 +129,11 @@ export const chatJobs = pgTable(
 ).enableRLS();
 // Drizzle does not emit FORCE ROW LEVEL SECURITY. Restore it in migrations.
 
-export type ChatJob = InferSelectModel<typeof chatJobs>;
+type PersistedChatJob = InferSelectModel<typeof chatJobs>;
+
+/** Older rows predate the private execution-path and cwd columns. */
+export type ChatJob = Omit<PersistedChatJob, 'executionPathUseId' | 'cwd'> &
+  Partial<Pick<PersistedChatJob, 'executionPathUseId' | 'cwd'>>;
 
 /**
  * One worker process (background-jobs D9): a random id at each start and the

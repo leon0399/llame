@@ -38,6 +38,7 @@ import {
   readBytesChunk,
   readProcBashResult,
   runMachineMutation,
+  withNativePathUse,
 } from './machine-call';
 import { type ToolContext, type ToolResult } from './types';
 
@@ -124,6 +125,75 @@ describe('machineBudgetMs', () => {
   it('names the file and bash ceilings', () => {
     expect(MACHINE_FILE_BUDGET_MS).toBe(60_000);
     expect(MACHINE_BASH_BUDGET_MS).toBe(300_000);
+  });
+});
+
+describe('withNativePathUse', () => {
+  it('admits before the effect and settles a confirmed response', async () => {
+    const handle = {
+      useId: 'use-1',
+      ownerUserId: 'owner',
+      machineName: 'devl',
+      machineInstanceId: 'instance-1',
+      ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
+    };
+
+    const admit = vi.fn().mockResolvedValue(handle);
+    const settleConfirmed = vi.fn().mockResolvedValue(undefined);
+    const markUnknown = vi.fn().mockResolvedValue(undefined);
+    const effect = vi.fn().mockResolvedValue({ status: 'success' as const });
+
+    await expect(
+      withNativePathUse(
+        context({
+          executionPaths: { admit, settleConfirmed, markUnknown },
+        }),
+        {
+          machineName: 'devl',
+          canonicalPath: '/srv/app/file.ts',
+          fileOperation: true,
+        },
+        effect,
+        () => false,
+      ),
+    ).resolves.toEqual({ status: 'success' });
+    expect(admit).toHaveBeenCalledBefore(effect);
+    expect(settleConfirmed).toHaveBeenCalledWith(handle);
+    expect(markUnknown).not.toHaveBeenCalled();
+  });
+
+  it('retains the handle when the effect becomes uncertain', async () => {
+    const handle = {
+      useId: 'use-1',
+      ownerUserId: 'owner',
+      machineName: 'devl',
+      machineInstanceId: 'instance-1',
+      ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
+    };
+
+    const admit = vi.fn().mockResolvedValue(handle);
+    const settleConfirmed = vi.fn().mockResolvedValue(undefined);
+    const markUnknown = vi.fn().mockResolvedValue(undefined);
+
+    await withNativePathUse(
+      context({
+        executionPaths: { admit, settleConfirmed, markUnknown },
+      }),
+      {
+        machineName: 'devl',
+        canonicalPath: '/srv/app/file.ts',
+        fileOperation: true,
+      },
+      () =>
+        Promise.resolve({ status: 'error' as const, type: 'outcome_unknown' }),
+      (result) =>
+        result.status === 'error' && result.type === 'outcome_unknown',
+    );
+    expect(markUnknown).toHaveBeenCalledWith({
+      ownerUserId: 'owner',
+      useId: 'use-1',
+    });
+    expect(settleConfirmed).not.toHaveBeenCalled();
   });
 });
 

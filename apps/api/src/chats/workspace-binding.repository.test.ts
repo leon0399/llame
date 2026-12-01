@@ -110,7 +110,7 @@ function fenceSelect(
     workspaceGeneration: number;
   } = current,
 ): Array<QueryRows> {
-  return [run, started, [chat]];
+  return [[chat], run, started];
 }
 
 const unbound = {
@@ -215,7 +215,7 @@ describe('WorkspaceBindingRepository', () => {
 
   it('returns fence_lost before a stale delivery can update the Run or Chat', async () => {
     const { db, calls } = makeDb({
-      select: [run, [{ sequence: 6 }], [current]],
+      select: [[current], run, [{ sequence: 6 }]],
       update: [[{ id: 'run-1' }], [{ workspaceGeneration: 5 }]],
     });
 
@@ -234,9 +234,9 @@ describe('WorkspaceBindingRepository', () => {
   it('refuses an entry while the Run is cancel-requested', async () => {
     const { db, calls } = makeDb({
       select: [
+        [current],
         [{ id: 'run-1', status: 'running', cancelRequestedAt: new Date() }],
         started,
-        [current],
       ],
       update: [[{ id: 'run-1' }], [{ workspaceGeneration: 5 }]],
     });
@@ -256,7 +256,7 @@ describe('WorkspaceBindingRepository', () => {
 
   it('fences a stale exit before it can clear the binding', async () => {
     const { db, calls } = makeDb({
-      select: [run, [{ sequence: 6 }], [current]],
+      select: [[current], run, [{ sequence: 6 }]],
       update: [[{ workspaceGeneration: 6 }]],
     });
 
@@ -274,9 +274,9 @@ describe('WorkspaceBindingRepository', () => {
   it('refuses an exit from a finished Run before it clears the binding', async () => {
     const { db, calls } = makeDb({
       select: [
+        [current],
         [{ id: 'run-1', status: 'completed', cancelRequestedAt: null }],
         started,
-        [current],
       ],
       update: [[{ workspaceGeneration: 6 }]],
     });
@@ -295,9 +295,9 @@ describe('WorkspaceBindingRepository', () => {
   it('clears the binding on an exit while the Run is cancel-requested', async () => {
     const { db, calls } = makeDb({
       select: [
+        [current],
         [{ id: 'run-1', status: 'running', cancelRequestedAt: new Date() }],
         started,
-        [current],
       ],
       update: [[{ workspaceGeneration: 5 }]],
     });

@@ -11,7 +11,9 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
-use machine_core::{Context, IdempotencyCache, refusal};
+use machine_core::{
+    Context, ExecutionPathAck as RegistryAck, ExecutionPathError, IdempotencyCache, refusal,
+};
 use machine_protocol::v1::{
     CancelJobRequest, CancelJobResponse, CreateJobFailure, CreateJobFailureReason,
     CreateJobRequest, CreateJobResponse, DeleteJobRequest, DeleteJobResponse, GetJobRequest,
@@ -428,6 +430,7 @@ impl Jobs {
                 "Job id must be 32 lowercase hexadecimal characters.",
             ));
         }
+        let execution_path_use = parse_execution_path_ack(request.execution_path_use.clone())?;
         let existing = {
             let state = self.state.lock().await;
             state.entries.get(&request.job_id).map(job_record)
@@ -435,16 +438,15 @@ impl Jobs {
         if let Some(existing) = existing {
             return Ok(existing);
         }
+        let guard = self.context.guard();
         let (cwd, guarded) = if let Some(path) = request.cwd.as_deref() {
-            let guarded = self.context.guard().resolve(path)?;
+            let guarded = guard.resolve(path)?;
             (
                 guarded.canonical.to_string_lossy().into_owned(),
                 Some(guarded),
             )
         } else {
-            let root = self
-                .context
-                .guard()
+            let root = guard
                 .roots()
                 .first()
                 .ok_or_else(|| {
@@ -454,15 +456,19 @@ impl Jobs {
                 })?
                 .to_string_lossy()
                 .into_owned();
-            let guarded = self.context.guard().resolve(&root)?;
+            let guarded = guard.resolve(&root)?;
             (
                 guarded.canonical.to_string_lossy().into_owned(),
                 Some(guarded),
             )
         };
         if let Some(guarded) = &guarded {
-            self.context.guard().verify_unchanged(guarded)?;
+            guard.verify_unchanged(guarded)?;
         }
+        self.context
+            .execution_paths
+            .verify_use_for_path(execution_path_use, &guard, &cwd)
+            .map_err(execution_path_refusal)?;
         let lifetime_ms = request
             .timeout
             .as_ref()
@@ -1091,6 +1097,26 @@ fn signal_name(signal: i32) -> String {
     };
     format!("SIG{name}")
 }
+
+fn parse_execution_path_ack(
+    ack: Option<machine_protocol::v1::ExecutionPathAck>,
+) -> Result<RegistryAck, Status> {
+    let Some(ack) = ack else {
+        return Err(refusal::invalid_argument(
+            "The execution path acknowledgement is required.",
+        ));
+    };
+    let epoch = uuid::Uuid::parse_str(&ack.epoch)
+        .map_err(|_| refusal::invalid_argument("The execution path acknowledgement is invalid."))?;
+    let evidence_id = uuid::Uuid::parse_str(&ack.evidence_id)
+        .map_err(|_| refusal::invalid_argument("The execution path acknowledgement is invalid."))?;
+    Ok(RegistryAck::from_parts(epoch, evidence_id))
+}
+
+fn execution_path_refusal(_: ExecutionPathError) -> Status {
+    Status::failed_precondition("Execution path protection could not be verified.")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

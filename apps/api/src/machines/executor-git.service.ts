@@ -2,12 +2,17 @@ import path from 'node:path';
 
 import { Injectable } from '@nestjs/common';
 import {
+  GitFailureReason,
+  WorktreeRemovalInspectionState,
+  type GitFailure,
   type GitInspectResult,
   type GitLocateResult,
   type GitStateResult,
   type GitWorktreeAddResult,
   type GitWorktreeListResult,
   type GitWorktreeRemoveResult,
+  type GitWorktreeRemovalInspection,
+  type GitWorktreeRemovalOutcome,
 } from '@workspace/machine-protocol';
 import {
   GIT_INSPECT_METHOD,
@@ -16,6 +21,7 @@ import {
   GIT_WORKTREE_ADD_METHOD,
   GIT_WORKTREE_LIST_METHOD,
   GIT_WORKTREE_REMOVE_METHOD,
+  type GitWorktreeAddParams,
   type GitStateParams,
 } from '@workspace/machine-protocol';
 
@@ -68,6 +74,50 @@ export type ExecutorTarget = {
   /** The path on that Machine, in its own absolute form. */
   readonly path: string;
 };
+
+const GIT_FAILURE_TYPES: Record<GitFailureReason, GitFailure['type']> = {
+  [GitFailureReason.UNSPECIFIED]: 'git_failed',
+  [GitFailureReason.NOT_A_REPOSITORY]: 'not_a_repository',
+  [GitFailureReason.OUTSIDE_ROOTS]: 'outside_registered_root',
+  [GitFailureReason.INVALID_INPUT]: 'invalid_input',
+  [GitFailureReason.TIMED_OUT]: 'timed_out',
+  [GitFailureReason.GIT_FAILED]: 'git_failed',
+  [GitFailureReason.OUTPUT_TOO_LARGE]: 'output_bound',
+  [GitFailureReason.ENTRY_CHANGED]: 'git_entry_changed',
+  [GitFailureReason.ROOT_MISSING]: 'root_missing',
+  [GitFailureReason.NO_REPOSITORY_IN_ROOT]: 'no_repository_in_root',
+  [GitFailureReason.COPY_FAILED]: 'copy_failed',
+  [GitFailureReason.BUSY]: 'busy',
+  [GitFailureReason.WORKTREE_MOUNT_PRESENT]: 'worktree_mount_present',
+  [GitFailureReason.REMOVAL_PROTECTION_CONFLICT]: 'removal_protection_conflict',
+};
+
+function readGitFailure(value: {
+  readonly reason: GitFailureReason;
+  readonly message: string;
+  readonly stderr: string;
+}): GitFailure {
+  const type = GIT_FAILURE_TYPES[value.reason] ?? 'git_failed';
+
+  return type === 'invalid_input' || type === 'copy_failed'
+    ? { status: 'error', type, message: value.message }
+    : { status: 'error', type, stderr: value.stderr };
+}
+
+function inspectionState(
+  value: WorktreeRemovalInspectionState,
+): 'present' | 'missing' | 'unknown' | undefined {
+  switch (value) {
+    case WorktreeRemovalInspectionState.PRESENT:
+      return 'present';
+    case WorktreeRemovalInspectionState.MISSING:
+      return 'missing';
+    case WorktreeRemovalInspectionState.UNKNOWN:
+      return 'unknown';
+    default:
+      return undefined;
+  }
+}
 
 /**
  * The segments of one absolute executor path that may not exist yet. An empty,
@@ -320,14 +370,17 @@ export class ExecutorGit {
 
   async worktreeAdd(
     target: ExecutorTarget,
-    input: {
-      readonly source: string;
-      readonly branch: string;
-      readonly baseRef?: string;
-      /** The selected Checkout root whose included files the add copies. */
-      readonly copySource: string;
-      readonly directory: string;
-    },
+    input: Pick<
+      GitWorktreeAddParams,
+      | 'source'
+      | 'branch'
+      | 'baseRef'
+      | 'copySource'
+      | 'directory'
+      | 'sourceUse'
+      | 'copySourceUse'
+      | 'destinationUse'
+    >,
   ): Promise<GitWorktreeAddResult> {
     return askGit(this.connector, target.machine, GIT_WORKTREE_ADD_METHOD, {
       build: (envelope, options) => ({
@@ -338,6 +391,9 @@ export class ExecutorGit {
         baseRef: input.baseRef,
         copySource: this.executorPath(target, input.copySource),
         directory: this.executorPath(target, input.directory),
+        sourceUse: input.sourceUse,
+        copySourceUse: input.copySourceUse,
+        destinationUse: input.destinationUse,
       }),
       read: readGitWorktreeAddResult,
     });
@@ -363,15 +419,92 @@ export class ExecutorGit {
   async removeWorktree(
     target: ExecutorTarget,
     address: string,
+    input: {
+      readonly operationId: string;
+      readonly force: boolean;
+      readonly removalGuard: {
+        readonly epoch: string;
+        readonly evidenceId: string;
+      };
+    },
   ): Promise<GitWorktreeRemoveResult> {
     return askGit(this.connector, target.machine, GIT_WORKTREE_REMOVE_METHOD, {
-      build: (envelope, options) => ({
+      build: (envelope, display) => ({
         envelope,
-        options,
+        options: display,
         path: this.executorPath(target, address),
+        operationId: input.operationId,
+        force: input.force,
+        removalGuard: input.removalGuard,
       }),
       read: readGitWorktreeRemoveResult,
     });
+  }
+
+  async worktreeRemovalOutcome(
+    target: ExecutorTarget,
+    address: string,
+    input: { readonly operationId: string; readonly force: boolean },
+  ): Promise<GitWorktreeRemovalOutcome> {
+    const session = await this.connector.gitClient(target.machine);
+
+    const response = await session.client.getWorktreeRemovalOutcome(
+      {
+        requestId: input.operationId,
+        path: this.executorPath(target, address),
+        force: input.force,
+      },
+      session.callOptions(),
+    );
+
+    switch (response.result.case) {
+      case 'unknown':
+        return { status: 'unknown' };
+      case 'pending':
+        return { status: 'pending' };
+      case 'deleted':
+        return { status: 'succeeded' };
+      case 'failure':
+        return {
+          status: 'failed',
+          failure: readGitFailure(response.result.value),
+        };
+      default:
+        return { status: 'unknown' };
+    }
+  }
+
+  async inspectWorktreeRemoval(
+    target: ExecutorTarget,
+    repository: string,
+    address: string,
+  ): Promise<GitWorktreeRemovalInspection> {
+    const session = await this.connector.gitClient(target.machine);
+
+    const response = await session.client.inspectWorktreeRemoval(
+      {
+        repository: this.executorPath(target, repository),
+        path: this.executorPath(target, address),
+      },
+      session.callOptions(),
+    );
+
+    if (response.result.case === 'failure')
+      return readGitFailure(response.result.value);
+
+    if (response.result.case !== 'inspection')
+      return { status: 'error', type: 'git_failed', stderr: '' };
+
+    const directory = inspectionState(response.result.value.directoryState);
+
+    const registration = inspectionState(
+      response.result.value.registrationState,
+    );
+
+    if (directory === undefined || registration === undefined)
+      return { status: 'error', type: 'git_failed', stderr: '' };
+
+    return { status: 'ok', directory, registration };
   }
 
   /**

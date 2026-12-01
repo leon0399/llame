@@ -16,6 +16,7 @@ import {
 } from '../tools/permissions/workspace-entry-admission';
 import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
 import { RepositoriesRepository } from './repositories.repository';
+import { WorktreeRemovalCoordinator } from './worktree-removal-coordinator';
 
 /*
  * Owner-initiated worktree removal (openspec `repositories`, "Worktree removal
@@ -38,13 +39,43 @@ export class WorktreeRemovalService {
     private readonly tenantDb: TenantDbService,
     private readonly admission: WorkspaceEntryAdmission,
     private readonly executors: ExecutorGit,
+    private readonly coordinator: WorktreeRemovalCoordinator,
   ) {}
 
-  async remove(ownerUserId: string, checkoutId: string): Promise<void> {
+  async remove(
+    ownerUserId: string,
+    checkoutId: string,
+    force = false,
+  ): Promise<void> {
     const checkout = await this.worktreeRow(ownerUserId, checkoutId);
     const target = this.canRemove(checkout);
-    await this.refuseUnsafe(ownerUserId, checkout, target);
-    await this.removeDirectory(ownerUserId, checkout, target);
+
+    const canonical = await this.executors
+      .canonical(target, checkout.path)
+      .catch((error: unknown) => throwExecutorFailure(error));
+
+    this.canRemove({ ...checkout, path: canonical });
+
+    if (
+      this.executors.executorPath(target, canonical) !==
+      this.executors.executorPath(target, checkout.path)
+    ) {
+      throw repositoryFailure(
+        'worktree_in_use',
+        'The worktree path changed after registration.',
+      );
+    }
+
+    await this.coordinator.remove({
+      ownerUserId,
+      checkout,
+      target,
+      force,
+      beforeMutation: () =>
+        force
+          ? Promise.resolve()
+          : this.refuseUnsafe(ownerUserId, checkout, target),
+    });
   }
 
   /** The worktree row this owner holds, or the status that hides a foreign id. */
@@ -138,25 +169,6 @@ export class WorktreeRemovalService {
     }
 
     return state;
-  }
-
-  /** Remove the directory first; the row leaves only after git succeeds. */
-  private async removeDirectory(
-    ownerUserId: string,
-    checkout: Checkout,
-    target: ExecutorTarget,
-  ): Promise<void> {
-    const removed = await this.executors
-      .removeWorktree(target, checkout.path)
-      .catch((error: unknown) => throwExecutorFailure(error));
-
-    if (removed.status === 'error') {
-      throw repositoryFailure('git_failed', gitFailureMessage(removed));
-    }
-
-    await this.tenantDb.runAs(ownerUserId, (tx) =>
-      new RepositoriesRepository(tx).deleteCheckout(ownerUserId, checkout.id),
-    );
   }
 
   /**

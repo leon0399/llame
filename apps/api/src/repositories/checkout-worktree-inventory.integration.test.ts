@@ -51,6 +51,7 @@ const metadataSchema = z.strictObject({
   parentCheckoutId: z.guid().nullable(),
   chatIds: z.array(z.guid()),
   leaseChatId: z.guid().nullable(),
+  removalState: z.enum(['pending', 'unknown', 'incomplete']).nullable(),
 });
 
 const observationSchema = z.strictObject({

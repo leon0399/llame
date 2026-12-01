@@ -1,0 +1,76 @@
+name: Worktree mount proofs
+
+on:
+  pull_request:
+    paths:
+      - "crates/machine-core/**"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - ".github/actions/setup-rust/**"
+      - ".github/workflows/worktree-mounts.yml"
+  push:
+    branches: [master]
+    paths:
+      - "crates/machine-core/**"
+      - "Cargo.lock"
+      - "Cargo.toml"
+      - "rust-toolchain.toml"
+      - ".cargo/**"
+      - ".github/actions/setup-rust/**"
+      - ".github/workflows/worktree-mounts.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mount-proofs:
+    name: Actual Linux mount proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      # Use the checked-out PR action, not a mutable remote ref.
+      - uses: ./.github/actions/setup-rust # zizmor: ignore[self-repository]
+
+      - name: Compile static physical-mount test binary
+        id: test-binary
+        run: |
+          set -eu
+          cargo test \
+            --locked \
+            -p machine-core \
+            --test physical_mounts \
+            --target x86_64-unknown-linux-musl \
+            --no-run \
+            --message-format=json > "$RUNNER_TEMP/physical-mounts-cargo.json"
+
+          test_binary="$(jq -er '
+            select(
+              .reason == "compiler-artifact"
+              and .target.name == "physical_mounts"
+              and ((.target.kind // []) | index("test")) != null
+              and .executable != null
+            )
+            | .executable
+          ' "$RUNNER_TEMP/physical-mounts-cargo.json" | tail -n 1)"
+          test -x "$test_binary"
+          file "$test_binary" | grep -Eq 'statically linked|static-pie linked'
+          echo "path=$test_binary" >> "$GITHUB_OUTPUT"
+
+      - name: Run actual mount proofs in disposable container
+        env:
+          LLAME_MOUNT_PROOF_IMAGE: llame-physical-mount-fixture:${{ github.run_id }}
+          TEST_BINARY: ${{ steps.test-binary.outputs.path }}
+        run: crates/machine-core/tests/mount-fixture/run-mount-proofs.sh "$TEST_BINARY"

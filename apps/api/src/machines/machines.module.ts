@@ -64,6 +64,7 @@ import { MachinesStatusRepository } from './machines-status.repository';
   exports: [
     ExecutorGit,
     MachineConnector,
+    MachineBindingsRepository,
     MachinesService,
     MachinesStatusRepository,
   ],

@@ -136,6 +136,7 @@ async fn exact_entries_admit_file_operations_only() {
             cwd: Some(absolute(&notes)),
             env: HashMap::new(),
             timeout: None,
+            execution_path_use: None,
         })
         .await
         .unwrap_err();

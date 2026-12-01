@@ -26,6 +26,7 @@ import {
   type FailureClass,
 } from '../models/provider-failure/provider-failure';
 import { type PermissionMode } from '../tools/permissions/permission-mode';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { storeDeliveredMessage } from '../runs/segment-delivery-close';
 import {
   createModelChangeItem,
@@ -33,7 +34,11 @@ import {
 } from './context-item-producers';
 import { type ContinueNextDecision } from './follow-up-decisions';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { createRunForMessage } from './run-creation';
+import {
+  createRunForMessage,
+  type CreateRunForMessageInput,
+} from './run-creation';
+import { type PendingRootAdmission } from './run-root-admission';
 import { recordOwnerSwitch } from './selection-update';
 
 /** The opened turn: the host message's Run, its message, and its model. */
@@ -41,6 +46,7 @@ export type ContinueNextOutcome = {
   readonly run: Run;
   readonly message: Message;
   readonly modelId: string;
+  readonly rootAdmission?: PendingRootAdmission;
 };
 
 /**
@@ -103,6 +109,31 @@ function storeSwitchHost(
 }
 
 /** The Run row of the new candidate, continuing no parts from the log. */
+function candidateRunFields(input: {
+  request: { chatId: string; userId: string };
+  turn: { chat: Chat };
+  latestRun: Run;
+  next: { modelId: string };
+  effort: string | undefined;
+  permissionMode: PermissionMode;
+  executionPaths?: ExecutionPathAdmissionService;
+}): CreateRunForMessageInput {
+  return {
+    userId: input.request.userId,
+    chatId: input.request.chatId,
+    modelId: input.next.modelId,
+    selector: input.latestRun.selector,
+    effort: input.effort,
+    selectedEffort: input.latestRun.selectedEffort ?? undefined,
+    selectionRevision: input.turn.chat.modelSelection?.revision ?? null,
+    permissionMode: input.permissionMode,
+    targetRunId: randomUUID(),
+    followUpAction: 'continue',
+    sourceRunId: input.latestRun.id,
+    executionPaths: input.executionPaths,
+  };
+}
+
 async function startCandidateRun(
   tx: Db,
   input: {
@@ -113,8 +144,13 @@ async function startCandidateRun(
     toModel: SystemModelCatalogEntry;
     permissionMode: PermissionMode;
     message: Message;
+    executionPaths?: ExecutionPathAdmissionService;
   },
-): Promise<{ run: Run; effort: string | undefined }> {
+): Promise<{
+  run: Run;
+  effort: string | undefined;
+  rootAdmission?: PendingRootAdmission;
+}> {
   const choice = effortAfterSwitch({
     selectedEffort: input.latestRun.selectedEffort,
     model: input.toModel,
@@ -123,25 +159,13 @@ async function startCandidateRun(
 
   const effort = choice.kind === 'effort' ? choice.effort : undefined;
 
-  const { run } = await createRunForMessage(
+  const { rootAdmission, run } = await createRunForMessage(
     tx,
-    {
-      userId: input.request.userId,
-      chatId: input.request.chatId,
-      modelId: input.next.modelId,
-      selector: input.latestRun.selector,
-      effort,
-      selectedEffort: input.latestRun.selectedEffort ?? undefined,
-      selectionRevision: input.turn.chat.modelSelection?.revision ?? null,
-      permissionMode: input.permissionMode,
-      targetRunId: randomUUID(),
-      followUpAction: 'continue',
-      sourceRunId: input.latestRun.id,
-    },
+    candidateRunFields({ ...input, effort }),
     input.message,
   );
 
-  return { run, effort };
+  return { run, effort, rootAdmission };
 }
 
 async function openHostMessage(
@@ -218,6 +242,7 @@ export async function openContinueNextCandidate(
     decision: Extract<ContinueNextDecision, { latestRun: Run }>;
     permissionMode: PermissionMode;
     config: LlameConfig;
+    executionPaths?: ExecutionPathAdmissionService;
   },
 ): Promise<ContinueNextOutcome> {
   const { request, turn, decision, config } = input;
@@ -233,7 +258,7 @@ export async function openContinueNextCandidate(
     toModel: next.model,
   });
 
-  const { run, effort } = await startCandidateRun(tx, {
+  const { rootAdmission, run, effort } = await startCandidateRun(tx, {
     ...input,
     latestRun,
     next,
@@ -250,5 +275,5 @@ export async function openContinueNextCandidate(
     effort,
   });
 
-  return { run, message, modelId: next.modelId };
+  return { run, message, modelId: next.modelId, rootAdmission };
 }

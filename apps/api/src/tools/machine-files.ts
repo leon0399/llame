@@ -31,6 +31,7 @@ import {
   machineReadResult,
   machineUnusableResult,
   runMachineMutation,
+  withNativePathUse,
 } from './machine-call';
 import { configuredMachines, listingResult } from './machine-listing';
 import { type ToolContext, type ToolResult } from './types';
@@ -279,14 +280,31 @@ async function mutateMachinePath(
 
   const request = { machine, envelope };
 
-  const result = await runMachineMutation(
+  const result = await withNativePathUse(
     context,
     {
-      name: machine.name,
-      operation: call.operation,
-      locator: machinePathLocator(machine),
+      machineName: machine.name,
+      canonicalPath: machine.path,
+      fileOperation: true,
     },
-    () => performMachineMutation(context, connector, call, request),
+    (handle) =>
+      runMachineMutation(
+        context,
+        {
+          name: machine.name,
+          operation: call.operation,
+          locator: machinePathLocator(machine),
+        },
+        () =>
+          performMachineMutation(context, connector, call, {
+            ...request,
+            executionPathAck: handle?.ack,
+          }),
+      ),
+    (result) =>
+      result.status === 'error' &&
+      (result.type === 'outcome_unknown' ||
+        result.type === 'machine_unavailable'),
   );
 
   return hideMalformedMachineFileSpelling(machine.path, result);
@@ -323,6 +341,10 @@ async function performMachineMutation(
 type MachineMutationRequest = {
   readonly machine: MachinePath;
   readonly envelope: MachineRequestEnvelope;
+  readonly executionPathAck?: {
+    readonly epoch: string;
+    readonly evidenceId: string;
+  };
 };
 
 /** One `fs.edit` or `fs.write` request, whichever the machine call asked for. */
@@ -334,6 +356,7 @@ function requestMachineMutation(
 ): Promise<JsonValue> {
   const { machine, envelope } = request;
   const options = { displayPrefix: machinePrefix(machine.name) };
+  const ack = request.executionPathAck;
 
   return call.operation === 'edit'
     ? connector.request(
@@ -343,6 +366,7 @@ function requestMachineMutation(
           envelope,
           path: machine.path,
           options,
+          ...(ack !== undefined && { executionPathAck: ack }),
           oldText: call.input.oldText,
           newText: call.input.newText,
         },
@@ -355,6 +379,7 @@ function requestMachineMutation(
           envelope,
           path: machine.path,
           options,
+          ...(ack !== undefined && { executionPathAck: ack }),
           content: call.input.content,
           ...(call.input.replace === true && { replace: true }),
         },

@@ -1,9 +1,9 @@
 //! `McpService`: workspace MCP servers relayed over one stream per session.
 
-use machine_core::{Context, PathKind, refusal};
+use machine_core::{Context, ExecutionPathAck, ExecutionPathPathProof, PathKind, refusal};
 use machine_protocol::v1::{
-    ListServersRequest, ListServersResponse, McpFailure, McpFailureReason, OpenSessionRequest,
-    OpenSessionResponse, Opened, Secrets, Server, Transport,
+    ExecutionPathAck as WireExecutionPathAck, ListServersRequest, ListServersResponse, McpFailure,
+    McpFailureReason, OpenSessionRequest, OpenSessionResponse, Opened, Secrets, Server, Transport,
     mcp_service_server::{McpService, McpServiceServer},
 };
 use rustix::process::{Pid, Signal, kill_process_group};
@@ -20,11 +20,12 @@ use std::{
 };
 use tokio::{
     io::{AsyncBufRead, AsyncBufReadExt, AsyncWriteExt, BufReader},
-    process::{Child, Command},
+    process::{Child, ChildStdin, Command},
     sync::mpsc,
 };
 use tokio_stream::wrappers::ReceiverStream;
 use tonic::{Request, Response, Status, Streaming};
+use uuid::Uuid;
 mod http;
 
 const MAX_DIAGNOSTIC_CHARS: usize = 64 * 1024;
@@ -129,6 +130,7 @@ impl McpService for Mcp {
                 tokio::spawn(run_stdio(
                     incoming,
                     tx,
+                    self.context.clone(),
                     command,
                     args,
                     cwd,
@@ -593,12 +595,33 @@ fn base_child_environment(
 async fn run_stdio(
     mut incoming: Streaming<OpenSessionRequest>,
     tx: mpsc::Sender<Result<OpenSessionResponse, Status>>,
+    context: Context,
     command: String,
     args: Vec<String>,
     cwd: PathBuf,
     declared_env: BTreeMap<String, String>,
     protected: Vec<String>,
 ) {
+    let guard = context.guard();
+    let Some(cwd_text) = cwd.to_str() else {
+        let _ = tx
+            .send(Ok(failure(
+                McpFailureReason::Unavailable,
+                "the stdio working directory is not valid UTF-8".to_owned(),
+            )))
+            .await;
+        return;
+    };
+    let Ok(startup_proof) = context.execution_paths.capture_path_proof(&guard, cwd_text) else {
+        let _ = tx
+            .send(Ok(failure(
+                McpFailureReason::Unavailable,
+                "the stdio working directory is unavailable".to_owned(),
+            )))
+            .await;
+        return;
+    };
+
     let mut child_env = base_child_environment(env::vars());
     child_env.extend(declared_env);
     let mut child = match start_child(&command, &args, &cwd, &child_env) {
@@ -613,6 +636,28 @@ async fn run_stdio(
             return;
         }
     };
+    if startup_proof.verify(&guard, cwd_text).is_err() {
+        kill_group(child.id()).await;
+        let _ = child.wait().await;
+        let _ = tx
+            .send(Ok(failure(
+                McpFailureReason::Unavailable,
+                "the stdio working directory changed".to_owned(),
+            )))
+            .await;
+        return;
+    }
+    let Some(execution_path) = startup_proof.canonical().to_str() else {
+        kill_group(child.id()).await;
+        let _ = child.wait().await;
+        let _ = tx
+            .send(Ok(failure(
+                McpFailureReason::Unavailable,
+                "the stdio working directory is not valid UTF-8".to_owned(),
+            )))
+            .await;
+        return;
+    };
     if tx
         .send(Ok(OpenSessionResponse {
             message: Some(
@@ -620,6 +665,7 @@ async fn run_stdio(
                     secrets: Some(Secrets {
                         values: protected.clone(),
                     }),
+                    execution_path: execution_path.to_owned(),
                 }),
             ),
         }))
@@ -722,6 +768,11 @@ async fn run_stdio(
             }
         }
     });
+    let admission = StdioAdmission {
+        startup: &startup_proof,
+        cwd: cwd_text,
+        context: &context,
+    };
     let mut negotiated_protocol = None;
     loop {
         tokio::select! {
@@ -729,17 +780,36 @@ async fn run_stdio(
             incoming_message = incoming.message() => match incoming_message {
                 Ok(Some(message)) => match message.message {
                     Some(machine_protocol::v1::open_session_request::Message::JsonRpc(text)) => {
-                        if text.len() > MAX_MESSAGE_BYTES { break; }
-                        if let Ok(value) = serde_json::from_str::<Value>(&text) {
-                            if valid_stdio_message(&value, negotiated_protocol.as_deref()) {
-                                let Ok(mut bytes) = serde_json::to_vec(&value) else { break; };
-                                bytes.push(b'\n');
-                                tokio::select! {
-                                    result = stdin.write_all(&bytes) => if result.is_err() { break; },
-                                    () = tx.closed() => break,
-                                }
-                            } else { break; }
-                        } else { break; }
+                        let Some(()) = forward_stdio_json_rpc(
+                            StdioMessage { text: &text, ack: None },
+                            &mut stdin,
+                            &tx,
+                            &admission,
+                            negotiated_protocol.as_deref(),
+                        )
+                        .await
+                        else {
+                            break;
+                        };
+                    }
+                    Some(machine_protocol::v1::open_session_request::Message::ProtectedJsonRpc(frame)) => {
+                        let Some(wire_ack) = frame.execution_path_ack else {
+                            break;
+                        };
+                        let Ok(ack) = parse_execution_path_ack(&wire_ack) else {
+                            break;
+                        };
+                        let Some(()) = forward_stdio_json_rpc(
+                            StdioMessage { text: &frame.json_rpc, ack: Some(ack) },
+                            &mut stdin,
+                            &tx,
+                            &admission,
+                            negotiated_protocol.as_deref(),
+                        )
+                        .await
+                        else {
+                            break;
+                        };
                     }
                     Some(machine_protocol::v1::open_session_request::Message::ProtocolVersion(version)) => {
                         negotiated_protocol = Some(version);
@@ -756,6 +826,59 @@ async fn run_stdio(
     let _ = child.wait().await;
     stdout_task.abort();
     diagnostic_task.abort();
+}
+
+struct StdioMessage<'a> {
+    text: &'a str,
+    ack: Option<ExecutionPathAck>,
+}
+
+struct StdioAdmission<'a> {
+    startup: &'a ExecutionPathPathProof,
+    cwd: &'a str,
+    context: &'a Context,
+}
+
+async fn forward_stdio_json_rpc(
+    message: StdioMessage<'_>,
+    stdin: &mut ChildStdin,
+    tx: &mpsc::Sender<Result<OpenSessionResponse, Status>>,
+    admission: &StdioAdmission<'_>,
+    protocol_version: Option<&str>,
+) -> Option<()> {
+    let StdioMessage { text, ack } = message;
+    if text.len() > MAX_MESSAGE_BYTES {
+        return None;
+    }
+    let value = serde_json::from_str::<Value>(text).ok()?;
+
+    if !valid_stdio_message(&value, protocol_version) {
+        return None;
+    }
+
+    let is_tools_call = stdio_method(&value) == Some("tools/call");
+    if ack.is_some() && !is_tools_call {
+        return None;
+    }
+    if is_tools_call {
+        let ack = ack?;
+        let guard = admission.context.guard();
+        admission.startup.verify(&guard, admission.cwd).ok()?;
+        admission
+            .context
+            .execution_paths
+            .verify_use_for_path(ack, &guard, admission.cwd)
+            .ok()?;
+    }
+
+    let mut bytes = serde_json::to_vec(&value).ok()?;
+    bytes.push(b'\n');
+    tokio::select! {
+        result = stdin.write_all(&bytes) => result.ok()?,
+        () = tx.closed() => return None,
+    }
+
+    Some(())
 }
 
 fn valid_stdio_message(value: &Value, protocol_version: Option<&str>) -> bool {
@@ -872,6 +995,20 @@ fn redact(input: &str, protected: &[String]) -> String {
 fn parse_stdio_message(text: &str) -> Result<String, serde_json::Error> {
     let value: Value = serde_json::from_str(text)?;
     serde_json::to_string(&value)
+}
+
+fn stdio_method(value: &Value) -> Option<&str> {
+    value
+        .as_object()
+        .and_then(|object| object.get("method"))
+        .and_then(Value::as_str)
+}
+
+fn parse_execution_path_ack(ack: &WireExecutionPathAck) -> Result<ExecutionPathAck, ()> {
+    let epoch = Uuid::parse_str(&ack.epoch).map_err(|_| ())?;
+    let evidence_id = Uuid::parse_str(&ack.evidence_id).map_err(|_| ())?;
+
+    Ok(ExecutionPathAck::from_parts(epoch, evidence_id))
 }
 
 const fn message_response(message: String) -> OpenSessionResponse {

@@ -110,7 +110,10 @@ async function machineDirectory(
           ),
           path: literalTargetPath(target),
         },
-        { signal: context.timeoutSignal ?? context.abortSignal },
+        {
+          signal: context.timeoutSignal ?? context.abortSignal,
+          controlRead: true,
+        },
       ),
     );
 

@@ -4,7 +4,9 @@ import { timestampDate } from '@bufbuild/protobuf/wkt';
 import {
   create,
   CreateWorktreeRequestSchema,
+  DeleteWorktreeRequestSchema,
   EntryKind,
+  ExecutionPathAckSchema,
   GitFailureReason,
   OperationKind,
   SubmoduleMode,
@@ -36,6 +38,8 @@ const FAILURE_TYPES: Record<GitFailureReason, GitFailure['type']> = {
   [GitFailureReason.NO_REPOSITORY_IN_ROOT]: 'no_repository_in_root',
   [GitFailureReason.COPY_FAILED]: 'copy_failed',
   [GitFailureReason.BUSY]: 'busy',
+  [GitFailureReason.WORKTREE_MOUNT_PRESENT]: 'worktree_mount_present',
+  [GitFailureReason.REMOVAL_PROTECTION_CONFLICT]: 'removal_protection_conflict',
 };
 
 const WORKTREE_PATH_STATES: Record<
@@ -292,7 +296,7 @@ export const gitHandlers: GitHandlers = {
       throw new Error('GitService.LocateRepository returned no result.');
     const entry = response.result.value;
 
-    const stat = await session.clients.files.getEntry(
+    const stat = await session.clients.files.getEntryControl(
       { path: entry },
       session.callOptions(options),
     );
@@ -339,6 +343,9 @@ export const gitHandlers: GitHandlers = {
       branch: params.branch,
       path: hostPath(session, params.directory),
       copySource: hostPath(session, params.copySource),
+      sourceUse: create(ExecutionPathAckSchema, params.sourceUse),
+      copySourceUse: create(ExecutionPathAckSchema, params.copySourceUse),
+      destinationUse: create(ExecutionPathAckSchema, params.destinationUse),
     });
 
     if (params.baseRef !== undefined) request.base = params.baseRef;
@@ -396,7 +403,12 @@ export const gitHandlers: GitHandlers = {
   },
   'git.worktreeRemove': async (session, params, options) => {
     const response = await session.clients.git.deleteWorktree(
-      { requestId: randomUUID(), path: hostPath(session, params.path) },
+      create(DeleteWorktreeRequestSchema, {
+        requestId: params.operationId,
+        path: hostPath(session, params.path),
+        force: params.force,
+        removalGuard: params.removalGuard,
+      }),
       session.callOptions(options),
     );
 

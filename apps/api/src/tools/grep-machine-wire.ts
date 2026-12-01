@@ -89,6 +89,9 @@ export function requestOf(
     literal: args.literal,
     ignoreCase: args.ignoreCase,
     ...(cursor !== undefined && { cursor }),
+    ...(search.executionPathAck !== undefined && {
+      executionPathAck: search.executionPathAck,
+    }),
     bounds: {
       files: budget.files,
       entries: budget.entries,

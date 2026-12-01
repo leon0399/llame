@@ -57,7 +57,7 @@ export async function probeMachinePromptTarget(
           }),
           path: target.path,
         },
-        { signal: identity.signal },
+        { signal: identity.signal, controlRead: true },
       ),
     )
     .then(readFsStatResult)

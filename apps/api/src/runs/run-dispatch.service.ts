@@ -1,6 +1,7 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
+import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import {
   QUEUE,
@@ -32,6 +33,9 @@ export class RunDispatchService {
     private readonly queue: Queue,
     private readonly instanceConfig: InstanceConfigService,
     private readonly tenantDb: TenantDbService,
+    @Optional()
+    @Inject(ExecutionPathAdmissionService)
+    private readonly executionPaths?: ExecutionPathAdmissionService,
   ) {}
 
   /**
@@ -53,6 +57,10 @@ export class RunDispatchService {
    */
   async dispatch(job: RunJob): Promise<void> {
     try {
+      await this.executionPaths?.admitPendingForRun({
+        ownerUserId: job.userId,
+        runId: job.runId,
+      });
       await this.ensureQueues();
       await this.queue.enqueue(RUNS_QUEUE, job, { id: job.runId });
     } catch (error) {

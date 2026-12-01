@@ -17,12 +17,15 @@ import {
   type McpDiscoveryResult,
   type McpMachineRuntimeDefinition,
   type McpMachineServerClientConfig,
+  type McpNativePathCapability,
   type McpServerClientConfig,
   type McpStdioServerClientConfig,
 } from './mcp-server-client';
 import { hashToolDeclaration } from '../tools/turn-tool-catalog';
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { type ToolContext } from '../tools/types';
+import { type AdmittedExecutionPath } from '../execution-paths/execution-path-admission.service';
+import { asDouble } from '../testing/support';
 
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
@@ -2721,6 +2724,154 @@ const machineServers = (
 ) => ({ 'machine-one': machineDefinition(kind, protectedValues) });
 
 describe('McpRuntimeService Machine definitions', () => {
+  it('admits the Machine stdio cwd privately and settles a confirmed call', async () => {
+    const handle = {
+      useId: 'use-1',
+      ownerUserId: 'user-1',
+      machineName: 'devl',
+      machineInstanceId: 'instance-1',
+      ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
+    } satisfies AdmittedExecutionPath;
+
+    const admit = vi.fn(() => Promise.resolve(handle));
+
+    const settleConfirmed = vi.fn(() => Promise.resolve());
+
+    const markUnknown = vi.fn(() => Promise.resolve());
+
+    const withAck = vi.fn<McpNativePathCapability['withExecutionPathAck']>(
+      <T>(_ack, operation: () => Promise<T>) => operation(),
+    );
+
+    const discovered = discoveredTool('machine-one', 'write');
+
+    const client = asDouble<McpRuntimeClient>({
+      discover: vi.fn(() => Promise.resolve(discovery(discovered))),
+      close: vi.fn(() => Promise.resolve()),
+      nativePath: () => ({
+        canonicalPath: '/srv/work/.mcp-cwd',
+        withExecutionPathAck: withAck,
+      }),
+    });
+
+    const runtime = new McpRuntimeService(machineServers('stdio'), {
+      clientFactory: vi.fn<McpRuntimeClientFactory>(() =>
+        Promise.resolve(client),
+      ),
+      random: () => 0.5,
+    });
+
+    vi.spyOn(NativeFilesRepository.prototype, 'begin').mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(RunEventsRepository.prototype, 'append').mockResolvedValue(
+      asDouble({}),
+    );
+    runtime.onModuleInit();
+    await flushAsync();
+    const resolution = runtime.resolveDynamicTool('mcp__machine-one__write');
+
+    if (resolution.state !== 'available') throw new Error('expected tool');
+
+    const result = await resolution.executor.execute(
+      {
+        configuredCredentials: [],
+        runId: 'run-1',
+        nativeDeliverySequence: 1,
+        userId: 'user-1',
+        chatId: 'chat-1',
+        tenantDb: {
+          runAs: (_userId, fn) => Promise.resolve(fn(fakeDispatchDb)),
+        },
+        toolCallId: 'call-1',
+        executionPaths: { admit, markUnknown, settleConfirmed },
+      },
+      {},
+    );
+
+    expect(result).toEqual({ status: 'success', output: 'write' });
+    expect(admit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        machineName: 'devl',
+        canonicalPath: '/srv/work/.mcp-cwd',
+        source: { kind: 'native_attempt', toolCallId: 'call-1' },
+      }),
+    );
+    expect(withAck).toHaveBeenCalledWith(handle.ack, expect.any(Function));
+    expect(settleConfirmed).toHaveBeenCalledWith(handle);
+    expect(markUnknown).not.toHaveBeenCalled();
+    await runtime.onModuleDestroy();
+  });
+
+  it('retains a native use when the Machine response is unknown', async () => {
+    const handle = {
+      useId: 'use-unknown',
+      ownerUserId: 'user-1',
+      machineName: 'devl',
+      machineInstanceId: 'instance-1',
+      ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
+    } satisfies AdmittedExecutionPath;
+
+    const admit = vi.fn(() => Promise.resolve(handle));
+
+    const settleConfirmed = vi.fn(() => Promise.resolve());
+
+    const markUnknown = vi.fn(() => Promise.resolve());
+
+    const client = asDouble<McpRuntimeClient>({
+      discover: vi.fn(() =>
+        Promise.resolve(discovery(discoveredTool('machine-one', 'unknown'))),
+      ),
+      close: vi.fn(() => Promise.resolve()),
+      nativePath: () => ({
+        canonicalPath: '/srv/work/.mcp-cwd',
+        withExecutionPathAck: vi.fn(() => Promise.reject(new Error('lost'))),
+      }),
+    });
+
+    const runtime = new McpRuntimeService(machineServers('stdio'), {
+      clientFactory: vi.fn<McpRuntimeClientFactory>(() =>
+        Promise.resolve(client),
+      ),
+    });
+
+    vi.spyOn(NativeFilesRepository.prototype, 'begin').mockResolvedValue(
+      undefined,
+    );
+    vi.spyOn(RunEventsRepository.prototype, 'append').mockResolvedValue(
+      asDouble({}),
+    );
+    runtime.onModuleInit();
+    await flushAsync();
+    const resolution = runtime.resolveDynamicTool('mcp__machine-one__unknown');
+
+    if (resolution.state !== 'available') throw new Error('expected tool');
+
+    const result = await resolution.executor.execute(
+      {
+        configuredCredentials: [],
+        runId: 'run-1',
+        nativeDeliverySequence: 1,
+        userId: 'user-1',
+        chatId: 'chat-1',
+        tenantDb: {
+          runAs: (_userId, fn) => Promise.resolve(fn(fakeDispatchDb)),
+        },
+        toolCallId: 'call-unknown',
+        executionPaths: { admit, markUnknown, settleConfirmed },
+      },
+      {},
+    );
+
+    expect(result).toMatchObject({ status: 'error', type: 'outcome_unknown' });
+    expect(markUnknown).toHaveBeenCalledWith({
+      ownerUserId: 'user-1',
+      useId: 'use-unknown',
+    });
+    expect(settleConfirmed).not.toHaveBeenCalled();
+    await runtime.onModuleDestroy();
+  });
+
   it('asks the Machine for the server and forwards its own fields', async () => {
     let config: McpMachineServerClientConfig | undefined;
 

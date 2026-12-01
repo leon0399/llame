@@ -4,6 +4,7 @@ package stead.machine.v1;
 
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
+import "stead/machine/v1/execution_path.proto";
 
 // JobService runs every command as a job with a record and output files on the Machine. The
 // daemon knows nothing of foreground, background, or waiting; the installation decides those from
@@ -95,6 +96,8 @@ message CreateJobRequest {
   // Added to the daemon's base environment.
   map<string, string> env = 5;
   optional google.protobuf.Duration timeout = 6;
+  // Private execution-path evidence for the explicit canonical cwd.
+  ExecutionPathAck execution_path_use = 7;
 }
 
 message CreateJobResponse {

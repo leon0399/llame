@@ -38,6 +38,19 @@ import {
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { type ToolContext, type ToolResult } from './types';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
+
+export type NativePathUseHandle = Awaited<
+  ReturnType<ExecutionPathAdmissionService['admit']>
+>;
+
+export type NativePathUseInput = {
+  readonly machineName: string;
+  readonly canonicalPath: string;
+  readonly fileOperation: boolean;
+};
+
+type NativePathUseOutcome<T> = (result: T) => boolean;
 
 /** How long a file operation may take on the Machine, absent a shorter call deadline. */
 export const MACHINE_FILE_BUDGET_MS = 60_000;
@@ -97,6 +110,93 @@ export function machineConnector(
   const connector = context.machines;
 
   return connector?.enabled() === true ? connector : undefined;
+}
+
+/**
+ * Persist and register one native Machine path before its effect, then settle
+ * only a response that proves the request reached a terminal result. The Run
+ * context supplies this capability in production; contexts outside a Run keep
+ * their existing behavior.
+ */
+export async function withNativePathUse<T>(
+  context: ToolContext,
+  input: NativePathUseInput,
+  effect: (handle: NativePathUseHandle | undefined) => Promise<T>,
+  isUnknown: NativePathUseOutcome<T>,
+): Promise<T | ToolResult> {
+  const paths = context.executionPaths;
+
+  if (paths === undefined) {
+    return context.runId === undefined || context.toolCallId === undefined
+      ? effect(undefined)
+      : executorUnavailableResult();
+  }
+
+  if (context.runId === undefined || context.toolCallId === undefined) {
+    return executorUnavailableResult();
+  }
+
+  let handle: NativePathUseHandle;
+
+  try {
+    handle = await paths.admit({
+      ownerUserId: context.userId,
+      chatId: context.chatId,
+      runId: context.runId,
+      source: { kind: 'native_attempt', toolCallId: context.toolCallId },
+      machineName: input.machineName,
+      canonicalPath: input.canonicalPath,
+      fileOperation: input.fileOperation,
+    });
+  } catch {
+    return executorUnavailableResult();
+  }
+
+  try {
+    const result = await effect(handle);
+    await settleNativePathUse(context, handle, isUnknown(result));
+
+    return result;
+  } catch (error) {
+    await paths
+      .markUnknown({ ownerUserId: handle.ownerUserId, useId: handle.useId })
+      .catch(() => undefined);
+    throw error;
+  }
+}
+
+async function settleNativePathUse(
+  context: ToolContext,
+  handle: NativePathUseHandle,
+  unknown: boolean,
+): Promise<void> {
+  const paths = context.executionPaths;
+
+  if (paths === undefined) return;
+
+  if (unknown) {
+    await paths
+      .markUnknown({ ownerUserId: handle.ownerUserId, useId: handle.useId })
+      .catch(() => undefined);
+
+    return;
+  }
+
+  try {
+    await paths.settleConfirmed(handle);
+  } catch {
+    await paths
+      .markUnknown({ ownerUserId: handle.ownerUserId, useId: handle.useId })
+      .catch(() => undefined);
+  }
+}
+
+function executorUnavailableResult(): ToolResult {
+  return {
+    status: 'error',
+    type: 'executor_unavailable',
+    message: 'Native host authority is unavailable.',
+  };
 }
 
 /** A Machine refusal, narrow enough for a caller that returns only failures. */

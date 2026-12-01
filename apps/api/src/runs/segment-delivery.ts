@@ -204,7 +204,7 @@ export async function moveWaitingRunToDelivery(
   });
 }
 
-/** Lock Run then chat, settle dead jobs, and apply the pending boundary set.
+/** Lock Chat then Run, settle dead jobs, and apply the pending boundary set.
  * The Run pointer moves last because it references the stored delivery message.
  * An item withdrawn after the step-end check cannot make the delivery an
  * interrupt; only the fenced item state or a stopped call can do so.

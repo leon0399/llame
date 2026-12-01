@@ -145,16 +145,17 @@ export const editHandler: Handler<'fs.edit'> = async (
 
   const startLine = Math.max(1, changed.startLine - 2);
 
-  const source = await readRange(
+  const source = await readRange({
     session,
-    {
+    request: {
       path: params.path,
       start: startLine,
       limit: splitSourceLines(params.newText).length + 4,
     },
     options,
-    true,
-  );
+    sent: true,
+    executionPathAck: params.executionPathAck,
+  });
 
   const lines = isNativeFailure(source) ? [] : source.lines;
 

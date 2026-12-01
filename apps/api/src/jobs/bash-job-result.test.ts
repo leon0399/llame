@@ -14,6 +14,7 @@ import {
   JobSchema,
   JobService,
   JobState,
+  ListPathsResponseSchema,
   ListJobsResponseSchema,
   LostCause,
   OutputSchema,
@@ -24,6 +25,8 @@ import {
 import type { ChatJob } from '../db/schema';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import type { MachineSessionEnd } from '../machines/machine-session';
+import { asDouble } from '../testing/support';
+import type { MachineSession } from '../machines/machine-session';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachineUnavailableError } from '../machines/machine-session-errors';
 import { BashJobRegistry } from './bash-job-registry';
@@ -91,11 +94,32 @@ function lockedChat(): Chat {
 }
 
 function connector(): MachineConnector {
-  return new MachineConnector({
+  const connector = new MachineConnector({
     machines: undefined,
     hubVersion: 'test',
     bindIdentity: () => Promise.resolve('match'),
   });
+
+  vi.spyOn(connector, 'request').mockResolvedValue({
+    kind: 'directory',
+    isLink: false,
+    realPath: '/srv',
+  });
+  vi.spyOn(connector, 'executionPathsClient').mockResolvedValue({
+    client: asDouble<MachineSession['executionPathsClient']>({
+      listPaths: () =>
+        Promise.resolve(
+          create(ListPathsResponseSchema, {
+            paths: [{ path: '/srv', recursive: true }],
+          }),
+        ),
+    }),
+    callOptions: () => ({}),
+    ended: new Promise(() => undefined),
+    instanceId: row.daemonInstanceId,
+  });
+
+  return connector;
 }
 
 function registry(
@@ -121,12 +145,34 @@ function registry(
   const noticeRuns = { startOnSettlement: () => Promise.resolve() };
   const runWait = { wakeForChatInTransaction };
 
-  return new BashJobRegistry(
+  const jobs = new BashJobRegistry(
     tenantDb,
     machines,
     config,
     new BashJobRegistryRunStageService(tenantDb, config, noticeRuns, runWait),
   );
+
+  Object.defineProperty(jobs, 'executionPaths', {
+    value: {
+      admit: () =>
+        Promise.resolve({
+          useId: '00000000-0000-4000-8000-000000000014',
+          ownerUserId: row.ownerUserId,
+          machineName: row.machineName,
+          machineInstanceId: row.daemonInstanceId,
+          ack: {
+            epoch: '00000000-0000-4000-8000-000000000015',
+            evidenceId: '00000000-0000-4000-8000-000000000016',
+          },
+        }),
+      settleConfirmed: () => Promise.resolve(undefined),
+      settleConfirmedByUse: () => Promise.resolve(undefined),
+      markUnknown: () => Promise.resolve(undefined),
+      promoteExistingInTransaction: () => Promise.resolve(undefined),
+    },
+  });
+
+  return jobs;
 }
 
 function lostJob(): MachineJob {

@@ -8,7 +8,10 @@ import type {
   ReadBytesResponse,
 } from '@workspace/machine-protocol';
 import type { Handler } from './index.js';
-import type { MachineRequestOptions } from '../machine-session.js';
+import type {
+  MachineRequestOptions,
+  MachineSession,
+} from '../machine-session.js';
 import { failure, rpc } from './files-common.js';
 
 type ByteResult = ReadBytesResponse['result'];
@@ -116,15 +119,7 @@ export const bytesHandler: Handler<'fs.bytes'> = async (
   params,
   options,
 ) => {
-  const stream = await rpc(
-    session,
-    (files, callOptions) =>
-      files.readBytes(
-        { path: params.path, offset: 0n, limit: BigInt(MEDIA_MAX_BYTES) },
-        callOptions,
-      ),
-    options,
-  );
+  const stream = await readByteStream(session, params, options);
 
   const state: ByteState = {
     size: 0n,
@@ -153,6 +148,32 @@ export const bytesHandler: Handler<'fs.bytes'> = async (
     mediaType: state.mediaType,
   } satisfies FsBytesResult;
 };
+
+function readByteStream(
+  session: MachineSession,
+  params: Parameters<Handler<'fs.bytes'>>[1],
+  options?: MachineRequestOptions,
+): Promise<AsyncIterable<ReadBytesResponse>> {
+  return rpc<AsyncIterable<ReadBytesResponse>>(
+    session,
+    (files, callOptions) =>
+      options?.controlRead === true
+        ? files.readBytesControl(
+            { path: params.path, offset: 0n, limit: BigInt(MEDIA_MAX_BYTES) },
+            callOptions,
+          )
+        : files.readBytes(
+            {
+              path: params.path,
+              offset: 0n,
+              limit: BigInt(MEDIA_MAX_BYTES),
+              executionPathAck: params.executionPathAck,
+            },
+            callOptions,
+          ),
+    options,
+  );
+}
 
 function sniffMediaType(bytes: Uint8Array): string {
   if (

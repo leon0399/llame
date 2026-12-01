@@ -12,6 +12,7 @@
 
 import { createMCPClient } from '@ai-sdk/mcp';
 import { execFileSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import {
   mkdtempSync,
   readFileSync,
@@ -22,6 +23,8 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
+  JobState,
+  OutputStream,
   PROTOCOL_VERSION,
   type JsonValue,
   type MachineMethod,
@@ -208,22 +211,12 @@ describe('the local Machine link (host-as-machine)', () => {
     try {
       await session.ready();
 
-      // `proc.bash` runs under the managed base environment of the DAEMON:
+      // JobService runs under the managed base environment of the DAEMON:
       // anything it prints came through the daemon's own process environment
       // (or the managed allowlist on top of it), so a leaked worker variable
       // would show up here.
-      const answer = await request(session, 'proc.bash', {
-        command: 'env',
-        cwd: root,
-        envelope: ENVELOPE,
-      });
+      const text = await runMachineJob(session, 'env', root);
 
-      if (!isRecord(answer)) {
-        throw new Error('proc.bash answered with a non-object');
-      }
-
-      expect(answer['status']).toBe('success');
-      const text = isString(answer['stdout']) ? answer['stdout'] : '';
       expect(text).toContain('PATH=');
       expect(text).not.toContain('POSTGRES_URL');
       expect(text).not.toContain('postgres://secret@db/llame');
@@ -236,6 +229,76 @@ describe('the local Machine link (host-as-machine)', () => {
       session.close();
     }
   });
+
+  async function runMachineJob(
+    session: MachineSession,
+    command: string,
+    cwd: string,
+  ): Promise<string> {
+    const registration = await session.clients.machine.registerExecutionPathUse(
+      {
+        useId: randomBytes(16).toString('hex'),
+        path: cwd,
+        fileOperation: false,
+      },
+      session.callOptions(),
+    );
+
+    if (registration.result.case !== 'ack')
+      throw new Error('job cwd registration failed');
+
+    const jobId = randomBytes(16).toString('hex');
+
+    const created = await session.clients.jobs.createJob(
+      {
+        jobId,
+        owner: 'owner-a',
+        command,
+        cwd,
+        executionPathUse: registration.result.value,
+      },
+      session.callOptions(),
+    );
+
+    if (created.result.case !== 'job') throw new Error('job creation failed');
+
+    for await (const response of session.clients.jobs.watchJobs(
+      {},
+      session.callOptions(),
+    )) {
+      if (
+        response.event.case === 'job' &&
+        response.event.value.id === jobId &&
+        response.event.value.state !== JobState.RUNNING
+      )
+        break;
+    }
+
+    const chunks: Array<Buffer> = [];
+
+    for await (const chunk of session.clients.jobs.readOutput(
+      {
+        jobId,
+        owner: 'owner-a',
+        stream: OutputStream.STDOUT,
+        offset: 0n,
+        limit: 0n,
+      },
+      session.callOptions(),
+    ))
+      chunks.push(Buffer.from(chunk.data));
+
+    await session.clients.machine.releaseExecutionPathUse(
+      { ack: registration.result.value },
+      session.callOptions(),
+    );
+    await session.clients.jobs.deleteJob(
+      { requestId: jobId, jobId, owner: 'owner-a' },
+      session.callOptions(),
+    );
+
+    return Buffer.concat(chunks).toString('utf8');
+  }
 
   it('streams media and refuses arbitrary bytes through the real daemon', async () => {
     const session = connect();
@@ -328,6 +391,7 @@ describe('the local Machine link (host-as-machine)', () => {
       machine: NAME,
       root,
       server: 'fixture',
+      kind: 'stdio',
       envelope: ENVELOPE,
     });
 

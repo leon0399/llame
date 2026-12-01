@@ -22,9 +22,11 @@ import {
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { machineFilesConnector } from '../testing/machine-files-peer';
+import { asDouble } from '../testing/support';
 import { RepositoriesRepository } from '../repositories/repositories.repository';
 import { type ToolErrorResult } from '../tools/types';
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import {
   addCreationWorktree,
   planCreationWorktree,
@@ -230,7 +232,19 @@ function context() {
       callback(tx),
   );
 
-  return { tenantDb, userId: OWNER, chatId: CHAT_ID };
+  const executionPaths = asDouble<ExecutionPathAdmissionService>({
+    admitChatCreation: vi.fn(async (input) => ({
+      useId: crypto.randomUUID(),
+      ownerUserId: input.ownerUserId,
+      machineName: input.machineName,
+      machineInstanceId: 'instance-1',
+      ack: { epoch: crypto.randomUUID(), evidenceId: crypto.randomUUID() },
+    })),
+    markUnknown: vi.fn(() => Promise.resolve(undefined)),
+    settleConfirmed: vi.fn(() => Promise.resolve(undefined)),
+  });
+
+  return { tenantDb, userId: OWNER, chatId: CHAT_ID, executionPaths };
 }
 
 describe('planCreationWorktree', () => {
@@ -638,6 +652,35 @@ describe('addCreationWorktree', () => {
       expect.anything(),
       expect.objectContaining({ source: at(main), copySource: at(linked) }),
     );
+  });
+
+  it('admits all creation paths before the add and settles them after binding', async () => {
+    stubbedCatalog();
+    const source = clone();
+    const creationContext = context();
+    const admit = vi.spyOn(creationContext.executionPaths, 'admitChatCreation');
+    const settle = vi.spyOn(creationContext.executionPaths, 'settleConfirmed');
+    const plan = {
+      mainClone: at(source),
+      copySource: at(source),
+      directory: at(
+        join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+      ),
+      branch: 'llame/clear-field-0192',
+      sourceHead: headOf(source),
+    } satisfies CreationPlan;
+
+    await expect(
+      addCreationWorktree(
+        creationContext,
+        executors(),
+        creationInput(source),
+        plan,
+      ),
+    ).resolves.toMatchObject({ status: 'bound' });
+
+    expect(admit).toHaveBeenCalledTimes(3);
+    expect(settle).toHaveBeenCalledTimes(3);
   });
 
   it.each([

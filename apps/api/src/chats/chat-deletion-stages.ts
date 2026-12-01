@@ -4,7 +4,6 @@ import {
   ErrorDetailSchema,
   ErrorReason,
   JobState,
-  LostCause,
   MachineProtocolError,
 } from '@workspace/machine-protocol';
 import type { ChatJob } from '../db/schema';
@@ -14,6 +13,9 @@ import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { notifyRunControl } from '../runs/run-control';
 import { RunsRepository } from '../runs/runs-repository';
 import { ChatsRepository } from './chats-repository';
+import { assertChatPathsSettled } from '../execution-paths/chat-deletion-fence';
+import { type SettledExecutionPathHandle } from '../execution-paths/execution-path-uses.repository';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 
 type JobRpcClient = MachineSession['jobsClient'];
 
@@ -31,17 +33,14 @@ export async function prepareChatDeletion(
   userId: string,
   chatId: string,
 ): Promise<Array<ChatJob> | undefined> {
+  const chats = new ChatsRepository(tx);
+
+  if (!(await chats.lock(chatId, userId))) return undefined;
   const runsRepo = new RunsRepository(tx);
   const active = await runsRepo.findActiveByChatId(chatId, userId);
 
   if (active) {
     await runsRepo.requestCancel(active.id, userId);
-  }
-
-  const chats = new ChatsRepository(tx);
-
-  if (!(await chats.lock(chatId, userId))) {
-    return undefined;
   }
 
   const jobsRepository = new ChatJobsRepository(tx);
@@ -60,7 +59,10 @@ export async function finishChatDeletion(
   tx: Db,
   userId: string,
   chatId: string,
-  stoppedJobs: ReadonlyArray<ChatJob>,
+  input: {
+    readonly stoppedJobs: ReadonlyArray<ChatJob>;
+    readonly releasedUseIds: ReadonlySet<string>;
+  },
 ): Promise<boolean> {
   const chats = new ChatsRepository(tx);
 
@@ -74,7 +76,7 @@ export async function finishChatDeletion(
 
   if (
     runningJobs.some((job) =>
-      stoppedJobs.every((stopped) => stopped.id !== job.id),
+      input.stoppedJobs.every((stopped) => stopped.id !== job.id),
     )
   ) {
     throw new ServiceUnavailableException(
@@ -82,15 +84,34 @@ export async function finishChatDeletion(
     );
   }
 
+  await assertChatPathsSettled(tx, userId, chatId, input.releasedUseIds);
+
   return chats.deleteById(chatId, userId);
+}
+
+export async function releaseSettledChatPaths(
+  paths: ReadonlyArray<SettledExecutionPathHandle>,
+  executionPaths: Pick<ExecutionPathAdmissionService, 'releaseSettled'>,
+): Promise<ReadonlySet<string>> {
+  const released = new Set<string>();
+
+  for (const path of paths) {
+    await executionPaths.releaseSettled(path);
+    released.add(path.useId);
+  }
+
+  return released;
 }
 
 export async function stopAndReleaseJob(
   job: ChatJob,
   machines: JobDeletionConnector | undefined,
   hasCreatingAttempt: () => Promise<boolean>,
+  executionPaths?: Pick<ExecutionPathAdmissionService, 'settleConfirmedByUse'>,
 ): Promise<void> {
-  if (job.result?.cause === 'stop_unproved') {
+  const lost = job.state === 'lost';
+
+  if (lost || job.result?.cause === 'stop_unproved') {
     throw new ServiceUnavailableException(
       'The Machine has not confirmed that the Chat job stopped.',
     );
@@ -111,6 +132,8 @@ export async function stopAndReleaseJob(
       ? await cancelRemoteJob(session.client, request, session.callOptions())
       : false;
 
+  await settleConfirmedJobPath(job, missing || lost, executionPaths);
+
   if (missing && (await hasCreatingAttempt())) {
     throw new ServiceUnavailableException(
       'A Machine job start can still be delivered while the Chat is being deleted.',
@@ -123,6 +146,31 @@ export async function stopAndReleaseJob(
     session.callOptions(),
     missing || (job.state !== 'running' && !creatingAttempt),
   );
+}
+
+async function settleConfirmedJobPath(
+  job: ChatJob,
+  blocked: boolean,
+  executionPaths:
+    | Pick<ExecutionPathAdmissionService, 'settleConfirmedByUse'>
+    | undefined,
+): Promise<void> {
+  if (
+    blocked ||
+    job.executionPathUseId === null ||
+    job.executionPathUseId === undefined
+  )
+    return;
+
+  if (executionPaths === undefined)
+    throw new ServiceUnavailableException(
+      'The Chat job has no execution-path settlement authority.',
+    );
+
+  await executionPaths.settleConfirmedByUse({
+    ownerUserId: job.ownerUserId,
+    useId: job.executionPathUseId,
+  });
 }
 
 async function jobSession(
@@ -155,8 +203,7 @@ async function cancelRemoteJob(
     if (
       stopped.job === undefined ||
       stopped.job.state === JobState.RUNNING ||
-      (stopped.job.state === JobState.LOST &&
-        stopped.job.lostCause === LostCause.CANCEL_UNPROVED)
+      stopped.job.state === JobState.LOST
     ) {
       throw new ServiceUnavailableException(
         'The Machine has not confirmed that the Chat job stopped.',

@@ -25,6 +25,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -48,6 +49,10 @@ import {
 } from './dto/checkouts.dto';
 import { RepositoryFailureResponse } from './dto/failure.dto';
 import { CheckoutWorktreeTreeResponse } from './dto/checkouts-worktrees.dto';
+import { parseWorktreeRemovalForce } from './worktree-removal-query';
+import { type Request } from 'express';
+
+type WorktreeRemovalForceQuery = Request['query'][string];
 
 @ApiTags('checkouts')
 @ApiBearerAuth('bearer')
@@ -166,7 +171,14 @@ export class CheckoutsController {
   @Delete(':id/worktree')
   @ApiOperation({
     operationId: 'removeCheckoutWorktree',
-    summary: 'Remove a clean worktree directory, then its row',
+    summary: 'Remove a worktree directory, then its row',
+  })
+  @ApiQuery({
+    name: 'force',
+    required: false,
+    type: Boolean,
+    description:
+      'Discard Git-state changes. Execution and mount protection still apply.',
   })
   @HttpCode(204)
   @ApiParam({ name: 'id', format: 'uuid' })
@@ -182,8 +194,9 @@ export class CheckoutsController {
   async removeCheckoutWorktree(
     @CurrentUser() userId: string,
     @Param('id', ParseUUIDPipe) id: string,
+    @Query('force') force?: WorktreeRemovalForceQuery,
   ): Promise<void> {
-    await this.worktrees.remove(userId, id);
+    await this.worktrees.remove(userId, id, parseWorktreeRemovalForce(force));
   }
 
   // Row-only deletion: a chat keeps its stored Workspace path, and the next

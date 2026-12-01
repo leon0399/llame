@@ -81,6 +81,10 @@ function makeService() {
   vi.spyOn(RepositoriesRepository.prototype, 'leaseChats').mockResolvedValue(
     new Map(),
   );
+  vi.spyOn(
+    RepositoriesRepository.prototype,
+    'checkoutRemovalStates',
+  ).mockResolvedValue(new Map());
   // A delete starts from a checkout with no worktree children; a case that
   // states the count is the one that reaches the guard.
   vi.spyOn(
@@ -152,6 +156,7 @@ describe('CheckoutsService', () => {
         ...checkout,
         chatIds: ['chat-a', 'chat-b'],
         leaseChatId: null,
+        removalState: null,
       });
 
       expect(register).toHaveBeenCalledWith('owner-a', { path: checkout.path });
@@ -178,9 +183,24 @@ describe('CheckoutsService', () => {
         .mockResolvedValue(new Map([[worktree.id, 'chat-c']]));
 
       await expect(service.listCheckouts('owner-a')).resolves.toEqual([
-        { ...checkout, chatIds: ['chat-a', 'chat-b'], leaseChatId: null },
-        { ...worktree, chatIds: [], leaseChatId: 'chat-c' },
-        { ...other, chatIds: [], leaseChatId: null },
+        {
+          ...checkout,
+          chatIds: ['chat-a', 'chat-b'],
+          leaseChatId: null,
+          removalState: null,
+        },
+        {
+          ...worktree,
+          chatIds: [],
+          leaseChatId: 'chat-c',
+          removalState: null,
+        },
+        {
+          ...other,
+          chatIds: [],
+          leaseChatId: null,
+          removalState: null,
+        },
       ]);
 
       expect(listCheckouts).toHaveBeenCalledWith('owner-a', undefined);
@@ -208,6 +228,29 @@ describe('CheckoutsService', () => {
         'owner-a',
         checkout.repositoryId,
       );
+    });
+
+    it('attaches the owner-scoped removal state to each summary', async () => {
+      const { service } = makeService();
+
+      const listCheckouts = vi
+        .spyOn(RepositoriesRepository.prototype, 'listCheckouts')
+        .mockResolvedValue([worktree]);
+
+      const removalStates = vi
+        .spyOn(RepositoriesRepository.prototype, 'checkoutRemovalStates')
+        .mockResolvedValue(new Map([[worktree.id, 'unknown']]));
+
+      await expect(service.listCheckouts('owner-a')).resolves.toEqual([
+        {
+          ...worktree,
+          chatIds: [],
+          leaseChatId: null,
+          removalState: 'unknown',
+        },
+      ]);
+      expect(listCheckouts).toHaveBeenCalledWith('owner-a', undefined);
+      expect(removalStates).toHaveBeenCalledWith('owner-a', [worktree.id]);
     });
   });
 
@@ -277,6 +320,7 @@ describe('CheckoutsService', () => {
         worktreeBase: 'machine://host-a/srv/worktrees',
         chatIds: ['chat-a'],
         leaseChatId: null,
+        removalState: null,
       });
 
       expect(setWorktreeBase).toHaveBeenCalledWith(
@@ -368,6 +412,7 @@ describe('CheckoutsService', () => {
         worktreeBase: 'machine://devl/srv/a%3Ab',
         chatIds: [],
         leaseChatId: null,
+        removalState: null,
       });
 
       expect(setWorktreeBase).toHaveBeenCalledWith(
@@ -539,6 +584,8 @@ describe('CheckoutsService', () => {
       ).resolves.toMatchObject({
         statusCode: 409,
         code: 'worktree_removal_pending',
+        message:
+          'A worktree removal remains unresolved. Metadata cannot be removed until it is resolved.',
       });
       expect(remove).not.toHaveBeenCalled();
     });

@@ -33,6 +33,7 @@ import {
 } from './chat-creation-workspace';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 
 /*
  * The Workspace step of one chat creation (openspec `chat-start-location`,
@@ -189,6 +190,7 @@ function makeWorkspace(options: {
   readonly policy?: CompiledPolicy;
   readonly config?: LlameConfig;
   readonly connector?: MachineConnector;
+  readonly executionPaths?: ExecutionPathAdmissionService;
 }) {
   const tx = asDouble<Db>(drizzle.mock());
 
@@ -220,6 +222,19 @@ function makeWorkspace(options: {
     .mockResolvedValue(leaseRow());
 
   const connector = options.connector ?? machineConnector();
+  const executionPaths =
+    options.executionPaths ??
+    asDouble<ExecutionPathAdmissionService>({
+      admitChatCreation: vi.fn(async (input) => ({
+        useId: crypto.randomUUID(),
+        ownerUserId: input.ownerUserId,
+        machineName: input.machineName,
+        machineInstanceId: 'instance-1',
+        ack: { epoch: crypto.randomUUID(), evidenceId: crypto.randomUUID() },
+      })),
+      markUnknown: vi.fn(() => Promise.resolve(undefined)),
+      settleConfirmed: vi.fn(() => Promise.resolve(undefined)),
+    });
 
   const workspace = new ChatCreationWorkspace(
     tenantDb,
@@ -231,6 +246,7 @@ function makeWorkspace(options: {
       options.policy ?? policy(),
     ),
   );
+  Object.defineProperty(workspace, 'executionPaths', { value: executionPaths });
 
   return {
     workspace,

@@ -9,7 +9,10 @@ import {
 } from '@workspace/machine-protocol';
 import type { ChatJob } from '../db/schema';
 import type { MachineSession } from '../machines/machine-session';
-import { stopAndReleaseJob } from './chat-deletion-stages';
+import {
+  releaseSettledChatPaths,
+  stopAndReleaseJob,
+} from './chat-deletion-stages';
 
 type DeletionConnector = NonNullable<Parameters<typeof stopAndReleaseJob>[1]>;
 
@@ -61,6 +64,74 @@ function connector(
 }
 
 describe('stopAndReleaseJob', () => {
+  it('settles the exact admitted use before deleting a confirmed job', async () => {
+    const events: Array<string> = [];
+
+    const cancelJob = vi.fn().mockResolvedValue({
+      job: { state: JobState.CANCELLED },
+    });
+
+    const deleteJob = vi.fn().mockImplementation(() => {
+      events.push('delete');
+    });
+
+    const settleConfirmedByUse = vi.fn().mockImplementation(() => {
+      events.push('settle');
+    });
+
+    await stopAndReleaseJob(
+      { ...job, executionPathUseId: 'use-1' },
+      connector({ cancelJob, deleteJob }),
+      () => Promise.resolve(false),
+      { settleConfirmedByUse },
+    );
+
+    expect(settleConfirmedByUse).toHaveBeenCalledWith({
+      ownerUserId: job.ownerUserId,
+      useId: 'use-1',
+    });
+    expect(events).toEqual(['settle', 'delete']);
+  });
+
+  it('deletes a terminal job after its registry-settled path is confirmed', async () => {
+    const events: Array<string> = [];
+
+    const deleteJob = vi.fn().mockImplementation(() => {
+      events.push('delete');
+    });
+
+    const settleConfirmedByUse = vi.fn().mockImplementation(() => {
+      events.push('settle');
+    });
+
+    await stopAndReleaseJob(
+      { ...job, state: 'succeeded', executionPathUseId: 'use-1' },
+      connector({ cancelJob: vi.fn(), deleteJob }),
+      () => Promise.resolve(false),
+      { settleConfirmedByUse },
+    );
+
+    expect(events).toEqual(['settle', 'delete']);
+  });
+
+  it('retains the exact use when stop is unproved', async () => {
+    const settleConfirmedByUse = vi.fn();
+
+    const cancelJob = vi.fn().mockResolvedValue({
+      job: { state: JobState.LOST, lostCause: LostCause.CANCEL_UNPROVED },
+    });
+
+    await expect(
+      stopAndReleaseJob(
+        { ...job, executionPathUseId: 'use-1' },
+        connector({ cancelJob, deleteJob: vi.fn() }),
+        () => Promise.resolve(false),
+        { settleConfirmedByUse },
+      ),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    expect(settleConfirmedByUse).not.toHaveBeenCalled();
+  });
+
   it('does not release a job when cancellation settles as unproved lost', async () => {
     const cancelJob = vi.fn().mockResolvedValue({
       job: { state: JobState.LOST, lostCause: LostCause.CANCEL_UNPROVED },
@@ -74,6 +145,47 @@ describe('stopAndReleaseJob', () => {
       ),
     ).rejects.toBeInstanceOf(ServiceUnavailableException);
 
+    expect(deleteJob).not.toHaveBeenCalled();
+  });
+
+  it('does not settle an execution path retained by a lost job', async () => {
+    const settleConfirmedByUse = vi.fn();
+    const cancelJob = vi.fn();
+
+    await expect(
+      stopAndReleaseJob(
+        {
+          ...job,
+          state: 'lost',
+          executionPathUseId: 'use-1',
+          result: { outcomeUnknown: true },
+        },
+        connector({ cancelJob, deleteJob: vi.fn() }),
+        () => Promise.resolve(false),
+        { settleConfirmedByUse },
+      ),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(settleConfirmedByUse).not.toHaveBeenCalled();
+  });
+
+  it('does not delete a lost daemon record during Chat deletion', async () => {
+    const cancelJob = vi.fn();
+    const deleteJob = vi.fn();
+
+    await expect(
+      stopAndReleaseJob(
+        {
+          ...job,
+          state: 'lost',
+          result: { outcomeUnknown: true, cause: 'machine_rebooted' },
+        },
+        connector({ cancelJob, deleteJob }),
+        () => Promise.resolve(false),
+      ),
+    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+
+    expect(cancelJob).not.toHaveBeenCalled();
     expect(deleteJob).not.toHaveBeenCalled();
   });
 
@@ -178,4 +290,25 @@ describe('stopAndReleaseJob', () => {
     expect(hasCreatingAttempt).toHaveBeenCalledTimes(2);
     expect(deleteJob).not.toHaveBeenCalled();
   });
+});
+
+it('blocks final Chat deletion when a settled path release fails', async () => {
+  const releaseSettled = vi
+    .fn()
+    .mockRejectedValue(new ServiceUnavailableException('release failed'));
+
+  await expect(
+    releaseSettledChatPaths(
+      [
+        {
+          useId: 'use-1',
+          ownerUserId: 'owner-1',
+          machineName: 'host-a',
+          machineInstanceId: 'instance-1',
+          ack: { epoch: 'epoch-1', evidenceId: 'evidence-1' },
+        },
+      ],
+      { releaseSettled },
+    ),
+  ).rejects.toThrow('release failed');
 });

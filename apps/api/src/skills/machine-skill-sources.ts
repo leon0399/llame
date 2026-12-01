@@ -67,7 +67,10 @@ export type MachineSkillMethod = 'fs.list' | 'fs.read' | 'fs.stat';
 export type MachineSkillRequest = <M extends MachineSkillMethod>(
   method: M,
   params: MachineMethodParams[M],
-  options?: { readonly signal?: AbortSignal },
+  options?: {
+    readonly signal?: AbortSignal;
+    readonly controlRead?: boolean;
+  },
 ) => Promise<JsonValue>;
 
 /** Bound on the requests one snapshot may spend; each is an SSH round trip. */
@@ -420,7 +423,7 @@ class MachineSkillSnapshot implements SkillCatalogFileSystem {
       this.options.request(
         'fs.list',
         { envelope: this.options.envelope, path: filePath },
-        { signal: this.options.signal },
+        { signal: this.options.signal, controlRead: true },
       ),
     );
   }
@@ -441,7 +444,7 @@ class MachineSkillSnapshot implements SkillCatalogFileSystem {
             selector: RAW_READ_SELECTOR,
           },
         },
-        { signal: this.options.signal },
+        { signal: this.options.signal, controlRead: true },
       ),
     );
   }
@@ -451,7 +454,7 @@ class MachineSkillSnapshot implements SkillCatalogFileSystem {
       this.options.request(
         'fs.stat',
         { envelope: this.options.envelope, path: filePath },
-        { signal: this.options.signal },
+        { signal: this.options.signal, controlRead: true },
       ),
     );
   }

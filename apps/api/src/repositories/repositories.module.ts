@@ -10,6 +10,7 @@ import { CheckoutsService } from './checkouts.service';
 import { RepositoriesController } from './repositories.controller';
 import { RepositoriesService } from './repositories.service';
 import { WorktreeRemovalService } from './worktree-removal.service';
+import { WorktreeRemovalCoordinator } from './worktree-removal-coordinator';
 
 /**
  * The repository catalog, its aliases, and the checkouts where a repository
@@ -28,6 +29,7 @@ import { WorktreeRemovalService } from './worktree-removal.service';
     CheckoutInventoryService,
     CheckoutRegistrationService,
     WorktreeRemovalService,
+    WorktreeRemovalCoordinator,
     WorkspaceEntryAdmission,
   ],
 })

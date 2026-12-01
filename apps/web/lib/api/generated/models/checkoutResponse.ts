@@ -7,6 +7,7 @@
  */
 import type { CheckoutResponseKind } from "./checkoutResponseKind";
 import type { CheckoutResponseOrigin } from "./checkoutResponseOrigin";
+import type { CheckoutResponseRemovalState } from "./checkoutResponseRemovalState";
 
 export interface CheckoutResponse {
   id: string;
@@ -36,6 +37,11 @@ export interface CheckoutResponse {
    * @nullable
    */
   leaseChatId: string | null;
+  /**
+   * The current protected removal state, when one exists.
+   * @nullable
+   */
+  removalState: CheckoutResponseRemovalState;
   createdAt: string;
   updatedAt: string;
 }

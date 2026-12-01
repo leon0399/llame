@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1
  */
 import type { CheckoutWorktreeOwnerMetadataResponseKind } from "./checkoutWorktreeOwnerMetadataResponseKind";
+import type { CheckoutWorktreeOwnerMetadataResponseRemovalState } from "./checkoutWorktreeOwnerMetadataResponseRemovalState";
 
 export interface CheckoutWorktreeOwnerMetadataResponse {
   id: string;
@@ -18,4 +19,6 @@ export interface CheckoutWorktreeOwnerMetadataResponse {
   chatIds: string[];
   /** @nullable */
   leaseChatId: string | null;
+  /** @nullable */
+  removalState: CheckoutWorktreeOwnerMetadataResponseRemovalState;
 }

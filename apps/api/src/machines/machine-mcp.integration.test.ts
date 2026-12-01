@@ -75,6 +75,7 @@ describe('MCP OpenSession on the local daemon', () => {
       machine: 'mcp-test',
       root,
       server: 'fixture',
+      kind: 'stdio',
       envelope: { budgetMs: BUDGET_MS },
     });
 

@@ -27,6 +27,7 @@ const summary: CheckoutSummary = {
   updatedAt: new Date('2026-10-24T00:00:00.000Z'),
   chatIds: ['chat-a', 'chat-b'],
   leaseChatId: 'chat-c',
+  removalState: null,
 };
 
 const response: CheckoutResponse = {
@@ -41,6 +42,7 @@ const response: CheckoutResponse = {
   worktreeBase: summary.worktreeBase,
   chatIds: ['chat-a', 'chat-b'],
   leaseChatId: summary.leaseChatId,
+  removalState: summary.removalState,
   createdAt: summary.createdAt,
   updatedAt: summary.updatedAt,
 };
@@ -165,6 +167,7 @@ describe('CheckoutsController', () => {
       worktreeBase: response.worktreeBase,
       chatIds: response.chatIds,
       leaseChatId: response.leaseChatId,
+      removalState: response.removalState,
       createdAt: response.createdAt,
       updatedAt: response.updatedAt,
     };
@@ -204,7 +207,24 @@ describe('CheckoutsController', () => {
       controller.removeCheckoutWorktree('owner-a', summary.id),
     ).resolves.toBeUndefined();
 
-    expect(remove).toHaveBeenCalledWith('owner-a', summary.id);
+    expect(remove).toHaveBeenCalledWith('owner-a', summary.id, false);
+  });
+
+  it('forwards only an explicit true force query', async () => {
+    const { controller, remove } = makeController();
+    await controller.removeCheckoutWorktree('owner-a', summary.id, 'true');
+    expect(remove).toHaveBeenCalledWith('owner-a', summary.id, true);
+  });
+
+  it('rejects repeated force values before calling removal', async () => {
+    const { controller, remove } = makeController();
+    await expect(
+      controller.removeCheckoutWorktree('owner-a', summary.id, [
+        'true',
+        'false',
+      ]),
+    ).rejects.toThrow('force must be a single true or false query parameter.');
+    expect(remove).not.toHaveBeenCalled();
   });
 
   it('deletes the row through the service and answers no body', async () => {
@@ -227,6 +247,7 @@ describe('CheckoutsController', () => {
       parentCheckoutId: response.parentCheckoutId,
       chatIds: response.chatIds,
       leaseChatId: response.leaseChatId,
+      removalState: response.removalState,
     };
 
     const read = vi.fn<CheckoutInventoryService['read']>().mockResolvedValue({

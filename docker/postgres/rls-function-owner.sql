@@ -90,3 +90,7 @@ GRANT EXECUTE ON FUNCTION llame_org_unit_is_fresh_root(uuid) TO app;
 -- Execution/removal exclusion reads all owners but returns only a conflict bit.
 ALTER FUNCTION llame_execution_path_conflict(text, uuid) OWNER TO app_rls;
 GRANT EXECUTE ON FUNCTION llame_execution_path_conflict(text, uuid) TO app;
+
+-- Operator recovery resolves one opaque record ID to its owner, never a path.
+ALTER FUNCTION llame_execution_path_owner(text, uuid) OWNER TO app_rls;
+GRANT EXECUTE ON FUNCTION llame_execution_path_owner(text, uuid) TO app;

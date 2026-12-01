@@ -2,11 +2,11 @@
 
 //! Linux-only physical-directory evidence used by safe removal coordination.
 //!
-//! A [`PhysicalDirectory`] owns an open descriptor for an existing directory,
-//! the statx identity observed through that descriptor, and the mount topology
-//! used to map the directory to a filesystem-relative location. The path and
-//! topology stay private so this evidence cannot accidentally become owner or
-//! model output.
+//! A [`PhysicalPath`] owns an open descriptor for an existing path, or for the
+//! nearest existing directory when a file target is initially missing. It also
+//! retains the statx identity and mount topology used to map the full target
+//! to a filesystem-relative location. The path and topology stay private so
+//! this evidence cannot accidentally become owner or model output.
 
 use std::{
     collections::HashSet,
@@ -57,6 +57,8 @@ pub enum PhysicalPathError {
     DirectoryMissing,
     #[error("physical path is not a directory")]
     NotDirectory,
+    #[error("physical path is not a regular file")]
+    NotRegularFile,
     #[error("physical directory cannot be observed")]
     DirectoryUnavailable,
     #[error("physical identity is unsupported")]
@@ -127,19 +129,29 @@ struct PhysicalLocation {
     filesystem_relative: PathBuf,
 }
 
-/// An existing directory pinned by an open descriptor and a mount snapshot.
-pub struct PhysicalDirectory {
+/// Kind of physical target protected by one observation.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum PhysicalPathKind {
+    Directory,
+    File,
+    Missing,
+}
+
+/// An existing or initially missing path pinned by an fd-backed observation.
+pub struct PhysicalPath {
     fd: File,
     path: PathBuf,
+    anchor_path: PathBuf,
     identity: DirectoryIdentity,
     location: PhysicalLocation,
+    kind: PhysicalPathKind,
     topology: Arc<MountTopology>,
 }
 
-impl fmt::Debug for PhysicalDirectory {
+impl fmt::Debug for PhysicalPath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
-            .debug_struct("PhysicalDirectory")
+            .debug_struct("PhysicalPath")
             .field(
                 "device",
                 &format_args!(
@@ -149,6 +161,7 @@ impl fmt::Debug for PhysicalDirectory {
             )
             .field("inode", &self.identity.inode)
             .field("mount_id", &self.identity.mount_id)
+            .field("kind", &self.kind)
             .finish_non_exhaustive()
     }
 }
@@ -275,7 +288,7 @@ impl MountTopology {
     }
 }
 
-impl PhysicalDirectory {
+impl PhysicalPath {
     /// Opens and observes an existing directory with the current topology.
     pub fn observe(path: &Path) -> Result<Self, PhysicalPathError> {
         let topology = Arc::new(MountTopology::current()?);
@@ -288,15 +301,38 @@ impl PhysicalDirectory {
         topology: Arc<MountTopology>,
     ) -> Result<Self, PhysicalPathError> {
         let path = normalize_path(path)?;
-        let (fd, identity) = open_directory(&path)?;
-        let location = topology.location_for(&path, identity)?;
-        Ok(Self {
-            fd,
-            path,
-            identity,
-            location,
-            topology,
-        })
+        let opened = open_path(&path)?;
+        if opened.kind != OpenedKind::Directory {
+            return Err(PhysicalPathError::NotDirectory);
+        }
+        Self::from_existing(path, topology, opened, PhysicalPathKind::Directory)
+    }
+
+    /// Opens and observes an existing regular file or an initially missing file target.
+    pub fn observe_file(path: &Path) -> Result<Self, PhysicalPathError> {
+        let topology = Arc::new(MountTopology::current()?);
+        Self::observe_file_against(path, topology)
+    }
+
+    /// Opens and observes a file target against a shared topology snapshot.
+    pub fn observe_file_against(
+        path: &Path,
+        topology: Arc<MountTopology>,
+    ) -> Result<Self, PhysicalPathError> {
+        let path = normalize_path(path)?;
+        match open_path(&path) {
+            Ok(opened) if opened.kind == OpenedKind::RegularFile => {
+                Self::from_existing(path, topology, opened, PhysicalPathKind::File)
+            }
+            Ok(_) => Err(PhysicalPathError::NotRegularFile),
+            Err(PhysicalPathError::DirectoryMissing) => Self::from_missing(path, topology),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// Returns the target class captured by this observation.
+    pub const fn kind(&self) -> PhysicalPathKind {
+        self.kind
     }
 
     /// Validates this descriptor, path, and topology against a supplied snapshot.
@@ -328,7 +364,27 @@ impl PhysicalDirectory {
     ) -> Result<bool, PhysicalPathError> {
         self.validate_against(topology)?;
         other.validate_against(topology)?;
-        Ok(physical_locations_overlap(&self.location, &other.location))
+        let same_file = self
+            .file_identity()
+            .zip(other.file_identity())
+            .is_some_and(|(left, right)| left == right);
+        Ok(physical_locations_overlap(&self.location, &other.location) || same_file)
+    }
+
+    /// Checks directional containment after validating both physical observations.
+    pub fn contains_against(
+        &self,
+        other: &Self,
+        topology: &MountTopology,
+    ) -> Result<bool, PhysicalPathError> {
+        self.validate_against(topology)?;
+        other.validate_against(topology)?;
+        Ok(self.kind == PhysicalPathKind::Directory
+            && self.location.device == other.location.device
+            && other
+                .location
+                .filesystem_relative
+                .starts_with(&self.location.filesystem_relative))
     }
 
     /// Returns the current mount-boundary state after validating this observation.
@@ -357,6 +413,9 @@ impl PhysicalDirectory {
         &self,
         topology: &MountTopology,
     ) -> Result<(), PhysicalPathError> {
+        if self.kind != PhysicalPathKind::Directory {
+            return Err(PhysicalPathError::NotDirectory);
+        }
         match self.mount_boundary_against(topology)? {
             MountBoundary::Clear => Ok(()),
             MountBoundary::Target => Err(PhysicalPathError::MountedTarget),
@@ -364,21 +423,133 @@ impl PhysicalDirectory {
         }
     }
 
+    fn from_existing(
+        path: PathBuf,
+        topology: Arc<MountTopology>,
+        opened: OpenedPath,
+        kind: PhysicalPathKind,
+    ) -> Result<Self, PhysicalPathError> {
+        let location = topology.location_for(&path, opened.identity)?;
+        Ok(Self {
+            fd: opened.fd,
+            anchor_path: path.clone(),
+            path,
+            identity: opened.identity,
+            location,
+            kind,
+            topology,
+        })
+    }
+
+    fn from_missing(
+        path: PathBuf,
+        topology: Arc<MountTopology>,
+    ) -> Result<Self, PhysicalPathError> {
+        let anchor = find_anchor(&path, &topology)?;
+        let location = append_location(&anchor.location, &anchor.suffix);
+        Ok(Self {
+            fd: anchor.fd,
+            anchor_path: anchor.path,
+            path,
+            identity: anchor.identity,
+            location,
+            kind: PhysicalPathKind::Missing,
+            topology,
+        })
+    }
+
     fn validate_identity(&self, topology: &MountTopology) -> Result<(), PhysicalPathError> {
-        let pinned = stat_directory(&self.fd)?;
+        let pinned = stat_path(&self.fd)?.identity;
         if pinned != self.identity {
             return Err(PhysicalPathError::DirectoryChanged);
         }
-        let (current_fd, current) = open_directory(&self.path)?;
-        if current != self.identity {
+        let anchor = open_path(&self.anchor_path).map_err(map_missing_to_changed)?;
+        let expected_anchor_kind = if self.kind == PhysicalPathKind::File {
+            OpenedKind::RegularFile
+        } else {
+            OpenedKind::Directory
+        };
+        if anchor.kind != expected_anchor_kind {
+            drop(anchor.fd);
             return Err(PhysicalPathError::DirectoryChanged);
         }
-        let location = topology.location_for(&self.path, current)?;
+        if anchor.identity != self.identity {
+            drop(anchor.fd);
+            return Err(PhysicalPathError::DirectoryChanged);
+        }
+        drop(anchor.fd);
+
+        match self.kind {
+            PhysicalPathKind::Directory => self.validate_existing(topology, OpenedKind::Directory),
+            PhysicalPathKind::File => self.validate_existing(topology, OpenedKind::RegularFile),
+            PhysicalPathKind::Missing => self.validate_missing(topology),
+        }
+    }
+
+    fn validate_existing(
+        &self,
+        topology: &MountTopology,
+        expected: OpenedKind,
+    ) -> Result<(), PhysicalPathError> {
+        let opened = open_path(&self.path).map_err(map_missing_to_changed)?;
+        if opened.kind != expected {
+            return Err(match expected {
+                OpenedKind::Directory => PhysicalPathError::NotDirectory,
+                OpenedKind::RegularFile => PhysicalPathError::NotRegularFile,
+                OpenedKind::Other => PhysicalPathError::IdentityUnavailable,
+            });
+        }
+        if opened.identity != self.identity {
+            return Err(PhysicalPathError::DirectoryChanged);
+        }
+        let location = topology.location_for(&self.path, opened.identity)?;
         if location != self.location {
             return Err(PhysicalPathError::DirectoryChanged);
         }
-        drop(current_fd);
+        drop(opened.fd);
         Ok(())
+    }
+
+    fn validate_missing(&self, topology: &MountTopology) -> Result<(), PhysicalPathError> {
+        match open_path(&self.path) {
+            Ok(opened) if opened.kind == OpenedKind::RegularFile => {
+                let location = topology.location_for(&self.path, opened.identity)?;
+                if location != self.location {
+                    return Err(PhysicalPathError::DirectoryChanged);
+                }
+                drop(opened.fd);
+                Ok(())
+            }
+            Ok(opened) => {
+                drop(opened.fd);
+                Err(PhysicalPathError::NotRegularFile)
+            }
+            Err(PhysicalPathError::DirectoryMissing) => {
+                let anchor = find_anchor(&self.path, topology)?;
+                let location = append_location(&anchor.location, &anchor.suffix);
+                if anchor.identity != self.identity || location != self.location {
+                    return Err(PhysicalPathError::DirectoryChanged);
+                }
+                drop(anchor.fd);
+                Ok(())
+            }
+            Err(error) => Err(error),
+        }
+    }
+
+    const fn file_identity(&self) -> Option<DirectoryIdentity> {
+        match self.kind {
+            PhysicalPathKind::File => Some(self.identity),
+            PhysicalPathKind::Directory | PhysicalPathKind::Missing => None,
+        }
+    }
+}
+
+fn map_missing_to_changed(error: PhysicalPathError) -> PhysicalPathError {
+    if error == PhysicalPathError::DirectoryMissing {
+        PhysicalPathError::DirectoryChanged
+    } else {
+        error
     }
 }
 
@@ -388,8 +559,8 @@ pub fn current_mount_topology() -> Result<MountTopology, PhysicalPathError> {
 }
 
 /// Opens and observes an existing directory.
-pub fn observe_directory(path: &Path) -> Result<PhysicalDirectory, PhysicalPathError> {
-    PhysicalDirectory::observe(path)
+pub fn observe_directory(path: &Path) -> Result<PhysicalPath, PhysicalPathError> {
+    PhysicalPath::observe(path)
 }
 
 fn parse_mount_record(line: &[u8]) -> Result<MountRecord, PhysicalPathError> {
@@ -535,31 +706,127 @@ fn is_normalized_absolute(path: &Path) -> bool {
             .all(|component| matches!(component, Component::RootDir | Component::Normal(_)))
 }
 
-fn open_directory(path: &Path) -> Result<(File, DirectoryIdentity), PhysicalPathError> {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum OpenedKind {
+    Directory,
+    RegularFile,
+    Other,
+}
+
+struct OpenedPath {
+    fd: File,
+    identity: DirectoryIdentity,
+    kind: OpenedKind,
+}
+
+struct Anchor {
+    fd: File,
+    path: PathBuf,
+    identity: DirectoryIdentity,
+    location: PhysicalLocation,
+    suffix: PathBuf,
+}
+
+fn append_location(base: &PhysicalLocation, suffix: &Path) -> PhysicalLocation {
+    PhysicalLocation {
+        device: base.device,
+        filesystem_relative: if suffix.as_os_str().is_empty() {
+            base.filesystem_relative.clone()
+        } else {
+            base.filesystem_relative.join(suffix)
+        },
+    }
+}
+
+fn find_anchor(path: &Path, topology: &MountTopology) -> Result<Anchor, PhysicalPathError> {
+    let mut candidate = path.to_path_buf();
+    let mut suffix = PathBuf::new();
+    loop {
+        match open_path(&candidate) {
+            Ok(opened) if opened.kind == OpenedKind::Directory => {
+                let location = topology.location_for(&candidate, opened.identity)?;
+                return Ok(Anchor {
+                    fd: opened.fd,
+                    path: candidate,
+                    identity: opened.identity,
+                    location,
+                    suffix,
+                });
+            }
+            Ok(opened) => {
+                drop(opened.fd);
+                return Err(PhysicalPathError::NotDirectory);
+            }
+            Err(PhysicalPathError::DirectoryMissing) => {
+                let name = candidate
+                    .file_name()
+                    .ok_or(PhysicalPathError::DirectoryMissing)?;
+                let parent = candidate
+                    .parent()
+                    .ok_or(PhysicalPathError::DirectoryMissing)?;
+                let mut next_suffix = PathBuf::from(name);
+                next_suffix.push(&suffix);
+                suffix = next_suffix;
+                candidate = parent.to_path_buf();
+            }
+            Err(error) => return Err(error),
+        }
+    }
+}
+
+fn open_path(path: &Path) -> Result<OpenedPath, PhysicalPathError> {
     let fd = rustix_fs::open(
         path,
-        OFlags::PATH | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+        OFlags::PATH | OFlags::NOFOLLOW | OFlags::CLOEXEC,
         Mode::empty(),
     )
     .map_err(map_open_error)?;
     let file = File::from(fd);
-    let identity = stat_directory(&file)?;
-    Ok((file, identity))
+    let observed = stat_path(&file)?;
+    Ok(OpenedPath {
+        fd: file,
+        identity: observed.identity,
+        kind: observed.kind,
+    })
 }
 
-fn stat_directory(file: &File) -> Result<DirectoryIdentity, PhysicalPathError> {
+struct StatPath {
+    identity: DirectoryIdentity,
+    kind: OpenedKind,
+}
+
+fn stat_path(file: &File) -> Result<StatPath, PhysicalPathError> {
     let required = required_statx_mask();
     let stat = rustix_fs::statx(file, "", AtFlags::EMPTY_PATH, required).map_err(map_stat_error)?;
     if !StatxFlags::from_bits_retain(stat.stx_mask).contains(required) {
         return Err(PhysicalPathError::Unsupported);
     }
-    if FileType::from_raw_mode(u32::from(stat.stx_mode)) != FileType::Directory {
-        return Err(PhysicalPathError::NotDirectory);
-    }
     if stat.stx_ino == 0 || stat.stx_mnt_id == 0 {
         return Err(PhysicalPathError::IdentityUnavailable);
     }
-    Ok(identity_from_stat(&stat))
+    let kind = match FileType::from_raw_mode(u32::from(stat.stx_mode)) {
+        FileType::Directory => OpenedKind::Directory,
+        FileType::RegularFile => OpenedKind::RegularFile,
+        FileType::Symlink
+        | FileType::Fifo
+        | FileType::Socket
+        | FileType::CharacterDevice
+        | FileType::BlockDevice
+        | FileType::Unknown => OpenedKind::Other,
+    };
+    Ok(StatPath {
+        identity: identity_from_stat(&stat),
+        kind,
+    })
+}
+
+#[cfg(test)]
+fn stat_directory(file: &File) -> Result<DirectoryIdentity, PhysicalPathError> {
+    let observed = stat_path(file)?;
+    if observed.kind != OpenedKind::Directory {
+        return Err(PhysicalPathError::NotDirectory);
+    }
+    Ok(observed.identity)
 }
 
 const fn identity_from_stat(stat: &Statx) -> DirectoryIdentity {
@@ -848,7 +1115,7 @@ mod tests {
         let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
         let target = temporary.path().join("target");
         fs::create_dir(&target).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
-        let observation = PhysicalDirectory::observe(&target)?;
+        let observation = PhysicalPath::observe(&target)?;
         observation.validate_current()?;
         assert_eq!(observation.mount_boundary()?, MountBoundary::Clear);
         Ok(())
@@ -860,7 +1127,7 @@ mod tests {
         let target = temporary.path().join("target");
         let moved = temporary.path().join("moved");
         fs::create_dir(&target).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
-        let observation = PhysicalDirectory::observe(&target)?;
+        let observation = PhysicalPath::observe(&target)?;
         fs::rename(&target, &moved).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
         fs::create_dir(&target).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
         assert_eq!(
@@ -876,7 +1143,7 @@ mod tests {
         let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
         let target = temporary.path().join("target");
         fs::create_dir(&target).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
-        let observation = PhysicalDirectory::observe(&target)?;
+        let observation = PhysicalPath::observe(&target)?;
         let mut changed = (*observation.topology).clone();
         changed.mounts.push(MountRecord {
             id: u64::MAX,
@@ -897,13 +1164,92 @@ mod tests {
         let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
         let target = temporary.path().join("private");
         fs::create_dir(&target).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
-        let observation = PhysicalDirectory::observe(&target)?;
+        let observation = PhysicalPath::observe(&target)?;
         let debug = format!("{observation:?}");
         assert!(!debug.contains(temporary.path().to_string_lossy().as_ref()));
         assert_eq!(
             PhysicalPathError::DirectoryChanged.to_string(),
             "physical directory changed"
         );
+        Ok(())
+    }
+
+    #[test]
+    fn observes_and_revalidates_an_existing_regular_file() -> Result<(), PhysicalPathError> {
+        let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let target = temporary.path().join("file");
+        fs::write(&target, b"content").map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let observation = PhysicalPath::observe_file(&target)?;
+        assert_eq!(observation.kind(), PhysicalPathKind::File);
+        observation.validate_current()?;
+        Ok(())
+    }
+
+    #[test]
+    fn missing_file_target_is_anchored_and_may_be_created() -> Result<(), PhysicalPathError> {
+        let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let target = temporary.path().join("new-file");
+        let observation = PhysicalPath::observe_file(&target)?;
+        assert_eq!(observation.kind(), PhysicalPathKind::Missing);
+        observation.validate_current()?;
+        fs::write(&target, b"created").map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        observation.validate_current()?;
+        Ok(())
+    }
+
+    #[test]
+    fn missing_file_siblings_have_distinct_physical_locations() -> Result<(), PhysicalPathError> {
+        let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let left = temporary.path().join("left");
+        let right = temporary.path().join("right");
+        let left_observation = PhysicalPath::observe_file(&left)?;
+        let right_observation = PhysicalPath::observe_file(&right)?;
+        assert!(!left_observation.overlaps(&right_observation)?);
+        Ok(())
+    }
+
+    #[test]
+    fn replacing_an_existing_file_refuses_validation() -> Result<(), PhysicalPathError> {
+        let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let target = temporary.path().join("file");
+        let moved = temporary.path().join("moved");
+        fs::write(&target, b"old").map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let observation = PhysicalPath::observe_file(&target)?;
+        fs::rename(&target, &moved).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        fs::write(&target, b"new").map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        assert_eq!(
+            observation.validate_current().err(),
+            Some(PhysicalPathError::DirectoryChanged)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn hard_linked_regular_files_overlap_by_identity() -> Result<(), PhysicalPathError> {
+        let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let left = temporary.path().join("left");
+        let right = temporary.path().join("right");
+        fs::write(&left, b"content").map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        fs::hard_link(&left, &right).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let left_observation = PhysicalPath::observe_file(&left)?;
+        let right_observation = PhysicalPath::observe_file(&right)?;
+        assert!(left_observation.overlaps(&right_observation)?);
+        Ok(())
+    }
+
+    #[test]
+    fn replacing_a_missing_file_anchor_with_a_redirect_refuses_validation()
+    -> Result<(), PhysicalPathError> {
+        let temporary = tempfile::tempdir().map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let anchor = temporary.path().join("anchor");
+        let moved = temporary.path().join("moved");
+        let target = anchor.join("new-file");
+        fs::create_dir(&anchor).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        let observation = PhysicalPath::observe_file(&target)?;
+        fs::rename(&anchor, &moved).map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        std::os::unix::fs::symlink(&moved, &anchor)
+            .map_err(|_| PhysicalPathError::DirectoryUnavailable)?;
+        assert!(observation.validate_current().is_err());
         Ok(())
     }
 }

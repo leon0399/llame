@@ -4,6 +4,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -61,19 +62,18 @@ import { type SendableDeliveryMode } from './dto/chat-deliveries.dto';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { createRunForMessage, runSelectionFields } from './run-creation';
 import { storeSelectionUpdate } from './selection-update';
+import { ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
+import {
+  admitPendingRoot,
+  type AcceptedRun,
+  type PendingRootAdmission,
+} from './run-root-admission';
 
 /**
  * A Run that passed admission, and the identity its dispatch needs: what
  * `finalizeAcceptedRun` consumes, and what a follow-up admission returns.
  */
-export type AcceptedRun = {
-  runId: string;
-  userMessage: RunUserMessage;
-  chatId: string;
-  userId: string;
-  modelId: string;
-  abortSignal?: AbortSignal;
-};
+export type { AcceptedRun } from './run-root-admission';
 
 /** A message as a caller sent it: parts are untrusted until sanitized. */
 export type ChatMessageInput = {
@@ -141,6 +141,7 @@ type PersistUserMessageAndRunResult = {
   userMessage: RunUserMessage;
   /** The model the first segment serves, as admission resolved it. */
   modelId: string;
+  readonly rootAdmission?: PendingRootAdmission;
 };
 
 /**
@@ -201,6 +202,9 @@ export class ChatLoopService {
     private readonly media: MediaDescriber,
     @Inject(RunWaitService)
     private readonly runWait: Pick<RunWaitService, 'wakeForChatInTransaction'>,
+    @Optional()
+    @Inject(ExecutionPathAdmissionService)
+    private readonly executionPaths?: ExecutionPathAdmissionService,
   ) {}
 
   /**
@@ -319,6 +323,7 @@ export class ChatLoopService {
     }
 
     const { runId, userMessage } = admitted;
+    await admitPendingRoot(this.executionPaths, admitted.rootAdmission);
     await this.dispatch.dispatch({
       runId,
       chatId: input.chatId,
@@ -354,6 +359,7 @@ export class ChatLoopService {
    * orphaned user-only turn (failed run) is caught by the discovery sweep.
    */
   async finalizeAcceptedRun(input: AcceptedRun): Promise<ChatMessageStream> {
+    await admitPendingRoot(this.executionPaths, input.rootAdmission);
     await this.dispatch.dispatch({
       runId: input.runId,
       chatId: input.chatId,
@@ -513,13 +519,14 @@ export class ChatLoopService {
     userMessage: Message,
     selection: ResolvedSendSettings,
   ): Promise<PersistUserMessageAndRunResult> {
-    const { run } = await createRunForMessage(
+    const { rootAdmission, run } = await createRunForMessage(
       tx,
       {
         userId: input.userId,
         chatId: input.chatId,
         ...runSelectionFields(selection),
         targetRunId: input.targetRunId,
+        executionPaths: this.executionPaths,
       },
       userMessage,
     );
@@ -534,8 +541,10 @@ export class ChatLoopService {
       runId: run.id,
       userMessage: toRunUserMessage(userMessage),
       modelId: selection.modelId,
+      ...(rootAdmission !== undefined && { rootAdmission }),
     };
   }
+
   /**
    * The single-flight step of admission. A send without `delivery` answers 409
    * while a live Run holds the slot. A delivery send claims the slot and, when

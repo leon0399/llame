@@ -207,9 +207,24 @@ export type McpTransportServerClientConfig = {
    * the server refused the call.
    */
   readonly unavailable?: () => boolean;
+  /** Private Machine-stdio capability; never serialized into MCP JSON. */
+  readonly nativePath?: () => McpNativePathCapability | undefined;
   readonly onDisconnect?: () => void;
   readonly signal?: AbortSignal;
 };
+
+export type McpExecutionPathAck = Readonly<{
+  epoch: string;
+  evidenceId: string;
+}>;
+
+export type McpNativePathCapability = Readonly<{
+  canonicalPath: string;
+  withExecutionPathAck<T>(
+    ack: McpExecutionPathAck,
+    operation: () => Promise<T>,
+  ): Promise<T>;
+}>;
 
 type ProtectedValueState = {
   sessionId?: string;
@@ -1202,16 +1217,22 @@ async function assertSupportedTransportProtocolVersion(
 
 export class McpServerClient {
   private closePromise: Promise<void> | undefined;
+  private readonly serverId: string;
+  private readonly configuredProtectedValues: ReadonlyArray<string>;
+  private readonly client: MCPClient;
 
   private readonly protectedValueState: ProtectedValueState;
   private readonly discoveryByteState: DiscoveryByteState;
   private readonly disconnectState: DisconnectState;
   private readonly closeController: AbortController;
   private readonly unavailable: (() => boolean) | undefined;
+  private readonly nativePathCapability:
+    | (() => McpNativePathCapability | undefined)
+    | undefined;
 
-  private constructor(
-    private readonly serverId: string,
-    private readonly configuredProtectedValues: ReadonlyArray<string>,
+  private constructor(input: {
+    serverId: string;
+    configuredProtectedValues: ReadonlyArray<string>;
     connectionState: Pick<
       ConnectionState,
       | 'protectedValueState'
@@ -1219,33 +1240,42 @@ export class McpServerClient {
       | 'disconnectState'
       | 'closeController'
       | 'unavailable'
-    >,
-    private readonly client: MCPClient,
-  ) {
-    this.protectedValueState = connectionState.protectedValueState;
-    this.discoveryByteState = connectionState.discoveryByteState;
-    this.disconnectState = connectionState.disconnectState;
-    this.closeController = connectionState.closeController;
-    this.unavailable = connectionState.unavailable;
+    >;
+    nativePathCapability:
+      | (() => McpNativePathCapability | undefined)
+      | undefined;
+    client: MCPClient;
+  }) {
+    this.protectedValueState = input.connectionState.protectedValueState;
+    this.discoveryByteState = input.connectionState.discoveryByteState;
+    this.disconnectState = input.connectionState.disconnectState;
+    this.closeController = input.connectionState.closeController;
+    this.unavailable = input.connectionState.unavailable;
+    this.nativePathCapability = input.nativePathCapability;
+    this.serverId = input.serverId;
+    this.configuredProtectedValues = input.configuredProtectedValues;
+    this.client = input.client;
   }
 
-  private static finishConnection(
-    serverId: string,
-    configuredProtectedValues: ReadonlyArray<string>,
-    state: ConnectionState,
-    client: MCPClient,
-  ): McpServerClient {
-    state.disconnectState.connected = true;
+  private static finishConnection(input: {
+    serverId: string;
+    configuredProtectedValues: ReadonlyArray<string>;
+    state: ConnectionState;
+    client: MCPClient;
+    nativePathCapability?: () => McpNativePathCapability | undefined;
+  }): McpServerClient {
+    input.state.disconnectState.connected = true;
 
-    const connectedClient = new McpServerClient(
-      serverId,
-      configuredProtectedValues,
-      state,
-      client,
-    );
+    const connectedClient = new McpServerClient({
+      serverId: input.serverId,
+      configuredProtectedValues: input.configuredProtectedValues,
+      connectionState: input.state,
+      nativePathCapability: input.nativePathCapability,
+      client: input.client,
+    });
 
-    if (state.disconnectState.pending) {
-      setTimeout(state.notifyDisconnect, 0);
+    if (input.state.disconnectState.pending) {
+      setTimeout(input.state.notifyDisconnect, 0);
     }
 
     return connectedClient;
@@ -1288,12 +1318,12 @@ export class McpServerClient {
       config.signal,
     );
 
-    return McpServerClient.finishConnection(
-      config.serverId,
+    return McpServerClient.finishConnection({
+      serverId: config.serverId,
       configuredProtectedValues,
       state,
       client,
-    );
+    });
   }
 
   /**
@@ -1348,12 +1378,12 @@ export class McpServerClient {
       clientOnClose?.();
     };
 
-    return McpServerClient.finishConnection(
-      config.serverId,
+    return McpServerClient.finishConnection({
+      serverId: config.serverId,
       configuredProtectedValues,
       state,
       client,
-    );
+    });
   }
 
   /**
@@ -1398,7 +1428,17 @@ export class McpServerClient {
       clientOnClose?.();
     };
 
-    return McpServerClient.finishConnection(config.serverId, [], state, client);
+    return McpServerClient.finishConnection({
+      serverId: config.serverId,
+      configuredProtectedValues: [],
+      state,
+      client,
+      nativePathCapability: config.nativePath,
+    });
+  }
+
+  nativePath(): McpNativePathCapability | undefined {
+    return this.nativePathCapability?.();
   }
 
   async discover(

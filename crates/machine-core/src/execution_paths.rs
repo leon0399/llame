@@ -3,6 +3,7 @@
 use std::{
     collections::HashMap,
     fmt,
+    path::Path,
     sync::{Arc, Mutex, MutexGuard, TryLockError},
 };
 
@@ -11,7 +12,7 @@ use uuid::Uuid;
 
 use crate::{
     GuardedPath, PathKind, RootGuard,
-    physical_paths::{MountTopology, PhysicalDirectory, PhysicalPathError},
+    physical_paths::{MountTopology, PhysicalPath, PhysicalPathError},
 };
 
 const DEFAULT_CAPACITY: usize = 256;
@@ -23,6 +24,40 @@ const MAX_IDENTIFIER_BYTES: usize = 256;
 pub struct ExecutionPathAck {
     epoch: Uuid,
     evidence_id: Uuid,
+}
+
+/// A daemon-private startup proof for a process relay.
+///
+/// This binds the declared path to the directory observed before the child
+/// starts and never becomes an owner-visible value.
+pub struct ExecutionPathPathProof {
+    guarded: GuardedPath,
+    physical: PhysicalPath,
+}
+
+impl ExecutionPathPathProof {
+    pub fn canonical(&self) -> &Path {
+        &self.guarded.canonical
+    }
+
+    pub fn verify(&self, guard: &RootGuard, requested: &str) -> Result<(), ExecutionPathError> {
+        let requested = guard
+            .resolve(requested)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        if requested.canonical != self.guarded.canonical {
+            return Err(ExecutionPathError::PathAdmissionChanged);
+        }
+        guard
+            .verify_unchanged(&requested)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        guard
+            .verify_unchanged(&self.guarded)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        let topology = current_topology()?;
+        self.physical
+            .validate_against(&topology)
+            .map_err(map_physical)
+    }
 }
 
 impl ExecutionPathAck {
@@ -106,7 +141,8 @@ pub enum ExecutionPathError {
 struct UseEntry {
     ack: ExecutionPathAck,
     guarded: GuardedPath,
-    physical: PhysicalDirectory,
+    physical: PhysicalPath,
+    file_use: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -119,7 +155,7 @@ enum RemovalState {
 struct RemovalEntry {
     ack: ExecutionPathAck,
     guarded: GuardedPath,
-    physical: PhysicalDirectory,
+    physical: PhysicalPath,
     force: bool,
     state: RemovalState,
 }
@@ -129,6 +165,13 @@ struct RemovalRequest<'a> {
     guard: &'a RootGuard,
     guarded: GuardedPath,
     force: bool,
+}
+
+struct UseRequest<'a> {
+    use_id: &'a str,
+    guard: &'a RootGuard,
+    guarded: GuardedPath,
+    file_use: bool,
 }
 
 struct RemovalVerification<'a> {
@@ -196,6 +239,28 @@ impl ExecutionPathRegistry {
         self.epoch
     }
 
+    /// Captures the private physical proof for a daemon-owned process cwd.
+    pub fn capture_path_proof(
+        &self,
+        guard: &RootGuard,
+        path: &str,
+    ) -> Result<ExecutionPathPathProof, ExecutionPathError> {
+        let guarded = guard
+            .resolve(path)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        guard
+            .verify_unchanged(&guarded)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        let topology = current_topology()?;
+        let physical = observe_path(&guarded, Arc::clone(&topology), false)?;
+        guard
+            .verify_unchanged(&guarded)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        physical.validate_against(&topology).map_err(map_physical)?;
+
+        Ok(ExecutionPathPathProof { guarded, physical })
+    }
+
     /// Records a use before an acknowledgement is returned to the caller.
     pub fn register_use(
         &self,
@@ -207,22 +272,59 @@ impl ExecutionPathRegistry {
         let guarded = guard
             .resolve(path)
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
-        self.register_use_locked(&mut state, use_id, guard, guarded)
+        self.register_use_locked(
+            &mut state,
+            UseRequest {
+                use_id,
+                guard,
+                guarded,
+                file_use: false,
+            },
+        )
+    }
+
+    /// Records a regular-file use, including an initially missing write target.
+    pub fn register_file_use(
+        &self,
+        use_id: &str,
+        guard: &RootGuard,
+        path: &str,
+    ) -> Result<ExecutionPathAck, ExecutionPathError> {
+        let mut state = self.lock()?;
+        let guarded = guard
+            .resolve_file(path)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        ensure_file_path(&guarded)?;
+        self.register_use_locked(
+            &mut state,
+            UseRequest {
+                use_id,
+                guard,
+                guarded,
+                file_use: true,
+            },
+        )
     }
 
     fn register_use_locked(
         &self,
         state: &mut RegistryState,
-        use_id: &str,
-        guard: &RootGuard,
-        guarded: GuardedPath,
+        request: UseRequest<'_>,
     ) -> Result<ExecutionPathAck, ExecutionPathError> {
+        let UseRequest {
+            use_id,
+            guard,
+            guarded,
+            file_use,
+        } = request;
         validate_identifier(use_id)?;
         guard
             .verify_unchanged(&guarded)
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
         if let Some(existing) = state.uses.get(use_id) {
-            return if existing.guarded.canonical == guarded.canonical {
+            return if existing.guarded.canonical == guarded.canonical
+                && existing.file_use == file_use
+            {
                 Ok(existing.ack)
             } else {
                 Err(ExecutionPathError::IdentifierConflict)
@@ -234,7 +336,7 @@ impl ExecutionPathRegistry {
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
         verify_active_removal_guards(state, guard)?;
         let topology = current_topology()?;
-        let physical = observe_directory(&guarded, Arc::clone(&topology))?;
+        let physical = observe_path(&guarded, Arc::clone(&topology), file_use)?;
         guard
             .verify_unchanged(&guarded)
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
@@ -254,6 +356,7 @@ impl ExecutionPathRegistry {
                 ack,
                 guarded,
                 physical,
+                file_use,
             },
         );
         Ok(ack)
@@ -311,7 +414,7 @@ impl ExecutionPathRegistry {
         verify_active_use_guards(state, guard)?;
         verify_active_removal_guards(state, guard)?;
         let topology = current_topology()?;
-        let physical = observe_directory(&guarded, Arc::clone(&topology))?;
+        let physical = observe_path(&guarded, Arc::clone(&topology), false)?;
         guard
             .verify_unchanged(&guarded)
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
@@ -361,7 +464,65 @@ impl ExecutionPathRegistry {
         let requested = guard
             .resolve(requested)
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
-        Self::verify_use_locked(&state, ack, guard, &requested)
+        Self::verify_use_locked(&state, ack, guard, &requested, false)
+    }
+
+    /// Revalidates a regular-file use, including a target that may now exist.
+    pub fn verify_file_use_for_path(
+        &self,
+        ack: ExecutionPathAck,
+        guard: &RootGuard,
+        requested: &str,
+    ) -> Result<(), ExecutionPathError> {
+        self.check_epoch(ack)?;
+        let state = self.lock()?;
+        let requested = guard
+            .resolve_file(requested)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        ensure_file_path(&requested)?;
+        Self::verify_use_locked(&state, ack, guard, &requested, true)
+    }
+
+    /// Verifies an exact file use or a physically contained directory read.
+    pub fn verify_read_use_for_path(
+        &self,
+        ack: ExecutionPathAck,
+        guard: &RootGuard,
+        requested: &str,
+    ) -> Result<(), ExecutionPathError> {
+        self.check_epoch(ack)?;
+        let state = self.lock()?;
+        let requested = guard
+            .resolve_file(requested)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        ensure_file_path(&requested)?;
+        let key = find_use_key(&state, ack).ok_or(ExecutionPathError::UseNotFound)?;
+        let entry = state
+            .uses
+            .get(&key)
+            .ok_or(ExecutionPathError::UseNotFound)?;
+        Self::verify_use_locked(&state, ack, guard, &entry.guarded, true)?;
+        if requested.canonical == entry.guarded.canonical {
+            return Ok(());
+        }
+        if entry.guarded.kind != PathKind::Directory
+            || !requested.canonical.starts_with(&entry.guarded.canonical)
+        {
+            return Err(ExecutionPathError::RequestMismatch);
+        }
+        guard
+            .verify_unchanged(&requested)
+            .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
+        let topology = current_topology()?;
+        let physical = observe_path(&requested, topology.clone(), true)?;
+        if !entry
+            .physical
+            .contains_against(&physical, &topology)
+            .map_err(map_physical)?
+        {
+            return Err(ExecutionPathError::RequestMismatch);
+        }
+        Ok(())
     }
 
     fn verify_use_locked(
@@ -369,13 +530,14 @@ impl ExecutionPathRegistry {
         ack: ExecutionPathAck,
         guard: &RootGuard,
         requested: &GuardedPath,
+        file_use: bool,
     ) -> Result<(), ExecutionPathError> {
         let key = find_use_key(state, ack).ok_or(ExecutionPathError::UseNotFound)?;
         let use_entry = state
             .uses
             .get(&key)
             .ok_or(ExecutionPathError::UseNotFound)?;
-        ensure_requested_path(&use_entry.guarded, requested)?;
+        ensure_requested_path(&use_entry.guarded, requested, use_entry.file_use, file_use)?;
         guard
             .verify_unchanged(requested)
             .map_err(|_| ExecutionPathError::PathAdmissionChanged)?;
@@ -446,7 +608,7 @@ impl ExecutionPathRegistry {
         if removal.state == RemovalState::MutationStarted {
             return Err(ExecutionPathError::RemovalStarted);
         }
-        ensure_requested_path(&removal.guarded, requested)?;
+        ensure_requested_path(&removal.guarded, requested, false, false)?;
         if removal.force != force {
             return Err(ExecutionPathError::RequestMismatch);
         }
@@ -565,11 +727,38 @@ fn ensure_capacity(state: &RegistryState, capacity: usize) -> Result<(), Executi
 fn ensure_requested_path(
     admitted: &GuardedPath,
     requested: &GuardedPath,
+    admitted_file: bool,
+    requested_file: bool,
 ) -> Result<(), ExecutionPathError> {
-    if admitted.canonical != requested.canonical || requested.kind != PathKind::Directory {
+    let requested_kind_ok = if requested_file {
+        matches!(
+            requested.kind,
+            PathKind::Directory | PathKind::File | PathKind::Missing
+        )
+    } else {
+        requested.kind == PathKind::Directory
+    };
+    if admitted.canonical != requested.canonical
+        || admitted_file != requested_file
+        || !requested_kind_ok
+    {
         Err(ExecutionPathError::RequestMismatch)
     } else {
         Ok(())
+    }
+}
+
+fn ensure_file_path(guarded: &GuardedPath) -> Result<(), ExecutionPathError> {
+    if guarded.is_link || guarded.path != guarded.canonical {
+        return Err(ExecutionPathError::PathAdmissionChanged);
+    }
+    if matches!(
+        guarded.kind,
+        PathKind::Directory | PathKind::File | PathKind::Missing
+    ) {
+        Ok(())
+    } else {
+        Err(ExecutionPathError::PhysicalEvidenceUnavailable)
     }
 }
 
@@ -601,16 +790,30 @@ fn current_topology() -> Result<Arc<MountTopology>, ExecutionPathError> {
     MountTopology::current().map(Arc::new).map_err(map_physical)
 }
 
-fn observe_directory(
+fn observe_path(
     guarded: &GuardedPath,
     topology: Arc<MountTopology>,
-) -> Result<PhysicalDirectory, ExecutionPathError> {
-    match guarded.kind {
-        PathKind::Directory => {
-            PhysicalDirectory::observe_against(&guarded.canonical, topology).map_err(map_physical)
+    file_use: bool,
+) -> Result<PhysicalPath, ExecutionPathError> {
+    if file_use {
+        match guarded.kind {
+            PathKind::Directory => {
+                PhysicalPath::observe_against(&guarded.canonical, topology).map_err(map_physical)
+            }
+            PathKind::File | PathKind::Missing => {
+                PhysicalPath::observe_file_against(&guarded.canonical, topology)
+                    .map_err(map_physical)
+            }
+            PathKind::Other => Err(ExecutionPathError::PhysicalEvidenceUnavailable),
         }
-        PathKind::Missing => Err(ExecutionPathError::DirectoryMissing),
-        PathKind::File | PathKind::Other => Err(ExecutionPathError::NotDirectory),
+    } else {
+        match guarded.kind {
+            PathKind::Directory => {
+                PhysicalPath::observe_against(&guarded.canonical, topology).map_err(map_physical)
+            }
+            PathKind::Missing => Err(ExecutionPathError::DirectoryMissing),
+            PathKind::File | PathKind::Other => Err(ExecutionPathError::NotDirectory),
+        }
     }
 }
 
@@ -631,7 +834,8 @@ const fn map_physical(error: PhysicalPathError) -> ExecutionPathError {
         | PhysicalPathError::AmbiguousMountInfo
         | PhysicalPathError::DirectoryUnavailable
         | PhysicalPathError::Unsupported
-        | PhysicalPathError::IdentityUnavailable => ExecutionPathError::PhysicalEvidenceUnavailable,
+        | PhysicalPathError::IdentityUnavailable
+        | PhysicalPathError::NotRegularFile => ExecutionPathError::PhysicalEvidenceUnavailable,
     }
 }
 
@@ -735,6 +939,25 @@ mod tests {
                 .prepare_removal("remove-1", &fixture.guard, target.to_str().unwrap(), false)
                 .unwrap_err(),
             ExecutionPathError::UseConflict
+        );
+    }
+
+    #[test]
+    fn startup_path_proof_rejects_replaced_directory() {
+        let fixture = Fixture::new();
+        let target = fixture.directory("target");
+        let registry = ExecutionPathRegistry::new();
+        let proof = registry
+            .capture_path_proof(&fixture.guard, target.to_str().unwrap())
+            .unwrap();
+
+        let moved = fixture.path("moved");
+        fs::rename(&target, &moved).unwrap();
+        fs::create_dir(&target).unwrap();
+
+        assert_eq!(
+            proof.verify(&fixture.guard, target.to_str().unwrap()),
+            Err(ExecutionPathError::PhysicalPathChanged)
         );
     }
 
@@ -1021,5 +1244,178 @@ mod tests {
                 .unwrap_err(),
             ExecutionPathError::PhysicalPathChanged
         );
+    }
+
+    #[test]
+    fn file_use_protects_existing_file_and_conflicts_with_ancestor_removal() {
+        let fixture = Fixture::new();
+        let file = fixture.path("file");
+        fs::write(&file, b"content").unwrap();
+        let registry = ExecutionPathRegistry::new();
+        let ack = registry
+            .register_file_use("file-use", &fixture.guard, file.to_str().unwrap())
+            .unwrap();
+        registry
+            .verify_file_use_for_path(ack, &fixture.guard, file.to_str().unwrap())
+            .unwrap();
+
+        assert_eq!(
+            registry
+                .prepare_removal(
+                    "ancestor-removal",
+                    &fixture.guard,
+                    fixture.directory.path().to_str().unwrap(),
+                    false,
+                )
+                .unwrap_err(),
+            ExecutionPathError::UseConflict
+        );
+    }
+
+    #[test]
+    fn directory_read_use_allows_children_but_not_siblings_or_mutations() {
+        let fixture = Fixture::new();
+        let directory = fixture.directory("tree");
+        let nested = fixture.directory("tree/nested");
+        let child = fixture.path("tree/nested/file");
+        fs::write(&child, b"content").unwrap();
+        let sibling = fixture.directory("tree-sibling");
+        let registry = ExecutionPathRegistry::new();
+        let ack = registry
+            .register_file_use("read-tree", &fixture.guard, directory.to_str().unwrap())
+            .unwrap();
+        for path in [&directory, &nested, &child] {
+            registry
+                .verify_read_use_for_path(ack, &fixture.guard, path.to_str().unwrap())
+                .unwrap();
+        }
+        assert_eq!(
+            registry
+                .verify_read_use_for_path(ack, &fixture.guard, sibling.to_str().unwrap())
+                .unwrap_err(),
+            ExecutionPathError::RequestMismatch
+        );
+        assert_eq!(
+            registry
+                .verify_file_use_for_path(ack, &fixture.guard, child.to_str().unwrap())
+                .unwrap_err(),
+            ExecutionPathError::RequestMismatch
+        );
+        let file_ack = registry
+            .register_file_use("read-file", &fixture.guard, child.to_str().unwrap())
+            .unwrap();
+        assert_eq!(
+            registry
+                .verify_read_use_for_path(file_ack, &fixture.guard, directory.to_str().unwrap())
+                .unwrap_err(),
+            ExecutionPathError::RequestMismatch
+        );
+    }
+
+    #[test]
+    fn missing_file_use_survives_its_expected_creation() {
+        let fixture = Fixture::new();
+        let file = fixture.path("new-file");
+        let registry = ExecutionPathRegistry::new();
+        let ack = registry
+            .register_file_use("file-use", &fixture.guard, file.to_str().unwrap())
+            .unwrap();
+        fs::write(&file, b"created").unwrap();
+        registry
+            .verify_file_use_for_path(ack, &fixture.guard, file.to_str().unwrap())
+            .unwrap();
+    }
+
+    #[test]
+    fn missing_file_use_conflicts_with_ancestor_removal() {
+        let fixture = Fixture::new();
+        let file = fixture.path("new-file");
+        let registry = ExecutionPathRegistry::new();
+        registry
+            .register_file_use("file-use", &fixture.guard, file.to_str().unwrap())
+            .unwrap();
+        assert_eq!(
+            registry
+                .prepare_removal(
+                    "ancestor-removal",
+                    &fixture.guard,
+                    fixture.directory.path().to_str().unwrap(),
+                    false,
+                )
+                .unwrap_err(),
+            ExecutionPathError::UseConflict
+        );
+    }
+
+    #[test]
+    fn file_use_rejects_symlink_and_non_file_targets() {
+        let fixture = Fixture::new();
+        let target = fixture.path("target");
+        let outside = fixture.path("outside");
+        fs::write(&outside, b"outside").unwrap();
+        std::os::unix::fs::symlink(&outside, &target).unwrap();
+        let registry = ExecutionPathRegistry::new();
+        assert_eq!(
+            registry
+                .register_file_use("symlink", &fixture.guard, target.to_str().unwrap())
+                .unwrap_err(),
+            ExecutionPathError::PathAdmissionChanged
+        );
+
+        let directory = fixture.directory("directory");
+        let directory_ack = registry
+            .register_file_use("directory", &fixture.guard, directory.to_str().unwrap())
+            .unwrap();
+        registry
+            .verify_file_use_for_path(directory_ack, &fixture.guard, directory.to_str().unwrap())
+            .unwrap();
+    }
+
+    #[test]
+    fn exact_file_scope_admits_file_use() {
+        let fixture = Fixture::new();
+        let file = fixture.path("exact-file");
+        fs::write(&file, b"content").unwrap();
+        let guard = RootGuard::new(&[file.to_str().unwrap().to_owned()]);
+        let registry = ExecutionPathRegistry::new();
+        registry
+            .register_file_use("file-use", &guard, file.to_str().unwrap())
+            .unwrap();
+    }
+
+    #[test]
+    fn exact_directory_scope_admits_metadata_but_not_recursive_use() {
+        let fixture = Fixture::new();
+        let directory = fixture.directory("exact-directory");
+        let guard = RootGuard::new(&[directory.to_str().unwrap().to_owned()]);
+        let registry = ExecutionPathRegistry::new();
+        registry
+            .register_file_use("metadata", &guard, directory.to_str().unwrap())
+            .unwrap();
+        assert_eq!(
+            registry
+                .register_use("recursive", &guard, directory.to_str().unwrap())
+                .unwrap_err(),
+            ExecutionPathError::PathAdmissionChanged
+        );
+    }
+
+    #[test]
+    fn missing_file_siblings_do_not_conflict_with_one_another_or_unrelated_removal() {
+        let fixture = Fixture::new();
+        let left = fixture.path("left-file");
+        let right = fixture.directory("right");
+        let registry = ExecutionPathRegistry::new();
+        registry
+            .register_file_use("file-use", &fixture.guard, left.to_str().unwrap())
+            .unwrap();
+        registry
+            .prepare_removal(
+                "right-removal",
+                &fixture.guard,
+                right.to_str().unwrap(),
+                false,
+            )
+            .unwrap();
     }
 }

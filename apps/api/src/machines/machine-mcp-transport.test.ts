@@ -120,7 +120,10 @@ function fixture(fixtureOptions: FixtureOptions = {}): Fixture {
                     ? create(OpenSessionResponseSchema, {
                         message: {
                           case: 'opened',
-                          value: { secrets: { values: [START_SECRET] } },
+                          value: {
+                            secrets: { values: [START_SECRET] },
+                            executionPath: '/srv/work/.mcp-cwd',
+                          },
                         },
                       })
                     : create(OpenSessionResponseSchema, {
@@ -214,6 +217,7 @@ function fixture(fixtureOptions: FixtureOptions = {}): Fixture {
     machine: 'devl',
     root: '/srv/work',
     server: 'storybook',
+    kind: 'stdio',
     envelope: ENVELOPE,
     onDiagnostic: (text) => diagnostics.push(text),
   });
@@ -290,6 +294,79 @@ describe('MachineTransport', () => {
       ]),
     );
     expect(test.transport.protocolVersion).toBe('2025-06-18');
+    await test.transport.close();
+  });
+
+  it('requires a private acknowledgement for Machine stdio tools/call', async () => {
+    const test = fixture();
+    await test.transport.start();
+
+    const nativePath = test.transport.nativePath();
+
+    expect(nativePath?.canonicalPath).toBe('/srv/work/.mcp-cwd');
+    await expect(
+      test.transport.send({
+        jsonrpc: '2.0',
+        id: 2,
+        method: 'tools/call',
+        params: {},
+      }),
+    ).rejects.toThrow('private path acknowledgement');
+
+    await test.transport.close();
+  });
+
+  it('keeps concurrent private acknowledgements paired with their JSON-RPC call', async () => {
+    const test = fixture();
+    await test.transport.start();
+    const nativePath = test.transport.nativePath();
+
+    if (nativePath === undefined) throw new Error('expected stdio capability');
+
+    await Promise.all([
+      nativePath.withExecutionPathAck(
+        { epoch: 'epoch-a', evidenceId: 'evidence-a' },
+        () =>
+          test.transport.send({
+            jsonrpc: '2.0',
+            id: 3,
+            method: 'tools/call',
+            params: { name: 'a' },
+          }),
+      ),
+      nativePath.withExecutionPathAck(
+        { epoch: 'epoch-b', evidenceId: 'evidence-b' },
+        () =>
+          test.transport.send({
+            jsonrpc: '2.0',
+            id: 4,
+            method: 'tools/call',
+            params: { name: 'b' },
+          }),
+      ),
+    ]);
+
+    await vi.waitFor(() => expect(test.sent).toHaveLength(3));
+
+    expect(test.sent.slice(1).map((frame) => frame.message.case)).toEqual([
+      'protectedJsonRpc',
+      'protectedJsonRpc',
+    ]);
+    const first = test.sent[1]?.message;
+    const second = test.sent[2]?.message;
+
+    if (first?.case !== 'protectedJsonRpc')
+      throw new Error('expected first envelope');
+
+    if (second?.case !== 'protectedJsonRpc')
+      throw new Error('expected second envelope');
+
+    expect(JSON.stringify(first)).toContain('\\"id\\":3');
+    expect(JSON.stringify(first)).toContain('epoch-a');
+    expect(JSON.stringify(first)).toContain('evidence-a');
+    expect(JSON.stringify(second)).toContain('\\"id\\":4');
+    expect(JSON.stringify(second)).toContain('epoch-b');
+    expect(JSON.stringify(second)).toContain('evidence-b');
     await test.transport.close();
   });
 

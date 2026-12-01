@@ -28,6 +28,15 @@ import { compileToolPermissionMap } from '../tools/permissions/compile-permissio
 import { type PermissionGroup } from '../tools/permissions/types';
 import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import { WorktreeRemovalService } from './worktree-removal.service';
+import { WorktreeRemovalCoordinator } from './worktree-removal-coordinator';
+import { RemovalOperationsRepository } from '../execution-paths/removal-operations.repository';
+import { asDouble } from '../testing/support';
+import * as unregisterFence from './checkout-removal-fence';
+import {
+  create,
+  PrepareWorktreeRemovalResponseSchema,
+  ReleaseWorktreeRemovalResponseSchema,
+} from '@workspace/machine-protocol';
 
 /*
  * Owner-initiated worktree removal (openspec `repositories` "Worktree removal is
@@ -189,11 +198,60 @@ function service(
     ),
   );
 
+  const selectedExecutors = options.executors ?? executors();
+  const ack = { epoch: crypto.randomUUID(), evidenceId: crypto.randomUUID() };
+
+  const session = asDouble<
+    Awaited<ReturnType<MachineConnector['executionPathsClient']>>
+  >({
+    instanceId: crypto.randomUUID(),
+    callOptions: () => ({}),
+    client: {
+      prepareWorktreeRemoval: () =>
+        Promise.resolve(
+          create(PrepareWorktreeRemovalResponseSchema, {
+            result: { case: 'ack', value: ack },
+          }),
+        ),
+      releaseWorktreeRemoval: () =>
+        Promise.resolve(
+          create(ReleaseWorktreeRemovalResponseSchema, {
+            result: { case: 'released', value: {} },
+          }),
+        ),
+    },
+  });
+
+  vi.spyOn(
+    RemovalOperationsRepository.prototype,
+    'reserve',
+  ).mockResolvedValue();
+  vi.spyOn(RemovalOperationsRepository.prototype, 'seal').mockResolvedValue();
+  vi.spyOn(
+    RemovalOperationsRepository.prototype,
+    'recordOutcome',
+  ).mockResolvedValue();
+  vi.spyOn(unregisterFence, 'prepareCheckoutUnregister').mockResolvedValue(
+    'ready',
+  );
+  vi.spyOn(selectedExecutors, 'inspectWorktreeRemoval').mockResolvedValue({
+    status: 'ok',
+    directory: 'present',
+    registration: 'present',
+  });
+
+  const coordinator = new WorktreeRemovalCoordinator(
+    runner,
+    { executionPathsClient: () => Promise.resolve(session) },
+    selectedExecutors,
+  );
+
   return {
     removal: new WorktreeRemovalService(
       tenantDb,
       admission,
-      options.executors ?? executors(),
+      selectedExecutors,
+      coordinator,
     ),
     deleteCheckout: vi
       .spyOn(RepositoriesRepository.prototype, 'deleteCheckout')
@@ -252,6 +310,32 @@ async function failureOf(promise: Promise<void>): Promise<{
 }
 
 describe('WorktreeRemovalService', () => {
+  it('force bypasses the Git-state veto and forwards the explicit force choice', async () => {
+    const source = clone();
+    const { directory } = worktree(source, 'llame/x');
+    rowOf(checkoutRow(directory));
+    const executor = executors();
+
+    const state = vi
+      .spyOn(executor, 'state')
+      .mockRejectedValue(new Error('Git-state veto was read'));
+
+    const remove = vi
+      .spyOn(executor, 'removeWorktree')
+      .mockResolvedValue({ status: 'ok' });
+
+    const { removal } = service({ executors: executor });
+    await expect(
+      removal.remove('owner-1', 'checkout-1', true),
+    ).resolves.toBeUndefined();
+    expect(state).not.toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith(
+      expect.anything(),
+      at(directory),
+      expect.objectContaining({ force: true }),
+    );
+  });
+
   it('removes a clean worktree with an upstream and keeps its branch', async () => {
     const source = clone();
     const { directory } = worktree(source, 'llame/x');
@@ -728,8 +812,8 @@ describe('WorktreeRemovalService', () => {
 
     const failure = await failureOf(removal.remove('owner-1', 'checkout-1'));
 
-    expect(failure).toMatchObject({ code: 'git_failed', status: 502 });
-    // Git states the path is not a worktree; the service reports its words.
+    expect(failure).toMatchObject({ code: 'invalid_path', status: 422 });
+    // Canonical inspection refuses an absent directory before deletion dispatch.
     expect(failure.message).not.toBe('');
     expect(deleteCheckout).not.toHaveBeenCalled();
   });

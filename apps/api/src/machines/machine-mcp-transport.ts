@@ -13,6 +13,8 @@
  * stream is a crashed server rather than a transport hiccup.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
+
 import {
   validateJSONRPCMessage,
   type JSONRPCMessage,
@@ -37,6 +39,10 @@ import {
 } from '@workspace/runtime-safety';
 import type { MachineConnector } from './machine-connector.service';
 import type { MachineRequestEnvelope, MachineSession } from './machine-session';
+import type {
+  McpExecutionPathAck,
+  McpNativePathCapability,
+} from '../mcp/mcp-server-client';
 
 export type MachineMcpTransportOptions = {
   readonly connector: MachineConnector;
@@ -46,6 +52,7 @@ export type MachineMcpTransportOptions = {
   readonly root: string;
   /** The server's name in that Workspace's configuration. */
   readonly server: string;
+  readonly kind: 'stdio' | 'http';
   /** The identity and time budget every `mcp.*` request of this session carries. */
   readonly envelope: MachineRequestEnvelope;
   /** Aborting closes the stream, which tells the Machine to stop the server. */
@@ -121,6 +128,9 @@ export class MachineTransport implements MCPTransport {
   private shutdown = false;
   private halted = false;
   private published = false;
+  private executionPath: string | undefined;
+  private readonly executionPathAcks =
+    new AsyncLocalStorage<McpExecutionPathAck>();
   constructor(private readonly options: MachineMcpTransportOptions) {}
 
   get lost(): boolean {
@@ -129,6 +139,17 @@ export class MachineTransport implements MCPTransport {
 
   protectedValues(): ReadonlyArray<string> {
     return normalizeProtectedValues(this.values);
+  }
+
+  nativePath(): McpNativePathCapability | undefined {
+    if (this.options.kind !== 'stdio' || this.executionPath === undefined)
+      return undefined;
+
+    return {
+      canonicalPath: this.executionPath,
+      withExecutionPathAck: (ack, operation) =>
+        this.executionPathAcks.run(ack, operation),
+    };
   }
 
   async start(): Promise<void> {
@@ -143,13 +164,31 @@ export class MachineTransport implements MCPTransport {
   ): Promise<void> {
     options?.signal?.throwIfAborted();
 
-    if (this.input === undefined || this.halted || this.shutdown) {
+    const input = this.input;
+
+    if (input === undefined || this.halted || this.shutdown) {
       return Promise.reject(
         new Error('The Machine Workspace MCP stream is closed.'),
       );
     }
 
-    this.input.push(
+    if (this.options.kind === 'stdio' && isToolsCall(message)) {
+      const ack = this.executionPathAcks.getStore();
+
+      if (ack === undefined) {
+        return Promise.reject(
+          new Error(
+            'Machine MCP tools/call requires a private path acknowledgement.',
+          ),
+        );
+      }
+
+      input.push(this.protectedJsonRpc(message, ack));
+
+      return Promise.resolve();
+    }
+
+    input.push(
       create(OpenSessionRequestSchema, {
         message: {
           case: 'jsonRpc',
@@ -159,6 +198,21 @@ export class MachineTransport implements MCPTransport {
     );
 
     return Promise.resolve();
+  }
+
+  private protectedJsonRpc(
+    message: JSONRPCMessage,
+    ack: McpExecutionPathAck,
+  ): OpenSessionRequest {
+    return create(OpenSessionRequestSchema, {
+      message: {
+        case: 'protectedJsonRpc',
+        value: {
+          jsonRpc: JSON.stringify(toJsonValue(message)),
+          executionPathAck: { epoch: ack.epoch, evidenceId: ack.evidenceId },
+        },
+      },
+    });
   }
 
   setProtocolVersion(version: string): void {
@@ -303,6 +357,10 @@ export class MachineTransport implements MCPTransport {
       throw new Error('The Machine answered an unusable mcp.open response.');
     }
 
+    this.executionPath =
+      message.value.executionPath.length === 0
+        ? undefined
+        : message.value.executionPath;
     this.learn(message.value.secrets?.values ?? []);
     this.published = true;
     void this.receiveStream(reader);
@@ -436,6 +494,10 @@ export class MachineTransport implements MCPTransport {
     );
     this.diagnostics.append(text);
   }
+}
+
+function isToolsCall(message: JSONRPCMessage): boolean {
+  return isRecord(message) && message['method'] === 'tools/call';
 }
 
 /** Whether JSON can spell this value as a container. */

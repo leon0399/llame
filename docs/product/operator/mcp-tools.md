@@ -247,8 +247,18 @@ hub, and a variable only the hub's worker defines leaves that server
 unavailable with the unset-variable diagnostic, so its value never travels to
 the Machine.
 
-Declarations, admission, shadowing, permissions, redaction, lifetime, and
-isolation are unchanged. Starting a server returns the protected values of the
+Register each Machine stdio server's canonical working directory as a recursive
+Machine path. An omitted `cwd` uses the Workspace root.
+A directory outside registered paths or without usable physical evidence
+leaves the server unavailable.
+Run tool calls protect the child's actual working directory before dispatch.
+The daemon rechecks that directory and the startup evidence before forwarding
+the call. Cancellation and transport uncertainty retain that protection for
+[operator recovery](repository-recovery.md).
+The private proof never enters MCP arguments or JSON-RPC payloads.
+
+Declarations, shadowing, permissions, redaction, lifetime, and isolation retain
+their existing rules. Starting a server returns the protected values of the
 definition the Machine actually started, and the hub treats them as secrets
 from arrival, including values the Machine learns later such as an HTTP
 session id. The Machine's stderr arrives as bounded, redacted diagnostics. A

@@ -30,6 +30,7 @@ import {
   type Run,
 } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
+import { type ExecutionPathAdmissionService } from '../execution-paths/execution-path-admission.service';
 import {
   type ChatModelSelection,
   type EffortPolicy,
@@ -45,6 +46,12 @@ import { type RunJob } from './run-queues';
 /** The item left `pending` between the locked read and its delivery. */
 class ItemNoLongerPending extends Error {}
 
+function isPromotionRefusal(error: unknown): boolean {
+  return (
+    error instanceof ItemNoLongerPending || error instanceof BadRequestException
+  );
+}
+
 /**
  * The selection one pending item starts its Run with, resolved by the caller
  * that owns the Chat row lock. `modelId` is the served model the Run and its
@@ -57,14 +64,14 @@ export type ItemRunResolution = RunSelection;
 
 /**
  * Start the Run of the first pending queue item of the completed Run's Chat.
- * The Run row is already settled in `tx`; the Chat row lock taken here comes
- * after it, the codebase lock order. The lock also serializes with admission,
+ * The Run row is already settled in `tx`; the Chat row lock comes first in
+ * this promotion path, the codebase lock order. The lock also serializes with admission,
  * so an item admitted during the Run is either seen here or admitted after the
  * commit into an idle Chat. An item whose settings no longer validate stays
  * pending: the queue is paused and starts nothing until the owner acts.
  *
  * The lock is unconditional: skipping it on an empty queue would strand an
- * item admitted concurrently into an idle Chat. Run then Chat stays the lock
+ * item admitted concurrently into an idle Chat. Chat then Run stays the lock
  * order. A send waits at most on the Chat row or answers 409 while the Run is
  * active; it does not wait on the Run row this transaction holds. One pair can
  * still deadlock: a dead-letter expiry and a send's own expiry of the same Run
@@ -77,6 +84,7 @@ export async function promoteNextQueueItem(
     completed: Run;
     models: ModelSelectionValidator;
     enabledPermissionModes: ReadonlyArray<PermissionMode>;
+    executionPaths?: ExecutionPathAdmissionService;
   },
 ): Promise<RunJob | undefined> {
   const { chatId, userId } = input.completed;
@@ -103,13 +111,17 @@ export async function promoteNextQueueItem(
 
   if (resolved === undefined) return undefined;
 
-  // A savepoint keeps the item and its derived selection update atomic.
   try {
-    return (await startPromotedItem(tx, chat, item, resolved))?.job;
+    return (
+      await startPromotedItem(tx, {
+        chat,
+        item,
+        resolved,
+        executionPaths: input.executionPaths,
+      })
+    )?.job;
   } catch (error) {
-    if (error instanceof ItemNoLongerPending) return undefined;
-
-    if (error instanceof BadRequestException) return undefined;
+    if (isPromotionRefusal(error)) return undefined;
 
     throw error;
   }
@@ -117,15 +129,27 @@ export async function promoteNextQueueItem(
 
 async function startPromotedItem(
   tx: Db,
-  chat: { readonly id: string; readonly ownerUserId: string },
-  item: ChatDelivery,
-  resolved: ResolvedSendSettings,
+  input: {
+    readonly chat: { readonly id: string; readonly ownerUserId: string };
+    readonly item: ChatDelivery;
+    readonly resolved: ResolvedSendSettings;
+    readonly executionPaths?: ExecutionPathAdmissionService;
+  },
 ): Promise<{ job: RunJob; delivered: ChatDelivery } | undefined> {
   return tx.transaction(async (inner) => {
-    const started = await startItemRun(inner, item, resolved);
+    const started = await startItemRun(
+      inner,
+      input.item,
+      input.resolved,
+      input.executionPaths,
+    );
 
     if (started) {
-      await storeSelectionUpdate(new ChatsRepository(inner), chat, resolved);
+      await storeSelectionUpdate(
+        new ChatsRepository(inner),
+        input.chat,
+        input.resolved,
+      );
     }
 
     return started;
@@ -194,6 +218,7 @@ export async function startItemRun(
   tx: Db,
   item: ChatDelivery,
   resolved: ItemRunResolution,
+  executionPaths?: ExecutionPathAdmissionService,
 ): Promise<{ job: RunJob; delivered: ChatDelivery } | undefined> {
   const command = parseChatCommand(item.parts);
 
@@ -201,7 +226,7 @@ export async function startItemRun(
     return startCompactItemRun(tx, item, command.argument, resolved);
   }
 
-  return startMessageItemRun(tx, item, resolved);
+  return startMessageItemRun(tx, item, resolved, executionPaths);
 }
 
 async function startCompactItemRun(
@@ -238,8 +263,9 @@ async function startMessageItemRun(
   tx: Db,
   item: ChatDelivery,
   resolved: ItemRunResolution,
+  executionPaths?: ExecutionPathAdmissionService,
 ): Promise<{ job: RunJob; delivered: ChatDelivery } | undefined> {
-  const created = await createItemRun(tx, item, resolved);
+  const created = await createItemRun(tx, item, resolved, executionPaths);
 
   if (!created) return undefined;
 
@@ -271,6 +297,7 @@ async function createItemRun(
   tx: Db,
   item: ChatDelivery,
   resolved: ItemRunResolution,
+  executionPaths?: ExecutionPathAdmissionService,
 ): Promise<{ message: Message; run: Run } | undefined> {
   const message = await new MessagesRepository(tx).createUserMessageIfAbsent({
     id: item.id,
@@ -289,6 +316,7 @@ async function createItemRun(
       ...runSelectionFields(resolved),
       origin: item.settings.origin ?? 'owner',
       targetRunId: randomUUID(),
+      executionPaths,
     },
     message,
   );

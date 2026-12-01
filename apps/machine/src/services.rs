@@ -1,19 +1,26 @@
 //! The gRPC services the daemon serves: the frozen bootstrap service and the
 //! main `stead.machine.v1` services.
 
-use machine_core::{Context, facts};
+use machine_core::{Context, ExecutionPathAck as RegistryAck, ExecutionPathError, facts, refusal};
 use machine_protocol::{
     bootstrap::v1::{
         GetInfoRequest, GetInfoResponse,
         bootstrap_service_server::{BootstrapService, BootstrapServiceServer},
     },
     v1::{
+        ExecutionPathAck, ExecutionPathFailure, ExecutionPathFailureReason, ExecutionPathReleased,
         GetLimitsRequest, GetLimitsResponse, Limits, ListPathsRequest, ListPathsResponse,
-        PathEntry,
+        PathEntry, PrepareWorktreeRemovalRequest, PrepareWorktreeRemovalResponse,
+        RegisterExecutionPathUseRequest, RegisterExecutionPathUseResponse,
+        ReleaseExecutionPathUseRequest, ReleaseExecutionPathUseResponse,
+        ReleaseWorktreeRemovalRequest, ReleaseWorktreeRemovalResponse,
         machine_service_server::{MachineService, MachineServiceServer},
+        prepare_worktree_removal_response, register_execution_path_use_response,
+        release_execution_path_use_response, release_worktree_removal_response,
     },
 };
 use tonic::{Request, Response, Status, service::RoutesBuilder};
+use uuid::Uuid;
 
 use crate::identity::Identity;
 
@@ -155,6 +162,155 @@ impl MachineService for Machine {
                 max_job_output_bytes: limits.job_output_bytes,
             }),
         }))
+    }
+
+    async fn register_execution_path_use(
+        &self,
+        request: Request<RegisterExecutionPathUseRequest>,
+    ) -> Result<Response<RegisterExecutionPathUseResponse>, Status> {
+        crate::metadata::log(&request);
+        let request = request.into_inner();
+        let guard = self.context.guard();
+        let registered = if request.file_operation {
+            self.context
+                .execution_paths
+                .register_file_use(&request.use_id, &guard, &request.path)
+        } else {
+            self.context
+                .execution_paths
+                .register_use(&request.use_id, &guard, &request.path)
+        };
+        let result = registered.map_or_else(
+            |error| {
+                register_execution_path_use_response::Result::Failure(execution_path_failure(error))
+            },
+            |ack| register_execution_path_use_response::Result::Ack(ack_message(ack)),
+        );
+        Ok(Response::new(RegisterExecutionPathUseResponse {
+            result: Some(result),
+        }))
+    }
+
+    async fn prepare_worktree_removal(
+        &self,
+        request: Request<PrepareWorktreeRemovalRequest>,
+    ) -> Result<Response<PrepareWorktreeRemovalResponse>, Status> {
+        crate::metadata::log(&request);
+        let request = request.into_inner();
+        let result = self
+            .context
+            .execution_paths
+            .prepare_removal(
+                &request.operation_id,
+                &self.context.guard(),
+                &request.path,
+                request.force,
+            )
+            .map_or_else(
+                |error| {
+                    prepare_worktree_removal_response::Result::Failure(execution_path_failure(
+                        error,
+                    ))
+                },
+                |ack| prepare_worktree_removal_response::Result::Ack(ack_message(ack)),
+            );
+        Ok(Response::new(PrepareWorktreeRemovalResponse {
+            result: Some(result),
+        }))
+    }
+
+    async fn release_execution_path_use(
+        &self,
+        request: Request<ReleaseExecutionPathUseRequest>,
+    ) -> Result<Response<ReleaseExecutionPathUseResponse>, Status> {
+        crate::metadata::log(&request);
+        let ack = parse_ack(request.into_inner().ack)?;
+        let result = self.context.execution_paths.release_use(ack).map_or_else(
+            |error| {
+                release_execution_path_use_response::Result::Failure(execution_path_failure(error))
+            },
+            |_| release_execution_path_use_response::Result::Released(ExecutionPathReleased {}),
+        );
+        Ok(Response::new(ReleaseExecutionPathUseResponse {
+            result: Some(result),
+        }))
+    }
+
+    async fn release_worktree_removal(
+        &self,
+        request: Request<ReleaseWorktreeRemovalRequest>,
+    ) -> Result<Response<ReleaseWorktreeRemovalResponse>, Status> {
+        crate::metadata::log(&request);
+        let ack = parse_ack(request.into_inner().ack)?;
+        let result = self
+            .context
+            .execution_paths
+            .release_removal(ack)
+            .map_or_else(
+                |error| {
+                    release_worktree_removal_response::Result::Failure(execution_path_failure(
+                        error,
+                    ))
+                },
+                |_| release_worktree_removal_response::Result::Released(ExecutionPathReleased {}),
+            );
+        Ok(Response::new(ReleaseWorktreeRemovalResponse {
+            result: Some(result),
+        }))
+    }
+}
+
+fn ack_message(ack: RegistryAck) -> ExecutionPathAck {
+    ExecutionPathAck {
+        epoch: ack.epoch().to_string(),
+        evidence_id: ack.evidence_id().to_string(),
+    }
+}
+
+fn parse_ack(ack: Option<ExecutionPathAck>) -> Result<RegistryAck, Status> {
+    let Some(ack) = ack else {
+        return Err(refusal::invalid_argument(
+            "The execution path acknowledgement is required.",
+        ));
+    };
+    let epoch = Uuid::parse_str(&ack.epoch)
+        .map_err(|_| refusal::invalid_argument("The execution path acknowledgement is invalid."))?;
+    let evidence_id = Uuid::parse_str(&ack.evidence_id)
+        .map_err(|_| refusal::invalid_argument("The execution path acknowledgement is invalid."))?;
+    Ok(RegistryAck::from_parts(epoch, evidence_id))
+}
+
+fn execution_path_failure(error: ExecutionPathError) -> ExecutionPathFailure {
+    ExecutionPathFailure {
+        reason: execution_path_failure_reason(error) as i32,
+    }
+}
+
+fn execution_path_failure_reason(error: ExecutionPathError) -> ExecutionPathFailureReason {
+    match error {
+        ExecutionPathError::Busy => ExecutionPathFailureReason::Busy,
+        ExecutionPathError::Capacity => ExecutionPathFailureReason::Capacity,
+        ExecutionPathError::InvalidIdentifier => ExecutionPathFailureReason::InvalidIdentifier,
+        ExecutionPathError::IdentifierConflict => ExecutionPathFailureReason::IdentifierConflict,
+        ExecutionPathError::StaleEpoch => ExecutionPathFailureReason::StaleEpoch,
+        ExecutionPathError::UseNotFound => ExecutionPathFailureReason::UseNotFound,
+        ExecutionPathError::RemovalNotFound => ExecutionPathFailureReason::RemovalNotFound,
+        ExecutionPathError::UseConflict => ExecutionPathFailureReason::UseConflict,
+        ExecutionPathError::RemovalConflict => ExecutionPathFailureReason::RemovalConflict,
+        ExecutionPathError::RemovalStarted => ExecutionPathFailureReason::RemovalStarted,
+        ExecutionPathError::RequestMismatch => ExecutionPathFailureReason::RequestMismatch,
+        ExecutionPathError::PathAdmissionChanged => {
+            ExecutionPathFailureReason::PathAdmissionChanged
+        }
+        ExecutionPathError::DirectoryMissing => ExecutionPathFailureReason::DirectoryMissing,
+        ExecutionPathError::NotDirectory => ExecutionPathFailureReason::NotDirectory,
+        ExecutionPathError::PhysicalPathChanged => ExecutionPathFailureReason::PhysicalPathChanged,
+        ExecutionPathError::TopologyChanged => ExecutionPathFailureReason::TopologyChanged,
+        ExecutionPathError::PhysicalEvidenceUnavailable => {
+            ExecutionPathFailureReason::PhysicalEvidenceUnavailable
+        }
+        ExecutionPathError::MountedTarget => ExecutionPathFailureReason::MountedTarget,
+        ExecutionPathError::NestedMount => ExecutionPathFailureReason::NestedMount,
     }
 }
 

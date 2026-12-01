@@ -1,4 +1,6 @@
 import {
+  GitFailureReason,
+  WorktreeRemovalInspectionState,
   type GitInspectSuccess,
   type GitStateSuccess,
   type GitWorktreeListResult,
@@ -9,8 +11,9 @@ import {
   createProtocolPeer,
   type ProtocolPeerOptions,
 } from '../testing/machine-protocol-peer';
+import { asDouble } from '../testing/support';
 import { isRecord, isString } from '@workspace/runtime-safety';
-import type { MachineRequestOptions } from './machine-session';
+import type { MachineRequestOptions, MachineSession } from './machine-session';
 
 import { ExecutorGitError } from './executor-git-error';
 import { MACHINE_GIT_BUDGET_MS } from './executor-git-machine';
@@ -28,6 +31,7 @@ const LOCAL_EXECUTOR = 'hub-host';
 const MACHINE_PATH = '/srv/app';
 const LOCAL_MACHINE = `machine://${LOCAL_EXECUTOR}`;
 const LOCATOR = `machine://${NAS}${MACHINE_PATH}`;
+const PATH_ACK = { epoch: 'epoch', evidenceId: 'evidence' };
 
 const MACHINES = {
   local: LOCAL_EXECUTOR,
@@ -78,7 +82,7 @@ function hub(
 
   opened.push(connector);
 
-  return { executors: new ExecutorGit(connector), peer };
+  return { connector, executors: new ExecutorGit(connector), peer };
 }
 
 /** An ExecutorGit whose connector has no configured Machine at all. */
@@ -192,6 +196,124 @@ describe('ExecutorGit.locate', () => {
       machine: NAS,
       path: MACHINE_PATH,
     });
+  });
+});
+
+describe('ExecutorGit.worktreeRemovalOutcome', () => {
+  it('reads a pending daemon receipt through the private Git client', async () => {
+    const { connector, executors } = hub();
+
+    const getWorktreeRemovalOutcome = vi.fn().mockResolvedValue({
+      result: { case: 'pending', value: {} },
+    });
+
+    vi.spyOn(connector, 'gitClient').mockResolvedValue({
+      client: asDouble<MachineSession['gitClient']>({
+        getWorktreeRemovalOutcome,
+      }),
+      callOptions: () => ({}),
+      ended: Promise.resolve({ reason: 'closed', established: true }),
+      instanceId: '11111111-1111-4111-8111-111111111111',
+    });
+
+    const target = executors.locate(LOCATOR);
+
+    await expect(
+      executors.worktreeRemovalOutcome(target, LOCATOR, {
+        operationId: 'operation-1',
+        force: false,
+      }),
+    ).resolves.toEqual({ status: 'pending' });
+    expect(getWorktreeRemovalOutcome).toHaveBeenCalledWith(
+      { requestId: 'operation-1', path: MACHINE_PATH, force: false },
+      {},
+    );
+  });
+
+  it('maps terminal failure and deleted receipts, and fails closed on unknown cases', async () => {
+    const cases = [
+      [{ case: 'deleted', value: {} }, { status: 'succeeded' }],
+      [
+        {
+          case: 'failure',
+          value: {
+            reason: GitFailureReason.GIT_FAILED,
+            message: '',
+            stderr: 'fatal: removal failed',
+          },
+        },
+        {
+          status: 'failed',
+          failure: {
+            status: 'error',
+            type: 'git_failed',
+            stderr: 'fatal: removal failed',
+          },
+        },
+      ],
+      [{ case: 'unsupported' }, { status: 'unknown' }],
+    ] as const;
+
+    for (const [result, expected] of cases) {
+      const { connector, executors } = hub();
+
+      const getWorktreeRemovalOutcome = vi.fn().mockResolvedValue({ result });
+
+      vi.spyOn(connector, 'gitClient').mockResolvedValue({
+        client: asDouble<MachineSession['gitClient']>({
+          getWorktreeRemovalOutcome,
+        }),
+        callOptions: () => ({}),
+        ended: Promise.resolve({ reason: 'closed', established: true }),
+        instanceId: '11111111-1111-4111-8111-111111111111',
+      });
+
+      await expect(
+        executors.worktreeRemovalOutcome(executors.locate(LOCATOR), LOCATOR, {
+          operationId: 'operation-1',
+          force: false,
+        }),
+      ).resolves.toEqual(expected);
+    }
+  });
+
+  it('reads fresh removal inspection evidence through the private Git client', async () => {
+    const { connector, executors } = hub();
+
+    const inspectWorktreeRemoval = vi.fn().mockResolvedValue({
+      result: {
+        case: 'inspection',
+        value: {
+          directoryState: WorktreeRemovalInspectionState.MISSING,
+          registrationState: WorktreeRemovalInspectionState.MISSING,
+        },
+      },
+    });
+
+    vi.spyOn(connector, 'gitClient').mockResolvedValue({
+      client: asDouble<MachineSession['gitClient']>({
+        inspectWorktreeRemoval,
+      }),
+      callOptions: () => ({}),
+      ended: Promise.resolve({ reason: 'closed', established: true }),
+      instanceId: '11111111-1111-4111-8111-111111111111',
+    });
+
+    await expect(
+      executors.inspectWorktreeRemoval(
+        executors.locate(LOCATOR),
+        LOCATOR,
+        `${LOCATOR}/linked`,
+      ),
+    ).resolves.toEqual({
+      status: 'ok',
+      directory: 'missing',
+      registration: 'missing',
+    });
+    expect(inspectWorktreeRemoval).toHaveBeenCalledWith(
+      { repository: MACHINE_PATH, path: `${MACHINE_PATH}/linked` },
+      {},
+    );
   });
 });
 
@@ -676,6 +798,9 @@ describe('ExecutorGit.inspect', () => {
       branch: 'llame/probe',
       copySource: LOCATOR,
       directory: `${LOCATOR}/.llame-worktrees/probe/probe`,
+      sourceUse: PATH_ACK,
+      copySourceUse: PATH_ACK,
+      destinationUse: PATH_ACK,
     });
 
     const addSession = await added.peer.session(0);
@@ -697,6 +822,14 @@ describe('ExecutorGit.inspect', () => {
     const removal = removed.executors.removeWorktree(
       removed.executors.locate(LOCATOR),
       `${LOCATOR}/.llame-worktrees/probe/probe`,
+      {
+        operationId: 'operation-1',
+        force: false,
+        removalGuard: {
+          epoch: '11111111-1111-4111-8111-111111111111',
+          evidenceId: '22222222-2222-4222-8222-222222222222',
+        },
+      },
     );
 
     const removeSession = await removed.peer.session(0);
@@ -1017,6 +1150,9 @@ describe('ExecutorGit.worktreeAdd', () => {
         baseRef: 'HEAD',
         copySource: LOCATOR,
         directory: `machine://${NAS}/srv/trees/shop`,
+        sourceUse: PATH_ACK,
+        copySourceUse: PATH_ACK,
+        destinationUse: PATH_ACK,
       }),
     ).resolves.toMatchObject({ status: 'ok', branch: 'llame/shop' });
     const machine = await peer.session(0);

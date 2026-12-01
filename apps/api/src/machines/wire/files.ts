@@ -2,7 +2,8 @@ import type { MachineMethodParams } from '@workspace/machine-protocol';
 import type { Handler } from './index.js';
 import { bytesHandler } from './files-bytes.js';
 import { editHandler, writeHandler } from './files-mutate.js';
-import { listHandler, readHandler, statHandler } from './files-read.js';
+import { readHandler } from './files-read.js';
+import { listHandler, statHandler } from './files-read-control.js';
 
 export {
   bytesHandler,

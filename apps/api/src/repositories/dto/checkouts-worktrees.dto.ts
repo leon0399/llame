@@ -6,7 +6,10 @@ import {
 } from '@nestjs/swagger';
 
 import { type CheckoutKind } from '../../db/schema';
-import { type CheckoutSummary } from '../checkouts.service';
+import {
+  type CheckoutRemovalState,
+  type CheckoutSummary,
+} from '../checkouts.service';
 
 export type CheckoutWorktreeObservation =
   | {
@@ -47,6 +50,7 @@ export type CheckoutWorktreeOwnerMetadata = {
   readonly parentCheckoutId: string | null;
   readonly chatIds: ReadonlyArray<string>;
   readonly leaseChatId: string | null;
+  readonly removalState: CheckoutRemovalState;
 };
 
 export type RegisteredCheckoutWorktreeEntry = {
@@ -100,6 +104,12 @@ export class CheckoutWorktreeOwnerMetadataResponse implements CheckoutWorktreeOw
 
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   leaseChatId!: string | null;
+
+  @ApiProperty({
+    enum: ['pending', 'unknown', 'incomplete'],
+    nullable: true,
+  })
+  removalState!: CheckoutRemovalState;
 }
 
 export class CheckoutWorktreeObservedResponse {
@@ -312,6 +322,7 @@ export function registeredEntry(
       parentCheckoutId: checkout.parentCheckoutId,
       chatIds: [...checkout.chatIds],
       leaseChatId: checkout.leaseChatId,
+      removalState: checkout.removalState,
     },
     observation,
   };

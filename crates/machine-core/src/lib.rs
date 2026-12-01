@@ -15,7 +15,8 @@ use std::sync::Arc;
 
 pub use config::{Config, ConfigHandle, Limits};
 pub use execution_paths::{
-    ExecutionPathAck, ExecutionPathError, ExecutionPathRegistry, RemovalVerificationRequest,
+    ExecutionPathAck, ExecutionPathError, ExecutionPathPathProof, ExecutionPathRegistry,
+    RemovalVerificationRequest,
 };
 pub use guard::{GuardedPath, PathKind, RootGuard};
 pub use idempotency::IdempotencyCache;

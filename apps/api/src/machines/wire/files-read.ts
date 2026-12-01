@@ -12,16 +12,12 @@ import {
 } from '@workspace/native-file-tools';
 import type {
   Entry,
-  FsListResult,
+  ExecutionPathAck,
   FsReadResult,
-  FsStatResult,
+  ReadLinesResponse,
   NativeFailureResult,
 } from '@workspace/machine-protocol';
-import {
-  EntryKind,
-  FileFailureReason,
-  MachineProtocolError,
-} from '@workspace/machine-protocol';
+import { EntryKind, MachineProtocolError } from '@workspace/machine-protocol';
 import type { Handler } from './index.js';
 import type {
   MachineRequestOptions,
@@ -31,20 +27,45 @@ import {
   failure,
   isNativeFailure,
   isNativeFailureType,
-  mapEntryKind,
   READ_WINDOW_LINES,
   renderPath,
   rpc,
 } from './files-common.js';
 import {
   invalidUtf8Result,
-  listDirectory,
   readMediaSignature,
   readRawFile,
-} from './files-read-directory.js';
+} from './files-read-raw.js';
+import { listDirectory } from './files-read-directory.js';
 import { suggestMissingPath } from './files-read-suggestions.js';
 
 type ReadWindowRequest = { path: string; start: number; limit: number };
+
+type PathAck = Pick<ExecutionPathAck, 'epoch' | 'evidenceId'>;
+
+type ReadRangeRequest = {
+  readonly session: MachineSession;
+  readonly request: ReadWindowRequest;
+  readonly options?: MachineRequestOptions;
+  readonly sent?: boolean;
+  readonly executionPathAck?: PathAck;
+};
+
+type ResolveReadTargetRequest = {
+  readonly session: MachineSession;
+  readonly path: string;
+  readonly target: ReadTarget;
+  readonly options?: MachineRequestOptions;
+  readonly executionPathAck?: PathAck;
+};
+
+type ReadTextFileRequest = {
+  readonly session: MachineSession;
+  readonly params: Parameters<Handler<'fs.read'>>[1];
+  readonly target: ReadTarget;
+  readonly options?: MachineRequestOptions;
+  readonly executionPathAck?: PathAck;
+};
 
 type ReadWindow = {
   lines: Array<string>;
@@ -77,10 +98,17 @@ async function getEntry(
   session: MachineSession,
   path: string,
   options?: MachineRequestOptions,
+  executionPathAck?: PathAck,
 ): Promise<Entry | NativeFailureResult> {
   const response = await rpc(
     session,
-    (files, callOptions) => files.getEntry({ path }, callOptions),
+    (files, callOptions) =>
+      options?.controlRead === true
+        ? files.getEntryControl({ path }, callOptions)
+        : files.getEntry(
+            { path, executionPathAck: executionPathAck ?? undefined },
+            callOptions,
+          ),
     options,
   );
 
@@ -101,25 +129,43 @@ async function getEntry(
   return response.result.value;
 }
 
-export async function readRange(
-  session: MachineSession,
-  request: ReadWindowRequest,
-  options?: MachineRequestOptions,
+export async function readRange({
+  session,
+  request,
+  options,
   sent = false,
-): Promise<ReadWindow | NativeFailureResult> {
+  executionPathAck,
+}: ReadRangeRequest): Promise<ReadWindow | NativeFailureResult> {
   const { path, start, limit } = request;
 
   const response = await rpc(
     session,
     (files, callOptions) =>
-      files.readLines(
-        { path, startLine: start, limit, maxBytes: 4n * 1024n * 1024n },
-        callOptions,
-      ),
+      options?.controlRead === true
+        ? files.readLinesControl(
+            { path, startLine: start, limit, maxBytes: 4n * 1024n * 1024n },
+            callOptions,
+          )
+        : files.readLines(
+            {
+              path,
+              startLine: start,
+              limit,
+              maxBytes: 4n * 1024n * 1024n,
+              executionPathAck: executionPathAck ?? undefined,
+            },
+            callOptions,
+          ),
     options,
     sent,
   );
 
+  return readLinesResult(response);
+}
+
+function readLinesResult(
+  response: ReadLinesResponse,
+): ReadWindow | NativeFailureResult {
   if (response.result.case === 'failure') {
     return (
       failure(response.result.value) ?? {
@@ -130,9 +176,8 @@ export async function readRange(
     );
   }
 
-  if (response.result.case !== 'lines') {
+  if (response.result.case !== 'lines')
     throw new Error('File lines response did not contain lines.');
-  }
 
   const lines = response.result.value;
 
@@ -143,49 +188,6 @@ export async function readRange(
     truncated: lines.truncated,
   };
 }
-
-export const statHandler: Handler<'fs.stat'> = async (
-  session,
-  params,
-  options,
-) => {
-  const response = await rpc(
-    session,
-    (files, callOptions) => files.getEntry({ path: params.path }, callOptions),
-    options,
-  );
-
-  if (response.result.case === 'failure') {
-    if (response.result.value.reason === FileFailureReason.NOT_FOUND) {
-      return { kind: 'missing', isLink: false } satisfies FsStatResult;
-    }
-
-    throw new Error(response.result.value.message);
-  }
-
-  if (response.result.case !== 'entry') {
-    throw new Error('File entry response did not contain an entry.');
-  }
-
-  const entry = response.result.value;
-
-  const kind: FsStatResult['kind'] =
-    entry.kind === EntryKind.FILE
-      ? 'file'
-      : entry.kind === EntryKind.DIRECTORY
-        ? 'directory'
-        : 'other';
-
-  const stat = {
-    kind,
-    realPath: entry.canonicalPath ?? entry.name,
-    isLink: entry.kind === EntryKind.SYMLINK,
-  };
-
-  return entry.size === undefined
-    ? (stat satisfies FsStatResult)
-    : ({ ...stat, size: Number(entry.size) } satisfies FsStatResult);
-};
 
 function shiftTarget(target: ReadTarget, offset: number): ReadTarget {
   return {
@@ -206,15 +208,21 @@ function shiftTarget(target: ReadTarget, offset: number): ReadTarget {
   };
 }
 
-async function resolveReadTarget(
-  session: MachineSession,
-  path: string,
-  target: ReadTarget,
-  options?: MachineRequestOptions,
-): Promise<ReadTarget | NativeFailureResult> {
+async function resolveReadTarget({
+  session,
+  path,
+  target,
+  options,
+  executionPathAck,
+}: ResolveReadTargetRequest): Promise<ReadTarget | NativeFailureResult> {
   if (target.pending === undefined) return target;
 
-  const count = await readRange(session, { path, start: 1, limit: 1 }, options);
+  const count = await readRange({
+    session,
+    request: { path, start: 1, limit: 1 },
+    options,
+    executionPathAck,
+  });
 
   if (isNativeFailure(count)) return count;
 
@@ -245,28 +253,33 @@ function readWindowBounds(target: ReadTarget) {
   };
 }
 
-async function readAllLines(
-  session: MachineSession,
-  path: string,
-  requestedTarget: ReadTarget,
-  options?: MachineRequestOptions,
-): Promise<SelectedReadWindow | NativeFailureResult> {
-  const target = await resolveReadTarget(
+async function readAllLines({
+  session,
+  path,
+  target: requestedTarget,
+  options,
+  executionPathAck,
+}: ResolveReadTargetRequest): Promise<
+  SelectedReadWindow | NativeFailureResult
+> {
+  const target = await resolveReadTarget({
     session,
     path,
-    requestedTarget,
+    target: requestedTarget,
     options,
-  );
+    executionPathAck,
+  });
 
   if (isNativeFailure(target)) return target;
 
   const bounds = readWindowBounds(target);
 
-  const window = await readRange(
+  const window = await readRange({
     session,
-    { path, start: bounds.lineOffset + 1, limit: bounds.limit },
+    request: { path, start: bounds.lineOffset + 1, limit: bounds.limit },
     options,
-  );
+    executionPathAck,
+  });
 
   if (isNativeFailure(window)) return window;
 
@@ -408,17 +421,27 @@ async function renderTextRead(request: TextReadRequest): Promise<FsReadResult> {
   }
 }
 
-async function readTextFile(
-  session: MachineSession,
-  params: Parameters<Handler<'fs.read'>>[1],
-  target: ReadTarget,
-  options?: MachineRequestOptions,
-): Promise<FsReadResult> {
-  if (!target.raw && (await readMediaSignature(session, params.path, options)))
+async function readTextFile({
+  session,
+  params,
+  target,
+  options,
+  executionPathAck,
+}: ReadTextFileRequest): Promise<FsReadResult> {
+  if (
+    !target.raw &&
+    (await readMediaSignature(session, params.path, {
+      options,
+      executionPathAck,
+    }))
+  )
     return invalidUtf8Result();
 
   if (target.raw) {
-    const raw = await readRawFile(session, params, target, options);
+    const raw = await readRawFile(session, params, target, {
+      options,
+      executionPathAck,
+    });
 
     if (raw !== undefined) return raw;
   }
@@ -432,7 +455,13 @@ async function readTextFile(
     };
   }
 
-  const content = await readAllLines(session, params.path, target, options);
+  const content = await readAllLines({
+    session,
+    path: params.path,
+    target,
+    options,
+    executionPathAck,
+  });
 
   if ('status' in content) return content;
 
@@ -444,35 +473,21 @@ export const readHandler: Handler<'fs.read'> = async (
   params,
   options,
 ) => {
-  let target: ReadTarget;
+  const target = parseReadTarget(params.path, params.options.selector);
 
-  try {
-    target = applySelectorSuffix(params.path, params.options.selector);
-  } catch (error) {
-    return {
-      status: 'error',
-      type: 'invalid_selector',
-      message: error instanceof Error ? error.message : String(error),
-    };
-  }
+  if ('status' in target) return target;
 
-  const entry = await getEntry(session, params.path, options);
+  const entry = await getEntry(
+    session,
+    params.path,
+    options,
+    params.executionPathAck,
+  );
 
   if (isNativeFailure(entry)) {
-    if (entry.type !== 'not_found') return entry;
-
-    return suggestMissingPath(session, params.path, options).catch(
-      (error: unknown) => {
-        // Exact file admission does not admit its parent directory. Suggestions
-        // are optional and must not replace an admitted file's not-found result.
-        if (
-          error instanceof MachineProtocolError &&
-          error.code === 'path_not_registered'
-        )
-          return entry;
-        throw error;
-      },
-    );
+    return entry.type === 'not_found'
+      ? readMissingPath(session, params.path, options, entry)
+      : entry;
   }
 
   if (entry.kind === EntryKind.DIRECTORY) {
@@ -481,49 +496,47 @@ export const readHandler: Handler<'fs.read'> = async (
       prefix: params.options.displayPrefix,
       reserveCodeUnits: params.options.reserveCodeUnits ?? 0,
       options,
+      executionPathAck: params.executionPathAck,
     });
   }
 
-  return readTextFile(session, params, target, options);
-};
-
-export const listHandler: Handler<'fs.list'> = async (
-  session,
-  params,
-  options,
-) => {
-  const response = await rpc(
+  return readTextFile({
     session,
-    (files, callOptions) =>
-      files.listDirectory(
-        { path: params.path, offset: 0, limit: 1000 },
-        callOptions,
-      ),
+    params,
+    target,
     options,
-  );
-
-  if (response.result.case === 'failure') {
-    return (
-      failure(response.result.value) ?? {
-        status: 'error',
-        type: 'executor_unavailable',
-        message: 'Directory listing failed.',
-      }
-    );
-  }
-
-  if (response.result.case !== 'directory') {
-    throw new Error('Directory response did not contain a listing.');
-  }
-
-  const directory = response.result.value;
-
-  return {
-    entries: directory.entries.map((entry) => ({
-      name: entry.name,
-      kind: mapEntryKind(entry.kind),
-    })),
-    totalCount: directory.total,
-    truncated: directory.entries.length < directory.total,
-  } satisfies FsListResult;
+    executionPathAck: params.executionPathAck,
+  });
 };
+
+function parseReadTarget(
+  path: string,
+  selector: string | undefined,
+): ReadTarget | NativeFailureResult {
+  try {
+    return applySelectorSuffix(path, selector);
+  } catch (error) {
+    return {
+      status: 'error',
+      type: 'invalid_selector',
+      message: error instanceof Error ? error.message : String(error),
+    };
+  }
+}
+
+function readMissingPath(
+  session: MachineSession,
+  path: string,
+  options: MachineRequestOptions | undefined,
+  entry: NativeFailureResult,
+): Promise<FsReadResult> {
+  return suggestMissingPath(session, path, options).catch((error: unknown) => {
+    if (
+      error instanceof MachineProtocolError &&
+      error.code === 'path_not_registered'
+    )
+      return entry;
+
+    throw error;
+  });
+}

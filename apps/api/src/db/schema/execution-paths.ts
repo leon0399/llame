@@ -15,13 +15,14 @@ import {
 import { timestamptz } from '../columns';
 import { users } from './auth';
 import { chatJobs } from './chat-jobs';
-import { runs } from './chats';
+import { chats, runs } from './chats';
 import { checkouts } from './repositories';
 
 export type ExecutionPathUseKind =
   | 'run_root'
   | 'native_attempt'
-  | 'background_job';
+  | 'background_job'
+  | 'chat_creation';
 
 export type ExecutionPathUseState =
   | 'pending'
@@ -43,6 +44,8 @@ type UseCheckColumns = {
       | 'kind'
       | 'state'
       | 'canonicalPath'
+      | 'runId'
+      | 'chatId'
       | 'daemonEpoch'
       | 'evidenceId'
       | 'settledAt'
@@ -57,7 +60,7 @@ function executionUseChecks(t: UseCheckColumns) {
   return [
     check(
       'execution_path_uses_kind_check',
-      sql`${t.kind} IN ('run_root', 'native_attempt', 'background_job')`,
+      sql`${t.kind} IN ('run_root', 'native_attempt', 'background_job', 'chat_creation')`,
     ),
     check(
       'execution_path_uses_state_check',
@@ -81,7 +84,7 @@ function executionUseChecks(t: UseCheckColumns) {
     ),
     check(
       'execution_path_uses_source_check',
-      sql`(${t.kind} = 'run_root' AND ${t.toolCallId} IS NULL AND ${t.jobId} IS NULL) OR (${t.kind} = 'native_attempt' AND ${t.toolCallId} IS NOT NULL AND ${t.jobId} IS NULL) OR (${t.kind} = 'background_job' AND ${t.toolCallId} IS NOT NULL AND ${t.jobId} IS NOT NULL)`,
+      sql`(${t.kind} = 'run_root' AND ${t.runId} IS NOT NULL AND ${t.chatId} IS NULL AND ${t.toolCallId} IS NULL AND ${t.jobId} IS NULL) OR (${t.kind} = 'native_attempt' AND ${t.runId} IS NOT NULL AND ${t.chatId} IS NULL AND ${t.toolCallId} IS NOT NULL AND ${t.jobId} IS NULL) OR (${t.kind} = 'background_job' AND ${t.runId} IS NOT NULL AND ${t.chatId} IS NULL AND ${t.toolCallId} IS NOT NULL AND ${t.jobId} IS NOT NULL) OR (${t.kind} = 'chat_creation' AND ${t.runId} IS NULL AND ${t.chatId} IS NOT NULL AND ${t.toolCallId} IS NULL AND ${t.jobId} IS NULL)`,
     ),
     check(
       'execution_path_uses_attestation_check',
@@ -146,7 +149,8 @@ export const executionPathUses = pgTable(
     ownerUserId: text('owner_user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'restrict' }),
-    runId: uuid('run_id').notNull(),
+    runId: uuid('run_id'),
+    chatId: uuid('chat_id'),
     jobId: uuid('job_id'),
     toolCallId: text('tool_call_id'),
     kind: text('kind').$type<ExecutionPathUseKind>().notNull(),
@@ -177,10 +181,16 @@ export const executionPathUses = pgTable(
       columns: [t.jobId, t.ownerUserId],
       foreignColumns: [chatJobs.id, chatJobs.ownerUserId],
     }).onDelete('restrict'),
+    foreignKey({
+      name: 'execution_path_uses_chat_owner_fk',
+      columns: [t.chatId, t.ownerUserId],
+      foreignColumns: [chats.id, chats.ownerUserId],
+    }).onDelete('restrict'),
     index('execution_path_uses_machine_active_idx')
       .on(t.machineInstanceId)
       .where(sql`${t.state} <> 'settled'`),
     index('execution_path_uses_run_idx').on(t.runId),
+    index('execution_path_uses_chat_idx').on(t.chatId),
     uniqueIndex('execution_path_uses_active_run_root_idx')
       .on(t.runId, t.machineInstanceId, t.canonicalPath)
       .where(sql`${t.kind} = 'run_root' AND ${t.state} <> 'settled'`),

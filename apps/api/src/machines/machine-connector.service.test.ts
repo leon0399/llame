@@ -1242,3 +1242,35 @@ describe('MachineConnector local Machine', () => {
     expect(error.message).toBe('No local Machine is configured.');
   });
 });
+
+describe('MachineConnector execution-path client', () => {
+  it('returns the typed MachineService client with identity and call options', async () => {
+    const { connector, peer } = fixture({
+      answers: {
+        'paths.list': { value: { paths: [], instructionFile: null } },
+      },
+    });
+
+    const session = await connector.executionPathsClient('devl');
+
+    expect(session.instanceId).toBe(DEFAULT_PEER_INSTANCE_ID);
+    expect(session.client.listPaths).toEqual(expect.any(Function));
+    expect(session.callOptions({ budgetMs: 250 }).timeoutMs).toBe(250);
+    expect(session.ended).toEqual(expect.any(Promise));
+    expect(peer.sessions).toHaveLength(1);
+  });
+});
+
+describe('MachineConnector private Git client', () => {
+  it('returns the typed GitService client with the bound instance identity', async () => {
+    const { connector, peer } = fixture();
+    const session = await connector.gitClient('devl');
+
+    expect(session.instanceId).toBe(DEFAULT_PEER_INSTANCE_ID);
+    expect(session.client.getWorktreeRemovalOutcome).toEqual(
+      expect.any(Function),
+    );
+    expect(session.callOptions({ budgetMs: 250 }).timeoutMs).toBe(250);
+    expect(peer.sessions).toHaveLength(1);
+  });
+});

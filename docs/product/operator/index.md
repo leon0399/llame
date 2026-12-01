@@ -24,6 +24,8 @@ below state additional ordering where a change needs it.
 - [Repositories](repositories.md): the owner's repository catalog, checkout
   registration, worktree entry and its guarded removal, the host access
   policy it obeys, and row-only deletion.
+- [Repository recovery](repository-recovery.md): quiescent reconciliation of
+  unresolved removal and execution records, deployment, and rollback.
 - [Chat creation](chat-creation.md): `POST /api/v1/chats` and its resolution
   order, the closed Workspace status set and its codes, the creation lock and
   the resend rules, and the Chat's creation record.

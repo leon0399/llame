@@ -8,8 +8,10 @@ mod common;
 use std::{collections::HashMap, time::Duration};
 
 use machine_protocol::v1::{
-    CreateJobRequest, JobState, ListJobsRequest, LostCause, OutputStream, ReadOutputRequest,
-    create_job_response, job_service_client::JobServiceClient, watch_jobs_response,
+    CreateJobRequest, ExecutionPathAck, JobState, ListJobsRequest, LostCause, OutputStream,
+    ReadOutputRequest, RegisterExecutionPathUseRequest, create_job_response,
+    job_service_client::JobServiceClient, machine_service_client::MachineServiceClient,
+    register_execution_path_use_response, watch_jobs_response,
 };
 use tokio::time::timeout;
 
@@ -21,6 +23,7 @@ fn request(id: &str, command: &str) -> CreateJobRequest {
         cwd: None,
         env: HashMap::new(),
         timeout: None,
+        execution_path_use: None,
     }
 }
 
@@ -40,6 +43,25 @@ async fn create(
         create_job_response::Result::Job(job) => job,
         create_job_response::Result::Failure(failure) => panic!("unexpected failure: {failure:?}"),
     }
+}
+
+async fn register_root_use(
+    client: &mut MachineServiceClient<tonic::transport::Channel>,
+    path: &std::path::Path,
+) -> ExecutionPathAck {
+    let response = client
+        .register_execution_path_use(RegisterExecutionPathUseRequest {
+            use_id: "use-0123456789abcdef0123456789".into(),
+            path: path.to_string_lossy().into_owned(),
+            file_operation: false,
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(register_execution_path_use_response::Result::Ack(ack)) = response.result else {
+        panic!("root execution-path registration failed");
+    };
+    ack
 }
 
 async fn wait_settled(
@@ -176,6 +198,44 @@ async fn reports_failed_exit_and_hides_jobs_from_wrong_owner() {
         .await
         .unwrap_err();
     assert_eq!(error.code(), tonic::Code::NotFound);
+}
+
+#[tokio::test]
+async fn create_job_requires_matching_execution_path_evidence() {
+    let machine = common::Machine::new();
+    let (_daemon, channel) = machine.attach().await;
+    let mut machine_client = MachineServiceClient::new(channel.clone());
+    let ack = register_root_use(&mut machine_client, machine.root()).await;
+    let mut client = JobServiceClient::new(channel);
+    let valid = CreateJobRequest {
+        job_id: "2123456789abcdef0123456789abcdef".into(),
+        owner: "owner-a".into(),
+        command: "true".into(),
+        cwd: Some(machine.root().to_string_lossy().into_owned()),
+        env: HashMap::new(),
+        timeout: None,
+        execution_path_use: Some(ack.clone()),
+    };
+    assert!(matches!(
+        client.create_job(valid).await.unwrap().into_inner().result,
+        Some(create_job_response::Result::Job(_))
+    ));
+
+    let mut wrong = ack;
+    wrong.evidence_id = "22222222-2222-4222-8222-222222222222".into();
+    let status = client
+        .create_job(CreateJobRequest {
+            job_id: "3123456789abcdef0123456789abcdef".into(),
+            owner: "owner-a".into(),
+            command: "true".into(),
+            cwd: Some(machine.root().to_string_lossy().into_owned()),
+            env: HashMap::new(),
+            timeout: None,
+            execution_path_use: Some(wrong),
+        })
+        .await
+        .unwrap_err();
+    assert_eq!(status.code(), tonic::Code::FailedPrecondition);
 }
 
 #[tokio::test]

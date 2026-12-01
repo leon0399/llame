@@ -58,6 +58,7 @@ pub async fn run_http(
                 secrets: Some(Secrets {
                     values: protected.clone(),
                 }),
+                execution_path: String::new(),
             })),
         }))
         .await
@@ -127,7 +128,8 @@ pub async fn run_http(
                         continue;
                     }
                     machine_protocol::v1::open_session_request::Message::JsonRpc(text) => text,
-                    machine_protocol::v1::open_session_request::Message::Open(_) => {
+                    machine_protocol::v1::open_session_request::Message::Open(_)
+                    | machine_protocol::v1::open_session_request::Message::ProtectedJsonRpc(_) => {
                         stream_open = false;
                         continue;
                     }
