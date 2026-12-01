@@ -6,6 +6,7 @@ import { isNativeFileTool } from './native-files';
 import { isWorkspaceTool } from './workspace';
 import { bashTarget, type BashInput, type BashRoute } from './bash-target';
 import { stopTool } from './stop';
+import { admitPinnedTarget, workspacePinDenied } from './workspace-pin';
 
 const REMOTE_BACKGROUND_REFUSAL =
   'async and unlimited are supported only for bash commands on the llame host.';
@@ -71,7 +72,15 @@ export const bashTool: Tool<BashInput> = {
           'tools.jobs.allowUnlimited is false; unlimited jobs are not allowed.',
       };
 
-    if (routed.target === 'ssh') return executeSshBash(context, routed.input);
+    if (routed.target === 'ssh') {
+      if (context.workspacePin != null) return workspacePinDenied();
+
+      return executeSshBash(context, routed.input);
+    }
+
+    const pinRefusal = await admitPinnedTarget(context, routed.machine);
+
+    if (pinRefusal !== undefined) return pinRefusal;
 
     return runDaemonBash(context, routed);
   },

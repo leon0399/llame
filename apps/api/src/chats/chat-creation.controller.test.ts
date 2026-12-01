@@ -7,6 +7,7 @@ import type { Chat } from '../db/schema';
 import { ModelNotAvailableError } from '../models/models.service';
 
 const chat: Chat = {
+  workspacePin: null,
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',
   ownerUserId: 'verified-user',
   title: 'Owned Chat',

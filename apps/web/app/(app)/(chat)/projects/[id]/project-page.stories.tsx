@@ -124,6 +124,8 @@ function createdChat(
 ): CreateChatResponse {
   return {
     chat: {
+      workspaceGeneration: 0,
+      workspacePin: null,
       id,
       ownerUserId: "u1",
       title: null,

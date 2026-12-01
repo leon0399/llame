@@ -177,7 +177,10 @@ class SchemaEmitter {
     const members = node.oneOf.map((member) =>
       this.emit(parseRef(member.$ref, file)),
     );
-    return `z.discriminatedUnion(${JSON.stringify(property)}, [${members.join(", ")}])`;
+
+    const union = `z.discriminatedUnion(${JSON.stringify(property)}, [${members.join(", ")}])`;
+
+    return node.nullable === true ? `${union}.nullable()` : union;
   }
 }
 

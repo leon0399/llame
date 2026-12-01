@@ -37,6 +37,7 @@ const nextModel: SystemModelCatalogEntry = {
 };
 
 const chat: Chat = {
+  workspacePin: null,
   id: '22222222-2222-4222-8222-222222222222',
   ownerUserId: '11111111-1111-4111-8111-111111111111',
   title: null,
@@ -85,6 +86,7 @@ const reply: Message = {
 };
 
 const failedRun: Run = {
+  workspacePin: null,
   id: '55555555-5555-4555-8555-555555555555',
   kind: 'turn',
   origin: 'owner',

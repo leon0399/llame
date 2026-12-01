@@ -123,6 +123,8 @@ message GetEntryResponse {
     Entry entry = 1;
     FileFailure failure = 2;
   }
+  // The canonical destination resolved by the root guard when the entry is absent.
+  optional string canonical_path = 3;
 }
 
 message ListDirectoryRequest {

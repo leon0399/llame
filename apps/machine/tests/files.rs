@@ -219,6 +219,23 @@ async fn entries_and_directory_listing_preserve_link_facts_and_order() {
         entry.link_target.as_deref(),
         Some(root.join("a.txt").to_string_lossy().as_ref())
     );
+
+    let response = client
+        .get_entry(GetEntryRequest {
+            path: root.join("dangling-link").to_string_lossy().into_owned(),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_entry_response::Result::Entry(entry)) = response.result else {
+        panic!("a dangling link must have stat metadata");
+    };
+    assert_eq!(entry.kind, EntryKind::Symlink as i32);
+    assert_eq!(
+        entry.canonical_path,
+        Some(root.join("missing").to_string_lossy().into_owned())
+    );
+    assert_eq!(entry.target_kind, Some(EntryKind::Unspecified as i32));
 }
 
 #[tokio::test]

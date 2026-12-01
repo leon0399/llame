@@ -52,6 +52,7 @@ import {
   type AttemptSkillCatalog,
   type MachineWorkspaceState,
 } from './machine-workspace';
+import { workspacePinAvailable } from './workspace-pin';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { ExecutorGit } from '../machines/executor-git.service';
 import {
@@ -207,6 +208,7 @@ import {
 import {
   createWorkspaceDetachNoticeItem,
   createWorkspaceSnapshotItem,
+  workspacePinNotice,
   formatWorkspaceTold,
   parseWorkspaceTold,
   createModelChangeItem,
@@ -938,6 +940,8 @@ type ExecuteAttemptInput = {
 };
 
 type PreparedAttemptExecution = {
+  workspacePin: Run['workspacePin'];
+  workspacePinAvailable: boolean;
   startDelivered: (
     delivery: DeliveredBoundary,
     switched?: { client: ModelClient; effort: string | undefined },
@@ -2669,6 +2673,12 @@ export class RunExecutionService {
       new ChatsRepository(tx).findById(input.chatId, input.userId),
     );
 
+    const acceptedRun = await this.tenantDb.runAs(input.userId, (tx) =>
+      new RunsRepository(tx).findById(input.runId, input.userId),
+    );
+
+    if (acceptedRun === undefined) throw new RunNotRunnableError(input.runId);
+
     const workspacePreparation = await this.prepareWorkspace(
       input,
       nativeDeliverySequence,
@@ -2759,6 +2769,12 @@ export class RunExecutionService {
     return {
       kind: 'ready',
       execution: {
+        workspacePin: acceptedRun.workspacePin,
+        workspacePinAvailable: workspacePinAvailable(
+          acceptedRun.workspacePin,
+          workspacePreparation.chat,
+          workspacePreparation.root,
+        ),
         startDelivered,
         quotaRequest,
         stepBudgetOffset,
@@ -3316,6 +3332,8 @@ export class RunExecutionService {
     // model (authorization identity from a trusted source only). Matches
     // ToolContext (tools/types.ts) exactly.
     const toolContext: ToolContext = {
+      workspacePin: execution.workspacePin,
+      workspacePinAvailable: execution.workspacePinAvailable,
       runId: input.runId,
       localMachine: this.machineConnector?.localMachine(),
       defaultMachine: this.machineConnector?.defaultMachine(),
@@ -11109,8 +11127,17 @@ export class RunExecutionService {
 
     if (availability !== undefined) stagedParts.push(availability);
 
+    const acceptedRun = await new RunsRepository(input.tx).findById(
+      input.input.runId,
+      input.input.userId,
+    );
+
+    if (acceptedRun === undefined)
+      throw new RunNotRunnableError(input.input.runId);
+
     const workspaceContext = this.deriveWorkspaceContext({
       runId: input.input.runId,
+      workspacePin: acceptedRun.workspacePin,
       chat: input.prompt.chat,
       latestCheckpointId: input.prompt.checkpoint?.id ?? null,
       machine: input.machine,
@@ -11282,6 +11309,7 @@ export class RunExecutionService {
   }
   private deriveWorkspaceContext(input: {
     runId: string;
+    workspacePin: Run['workspacePin'];
     chat: Chat;
     latestCheckpointId: string | null;
     /** The current Machine's availability as this attempt decided it. */
@@ -11330,6 +11358,10 @@ export class RunExecutionService {
     const parts: Array<MessagePart> = [];
     let writes: WorkspaceWrites | undefined;
     let toldAvailable: boolean | undefined;
+
+    if (input.workspacePin != null) {
+      parts.push(workspacePinNotice(input.runId, input.workspacePin));
+    }
 
     if (snapshotOwed && machineName !== undefined) {
       parts.push(

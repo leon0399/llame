@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   HttpException,
   Inject,
   Injectable,
@@ -32,6 +33,10 @@ import {
   type CopyableMessage,
 } from './fork-copy';
 import { citedArtifacts, copyCitedArtifacts } from './fork-artifacts';
+import {
+  WorkspaceBindingRepository,
+  type WorkspacePinChangeResult,
+} from './workspace-binding.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { RunsRepository } from '../runs/runs-repository';
 import { pgErrorCode } from '../db/pg-error';
@@ -40,6 +45,7 @@ import {
   toSharedChatResponse,
   type ChatMessageResponseRow,
   type SharedChatMessageResponse,
+  type UpdateChatDto,
 } from './dto/chats.dto';
 import { fileMediaIds } from '../media/media-descriptors';
 import {
@@ -47,6 +53,29 @@ import {
   prepareChatDeletion,
   stopAndReleaseJob,
 } from './chat-deletion-stages';
+
+/** Convert owner pin admission outcomes without exposing another owner's Chat. */
+function workspacePinChangeSucceeded(
+  result: WorkspacePinChangeResult,
+): boolean {
+  switch (result.status) {
+    case 'not_found':
+      return false;
+    case 'stale_generation':
+      throw new ConflictException(
+        'Workspace generation changed. Refresh the Session.',
+      );
+    case 'busy':
+      throw new ConflictException(
+        'Workspace pin changes require an idle Session.',
+      );
+    case 'unbound':
+      throw new ConflictException('A live Workspace is required to pin it.');
+    case 'pinned':
+    case 'unpinned':
+      return true;
+  }
+}
 
 /** Title for a forked chat. */
 export function forkTitle(title: string): string {
@@ -291,17 +320,27 @@ export class ChatsService {
   async updateChat(
     chatId: string,
     ownerUserId: string,
-    patch: {
-      title?: string;
-      visibility?: 'private' | 'public';
-      projectId?: string | null;
-      archived?: boolean;
-    },
+    patch: UpdateChatDto,
   ): Promise<Chat | undefined> {
     try {
-      return await this.tenantDb.runAs(ownerUserId, (tx) =>
-        new ChatsRepository(tx).update(chatId, ownerUserId, patch),
-      );
+      return await this.tenantDb.runAs(ownerUserId, async (tx) => {
+        const { workspacePin, ...fields } = patch;
+
+        if (workspacePin !== undefined) {
+          const result = await new WorkspaceBindingRepository(
+            tx,
+          ).setWorkspacePin({
+            chatId,
+            ownerUserId,
+            expectedGeneration: workspacePin.generation,
+            pinned: workspacePin.pinned,
+          });
+
+          if (!workspacePinChangeSucceeded(result)) return undefined;
+        }
+
+        return new ChatsRepository(tx).update(chatId, ownerUserId, fields);
+      });
     } catch (error) {
       if (error instanceof HttpException) {
         throw error;

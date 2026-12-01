@@ -16,8 +16,8 @@ configured_by:
 Allowlisted `bash` runs shell text as `bash -c` on the target Machine. A bare or
 relative `cwd` resolves on the current Machine, whose default directory is the
 trusted bash working directory (defaulting to the API process cwd). A
-`machine://` `cwd` runs the
-command on that Machine instead. It is not tenant isolation.
+`machine://` `cwd` runs the command on that Machine instead. It is not tenant
+isolation.
 
 ## Arguments
 
@@ -130,6 +130,19 @@ The description tells the model to set the directory with `cwd` and not with a
 to the Workspace root, and with no Workspace it gives an absolute `cwd`. The
 guidance is advisory; a submitted `cd` runs as written and permission rules
 match the `command` text as submitted.
+
+A Run with an active Workspace pin must use the pinned Machine. The Hub checks
+the projected and Machine-resolved `cwd`, including the default Workspace root,
+against the pinned root before it starts a process. It refuses another Machine,
+an `ssh://` `cwd`, or a path outside the root. It does not inspect `command`.
+The command keeps the Machine user's native authority, so the pin does not
+confine the process or stop scripts from affecting paths outside the root. A
+previously started job keeps that authority. An unavailable pin refuses Bash
+until the owner removes it from an idle Session. See
+[Workspace pin](enter-workspace.md#workspace-pin).
+
+The pin does not restrict `read`, Knowledge operations, or MCP calls. Those
+calls use their existing authorization.
 
 Each call starts a fresh process, so its working directory, environment, and
 shell state do not persist. The child receives the fixed managed base (`PATH`,

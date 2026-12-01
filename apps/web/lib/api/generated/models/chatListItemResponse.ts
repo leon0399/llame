@@ -5,8 +5,10 @@
  * llame auth and domain API
  * OpenAPI spec version: 0.1
  */
+import type { ActiveWorkspacePinResponse } from "./activeWorkspacePinResponse";
 import type { ChatListItemResponseVisibility } from "./chatListItemResponseVisibility";
 import type { ChatModelSelectionResponse } from "./chatModelSelectionResponse";
+import type { UnavailableWorkspacePinResponse } from "./unavailableWorkspacePinResponse";
 
 export interface ChatListItemResponse {
   id: string;
@@ -25,6 +27,13 @@ export interface ChatListItemResponse {
    * @nullable
    */
   workspaceRoot: string | null;
+  /** @minimum 0 */
+  workspaceGeneration: number;
+  /** @nullable */
+  workspacePin:
+    | ActiveWorkspacePinResponse
+    | UnavailableWorkspacePinResponse
+    | null;
   /**
    * The model selection the Chat stores for its next send; null when none.
    * @nullable

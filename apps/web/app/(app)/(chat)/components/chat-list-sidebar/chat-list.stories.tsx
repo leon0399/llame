@@ -54,6 +54,8 @@ function chat(
   const now = new Date().toISOString();
 
   return {
+    workspaceGeneration: 0,
+    workspacePin: null,
     id,
     ownerUserId: "u1",
     title,

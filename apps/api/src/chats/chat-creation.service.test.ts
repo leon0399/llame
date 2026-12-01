@@ -94,6 +94,7 @@ function configWith(tools: Partial<LlameConfig['tools']> = {}): LlameConfig {
 }
 
 const chat: Chat = {
+  workspacePin: null,
   id: CHAT_ID,
   ownerUserId: OWNER,
   title: null,

@@ -33,6 +33,7 @@ import { type MachineConnector } from '../machines/machine-connector.service';
 import { type ExecutorGit } from '../machines/executor-git.service';
 import { type MachineStatusView } from '../machines/machines-status';
 import { type SshBinding, type SshClient } from '../ssh/ssh-client';
+import { type WorkspacePin } from '../chats/workspace-binding';
 
 /**
  * A JSON Schema document used as a tool's input schema. Accepted as-is from
@@ -99,6 +100,10 @@ export type WorktreeGit = Pick<
  * engages RLS, scoping every read to the user.
  */
 export interface ToolContext {
+  /** Immutable scope accepted with the Run; never model supplied. */
+  readonly workspacePin?: WorkspacePin | null;
+  /** This attempt rechecked the accepted binding and generation. */
+  readonly workspacePinAvailable?: boolean;
   /** Trusted Run and Machine identity; never model supplied. */
   readonly runId?: string;
   /** `machines.local`: the Machine this process hosts, served in process for

@@ -101,6 +101,7 @@ function makeDb(options: {
 }
 
 const chat: Chat = {
+  workspacePin: null,
   id: 'chat-1',
   ownerUserId: 'owner-1',
   title: 'Chat',

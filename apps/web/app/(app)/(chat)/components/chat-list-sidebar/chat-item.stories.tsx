@@ -167,6 +167,8 @@ function isForkCallback(
 }
 
 const baseChat: ChatResponse = {
+  workspaceGeneration: 0,
+  workspacePin: null,
   id: "chat-1",
   title: "Acme relaunch plan",
   lastMessage: "The todos are on the project — want me to draft the IA next?",

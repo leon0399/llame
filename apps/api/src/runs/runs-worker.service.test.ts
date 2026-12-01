@@ -452,6 +452,7 @@ describe('RunsWorkerService — pickup cancellation and post-drain liveness', ()
   };
 
   const queuedRun = {
+    workspacePin: null,
     id: job.runId,
     kind: 'turn' as const,
     origin: 'owner' as const,
@@ -1678,6 +1679,7 @@ describe('RunsWorkerService — the per-attempt execution limit (opt-in-run-limi
   };
 
   const queuedRun = {
+    workspacePin: null,
     id: job.runId,
     kind: 'turn' as const,
     origin: 'owner' as const,
@@ -1783,6 +1785,7 @@ describe('RunsWorkerService — durable run-level failures', () => {
 
   it('settles a durably recorded model-context incompatibility without asking the queue to retry', async () => {
     const run = {
+      workspacePin: null,
       id: job.runId,
       kind: 'turn' as const,
       origin: 'owner' as const,
@@ -1851,6 +1854,7 @@ describe('RunsWorkerService — durable run-level failures', () => {
 
   it('rejects the queue job when model-context failure did not reach a durable terminal state', async () => {
     const run = {
+      workspacePin: null,
       id: job.runId,
       kind: 'turn' as const,
       origin: 'owner' as const,

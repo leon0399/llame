@@ -62,6 +62,8 @@ describe("groupChatsByTimePeriod", () => {
 
     const grouped = groupChatsByTimePeriod([
       {
+        workspaceGeneration: 0,
+        workspacePin: null,
         id: "chat-1",
         title: "Updated today",
         visibility: "private",
@@ -84,6 +86,8 @@ describe("groupChatsByTimePeriod", () => {
     const now = new Date();
 
     const chat = (id: string, updatedAt: Date): ChatResponse => ({
+      workspaceGeneration: 0,
+      workspacePin: null,
       id,
       title: id,
       visibility: "private",
@@ -114,6 +118,8 @@ describe("groupChatsByTimePeriod", () => {
     const now = new Date();
 
     const chat = (id: string, updatedAt: Date): ChatResponse => ({
+      workspaceGeneration: 0,
+      workspacePin: null,
       id,
       title: id,
       visibility: "private",

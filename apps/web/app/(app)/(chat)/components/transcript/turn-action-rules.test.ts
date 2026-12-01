@@ -40,6 +40,7 @@ function latestRun(
   overrides: Partial<ChatLatestRunResponse> = {},
 ): ChatLatestRunResponse {
   return {
+    workspacePin: null,
     kind: "turn",
     id: RUN_ID,
     messageId: "user-1",

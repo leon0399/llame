@@ -1245,6 +1245,7 @@ const BOTH_MODES: PermissionModesResponse = {
 const DEFAULT_ONLY: PermissionModesResponse = { modes: [{ value: "default" }] };
 
 const BYPASS_HISTORY = historyWithUsage({
+  workspacePin: null,
   modelId: GPT_5_4_MINI.id,
   status: "completed",
   permissionMode: "bypass",
@@ -1974,6 +1975,7 @@ export const TargetSendKeepsPermissionMode: Story = {
   parameters: {
     hash: TARGET_HASH,
     history: historyWithUsage({
+      workspacePin: null,
       status: "completed",
       modelId: GPT_5_4_MINI.id,
       permissionMode: "bypass",
@@ -1998,6 +2000,7 @@ export const TargetSendKeepsPermissionMode: Story = {
               seq: 1000,
               parts: [{ type: "text", text: "latest durable answer" }],
               usage: {
+                workspacePin: null,
                 status: "completed",
                 modelId: GPT_5_4_MINI.id,
                 permissionMode: "bypass",
@@ -2643,6 +2646,8 @@ function chatCard(workspaceRoot: string): ChatListItemResponse {
     archivedAt: null,
     projectId: null,
     workspaceRoot,
+    workspaceGeneration: 0,
+    workspacePin: null,
     modelSelection: null,
     lastMessage: null,
     runningJobs: 0,
@@ -3019,6 +3024,7 @@ function latestTurnRun(
   overrides: Partial<ChatLatestRunResponse> = {},
 ): ChatLatestRunResponse {
   return {
+    workspacePin: null,
     kind: "turn",
     id: TURN_RUN_ID,
     messageId: "user-turn",

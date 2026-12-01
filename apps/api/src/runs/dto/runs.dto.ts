@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiProperty,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import { IsIn, IsInt, IsOptional, Min } from 'class-validator';
 
@@ -19,6 +23,13 @@ import {
 } from '../../tools/permissions/permission-mode';
 import { toQuotaWaitResponse, QuotaWaitResponse } from './quota-wait.dto';
 import { isTerminalRunStatus } from '../run-status';
+import {
+  ActiveWorkspacePinResponse,
+  UnavailableWorkspacePinResponse,
+  toWorkspacePinResponse,
+  type WorkspacePinResponse,
+  workspacePinApiSchema,
+} from '../../chats/dto/workspace-pin.dto';
 
 /** Query for the run-event replay cursor (SPEC §9.4). */
 export class ListRunEventsQuery {
@@ -47,6 +58,7 @@ export class UpdateRunDto {
   status!: 'cancelled';
 }
 
+@ApiExtraModels(ActiveWorkspacePinResponse, UnavailableWorkspacePinResponse)
 export class RunResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -82,6 +94,9 @@ export class RunResponse {
     description: 'Accepted permission mode for this run.',
   })
   permissionMode!: PermissionMode;
+
+  @ApiProperty({ ...workspacePinApiSchema() })
+  workspacePin!: WorkspacePinResponse | null;
 
   @ApiProperty({ enum: runStatus.enumValues })
   status!: RunStatus;
@@ -207,6 +222,7 @@ export function toRunResponse(run: Run): RunResponse {
     selector: run.selector,
     modelId: run.modelId,
     permissionMode: run.permissionMode,
+    workspacePin: toWorkspacePinResponse(run.workspacePin),
     ...(run.effort !== null && { effort: run.effort }),
     status: run.status,
     error: run.error,

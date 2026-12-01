@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiProperty,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -34,6 +38,14 @@ import {
 } from './chat-deliveries.dto';
 import { withoutRetainedMedia } from '../retained-media-egress';
 import { withoutProviderMetadata } from '../provider-metadata-egress';
+import {
+  ActiveWorkspacePinResponse,
+  UnavailableWorkspacePinResponse,
+  toWorkspacePinResponse,
+  type WorkspacePinResponse,
+  WorkspacePinUpdateDto,
+  workspacePinApiSchema,
+} from './workspace-pin.dto';
 
 // PATCH /api/v1/chats/:id — partial update. Every field optional; only provided fields
 // are applied.
@@ -88,6 +100,18 @@ export class UpdateChatDto {
   @IsOptional()
   @IsBoolean()
   archived?: boolean;
+
+  // Pin or unpin the current Workspace. Both changes carry the generation the
+  // owner read, so removal after detach remains compare-and-set. Absent leaves
+  // the pin unchanged.
+  @ApiPropertyOptional({
+    type: () => WorkspacePinUpdateDto,
+    description: 'Set or remove the Workspace pin at this generation.',
+  })
+  @ValidateIf((o: UpdateChatDto) => o.workspacePin !== undefined)
+  @ValidateNested()
+  @Type(() => WorkspacePinUpdateDto)
+  workspacePin?: WorkspacePinUpdateDto;
 }
 
 /**
@@ -221,6 +245,7 @@ export class ChatModelSelectionResponse {
   hold?: ChatFallbackHoldResponse;
 }
 
+@ApiExtraModels(ActiveWorkspacePinResponse, UnavailableWorkspacePinResponse)
 export class ChatResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -262,6 +287,18 @@ export class ChatResponse {
   })
   workspaceRoot!: string | null;
 
+  // Monotonic generation of the current (or last detached) Workspace
+  // binding. Owner-only; required so a pin change can compare-and-set it.
+  @ApiProperty({ type: Number, minimum: 0 })
+  workspaceGeneration!: number;
+
+  // Owner-only Workspace restriction. Public projections intentionally omit
+  // this field and the accepted scope carried by Runs.
+  @ApiProperty({
+    ...workspacePinApiSchema(),
+  })
+  workspacePin!: WorkspacePinResponse | null;
+
   // The Chat's stored model selection (openspec `model-roles`): what a send
   // that names no selector continues with. Null when the Chat never stored
   // one; the server never exposes the internal revision.
@@ -302,6 +339,8 @@ export function toChatResponse(chat: Chat): ChatResponse {
     archivedAt: chat.archivedAt,
     projectId: chat.projectId,
     workspaceRoot: chat.workspaceRoot,
+    workspaceGeneration: chat.workspaceGeneration,
+    workspacePin: toWorkspacePinResponse(chat.workspacePin),
     modelSelection:
       chat.modelSelection === null
         ? null

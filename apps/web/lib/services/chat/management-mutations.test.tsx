@@ -23,6 +23,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "@workspace/ui/components/sonner";
 
 import {
+  setChatWorkspacePin,
   useDeleteChat,
   useRenameChat,
   useSetChatArchive,
@@ -30,7 +31,12 @@ import {
 } from "./management";
 import { chatQueryKeys } from "./queries";
 import { pinQueryKeys } from "../pins/queries";
-import { emptyResponse, stubFetch } from "../../test-support/fetch-stub";
+import {
+  emptyResponse,
+  jsonResponse,
+  requestFromCall,
+  stubFetch,
+} from "../../test-support/fetch-stub";
 import {
   newTestQueryClient,
   wrapperWithClient,
@@ -204,5 +210,30 @@ describe("useSetChatVisibility", () => {
     expect(toastErrorSpy).toHaveBeenCalledWith(
       "Couldn't update sharing for this chat.",
     );
+  });
+});
+
+describe("setChatWorkspacePin", () => {
+  it("PATCHes the current generation when pinning", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: "c1" }));
+
+    await setChatWorkspacePin("c1", 4, true);
+
+    const request = requestFromCall(fetchMock);
+    expect(request.method).toBe("PATCH");
+    expect(new URL(request.url).pathname).toBe("/api/v1/chats/c1");
+    await expect(request.clone().json()).resolves.toEqual({
+      workspacePin: { generation: 4, pinned: true },
+    });
+  });
+
+  it("PATCHes the generation when unpinning", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: "c1" }));
+
+    await setChatWorkspacePin("c1", 4, false);
+
+    await expect(requestFromCall(fetchMock).clone().json()).resolves.toEqual({
+      workspacePin: { generation: 4, pinned: false },
+    });
   });
 });

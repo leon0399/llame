@@ -204,6 +204,96 @@ function folderOf(checkoutPath: string): string {
 test.describe("chat start location (browser, full stack)", () => {
   test.setTimeout(120_000);
 
+  test("the owner pins a Workspace for a subsequent Run and unpins it", async ({
+    page,
+    request,
+    account,
+  }) => {
+    const started = await startProject(request, account, "workspace-pin");
+    const chat = await createFiledChat(request, account, started);
+    const headers = ownerHeaders(account);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/chat/${chat.id}`);
+
+    const detailsToggle = page.getByRole("button", {
+      name: /^(Show|Hide) session details$/,
+    });
+
+    await expect(detailsToggle).toBeVisible();
+
+    if ((await detailsToggle.getAttribute("aria-expanded")) === "false")
+      await detailsToggle.click();
+    await expect(
+      page.getByRole("button", { name: "Pin Workspace", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Pin Workspace", exact: true })
+      .click();
+    await expect(
+      page.getByText("Workspace pinned", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(/Bash retains its native authority/),
+    ).toBeVisible();
+
+    const composer = await readyComposer(page);
+    await composer.fill("Continue in the pinned Workspace");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(
+      page.getByRole("log").getByText(ANSWER, { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(async () => {
+        const history = await body<{
+          latestRun: { status: string; workspacePin: unknown };
+        }>(
+          await request.get(`${apiUrl}/api/v1/chats/${chat.id}/messages`, {
+            headers,
+          }),
+          "read pinned Run",
+        );
+
+        return history.latestRun;
+      })
+      .toMatchObject({
+        status: "completed",
+        workspacePin: {
+          kind: "active",
+          root: started.checkout.path,
+          executorId: started.checkout.executorId,
+        },
+      });
+
+    await page.reload();
+    await expect(
+      page.getByText("Workspace pinned", { exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Unpin Workspace", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Pin Workspace", exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const response = await request.get(
+          `${apiUrl}/api/v1/chats/${chat.id}`,
+          { headers },
+        );
+
+        const current = await body<{
+          workspacePin: unknown;
+          workspaceRoot: string | null;
+        }>(response, "read unpinned Chat");
+
+        return current;
+      })
+      .toMatchObject({
+        workspacePin: null,
+        workspaceRoot: started.checkout.path,
+      });
+  });
+
   test("the project composer creates a filed, bound chat", async ({
     page,
     request,

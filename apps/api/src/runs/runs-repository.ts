@@ -27,6 +27,7 @@ import {
   messages,
   runEvents,
   runs,
+  type Chat,
   type FollowUpAction,
   type Run,
   type RunEvent,
@@ -89,7 +90,10 @@ export type RunCreateInput = {
 };
 
 /** The insert values of one queued turn or compaction Run. */
-function runInsertValues(input: RunCreateInput): typeof runs.$inferInsert {
+function runInsertValues(
+  input: RunCreateInput,
+  workspacePin: Chat['workspacePin'],
+): typeof runs.$inferInsert {
   const selectedEffort = input.selectedEffort ?? input.effort;
 
   const values: typeof runs.$inferInsert = {
@@ -99,6 +103,7 @@ function runInsertValues(input: RunCreateInput): typeof runs.$inferInsert {
     modelId: input.modelId,
     selector: input.selector ?? input.modelId,
     origin: input.origin ?? 'owner',
+    workspacePin,
   };
 
   if (input.kind !== undefined) values.kind = input.kind;
@@ -140,9 +145,22 @@ export class RunsRepository {
    * outside the admission paths) stays correct without repeating itself.
    */
   async create(input: RunCreateInput): Promise<Run> {
+    const [chat] = await this.db
+      .select({ workspacePin: chats.workspacePin })
+      .from(chats)
+      .where(
+        and(eq(chats.id, input.chatId), eq(chats.ownerUserId, input.userId)),
+      )
+      .for('update')
+      .limit(1);
+
+    if (chat === undefined) {
+      throw new Error('Chat not found for Run admission');
+    }
+
     const [created] = await this.db
       .insert(runs)
-      .values(runInsertValues(input))
+      .values(runInsertValues(input, chat.workspacePin))
       .returning();
 
     return created;

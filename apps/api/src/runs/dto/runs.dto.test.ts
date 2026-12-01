@@ -8,6 +8,7 @@ import {
 } from './runs.dto';
 
 const run: Run = {
+  workspacePin: null,
   id: '11111111-1111-4111-8111-111111111111',
   kind: 'turn',
   origin: 'owner',
@@ -67,6 +68,25 @@ describe('toContextReceiptResponse', () => {
     );
 
     expect(response.effort).toBe('high');
+  });
+
+  it('projects the accepted Workspace pin for the owner', () => {
+    const response = toRunResponse({
+      ...run,
+      workspacePin: {
+        kind: 'active',
+        root: 'machine://devbox/srv/app',
+        executorId: 'devbox',
+        generation: 4,
+      },
+    });
+
+    expect(response.workspacePin).toEqual({
+      kind: 'active',
+      root: 'machine://devbox/srv/app',
+      executorId: 'devbox',
+      generation: 4,
+    });
   });
 
   const receipt = {

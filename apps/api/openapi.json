@@ -4350,20 +4350,20 @@
         "operationId": "pinItem",
         "parameters": [
           {
-            "name": "itemType",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": ["chat", "project"],
-              "type": "string"
-            }
-          },
-          {
             "name": "itemId",
             "required": true,
             "in": "path",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": ["chat", "project"],
               "type": "string"
             }
           }
@@ -4418,20 +4418,20 @@
         "operationId": "unpinItem",
         "parameters": [
           {
-            "name": "itemType",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "enum": ["chat", "project"],
-              "type": "string"
-            }
-          },
-          {
             "name": "itemId",
             "required": true,
             "in": "path",
             "schema": {
               "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "itemType",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "enum": ["chat", "project"],
               "type": "string"
             }
           }
@@ -5293,6 +5293,40 @@
         },
         "required": ["revokedCount"]
       },
+      "ActiveWorkspacePinResponse": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["active"]
+          },
+          "root": {
+            "type": "string"
+          },
+          "executorId": {
+            "type": "string"
+          },
+          "generation": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": ["kind", "root", "executorId", "generation"]
+      },
+      "UnavailableWorkspacePinResponse": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": ["unavailable"]
+          },
+          "generation": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "required": ["kind", "generation"]
+      },
       "ChatFallbackHoldResponse": {
         "type": "object",
         "properties": {
@@ -5381,6 +5415,30 @@
             "nullable": true,
             "description": "Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding."
           },
+          "workspaceGeneration": {
+            "type": "number",
+            "minimum": 0
+          },
+          "workspacePin": {
+            "additionalProperties": true,
+            "nullable": true,
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "active": "#/components/schemas/ActiveWorkspacePinResponse",
+                "unavailable": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActiveWorkspacePinResponse"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            ],
+            "type": "object"
+          },
           "modelSelection": {
             "nullable": true,
             "description": "The model selection the Chat stores for its next send; null when none.",
@@ -5411,6 +5469,8 @@
           "archivedAt",
           "projectId",
           "workspaceRoot",
+          "workspaceGeneration",
+          "workspacePin",
           "modelSelection",
           "lastMessage",
           "runningJobs"
@@ -5492,6 +5552,30 @@
             "nullable": true,
             "description": "Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding."
           },
+          "workspaceGeneration": {
+            "type": "number",
+            "minimum": 0
+          },
+          "workspacePin": {
+            "additionalProperties": true,
+            "nullable": true,
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "active": "#/components/schemas/ActiveWorkspacePinResponse",
+                "unavailable": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActiveWorkspacePinResponse"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            ],
+            "type": "object"
+          },
           "modelSelection": {
             "nullable": true,
             "description": "The model selection the Chat stores for its next send; null when none.",
@@ -5513,6 +5597,8 @@
           "archivedAt",
           "projectId",
           "workspaceRoot",
+          "workspaceGeneration",
+          "workspacePin",
           "modelSelection"
         ]
       },
@@ -5715,6 +5801,26 @@
             "type": "string",
             "enum": ["default", "bypass", "read-only"]
           },
+          "workspacePin": {
+            "additionalProperties": true,
+            "nullable": true,
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "active": "#/components/schemas/ActiveWorkspacePinResponse",
+                "unavailable": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActiveWorkspacePinResponse"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            ],
+            "type": "object"
+          },
           "error": {
             "type": "string",
             "nullable": true,
@@ -5748,6 +5854,7 @@
           "modelId",
           "effort",
           "permissionMode",
+          "workspacePin",
           "error",
           "errorCode",
           "errorResetsAt",
@@ -6072,6 +6179,22 @@
         "required": ["action"],
         "additionalProperties": false
       },
+      "WorkspacePinUpdateDto": {
+        "type": "object",
+        "properties": {
+          "generation": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Current Workspace generation required for the change."
+          },
+          "pinned": {
+            "type": "boolean",
+            "description": "Whether to keep the pin; false removes it."
+          }
+        },
+        "required": ["generation", "pinned"],
+        "additionalProperties": false
+      },
       "UpdateChatDto": {
         "type": "object",
         "properties": {
@@ -6095,6 +6218,14 @@
             "type": "boolean",
             "nullable": true,
             "description": "Archive (true) or unarchive (false) the chat. Omit or send null to leave unchanged."
+          },
+          "workspacePin": {
+            "description": "Set or remove the Workspace pin at this generation.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkspacePinUpdateDto"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -7768,6 +7899,26 @@
             "enum": ["default", "bypass", "read-only"],
             "description": "Accepted permission mode for this run."
           },
+          "workspacePin": {
+            "additionalProperties": true,
+            "nullable": true,
+            "discriminator": {
+              "propertyName": "kind",
+              "mapping": {
+                "active": "#/components/schemas/ActiveWorkspacePinResponse",
+                "unavailable": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            },
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ActiveWorkspacePinResponse"
+              },
+              {
+                "$ref": "#/components/schemas/UnavailableWorkspacePinResponse"
+              }
+            ],
+            "type": "object"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -7825,6 +7976,7 @@
           "selector",
           "modelId",
           "permissionMode",
+          "workspacePin",
           "status",
           "error",
           "quotaWait",

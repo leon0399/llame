@@ -262,6 +262,47 @@ describe('Workspace host tools', () => {
     vi.restoreAllMocks();
     await rm(root, { recursive: true, force: true });
   });
+  it.each([null, undefined])(
+    'keeps ordinary Workspace entry and exit without a pin (%s)',
+    async (workspacePin) => {
+      vi.spyOn(WorkspaceBindingRepository.prototype, 'enter').mockResolvedValue(
+        { status: 'bound', previousRoot: null, generation: 1 },
+      );
+      vi.spyOn(WorkspaceBindingRepository.prototype, 'exit').mockResolvedValue({
+        status: 'cleared',
+        previousRoot: onLocal(root),
+        generation: 2,
+      });
+      const connector = localConnector();
+      const cell = createWorkspaceRootCell(undefined);
+
+      const entry = context({
+        workspacePin,
+        workspaceRoot: cell,
+        machines: connector,
+      });
+
+      await expect(
+        runTool(enterWorkspaceTool, { path: root }, entry, 5),
+      ).resolves.toMatchObject({ status: 'success' });
+      cell.beginStep();
+      expect(cell.current()).toBe(onLocal(root));
+
+      // A later model step has its own transition slot.
+      const later = context({
+        workspacePin,
+        workspaceRoot: cell,
+        machines: connector,
+      });
+
+      await expect(
+        runTool(exitWorkspaceTool, {}, later, 5),
+      ).resolves.toMatchObject({ status: 'success' });
+      cell.beginStep();
+      expect(cell.current()).toBeUndefined();
+    },
+  );
+
   it('lists proactively eligible Workspace skills from the selected source', async () => {
     const operatorSource = join(root, 'operator-skills');
     const operatorPackage = join(operatorSource, 'shared');

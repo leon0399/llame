@@ -17,6 +17,8 @@ function recentChat(
     Partial<ChatListItemResponse>,
 ): ChatListItemResponse {
   return {
+    workspaceGeneration: 0,
+    workspacePin: null,
     ownerUserId: "user-1",
     visibility: "private",
     createdAt: "2026-01-01T00:00:00.000Z",

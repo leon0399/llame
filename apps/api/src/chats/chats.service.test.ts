@@ -1,3 +1,6 @@
+import { workspacePinNotice } from './context-item-producers';
+import { toSharedChatResponse } from './dto/chats.dto';
+import { workspacePinDenied } from '../tools/workspace-pin';
 import {
   BadRequestException,
   NotFoundException,
@@ -11,6 +14,7 @@ import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
 import type { ChatModelSelection } from '../models/model-selection';
+import { WorkspaceBindingRepository } from './workspace-binding.repository';
 import { RunsRepository } from '../runs/runs-repository';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { ChatsService } from './chats.service';
@@ -69,6 +73,7 @@ describe('ChatsService.getChatMessages targetSeq', () => {
   const ownerUserId = 'owner-1';
 
   const chat: Chat = {
+    workspacePin: null,
     id: 'chat-1',
     ownerUserId,
     title: 'Target chat',
@@ -238,6 +243,7 @@ describe('ChatsService message windows, updates and forks', () => {
   const ownerUserId = 'owner-1';
 
   const chat: Chat = {
+    workspacePin: null,
     id: 'chat-1',
     ownerUserId,
     title: 'Source',
@@ -411,6 +417,55 @@ describe('ChatsService message windows, updates and forks', () => {
   });
 
   describe('updateChat', () => {
+    it.each(['not_found', 'stale_generation', 'busy', 'unbound'] as const)(
+      'refuses a Workspace pin change with %s without applying other fields',
+      async (status) => {
+        vi.spyOn(
+          WorkspaceBindingRepository.prototype,
+          'setWorkspacePin',
+        ).mockResolvedValue({ status });
+
+        const update = vi
+          .spyOn(ChatsRepository.prototype, 'update')
+          .mockResolvedValue(chat);
+
+        const result = makeService().service.updateChat(chat.id, ownerUserId, {
+          title: 'Changed',
+          workspacePin: { generation: 1, pinned: true },
+        });
+
+        if (status === 'not_found')
+          await expect(result).resolves.toBeUndefined();
+        else await expect(result).rejects.toMatchObject({ status: 409 });
+        expect(update).not.toHaveBeenCalled();
+      },
+    );
+
+    it('applies the pin through the owner-scoped repository and returns its persisted state', async () => {
+      const workspacePin = { kind: 'unavailable', generation: 1 } as const;
+
+      const pin = vi
+        .spyOn(WorkspaceBindingRepository.prototype, 'setWorkspacePin')
+        .mockResolvedValue({ status: 'unpinned', workspacePin: null });
+
+      const update = vi
+        .spyOn(ChatsRepository.prototype, 'update')
+        .mockResolvedValue({ ...chat, workspacePin: null });
+
+      await expect(
+        makeService().service.updateChat(chat.id, ownerUserId, {
+          workspacePin: { generation: workspacePin.generation, pinned: false },
+        }),
+      ).resolves.toMatchObject({ workspacePin: null });
+      expect(pin).toHaveBeenCalledWith({
+        chatId: chat.id,
+        ownerUserId,
+        expectedGeneration: 1,
+        pinned: false,
+      });
+      expect(update).toHaveBeenCalledWith(chat.id, ownerUserId, {});
+    });
+
     function pgError(code: string): Error {
       return Object.assign(new Error('update failed'), { code });
     }
@@ -568,6 +623,7 @@ describe('ChatsService message windows, updates and forks', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
       artifactSeq: 0,
     };
 
@@ -745,6 +801,73 @@ describe('ChatsService message windows, updates and forks', () => {
   });
 
   describe('forkSharedChat', () => {
+    it('omits private pin state and denial records from shares and visitor forks', async () => {
+      const workspacePin = {
+        kind: 'active',
+        root: 'machine://host/private/project',
+        executorId: 'host',
+        generation: 4,
+      } as const;
+
+      const source = {
+        ...chat,
+        workspaceRoot: workspacePin.root,
+        workspaceGeneration: 4,
+        workspacePin,
+      };
+
+      const turn = message(1, {
+        role: 'assistant',
+        senderUserId: null,
+        parts: [
+          workspacePinNotice(
+            '12345678-1234-4234-8234-123456789abc',
+            workspacePin,
+          ),
+          {
+            type: 'tool-enter_workspace',
+            toolCallId: 'pin-denial',
+            state: 'output-available',
+            input: { path: '/private/other' },
+            output: workspacePinDenied(),
+          },
+          { type: 'text', text: 'The Workspace transition was refused.' },
+        ],
+      });
+
+      const projection = toSharedChatResponse(source, [turn]);
+      expect(projection).not.toHaveProperty('workspacePin');
+      expect(projection).not.toHaveProperty('workspaceGeneration');
+      expect(JSON.stringify(projection)).not.toContain('private/project');
+      expect(projection.messages[0]?.parts).toEqual([
+        { type: 'text', text: 'The Workspace transition was refused.' },
+      ]);
+      vi.spyOn(ChatsRepository.prototype, 'findPublicById').mockResolvedValue(
+        source,
+      );
+      vi.spyOn(
+        MessagesRepository.prototype,
+        'listPublicByChatId',
+      ).mockResolvedValue([turn]);
+
+      const create = vi
+        .spyOn(ChatsRepository.prototype, 'create')
+        .mockResolvedValue({ ...chat, id: 'visitor-fork' });
+
+      const copied = vi
+        .spyOn(MessagesRepository.prototype, 'createMany')
+        .mockResolvedValue(undefined);
+
+      await makeService().service.forkSharedChat(chat.id, 'visitor-9');
+      expect(create).toHaveBeenCalledWith({
+        ownerUserId: 'visitor-9',
+        title: 'Source (fork)',
+      });
+      expect(copied.mock.calls[0]?.[0][0]?.parts).toEqual([
+        { type: 'text', text: 'The Workspace transition was refused.' },
+      ]);
+    });
+
     it('attributes copied user turns to the caller, assistant turns to nobody, and copies no attachments', async () => {
       const userTurn = message(1, {
         attachments: [{ type: 'file', url: 'https://example.test/a.png' }],
@@ -901,6 +1024,7 @@ describe('ChatsService message windows, updates and forks', () => {
 
   describe('deleteChat', () => {
     const activeRun: Run = {
+      workspacePin: null,
       id: 'run-1',
       kind: 'turn',
       origin: 'owner',

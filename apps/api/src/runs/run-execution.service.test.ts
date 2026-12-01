@@ -409,6 +409,7 @@ const chat: Chat = {
   workspaceRoot: null,
   workspaceExecutorId: null,
   workspaceGeneration: 0,
+  workspacePin: null,
   artifactSeq: 0,
   workspaceTold: null,
   workspaceToldFrom: null,
@@ -454,6 +455,7 @@ const run: Run = {
   finishedAt: null,
   effort: null,
   permissionMode: 'default' as const,
+  workspacePin: null,
   followUpAction: null,
   sourceRunId: null,
   wakeGeneration: 0,
@@ -995,7 +997,11 @@ function mockNormalExecutionRepositories() {
   vi.spyOn(RunEventsRepository.prototype, 'findFirstByType').mockResolvedValue(
     undefined,
   );
-  vi.spyOn(RunEventsRepository.prototype, 'listByRunId').mockResolvedValue([]);
+
+  const listByRunId = vi
+    .spyOn(RunEventsRepository.prototype, 'listByRunId')
+    .mockResolvedValue([]);
+
   vi.spyOn(RunEventsRepository.prototype, 'latestSequence').mockResolvedValue(
     0,
   );
@@ -1190,6 +1196,7 @@ function mockNormalExecutionRepositories() {
     findDispatched,
     findActiveCheckpoint,
     appendEvent,
+    listByRunId,
   };
 }
 
@@ -1882,6 +1889,235 @@ describe('RunExecutionService executeRun', () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it('passes the accepted Workspace pin into tool contexts on a retry', async () => {
+    const repositories = mockNormalExecutionRepositories();
+    const root = mkdtempSync(path.join(tmpdir(), 'workspace-pin-context-'));
+
+    const activePin = {
+      kind: 'active' as const,
+      root,
+      executorId: 'host-a',
+      generation: 4,
+    };
+
+    const observedContexts: Array<ToolContext> = [];
+
+    const capture: Tool = {
+      id: toolDeclaration.id,
+      description: toolDeclaration.description,
+      classification: 'unverified',
+      inputSchema: toolDeclaration.inputSchema,
+      execute: (context) => {
+        observedContexts.push(context);
+
+        return { status: 'success' as const };
+      },
+    };
+
+    let currentChat: Chat = {
+      ...chat,
+      workspaceRoot: root,
+      workspaceExecutorId: 'host-a',
+      workspaceGeneration: 4,
+      workspacePin: activePin,
+      artifactSeq: 0,
+    };
+
+    vi.spyOn(ChatsRepository.prototype, 'findById').mockImplementation(() =>
+      Promise.resolve(currentChat),
+    );
+    repositories.findById.mockResolvedValue({
+      ...run,
+      workspacePin: activePin,
+    });
+
+    const executionFor = (client: ModelClient) =>
+      makeExecutionService(client, makeDynamicResolver(capture), 'host-a', {
+        allowed: ['enter_workspace', toolDeclaration.id],
+        permissionPolicy: compileTestPermissionPolicy([
+          'enter_workspace',
+          toolDeclaration.id,
+        ]),
+        dynamicCandidates: [
+          {
+            source: { type: 'mcp' as const, serverId: 'demo' },
+            state: 'available' as const,
+            tool: capture,
+          },
+        ],
+      });
+
+    try {
+      const firstCapture = makeCapturingClient();
+      const first = executionFor(firstCapture.client);
+      await first.service.executeRun(executionInput(firstCapture.client));
+      const firstOptions = firstCapture.streamOptions();
+      await executeBoundTool(firstOptions, { q: 'first' }, 'pin-first');
+      await firstOptions.onFinish?.({
+        text: 'answer',
+        usage: ZERO_USAGE,
+        finishReason: 'stop',
+        stepCount: 1,
+      });
+
+      // Recovery must use the immutable Run row even if the current Chat copy
+      // no longer carries the pin.
+      currentChat = { ...currentChat, workspacePin: null };
+      repositories.listByRunId.mockResolvedValue([
+        { ...event, eventType: 'model.requested' },
+      ]);
+
+      const secondCapture = makeCapturingClient();
+      const second = executionFor(secondCapture.client);
+      await second.service.executeRun(executionInput(secondCapture.client));
+      const secondOptions = secondCapture.streamOptions();
+      await executeBoundTool(secondOptions, { q: 'second' }, 'pin-second');
+      expect(modelTextParts(secondOptions.messages).join('\n')).toContain(
+        'Workspace pin is active for this Run.',
+      );
+
+      expect(observedContexts).toHaveLength(2);
+      expect(observedContexts.map((context) => context.workspacePin)).toEqual([
+        activePin,
+        activePin,
+      ]);
+      expect(
+        observedContexts.map((context) => context.workspacePinAvailable),
+      ).toEqual([true, true]);
+
+      await secondOptions.onFinish?.({
+        text: 'answer',
+        usage: ZERO_USAGE,
+        finishReason: 'stop',
+        stepCount: 1,
+      });
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps an unavailable accepted pin from widening to the default Machine', async () => {
+    const repositories = mockNormalExecutionRepositories();
+    const unavailablePin = { kind: 'unavailable' as const, generation: 5 };
+
+    vi.spyOn(ChatsRepository.prototype, 'findById').mockResolvedValue({
+      ...chat,
+      workspaceGeneration: 5,
+      workspacePin: unavailablePin,
+      workspaceDetachReason: 'root_missing',
+      artifactSeq: 0,
+    });
+    repositories.findById.mockResolvedValue({
+      ...run,
+      workspacePin: unavailablePin,
+    });
+
+    const capturing = makeCapturingClient();
+
+    const execution = makeExecutionService(
+      capturing.client,
+      undefined,
+      'host-a',
+      {
+        allowed: ['bash'],
+        permissionPolicy: compileTestPermissionPolicy(['bash']),
+      },
+    );
+
+    const bash = vi.spyOn(BashJobRegistry.prototype, 'run');
+
+    await execution.service.executeRun(executionInput(capturing.client));
+
+    const options = capturing.streamOptions();
+    const modelText = modelTextParts(options.messages).join('\n');
+    expect(modelText).toContain('Workspace pin is unavailable for this Run.');
+    expect(modelText).toContain('Bash retains its native authority');
+
+    await expect(
+      executeBoundBash(
+        options,
+        { command: 'printf should-not-run' },
+        'unavailable-pin-bash',
+      ),
+    ).resolves.toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(bash).not.toHaveBeenCalled();
+
+    await options.onFinish?.({
+      text: 'answer',
+      usage: ZERO_USAGE,
+      finishReason: 'stop',
+      stepCount: 1,
+    });
+  });
+
+  it.each([{ name: 'a migrated Run row' }, { name: 'a new unpinned Run row' }])(
+    '$name carries no Workspace pin preflight',
+    async () => {
+      const repositories = mockNormalExecutionRepositories();
+      const observedContexts: Array<ToolContext> = [];
+
+      const capture: Tool = {
+        id: toolDeclaration.id,
+        description: toolDeclaration.description,
+        classification: 'unverified',
+        inputSchema: toolDeclaration.inputSchema,
+        execute: (context) => {
+          observedContexts.push(context);
+
+          return { status: 'success' as const };
+        },
+      };
+
+      // Both pre-feature and newly admitted unpinned rows persist NULL.
+      repositories.findById.mockResolvedValue({ ...run, workspacePin: null });
+      const capturing = makeCapturingClient();
+
+      const execution = makeExecutionService(
+        capturing.client,
+        makeDynamicResolver(capture),
+        undefined,
+        {
+          allowed: [toolDeclaration.id],
+          permissionPolicy: compileTestPermissionPolicy([toolDeclaration.id]),
+          dynamicCandidates: [
+            {
+              source: { type: 'mcp' as const, serverId: 'demo' },
+              state: 'available' as const,
+              tool: capture,
+            },
+          ],
+        },
+      );
+
+      await execution.service.executeRun(executionInput(capturing.client));
+      await executeBoundTool(
+        capturing.streamOptions(),
+        { q: 'unpinned' },
+        'unpinned-context',
+      );
+
+      expect(observedContexts).toHaveLength(1);
+      expect(observedContexts[0]?.workspacePin).toBeNull();
+      expect(observedContexts[0]?.workspacePinAvailable).toBe(false);
+      expect(
+        modelTextParts(capturing.streamOptions().messages).some((text) =>
+          text.includes('Workspace pin is'),
+        ),
+      ).toBe(false);
+
+      await capturing.streamOptions().onFinish?.({
+        text: 'answer',
+        usage: ZERO_USAGE,
+        finishReason: 'stop',
+        stepCount: 1,
+      });
+    },
+  );
+
   it('passes the operator grep bounds and call timeout through the production ToolContext', async () => {
     mockNormalExecutionRepositories();
     const root = mkdtempSync(path.join(tmpdir(), 'grep-bounds-context-'));

@@ -67,6 +67,7 @@ const tenantDb: TenantRunner = {
 
 function lockedChat(): Chat {
   return {
+    workspacePin: null,
     id: 'chat',
     ownerUserId: 'owner',
     title: null,

@@ -161,6 +161,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
           workspaceRoot: string | null;
           workspaceExecutorId: string | null;
           workspaceGeneration: number;
+          workspacePin: null;
           artifactSeq: number;
           workspaceTold: string | null;
           workspaceToldFrom: string | null;
@@ -179,6 +180,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -213,6 +215,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -247,6 +250,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -285,6 +289,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -318,6 +323,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -349,6 +355,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -382,6 +389,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -654,6 +662,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
 
   it('update allows a pure re-archive and rejects mixed unarchive-and-edit', async () => {
     const archived = {
+      workspacePin: null,
       id: chatId,
       ownerUserId,
       title: 'Old',
@@ -695,6 +704,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',

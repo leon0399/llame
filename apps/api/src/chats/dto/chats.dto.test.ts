@@ -100,6 +100,7 @@ describe('toChatResponse', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
       artifactSeq: 0,
       workspaceTold: null,
       workspaceToldFrom: null,
@@ -160,6 +161,45 @@ describe('toChatResponse', () => {
     expect(response.modelSelection).not.toHaveProperty('hold');
     expect(response.modelSelection).not.toHaveProperty('revision');
   });
+
+  it('projects the owner-only Workspace generation and pin state', () => {
+    const response = toChatResponse(
+      ownerChat({
+        workspaceRoot: 'machine://devbox/srv/app',
+        workspaceExecutorId: 'devbox',
+        workspaceGeneration: 4,
+        workspacePin: {
+          kind: 'active',
+          root: 'machine://devbox/srv/app',
+          executorId: 'devbox',
+          generation: 4,
+        },
+      }),
+    );
+
+    expect(response.workspaceGeneration).toBe(4);
+    expect(response.workspacePin).toEqual({
+      kind: 'active',
+      root: 'machine://devbox/srv/app',
+      executorId: 'devbox',
+      generation: 4,
+    });
+  });
+
+  it('projects an unavailable Workspace pin without exposing a root', () => {
+    const response = toChatResponse(
+      ownerChat({
+        workspaceGeneration: 5,
+        workspacePin: { kind: 'unavailable', generation: 4 },
+      }),
+    );
+
+    expect(response.workspacePin).toEqual({
+      kind: 'unavailable',
+      generation: 4,
+    });
+    expect(response.workspacePin).not.toHaveProperty('root');
+  });
 });
 
 describe('UpdateChatDto', () => {
@@ -192,6 +232,41 @@ describe('UpdateChatDto', () => {
       pipe.transform({ visibility: 'public' }, metadata),
     ).resolves.toMatchObject({ visibility: 'public' });
     await expect(pipe.transform({}, metadata)).resolves.toEqual({});
+  });
+
+  it('accepts a generation for pinning and unpinning', async () => {
+    await expect(
+      pipe.transform(
+        { workspacePin: { generation: 4, pinned: true } },
+        metadata,
+      ),
+    ).resolves.toMatchObject({
+      workspacePin: { generation: 4, pinned: true },
+    });
+    await expect(
+      pipe.transform(
+        { workspacePin: { generation: 4, pinned: false } },
+        metadata,
+      ),
+    ).resolves.toMatchObject({
+      workspacePin: { generation: 4, pinned: false },
+    });
+  });
+
+  it('rejects an invalid Workspace pin generation', async () => {
+    for (const workspacePin of [
+      {},
+      { generation: -1 },
+      { generation: 1.5 },
+      { generation: '4' },
+      { generation: 4 },
+      { generation: 4, pinned: 'yes' },
+      { generation: 4, pinned: true, root: '/srv/app' },
+    ]) {
+      await expect(
+        pipe.transform({ workspacePin }, metadata),
+      ).rejects.toMatchObject({ status: 400 });
+    }
   });
 
   it('rejects an explicit null visibility (would violate the NOT NULL column — 400, not a 500)', async () => {

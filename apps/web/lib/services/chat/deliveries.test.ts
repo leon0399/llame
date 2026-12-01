@@ -54,6 +54,7 @@ function item(
 function run(status: ChatLatestRunResponse["status"]): ChatLatestRunResponse {
   return {
     kind: "turn",
+    workspacePin: null,
     id: "run-1",
     messageId: "m1",
     status,

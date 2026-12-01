@@ -46,6 +46,7 @@ function runResponseFixture(
 ): RunResponse {
   return {
     kind: "turn",
+    workspacePin: null,
     chatId: "chat-fixture",
     messageId: null,
     selector: "system:openai:gpt-5.4-mini",
@@ -65,6 +66,7 @@ function latestRunFixture(
   overrides: Partial<ChatLatestRunResponse> = {},
 ): ChatLatestRunResponse {
   return {
+    workspacePin: null,
     kind: "turn",
     id,
     messageId: null,

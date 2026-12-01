@@ -19,6 +19,7 @@ type RunEventResponse = Parameters<RunsController['streamRunEvents']>[4];
 
 describe('RunsController', () => {
   const run: Run = {
+    workspacePin: null,
     id: '11111111-1111-4111-8111-111111111111',
     kind: 'turn',
     origin: 'owner',

@@ -105,6 +105,15 @@ directory root triggers that directory's instruction chain. An exact Machine
 path outside every directory root starts no directory chain. A `kb://` write
 triggers its Space's chain. See [instruction files](../instruction-files.md).
 
+In a Run with an active Workspace pin, the Hub checks the projected path and
+the Machine-resolved destination before dispatch. Both must be on the pinned
+Machine and within the pinned root. For a new file, the check uses the
+destination resolved from the deepest existing ancestor. A symbolic link that
+resolves outside the root is refused before any bytes change. If the
+destination cannot be verified, the Hub refuses the write. A `kb://` write
+keeps its owner-scoped Knowledge authority and is not subject to the Workspace
+pin. See [Workspace pin](enter-workspace.md#workspace-pin).
+
 ## Errors
 
 `file_exists` reports an existing target in create mode, and `not_regular_file`
@@ -116,7 +125,10 @@ cannot serve before the request is sent fails with `machine_unavailable`. A
 connection lost after the request was sent settles as `outcome_unknown`: the
 write may have committed, so inspect the file before authoring a new attempt
 (see [mutation recovery](../mutation-recovery.md#unknown-outcome)). The shared
-vocabulary is in [read](read.md#errors).
+vocabulary is in [read](read.md#errors). A pinned Run refuses a Machine write
+whose projected or resolved destination is outside the pin, on another Machine,
+or unavailable for verification. An unavailable pin refuses the write until the
+owner removes it from an idle Session.
 
 ## Configured by
 

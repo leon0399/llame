@@ -8,6 +8,8 @@
 
 export * from "./activeRunResponse";
 export * from "./activeRunResponseStatus";
+export * from "./activeWorkspacePinResponse";
+export * from "./activeWorkspacePinResponseKind";
 export * from "./attemptReceiptResponse";
 export * from "./attemptReceiptResponsePromptSource";
 export * from "./authTokenResponse";
@@ -239,6 +241,8 @@ export * from "./skillCatalogEntryResponse";
 export * from "./startLocationResponse";
 export * from "./startLocationResponseIsolation";
 export * from "./startLocationResponseIsolationReason";
+export * from "./unavailableWorkspacePinResponse";
+export * from "./unavailableWorkspacePinResponseKind";
 export * from "./updateChatDto";
 export * from "./updateChatDtoVisibility";
 export * from "./updateCheckoutDto";
@@ -254,3 +258,4 @@ export * from "./updateRepositoryDto";
 export * from "./updateRunDto";
 export * from "./updateRunDtoStatus";
 export * from "./uploadMediaBody";
+export * from "./workspacePinUpdateDto";

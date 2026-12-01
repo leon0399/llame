@@ -353,6 +353,45 @@ describe('wire file handlers', () => {
       truncated: false,
     });
   });
+
+  it('uses the daemon canonical destination for a missing stat', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        canonicalPath: '/work/missing/notes.md',
+        result: {
+          case: 'failure',
+          value: {
+            reason: FileFailureReason.NOT_FOUND,
+            message: 'File not found.',
+          },
+        },
+      }),
+    );
+
+    await expect(statHandler(fake, { envelope, path })).resolves.toEqual({
+      kind: 'missing',
+      realPath: '/work/missing/notes.md',
+      isLink: false,
+    });
+  });
+
+  it('does not use the submitted name when canonical stat metadata is absent', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'entry',
+          value: { name: path, kind: EntryKind.FILE },
+        },
+      }),
+    );
+
+    const result = await statHandler(fake, { envelope, path });
+
+    expect(result).toEqual({ kind: 'file', isLink: false });
+  });
+
   it('reads a directory tree and preserves entry and symlink kinds', async () => {
     const fake = session();
     vi.mocked(fake.clients.files.getEntry).mockResolvedValue(

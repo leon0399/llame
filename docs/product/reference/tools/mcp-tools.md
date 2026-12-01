@@ -61,6 +61,9 @@ model loop: open calls settle from durable results where present, and no
 recorded operation is invoked again. MCP calls have no automatic retry. See
 [Unknown outcome](../mutation-recovery.md#unknown-outcome).
 
+A Workspace pin does not restrict MCP calls. The server's authority and the
+call's existing permission group remain unchanged.
+
 ## Configured by
 
 [MCP tools](../../operator/mcp-tools.md) — the servers, the allowlist, and the

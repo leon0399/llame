@@ -21,6 +21,7 @@ import { clearActiveRunSlot, notifyLiveRunSteering } from './chat-admission';
 const now = new Date('2026-10-27T00:00:00.000Z');
 
 const blockingRun: Run = {
+  workspacePin: null,
   id: 'run-blocking',
   kind: 'turn',
   origin: 'owner',

@@ -6,10 +6,13 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 
 import * as schema from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { isWorkspaceDetachReason } from './workspace-binding';
+import {
+  isWorkspaceDetachReason,
+  type WorkspacePin,
+} from './workspace-binding';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
 
-type QueryValue = string | number | null | SQL | Date;
+type QueryValue = string | number | null | SQL | Date | WorkspacePin;
 
 type QueryRow = Readonly<Record<string, QueryValue>>;
 
@@ -18,6 +21,7 @@ type QueryUpdate = Readonly<{
   workspaceRoot?: string | null;
   workspaceExecutorId?: string | null;
   workspaceGeneration?: SQL;
+  workspacePin?: WorkspacePin | null;
   workspaceDetachReason?: string | null;
   workspaceTold?: string | null;
   workspaceToldFrom?: string | null;
@@ -101,6 +105,7 @@ const current = {
   workspaceRoot: '/work/old',
   workspaceExecutorId: 'worker-a',
   workspaceGeneration: 4,
+  workspacePin: null,
 };
 
 function fenceSelect(
@@ -108,6 +113,7 @@ function fenceSelect(
     workspaceRoot: string | null;
     workspaceExecutorId: string | null;
     workspaceGeneration: number;
+    workspacePin: WorkspacePin | null;
   } = current,
 ): Array<QueryRows> {
   return [run, started, [chat]];
@@ -117,6 +123,14 @@ const unbound = {
   workspaceRoot: null,
   workspaceExecutorId: null,
   workspaceGeneration: 3,
+  workspacePin: null,
+};
+
+const activePin: WorkspacePin = {
+  kind: 'active',
+  root: current.workspaceRoot,
+  executorId: current.workspaceExecutorId,
+  generation: current.workspaceGeneration,
 };
 
 describe('WorkspaceBindingRepository.bindAtCreation', () => {
@@ -192,6 +206,99 @@ describe('WorkspaceBindingRepository.bindAtCreation', () => {
 });
 
 describe('WorkspaceBindingRepository', () => {
+  it('pins the current binding only when the owner generation is current and idle', async () => {
+    const { db, calls } = makeDb({
+      select: [[current], []],
+      update: [[]],
+    });
+
+    await expect(
+      new WorkspaceBindingRepository(db).setWorkspacePin({
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        expectedGeneration: current.workspaceGeneration,
+        pinned: true,
+      }),
+    ).resolves.toEqual({ status: 'pinned', workspacePin: activePin });
+
+    expect(calls).toContainEqual({
+      method: 'set',
+      value: { workspacePin: activePin },
+    });
+  });
+
+  it('rejects a stale pin toggle and a toggle while a Run is nonterminal', async () => {
+    const stale = makeDb({ select: [[current]] });
+    await expect(
+      new WorkspaceBindingRepository(stale.db).setWorkspacePin({
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        expectedGeneration: current.workspaceGeneration - 1,
+        pinned: true,
+      }),
+    ).resolves.toEqual({ status: 'stale_generation' });
+    expect(stale.calls.filter(({ method }) => method === 'set')).toHaveLength(
+      0,
+    );
+
+    const busy = makeDb({ select: [[current], [{ id: 'run-1' }]] });
+    await expect(
+      new WorkspaceBindingRepository(busy.db).setWorkspacePin({
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        expectedGeneration: current.workspaceGeneration,
+        pinned: false,
+      }),
+    ).resolves.toEqual({ status: 'busy' });
+    expect(busy.calls.filter(({ method }) => method === 'set')).toHaveLength(0);
+
+    const empty = makeDb({ select: [[unbound], []] });
+    await expect(
+      new WorkspaceBindingRepository(empty.db).setWorkspacePin({
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        expectedGeneration: unbound.workspaceGeneration,
+        pinned: true,
+      }),
+    ).resolves.toEqual({ status: 'unbound' });
+  });
+
+  it('unpins an unavailable binding while preserving owner and generation fencing', async () => {
+    const unavailable: WorkspacePin = {
+      kind: 'unavailable',
+      generation: 8,
+    };
+
+    const { db, calls } = makeDb({
+      select: [
+        [
+          {
+            workspaceRoot: null,
+            workspaceExecutorId: null,
+            workspaceGeneration: unavailable.generation,
+            workspacePin: unavailable,
+          },
+        ],
+        [],
+      ],
+      update: [[]],
+    });
+
+    await expect(
+      new WorkspaceBindingRepository(db).setWorkspacePin({
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        expectedGeneration: unavailable.generation,
+        pinned: false,
+      }),
+    ).resolves.toEqual({ status: 'unpinned', workspacePin: null });
+
+    expect(calls).toContainEqual({
+      method: 'set',
+      value: { workspacePin: null },
+    });
+  });
+
   it('stores told state with the compaction epoch that rendered it', async () => {
     const { db, calls } = makeDb({ update: [[]] });
 
@@ -525,6 +632,7 @@ describe('WorkspaceBindingRepository', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
     };
 
     const { db } = makeDb({
@@ -606,6 +714,7 @@ describe('WorkspaceBindingRepository', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 4,
+      workspacePin: null,
     };
 
     const unboundDetach = makeDb({
@@ -685,6 +794,37 @@ describe('WorkspaceBindingRepository', () => {
     expect(calls).toContainEqual({
       method: 'returning',
       projection: { id: schema.chats.id },
+    });
+  });
+
+  it('keeps a pinned binding unavailable when detach advances its generation', async () => {
+    const pinned = { ...current, workspacePin: activePin };
+
+    const { db, calls } = makeDb({
+      select: fenceSelect(pinned),
+      update: [[{ id: 'chat-a' }]],
+    });
+
+    await expect(
+      new WorkspaceBindingRepository(db).detach({
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        runId: 'run-1',
+        deliverySequence: 7,
+        expectedGeneration: current.workspaceGeneration,
+        reason: 'root_missing',
+      }),
+    ).resolves.toBe('detached');
+
+    const sets = calls
+      .filter(({ method, value }) => method === 'set' && value !== undefined)
+      .map(({ value }) => value);
+
+    expect(sets[0]).toMatchObject({
+      workspacePin: {
+        kind: 'unavailable',
+        generation: current.workspaceGeneration + 1,
+      },
     });
   });
 });

@@ -128,3 +128,31 @@ describe('completeContract', () => {
     expect(items.get?.responses).not.toHaveProperty('413');
   });
 });
+
+describe('nullable object unions', () => {
+  it('restores the object type Swagger drops from a nullable pin union', () => {
+    const input = document();
+
+    const pin = {
+      nullable: true,
+      additionalProperties: true,
+      discriminator: { propertyName: 'kind' },
+      oneOf: [
+        { $ref: '#/components/schemas/ActiveWorkspacePinResponse' },
+        { $ref: '#/components/schemas/UnavailableWorkspacePinResponse' },
+      ],
+    };
+
+    input.components = {
+      schemas: {
+        PinOwner: { type: 'object', properties: { workspacePin: pin } },
+      },
+    };
+    completeContract(input);
+    expect(pin).toMatchObject({ type: 'object', nullable: true });
+    expect(pin.oneOf).toEqual([
+      { $ref: '#/components/schemas/ActiveWorkspacePinResponse' },
+      { $ref: '#/components/schemas/UnavailableWorkspacePinResponse' },
+    ]);
+  });
+});

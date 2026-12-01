@@ -4,6 +4,24 @@ import { z } from "zod";
 
 export const LIVE_CHANNEL_ADDRESS = "/api/v1/live";
 
+export const activeWorkspacePinResponseSchema = z.object({
+  kind: z.literal("active"),
+  root: z.string(),
+  executorId: z.string(),
+  generation: z.number().gte(0),
+});
+export type ActiveWorkspacePinResponse = z.infer<
+  typeof activeWorkspacePinResponseSchema
+>;
+
+export const unavailableWorkspacePinResponseSchema = z.object({
+  kind: z.literal("unavailable"),
+  generation: z.number().gte(0),
+});
+export type UnavailableWorkspacePinResponse = z.infer<
+  typeof unavailableWorkspacePinResponseSchema
+>;
+
 export const chatFallbackHoldResponseSchema = z.object({
   selector: z
     .string()
@@ -49,6 +67,13 @@ export const chatListItemResponseSchema = z.object({
     .describe(
       "Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding.",
     ),
+  workspaceGeneration: z.number().gte(0),
+  workspacePin: z
+    .discriminatedUnion("kind", [
+      activeWorkspacePinResponseSchema,
+      unavailableWorkspacePinResponseSchema,
+    ])
+    .nullable(),
   modelSelection: chatModelSelectionResponseSchema.nullable(),
   lastMessage: z.string().max(160).nullable(),
   runningJobs: z.number().gte(0),
@@ -298,6 +323,12 @@ export const runResponseSchema = z.object({
   permissionMode: z
     .enum(["default", "bypass", "read-only"])
     .describe("Accepted permission mode for this run."),
+  workspacePin: z
+    .discriminatedUnion("kind", [
+      activeWorkspacePinResponseSchema,
+      unavailableWorkspacePinResponseSchema,
+    ])
+    .nullable(),
   status: z.enum([
     "queued",
     "resolving_config",

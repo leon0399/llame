@@ -39,6 +39,7 @@ const chat: Chat = {
   workspaceRoot: null,
   workspaceExecutorId: null,
   workspaceGeneration: 0,
+  workspacePin: null,
   artifactSeq: 0,
   workspaceTold: null,
   workspaceToldFrom: null,
@@ -361,6 +362,39 @@ describe('ChatsController', () => {
       'verified-user',
       { title: 'Renamed', ownerUserId: 'attacker' },
     );
+  });
+
+  it('passes the owner Workspace pin compare-and-set body unchanged', async () => {
+    const { controller, chatsService } = makeController({
+      updateChat: vi.fn().mockResolvedValue({
+        ...chat,
+        workspaceRoot: 'machine://devbox/srv/app',
+        workspaceExecutorId: 'devbox',
+        workspaceGeneration: 4,
+        workspacePin: {
+          kind: 'active',
+          root: 'machine://devbox/srv/app',
+          executorId: 'devbox',
+          generation: 4,
+        },
+      }),
+    });
+
+    const response = await controller.updateChat('verified-user', chat.id, {
+      workspacePin: { generation: 4, pinned: true },
+    });
+
+    expect(chatsService.updateChat).toHaveBeenCalledWith(
+      chat.id,
+      'verified-user',
+      { workspacePin: { generation: 4, pinned: true } },
+    );
+    expect(response.workspacePin).toEqual({
+      kind: 'active',
+      root: 'machine://devbox/srv/app',
+      executorId: 'devbox',
+      generation: 4,
+    });
   });
 
   it('deletes a chat scoped to the verified user only', async () => {

@@ -58,9 +58,9 @@ const DEFAULT_CHAT_VISIBILITY = 'private';
 /**
  * Chat-row values a fork copies from its source (complete-owner-forks D3): the
  * source's creation time and frozen prompt baselines, plus the active
- * Workspace root, executor identity, and generation. Prompt re-bake markers
- * are remapped onto copied compactions; told and detach state for Workspace
- * narration are intentionally not inherited. The skill-catalog baseline,
+ * Workspace root, executor identity, generation, and pin. Prompt re-bake
+ * markers are remapped onto copied compactions; told and detach state for
+ * Workspace narration are intentionally not inherited. The skill-catalog baseline,
  * checkpoint marker and told-set travel together. An owner fork's stored model
  * selection travels with it — hold and `revertAt` verbatim (`model-roles`: "An
  * owner fork copies the selection and the hold"). Derived from the row type so
@@ -79,6 +79,7 @@ export type ChatInheritedValues = Partial<
     | 'workspaceRoot'
     | 'workspaceExecutorId'
     | 'workspaceGeneration'
+    | 'workspacePin'
     | 'artifactSeq'
     | 'modelSelection'
   >

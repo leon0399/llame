@@ -45,6 +45,7 @@ const message: Message = {
 };
 
 const run: Run = {
+  workspacePin: null,
   id: 'run-1',
   kind: 'turn',
   origin: 'owner',
@@ -333,6 +334,7 @@ describe('seedRun', () => {
     const createIfAbsent = vi
       .spyOn(ChatsRepository.prototype, 'createIfAbsent')
       .mockResolvedValue({
+        workspacePin: null,
         id: 'chat-1',
         ownerUserId: 'user-1',
         title: 'Harness chat',
@@ -455,6 +457,7 @@ describe('dispatchRun and seedAndDispatchRun', () => {
 
   it('seeds then dispatches, forwarding effort only when set', async () => {
     vi.spyOn(ChatsRepository.prototype, 'createIfAbsent').mockResolvedValue({
+      workspacePin: null,
       id: 'chat-1',
       ownerUserId: 'user-1',
       title: 'Harness chat',

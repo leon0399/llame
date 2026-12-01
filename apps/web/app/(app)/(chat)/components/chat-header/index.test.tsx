@@ -39,6 +39,8 @@ function chatRow(
   overrides: Partial<ChatListItemResponse> & Pick<ChatListItemResponse, "id">,
 ): ChatListItemResponse {
   return {
+    workspaceGeneration: 0,
+    workspacePin: null,
     ownerUserId: "u1",
     title: null,
     visibility: "private",

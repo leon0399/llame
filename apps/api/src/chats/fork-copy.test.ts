@@ -38,6 +38,7 @@ const chat = (overrides: Partial<Chat> = {}): Chat => ({
   workspaceRoot: null,
   workspaceExecutorId: null,
   workspaceGeneration: 0,
+  workspacePin: null,
   artifactSeq: 0,
   workspaceTold: null,
   workspaceToldFrom: null,
@@ -429,6 +430,28 @@ describe('inheritForkedChatState', () => {
     expect(inherited).not.toHaveProperty('workspaceTold');
     expect(inherited).not.toHaveProperty('workspaceToldFrom');
     expect(inherited).not.toHaveProperty('workspaceDetachReason');
+  });
+
+  it('copies the Workspace pin with the inherited binding, including unavailable state', () => {
+    const active: Chat['workspacePin'] = {
+      kind: 'active',
+      root: '/work/project',
+      executorId: 'worker-a',
+      generation: 7,
+    };
+
+    const unavailable: Chat['workspacePin'] = {
+      kind: 'unavailable',
+      generation: 8,
+    };
+
+    expect(
+      inheritForkedChatState(chat({ workspacePin: active }), prefix).inherited,
+    ).toMatchObject({ workspacePin: active });
+    expect(
+      inheritForkedChatState(chat({ workspacePin: unavailable }), prefix)
+        .inherited,
+    ).toMatchObject({ workspacePin: unavailable });
   });
 });
 

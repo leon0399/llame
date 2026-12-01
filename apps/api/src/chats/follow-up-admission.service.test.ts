@@ -55,6 +55,7 @@ const model: SystemModelCatalogEntry = {
 };
 
 const chat: Chat = {
+  workspacePin: null,
   id: 'chat-id',
   ownerUserId: 'user-id',
   title: null,
@@ -93,6 +94,7 @@ const userMessage: Message = {
 };
 
 const sourceRun: Run = {
+  workspacePin: null,
   id: 'run-source',
   kind: 'turn',
   origin: 'owner',

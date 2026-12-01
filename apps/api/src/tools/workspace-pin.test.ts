@@ -1,0 +1,786 @@
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { z } from 'zod';
+
+import { type WorkspacePin } from '../chats/workspace-binding';
+import { type Db } from '../db/tenant-db.service';
+import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BashJobRegistry } from '../jobs/bash-job-registry';
+import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
+import {
+  type KnowledgeFilesystemAdapterPort,
+  type KnowledgeFilesystemBinding,
+} from '../knowledge/knowledge-filesystem';
+import { knowledgeSearchTool } from '../knowledge/knowledge-tools';
+import { MachineConnector } from '../machines/machine-connector.service';
+import { NativeFilesRepository } from '../runs/native-files-repository';
+import { RunEventsRepository } from '../runs/runs-repository';
+import {
+  createProtocolPeer,
+  type PeerAnswer,
+  type ProtocolPeer,
+  type ProtocolPeerOptions,
+} from '../testing/machine-protocol-peer';
+import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
+import {
+  nativeEditTool,
+  nativeReadTool,
+  nativeWriteTool,
+} from './native-files';
+import { runTool } from './runner';
+import {
+  type KnowledgeToolResolver,
+  type Tool,
+  type ToolContext,
+} from './types';
+import { createWorkspaceRootCell } from './workspace-path';
+import { bashTool } from './bash';
+import { type SshClient } from '../ssh/ssh-client';
+import { enterWorkspaceTool, exitWorkspaceTool } from './workspace';
+
+const MACHINE = 'devl';
+const ROOT = '/srv/app';
+
+const PIN = {
+  kind: 'active',
+  root: `machine://${MACHINE}${ROOT}`,
+  executorId: MACHINE,
+  generation: 4,
+} as const satisfies WorkspacePin;
+
+type Fixture = {
+  readonly peer: ProtocolPeer;
+  readonly connector: MachineConnector;
+};
+
+function fixture(options: ProtocolPeerOptions = {}): Fixture {
+  const peer = createProtocolPeer(options);
+
+  const connector = new MachineConnector({
+    machines: {
+      ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+      hosts: {
+        [MACHINE]: { destination: 'box' },
+        other: { destination: 'other-box' },
+      },
+    },
+    hubVersion: '9.9.9',
+    bindIdentity: () => Promise.resolve('match'),
+    transportFactory: peer.factory,
+    handshakeTimeoutMs: 2000,
+  });
+
+  return { peer, connector };
+}
+
+function context(
+  connector: MachineConnector,
+  overrides: Partial<ToolContext> = {},
+): ToolContext {
+  const db: Db = drizzle.mock();
+
+  return {
+    userId: 'owner',
+    chatId: 'chat',
+    runId: 'run',
+    nativeDeliverySequence: 1,
+    attemptId: 'attempt-1',
+    toolCallId: 'call',
+    permissionPolicy: compileTestPermissionPolicy(),
+    tenantDb: {
+      runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
+        operation(db),
+    },
+    machines: connector,
+    workspaceRoot: createWorkspaceRootCell(PIN.root),
+    workspacePin: PIN satisfies WorkspacePin,
+    workspacePinAvailable: true,
+    configuredCredentials: [],
+    ...overrides,
+  };
+}
+
+function stubFence(): void {
+  vi.spyOn(NativeFilesRepository.prototype, 'begin').mockResolvedValue(
+    undefined,
+  );
+  vi.spyOn(RunEventsRepository.prototype, 'append').mockResolvedValue({
+    runId: 'run',
+    sequence: 1,
+    eventType: 'native.result',
+    payload: null,
+    createdAt: new Date(),
+  });
+}
+
+function statAnswer(
+  realPath: string | undefined,
+  kind: 'file' | 'directory' | 'missing' = 'file',
+  isLink = false,
+): PeerAnswer {
+  return {
+    value: {
+      kind,
+      isLink,
+      ...(realPath !== undefined && { realPath }),
+    },
+  };
+}
+
+function editAnswer(path: string) {
+  return {
+    value: {
+      status: 'success',
+      operation: 'edit',
+      path,
+      replacements: 1,
+      content: '1: changed\n',
+      shownRange: { startLine: 1, endLine: 1 },
+      truncated: false,
+      lineCount: 1,
+      display: { startLine: 1 },
+    },
+  } as const;
+}
+
+function writeAnswer(path: string, created = true) {
+  return {
+    value: {
+      status: 'success',
+      operation: 'write',
+      path,
+      ...(created ? { created: true } : { replaced: true }),
+      lineCount: 1,
+    },
+  } as const;
+}
+
+function bashJobs(context: ToolContext, connector: MachineConnector) {
+  const stage = new BashJobRegistryRunStageService(
+    context.tenantDb,
+    { config: BUILT_IN_DEFAULTS },
+    { startOnSettlement: () => Promise.resolve(undefined) },
+    { wakeForChatInTransaction: () => Promise.resolve(false) },
+  );
+
+  const jobs = new BashJobRegistry(
+    context.tenantDb,
+    connector,
+    { config: BUILT_IN_DEFAULTS },
+    stage,
+  );
+
+  const run = vi.spyOn(jobs, 'run').mockResolvedValue({
+    status: 'success',
+    exitCode: 0,
+    stdout: 'ok\n',
+    stderr: '',
+    truncated: false,
+  });
+
+  return { jobs, run };
+}
+
+function readAnswer(path: string) {
+  return {
+    value: {
+      status: 'success',
+      kind: 'file',
+      path,
+      content: '1: outside\n',
+      truncated: false,
+    },
+  } as const;
+}
+
+describe('Workspace pin tool admission', () => {
+  beforeEach(() => {
+    vi.spyOn(
+      NativeFilesRepository.prototype,
+      'isCurrentDelivery',
+    ).mockResolvedValue(true);
+  });
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('refuses a sibling Machine mutation before opening a Machine session', async () => {
+    stubFence();
+
+    const { peer, connector } = fixture({
+      roots: [ROOT, `${ROOT}-sibling`],
+      answers: {
+        'fs.edit': {
+          value: {
+            status: 'success',
+            operation: 'edit',
+            path: `machine://${MACHINE}${ROOT}-sibling/file.ts`,
+            replacements: 1,
+            content: '1: changed\n',
+            shownRange: { startLine: 1, endLine: 1 },
+            truncated: false,
+            lineCount: 1,
+            display: { startLine: 1 },
+          },
+        },
+      },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      {
+        path: `machine://${MACHINE}${ROOT}-sibling/file.ts`,
+        oldText: 'old',
+        newText: 'changed',
+      },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it.each([
+    {
+      label: 'a sibling prefix',
+      path: `machine://${MACHINE}${ROOT}-sibling/file.ts`,
+    },
+    {
+      label: 'a file alias for a sibling',
+      path: `file://${ROOT}-sibling/file.ts`,
+    },
+    {
+      label: 'another Machine',
+      path: 'machine://other/srv/app/file.ts',
+    },
+    {
+      label: 'a relative sibling path',
+      path: '../app-sibling/file.ts',
+    },
+  ])('refuses $label before dispatch', async ({ path }) => {
+    stubFence();
+
+    const { peer, connector } = fixture({
+      roots: [ROOT, `${ROOT}-sibling`],
+      answers: { 'fs.edit': editAnswer(path) },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      { path, oldText: 'old', newText: 'changed' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('fails closed when the accepted pin is unavailable', async () => {
+    stubFence();
+
+    const { peer, connector } = fixture({
+      answers: { 'fs.edit': editAnswer(`machine://${MACHINE}${ROOT}/file.ts`) },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      {
+        path: `machine://${MACHINE}${ROOT}/file.ts`,
+        oldText: 'old',
+        newText: 'changed',
+      },
+      context(connector, {
+        workspacePin: { kind: 'unavailable', generation: PIN.generation },
+        workspacePinAvailable: false,
+      }),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('does not let bypass mode bypass the pin ceiling', async () => {
+    stubFence();
+
+    const { peer, connector } = fixture({
+      roots: [ROOT, `${ROOT}-sibling`],
+      answers: {
+        'fs.write': writeAnswer(`machine://${MACHINE}${ROOT}-sibling/new.ts`),
+      },
+    });
+
+    const result = await runTool(
+      nativeWriteTool,
+      { path: `machine://${MACHINE}${ROOT}-sibling/new.ts`, content: 'new' },
+      context(connector, { permissionMode: 'bypass' }),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('refuses a link whose canonical destination leaves the pin', async () => {
+    stubFence();
+
+    const path = `machine://${MACHINE}${ROOT}/link/file.ts`;
+
+    const { peer, connector } = fixture({
+      answers: {
+        'fs.stat': statAnswer(`${ROOT}-sibling/file.ts`, 'file', true),
+        'fs.edit': editAnswer(path),
+      },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      { path, oldText: 'old', newText: 'changed' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.stat']);
+  });
+
+  it.each(['missing', 'file'] as const)(
+    'refuses a %s destination when the Machine omits canonical metadata',
+    async (kind) => {
+      stubFence();
+
+      const path = `machine://${MACHINE}${ROOT}/missing/new.ts`;
+
+      const { peer, connector } = fixture({
+        answers: {
+          'fs.stat': statAnswer(undefined, kind),
+          'fs.write': writeAnswer(path),
+        },
+      });
+
+      const result = await runTool(
+        nativeWriteTool,
+        { path, content: 'new' },
+        context(connector),
+        5,
+      );
+
+      expect(result).toMatchObject({
+        status: 'error',
+        type: 'workspace_pin_denied',
+      });
+      const session = await peer.session(0);
+      expect(session.requests).toEqual(['fs.stat']);
+    },
+  );
+
+  it('dispatches an in-scope edit after canonical preflight', async () => {
+    stubFence();
+
+    const path = `machine://${MACHINE}${ROOT}/file.ts`;
+
+    const { peer, connector } = fixture({
+      answers: {
+        'fs.stat': statAnswer(`${ROOT}/file.ts`),
+        'fs.edit': editAnswer(path),
+      },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      { path, oldText: 'old', newText: 'changed' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success', path });
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.stat', 'fs.edit']);
+  });
+
+  it('dispatches a new in-scope file after its missing destination is verified', async () => {
+    stubFence();
+
+    const path = `machine://${MACHINE}${ROOT}/missing/new.ts`;
+
+    const { peer, connector } = fixture({
+      answers: {
+        'fs.stat': statAnswer(`${ROOT}/missing/new.ts`, 'missing'),
+        'fs.write': writeAnswer(path),
+      },
+    });
+
+    const result = await runTool(
+      nativeWriteTool,
+      { path, content: 'new' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success', path, created: true });
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.stat', 'fs.write']);
+  });
+
+  it('refuses a superseded delivery before starting a pin probe', async () => {
+    const delivery = vi.spyOn(
+      NativeFilesRepository.prototype,
+      'isCurrentDelivery',
+    );
+
+    delivery.mockReset().mockResolvedValue(false);
+    const path = `machine://${MACHINE}${ROOT}/file.ts`;
+
+    const { peer, connector } = fixture({
+      answers: {
+        'fs.stat': statAnswer(`${ROOT}/file.ts`),
+        'fs.edit': editAnswer(path),
+      },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      { path, oldText: 'old', newText: 'changed' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(delivery).toHaveBeenCalledOnce();
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('refuses a delivery superseded after the pin probe before dispatch', async () => {
+    const delivery = vi.spyOn(
+      NativeFilesRepository.prototype,
+      'isCurrentDelivery',
+    );
+
+    delivery
+      .mockReset()
+      .mockResolvedValueOnce(true)
+      .mockResolvedValueOnce(false);
+    const path = `machine://${MACHINE}${ROOT}/file.ts`;
+
+    const { peer, connector } = fixture({
+      answers: {
+        'fs.stat': statAnswer(`${ROOT}/file.ts`),
+        'fs.edit': editAnswer(path),
+      },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      { path, oldText: 'old', newText: 'changed' },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(delivery).toHaveBeenCalledTimes(2);
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.stat']);
+  });
+
+  it('runs Bash at the pinned Workspace root after cwd preflight', async () => {
+    const { peer, connector } = fixture({
+      answers: { 'fs.stat': statAnswer(ROOT, 'directory') },
+    });
+
+    const base = context(connector);
+    const { jobs, run } = bashJobs(base, connector);
+
+    const result = await runTool(
+      bashTool,
+      { command: 'cd ..; printf ok' },
+      { ...base, bashJobs: jobs },
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success', stdout: 'ok\n' });
+    expect(run).toHaveBeenCalledOnce();
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.stat']);
+  });
+
+  it.each([`machine://${MACHINE}${ROOT}-sibling`, 'machine://other/srv/app'])(
+    'refuses Bash cwd %s before starting a job',
+    async (cwd) => {
+      const { peer, connector } = fixture({ roots: [ROOT, `${ROOT}-sibling`] });
+      const base = context(connector);
+      const { jobs, run } = bashJobs(base, connector);
+
+      const result = await runTool(
+        bashTool,
+        {
+          command: 'printf never',
+          cwd,
+        },
+        { ...base, bashJobs: jobs },
+        5,
+      );
+
+      expect(result).toMatchObject({
+        status: 'error',
+        type: 'workspace_pin_denied',
+      });
+      expect(run).not.toHaveBeenCalled();
+      expect(peer.sessions).toHaveLength(0);
+    },
+  );
+
+  it('refuses direct SSH cwd under a pin without starting a remote process', async () => {
+    const resolve = vi.fn(() =>
+      Promise.resolve({
+        outcome: 'resolved' as const,
+        destination: { user: 'box', host: 'box', port: 22 },
+      }),
+    );
+
+    const run = vi.fn(() =>
+      Promise.resolve({
+        outcome: 'ended' as const,
+        stdout: Buffer.from('never'),
+        stdoutOverflow: false,
+        diagnostic: '',
+        stderrOverflow: false,
+        code: 0,
+        signal: null,
+      }),
+    );
+
+    const sshClient: SshClient = {
+      resolve,
+      run,
+      sshConfigText: () => undefined,
+      dispose: () => undefined,
+    };
+
+    const { connector } = fixture();
+    const base = context(connector, { sshClient });
+    const { jobs, run: runJob } = bashJobs(base, connector);
+
+    const result = await runTool(
+      bashTool,
+      { command: 'printf never', cwd: 'ssh://box/tmp' },
+      { ...base, bashJobs: jobs },
+      5,
+    );
+
+    expect(result).toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    expect(resolve).toHaveBeenCalledOnce();
+    expect(run).not.toHaveBeenCalled();
+    expect(runJob).not.toHaveBeenCalled();
+  });
+
+  it('keeps an unpinned edit on the ordinary mutation path without preflight', async () => {
+    stubFence();
+
+    const path = `machine://${MACHINE}${ROOT}/file.ts`;
+
+    const { peer, connector } = fixture({
+      answers: { 'fs.edit': editAnswer(path) },
+    });
+
+    const result = await runTool(
+      nativeEditTool,
+      { path, oldText: 'old', newText: 'changed' },
+      context(connector, { workspacePin: null, workspacePinAvailable: false }),
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success', path });
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.edit']);
+  });
+
+  it('keeps an unpinned Bash call on ordinary dispatch without preflight', async () => {
+    const { peer, connector } = fixture();
+
+    const base = context(connector, {
+      workspacePin: null,
+      workspacePinAvailable: false,
+    });
+
+    const { jobs, run } = bashJobs(base, connector);
+
+    const result = await runTool(
+      bashTool,
+      { command: 'printf ok' },
+      { ...base, bashJobs: jobs },
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success', stdout: 'ok\n' });
+    expect(run).toHaveBeenCalledOnce();
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('allows an otherwise-authorized read outside the pinned Workspace', async () => {
+    const path = `machine://${MACHINE}${ROOT}-sibling/README.md`;
+
+    const { peer, connector } = fixture({
+      roots: [ROOT, `${ROOT}-sibling`],
+      answers: { 'fs.read': readAnswer(path) },
+    });
+
+    const result = await runTool(
+      nativeReadTool,
+      { path },
+      context(connector),
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success', path });
+    const session = await peer.session(0);
+    expect(session.requests).toEqual(['fs.read']);
+  });
+
+  it('leaves Knowledge search outside the Workspace pin ceiling', async () => {
+    const binding: KnowledgeFilesystemBinding = {
+      id: '11111111-1111-4111-8111-111111111111',
+      name: 'Personal',
+      root: '/srv/knowledge',
+      directory: '/srv/knowledge/11111111-1111-4111-8111-111111111111',
+    };
+
+    const adapter: KnowledgeFilesystemAdapterPort = {
+      search: () =>
+        Promise.resolve([
+          { path: 'note.md', offset: 0, limit: 1, excerpt: 'pin unaffected' },
+        ]),
+      resolveHostPath: () => Promise.resolve(binding.directory),
+      isInsideSpace: () => Promise.resolve(true),
+    };
+
+    const resolver: KnowledgeToolResolver = {
+      listForOwnerPage: () =>
+        Promise.resolve({
+          spaces: [
+            {
+              id: binding.id,
+              name: binding.name ?? binding.id,
+              createdAt: new Date(0),
+            },
+          ],
+        }),
+      resolveBindingForOwnerById: (_owner, id) =>
+        Promise.resolve(id === binding.id ? binding : undefined),
+      createAdapter: () => adapter,
+    };
+
+    const { peer, connector } = fixture();
+
+    const result = await runTool(
+      knowledgeSearchTool,
+      { query: 'pin unaffected' },
+      context(connector, { knowledgeResolver: resolver }),
+      5,
+    );
+
+    expect(result).toMatchObject({ status: 'success' });
+    expect(JSON.stringify(result)).toContain('note.md');
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('leaves an otherwise-authorized connector call outside the pin ceiling', async () => {
+    const calls: Array<string> = [];
+
+    const connectorTool: Tool<{ readonly value: string }> = {
+      id: 'mcp__external__ping',
+      description: 'Connector test tool.',
+      classification: 'unverified',
+      inputSchema: z.strictObject({ value: z.string() }),
+      execute: (_toolContext, input) => {
+        calls.push(input.value);
+
+        return { status: 'success', value: input.value };
+      },
+    };
+
+    const { peer, connector } = fixture();
+
+    const toolContext = context(connector, {
+      permissionPolicy: compileTestPermissionPolicy(['mcp__external__ping']),
+    });
+
+    const result = await runTool(
+      connectorTool,
+      { value: 'connector ran' },
+      toolContext,
+      5,
+    );
+
+    expect(result).toEqual({ status: 'success', value: 'connector ran' });
+    expect(calls).toEqual(['connector ran']);
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('claims the transition slot on the first refused enter-worktree call', async () => {
+    const { peer, connector } = fixture();
+    const toolContext = context(connector);
+
+    const input = {
+      path: `machine://${MACHINE}${ROOT}`,
+      worktree: { name: 'feature' },
+    };
+
+    await expect(
+      runTool(enterWorkspaceTool, input, toolContext, 5),
+    ).resolves.toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    await expect(
+      runTool(enterWorkspaceTool, input, toolContext, 5),
+    ).resolves.toMatchObject({
+      status: 'error',
+      type: 'workspace_transition_conflict',
+    });
+    expect(peer.sessions).toHaveLength(0);
+  });
+
+  it('claims the transition slot on the first refused exit call', async () => {
+    const { peer, connector } = fixture();
+    const toolContext = context(connector);
+
+    await expect(
+      runTool(exitWorkspaceTool, {}, toolContext, 5),
+    ).resolves.toMatchObject({
+      status: 'error',
+      type: 'workspace_pin_denied',
+    });
+    await expect(
+      runTool(exitWorkspaceTool, {}, toolContext, 5),
+    ).resolves.toMatchObject({
+      status: 'error',
+      type: 'workspace_transition_conflict',
+    });
+    expect(peer.sessions).toHaveLength(0);
+  });
+});

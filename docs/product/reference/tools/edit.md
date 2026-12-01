@@ -109,6 +109,14 @@ An edit is fenced by the same attempt record as every native mutation; see
 chain of the directory it touches; see
 [instruction files](../instruction-files.md#host-triggers).
 
+In a Run with an active Workspace pin, the Hub checks the projected path and
+the Machine-resolved destination before dispatch. Both must be on the pinned
+Machine and within the pinned root. A symbolic link that resolves outside the
+root is refused before the file changes. If the destination cannot be verified,
+the Hub refuses the edit. A `kb://` edit keeps its owner-scoped Knowledge
+authority and is not subject to the Workspace pin. See
+[Workspace pin](enter-workspace.md#workspace-pin).
+
 ## Errors
 
 A missing or ambiguous match fails without a change. `not_regular_file` reports
@@ -119,7 +127,10 @@ serve before the request is sent fails with `machine_unavailable`. A connection
 lost after the request was sent settles as `outcome_unknown`: the edit may have
 committed, so read the file before authoring a new attempt (see
 [mutation recovery](../mutation-recovery.md#unknown-outcome)). The shared
-vocabulary is in [read](read.md#errors).
+vocabulary is in [read](read.md#errors). A pinned Run refuses a Machine edit
+whose projected or resolved destination is outside the pin, on another Machine,
+or unavailable for verification. An unavailable pin refuses the edit until the
+owner removes it from an idle Session.
 
 ## Configured by
 

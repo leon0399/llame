@@ -54,6 +54,7 @@ const model: SystemModelCatalogEntry = {
 const now = new Date('2026-09-03T00:00:00.000Z');
 
 const chat: Chat = {
+  workspacePin: null,
   id: 'chat-id',
   ownerUserId: 'user-id',
   title: null,
@@ -92,6 +93,7 @@ const userMessage: Message = {
 };
 
 const run: Run = {
+  workspacePin: null,
   id: 'run-id',
   chatId: chat.id,
   messageId: userMessage.id,

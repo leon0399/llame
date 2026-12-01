@@ -5,11 +5,13 @@
  * llame auth and domain API
  * OpenAPI spec version: 0.1
  */
+import type { ActiveWorkspacePinResponse } from "./activeWorkspacePinResponse";
 import type { ChatLatestRunResponseFollowUpAction } from "./chatLatestRunResponseFollowUpAction";
 import type { ChatLatestRunResponseKind } from "./chatLatestRunResponseKind";
 import type { ChatLatestRunResponsePermissionMode } from "./chatLatestRunResponsePermissionMode";
 import type { ChatLatestRunResponseStatus } from "./chatLatestRunResponseStatus";
 import type { QuotaWaitResponse } from "./quotaWaitResponse";
+import type { UnavailableWorkspacePinResponse } from "./unavailableWorkspacePinResponse";
 
 export interface ChatLatestRunResponse {
   id: string;
@@ -34,6 +36,11 @@ export interface ChatLatestRunResponse {
    */
   effort: string | null;
   permissionMode: ChatLatestRunResponsePermissionMode;
+  /** @nullable */
+  workspacePin:
+    | ActiveWorkspacePinResponse
+    | UnavailableWorkspacePinResponse
+    | null;
   /**
    * The terminal message of a failed or expired Run, the same text its stream error frame carries; null for any other Run or none recorded.
    * @nullable

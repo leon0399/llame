@@ -27,6 +27,7 @@ type QueryRows =
   | ReadonlyArray<RunEvent>
   | ReadonlyArray<{ runs: Run; triggeringSeq: number }>
   | ReadonlyArray<{ run_events: RunEvent }>
+  | ReadonlyArray<{ workspacePin: Run['workspacePin'] }>
   | ReadonlyArray<ActiveRunSummary>;
 
 type QueryInput =
@@ -155,6 +156,7 @@ const run: Run = {
   awaiting: null,
   effort: null,
   permissionMode: 'default' as const,
+  workspacePin: null,
   followUpAction: null,
   sourceRunId: null,
 };
@@ -173,7 +175,11 @@ afterEach(() => {
 
 describe('RunsRepository', () => {
   it('includes optional id and effort only when supplied to create', async () => {
-    const { db, calls } = makeDb({ insert: [[run], [run]] });
+    const { db, calls } = makeDb({
+      select: [[{ workspacePin: null }], [{ workspacePin: null }]],
+      insert: [[run], [run]],
+    });
+
     const repository = new RunsRepository(db);
 
     const input = {
@@ -193,12 +199,19 @@ describe('RunsRepository', () => {
       .map(({ args }) => args[0]);
 
     expect(values[0]).toMatchObject({ id: run.id, effort: 'high' });
+    expect(values[0]).toHaveProperty('workspacePin', null);
     expect(values[1]).not.toHaveProperty('id');
     expect(values[1]).not.toHaveProperty('effort');
+    expect(values[1]).toHaveProperty('workspacePin', null);
   });
   it('persists an explicit permission mode and receives the database default when omitted', async () => {
     const bypassRun = { ...run, permissionMode: 'bypass' as const };
-    const { db, calls } = makeDb({ insert: [[bypassRun], [run]] });
+
+    const { db, calls } = makeDb({
+      select: [[{ workspacePin: null }], [{ workspacePin: null }]],
+      insert: [[bypassRun], [run]],
+    });
+
     const repository = new RunsRepository(db);
 
     const input = {
@@ -228,7 +241,11 @@ describe('RunsRepository', () => {
       sourceRunId: 'run-source',
     };
 
-    const { db, calls } = makeDb({ insert: [[followUpRun], [run]] });
+    const { db, calls } = makeDb({
+      select: [[{ workspacePin: null }], [{ workspacePin: null }]],
+      insert: [[followUpRun], [run]],
+    });
+
     const repository = new RunsRepository(db);
 
     const input = {
@@ -255,6 +272,7 @@ describe('RunsRepository', () => {
       ...input,
       selector: 'model-1',
       origin: 'owner',
+      workspacePin: null,
       followUpAction: 'continue',
       sourceRunId: 'run-source',
     });
@@ -262,7 +280,41 @@ describe('RunsRepository', () => {
       ...input,
       selector: 'model-1',
       origin: 'owner',
+      workspacePin: null,
     });
+  });
+
+  it('captures the owner Chat pin while holding the Chat row lock', async () => {
+    const workspacePin: Run['workspacePin'] = {
+      kind: 'active',
+      root: '/work/project',
+      executorId: 'worker-a',
+      generation: 4,
+    };
+
+    const pinnedRun = { ...run, workspacePin };
+
+    const { db, calls, select } = makeDb({
+      select: [[{ workspacePin }]],
+      insert: [[pinnedRun]],
+    });
+
+    await expect(
+      new RunsRepository(db).create({
+        chatId: run.chatId,
+        messageId: run.messageId,
+        userId: run.userId,
+        modelId: run.modelId,
+      }),
+    ).resolves.toBe(pinnedRun);
+
+    expect(select).toHaveBeenCalledTimes(1);
+
+    const values = calls
+      .filter(({ method }) => method === 'values')
+      .map(({ args }) => args[0]);
+
+    expect(values[0]).toMatchObject({ workspacePin });
   });
 
   it('findMostRecentByMessageSequence returns the run and triggering sequence, with a strict message-sequence bound', async () => {

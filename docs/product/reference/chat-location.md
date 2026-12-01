@@ -111,3 +111,11 @@ root through `enter_workspace` and `exit_workspace`, and its Project through
 the sidebar's "Move to project" or `PATCH /api/v1/chats/:id`. See
 [enter_workspace](tools/enter-workspace.md) and
 [repositories](../operator/repositories.md).
+
+Session details can pin the current Workspace without changing its root. The
+pin persists across Runs and blocks model Workspace transitions, Machine edits
+and writes outside the pinned root, and Bash working directories outside it.
+Session details shows an unavailable pin when the binding can no longer be
+verified. The owner must remove that pin from an idle Chat before covered calls
+can run again. Public shares and shared forks omit the pin state and accepted
+scope.
