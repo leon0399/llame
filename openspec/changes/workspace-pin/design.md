@@ -19,7 +19,7 @@ The [host daemon ADR](../../../docs/adr/2026-11-20-host-tools-run-through-the-ma
 Use this logical domain and API shape:
 
 ```ts
-type WorkspacePin = 'workspace-write' | null;
+type WorkspacePin = "workspace-write" | null;
 
 type ChatWorkspace = {
   root: string | null; // Canonical machine://<machine>/absolute/path locator.
