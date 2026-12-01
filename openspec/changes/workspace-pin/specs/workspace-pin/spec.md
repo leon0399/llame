@@ -48,7 +48,7 @@ The Hub MUST record the Workspace pin and its accepted generation with the Run a
 
 ### Requirement: A stale Workspace pin does not grant fallback access
 
-The Hub MUST refuse covered tool calls if it cannot verify the Workspace and generation that the Run accepted. If the Hub detaches that Workspace, it MUST keep an unavailable pin in the same transaction. The pin MUST stay unavailable until the owner removes it. The Hub MUST NOT substitute the default Machine or a different root for an unavailable pin.
+The Hub MUST refuse covered calls if it cannot verify the Workspace and generation the Run accepted. The covered calls are Workspace transitions, Machine `edit`, Machine `write`, and `bash`. If the Hub detaches that Workspace, it MUST keep an unavailable pin in the same transaction. The pin MUST stay unavailable until the owner removes it. The Hub MUST NOT substitute the default Machine or a different root for an unavailable pin.
 
 #### Scenario: The pinned root moves
 
@@ -63,7 +63,7 @@ The Hub MUST refuse covered tool calls if it cannot verify the Workspace and gen
 
 ### Requirement: Model calls cannot change a pinned Workspace
 
-The Hub MUST refuse `enter_workspace` and `exit_workspace` in a Run with a Workspace pin. The Hub MUST refuse the call before a Workspace probe, worktree creation, or change to the binding. The Hub MUST keep the existing Workspace transition order.
+The Hub MUST refuse `enter_workspace` and `exit_workspace` in a Run with a Workspace pin. The Hub MUST refuse the call before a Workspace probe, worktree creation, or change to the binding. The first refused transition MUST claim the Workspace transition slot of its model step. A later transition call in the same step MUST return `workspace_transition_conflict` with no effect.
 
 #### Scenario: The model asks for a new Worktree
 

@@ -17,10 +17,10 @@ A Workspace selects where tools start, but the model can still switch it or dire
 
 ### Modified Capabilities
 
-None. The new capability adds an admission restriction to the existing Workspace, permissions, native-file, and Bash contracts.
+- `owner-chat-forks`: the fork copy rule names the Workspace pin, and the inherited-pin exclusion names the Chat pin. The new capability adds an admission restriction to the existing Workspace, permissions, native-file, and Bash contracts.
 
 ## Impact
 
 - [Feature issue #2048](https://github.com/leon0399/llame/issues/2048) records the agreed scope. [Decision #1803](https://github.com/leon0399/llame/issues/1803#issuecomment-6985977686) separates admission from confinement.
 - Chat state, Run admission and recovery, Workspace controls, and Hub tool admission change. No Sandbox, subagent, or provisioned Machine ships here. Multi-root pin behavior is also out of scope.
-- Acceptance: an admitted `edit` to `src/foo.ts` and `bash` with the Workspace as its working directory can run. A mutation to a sibling, including through a symbolic link, and Bash with that sibling as its working directory cannot start.
+- Acceptance: an admitted `edit` to `src/foo.ts` and `bash` with the Workspace as its working directory can run. A mutation to a sibling, including through a symbolic link, and Bash with that sibling as its working directory cannot start. The check runs before dispatch; a concurrent path change after it stays outside this guarantee.
