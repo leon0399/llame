@@ -14,13 +14,30 @@ The [host daemon ADR](../../../docs/adr/2026-11-20-host-tools-run-through-the-ma
 
 ## Decisions
 
-### Store the pin on the binding and capture it on the Run
+### Keep one Workspace object on the Chat
 
-Put the owner control beside the current Workspace in Session details, not in the permission-mode selector. Use an authenticated, owner-scoped change with the current Chat generation, including for removal after detach. Serialize it with Run admission and refuse the change while any Run for the Chat is nonterminal. This avoids applying a new pin retroactively to a Run already allowed to act. It also avoids concurrent owner changes to an active binding.
+Use this logical domain and API shape:
 
-Persist the accepted Machine, root, and Workspace generation with the Run's immutable scope. Recovery must not reconstruct authority from the latest Chat state. Test initial sends, queued follow-ups, and recovery through the shared admission seam. A new Run takes the current Chat state. An owner fork copies the pin only with its Workspace under the existing owner-fork rules. The fork rule against inheriting a pin refers to the Chat list pin. That rule stays unchanged, and the Workspace pin grants no authority.
+```ts
+type WorkspacePin = 'workspace-write' | null;
 
-Keep the current attempt's binding re-check and detach. The detach transaction leaves an unavailable pin until the owner clears it. Store that state separately from the detach notice, which is consumed after narration. A later attempt must not recover covered authority merely because the old path exists again. An unavailable pin is not a new working root: unbound defaults must never authorize covered operations. A temporary Machine outage denies dispatch without removing the pin. The owner and model get a short explanation of the restriction and its limits, without paths from failed probes. Use existing owner-only binding state, private context items, and tool parts. Public shares and visitor forks already omit context items and tool parts. Do not redact ordinary message text or change stored history.
+type ChatWorkspace = {
+  root: string | null; // Canonical machine://<machine>/absolute/path locator.
+  pin: WorkspacePin;
+};
+```
+
+The root identifies both Machine and directory. Do not duplicate either inside the pin. Keep the existing binding generation internally, outside this object. Owner mutations carry the expected generation. Comparing roots alone misses an A → B → A change. This shape does not mandate unrelated physical database refactoring.
+
+`pin: null` preserves current tool behavior. `workspace-write` restricts direct Machine file writes and Bash working directories and blocks model Workspace transitions. Reads retain existing policies. A possible future `workspace-only` mode would also restrict native filesystem reads, searches, and listings. It is not an accepted value or deliverable of this change. Web, Knowledge, connectors, and installation-managed resources keep their separate policies.
+
+Put the owner control beside the current Workspace in Session details, not in the permission-mode selector. Authenticate the owner and serialize all owner pin or mode changes with Run admission through one shared Chat lock. Refuse them while any Run is nonterminal, including queued and waiting Runs. A pinned Workspace cannot be retargeted or cleared by model calls.
+
+Do not persist a separate pin, Machine, root, or generation snapshot on each Run. Initial execution and recovery load the Chat Workspace into execution context. Failure to load that state denies covered calls rather than treating the Chat as unpinned. Test initial sends, queued follow-ups, and recovery through the shared admission seam. The lifecycle freeze, blocked model transitions, and fail-closed detach make the Chat state sufficient. If later behavior allows retargeting while older Runs remain queued, reconsider persisted Run scope before changing that invariant.
+
+Keep the current attempt's binding re-check and generation-aware detach. Detach clears the root and retains the pin in one transaction. A present root without a pin is an ordinary Workspace. A present root with a pin is a pinned Workspace. A null root with a pin is unavailable. Two null fields mean an ordinary unbound Chat. Store the pin separately from the consumed detach notice. A later attempt cannot restore covered authority merely because the old path exists again. No unavailable pin permits default-Machine fallback. A temporary Machine outage denies dispatch without clearing root or pin.
+
+An owner fork copies the whole Workspace object, including an unavailable pin, and the existing internal generation. Its first Run checks the copied state independently. The Chat-list pin remains a separate concept and is not inherited. The Workspace pin grants no authority. The owner and model get a short explanation of the restriction and its limits, without paths from failed probes. Use existing owner-only binding state, private context items, and tool parts. Public shares and visitor forks omit the Workspace object, private context items, and tool parts. Do not redact ordinary message text or change stored history.
 
 ### Check at the Hub before effects, using Machine path metadata
 
@@ -48,6 +65,8 @@ A future Sandbox can start a daemon with the Workspace as its working directory 
 Existing Chats and Runs start unpinned. Deploy the nullable state before the feature, then switch the API and Run workers together. Do not expose pin controls while a worker that ignores pins can claim work. Preserve stored history and the native operation receipts. Roll back only to a build that enforces stored pins. Before any downgrade to a build without enforcement, stop admission and Run claims, settle pinned work, and have owners remove persisted pins. Do not reopen admission or claims while an accepted Run can still resume without its restriction.
 
 ## Revision history
+
+- Amendment v1: replaced persisted Run scope with one Chat Workspace object, lifecycle serialization, fail-closed recovery, and explicit unavailable-pin inheritance.
 
 - Second review: clarified the existing share projection and added regression evidence for unpinned Chats and Runs.
 - Initial review: made detach and recovery generation-aware, preserved transition order, made canonical metadata explicit, and closed share and rollback gaps.

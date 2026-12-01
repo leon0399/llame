@@ -25,30 +25,70 @@ The Hub MUST let only the authenticated Chat owner set or remove a Workspace pin
 - **THEN** the Hub returns `404`
 - **AND** no pin state changes
 
-### Requirement: A Run keeps its accepted Workspace scope
+### Requirement: The Chat owns one Workspace object
 
-The Hub MUST record the Workspace pin and its accepted generation with the Run at admission. All attempts of that Run MUST keep that restriction. The Hub MUST refuse an owner pin change while the Chat has nonterminal Runs. An owner fork that copies the Workspace MUST copy its pin. The Hub MUST omit structured pin state and accepted scope from public shares and visitor forks.
+The Chat MUST expose one Workspace object with `root` and `pin`. The root MUST be a canonical `machine://` locator or null. The pin MUST be `workspace-write` or null. The Hub MUST reject other pin values. The pin MUST NOT duplicate the Machine or root. A null pin MUST preserve existing tool rules.
+
+#### Scenario: A stricter mode is not available
+
+- **WHEN** the owner requests `workspace-only`
+- **THEN** the Hub refuses the value and keeps the Workspace unchanged
+
+### Requirement: Runs inherit the Chat Workspace
+
+Each Run attempt MUST load the Chat Workspace into its execution context. The Hub MUST NOT persist a separate Workspace scope snapshot on the Run. The Hub MUST refuse covered calls if it cannot load the Chat Workspace state. The Hub MUST NOT interpret a state-load failure as a null pin.
+
+#### Scenario: Recovery cannot load Workspace state
+
+- **WHEN** a recovered Run cannot load the Chat Workspace state
+- **THEN** the Hub refuses covered calls without fallback
+
+### Requirement: Owner changes serialize with Run admission
+
+The Hub MUST serialize owner pin changes with Run admission under the same Chat lock. The Hub MUST refuse pin changes while any Run is nonterminal. This rule MUST include queued and waiting Runs. The Hub MUST retain its internal generation check across root changes and detach.
 
 #### Scenario: A queued Run keeps its pin
 
 - **WHEN** the owner tries to unpin a Workspace while a pinned Run is in the queue
 - **THEN** the Hub refuses the change
-- **AND** the Run uses its accepted scope
+- **AND** the Run uses the Chat Workspace pin
+
+#### Scenario: Admission races with an owner pin change
+
+- **WHEN** Run admission and an owner pin change occur concurrently
+- **THEN** the shared Chat lock establishes one order
+- **AND** admission first causes the pin change to fail
+- **AND** pin change first causes admission to use the changed state
+
+#### Scenario: A root returns to an earlier value
+
+- **WHEN** the Workspace changes from A to B and back to A before an old owner request arrives
+- **THEN** the Hub refuses that request because its generation is stale
+
+### Requirement: Forks and shares preserve pin boundaries
+
+An owner fork MUST copy the Chat Workspace object, including an unavailable pin. The fork MUST recheck that state before covered calls. The Hub MUST omit structured Workspace state and private system records for the pin from public shares and visitor forks. Ordinary transcript text MUST follow existing share rules.
 
 #### Scenario: An owner fork copies the pin
 
 - **WHEN** the owner forks a Chat with a pinned Workspace
 - **THEN** the fork inherits the Workspace pin with the copied Workspace
 
+#### Scenario: An owner fork copies an unavailable pin
+
+- **WHEN** the owner forks a Chat with a null root and a Workspace pin
+- **THEN** the fork keeps the null root and the pin
+- **AND** covered calls cannot use a default Machine
+
 #### Scenario: A share does not expose system pin records
 
 - **WHEN** a visitor reads or forks a public share after a Workspace pin denial
-- **THEN** the projection omits pin state, the accepted scope, and the system records for the pin
+- **THEN** the projection omits Workspace state and the system records for the pin
 - **AND** ordinary transcript text follows the existing share rules
 
 ### Requirement: A stale Workspace pin does not grant fallback access
 
-The Hub MUST refuse covered calls if it cannot verify the Workspace and generation the Run accepted. The covered calls are Workspace transitions, Machine `edit`, Machine `write`, and `bash`. If the Hub detaches that Workspace, it MUST keep an unavailable pin in the same transaction. The pin MUST stay unavailable until the owner removes it. The Hub MUST NOT substitute the default Machine or a different root for an unavailable pin.
+The Hub MUST refuse covered calls if it cannot verify the Chat Workspace. Covered calls are Workspace transitions, Machine `edit`, Machine `write`, and `bash`. Detach MUST clear the root and retain the pin in one transaction. A null root with a pin MUST deny covered calls until owner removal. The Hub MUST NOT substitute a default Machine or root. A temporary Machine outage MUST NOT clear the root or pin.
 
 #### Scenario: The pinned root moves
 
