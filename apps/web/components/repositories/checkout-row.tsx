@@ -84,12 +84,13 @@ function RowMeta({
   return (
     <div className="flex min-h-6 min-w-0 items-center gap-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
       {meta}
-      <code
-        className="sr-only min-w-0 flex-1 truncate @lg:not-sr-only"
-        title={location}
-      >
-        {path}
-      </code>
+      {/* `not-sr-only` resets overflow and wrapping, so the inner element
+          owns truncation. */}
+      <span className="sr-only min-w-0 flex-1 @lg:not-sr-only">
+        <code className="block truncate" title={location}>
+          {path}
+        </code>
+      </span>
     </div>
   );
 }

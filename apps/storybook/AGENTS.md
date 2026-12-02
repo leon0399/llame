@@ -37,7 +37,8 @@ pnpm --filter storybook typecheck
   Tailwind scan. Keep that paired with the inverse Turbo inputs: UI excludes
   stories from app builds, Storybook includes them in `build`.
 - Keep story projects out of each workspace's plain `test`; only
-  `test:stories` and `test:coverage` may require a browser.
+  `test:stories`, `test:coverage` and this package's `test:preview` may
+  require a browser.
 - Pin the same Next version as `apps/web`.
 - Capture and approval require the development server; static builds cannot do
   either.
