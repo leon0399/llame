@@ -254,6 +254,14 @@ export const ForceConfirmation: Story = {
     await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(
       false,
     );
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("alertdialog", { hidden: true }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("menu", { hidden: true }),
+      ).not.toBeInTheDocument();
+    });
     await userEvent.click(
       view.getByRole("button", { name: `Actions for ${child.path}` }),
     );
