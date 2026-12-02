@@ -1,4 +1,4 @@
-import { vi, type Mock } from "vitest";
+import { fn } from "storybook/test";
 
 import type { CheckoutResponse } from "@/lib/services/checkouts/queries";
 import type { ProjectRepositoryLink } from "@/lib/services/project/types";
@@ -6,9 +6,8 @@ import type { RepositoryResponse } from "@/lib/services/repositories/queries";
 import {
   emptyResponse,
   jsonResponse,
-  stubFetch,
   type JsonValue,
-} from "@/lib/test-support/fetch-stub";
+} from "@/lib/test-support/fetch-responses";
 
 /*
  * Fixtures and a fetch router shared by the repository section and sheet
@@ -227,18 +226,20 @@ function answer(key: string): Response {
   throw new Error(`unrouted fetch in story: ${key}`);
 }
 
-let fetchMock: Mock<typeof fetch>;
+const fetchMock = fn<typeof fetch>();
 
 /** Stubs fetch with the router above; returns the cleanup a `beforeEach`
  *  hands back. */
 export function routeFetch() {
-  fetchMock = stubFetch();
+  const originalFetch = globalThis.fetch;
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock;
   fetchMock.mockImplementation((input) =>
     Promise.resolve(answer(routeOf(input))),
   );
 
   return () => {
-    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
   };
 }
 

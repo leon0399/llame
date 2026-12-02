@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
-import { vi } from "vitest";
+import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
 import type {
   CheckoutResponse,
   CheckoutWorktreeTreeResponse,
@@ -8,8 +7,7 @@ import type {
 import {
   emptyResponse,
   jsonResponse,
-  stubFetch,
-} from "@/lib/test-support/fetch-stub";
+} from "@/lib/test-support/fetch-responses";
 import { CheckoutTree } from "./checkout-tree";
 
 const AT = "2026-12-01T12:00:00Z";
@@ -103,7 +101,9 @@ const meta = {
     routes = [];
     finishDeletion = undefined;
     liveTree = snapshot;
-    const fetchMock = stubFetch();
+    const originalFetch = globalThis.fetch;
+    const fetchMock = fn<typeof fetch>();
+    globalThis.fetch = fetchMock;
     fetchMock.mockImplementation(async (input) => {
       if (!(input instanceof Request)) throw new Error("Expected a Request.");
       const url = new URL(input.url);
@@ -155,7 +155,9 @@ const meta = {
       throw new Error(`Unrouted story request: ${route}`);
     });
 
-    return () => vi.unstubAllGlobals();
+    return () => {
+      globalThis.fetch = originalFetch;
+    };
   },
 } satisfies Meta<typeof CheckoutTree>;
 

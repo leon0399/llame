@@ -3,16 +3,11 @@ import { useEffect, useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { vi, type Mock } from "vitest";
 
 import { checkoutQueryKeys } from "@/lib/services/checkouts/queries";
 import { repositoryQueryKeys } from "@/lib/services/repositories/queries";
 import { useMe } from "@/lib/services/auth/queries";
-import {
-  jsonResponse,
-  requestFromCall,
-  stubFetch,
-} from "@/lib/test-support/fetch-stub";
+import { jsonResponse } from "@/lib/test-support/fetch-responses";
 import { LoginForm } from "./login-form";
 
 // No hook mocking: the real login() and useMe() run against a stubbed
@@ -32,7 +27,7 @@ const account = {
   image: null,
 };
 
-let fetchMock: Mock<typeof fetch>;
+const fetchMock = fn<typeof fetch>();
 let answerLogin: (response: Response) => void;
 
 /** The "METHOD /path" a fetch call targets. */
@@ -48,7 +43,8 @@ function sentRoutes() {
 }
 
 function routeFetch() {
-  fetchMock = stubFetch();
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock;
   fetchMock.mockImplementation((input) => {
     const key = routeOf(input);
 
@@ -112,10 +108,11 @@ const meta = {
     const href = window.location.href;
     window.history.replaceState(window.history.state, "", `/login${search}`);
     routerPush.mockClear();
+    const originalFetch = globalThis.fetch;
     routeFetch();
 
     return () => {
-      vi.unstubAllGlobals();
+      globalThis.fetch = originalFetch;
       window.history.replaceState(window.history.state, "", href);
     };
   },
@@ -151,7 +148,11 @@ export const SignIn: Story = {
     await expect(
       canvas.getByRole("button", { name: "Signing in…" }),
     ).toBeDisabled();
-    await expect(requestFromCall(fetchMock).clone().json()).resolves.toEqual({
+    const request = fetchMock.mock.calls[0]?.[0];
+
+    if (!(request instanceof Request))
+      throw new Error("Login did not send a Request.");
+    await expect(request.clone().json()).resolves.toEqual({
       email: "leo@example.com",
       password: "hunter2",
     });

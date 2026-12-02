@@ -54,6 +54,12 @@ jobs:
       # Postgres through the Docker CLI, which a container job cannot reach.
       - run: pnpm exec playwright install --with-deps chromium
 
+      # Exercise the built preview without Vitest's runtime transforms.
+      - name: Static Storybook preview
+        run: |
+          pnpm exec turbo run build --filter=storybook --concurrency=1
+          pnpm --filter storybook test:preview
+
       # Boots db + api + worker + the mock model server, builds and starts the
       # production web app, then drives Chromium against the real stack.
       - run: pnpm test:e2e
@@ -75,4 +81,5 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            apps/storybook/test-results/preview/
           retention-days: 7
