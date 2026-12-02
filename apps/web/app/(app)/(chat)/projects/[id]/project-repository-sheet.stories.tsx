@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { contrastKnownIssue232 } from "@workspace/ui/components/known-a11y-issues";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
-import { vi } from "vitest";
+import {
+  expect,
+  fn,
+  mocked,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 
 // Import through the real specifier: sb.mock redirects it to the controllable
 // mock registered in preview.tsx, so the rows and these stories agree on it.
@@ -20,7 +27,7 @@ import {
   sentRoutes,
 } from "./project-repository-story-support";
 
-const useMachinesQuery = vi.mocked(machinesQueries.useMachinesQuery, {
+const useMachinesQuery = mocked(machinesQueries.useMachinesQuery, {
   partial: true,
 });
 

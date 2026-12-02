@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { CheckIcon, CopyIcon } from "lucide-react";
+import { CheckIcon, CopyIcon, GitBranchIcon } from "lucide-react";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { toast } from "@workspace/ui/components/sonner";
@@ -43,33 +43,61 @@ function CommitCopy({ head }: { head: string }) {
   );
 }
 
+function ObservedReference({
+  observation,
+}: {
+  observation: CheckoutObservation;
+}) {
+  if (
+    observation.state !== "observed" &&
+    observation.state !== "directory_missing"
+  )
+    return null;
+
+  return (
+    <>
+      <span className="inline-flex min-w-0 max-w-40 items-center gap-1">
+        <GitBranchIcon
+          className="size-3 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
+        <code
+          className="truncate"
+          title={observation.branch ?? "Detached HEAD"}
+        >
+          {observation.branch ?? "Detached HEAD"}
+        </code>
+      </span>
+      {observation.head === null ? (
+        <Badge variant="outline">No commit yet</Badge>
+      ) : (
+        <CommitCopy key={observation.head} head={observation.head} />
+      )}
+    </>
+  );
+}
+
 /** References come exclusively from authorized daemon observations. */
 export function CheckoutObservationView({
   observation,
 }: {
   observation: CheckoutObservation | null;
 }) {
-  if (observation === null) return <span>No live observation</span>;
-
-  const hasRef =
-    observation.state === "observed" ||
-    observation.state === "directory_missing";
+  if (observation === null)
+    return (
+      <span className="inline-flex h-6 items-center text-xs text-muted-foreground">
+        No live ref
+      </span>
+    );
 
   return (
-    <span className="flex flex-wrap items-center gap-1">
+    <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-2 text-xs">
       {observation.state === "observed" ? null : (
-        <span>{STATES[observation.state]}</span>
+        <span className="text-muted-foreground">
+          {STATES[observation.state]}
+        </span>
       )}
-      {hasRef ? (
-        <>
-          <span>{observation.branch ?? "Detached HEAD"}</span>
-          {observation.head === null ? (
-            <Badge variant="outline">No commit yet</Badge>
-          ) : (
-            <CommitCopy key={observation.head} head={observation.head} />
-          )}
-        </>
-      ) : null}
+      <ObservedReference observation={observation} />
       {"locked" in observation && observation.locked ? (
         <Badge variant="outline">Locked</Badge>
       ) : null}

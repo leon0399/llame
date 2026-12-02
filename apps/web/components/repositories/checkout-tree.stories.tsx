@@ -8,6 +8,13 @@ import {
   emptyResponse,
   jsonResponse,
 } from "@/lib/test-support/fetch-responses";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card";
 import { CheckoutTree } from "./checkout-tree";
 
 const AT = "2026-12-01T12:00:00Z";
@@ -92,9 +99,19 @@ const meta = {
   component: CheckoutTree,
   args: { main, checkouts: [main, child] },
   render: (args) => (
-    <ul>
-      <CheckoutTree {...args} />
-    </ul>
+    <div className="mx-auto max-w-3xl p-4">
+      <Card>
+        <CardHeader>
+          <CardTitle>Checkouts</CardTitle>
+          <CardDescription>Working directories on host</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ul>
+            <CheckoutTree {...args} />
+          </ul>
+        </CardContent>
+      </Card>
+    </div>
   ),
   beforeEach: () => {
     mode = "online";
@@ -181,7 +198,7 @@ export const LiveTree: Story = {
   play: async ({ canvasElement }) => {
     const view = await expand(canvasElement);
     await expect(view.queryByText("stored-feature")).not.toBeInTheDocument();
-    await expect(view.getByText("Machine host · worktree")).toBeVisible();
+    await expect(view.getByText("host", { exact: true })).toBeVisible();
     await expect(routes).toEqual(["GET /api/v1/checkouts/tree-main/worktrees"]);
   },
 };
@@ -385,7 +402,9 @@ export const RegisterDiscovery: Story = {
     await expect(view.getByText("discovered-live")).toBeVisible();
     await expect(routes).toEqual(["GET /api/v1/checkouts/tree-main/worktrees"]);
     await userEvent.click(
-      view.getByRole("button", { name: "Register checkout" }),
+      view.getByRole("button", {
+        name: "Register checkout machine://host/worktrees/discovered",
+      }),
     );
     await waitFor(() => expect(routes).toContain("POST /api/v1/checkouts"));
     await waitFor(() =>
@@ -398,6 +417,60 @@ export const RegisterDiscovery: Story = {
     await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(
       false,
     );
+  },
+};
+
+/** @summary refresh reconciles external registration changes without stale management actions */
+export const RefreshRegistrations: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+
+    const added = {
+      kind: "registered",
+      checkout: {
+        ...child,
+        id: "added",
+        path: "machine://host/worktrees/added",
+        chatIds: [],
+        leaseChatId: null,
+      },
+      observation: {
+        state: "observed",
+        path: "machine://host/worktrees/added",
+        branch: "added-live",
+        head: "c".repeat(40),
+        locked: false,
+        prunable: false,
+        pathState: "present",
+      },
+    } satisfies CheckoutWorktreeTreeResponse["entries"][number];
+
+    liveTree = { ...snapshot, entries: [added] };
+    await userEvent.click(view.getByRole("button", { name: "Refresh" }));
+    await expect(await view.findByText("added-live")).toBeVisible();
+    await expect(
+      view.queryByRole("button", { name: `Actions for ${child.path}` }),
+    ).not.toBeInTheDocument();
+    await expect(
+      view.getByRole("button", { name: `Actions for ${added.checkout.path}` }),
+    ).toBeVisible();
+    liveTree = {
+      ...snapshot,
+      entries: [{ kind: "discovered", observation: added.observation }],
+    };
+    await userEvent.click(view.getByRole("button", { name: "Refresh" }));
+    await expect(
+      await view.findByRole("button", {
+        name: `Register checkout ${added.checkout.path}`,
+      }),
+    ).toBeVisible();
+    await expect(
+      view.queryByRole("button", {
+        name: `Actions for ${added.checkout.path}`,
+      }),
+    ).not.toBeInTheDocument();
+    await expect(routes.some((route) => route.startsWith("POST"))).toBe(false);
   },
 };
 

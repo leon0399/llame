@@ -417,7 +417,7 @@ unavailable reads keep registered rows visible. An unavailable read can show
 the last authorized observation, labelled **Last observed**. A policy denial
 clears live refs and discovered entries.
 
-**Register checkout** adopts a discovered entry only after the owner clicks it.
+**Register** beside a discovered entry adopts it only after the owner clicks it.
 It rechecks registration permissions. Each registered row's actions menu offers
 **Unregister checkout**, which removes metadata and keeps files. Unregistering
 a main checkout with registered worktrees is refused.

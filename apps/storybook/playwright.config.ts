@@ -11,6 +11,7 @@ export default defineConfig({
     baseURL: "http://127.0.0.1:6011",
     headless: true,
     trace: "retain-on-failure",
+    screenshot: "on",
   },
   webServer: {
     command:

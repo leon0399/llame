@@ -39,16 +39,14 @@ export function RepositoryLinkMenu({ onUnlink }: { onUnlink: () => void }) {
   return (
     <DropdownMenu>
       <Tooltip>
-        <TooltipTrigger
+        <DropdownMenuTrigger
           render={
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon-sm" />}
-            />
+            <TooltipTrigger render={<Button variant="ghost" size="icon" />} />
           }
         >
           <MoreHorizontalIcon />
           <span className="sr-only">More actions</span>
-        </TooltipTrigger>
+        </DropdownMenuTrigger>
         <TooltipContent side="bottom">More actions</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-48">
@@ -81,7 +79,7 @@ function ForgeLink({ remote }: { remote: string | null }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={label}
-            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
           />
         }
       >
@@ -108,7 +106,7 @@ function HeaderActions({
       <Tooltip>
         <TooltipTrigger
           render={
-            <SheetClose render={<Button variant="ghost" size="icon-sm" />} />
+            <SheetClose render={<Button variant="ghost" size="icon" />} />
           }
         >
           <XIcon />

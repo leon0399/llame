@@ -6,7 +6,10 @@ import {
   requestFromCall,
   stubFetch,
 } from "../../test-support/fetch-stub";
-import { checkoutInventoryOptions } from "./inventory";
+import {
+  checkoutInventoryOptions,
+  inventoryRegisteredChildren,
+} from "./inventory";
 
 const tree: CheckoutWorktreeTreeResponse = {
   main: {
@@ -202,4 +205,37 @@ it("uses server expiry rather than the provider's default freshness window", asy
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("uses fresh owner registrations instead of stale catalog rows after refresh", () => {
+  const old = {
+    ...tree.main.checkout,
+    id: "removed",
+    path: "machine://host/removed",
+    kind: "worktree",
+    parentCheckoutId: "main",
+  } satisfies typeof tree.main.checkout;
+
+  const added = { ...old, id: "added", path: "machine://host/added" };
+
+  const snapshot = {
+    ...tree,
+    entries: [
+      {
+        kind: "registered",
+        checkout: added,
+        observation: tree.main.observation,
+      },
+    ],
+  } satisfies CheckoutWorktreeTreeResponse;
+
+  expect(
+    inventoryRegisteredChildren({ state: "observed", snapshot }, [old]),
+  ).toEqual([added]);
+  expect(
+    inventoryRegisteredChildren(
+      { state: "unavailable", snapshot, blocked: false, message: "Offline" },
+      [old],
+    ),
+  ).toEqual([old]);
 });

@@ -60,6 +60,14 @@ jobs:
           pnpm exec turbo run build --filter=storybook --concurrency=1
           pnpm --filter storybook test:preview
 
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: storybook-preview
+          path: apps/storybook/test-results/preview/
+          if-no-files-found: ignore
+          retention-days: 7
+
       # Boots db + api + worker + the mock model server, builds and starts the
       # production web app, then drives Chromium against the real stack.
       - run: pnpm test:e2e

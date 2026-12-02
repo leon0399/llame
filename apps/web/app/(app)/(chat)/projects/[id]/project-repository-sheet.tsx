@@ -48,7 +48,10 @@ function SheetSection({
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId} className="space-y-1 px-4 py-3">
+    <section
+      aria-labelledby={headingId}
+      className="flex flex-col gap-1 px-4 py-3"
+    >
       <div className="flex h-8 items-center justify-between gap-2">
         <h3
           id={headingId}
@@ -182,7 +185,7 @@ function IsolationSelect({
       <SelectTrigger id={id} className="w-full">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent align="end" alignItemWithTrigger={false}>
         {ISOLATION_OPTIONS.map((option) => (
           <SelectItem key={option.value} value={option.value}>
             {option.label}

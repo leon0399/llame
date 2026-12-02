@@ -1,7 +1,10 @@
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
 
-import type { CheckoutWorktreeTreeResponse } from "../../api/generated/models";
+import type {
+  CheckoutWorktreeOwnerMetadataResponse,
+  CheckoutWorktreeTreeResponse,
+} from "../../api/generated/models";
 import { listCheckoutWorktrees } from "../../api/generated/checkouts/checkouts";
 import { createAuthenticatedBrowserFetch } from "../../api/fetch";
 import { getApiErrorInfo, getApiErrorStatus } from "../../api/errors";
@@ -45,6 +48,18 @@ export function inventoryBlocksRemoval(
     : read?.state === "denied" ||
         read?.state === "gone" ||
         read?.state === "refused";
+}
+
+/** A successful tree read includes the current owner registrations, even when Git is partial. */
+export function inventoryRegisteredChildren(
+  read: CheckoutInventoryRead | undefined,
+  fallback: ReadonlyArray<CheckoutWorktreeOwnerMetadataResponse>,
+): ReadonlyArray<CheckoutWorktreeOwnerMetadataResponse> {
+  if (read?.state !== "observed") return fallback;
+
+  return read.snapshot.entries.flatMap((entry) =>
+    entry.kind === "registered" ? [entry.checkout] : [],
+  );
 }
 
 async function fetchInventory(input: {

@@ -1,18 +1,20 @@
 "use client";
 
 import { useId, useState } from "react";
-import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDownIcon, ChevronRightIcon, RefreshCwIcon } from "lucide-react";
+import {
+  ChevronDownIcon,
+  ChevronRightIcon,
+  FolderGit2Icon,
+  RefreshCwIcon,
+} from "lucide-react";
 import {
   Alert,
   AlertDescription,
   AlertTitle,
 } from "@workspace/ui/components/alert";
-import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { CopyPathButton } from "@/components/copy-path-button";
 import type {
   CheckoutResponse,
   CheckoutWorktreeOwnerMetadataResponse,
@@ -20,106 +22,22 @@ import type {
   DiscoveredCheckoutWorktreeEntryResponse,
   RegisteredCheckoutWorktreeEntryResponse,
 } from "@/lib/api/generated/models";
-import { machinePathFromRoot } from "@/lib/services/machines/locator";
-import { chatQueryKeys } from "@/lib/services/chat/queries";
+import { checkoutQueryKeys } from "@/lib/services/checkouts/queries";
 import { useRegisterCheckout } from "@/lib/services/checkouts/mutations";
 import {
   checkoutInventoryOptions,
   inventorySnapshot,
   inventoryBlocksRemoval,
+  inventoryRegisteredChildren,
   type CheckoutInventoryRead,
 } from "@/lib/services/checkouts/inventory";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
-import { CheckoutActions } from "./checkout-actions";
+import { RegisteredCheckoutRow, CheckoutPathIdentity } from "./checkout-row";
 import { CheckoutObservationView } from "./checkout-observation";
 
 type Metadata = CheckoutWorktreeOwnerMetadataResponse;
 
 type Observation = RegisteredCheckoutWorktreeEntryResponse["observation"];
-
-type RowProps = {
-  checkout: Metadata;
-  observation: Observation | null;
-  observedAt: string | null;
-  blocked: boolean;
-};
-
-function ChatDetails({ checkout }: { checkout: Metadata }) {
-  const client = useQueryClient();
-
-  const ids = [
-    ...new Set([
-      ...checkout.chatIds,
-      ...(checkout.leaseChatId === null ? [] : [checkout.leaseChatId]),
-    ]),
-  ];
-
-  if (ids.length === 0) return null;
-
-  return (
-    <details>
-      <summary>
-        {ids.length} {ids.length === 1 ? "Chat" : "Chats"}
-      </summary>
-      <ul className="flex flex-col gap-1 pl-4">
-        {ids.map((id) => (
-          <li key={id}>
-            <Link href={`/chat/${id}`} prefetch={false}>
-              {client.getQueryData<{ title: string | null }>(
-                chatQueryKeys.detail(id),
-              )?.title ?? `Chat ${id.slice(0, 8)}`}
-            </Link>
-            {id === checkout.leaseChatId ? (
-              <Badge variant="outline">Lease</Badge>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </details>
-  );
-}
-
-function RegisteredRow({
-  checkout,
-  observation,
-  observedAt,
-  blocked,
-}: RowProps) {
-  const [failure, setFailure] = useState<string | null>(null);
-
-  return (
-    <div className="flex flex-col gap-1 py-1">
-      <div className="flex min-w-0 items-start gap-2">
-        <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <code className="truncate" title={checkout.path}>
-            {machinePathFromRoot(checkout.path) ?? checkout.path}
-          </code>
-          <span className="text-xs text-muted-foreground">
-            Machine {checkout.executorId} · {checkout.kind}
-          </span>
-          <CheckoutObservationView observation={observation} />
-          <ChatDetails checkout={checkout} />
-        </div>
-        <CopyPathButton
-          location={checkout.path}
-          trigger={<Button variant="ghost" size="icon-sm" />}
-        />
-        <CheckoutActions
-          checkout={checkout}
-          observation={observation}
-          observedAt={observedAt}
-          blocked={blocked || observation?.state === "permission_denied"}
-          onFailure={setFailure}
-        />
-      </div>
-      {failure === null ? null : (
-        <Alert variant="destructive">
-          <AlertTitle>{failure}</AlertTitle>
-        </Alert>
-      )}
-    </div>
-  );
-}
 
 type DiscoveryProps = {
   entry: DiscoveredCheckoutWorktreeEntryResponse;
@@ -139,7 +57,7 @@ function DiscoveryRegistration({ entry, repositoryId }: DiscoveryProps) {
     <>
       <Button
         variant="outline"
-        size="xs"
+        aria-label={`Register checkout ${entry.observation.path}`}
         disabled={register.isPending}
         onClick={() => {
           setFailure(null);
@@ -149,7 +67,7 @@ function DiscoveryRegistration({ entry, repositoryId }: DiscoveryProps) {
           );
         }}
       >
-        Register checkout
+        Register
       </Button>
       {failure === null ? null : (
         <Alert variant="destructive">
@@ -162,13 +80,21 @@ function DiscoveryRegistration({ entry, repositoryId }: DiscoveryProps) {
 
 function DiscoveredRow(props: DiscoveryProps) {
   return (
-    <div className="flex flex-col gap-1 py-1">
-      <code className="truncate" title={props.entry.observation.path}>
-        {props.entry.observation.path}
-      </code>
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">Discovered</Badge>
+    <div className="flex min-w-0 items-start gap-3 py-3">
+      <div className="mt-1 flex size-8 shrink-0 items-center justify-center">
+        <FolderGit2Icon
+          className="size-4 text-muted-foreground"
+          aria-hidden="true"
+        />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <CheckoutPathIdentity
+          path={props.entry.observation.path}
+          kind="discovered"
+        />
         <CheckoutObservationView observation={props.entry.observation} />
+      </div>
+      <div className="shrink-0 pt-1">
         <DiscoveryRegistration {...props} />
       </div>
     </div>
@@ -176,7 +102,7 @@ function DiscoveredRow(props: DiscoveryProps) {
 }
 
 type TreeChildrenProps = {
-  rows: ReadonlyArray<CheckoutResponse>;
+  rows: ReadonlyArray<Metadata>;
   snapshot: CheckoutWorktreeTreeResponse | null;
   blocked: boolean;
   repositoryId: string;
@@ -205,10 +131,10 @@ function TreeChildren({
     ) ?? [];
 
   return (
-    <ul id={id} className="flex flex-col gap-2 pl-4">
+    <ul id={id} className="ml-4 flex flex-col border-l pl-4">
       {rows.map((row) => (
         <li key={row.id}>
-          <RegisteredRow
+          <RegisteredCheckoutRow
             checkout={row}
             observation={registered.get(row.id)?.observation ?? null}
             observedAt={snapshot?.observedAt ?? null}
@@ -263,7 +189,39 @@ function InventoryFeedback({ query }: { query: InventoryQuery }) {
   );
 }
 
+function ObservationTime({
+  snapshot,
+  historical,
+}: {
+  snapshot: CheckoutWorktreeTreeResponse | null;
+  historical: boolean;
+}) {
+  if (snapshot === null)
+    return (
+      <span className="text-xs text-muted-foreground">Live inspection</span>
+    );
+
+  const date = new Date(snapshot.observedAt);
+
+  return (
+    <time
+      className="text-xs text-muted-foreground"
+      dateTime={snapshot.observedAt}
+      title={date.toLocaleString()}
+    >
+      {historical ? "Last observed" : "Observed"}{" "}
+      {date.toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      })}
+    </time>
+  );
+}
+
 function InventoryToolbar({ query }: { query: InventoryQuery }) {
+  const client = useQueryClient();
   const snapshot = inventorySnapshot(query.data);
 
   const historical =
@@ -271,23 +229,24 @@ function InventoryToolbar({ query }: { query: InventoryQuery }) {
     query.data?.state === "unavailable" ||
     query.fetchStatus === "paused";
 
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: checkoutQueryKeys.lists() });
+    void query.refetch();
+  };
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t py-2 pl-11">
+      <ObservationTime snapshot={snapshot} historical={historical} />
       <Button
         variant="ghost"
         size="xs"
         disabled={query.isFetching}
-        onClick={() => void query.refetch()}
+        className="ml-auto"
+        onClick={refresh}
       >
         <RefreshCwIcon data-icon="inline-start" />
         Refresh
       </Button>
-      {snapshot === null ? null : (
-        <span className="text-xs text-muted-foreground">
-          {historical ? "Last observed" : "Observed"}{" "}
-          {new Date(snapshot.observedAt).toLocaleString()}
-        </span>
-      )}
     </div>
   );
 }
@@ -303,33 +262,65 @@ function ExpandedCheckout({ main, rows, collapse, childrenId }: ExpandedProps) {
   const query = useQuery(checkoutInventoryOptions(main.id));
   const snapshot = inventorySnapshot(query.data);
 
+  const visibleRows = inventoryRegisteredChildren(query.data, rows);
   const blocked = inventoryBlocksRemoval(query.data);
 
   return (
     <>
-      <TreeToggle
-        open
-        onToggle={collapse}
-        count={rows.length}
-        path={main.path}
-        controls={childrenId}
-      />
-      <RegisteredRow
-        checkout={main}
+      <MainCheckoutRow
+        main={
+          query.data?.state === "observed"
+            ? query.data.snapshot.main.checkout
+            : main
+        }
         observation={snapshot?.main.observation ?? null}
         observedAt={snapshot?.observedAt ?? null}
         blocked={blocked}
+        disclosure={{
+          open: true,
+          onToggle: collapse,
+          count: visibleRows.length,
+          path: main.path,
+          controls: childrenId,
+        }}
       />
-      <InventoryToolbar query={query} />
-      <InventoryFeedback query={query} />
+      <div className="pl-11">
+        <InventoryFeedback query={query} />
+      </div>
       <TreeChildren
         id={childrenId}
-        rows={rows}
+        rows={visibleRows}
         snapshot={snapshot}
         blocked={blocked}
         repositoryId={main.repositoryId}
       />
+      <InventoryToolbar query={query} />
     </>
+  );
+}
+
+function MainCheckoutRow({
+  main,
+  observation,
+  observedAt,
+  blocked,
+  disclosure,
+}: {
+  main: Metadata;
+  observation: Observation | null;
+  observedAt: string | null;
+  blocked: boolean;
+  disclosure: ToggleProps;
+}) {
+  return (
+    <RegisteredCheckoutRow
+      checkout={main}
+      observation={observation}
+      observedAt={observedAt}
+      blocked={blocked}
+      count={disclosure.count}
+      leading={<TreeToggle {...disclosure} />}
+    />
   );
 }
 
@@ -344,8 +335,8 @@ type ToggleProps = {
 function TreeToggle({ open, onToggle, count, path, controls }: ToggleProps) {
   return (
     <Button
-      variant="ghost"
-      size="sm"
+      variant="disclosure"
+      size="icon"
       aria-expanded={open}
       aria-controls={open ? controls : undefined}
       aria-label={`${open ? "Collapse" : "Expand"} worktrees for ${path}`}
@@ -356,7 +347,7 @@ function TreeToggle({ open, onToggle, count, path, controls }: ToggleProps) {
       ) : (
         <ChevronRightIcon data-icon="inline-start" />
       )}
-      Worktrees{count === 0 ? "" : ` (${count} registered)`}
+      <span className="sr-only">{count} registered worktrees</span>
     </Button>
   );
 }
@@ -374,7 +365,7 @@ export function CheckoutTree({
   const rows = checkouts.filter((row) => row.parentCheckoutId === main.id);
 
   return (
-    <li className="flex flex-col gap-1">
+    <li className="@container flex min-w-0 flex-col">
       {open ? (
         <ExpandedCheckout
           main={main}
@@ -384,18 +375,18 @@ export function CheckoutTree({
         />
       ) : (
         <>
-          <TreeToggle
-            open={false}
-            onToggle={() => setOpen(true)}
-            count={rows.length}
-            path={main.path}
-            controls={childrenId}
-          />
-          <RegisteredRow
-            checkout={main}
+          <MainCheckoutRow
+            main={main}
             observation={null}
             observedAt={null}
             blocked={false}
+            disclosure={{
+              open: false,
+              onToggle: () => setOpen(true),
+              count: rows.length,
+              path: main.path,
+              controls: childrenId,
+            }}
           />
         </>
       )}

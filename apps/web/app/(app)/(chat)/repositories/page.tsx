@@ -2,10 +2,18 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { PlusIcon } from "lucide-react";
+import { GitForkIcon, PlusIcon } from "lucide-react";
 import { Alert, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@workspace/ui/components/card";
 import { Skeleton } from "@workspace/ui/components/skeleton";
 import type {
   CheckoutResponse,
@@ -35,10 +43,14 @@ function ProjectAssociations({
         projects.map((project) => (
           <Link
             key={project.projectId}
+            className="min-w-0 max-w-full"
+            title={project.name}
             href={`/projects/${project.projectId}`}
             prefetch={false}
           >
-            <Badge variant="secondary">{project.name}</Badge>
+            <Badge variant="secondary" className="max-w-full">
+              <span className="truncate">{project.name}</span>
+            </Badge>
           </Link>
         ))
       )}
@@ -46,31 +58,75 @@ function ProjectAssociations({
   );
 }
 
+function RepositoryHeading({
+  repository,
+}: Pick<RepositoryRowProps, "repository">) {
+  return (
+    <CardHeader>
+      <CardTitle className="min-w-0">
+        <div className="flex min-w-0 items-center gap-2">
+          <GitForkIcon
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <h2 className="truncate" title={repository.displayName}>
+            {repository.displayName}
+          </h2>
+        </div>
+      </CardTitle>
+      <CardDescription className="min-w-0">
+        <span className="block truncate">
+          {repository.canonicalRemote ?? "No remote"}
+        </span>
+      </CardDescription>
+      <CardAction className="col-start-1 row-span-1 row-start-3 max-w-48 justify-self-start @lg/card-header:col-start-2 @lg/card-header:row-span-2 @lg/card-header:row-start-1 @lg/card-header:justify-self-end">
+        <ProjectAssociations projects={repository.projects} />
+      </CardAction>
+    </CardHeader>
+  );
+}
+
+function RepositoryCheckouts({
+  rows,
+}: {
+  rows: ReadonlyArray<CheckoutResponse> | undefined;
+}) {
+  if (rows === undefined)
+    return (
+      <p className="py-4 text-sm text-muted-foreground">
+        Checkout information unavailable.
+      </p>
+    );
+
+  if (rows.length === 0)
+    return (
+      <p className="py-4 text-sm text-muted-foreground">
+        No registered checkouts.
+      </p>
+    );
+
+  return (
+    <ul className="flex flex-col divide-y">
+      {rows
+        .filter((row) => row.kind === "main")
+        .map((main) => (
+          <CheckoutTree key={main.id} main={main} checkouts={rows} />
+        ))}
+    </ul>
+  );
+}
+
 function CatalogRepository({ repository, checkouts }: RepositoryRowProps) {
   const rows = checkouts?.filter((row) => row.repositoryId === repository.id);
 
   return (
-    <li className="flex flex-col gap-3 py-4">
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-medium">{repository.displayName}</h2>
-        <p className="truncate text-sm text-muted-foreground">
-          {repository.canonicalRemote ?? "No remote"}
-        </p>
-        <ProjectAssociations projects={repository.projects} />
-      </div>
-      {rows === undefined ? (
-        <p>Checkout information unavailable.</p>
-      ) : rows.length === 0 ? (
-        <p>No registered checkouts.</p>
-      ) : (
-        <ul className="flex flex-col gap-3">
-          {rows
-            .filter((row) => row.kind === "main")
-            .map((main) => (
-              <CheckoutTree key={main.id} main={main} checkouts={rows} />
-            ))}
-        </ul>
-      )}
+    <li className="min-w-0">
+      <Card>
+        <RepositoryHeading repository={repository} />
+        <CardContent>
+          <RepositoryCheckouts rows={rows} />
+        </CardContent>
+      </Card>
     </li>
   );
 }
@@ -114,7 +170,7 @@ function RepositoryCatalog() {
       {repositories.data.length === 0 ? (
         <p>No repositories yet. Register a checkout to add one.</p>
       ) : (
-        <ul className="divide-y">
+        <ul className="flex flex-col gap-5">
           {repositories.data.map((repository) => (
             <CatalogRepository
               key={repository.id}
@@ -135,24 +191,27 @@ export default function RepositoriesPage() {
   return (
     <>
       <PageHeader title="Repositories" />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <div>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={registering}
-            onClick={() => setRegistering(true)}
-          >
-            <PlusIcon data-icon="inline-start" />
-            Register checkout
-          </Button>
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex flex-col gap-1">
+              <h1 className="text-2xl font-medium">Repository catalog</h1>
+              <p className="text-sm text-muted-foreground">
+                Checkouts and worktrees across your Machines.
+              </p>
+            </div>
+            <Button disabled={registering} onClick={() => setRegistering(true)}>
+              <PlusIcon data-icon="inline-start" />
+              Register checkout
+            </Button>
+          </div>
+          {registering ? (
+            <ul>
+              <DraftCheckoutRow onClose={() => setRegistering(false)} />
+            </ul>
+          ) : null}
+          <RepositoryCatalog />
         </div>
-        {registering ? (
-          <ul>
-            <DraftCheckoutRow onClose={() => setRegistering(false)} />
-          </ul>
-        ) : null}
-        <RepositoryCatalog />
       </div>
     </>
   );
