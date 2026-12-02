@@ -367,9 +367,14 @@ binds nothing. See [Worktree creation authorizes environment
 copying](docs/adr/2026-11-28-worktree-creation-authorizes-environment-copying.md).
 The owner's repository catalog records repositories by normalized remote, the
 checkouts where each exists on a Machine, and the leases that say which Chat
-created a worktree; an owner removes a clean worktree through
-`DELETE /api/v1/checkouts/:id/worktree`, and deleting rows never deletes a
-directory. This is host-user authority, not filesystem confinement.
+created a worktree. An owner removes a worktree through
+`DELETE /api/v1/checkouts/:id/worktree`: ordinary removal keeps a worktree with
+uncommitted or unpublished work, and `?force=true` discards it after an
+explicit confirmation. Neither mode bypasses host policy, known active use, or
+a Git lock, and deleting rows never deletes a directory. An expanded checkout
+tree reads one bounded daemon inventory per main checkout
+(see [`repositories`](openspec/specs/repositories/spec.md)). This is host-user
+authority, not filesystem confinement.
 Native `read`, `edit`, and `write` calls also load the touched directory's
 `LLAME.md`/`AGENTS.md`/`CLAUDE.md` chain; each loaded instruction body can expand
 same-store whole-file markers (`@path`, `@"…"`, `@'…'`, ``@`…` ``,
