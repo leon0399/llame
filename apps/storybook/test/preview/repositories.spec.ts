@@ -127,7 +127,16 @@ test("Project repository menus stay anchored to their own controls", async ({
     "/iframe.html?id=app-chat-projects-id-project-repository-sheet--overview&viewMode=story",
   );
   const sheet = page.getByRole("dialog", { name: "llame", exact: true });
-  await expect(sheet.getByText("Lease", { exact: true })).toBeVisible();
+
+  // The story ends with the Chats menu open; its Lease item marks the play
+  // as done. Close it so the sheet's own menus are tested alone.
+  await expect(
+    page
+      .getByRole("menuitem", { name: /^Chat chat-1/ })
+      .getByText("Lease", { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).not.toBeVisible();
 
   const more = sheet.getByRole("button", {
     name: "More actions for llame",

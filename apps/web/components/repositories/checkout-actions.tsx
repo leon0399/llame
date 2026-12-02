@@ -268,14 +268,20 @@ const worktreesPresent = z.object({ code: z.literal("worktrees_present") });
  *  the worktrees the owner must unregister or remove first. */
 function failureMessage(error: unknown, worktrees: ReadonlyArray<string>) {
   if (
-    worktrees.length > 0 &&
-    worktreesPresent.safeParse(getApiErrorInfo(error)).success
+    worktrees.length === 0 ||
+    !worktreesPresent.safeParse(getApiErrorInfo(error)).success
   )
-    return `Unregister or remove its worktrees first: ${worktrees
-      .map((path) => (machinePathFromRoot(path) ?? path).split("/").at(-1))
-      .join(", ")}.`;
+    return repositoryFailureMessage(
+      error,
+      "The checkout could not be changed.",
+    );
 
-  return repositoryFailureMessage(error, "The checkout could not be changed.");
+  const paths = worktrees.map((path) => machinePathFromRoot(path) ?? path);
+  const names = paths.map((path) => path.split("/").at(-1) ?? path);
+  // Two worktrees can share a folder name; then only their paths tell them apart.
+  const labels = new Set(names).size === names.length ? names : paths;
+
+  return `Unregister or remove its worktrees first: ${labels.join(", ")}.`;
 }
 
 const refusalCode = z.object({

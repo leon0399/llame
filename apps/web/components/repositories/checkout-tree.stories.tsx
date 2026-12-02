@@ -771,3 +771,38 @@ export const WideLongPath: Story = {
     );
   },
 };
+
+/** @summary worktrees that share a folder name are named by their paths */
+export const UnregisterNamesSameFolders: Story = {
+  tags: ["ai-generated"],
+  args: {
+    main,
+    checkouts: [
+      main,
+      child,
+      { ...child, id: "tree-twin", path: "machine://host/other/feature" },
+    ],
+  },
+  beforeEach: () => {
+    mode = "children";
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${main.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Unregister",
+      }),
+    );
+    await expect(
+      await view.findByText(
+        "Unregister or remove its worktrees first: /worktrees/feature, /other/feature.",
+      ),
+    ).toBeVisible();
+  },
+};
