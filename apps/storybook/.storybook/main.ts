@@ -61,7 +61,7 @@ const config: StorybookConfig = {
   viteFinal: (config) => {
     configurePreBundledStoryDeps(config);
     configureWebAlias(config, webRoot);
-    configureBrowserNodeGlobals(config);
+    configureBrowserGlobals(config);
 
     return config;
   },
@@ -181,9 +181,17 @@ function configurePreBundledStoryDeps(config: ViteFinalConfig): void {
  * a webpack guard Next itself shims. Vite's browser bundle has no such shim,
  * so a story that imports the AI SDK (any transcript/message component) dies
  * on the dep chunk. Define the same mock webpack uses for the web target.
+ * Static stories also need an API origin before their fetch mocks can route
+ * requests. Keep it synthetic so previews never target a running API.
  */
-function configureBrowserNodeGlobals(config: ViteFinalConfig): void {
-  config.define = { ...config.define, __dirname: '"/"' };
+function configureBrowserGlobals(config: ViteFinalConfig): void {
+  config.define = {
+    ...config.define,
+    __dirname: '"/"',
+    "process.env.NEXT_PUBLIC_API_URL": JSON.stringify(
+      "http://storybook.invalid",
+    ),
+  };
   config.optimizeDeps ??= {};
   config.optimizeDeps.esbuildOptions = {
     ...config.optimizeDeps.esbuildOptions,
