@@ -104,11 +104,13 @@ function MachineCopyMenu({
   machinePath,
   trigger,
   state,
+  commit,
 }: {
   location: string;
   machinePath: string;
   trigger: ReactElement;
   state: CopyState;
+  commit?: string | null;
 }) {
   return (
     <DropdownMenu>
@@ -125,6 +127,13 @@ function MachineCopyMenu({
         <DropdownMenuItem onClick={() => void state.copy(location, "locator")}>
           Locator
         </DropdownMenuItem>
+        {commit ? (
+          <DropdownMenuItem
+            onClick={() => void state.copy(commit, "commit hash")}
+          >
+            Full commit hash
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -133,8 +142,9 @@ function MachineCopyMenu({
 /**
  * The copy control for a filesystem location, beside the text that already
  * shows it — so neither its tooltip nor its name repeats the path. A host
- * path copies at once. A `machine://` locator opens a two-item menu: the path
- * a terminal on that Machine takes, or the locator the tools take.
+ * path copies at once. A `machine://` locator opens a menu: the path a
+ * terminal on that Machine takes, the locator the tools take, and, when a
+ * `commit` is given, its full hash.
  *
  * `trigger` is the button element to render the control as (a ghost icon
  * button in a list, a `SidebarMenuAction` in the sidebar); it receives the
@@ -145,7 +155,9 @@ function MachineCopyMenu({
 export function CopyPathButton({
   location,
   trigger,
+  commit,
 }: {
+  commit?: string | null;
   /** A host path, or a `machine://<name>/…` locator. */
   location: string;
   trigger: ReactElement;
@@ -168,6 +180,7 @@ export function CopyPathButton({
           machinePath={machinePath}
           trigger={trigger}
           state={state}
+          commit={commit}
         />
       )}
       {/* Outside the button, so its name stays the same; announces success. */}

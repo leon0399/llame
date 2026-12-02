@@ -1,4 +1,3 @@
-import type { CheckoutResponse } from "@/lib/services/checkouts/queries";
 import type { IsolationPolicy } from "@/lib/services/project/types";
 
 /**
@@ -30,13 +29,6 @@ export const ISOLATION_OPTIONS: ReadonlyArray<{
       "Every chat starts in the checkout, even when another holds it.",
   },
 ];
-
-/** The Machine a checkout lives on, in the words the reader knows it by: its
- *  executor id, which is the Machine's configured name. The host is a Machine
- *  like any other. */
-export function executorLabel(checkout: CheckoutResponse): string {
-  return checkout.executorId;
-}
 
 /** "1 checkout", "3 worktrees": a count with its noun, singular at one. */
 export function countLabel(count: number, noun: string): string {

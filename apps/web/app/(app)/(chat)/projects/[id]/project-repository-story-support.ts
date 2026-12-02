@@ -1,4 +1,4 @@
-import { vi, type Mock } from "vitest";
+import { fn } from "storybook/test";
 
 import type { CheckoutResponse } from "@/lib/services/checkouts/queries";
 import type { ProjectRepositoryLink } from "@/lib/services/project/types";
@@ -6,9 +6,8 @@ import type { RepositoryResponse } from "@/lib/services/repositories/queries";
 import {
   emptyResponse,
   jsonResponse,
-  stubFetch,
   type JsonValue,
-} from "@/lib/test-support/fetch-stub";
+} from "@/lib/test-support/fetch-responses";
 
 /*
  * Fixtures and a fetch router shared by the repository section and sheet
@@ -157,7 +156,47 @@ function refusalOrEmpty() {
 
 const LINKS = "/api/v1/projects/p1/repositories";
 
+function observedStoryEntry(checkout: CheckoutResponse) {
+  return {
+    kind: "registered",
+    checkout,
+    observation: {
+      state: "observed",
+      path: checkout.path,
+      branch: checkout.branch,
+      head: "a".repeat(40),
+      locked: false,
+      prunable: false,
+      pathState: "present",
+    },
+  };
+}
+
+function worktreeSnapshot(id: string) {
+  const rows = [hostClone, devboxClone, clearFieldWorktree];
+  const main = rows.find((row) => row.id === id && row.kind === "main");
+
+  if (main === undefined) throw new Error(`Unknown story main checkout: ${id}`);
+
+  return {
+    main: observedStoryEntry(main),
+    entries: rows.flatMap((row) =>
+      row.parentCheckoutId === main.id ? [observedStoryEntry(row)] : [],
+    ),
+    mainRoot: main.path,
+    observedAt: AT,
+    // A snapshot expires after it was observed, never at the same instant.
+    expiresAt: "2026-10-24T10:00:05.000Z",
+    complete: true,
+  };
+}
+
 function answer(key: string): Response {
+  const inventory = /^GET \/api\/v1\/checkouts\/([^/]+)\/worktrees$/.exec(key);
+
+  if (inventory?.[1] !== undefined)
+    return jsonResponse(worktreeSnapshot(inventory[1]));
+
   if (key === `GET ${LINKS}`) return jsonResponse(api.links);
 
   if (key === "GET /api/v1/repositories") return jsonResponse(api.repositories);
@@ -188,18 +227,20 @@ function answer(key: string): Response {
   throw new Error(`unrouted fetch in story: ${key}`);
 }
 
-let fetchMock: Mock<typeof fetch>;
+const fetchMock = fn<typeof fetch>();
 
 /** Stubs fetch with the router above; returns the cleanup a `beforeEach`
  *  hands back. */
 export function routeFetch() {
-  fetchMock = stubFetch();
+  const originalFetch = globalThis.fetch;
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock;
   fetchMock.mockImplementation((input) =>
     Promise.resolve(answer(routeOf(input))),
   );
 
   return () => {
-    vi.unstubAllGlobals();
+    globalThis.fetch = originalFetch;
   };
 }
 

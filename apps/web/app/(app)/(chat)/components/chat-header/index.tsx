@@ -90,9 +90,7 @@ export function ChatHeader({ className }: ChatHeaderProps) {
 
   // The /projects and /gallery pages render their own header (title +
   // trigger); stacking this bar above it would double the chrome.
-  if (pathname.startsWith("/projects") || pathname.startsWith("/gallery")) {
-    return null;
-  }
+  if (/^\/(projects|gallery|repositories)(\/|$)/.test(pathname)) return null;
 
   return (
     <header

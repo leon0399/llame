@@ -8,7 +8,11 @@ import {
   type Mock,
 } from "vitest";
 
-import { registerCheckout, removeCheckoutWorktree } from "./mutations";
+import {
+  registerCheckout,
+  removeCheckoutWorktree,
+  unregisterCheckout,
+} from "./mutations";
 import {
   emptyResponse,
   jsonResponse,
@@ -64,5 +68,24 @@ describe("removeCheckoutWorktree", () => {
     const request = requestFromCall(fetchMock);
     expect(request.method).toBe("DELETE");
     expect(new URL(request.url).pathname).toBe("/api/v1/checkouts/c2/worktree");
+    // Ordinary removal carries no force selector at all.
+    expect(new URL(request.url).searchParams.has("force")).toBe(false);
   });
+});
+
+it("selects force only when explicitly requested and sends no delete body", async () => {
+  fetchMock.mockResolvedValue(emptyResponse());
+  await removeCheckoutWorktree("c2", true);
+  const request = requestFromCall(fetchMock);
+  expect(new URL(request.url).searchParams.get("force")).toBe("true");
+  expect(request.body).toBeNull();
+});
+
+it("unregisters only metadata through the separate checkout route", async () => {
+  fetchMock.mockResolvedValue(emptyResponse());
+  await unregisterCheckout("c2");
+  const request = requestFromCall(fetchMock);
+  expect(request.method).toBe("DELETE");
+  expect(new URL(request.url).pathname).toBe("/api/v1/checkouts/c2");
+  expect(request.body).toBeNull();
 });

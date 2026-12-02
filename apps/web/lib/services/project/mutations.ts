@@ -15,6 +15,7 @@ import { createAuthenticatedBrowserFetch } from "../../api/fetch";
 import { toast } from "@workspace/ui/components/sonner";
 import { chatQueryKeys } from "../chat/queries";
 import { pinQueryKeys } from "../pins/queries";
+import { repositoryQueryKeys } from "../repositories/queries";
 import { projectQueryKeys } from "./queries";
 import type { IsolationPolicy, ProjectResponse } from "./types";
 
@@ -92,6 +93,12 @@ export function useUpdateProject() {
         name === undefined
           ? undefined
           : queryClient.invalidateQueries({ queryKey: pinQueryKeys.list() }),
+        // The repository catalog names each linked Project.
+        name === undefined
+          ? undefined
+          : queryClient.invalidateQueries({
+              queryKey: repositoryQueryKeys.list(),
+            }),
       ]);
     },
     onError: () => toast.error("Couldn't save the project."),
@@ -130,6 +137,7 @@ export function useSetProjectArchive() {
       );
       queryClient.invalidateQueries({ queryKey: projectQueryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: pinQueryKeys.list() });
+      queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() });
     },
     onError: (_err, { archived }) =>
       toast.error(
@@ -164,6 +172,8 @@ export function useDeleteProject() {
       // sidebar list instead of looking like they vanished.
       queryClient.invalidateQueries({ queryKey: chatQueryKeys.lists() });
       queryClient.invalidateQueries({ queryKey: pinQueryKeys.list() });
+      // Its links leave the repository catalog with it.
+      queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() });
     },
     onError: () => toast.error("Couldn't delete the project."),
   });
@@ -246,9 +256,12 @@ export function useLinkProjectRepository() {
   return useMutation({
     mutationFn: linkProjectRepository,
     onSuccess: (_link, { projectId }) =>
-      queryClient.invalidateQueries({
-        queryKey: projectQueryKeys.links(projectId),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectQueryKeys.links(projectId),
+        }),
+        queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() }),
+      ]),
   });
 }
 
@@ -281,9 +294,12 @@ export function useUpdateProjectRepositoryLink() {
   return useMutation({
     mutationFn: updateProjectRepositoryLink,
     onSuccess: (_link, { projectId }) =>
-      queryClient.invalidateQueries({
-        queryKey: projectQueryKeys.links(projectId),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectQueryKeys.links(projectId),
+        }),
+        queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() }),
+      ]),
   });
 }
 
@@ -312,8 +328,11 @@ export function useUnlinkProjectRepository() {
       repositoryId: string;
     }) => unlinkProjectRepository(projectId, repositoryId),
     onSuccess: (_result, { projectId }) =>
-      queryClient.invalidateQueries({
-        queryKey: projectQueryKeys.links(projectId),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectQueryKeys.links(projectId),
+        }),
+        queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() }),
+      ]),
   });
 }

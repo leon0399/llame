@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CheckoutResponse } from "../../api/generated/models";
 import {
   registerCheckout as registerCheckoutEndpoint,
+  deleteCheckout as deleteCheckoutEndpoint,
   removeCheckoutWorktree as removeCheckoutWorktreeEndpoint,
 } from "../../api/generated/checkouts/checkouts";
 import { createAuthenticatedBrowserFetch } from "../../api/fetch";
@@ -56,17 +57,20 @@ export function useRegisterCheckout() {
     onSuccess: () => {
       // Registration can adopt a repository it has not seen and record a
       // worktree under its main clone, so both reads move.
-      queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.lists() });
+      queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.all });
       queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() });
     },
   });
 }
 
 /** The guarded removal: the route refuses a dirty tree or unpushed commits. */
-export async function removeCheckoutWorktree(id: string): Promise<void> {
+export async function removeCheckoutWorktree(
+  id: string,
+  force = false,
+): Promise<void> {
   await removeCheckoutWorktreeEndpoint(
     id,
-    undefined,
+    force ? { force: true } : undefined,
     undefined,
     authenticatedFetch(),
   );
@@ -76,11 +80,28 @@ export function useRemoveCheckoutWorktree() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: removeCheckoutWorktree,
-    onSuccess: () => {
-      // Only the checkout list moves: a project links the repository, not the
-      // worktree.
-      queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.lists() });
+    mutationFn: ({ id, force }: { id: string; force: boolean }) =>
+      removeCheckoutWorktree(id, force),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.all });
     },
+    retry: false,
+  });
+}
+
+/** Forget an owned checkout without contacting its Machine or deleting files. */
+export async function unregisterCheckout(id: string): Promise<void> {
+  await deleteCheckoutEndpoint(id, undefined, authenticatedFetch());
+}
+
+export function useUnregisterCheckout() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: unregisterCheckout,
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: checkoutQueryKeys.all });
+    },
+    retry: false,
   });
 }

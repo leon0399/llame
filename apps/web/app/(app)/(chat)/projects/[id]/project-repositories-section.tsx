@@ -6,7 +6,7 @@ import { Alert, AlertAction, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 
 import { IconButtonTooltip } from "@/components/icon-button-tooltip";
 
@@ -21,6 +21,11 @@ import {
 import { useProjectRepositoryLinksQuery } from "@/lib/services/project/queries";
 import type { ProjectRepositoryLink } from "@/lib/services/project/types";
 
+import { RepositoryLinkMenu } from "./project-repository-sheet-header";
+import {
+  Refusal,
+  UnlinkRepositoryLinkDialog,
+} from "./project-repository-dialogs";
 import { DraftRepositoryRow } from "./project-repository-draft-row";
 import { countLabel } from "./project-repository-policy";
 import {
@@ -70,37 +75,62 @@ type RepositoryRowProps = {
 };
 
 /** One linked repository as one button: its name, Primary when the choice
- *  means something, and a summary line. Everything else is in its sheet. */
-function RepositoryRow({ showPrimary, ...props }: RepositoryRowProps) {
+ *  means something, and a summary line. Everything else is in its sheet.
+ *  The row it sits in owns the hover surface, so its menu shares it. */
+function RepositoryOpenButton(
+  props: RepositoryRowProps & { onOpen: () => void },
+) {
+  const { showPrimary } = props;
+
+  return (
+    <button
+      type="button"
+      onClick={props.onOpen}
+      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+    >
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate text-sm font-medium">
+            {props.link.alias}
+          </span>
+          {showPrimary && props.link.isPrimary ? (
+            <Badge variant="secondary">Primary</Badge>
+          ) : null}
+        </span>
+        <RepositorySummary
+          repository={props.repository}
+          checkouts={props.checkouts}
+        />
+      </span>
+    </button>
+  );
+}
+
+function RepositoryRow(props: RepositoryRowProps) {
   const [open, setOpen] = React.useState(false);
+  const [unlinking, setUnlinking] = React.useState(false);
+  const [failure, setFailure] = React.useState<string | null>(null);
 
   return (
     <li className="-mx-2">
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-      >
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-medium">
-              {props.link.alias}
-            </span>
-            {showPrimary && props.link.isPrimary ? (
-              <Badge variant="secondary">Primary</Badge>
-            ) : null}
-          </span>
-          <RepositorySummary
-            repository={props.repository}
-            checkouts={props.checkouts}
-          />
-        </span>
-        <ChevronRightIcon
-          aria-hidden
-          className="size-4 shrink-0 text-muted-foreground"
+      {/* One surface for the whole row: the open button and its menu
+          highlight together and share one vertical center. */}
+      <div className="flex min-w-0 items-center rounded-md pr-1 transition-colors focus-within:bg-accent hover:bg-accent">
+        <RepositoryOpenButton {...props} onOpen={() => setOpen(true)} />
+        <RepositoryLinkMenu
+          alias={props.link.alias}
+          onUnlink={() => setUnlinking(true)}
         />
-      </button>
+      </div>
+      <Refusal message={failure} />
       <RepositorySheet {...props} open={open} onOpenChange={setOpen} />
+      <UnlinkRepositoryLinkDialog
+        projectId={props.projectId}
+        link={props.link}
+        open={unlinking}
+        onOpenChange={setUnlinking}
+        onFailure={setFailure}
+      />
     </li>
   );
 }

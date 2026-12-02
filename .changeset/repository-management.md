@@ -1,6 +1,7 @@
 ---
 "api": minor
 "machine": minor
+"web": minor
 ---
 
 - Add owner-authorized live worktree inventories with registered, discovered,
@@ -15,3 +16,7 @@
   worktree registrations.
 - Refuse ordinary removal of initialized submodules, whose clean state can
   conceal unpublished local commits. Require explicit force for that loss.
+- Add a repository catalog and shared Project checkout tree with live refs,
+  explicit discovered registration, metadata unregister, and Project unlink.
+  Removal confirms first and offers a separately confirmed force only when Git
+  keeps the worktree for its local work.

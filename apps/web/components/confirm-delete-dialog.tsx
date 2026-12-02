@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -28,9 +28,13 @@ type ConfirmDeleteDialogProps = {
   description: ReactNode;
   confirmLabel?: string;
   onConfirm: () => void;
+  /** Disables only the confirm action, for a condition that now forbids it. */
+  confirmDisabled?: boolean;
   isPending?: boolean;
 };
 
+/** Escape and the backdrop follow the disabled Cancel: a pending mutation
+ *  keeps the dialog open until it settles. */
 export function ConfirmDeleteDialog({
   open,
   onOpenChange,
@@ -38,17 +42,25 @@ export function ConfirmDeleteDialog({
   description,
   confirmLabel = "Delete",
   onConfirm,
+  confirmDisabled = false,
   isPending = false,
 }: ConfirmDeleteDialogProps) {
+  const cancel = useRef<HTMLButtonElement>(null);
+
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => (next || !isPending) && onOpenChange(next)}
+    >
+      <AlertDialogContent initialFocus={cancel}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel ref={cancel} disabled={isPending}>
+            Cancel
+          </AlertDialogCancel>
           <AlertDialogAction
             // preventDefault: Radix's AlertDialogAction closes the dialog on
             // click by default, which would make isPending invisible and
@@ -59,7 +71,7 @@ export function ConfirmDeleteDialog({
               event.preventDefault();
               onConfirm();
             }}
-            disabled={isPending}
+            disabled={isPending || confirmDisabled}
             variant="destructive"
           >
             {confirmLabel}

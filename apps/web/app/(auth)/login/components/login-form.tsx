@@ -74,6 +74,7 @@ function useLoginSubmit(form: ReturnType<typeof useForm<LoginFormValues>>) {
       // invalidate needed — useMe is staleTime:0 + refetchOnMount:'always', so
       // the destination remounts and refetches anyway (and invalidating here can
       // race the Set-Cookie commit).
+      queryClient.clear();
       queryClient.setQueryData(authQueryKeys.me, result.user);
 
       const callbackUrl = new URLSearchParams(window.location.search).get(

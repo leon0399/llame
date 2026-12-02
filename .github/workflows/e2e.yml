@@ -64,6 +64,23 @@ jobs:
           junit: test-results/junit.xml
           flag: e2e
 
+      # Exercise the built preview without Vitest's runtime transforms. It runs
+      # after the product suite, so its build neither shortens that suite's
+      # budget nor hides its result when the preview fails.
+      - name: Static Storybook preview
+        if: ${{ !cancelled() }}
+        run: |
+          pnpm exec turbo run build --filter=storybook --concurrency=1
+          pnpm --filter storybook test:preview
+
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: storybook-preview
+          path: apps/storybook/test-results/preview/
+          if-no-files-found: ignore
+          retention-days: 7
+
       # failure() || cancelled(), NOT !cancelled(): a timed-out or cancelled
       # run is exactly when the trace is worth keeping. Playwright's CI config
       # fails on flaky retries too, so their first-attempt evidence reaches
@@ -75,4 +92,5 @@ jobs:
           path: |
             playwright-report/
             test-results/
+            apps/storybook/test-results/preview/
           retention-days: 7

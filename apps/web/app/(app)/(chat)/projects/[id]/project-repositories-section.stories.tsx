@@ -295,7 +295,9 @@ export const OpensSheet: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.click(await canvas.findByRole("button", { name: /llame/ }));
+    await userEvent.click(
+      await canvas.findByRole("button", { name: /^llame/ }),
+    );
     const sheet = await screen.findByRole("dialog", { name: "llame" });
     // The sheet slides in; its content is visible once that ends.
     await waitFor(() =>

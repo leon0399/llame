@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
@@ -33,27 +34,34 @@ import {
 } from "./project-repository-dialogs";
 
 /** Unlink, which is rare enough to sit behind a menu rather than earn a
- *  button of its own. */
-function RepositoryMenu({ onUnlink }: { onUnlink: () => void }) {
+ *  button of its own. Its name carries the repository, since a Project
+ *  lists one such menu per row. */
+export function RepositoryLinkMenu({
+  alias,
+  onUnlink,
+}: {
+  alias: string;
+  onUnlink: () => void;
+}) {
   return (
     <DropdownMenu>
       <Tooltip>
-        <TooltipTrigger
+        <DropdownMenuTrigger
           render={
-            <DropdownMenuTrigger
-              render={<Button variant="ghost" size="icon-sm" />}
-            />
+            <TooltipTrigger render={<Button variant="ghost" size="icon" />} />
           }
         >
           <MoreHorizontalIcon />
-          <span className="sr-only">More actions</span>
-        </TooltipTrigger>
+          <span className="sr-only">More actions for {alias}</span>
+        </DropdownMenuTrigger>
         <TooltipContent side="bottom">More actions</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem variant="destructive" onSelect={onUnlink}>
-          Unlink from project
-        </DropdownMenuItem>
+        <DropdownMenuGroup>
+          <DropdownMenuItem variant="destructive" onSelect={onUnlink}>
+            Unlink from project
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -78,7 +86,7 @@ function ForgeLink({ remote }: { remote: string | null }) {
             target="_blank"
             rel="noopener noreferrer"
             aria-label={label}
-            className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+            className={buttonVariants({ variant: "ghost", size: "icon" })}
           />
         }
       >
@@ -92,20 +100,22 @@ function ForgeLink({ remote }: { remote: string | null }) {
 /** The header's toolbar, every action in one cluster at the edge the close
  *  button anchors: the forge page, the menu, then close. */
 function HeaderActions({
+  alias,
   remote,
   onUnlink,
 }: {
+  alias: string;
   remote: string | null;
   onUnlink: () => void;
 }) {
   return (
     <div className="flex shrink-0 items-center">
       <ForgeLink remote={remote} />
-      <RepositoryMenu onUnlink={onUnlink} />
+      <RepositoryLinkMenu alias={alias} onUnlink={onUnlink} />
       <Tooltip>
         <TooltipTrigger
           render={
-            <SheetClose render={<Button variant="ghost" size="icon-sm" />} />
+            <SheetClose render={<Button variant="ghost" size="icon" />} />
           }
         >
           <XIcon />
@@ -157,7 +167,11 @@ export function RepositoryHeader({
           <SheetTitle>{link.alias}</SheetTitle>
           <RemoteDescription repository={repository} />
         </div>
-        <HeaderActions remote={remote} onUnlink={() => setUnlinkOpen(true)} />
+        <HeaderActions
+          alias={link.alias}
+          remote={remote}
+          onUnlink={() => setUnlinkOpen(true)}
+        />
       </div>
       <Refusal message={failure} />
       <UnlinkRepositoryLinkDialog

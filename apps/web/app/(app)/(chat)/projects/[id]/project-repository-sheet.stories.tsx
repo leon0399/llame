@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { contrastKnownIssue232 } from "@workspace/ui/components/known-a11y-issues";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
-import { vi } from "vitest";
+import {
+  expect,
+  fn,
+  mocked,
+  screen,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 
 // Import through the real specifier: sb.mock redirects it to the controllable
 // mock registered in preview.tsx, so the rows and these stories agree on it.
@@ -20,7 +27,7 @@ import {
   sentRoutes,
 } from "./project-repository-story-support";
 
-const useMachinesQuery = vi.mocked(machinesQueries.useMachinesQuery, {
+const useMachinesQuery = mocked(machinesQueries.useMachinesQuery, {
   partial: true,
 });
 
@@ -106,10 +113,9 @@ async function sheet() {
 
 /**
  * The sheet's three bands: settings, the clones, and the worktrees. Every
- * checkout is on a Machine — the host included — so each names its Machine
- * and whether llame can reach it, and shows the path a terminal there takes;
- * the worktree names the chat that made it, as a link to that chat, and how
- * many others share it.
+ * clone names its Machine, the host included, and gives the path a terminal
+ * there takes; the worktree opens the Chats bound to it as links, and marks
+ * the one that created it.
  *
  * @summary settings, Machine clones, and a worktree with its chats
  */
@@ -120,15 +126,25 @@ export const Overview: Story = {
 
     await expect(view.getByLabelText("Name")).toHaveValue("llame");
     await expect(view.getByRole("switch", { name: "Primary" })).toBeChecked();
-    await expect(view.getByText("/home/leo/src/llame")).toBeVisible();
-    await expect(view.getByText("/home/box/work/llame")).toBeVisible();
-    // Two clones and the worktree: every row names a reachable Machine.
-    await expect(view.getAllByText(", Online")).toHaveLength(3);
-    await expect(view.getByText("llame/clear-field-0192")).toBeVisible();
-    await expect(
-      await view.findByRole("link", { name: "Clear field" }),
-    ).toHaveAttribute("href", "/chat/chat-1");
-    await expect(view.getByText(/1 other chat/)).toBeVisible();
+    // The sheet is too narrow to show each clone's path, so it stays in the
+    // accessibility tree and in the name's tooltip.
+    await expect(view.getByText("/home/leo/src/llame")).toBeInTheDocument();
+    await expect(view.getByTitle("/home/leo/src/llame")).toBeVisible();
+    await expect(view.getByText("/home/box/work/llame")).toBeInTheDocument();
+    await expect(await view.findByText("llame/clear-field-0192")).toBeVisible();
+    await userEvent.click(
+      view.getByRole("button", {
+        name: `Actions for ${clearFieldWorktree.path}`,
+      }),
+    );
+    const chat = await screen.findByRole("menuitem", { name: /Clear field/ });
+    await expect(chat).toHaveAttribute("href", "/chat/chat-1");
+    await expect(chat).toHaveAttribute("target", "_blank");
+    await waitFor(() => expect(within(chat).getByText("Lease")).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
     await expect(
       view.getByRole("link", { name: "Open on GitHub" }),
     ).toHaveAttribute("href", "https://github.com/leon0399/llame");
@@ -149,7 +165,7 @@ export const CheckoutsUnavailable: Story = {
 
     await expect(
       view.getAllByText("Could not load the checkouts."),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     await expect(view.queryByText(/^No checkout yet/)).not.toBeInTheDocument();
   },
 };
@@ -216,21 +232,22 @@ export const AddCheckout: Story = {
   },
 };
 
-/** The part of a `within` view the row lookup uses. */
-type SheetView = { getByText: (text: string) => HTMLElement };
+/** Opens a clone's row menu, then its Copy submenu. */
+async function openCopy(view: ReturnType<typeof within>, path: string) {
+  await userEvent.click(
+    view.getByRole("button", { name: `Actions for ${path}` }),
+  );
 
-/** The row of the clone shown at `path`, for the per-row controls. */
-function cloneRow(view: SheetView, path: string): HTMLElement {
-  const row = view.getByText(path).closest("li");
+  const copy = await screen.findByRole("menuitem", { name: "Copy" });
 
-  if (row === null) throw new Error(`no clone row for ${path}`);
-
-  return row;
+  // The menu fades in; its items are usable once that ends.
+  await waitFor(() => expect(copy).toBeVisible());
+  await userEvent.click(copy);
 }
 
 /**
- * A clone's copy offers the path on its Machine or the locator the tools
- * take; the path item copies what a terminal there would take.
+ * A clone's Copy offers the path on its Machine, the locator the tools take,
+ * and the commit; Path copies what a terminal there would take.
  *
  * @summary copying a clone's path on its Machine
  */
@@ -239,28 +256,21 @@ export const CopyMachinePath: Story = {
   beforeEach: stubClipboard,
   play: async () => {
     const view = await sheet();
-    const row = cloneRow(view, "/home/leo/src/llame");
 
-    await userEvent.click(
-      within(row).getByRole("button", { name: "Copy path or locator" }),
-    );
+    await openCopy(view, hostClone.path);
 
-    const item = await screen.findByRole("menuitem", { name: "Path on host" });
+    const item = await screen.findByRole("menuitem", { name: "Path" });
 
-    // The menu fades in; its items are visible once that ends.
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith("/home/leo/src/llame"),
     );
-    await expect(
-      view.getByText("Copied", { selector: "output" }),
-    ).toBeInTheDocument();
   },
 };
 
 /**
- * The same menu's other item is the canonical locator the tools take.
+ * The same submenu's Locator item is the canonical locator the tools take.
  *
  * @summary copying a clone's locator
  */
@@ -269,19 +279,13 @@ export const CopyLocator: Story = {
   beforeEach: stubClipboard,
   play: async () => {
     const view = await sheet();
-    const row = cloneRow(view, "/home/box/work/llame");
 
-    await userEvent.click(
-      within(row).getByRole("button", { name: "Copy path or locator" }),
-    );
+    await openCopy(view, devboxClone.path);
 
-    const item = await screen.findByRole("menuitem", {
-      name: "Path on devbox",
-    });
+    const item = await screen.findByRole("menuitem", { name: "Locator" });
 
-    // The menu fades in; its items are visible once that ends.
     await waitFor(() => expect(item).toBeVisible());
-    await userEvent.click(screen.getByRole("menuitem", { name: "Locator" }));
+    await userEvent.click(item);
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
         "machine://devbox/home/box/work/llame",
@@ -291,10 +295,11 @@ export const CopyLocator: Story = {
 };
 
 /**
- * The guarded removal: the route answers 409 with its own sentence, and
- * that sentence appears beside the worktree, which stays listed.
+ * The guarded removal: Git keeps a worktree with local work, so the route
+ * answers 409 with its own sentence. The dialog turns into the force step
+ * with that sentence, and the worktree stays listed.
  *
- * @summary a refused worktree removal shows the server's refusal
+ * @summary a refused worktree removal offers force with the server's reason
  */
 export const RemoveRefused: Story = {
   tags: ["ai-generated"],
@@ -315,17 +320,30 @@ export const RemoveRefused: Story = {
     const view = await sheet();
 
     await userEvent.click(
-      view.getByRole("button", { name: "Remove worktree" }),
+      await view.findByRole("button", {
+        name: `Actions for ${clearFieldWorktree.path}`,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Remove worktree" }),
     );
     const confirm = await screen.findByRole("alertdialog");
     await userEvent.click(
       within(confirm).getByRole("button", { name: "Remove" }),
     );
 
-    await expect(
-      await view.findByText("The worktree holds uncommitted changes."),
-    ).toBeVisible();
-    await expect(view.getByText("llame/clear-field-0192")).toBeVisible();
+    // The same dialog turns into the force step as the request settles; it
+    // is re-queried because the popup can be replaced while it animates.
+    await waitFor(
+      () =>
+        expect(
+          within(
+            screen.getByRole("alertdialog", { name: "Force remove worktree?" }),
+          ).getByText("The worktree holds uncommitted changes."),
+        ).toBeVisible(),
+      { timeout: 3000 },
+    );
+    await expect(view.getByText("llame/clear-field-0192")).toBeInTheDocument();
     await expect(sentRoutes()).toContain(REMOVE_ROUTE);
   },
 };
@@ -343,7 +361,9 @@ export const Unlink: Story = {
   play: async () => {
     const view = await sheet();
 
-    await userEvent.click(view.getByRole("button", { name: "More actions" }));
+    await userEvent.click(
+      view.getByRole("button", { name: "More actions for llame" }),
+    );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Unlink from project" }),
     );

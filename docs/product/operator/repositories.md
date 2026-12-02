@@ -403,13 +403,51 @@ links answers `409`, and so does a concurrent change that collides on the
 one-primary rule; a sequential primary change clears the previous one and
 answers `200`.
 
+### Manage repositories and checkouts
+
+Open **Repositories** in the sidebar for the owner's complete catalog,
+including repositories with no Project links. Each repository lists its
+Project associations and registered main checkouts, each with its worktrees
+beneath it. The Project repository sheet uses the same tree.
+
+Each main checkout reads one live daemon snapshot when it is shown, at most
+two at a time. A row shows its branch and commit, detached HEAD, and Git
+locks. The card header shows when the oldest snapshot was observed, and
+**Refresh** requests new observations. Partial or unavailable reads keep
+registered rows visible and say why on the main checkout's line. An
+unavailable read can show the last authorized observation, labelled
+**Last observed**.
+
+A policy denial of one worktree's path clears only that worktree's live refs.
+A denial of the main checkout root, or of the inventory tool, clears the live
+refs of the whole tree and its discovered entries. Both keep the registered
+rows.
+
+**Register** beside a discovered entry adopts it only after the owner clicks it.
+It rechecks registration permissions. Each registered row's menu lists the
+newest bound Chats, which open in a new tab, copies the path, locator, or
+commit, and offers **Unregister checkout**, which removes metadata and keeps
+files. A main checkout with registered worktrees names them and cannot be
+unregistered.
+
+**Remove worktree** asks for confirmation; holding Shift while clicking skips
+that confirmation. When Git keeps the worktree for uncommitted or unpushed
+work, the same dialog shows that reason and offers **Force remove** with its
+own confirmation. Force identifies the path, Machine, and branch, and the
+loss of uncommitted, untracked, and submodule files and of commits on no
+branch. Cancel gets initial focus. A host policy or active-use refusal
+appears as a notice and offers no force. A Git lock disables removal until
+`git worktree unlock`. Force never bypasses host policy, active Runs or
+background jobs, or locks. Failed requests are not retried automatically.
+Removal unlinks symlinks and preserves their targets.
+
 ### The project page's Repositories section
 
 The Project page is the edit surface for links. The section sits in the
 Project's side panel, below Instructions, with one row per link:
 the Project's alias, a Primary badge when the Project links more than one
 repository, and a line with the catalog remote and how many checkouts and
-worktrees the repository holds — or "No checkout" when a Chat cannot start in
+worktrees the repository holds, or "No checkout" when a Chat cannot start in
 it yet.
 
 The section's `+` adds a draft row that searches the owner's catalog, minus the
@@ -427,24 +465,18 @@ A row opens the repository's sheet:
 - **In this project**: the alias, the primary switch, and the isolation policy
   ("When busy", "Always", "Never"). Each change writes at once; the alias
   writes when the field is left.
-- **Checkouts**: each clone by its path — a Machine clone by the path on that
-  Machine — with where it lives, its Machine's reachability, and the branch it
-  was registered on. The section's `+` registers another clone of this
-  repository by path.
-- **Worktrees**: each worktree by branch, the Chat whose lease records it as a
-  link to that Chat, and how many other Chats are bound to it. **Remove** asks
-  once, then calls `DELETE /api/v1/checkouts/:id/worktree`; a `409`
-  `worktree_not_clean` refusal leaves the row listed with the route's own
-  sentence.
+- **Checkouts**: the shared main-checkout and worktree tree described above.
+  Chat details link to bound Chats and identify the lease. The section's `+`
+  registers another checkout of this repository by path.
 - The header links to the repository's page on GitHub, GitLab, Bitbucket,
   Codeberg, or sourcehut when the remote is on one of them, and its menu holds
-  **Unlink from Project**, which confirms once and removes only the link.
+  **Unlink from Project**, which confirms once and removes only the link and
+  its defaults. The Project row also exposes this menu directly.
 
 A checkout or worktree row copies its location as the canonical
-`machine://` locator. The
-branch shown is the one recorded when the checkout was registered or the
-worktree created; a later rename or switch is not read back
-([#1417](https://github.com/leon0399/llame/issues/1417)).
+`machine://` locator. Ref labels come from daemon observations, including
+external branch switches. Stored registration branches are not shown as live
+refs.
 
 Every write on an archived Project answers `409`, and the section shows that
 sentence where the write was made. Registration's typed failures — an invalid

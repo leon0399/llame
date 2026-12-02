@@ -142,14 +142,17 @@ afterEach(() => {
 });
 
 describe("ChatHeader", () => {
-  it("renders nothing on a /projects route (that page owns its own header)", async () => {
-    usePathnameMock.mockReturnValue("/projects/p1");
-    renderHeader({});
+  it.each(["/projects/p1", "/repositories"])(
+    "renders nothing on %s because the page owns its header",
+    async (pathname) => {
+      usePathnameMock.mockReturnValue(pathname);
+      renderHeader({});
 
-    // Nothing to await on: the component returns null synchronously from
-    // the pathname branch, before the query data even matters.
-    expect(screen.queryByRole("banner")).toBeNull();
-  });
+      // Nothing to await on: the component returns null synchronously from
+      // the pathname branch, before the query data even matters.
+      expect(screen.queryByRole("banner")).toBeNull();
+    },
+  );
 
   it("renders the shell with no title on a route with no active chat", async () => {
     usePathnameMock.mockReturnValue("/");

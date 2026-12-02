@@ -1,15 +1,13 @@
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
-import { vi, type Mock } from "vitest";
 
+import { checkoutQueryKeys } from "@/lib/services/checkouts/queries";
+import { repositoryQueryKeys } from "@/lib/services/repositories/queries";
 import { useMe } from "@/lib/services/auth/queries";
-import {
-  jsonResponse,
-  requestFromCall,
-  stubFetch,
-} from "@/lib/test-support/fetch-stub";
+import { jsonResponse } from "@/lib/test-support/fetch-responses";
 import { LoginForm } from "./login-form";
 
 // No hook mocking: the real login() and useMe() run against a stubbed
@@ -29,7 +27,7 @@ const account = {
   image: null,
 };
 
-let fetchMock: Mock<typeof fetch>;
+const fetchMock = fn<typeof fetch>();
 let answerLogin: (response: Response) => void;
 
 /** The "METHOD /path" a fetch call targets. */
@@ -45,7 +43,8 @@ function sentRoutes() {
 }
 
 function routeFetch() {
-  fetchMock = stubFetch();
+  fetchMock.mockReset();
+  globalThis.fetch = fetchMock;
   fetchMock.mockImplementation((input) => {
     const key = routeOf(input);
 
@@ -109,10 +108,11 @@ const meta = {
     const href = window.location.href;
     window.history.replaceState(window.history.state, "", `/login${search}`);
     routerPush.mockClear();
+    const originalFetch = globalThis.fetch;
     routeFetch();
 
     return () => {
-      vi.unstubAllGlobals();
+      globalThis.fetch = originalFetch;
       window.history.replaceState(window.history.state, "", href);
     };
   },
@@ -148,7 +148,11 @@ export const SignIn: Story = {
     await expect(
       canvas.getByRole("button", { name: "Signing in…" }),
     ).toBeDisabled();
-    await expect(requestFromCall(fetchMock).clone().json()).resolves.toEqual({
+    const request = fetchMock.mock.calls[0]?.[0];
+
+    if (!(request instanceof Request))
+      throw new Error("Login did not send a Request.");
+    await expect(request.clone().json()).resolves.toEqual({
       email: "leo@example.com",
       password: "hunter2",
     });
@@ -240,5 +244,51 @@ export const ServerError: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Sign in" })).toBeEnabled();
     await expect(routerPush).not.toHaveBeenCalled();
+  },
+};
+
+let previousOwnerClient: QueryClient | null = null;
+
+function PreviousOwnerCatalog() {
+  const client = useQueryClient();
+  useEffect(() => {
+    previousOwnerClient = client;
+    client.setQueryData(repositoryQueryKeys.list(), [
+      { id: "previous-owner-repository" },
+    ]);
+    client.setQueryData(checkoutQueryKeys.inventory("previous-main"), {
+      state: "observed",
+      snapshot: { private: "previous-owner" },
+    });
+
+    return () => {
+      previousOwnerClient = null;
+    };
+  }, [client]);
+
+  return <LoginThenDestination />;
+}
+
+/** @summary successful account switching clears the previous owner's catalog and observations */
+export const AccountSwitchClearsCatalog: Story = {
+  tags: ["ai-generated"],
+  render: () => <PreviousOwnerCatalog />,
+  play: async ({ canvasElement }) => {
+    await signIn(canvasElement, "hunter2");
+
+    if (previousOwnerClient === null)
+      throw new Error("Story cache was not provided.");
+    const client = previousOwnerClient;
+    await expect(client.getQueryData(repositoryQueryKeys.list())).toBeDefined();
+    answerLogin(jsonResponse({ user: account }));
+    await expect(
+      await within(canvasElement).findByText("Signed in as Leo"),
+    ).toBeVisible();
+    await expect(
+      client.getQueryData(repositoryQueryKeys.list()),
+    ).toBeUndefined();
+    await expect(
+      client.getQueryData(checkoutQueryKeys.inventory("previous-main")),
+    ).toBeUndefined();
   },
 };

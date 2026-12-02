@@ -39,13 +39,13 @@ Feature [#2042](https://github.com/leon0399/llame/issues/2042) owns the change. 
 
 ## 3. Management UI: L3
 
-- [ ] 3.1 Add the authenticated catalog route and navigation entry. Reuse tree/detail components in Project views. Verify repositories with and without Project links, per-Machine main checkouts, registered/discovered children, locked/prunable flags, and complete/partial/offline states in stories.
-- [ ] 3.2 Add bounded expanded-subtree queries with expiry-aware refresh, shared-read cancellation, zero automatic retries, freshness labels, and commit copy. Verify one request supplies many worktrees, collapse stops refresh, external changes appear after expiry, and failed/partial reads never imply empty or missing inventories. Verify child denial clears its live data, main-root/tool denial clears the entire live subtree and discovered entries, and both preserve owner metadata.
-- [ ] 3.7 Add explicit registration for discovered entries through the existing registration endpoint. Verify reauthorization, successful query invalidation, no removal before registration, no inferred foreign Chat identity, and unregister followed by discovered state without automatic record recreation.
-- [ ] 3.3 Add unregister and discoverable Project unlink actions. Verify confirmation, cancellation, preserved files, child-worktree refusal, and query invalidation across both views.
-- [ ] 3.4 Add separate ordinary and force removal dialogs. Verify target/Machine identification, explicit data-loss text, detached-commit risk, Cancel focus, pending submission, and no automatic force escalation. Verify policy and active-use refusals offer no force override, and failed removal never triggers an automatic retry.
-- [ ] 3.5 Run consumer stories and focused product E2E against isolated ports and databases. Verify negative owner access and a live Run that blocks force removal. Return preview URLs for rendered stories.
-- [ ] 3.6 Update owner documentation, the shared changeset, and completed roadmap entries. Verify web lint, typecheck, coverage, build, Markdown lint, format, and diff checks.
+- [x] 3.1 Add the authenticated catalog route and navigation entry. Reuse tree/detail components in Project views. Verify repositories with and without Project links, per-Machine main checkouts, registered/discovered children, locked/prunable flags, and complete/partial/offline states in stories.
+- [x] 3.2 Add bounded expanded-subtree queries with expiry-aware refresh, shared-read cancellation, zero automatic retries, freshness labels, and commit copy. Verify one request supplies many worktrees, collapse stops refresh, external changes appear after expiry, and failed/partial reads never imply empty or missing inventories. Verify child denial clears its live data, main-root/tool denial clears the entire live subtree and discovered entries, and both preserve owner metadata.
+- [x] 3.7 Add explicit registration for discovered entries through the existing registration endpoint. Verify reauthorization, successful query invalidation, no removal before registration, no inferred foreign Chat identity, and unregister followed by discovered state without automatic record recreation.
+- [x] 3.3 Add unregister and discoverable Project unlink actions. Verify confirmation, cancellation, preserved files, child-worktree refusal, and query invalidation across both views.
+- [x] 3.4 Add separate ordinary and force removal dialogs. Verify target/Machine identification, explicit data-loss text, detached-commit risk, Cancel focus, pending submission, and no automatic force escalation. Verify policy and active-use refusals offer no force override, and failed removal never triggers an automatic retry.
+- [x] 3.5 Run consumer stories and focused product E2E against isolated ports and databases. Verify negative owner access and a live Run that blocks force removal. Return preview URLs for rendered stories.
+- [x] 3.6 Update owner documentation, the shared changeset, and completed roadmap entries. Verify web lint, typecheck, coverage, build, Markdown lint, format, and diff checks.
 
 ## 4. Finalize: L4
 
