@@ -203,7 +203,7 @@ export const LiveTree: Story = {
   },
 };
 
-/** @summary partial observations retain rows and expose unborn, locked and prunable states */
+/** @summary partial observations retain rows and explain missing commits and Git locks */
 export const PartialLockedTree: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
@@ -234,7 +234,7 @@ export const PartialLockedTree: Story = {
     await expect(
       view.getByText("Protected by a Git worktree lock"),
     ).toBeVisible();
-    await expect(view.getByText("Prunable")).not.toBeInTheDocument();
+    await expect(view.queryByText("Prunable")).not.toBeInTheDocument();
     await userEvent.click(
       view.getByRole("button", { name: `Actions for ${child.path}` }),
     );
