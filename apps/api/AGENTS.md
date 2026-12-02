@@ -41,6 +41,24 @@ which alone owns permission-mode semantics. Pass the Run's effective mode, or
 `OWNER_ROUTE` from an owner HTTP route with no Run. Never branch on the mode at
 a call site; lint refuses an `evaluator` import outside `src/tools/permissions/`.
 
+## Module boundaries
+
+Each directory under `src/` is a module. The files at its root are its
+interface; its subfolders are private to it. Import another module through a
+root file, never through a subfolder. `pnpm lint:boundaries`
+(dependency-cruiser, [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs))
+enforces this, with two lists in that file:
+
+- `PUBLIC_SUBFOLDERS`: `db/schema`, every `dto/`, and `queue/generated` are
+  interface by design.
+- `KNOWN_DEEP_IMPORT_TARGETS`: subfolders other modules still reach into. The
+  list only shrinks. Never add an entry to make a new import pass; export what
+  the caller needs from a root file instead.
+
+`LEAF_MODULES` import no other module from production code. Before adding a
+root file to a module, ask whether callers need it: a helper only the module
+uses belongs in a subfolder.
+
 ## Commands
 
 ```bash
