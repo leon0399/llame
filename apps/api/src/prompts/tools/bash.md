@@ -15,6 +15,6 @@ Run a shell command as the target Machine's OS user via `bash -c`.
 </output>
 
 <critical>
-Alpha Machine authority, not tenant isolation. A Machine command runs as that Machine's OS user with no sandbox: its registered roots bound addressing only and can be changed by that user, and a Machine shared between users gives no isolation between them. An `ssh://` command runs on the remote host as its login user, through the SSH identity of the instance, and every llame user whose permissions allow it has the same remote authority: no function isolates llame users on that host.
+Alpha Machine authority, not tenant isolation. A Machine command runs as that Machine's OS user with no sandbox: its registered roots bound addressing only and can be changed by that user, and a Machine shared between users gives no isolation between them. An `ssh://` command runs on the remote host as its login user, through the SSH identity of the instance, and every Stead user whose permissions allow it has the same remote authority: no function isolates Stead users on that host.
 {{#if tools.edit}}Prefer `edit` for small exact replacements.{{/if}}
 </critical>

@@ -1,17 +1,17 @@
 /**
- * The generated SSH configuration every llame SSH connection goes through
+ * The generated SSH configuration every Stead SSH connection goes through
  * (remote-machines design D1, ssh-locator design D1). Command-line `-o`/`-i`
  * options apply to the destination only — a jump host ignores them — so the
  * safety options are written into a private configuration file whose `Host *`
  * block comes FIRST and whose `Include` of the operator's own file comes last:
  * ssh keeps the first value it obtains, so host-key checking, batch mode, the
- * agent, and connection sharing are llame's for every hop ssh itself opens,
+ * agent, and connection sharing are Stead's for every hop ssh itself opens,
  * while aliases, `HostName`, `User`, `Port`, `ProxyJump`/`ProxyCommand`, and
  * identities still come from the include. A `ProxyCommand` is a command ssh
  * runs, not a connection it opens, so a hop it makes is outside these options.
  *
  * The file is written once per process, 0600, inside a private 0700 temp
- * directory, because it names the pinned host-key file and the llame identity.
+ * directory, because it names the pinned host-key file and the Stead identity.
  */
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ export function defaultSshConfigFile(): string {
 export type SshSafetyOptions = {
   /** The pinned host keys every hop is checked against. */
   readonly knownHostsFile: string;
-  /** llame's own identity, when the operator configured one. */
+  /** Stead's own identity, when the operator configured one. */
   readonly identityFile?: string;
   /** The agent `ssh://` may use (`SSH_AUTH_SOCK` or a socket path); absent means none. */
   readonly identityAgent?: string;
@@ -44,7 +44,7 @@ export type SshConfigFile = {
 };
 
 const HEADER = [
-  '# llame SSH (remote-machines D1, ssh-locator D1): the safety block below wins for every',
+  '# stead SSH (remote-machines D1, ssh-locator D1): the safety block below wins for every',
   '# hop ssh itself opens, including jump hosts, because ssh keeps the first',
   '# value it obtains. A ProxyCommand runs as written and is outside it. The',
   '# included configuration supplies aliases, jump hosts, users, ports, and',
@@ -111,7 +111,7 @@ export function renderSshConfig(options: SshSafetyOptions): string {
  * `-F`).
  */
 export function createSshConfigFile(options: SshSafetyOptions): SshConfigFile {
-  const directory = mkdtempSync(join(tmpdir(), 'llame-ssh-'), {
+  const directory = mkdtempSync(join(tmpdir(), 'stead-ssh-'), {
     encoding: 'utf8',
   });
 

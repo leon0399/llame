@@ -399,7 +399,7 @@ export const AlignBlockEnd: Story = {
 };
 
 /**
- * The shape llame's own filter fields use (`SearchFilterInput`): a magnifier
+ * The shape Stead's own filter fields use (`SearchFilterInput`): a magnifier
  * addon, and a clear button that only exists while there is something to
  * clear. The play function types, clears, and asserts the button is gone
  * again.

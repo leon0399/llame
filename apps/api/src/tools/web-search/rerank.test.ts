@@ -23,7 +23,7 @@ import {
   judgeCandidatesWith,
   DecisionsService,
 } from '../../decisions/decisions.service';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { type WebSearchConfig } from '../../instance-config/web-search-config';
 import { ArtifactsRepository } from '../artifacts/artifacts-repository';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';

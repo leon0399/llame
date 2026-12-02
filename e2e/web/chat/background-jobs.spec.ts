@@ -41,9 +41,9 @@ test("a settled background job starts a host Run and the Jobs panel stops a live
 }) => {
   test.setTimeout(90_000);
   const token = `background-${randomUUID()}`;
-  const firstStartedPath = `/tmp/llame-e2e-background-${token}-first-started`;
-  const secondStartedPath = `/tmp/llame-e2e-background-${token}-second-started`;
-  const releasePath = `/tmp/llame-e2e-background-${token}-release`;
+  const firstStartedPath = `/tmp/stead-e2e-background-${token}-first-started`;
+  const secondStartedPath = `/tmp/stead-e2e-background-${token}-second-started`;
+  const releasePath = `/tmp/stead-e2e-background-${token}-release`;
   let chatId: string | undefined;
   let firstJob: Job | undefined;
   let secondJob: Job | undefined;

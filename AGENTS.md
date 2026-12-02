@@ -1,6 +1,6 @@
-# Agent instructions - llame
+# Agent instructions - Stead
 
-llame is a personal-first **meta-harness**: it owns Chat/Run identity, lifecycle,
+Stead is a personal-first **meta-harness**: it owns Chat/Run identity, lifecycle,
 provenance, and isolation; peer coding agents (ACP, A2A, and similar) stay
 executor adapters. See [VISION.md](VISION.md).
 
@@ -18,6 +18,15 @@ behavior. `CLAUDE.md` and `GEMINI.md` link here.
 `CLAUDE.local.md` is optional and gitignored; tracked instructions must not
 depend on it.
 
+## Former name
+
+Stead was called llame. A few identifiers keep that name because stored data
+or applied migrations depend on it: the `llame_*` SQL functions and the
+`llame_changes` channel, the `llame:` hash domain tags, and the
+`providerMetadata.llame` key in stored message parts. Never rename them. Archived
+OpenSpec changes, dated research notes, and existing `CHANGELOG.md` entries keep
+the old name as history.
+
 ## Prior art
 
 Research, design, proposals, and reviews of agent or product behavior start
@@ -26,8 +35,8 @@ the agent loop, tool contracts, and coding capabilities;
 [OpenClaw](docs/research/harnesses/openclaw.md) first for broader product
 behavior such as channels, memory, and transcript search; then the ranked
 [harness index](docs/research/harnesses/index.md) for targeted alternatives.
-Adapt what you find to llame's ownership, lifecycle, provenance, and isolation
-contracts; llame's specs stay authoritative.
+Adapt what you find to Stead's ownership, lifecycle, provenance, and isolation
+contracts; Stead's specs stay authoritative.
 
 ## Documentation authority
 

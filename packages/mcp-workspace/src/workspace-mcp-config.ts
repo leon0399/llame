@@ -44,7 +44,7 @@ type MutableRemoteDefinition = {
 };
 
 type FileSource = Readonly<{
-  label: '.mcp.json' | '.llame/mcp.json';
+  label: '.mcp.json' | '.stead/mcp.json';
   file: string;
 }>;
 
@@ -81,7 +81,7 @@ const TRANSPORT_OWNED_HEADERS = {
 
 /**
  * Resolves every Workspace MCP server declared under `root` (`.mcp.json`,
- * overlaid by `.llame/mcp.json`) against `env` and the filesystem: each entry
+ * overlaid by `.stead/mcp.json`) against `env` and the filesystem: each entry
  * is either a startable definition plus the protected values its `{env:…}` /
  * `{path:…}` tokens resolved to, or an unavailability reason.
  *
@@ -97,7 +97,7 @@ export async function readWorkspaceMcpConfig(
 ): Promise<ReadonlyArray<WorkspaceMcpServerConfig>> {
   const sources: ReadonlyArray<FileSource> = [
     { label: '.mcp.json', file: path.join(root, '.mcp.json') },
-    { label: '.llame/mcp.json', file: path.join(root, '.llame', 'mcp.json') },
+    { label: '.stead/mcp.json', file: path.join(root, '.stead', 'mcp.json') },
   ];
 
   const merged = new Map<string, RawEntry | null>();

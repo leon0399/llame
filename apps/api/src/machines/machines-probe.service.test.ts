@@ -15,7 +15,7 @@ import { Logger } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { MachinesConfig } from '../instance-config/machines-config';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import type { Queue } from '../queue/queue';
@@ -30,7 +30,7 @@ import {
 import { MachinesStatusRepository } from './machines-status.repository';
 
 const MACHINES: MachinesConfig = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   // `edge` has no destination, so this process cannot reach it: it keeps its
   // status row but is never dialed.
   hosts: {
@@ -41,7 +41,7 @@ const MACHINES: MachinesConfig = {
 };
 
 const NOW = new Date('2026-10-19T10:00:00.000Z');
-const PROFILE_ENV = 'LLAME_WORKER_PROFILE';
+const PROFILE_ENV = 'STEAD_WORKER_PROFILE';
 
 /**
  * The concrete instantiation of `Queue['consume']` for the probe queue.

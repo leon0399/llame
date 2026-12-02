@@ -18,7 +18,7 @@ use machine_core::{
 use rustix::fs::{FlockOperation, flock};
 
 #[derive(Parser)]
-#[command(name = "llame-machine", version = crate::identity::RELEASE_VERSION, about = "The llame Machine daemon")]
+#[command(name = "stead-machine", version = crate::identity::RELEASE_VERSION, about = "The Stead Machine daemon")]
 pub struct Cli {
     #[command(subcommand)]
     command: Command,

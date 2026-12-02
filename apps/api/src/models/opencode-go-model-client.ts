@@ -32,7 +32,7 @@ export const OPENCODE_GO_BASE_URL = 'https://opencode.ai/zen/go/v1';
 
 /**
  * The gateway's client-identity header (design D6): a fixed value naming
- * llame, never a version (the version belongs in the `User-Agent`) and never
+ * Stead, never a version (the version belongs in the `User-Agent`) and never
  * a credential.
  */
 const OPENCODE_GO_CLIENT_HEADER = 'x-opencode-client';
@@ -46,7 +46,7 @@ type OpenCodeGoModelClientConfig = {
   providerModelId: string;
   modelId: string;
   contextWindowTokens: number;
-  /** llame's product token and version (`llame/<version>`), sent per call by the wire client. */
+  /** Stead's product token and version (`stead/<version>`), sent per call by the wire client. */
   userAgent: string;
   /** Startup-resolved operator header templates rendered for every request. */
   requestHeaders: RequestHeaderTemplates;
@@ -67,7 +67,7 @@ type OpenCodeGoModelClientConfig = {
    * Resolved per-million-token pricing (design D9): Go bills a subscription
    * with usage windows, not a per-token invoice, so the example configuration
    * declares none and the recorded cost is `null` unless the operator
-   * declares rates llame accounts against the reported usage.
+   * declares rates Stead accounts against the reported usage.
    */
   pricing?: TokenPrice;
   billing?: BillingMode;
@@ -114,7 +114,7 @@ function createOpenCodeGoWireClient(
  * wire client owns the stream loop, the tool loop, the option composition,
  * and the failure contract (design D2/D7).
  *
- * `modelId` is the opaque llame id used for telemetry and API events.
+ * `modelId` is the opaque Stead id used for telemetry and API events.
  * `providerModelId` is the server-only model id sent to the gateway.
  * @returns A model client that streams text using the configured model
  */
@@ -135,7 +135,7 @@ export function createOpenCodeGoModelClient(
       baseUrl: OPENCODE_GO_BASE_URL,
       provider: 'opencode-go',
       providerType: 'opencode-go',
-      headers: { [OPENCODE_GO_CLIENT_HEADER]: 'llame' },
+      headers: { [OPENCODE_GO_CLIENT_HEADER]: 'stead' },
       fetch: rejectRedirects(globalThis.fetch),
       // OpenCode Go rejects `include_usage`; see anomalyco/opencode#42918.
       includeUsage: false,
@@ -162,7 +162,7 @@ function goRequestHeaders(
   );
 
   const sessionPart: HeaderPart = { session: true };
-  const clientPart: HeaderPart = { literal: 'llame' };
+  const clientPart: HeaderPart = { literal: 'stead' };
 
   return {
     ...(!names.has('x-opencode-client') && {

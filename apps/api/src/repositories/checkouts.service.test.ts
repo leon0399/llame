@@ -14,7 +14,7 @@ const checkout: Checkout = {
   ownerUserId: 'owner-a',
   repositoryId: '1b6f5499-dde4-43cf-89fe-037998a0fe64',
   executorId: 'host-a',
-  path: 'machine://host-a/home/me/llame',
+  path: 'machine://host-a/home/me/stead',
   kind: 'main',
   parentCheckoutId: null,
   branch: 'main',
@@ -27,7 +27,7 @@ const checkout: Checkout = {
 const worktree: Checkout = {
   ...checkout,
   id: '2b6f5499-dde4-43cf-89fe-037998a0fe64',
-  path: 'machine://host-a/home/me/llame-feature',
+  path: 'machine://host-a/home/me/stead-feature',
   kind: 'worktree',
   parentCheckoutId: checkout.id,
   branch: 'feature',

@@ -20,7 +20,7 @@ import {
 import {
   type EmbeddingModelCatalogEntry,
   type ProviderConfig,
-} from '../instance-config/llame-config';
+} from '../instance-config/stead-config';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import { requestCredentialOf } from '../credential-store/credential-request';
 

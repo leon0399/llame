@@ -30,8 +30,8 @@ rules (`asyncapi-websocket.md`).
   reason.
 - Options that come from operator configuration (the runs heartbeat window
   and job expiry) are applied in code and described in the channel
-  `description`, never in `x-llame-queue`.
-- `x-llame-queue` holds only `QueueOptions` keys pg-boss applies per queue:
+  `description`, never in `x-stead-queue`.
+- `x-stead-queue` holds only `QueueOptions` keys pg-boss applies per queue:
   `policy`, `retryLimit`, `retryDelay`, `retryBackoff`, `deadLetter`.
   Generation rejects any other key. No AsyncAPI binding exists for pg-boss;
   do not borrow another protocol's.

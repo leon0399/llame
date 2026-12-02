@@ -8,7 +8,7 @@ Shared `@workspace/ui` shadcn library.
 | ----------------------------- | --------------------------- | --------------------------------------------------------------- |
 | `src/components/`             | shadcn base-nova primitives | `pnpm dlx shadcn@latest add <name> -c packages/ui`              |
 | `src/components/ai-elements/` | AI Elements registry        | `pnpm dlx shadcn@latest add @ai-elements/<name> -c packages/ui` |
-| `src/components/custom/`      | llame                       | edit directly; never generate here                              |
+| `src/components/custom/`      | Stead                       | edit directly; never generate here                              |
 
 Keep registry outputs separated because regeneration overwrites their paths.
 Import any tier through `@workspace/ui/components/...`. App-wired compositions

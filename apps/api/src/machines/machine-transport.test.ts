@@ -75,7 +75,7 @@ describe('createProcessTransport', () => {
     });
   });
 
-  it('marks an end llame caused and kills the link once', async () => {
+  it('marks an end stead caused and kills the link once', async () => {
     const link = fakeLink();
     const transport = createProcessTransport(link.process);
     transport.close();
@@ -132,8 +132,8 @@ describe('createProcessTransport', () => {
 
 describe('createMachineSshTransportFactory', () => {
   const ssh = {
-    knownHostsFile: '/etc/llame/machine_known_hosts',
-    identityFile: '/etc/llame/machine_ed25519',
+    knownHostsFile: '/etc/stead/machine_known_hosts',
+    identityFile: '/etc/stead/machine_ed25519',
   };
 
   function factory() {
@@ -157,7 +157,7 @@ describe('createMachineSshTransportFactory', () => {
       runCommand: (command, args) => {
         commandCalls.push({ command, args });
 
-        return '/run/llame-machine/daemon.sock\n';
+        return '/run/stead-machine/daemon.sock\n';
       },
       connect: (path) => {
         const socket = new Socket();
@@ -193,7 +193,7 @@ describe('createMachineSshTransportFactory', () => {
           '-T',
           '--',
           'box',
-          'llame-machine',
+          'stead-machine',
           'attach',
           '--print-socket',
         ],
@@ -212,7 +212,7 @@ describe('createMachineSshTransportFactory', () => {
           'StreamLocalBindUnlink=yes',
           '-L',
           expect.stringMatching(
-            /^\/tmp\/llame-machine-ssh-[^/]+\/machine\.sock:\/run\/llame-machine\/daemon\.sock$/u,
+            /^\/tmp\/stead-machine-ssh-[^/]+\/machine\.sock:\/run\/stead-machine\/daemon\.sock$/u,
           ),
           '--',
           'box',
@@ -262,7 +262,7 @@ describe('createMachineSshTransportFactory', () => {
 
     const created = createMachineSshTransportFactory({
       ssh,
-      runCommand: () => '/run/llame-machine/daemon.sock\n',
+      runCommand: () => '/run/stead-machine/daemon.sock\n',
       spawn: () => {
         const link = fakeLink();
         links.push(link);
@@ -327,9 +327,9 @@ describe('createMachineSshTransportFactory', () => {
       expect(text).toContain('Host *');
       expect(text).toContain('StrictHostKeyChecking yes');
       expect(text).toContain(
-        'UserKnownHostsFile "/etc/llame/machine_known_hosts"',
+        'UserKnownHostsFile "/etc/stead/machine_known_hosts"',
       );
-      expect(text).toContain('IdentityFile "/etc/llame/machine_ed25519"');
+      expect(text).toContain('IdentityFile "/etc/stead/machine_ed25519"');
       expect(text.trimEnd().endsWith('Include')).toBe(false);
       expect(text).toContain('Include "');
     } finally {

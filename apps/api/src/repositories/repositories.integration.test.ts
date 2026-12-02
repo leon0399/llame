@@ -99,20 +99,20 @@ describe('/api/v1/repositories (HTTP)', () => {
 
   it('creates a repository with a display name and the normalized remote', async () => {
     const response = await create(cookieA, {
-      displayName: 'llame',
-      remote: 'git@github.com:leon0399/llame.git',
+      displayName: 'stead',
+      remote: 'git@github.com:usestead/stead.git',
     }).expect(201);
 
     expect(repositorySchema.parse(response.body)).toMatchObject({
-      displayName: 'llame',
-      canonicalRemote: 'github.com/leon0399/llame',
+      displayName: 'stead',
+      canonicalRemote: 'github.com/usestead/stead',
     });
   });
 
   it('answers a duplicate normalized remote as a conflict', async () => {
     const response = await create(cookieA, {
-      displayName: 'llame-again',
-      remote: 'https://github.com/leon0399/llame',
+      displayName: 'stead-again',
+      remote: 'https://github.com/usestead/stead',
     }).expect(409);
 
     expect(failureSchema.parse(response.body).code).toBe('remote_taken');
@@ -120,7 +120,7 @@ describe('/api/v1/repositories (HTTP)', () => {
 
   it('refuses a display name that leaves its segment with 422', async () => {
     const response = await create(cookieA, {
-      displayName: 'team/llame',
+      displayName: 'team/stead',
     }).expect(422);
 
     expect(failureSchema.parse(response.body)).toMatchObject({
@@ -133,7 +133,7 @@ describe('/api/v1/repositories (HTTP)', () => {
       (
         await create(cookieA, {
           displayName: 'renamed',
-          remote: 'https://github.com/leon0399/llame-new',
+          remote: 'https://github.com/usestead/stead-new',
         }).expect(201)
       ).body,
     );
@@ -141,18 +141,18 @@ describe('/api/v1/repositories (HTTP)', () => {
     const alias = await request(http)
       .post(`/api/v1/repositories/${created.id}/aliases`)
       .set('Cookie', cookieA)
-      .send({ remote: 'https://github.com/leon0399/llame-old.git' })
+      .send({ remote: 'https://github.com/usestead/stead-old.git' })
       .expect(201);
 
     expect(aliasSchema.parse(alias.body)).toMatchObject({
       repositoryId: created.id,
-      canonicalAlias: 'github.com/leon0399/llame-old',
+      canonicalAlias: 'github.com/usestead/stead-old',
     });
 
     const duplicate = await request(http)
       .post(`/api/v1/repositories/${created.id}/aliases`)
       .set('Cookie', cookieA)
-      .send({ remote: 'github.com/leon0399/llame-old' })
+      .send({ remote: 'github.com/usestead/stead-old' })
       .expect(409);
 
     expect(failureSchema.parse(duplicate.body).code).toBe('alias_taken');
@@ -176,12 +176,12 @@ describe('/api/v1/repositories (HTTP)', () => {
       ).body,
     );
 
-    // `llame` holds this remote already, and the readers consult a canonical
+    // `stead` holds this remote already, and the readers consult a canonical
     // remote before an alias, so declaring it again would select nothing.
     const response = await request(http)
       .post(`/api/v1/repositories/${target.id}/aliases`)
       .set('Cookie', cookieA)
-      .send({ remote: 'https://github.com/leon0399/llame.git' })
+      .send({ remote: 'https://github.com/usestead/stead.git' })
       .expect(409);
 
     expect(failureSchema.parse(response.body).code).toBe('remote_taken');
@@ -253,7 +253,7 @@ describe('/api/v1/repositories (HTTP)', () => {
       .map((row) => row.displayName);
 
     expect(names).toContain('b-only');
-    expect(names).not.toContain('llame');
+    expect(names).not.toContain('stead');
   });
 
   it('renames and deletes a repository, and 404s a repeated delete', async () => {

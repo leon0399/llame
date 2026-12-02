@@ -2,19 +2,19 @@ import { existsSync } from 'node:fs';
 import { Injectable } from '@nestjs/common';
 
 import { loadInstanceConfig, resolveConfigPath } from './config-loader';
-import type { LlameConfig } from './llame-config';
+import type { SteadConfig } from './stead-config';
 import { loadProductUserAgent } from './product-identity';
 
 /**
  * The only capability most callers need (#268) — narrower than the whole
- * service. Fake with a full `LlameConfig` value (spread `BUILT_IN_DEFAULTS`
+ * service. Fake with a full `SteadConfig` value (spread `BUILT_IN_DEFAULTS`
  * and override), never a partial literal — `config`'s type doesn't shrink just
  * because the service type does. `configPath` is an execution-worker-only
  * detail used to resolve tool prompt overrides; it is optional on the narrow
  * test/config seam so API-only callers need not carry a host path.
  */
 export type InstanceConfigReader = {
-  readonly config: LlameConfig;
+  readonly config: SteadConfig;
   readonly configPath?: string;
 };
 
@@ -32,9 +32,9 @@ export type InstanceConfigReader = {
 export class InstanceConfigService {
   readonly configPath?: string;
   readonly configFileFound?: boolean;
-  readonly config: LlameConfig;
+  readonly config: SteadConfig;
   /**
-   * llame's own identity (`llame/<version>`) for every language-model request
+   * Stead's own identity (`stead/<version>`) for every language-model request
    * (design D6 of openspec/changes/opencode-go-provider), read once here so a
    * misdeployment fails boot rather than a request. Deliberately outside
    * `InstanceConfigReader`: it is not operator configuration, and the readers

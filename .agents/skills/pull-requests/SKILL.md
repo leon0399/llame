@@ -1,6 +1,6 @@
 ---
 name: pull-requests
-description: Pull request work in llame. Use to open or publish a PR or stack layer, write or rewrite its body, mark it ready, wait for CI and reviews, fetch or answer review-bot findings, or push and rebase a stack.
+description: Pull request work in Stead. Use to open or publish a PR or stack layer, write or rewrite its body, mark it ready, wait for CI and reviews, fetch or answer review-bot findings, or push and rebase a stack.
 ---
 
 # Pull requests

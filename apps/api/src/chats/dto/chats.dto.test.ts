@@ -994,7 +994,7 @@ describe('toChatMessageResponse — owner egress preserves stored parts', () => 
     expect(parts[1]).toHaveProperty('providerMetadata');
   });
 
-  it('omits a refused call’s SDK-only fields, keeping llame’s error', () => {
+  it('omits a refused call’s SDK-only fields, keeping stead’s error', () => {
     const refused = {
       type: 'tool-ghost_tool',
       toolCallId: 'call-9',
@@ -1030,7 +1030,7 @@ describe('toChatMessageResponse — owner egress preserves stored parts', () => 
         toolCallId: 'call-9',
         state: 'output-error',
         input: { q: 'x' },
-        // The owner still sees llame's refusal, never the SDK's raw text.
+        // The owner still sees Stead's refusal, never the SDK's raw text.
         errorText: 'Tool "ghost_tool" is not available.',
         outcome: 'not_available',
       },

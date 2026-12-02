@@ -49,7 +49,7 @@ navigation only, not `sources`.
    `sc coordination-state` claim lead/specialist meshes with shared coordination
    state. Semantics and durability are unverifiable without source.
 
-**llame fit**
+**Stead fit**
 
 - Moderate: comparative checklist for native fleet UX, experimental SSH remote
   boxes and provider-agnostic subprocess adapters.

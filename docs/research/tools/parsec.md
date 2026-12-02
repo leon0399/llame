@@ -57,7 +57,7 @@ Desktop and the provider to cut tokens per turn. Its stated rule is "data plane
 local, control plane remote": model traffic leaves from the user's machine with
 the user's credentials, while scoring, the savings ledger and rule updates are a
 hosted service that receives capped chunk text when scoring is
-enabled[^direction-md-l23-l37]. llame owns its loop and never needs a proxy; the
+enabled[^direction-md-l23-l37]. Stead owns its loop and never needs a proxy; the
 value is three portable in-loop mechanisms and one testable invariant.
 
 **Study**
@@ -75,7 +75,7 @@ value is three portable in-loop mechanisms and one testable invariant.
    PreToolUse `permissionDecision`, so the agent's transcript keeps the attempted
    call and reason; nothing is substituted after the
    fact[^packages-proxy-src-hook-rs-l70-l79]. High confidence for #91: a pure
-   function over recorded state, fitting llame's worker as a pre-dispatch check on
+   function over recorded state, fitting Stead's worker as a pre-dispatch check on
    native `read` and `bash`.
 2. **Cache-safe history rewriting as a byte-stability law.** Curated text folds
    back onto the original content blocks in place by position; message count and
@@ -85,7 +85,7 @@ value is three portable in-loop mechanisms and one testable invariant.
    don't")[^packages-proxy-tests-golden-conversation-rs-l259-l270] and the
    simulated frozen-to-new ratio stays at or above
    10:1[^packages-proxy-tests-golden-conversation-rs-l299-l301]. High confidence
-   for #153 and #764: a llame history transform wanting provider cache reuse
+   for #153 and #764: a Stead history transform wanting provider cache reuse
    should carry the same replayable assertion, keyed by content fingerprint rather
    than turn index.
 3. **Measured savings, floor not estimate.** Where the provider exposes
@@ -113,17 +113,17 @@ value is three portable in-loop mechanisms and one testable invariant.
   wrong as a template for #763 or #778: adopt the counting, invert the default.
 - **Transparent rewriting severs client transcript from served prompt.** Served
   text and appended governor turns are invisible to the client's history. This is
-  what llame's immutable receipts prevent, so curation must apply to, and be
-  receipted from, the object llame persists as the Run.
+  what Stead's immutable receipts prevent, so curation must apply to, and be
+  receipted from, the object Stead persists as the Run.
 - **The binary carries a verbatim wiretap.** `PARSEC_RECORD_DIR` dumps every real
   request body, pre-curation, to disk; off by default and
   fail-open[^packages-proxy-src-server-rs-l684-l698]. Any comparable debug capture
-  in llame must be tenant-scoped and separate from the receipt store.
+  in Stead must be tenant-scoped and separate from the receipt store.
 - **Claude Desktop support is TLS interception,** requiring mitmproxy on PATH and
   its CA in the system trust store, and placing the proxy in the path of
   subscription OAuth tokens; the module calls this "a real
   escalation"[^packages-proxy-src-setup-desktop-rs-l1-l28]. Not a pattern for any
-  llame surface.
+  Stead surface.
 - **The data-plane rule drifted.** The rule "previously read 'the proxy sends
   vectors, never raw text'"; embedding moved server-side and chunk text now crosses
   the wire when scoring is on[^direction-md-l23-l37]. Auth headers are relayed

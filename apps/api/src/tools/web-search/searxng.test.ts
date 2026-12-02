@@ -11,7 +11,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: 'week',
   limit: 1,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat',
   removal: removalFor(undefined),
   ...overrides,
@@ -72,7 +72,7 @@ describe('SearXNG adapter', () => {
     expect(recorded.seen().init?.method).toBe('GET');
     const headers = new Headers(recorded.seen().init?.headers);
     expect(headers.get('accept')).toBe('application/json');
-    expect(headers.get('user-agent')).toBe('llame/test');
+    expect(headers.get('user-agent')).toBe('stead/test');
     expect(headers.get('authorization')).toBeNull();
     expect(result).toStrictEqual({
       kind: 'results',

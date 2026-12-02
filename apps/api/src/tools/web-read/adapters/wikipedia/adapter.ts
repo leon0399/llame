@@ -1,6 +1,6 @@
 import { parseHTML } from 'linkedom';
 
-import type { WikipediaWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { WikipediaWebAdapterConfig } from '../../../../instance-config/stead-config';
 import { convertToMarkdown } from '../../pipeline';
 import { primaryFailure, type WebAdapter } from '../contract';
 

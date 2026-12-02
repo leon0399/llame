@@ -129,6 +129,7 @@ export function finalizeEffectiveContext(input: {
 }): SystemPromptReceiptInput {
   return {
     promptHash: hashWithDomain(
+      // Frozen pre-rename domain tag: stored hashes depend on it.
       'llame:model-context:prompt:v1',
       input.systemPrompt,
     ),

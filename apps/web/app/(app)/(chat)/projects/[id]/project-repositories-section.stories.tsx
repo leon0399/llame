@@ -6,7 +6,7 @@ import {
   api,
   clearFieldWorktree,
   link,
-  llame,
+  stead,
   hostClone,
   routeFetch,
   sentBody,
@@ -24,7 +24,7 @@ const meta = {
   parameters: { layout: "centered" },
   beforeEach: () => {
     api.links = [];
-    api.repositories = [llame, website];
+    api.repositories = [stead, website];
     api.checkouts = [];
     api.refusal = null;
     api.registered = hostClone;
@@ -78,7 +78,7 @@ export const Links: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
     api.links = [
-      link({ repositoryId: "r1", alias: "llame", isPrimary: true }),
+      link({ repositoryId: "r1", alias: "stead", isPrimary: true }),
       link({ repositoryId: "r2", alias: "site" }),
     ];
     api.checkouts = [hostClone, clearFieldWorktree];
@@ -88,7 +88,7 @@ export const Links: Story = {
 
     await expect(
       await canvas.findByText(
-        "github.com/leon0399/llame · 1 checkout · 1 worktree",
+        "github.com/usestead/stead · 1 checkout · 1 worktree",
       ),
     ).toBeVisible();
     await expect(canvas.getByText("Primary")).toBeVisible();
@@ -108,7 +108,7 @@ export const Links: Story = {
 export const CheckoutsUnavailable: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
-    api.links = [link({ repositoryId: "r1", alias: "llame" })];
+    api.links = [link({ repositoryId: "r1", alias: "stead" })];
     api.checkoutsFail = true;
   },
   play: async ({ canvasElement }) => {
@@ -117,7 +117,7 @@ export const CheckoutsUnavailable: Story = {
     await expect(
       await canvas.findByText("Could not load the checkouts."),
     ).toBeVisible();
-    await expect(canvas.getByText("github.com/leon0399/llame")).toBeVisible();
+    await expect(canvas.getByText("github.com/usestead/stead")).toBeVisible();
     await expect(canvas.queryByText(/No checkout/)).not.toBeInTheDocument();
     await expect(
       canvas.getByRole("button", { name: "Try again" }),
@@ -134,12 +134,12 @@ export const CheckoutsUnavailable: Story = {
 export const SingleLink: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
-    api.links = [link({ repositoryId: "r1", alias: "llame", isPrimary: true })];
+    api.links = [link({ repositoryId: "r1", alias: "stead", isPrimary: true })];
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await expect(await canvas.findByText("llame")).toBeVisible();
+    await expect(await canvas.findByText("stead")).toBeVisible();
     await expect(canvas.queryByText("Primary")).not.toBeInTheDocument();
   },
 };
@@ -154,11 +154,11 @@ export const SingleLink: Story = {
 export const AddFromCatalog: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
-    api.links = [link({ repositoryId: "r1", alias: "llame", isPrimary: true })];
+    api.links = [link({ repositoryId: "r1", alias: "stead", isPrimary: true })];
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await canvas.findByText("llame");
+    await canvas.findByText("stead");
 
     await userEvent.click(
       canvas.getByRole("button", { name: "Add repository" }),
@@ -169,7 +169,7 @@ export const AddFromCatalog: Story = {
     await expect(await canvas.findByText("1 match")).toBeVisible();
     // The linked repository is not offered again.
     await expect(
-      canvas.queryByRole("option", { name: /^llame/ }),
+      canvas.queryByRole("option", { name: /^stead/ }),
     ).not.toBeInTheDocument();
     await userEvent.click(canvas.getByRole("option", { name: /website/ }));
 
@@ -198,7 +198,7 @@ export const AddByPath: Story = {
       canvas.getByRole("button", { name: "Add repository" }),
     );
     const field = canvas.getByRole("combobox", { name: "Add repository" });
-    await userEvent.type(field, "machine://host/home/leo/src/llame");
+    await userEvent.type(field, "machine://host/home/leo/src/stead");
     await expect(canvas.getByText("Enter adds this clone")).toBeVisible();
     // The field is a combobox over the options it picks from.
     await expect(field).toHaveAttribute(
@@ -209,7 +209,7 @@ export const AddByPath: Story = {
 
     await waitFor(() => expect(sentRoutes()).toContain(LINK_ROUTE));
     await expect(sentBody(REGISTER_ROUTE)).resolves.toEqual({
-      path: "machine://host/home/leo/src/llame",
+      path: "machine://host/home/leo/src/stead",
     });
     await expect(sentBody(LINK_ROUTE)).resolves.toEqual({
       repositoryId: "r1",
@@ -239,7 +239,7 @@ export const AddRegisteredPath: Story = {
     );
     await userEvent.type(
       canvas.getByRole("combobox", { name: "Add repository" }),
-      "machine://host/home/leo/src/llame/{Enter}",
+      "machine://host/home/leo/src/stead/{Enter}",
     );
 
     await waitFor(() => expect(sentRoutes()).toContain(LINK_ROUTE));
@@ -289,16 +289,16 @@ export const DraftEscape: Story = {
 export const OpensSheet: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
-    api.links = [link({ repositoryId: "r1", alias: "llame" })];
+    api.links = [link({ repositoryId: "r1", alias: "stead" })];
     api.checkouts = [hostClone];
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
     await userEvent.click(
-      await canvas.findByRole("button", { name: /^llame/ }),
+      await canvas.findByRole("button", { name: /^stead/ }),
     );
-    const sheet = await screen.findByRole("dialog", { name: "llame" });
+    const sheet = await screen.findByRole("dialog", { name: "stead" });
     // The sheet slides in; its content is visible once that ends.
     await waitFor(() =>
       expect(

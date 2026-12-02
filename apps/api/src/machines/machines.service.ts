@@ -1,7 +1,7 @@
 /**
  * MachinesService — the read model behind `GET /api/v1/machines`: the
  * CONFIGURED Machines (that is the list) joined with their recorded status.
- * A Machine llame has never contacted, or whose last contact failed, is
+ * A Machine Stead has never contacted, or whose last contact failed, is
  * offline with its failure reason rather than absent, so the list never
  * silently shrinks.
  */

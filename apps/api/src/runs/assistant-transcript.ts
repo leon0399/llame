@@ -1,7 +1,7 @@
 import { supersededWindows, type SupersededWindow } from './superseded-output';
 /**
  * Assistant transcript building (#48/#49/#50, design D5/D6) — turns the live
- * stream of model/tool events into the exact `MessagePart[]` llame persists
+ * stream of model/tool events into the exact `MessagePart[]` Stead persists
  * on an assistant message, and rebuilds that same transcript from the
  * append-only `run_events` log when execution wasn't the one settling the
  * run.
@@ -84,7 +84,7 @@ export type ToolActivityPart = {
   step?: number;
   /**
    * What the AI SDK itself put in the live step for a call it refused before
-   * llame ran it (design D3, proposal A8): the SDK's exact error text and its
+   * Stead ran it (design D3, proposal A8): the SDK's exact error text and its
    * form of the input. Model-only, and the marker of a refused call — an
    * executor that returns `not_available` stores the same outcome and error
    * text without it. Its presence never changes the owner-facing `errorText`.
@@ -109,7 +109,8 @@ export type ToolActivityPart = {
   errorRejectedUrl?: string;
   /** SDK-supported result metadata marking an error produced by run termination
    *  rather than by the tool itself. Persisted so the UI can render
-   *  "Cancelled" without parsing error text, and survives the live transport. */
+   *  "Cancelled" without parsing error text, and survives the live transport.
+   *  The `llame` key predates the rename to Stead and stays: stored parts carry it. */
   resultProviderMetadata?: {
     llame: { cancelled?: true; interrupted?: true };
   };
@@ -117,7 +118,7 @@ export type ToolActivityPart = {
    * The opaque provider metadata the adapter attached to this call (design
    * A7): the Responses item's `itemId`, or a Chat Completions
    * `thoughtSignature`. Stored once, on the call, and replayed unchanged on a
-   * later request for the same Chat; llame never reads inside it. Absent when
+   * later request for the same Chat; Stead never reads inside it. Absent when
    * the wire supplied none. The owner history response and owner event stream
    * strip it, and exports, public shares, search, logs, and telemetry never
    * carry it.
@@ -280,7 +281,7 @@ class AssistantPartCollectorImpl {
 
     if (providerMetadata === undefined) return;
 
-    // Opaque and stored verbatim: llame never reads inside it, and an absent
+    // Opaque and stored verbatim: Stead never reads inside it, and an absent
     // one never becomes an `undefined` field on the part. The id names the
     // part the metadata belongs to; a wire that supplied none binds it to the
     // open part, and an id no collected part carries binds nothing.
@@ -444,7 +445,7 @@ class AssistantPartCollectorImpl {
   }
 }
 
-/** Builds the stored assistant transcript in the exact order llame observed it. */
+/** Builds the stored assistant transcript in the exact order Stead observed it. */
 export function createAssistantPartCollector(): AssistantPartCollectorImpl {
   return new AssistantPartCollectorImpl();
 }

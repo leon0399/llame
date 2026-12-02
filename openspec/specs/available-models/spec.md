@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Authenticated, executable model availability: `GET /api/v1/models` is the source of models and model roles a caller can actually run, chat sends name an optional `selector` (a model id or a `@role`) validated before persistence, the resolved model id is persisted on the run and used for execution, compaction, and usage telemetry, and title generation resolves its own configured selector. The catalog is config-sourced (`llame.config.jsonc`'s `providers[]`/`models[]`/`modelRoles`, providers-and-models-as-code); future org/group/user sources and BYOK extend the same flat response shape without changing route semantics.
+Authenticated, executable model availability: `GET /api/v1/models` is the source of models and model roles a caller can actually run, chat sends name an optional `selector` (a model id or a `@role`) validated before persistence, the resolved model id is persisted on the run and used for execution, compaction, and usage telemetry, and title generation resolves its own configured selector. The catalog is config-sourced (`stead.config.jsonc`'s `providers[]`/`models[]`/`modelRoles`, providers-and-models-as-code); future org/group/user sources and BYOK extend the same flat response shape without changing route semantics.
 
 ## Requirements
 
@@ -48,7 +48,7 @@ Model-domain errors MUST use the standard error body `{ statusCode, error, messa
 
 Each available model entry SHALL include an opaque API `id`, a `source` enum value, and best-effort rich display metadata. Clients SHALL treat `id` as opaque and SHALL NOT parse provider routing semantics from it. The API response SHALL NOT expose provider execution ids unless a future requirement needs them.
 
-Internal system model catalog entries SHALL explicitly configure the provider execution id used by the adapter. The implementation SHALL NOT derive a provider execution id by parsing, splitting, or stripping the llame model `id`.
+Internal system model catalog entries SHALL explicitly configure the provider execution id used by the adapter. The implementation SHALL NOT derive a provider execution id by parsing, splitting, or stripping the Stead model `id`.
 
 Per model entry, `id`, `source`, `contextWindowTokens`, and `input` SHALL be required. `contextWindowTokens` is execution-critical — it sizes the context-compaction trigger — and SHALL therefore be part of the model contract at every layer (internal catalog, API response, and future org/group/user sources), not optional display metadata. `input` SHALL be `["text"]` when a model's configuration omits it, and SHALL NOT be omitted or returned as `null`. All other metadata SHALL remain optional and SHALL NOT affect model executability; missing optional metadata, including `name`, SHALL NOT make model configuration invalid. Unknown optional metadata SHALL be omitted from JSON rather than returned as `null`; `null` is reserved for fields with explicit domain-level null semantics.
 
@@ -61,7 +61,7 @@ Per model entry, `id`, `source`, `contextWindowTokens`, and `input` SHALL be req
 
 - **WHEN** the API resolves a system model for execution
 - **THEN** it uses the catalog entry's explicit server-only provider execution id
-- **AND** it does not derive that provider execution id from the llame model `id`
+- **AND** it does not derive that provider execution id from the Stead model `id`
 
 #### Scenario: Context window is required
 
@@ -121,7 +121,7 @@ can use them as `{env:…}` inputs.
 
 #### Scenario: Shipped example reproduces the current catalog
 
-- **WHEN** an operator copies the committed `llame.config.jsonc.example` with no change
+- **WHEN** an operator copies the committed `stead.config.jsonc.example` with no change
 - **THEN** the executable catalog holds the earlier compiled system models (`system:openai:gpt-5.5`, `system:openai:gpt-5.4`, `system:openai:gpt-5.4-mini`, `system:openai:gpt-5.4-nano`, `system:openai:gpt-4o`, `system:openai:gpt-4o-mini`) on a default OpenAI provider
 
 #### Scenario: Base URL is not probed
@@ -265,9 +265,9 @@ NOT add a model registry only for titles.
 - **AND** title generation leaves the Chat untitled and logs a server error
 - **AND** title generation does not use `defaults.selector`
 
-### Requirement: Assistant usage includes llame model id
+### Requirement: Assistant usage includes Stead model id
 
-Assistant message and compaction usage telemetry SHALL include the opaque llame `modelId` that produced the model output. New assistant message and compaction usage telemetry SHALL use `modelId` instead of the legacy `model` field and SHALL NOT write the legacy `provider` field. Existing computed usage fields, including generated-time `costUsd`, SHALL remain persisted and SHALL NOT be recomputed from future model metadata changes.
+Assistant message and compaction usage telemetry SHALL include the opaque Stead `modelId` that produced the model output. New assistant message and compaction usage telemetry SHALL use `modelId` instead of the legacy `model` field and SHALL NOT write the legacy `provider` field. Existing computed usage fields, including generated-time `costUsd`, SHALL remain persisted and SHALL NOT be recomputed from future model metadata changes.
 
 #### Scenario: Assistant usage records model id
 
@@ -356,7 +356,7 @@ The reasoning object SHALL NOT expose the provider execution id, the provider co
 
 - **WHEN** a declared level is returned
 - **THEN** its `value` is byte-identical to the configured value
-- **AND** it is not normalized, titlecased, or replaced with a llame-invented display label
+- **AND** it is not normalized, titlecased, or replaced with a Stead-invented display label
 
 #### Scenario: Operator labels are published when authored
 

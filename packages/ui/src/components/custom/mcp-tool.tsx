@@ -20,7 +20,7 @@ const imageBlockSchema = z.object({
   mimeType: z.string(),
 });
 
-/** The raw MCP `CallToolResult`, wrapped in llame's success envelope. */
+/** The raw MCP `CallToolResult`, wrapped in Stead's success envelope. */
 const outputSchema = z.looseObject({
   status: z.literal("success"),
   output: z.looseObject({

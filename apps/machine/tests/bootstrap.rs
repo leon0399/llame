@@ -17,7 +17,7 @@ fn instruction_file_fixture_resolves_a_symlinked_config_directory() {
         .join("actual-config");
     std::fs::rename(machine.config_dir(), &actual).unwrap();
     std::os::unix::fs::symlink(&actual, machine.config_dir()).unwrap();
-    assert_eq!(machine.instruction_file(), actual.join("LLAME.md"));
+    assert_eq!(machine.instruction_file(), actual.join("STEAD.md"));
 }
 
 #[tokio::test]
@@ -85,9 +85,9 @@ async fn attach_refuses_a_different_config_directory_for_the_same_state() {
         .await
         .unwrap();
     let alternate_config = machine.home.path().join("alternate-config");
-    let output = std::process::Command::new(env!("CARGO_BIN_EXE_llame-machine"))
-        .env("LLAME_MACHINE_CONFIG_DIR", &alternate_config)
-        .env("LLAME_MACHINE_STATE_DIR", machine.state_dir())
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_stead-machine"))
+        .env("STEAD_MACHINE_CONFIG_DIR", &alternate_config)
+        .env("STEAD_MACHINE_STATE_DIR", machine.state_dir())
         .args(["attach", "--print-socket"])
         .output()
         .unwrap();
@@ -169,8 +169,8 @@ async fn a_rebuilt_binary_applies_on_the_next_attach() {
         .into_inner();
     let old_pid = machine.daemon_pid().unwrap();
 
-    let rebuilt = machine.home.path().join("llame-machine-rebuilt");
-    std::fs::copy(env!("CARGO_BIN_EXE_llame-machine"), &rebuilt).unwrap();
+    let rebuilt = machine.home.path().join("stead-machine-rebuilt");
+    std::fs::copy(env!("CARGO_BIN_EXE_stead-machine"), &rebuilt).unwrap();
     std::fs::OpenOptions::new()
         .append(true)
         .open(&rebuilt)

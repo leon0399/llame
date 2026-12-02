@@ -14,7 +14,7 @@ random, so a resent start returns the running job instead of a second command.
 
 - Let the daemon move a foreground command to the background on a timer, on
   request, or when the connection drops. We rejected it because the daemon
-  would then hold llame's wait policy, and every change to that policy would
+  would then hold Stead's wait policy, and every change to that policy would
   need a daemon upgrade on every Machine.
 - Let the daemon choose the job id. We rejected it because a worker that dies
   between the start and its first database write would leave a job that
@@ -31,6 +31,6 @@ could not prove that a stop ended the process group, or no longer knows it.
 `chat_job_chunks` is deleted.
 
 This was decided in
-[Background jobs on every Machine](https://github.com/leon0399/llame/issues/1785).
+[Background jobs on every Machine](https://github.com/usestead/stead/issues/1785).
 The OpenSpec change [rust-machine-daemon](../../openspec/changes/archive/2026-11-26-rust-machine-daemon/proposal.md)
 specifies the contract.

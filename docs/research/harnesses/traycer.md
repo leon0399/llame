@@ -57,19 +57,19 @@ capability matrix; low confidence on Host internals.
 1. **Open protocol, closed Host.** `@traycer/protocol` is the single client⇄host
    contract; npm semver, per-method RPC `{major,minor}` and persistence schema
    versions are three independent systems — handshake uses RPC versions, not
-   package semver.[^tray-protocol-l1-l57] Useful discipline for llame peer
+   package semver.[^tray-protocol-l1-l57] Useful discipline for Stead peer
    adapter versioning.
 2. **Host owns machine-local work.** A host owns workspace folders, files, git
    diffs, terminals, agents and in-app browsers on one machine; cloud sync
    carries Tasks and history, but live work stays on the host that started
-   it.[^tray-hosts-l6-l21] Same placement rule as llame local-node research:
+   it.[^tray-hosts-l6-l21] Same placement rule as Stead local-node research:
    identity may sync, execution does not teleport.
 3. **Three separate A2A capabilities.** Referencing an agent, reading its
    transcript and delivering a message have different requirements. Reference is
    always available in a Task; transcript and inbox delivery are narrower and
    depend on ownership, interface (Chat vs Terminal) and host. Cross-host
    messages queue through the cloud with a 24 h expiry and do not confirm
-   delivery on send.[^tray-a2a-l82-l118] Direct cautionary design for llame child
+   delivery on send.[^tray-a2a-l82-l118] Direct cautionary design for Stead child
    Runs: do not collapse "can see" with "can steer".
 4. **Terminal inbox is not universal.** On Terminal interface, only Claude Code
    can receive; Codex and OpenCode Terminal agents can send but not receive, so
@@ -82,7 +82,7 @@ capability matrix; low confidence on Host internals.
    to that provider; Traycer inference is separate. Privacy Mode gates prompt
    logging.[^tray-readme-l103-l106]
 
-**llame fit**
+**Stead fit**
 
 - High: items 2 to 4 for execution placement and child-Run capability gates.
 - Moderate: item 1 for adapter wire versioning; item 5 for Workspace isolation
@@ -94,7 +94,7 @@ capability matrix; low confidence on Host internals.
 **Caution:** "Unified context" and "shared memory across providers" are product
 claims whose Host-side normalization is not inspectable in this
 checkout.[^tray-readme-l20-l32][^tray-agents-l5-l28] Dev desktop talks to
-production cloud.[^tray-agents-l5-l28] No llame-style authenticated multi-owner
+production cloud.[^tray-agents-l5-l28] No Stead-style authenticated multi-owner
 isolation in the open sources.
 
 [^tray-readme-l20-l32]: [BYOA, unified context, agent-to-agent, sync](https://github.com/traycerai/traycer/blob/c851ce482058418a03a35d22260beb552fc4f325/README.md#L20-L32)

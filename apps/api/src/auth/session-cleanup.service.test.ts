@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { Queue } from '../queue/queue';
 import type { Db } from '../db/tenant-db.service';
 import { SessionsRepository } from './sessions.repository';
@@ -15,12 +15,12 @@ describe('SessionCleanupService', () => {
   let originalProfile: string | undefined;
 
   beforeEach(() => {
-    originalProfile = process.env.LLAME_WORKER_PROFILE;
+    originalProfile = process.env.STEAD_WORKER_PROFILE;
   });
 
   afterEach(() => {
-    if (originalProfile === undefined) delete process.env.LLAME_WORKER_PROFILE;
-    else process.env.LLAME_WORKER_PROFILE = originalProfile;
+    if (originalProfile === undefined) delete process.env.STEAD_WORKER_PROFILE;
+    else process.env.STEAD_WORKER_PROFILE = originalProfile;
   });
 
   function makeService(concurrency: number | null) {
@@ -55,7 +55,7 @@ describe('SessionCleanupService', () => {
 
     const profileName = concurrency === null ? 'web' : 'all';
     const configuredConcurrency = concurrency ?? 1;
-    process.env.LLAME_WORKER_PROFILE = profileName;
+    process.env.STEAD_WORKER_PROFILE = profileName;
 
     const workerProfile = new WorkerProfileService({
       config: {

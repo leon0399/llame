@@ -39,23 +39,23 @@ are navigation only; the releases tree is the only pinable public artifact.
 1. **Workspace equals worktree.** Each task gets a Git worktree and branch with
    setup/run hooks and a dedicated port. Docs frame this as development
    isolation, not a security boundary: agents run as the Mac user.
-   Same caveat llame already applies to peer worktree hosts.
+   Same caveat Stead already applies to peer worktree hosts.
 2. **Parallel fleet, not a second chat authority.** Conductor orchestrates
    Claude Code, Codex, Cursor and OpenCode sessions; it does not claim to own
    provider transcripts as the source of truth for a multi-tenant product.
 3. **Local versus cloud privacy split.** Local mode claims Conductor never sees
-   coding I/O. Cloud workspaces store sessions on vendor servers. Any llame
+   coding I/O. Cloud workspaces store sessions on vendor servers. Any Stead
    comparison must keep that split explicit.
 4. **Mobile as a paid surface.** Pro claims a mobile app for checking agents
    away from the desk. Architecture is unverifiable without source.
 
-**llame fit**
+**Stead fit**
 
 - Moderate: product expectations for Mac parallel-agent hosts (worktrees,
   review, merge).
 - Low: architecture transfer. Closed, Mac-centric, optional vendor-hosted
   session storage.
-- Avoid: treating Conductor Cloud privacy claims as equivalent to llame's
+- Avoid: treating Conductor Cloud privacy claims as equivalent to Stead's
   owner-scoped RLS and Chat/Run provenance.
 
 **Caution:** Name collisions with other "Conductor" products. Pin to

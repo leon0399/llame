@@ -69,12 +69,12 @@ describe('sentryOptions', () => {
       sentryOptions({ SENTRY_DSN: DSN }, entrypoint)?.initialScope;
 
     expect(tagOf('/app/dist/worker.js')).toEqual({
-      tags: { 'llame.process': 'worker' },
+      tags: { 'stead.process': 'worker' },
     });
     expect(tagOf('/app/dist/main')).toEqual({
-      tags: { 'llame.process': 'api' },
+      tags: { 'stead.process': 'api' },
     });
-    expect(tagOf(undefined)).toEqual({ tags: { 'llame.process': 'api' } });
+    expect(tagOf(undefined)).toEqual({ tags: { 'stead.process': 'api' } });
   });
 
   it('sends no trace headers on outgoing requests and keeps owner data out', () => {

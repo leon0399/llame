@@ -8,7 +8,7 @@
  * resolves and its lifecycle hooks run with NO HTTP adapter ever created
  * (moduleRef.init(), never createNestApplication()/listen()) — the same
  * "headless" shape as NestFactory.createApplicationContext — and that the
- * active LLAME_WORKER_PROFILE gates exactly which consumer groups register,
+ * active STEAD_WORKER_PROFILE gates exactly which consumer groups register,
  * per design D2/D3:
  * - default `all` -> every group's main queue gets a consumer registered
  * - `web` (empty profile) -> nothing registers at all
@@ -41,7 +41,7 @@ import { type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 
 import { InstanceConfigService } from './instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from './instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from './instance-config/stead-config-defaults';
 import { McpRuntimeService } from './mcp/mcp-runtime.service';
 import { PgBossQueueService } from './queue/pgboss-queue.service';
 import { DYNAMIC_TOOL_EXECUTOR_RESOLVER } from './runs/snapshot-tool-execution';
@@ -76,7 +76,7 @@ describeIfDb(
     const ENV_KEYS = [
       'POSTGRES_URL',
       'PGBOSS_SCHEMA',
-      'LLAME_WORKER_PROFILE',
+      'STEAD_WORKER_PROFILE',
     ] as const;
 
     let originalEnv: Record<string, string | undefined>;
@@ -86,7 +86,7 @@ describeIfDb(
         ENV_KEYS.map((k) => [k, process.env[k]]),
       );
       process.env.POSTGRES_URL = TEST_DB_URL;
-      process.env.PGBOSS_SCHEMA = `${process.env.LLAME_TEST_SCHEMA_PREFIX ?? 'llame_t'}_smoke_${Date.now().toString(36)}`;
+      process.env.PGBOSS_SCHEMA = `${process.env.STEAD_TEST_SCHEMA_PREFIX ?? 'stead_t'}_smoke_${Date.now().toString(36)}`;
     });
 
     afterEach(() => {
@@ -97,7 +97,7 @@ describeIfDb(
     });
 
     it('boots headless (no HTTP) and registers all three groups under the default `all` profile', async () => {
-      delete process.env.LLAME_WORKER_PROFILE;
+      delete process.env.STEAD_WORKER_PROFILE;
       const consumeSpy = vi.spyOn(PgBossQueueService.prototype, 'consume');
 
       const moduleRef = await Test.createTestingModule({
@@ -154,7 +154,7 @@ describeIfDb(
     });
 
     it('registers NOTHING under the empty `web` profile', async () => {
-      process.env.LLAME_WORKER_PROFILE = 'web';
+      process.env.STEAD_WORKER_PROFILE = 'web';
       const consumeSpy = vi.spyOn(PgBossQueueService.prototype, 'consume');
 
       const moduleRef = await Test.createTestingModule({

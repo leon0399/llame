@@ -4,7 +4,7 @@ import { SidebarInset } from "@/app/shell/app-sidebar";
 import { SettingsHeader, SettingsRail } from "./components/settings-chrome";
 
 export const metadata: Metadata = {
-  title: { default: "Settings", template: "%s · Settings · llame" },
+  title: { default: "Settings", template: "%s · Settings · Stead" },
 };
 
 /** The Settings area inside the signed-in shell (`../../layout.tsx`): its

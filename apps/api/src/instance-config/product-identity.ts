@@ -5,14 +5,14 @@ import { InstanceConfigError } from '@workspace/config-interpolation';
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 /**
- * llame's own product token. Every language-model request identifies itself
+ * Stead's own product token. Every language-model request identifies itself
  * with `PRODUCT_NAME/<version>` so no provider sees a bare adapter or
  * HTTP-library name (design D6 of openspec/changes/opencode-go-provider).
  */
-export const PRODUCT_NAME = 'llame';
+export const PRODUCT_NAME = 'stead';
 
 /**
- * The one fact about llame a model client needs: the identity token it sends
+ * The one fact about Stead a model client needs: the identity token it sends
  * as `User-Agent`. A reader-shaped seam beside `InstanceConfigReader` so the
  * model-client factory depends on the identity alone — and so the existing
  * `InstanceConfigReader` fakes stay unchanged.
@@ -52,7 +52,7 @@ const DEFAULT_MANIFEST_FILE_ACCESS: ManifestFileAccess = {
  * other source than the manifest, so both failures are one requirement.
  */
 const MANIFEST_REQUIREMENT =
-  "llame's version cannot be read: apps/api/package.json must be deployed beside dist/";
+  "Stead's version cannot be read: apps/api/package.json must be deployed beside dist/";
 
 /**
  * Read `PRODUCT_NAME/<version>` from the API package manifest, once at boot
@@ -61,7 +61,7 @@ const MANIFEST_REQUIREMENT =
  * A manifest that is missing, unreadable, or not valid JSON, and one that
  * declares no non-blank `version`, both fail as an `InstanceConfigError` —
  * never as a raw `ENOENT` and never as a silent fallback to a generic name or
- * a hardcoded version, either of which would misreport llame's identity
+ * a hardcoded version, either of which would misreport Stead's identity
  * forever after.
  */
 export function loadProductUserAgent(

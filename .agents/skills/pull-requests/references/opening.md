@@ -37,7 +37,7 @@ Write the body first ([drafting.md](drafting.md)), then:
 
 ```bash
 git push -u origin <branch>
-gh pr create --repo leon0399/llame --draft --base <base> --head <branch> \
+gh pr create --repo usestead/stead --draft --base <base> --head <branch> \
   --title "<conventional commit title>" --body-file /tmp/pr-<branch>.md
 ```
 

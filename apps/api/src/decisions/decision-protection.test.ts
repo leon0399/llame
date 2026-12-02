@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type {
-  LlameConfig,
+  SteadConfig,
   ProviderConfig,
-} from '../instance-config/llame-config';
+} from '../instance-config/stead-config';
 import { rankProtectionProviders } from './decision-protection';
 
 describe('rank protection providers', () => {
@@ -36,7 +36,7 @@ describe('rank protection providers', () => {
       },
     ];
 
-    const config: LlameConfig = {
+    const config: SteadConfig = {
       ...BUILT_IN_DEFAULTS,
       providers,
       decisionModels: [

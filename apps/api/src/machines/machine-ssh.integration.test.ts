@@ -400,7 +400,7 @@ function sshProcessCount(): number {
   return listing
     .split('\n')
     .filter(
-      (line) => line.includes(' -L ') && line.includes('/llame-machine-ssh-'),
+      (line) => line.includes(' -L ') && line.includes('/stead-machine-ssh-'),
     ).length;
 }
 

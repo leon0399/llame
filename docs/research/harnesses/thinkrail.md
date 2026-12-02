@@ -101,7 +101,7 @@ ThinkRail is JetBrains' agentic IDE around pi: isolated git workspaces, living s
 5. **Steer and queue are different calls.** `steerSession` queues a steering message into `session.steer`. `promptSession` steers when the session is already streaming. `followUpSession` queues on pi's follow-up queue while streaming, and starts the turn when it is idle.[^thinkrail-steer-l2256-l2277][^thinkrail-follow-up-l2315-l2334]
 6. **Specs are a pi extension, not a second memory store.** Packaged builds stage `pi-spec-graph`, `pi-thinkrail-workflow`, and `pi-todos`.[^thinkrail-spec-build-l46-l51] Child sessions also receive the spec-graph extension inline.[^thinkrail-spec-child-l278-l283] The package describes spec search and frontmatter-tagged specs beside the code. Provider sign-in stays in pi, including JetBrains AI; the README says ThinkRail has no accounts of its own and reads `~/.pi/agent` unless `PI_CODING_AGENT_DIR` is set.[^thinkrail-readme-providers-l74-l79]
 
-**llame fit**
+**Stead fit**
 
 - High: items 3 and 4. A repo-supplied skill or MCP server is pending until the owner grants it, and a headless MCP call fails closed.
 - Moderate: items 1, 2, and 5 for a host-owned engine, worktree cwd, and steer versus queue.

@@ -45,7 +45,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: OWNER,
     repositoryId: REPOSITORY_ID,
     executorId: 'host',
-    path: 'machine://host/srv/llame',
+    path: 'machine://host/srv/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'main',
@@ -81,24 +81,24 @@ describe('executorOnline', () => {
 
 describe('executorTarget', () => {
   it('unwraps the locator of its own Machine', () => {
-    expect(executorTarget('host', 'machine://host/srv/llame')).toEqual({
+    expect(executorTarget('host', 'machine://host/srv/stead')).toEqual({
       executorId: 'host',
       machine: 'host',
-      path: '/srv/llame',
+      path: '/srv/stead',
     });
   });
 
   it('names the Machine for a remote checkout too', () => {
-    expect(executorTarget('nas', 'machine://nas/srv/llame')).toEqual({
+    expect(executorTarget('nas', 'machine://nas/srv/stead')).toEqual({
       executorId: 'nas',
       machine: 'nas',
-      path: '/srv/llame',
+      path: '/srv/stead',
     });
   });
 
   it('refuses a locator of another Machine and a bare path', () => {
-    expect(executorTarget('nas', 'machine://attic/srv/llame')).toBeUndefined();
-    expect(executorTarget('nas', '/srv/llame')).toBeUndefined();
+    expect(executorTarget('nas', 'machine://attic/srv/stead')).toBeUndefined();
+    expect(executorTarget('nas', '/srv/stead')).toBeUndefined();
     expect(executorTarget('nas', 'machine://nas')).toBeUndefined();
   });
 });

@@ -20,7 +20,7 @@ import {
   rankProtectionProviders,
   prepareRankProtection,
 } from './decision-protection';
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import { createAttemptSlots } from './attempt-slots';
 import { createDecisionClient, type DecisionClient } from './decision-client';
 import { fitsLimits, packCards, type WireCard } from './request-packing';

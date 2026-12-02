@@ -55,10 +55,10 @@ function fakeClient() {
   };
 
   const client = createSshClient({
-    ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+    ssh: { knownHostsFile: '/etc/stead/known_hosts' },
     spawn,
     configFile: {
-      path: '/run/llame/ssh_config',
+      path: '/run/stead/ssh_config',
       text: 'Host *\n  BatchMode yes\n',
       dispose: vi.fn(),
     },

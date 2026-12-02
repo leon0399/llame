@@ -796,7 +796,7 @@ export const ManyChats: Story = {
   },
 };
 
-const longBranch = "llame/repository-management-compact-sidebar-layout-0192";
+const longBranch = "stead/repository-management-compact-sidebar-layout-0192";
 
 /** @summary a sidebar-width tree keeps every row and the status on one line each */
 export const CompactLongBranch: Story = {

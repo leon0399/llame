@@ -42,11 +42,11 @@ With `worktree`, `path` is a source clone: a subdirectory of one, a linked
 worktree of one, or the clone itself. The source is the main tree git reports,
 and the call runs one read-only inspection of it.
 
-- The directory is `<parent>/.llame-worktrees/<display name>/<slug>`, beside the
+- The directory is `<parent>/.stead-worktrees/<display name>/<slug>`, beside the
   clone, unless the clone's main checkout carries a `worktree_base`, which
-  replaces `<parent>/.llame-worktrees`. `<slug>` is the name with each `/`
+  replaces `<parent>/.stead-worktrees`. `<slug>` is the name with each `/`
   replaced by `-`.
-- The branch is `llame/<name>`, or the name itself when it holds a `/`. A
+- The branch is `stead/<name>`, or the name itself when it holds a `/`. A
   supplied name is used as written; an omitted one becomes
   `<adjective>-<noun>-<4 hex>` and is retried while its directory exists.
 - The policy decides the submitted path, then the canonical source clone, then
@@ -210,7 +210,7 @@ call in that step returns `workspace_transition_conflict` without an effect.
 If preparation detaches a pinned binding, the same transaction keeps the pin as
 unavailable. The owner and model see that state. Covered transitions, Machine
 `edit` and `write`, and `bash` are refused until the owner removes the pin from
-an idle Session. llame never substitutes the default Machine or another root.
+an idle Session. Stead never substitutes the default Machine or another root.
 
 The pin checks only Workspace transitions, Machine mutation targets, and Bash
 working directories. It does not restrict `read`, Knowledge operations, or MCP

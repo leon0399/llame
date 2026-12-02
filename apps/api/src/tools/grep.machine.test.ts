@@ -59,7 +59,7 @@ import {
 import { createWorkspaceRootCell } from './workspace-path';
 
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { devl: { destination: 'box' } },
 };
 
@@ -781,7 +781,7 @@ async function withNoteSpace<T>(
   callback: (resolver: KnowledgeToolResolver) => Promise<T>,
 ): Promise<T> {
   const root = await realpath(
-    await mkdtemp(path.join(tmpdir(), 'llame-grep-machine-')),
+    await mkdtemp(path.join(tmpdir(), 'stead-grep-machine-')),
   );
 
   try {

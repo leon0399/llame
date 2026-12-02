@@ -52,7 +52,7 @@ const PATHS_LIST_ANSWER = {
 };
 
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { [NAME]: { destination: 'box' } },
 };
 

@@ -5,7 +5,7 @@
 export const CHAT_HISTORY_PAGE_SIZE = 100;
 
 // Safety valve for the EAGER walk below: cap it at the most recent N pages so a
-// pathological chat (llame's durable runs can accrue very long histories with
+// pathological chat (Stead's durable runs can accrue very long histories with
 // large tool-call traces) can't run away. Since #187 the owner chat page no
 // longer walks at all — it fetches one newest window and loads older pages on
 // scroll (useChatMessagesQuery) — so this bound now governs only chat export.

@@ -121,7 +121,7 @@ import type {
 } from '../db/schema';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type {
   ModelInput,
@@ -927,12 +927,12 @@ describe('ssh transport lifecycle', () => {
     const create = vi.fn<SshClientFactory>(() => client);
 
     const execution = makeExecutionService(undefined, undefined, undefined, {
-      ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/known_hosts' },
       sshClientFactory: create,
     });
 
     expect(create).toHaveBeenCalledWith({
-      ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/known_hosts' },
     });
     execution.service.onModuleDestroy();
 
@@ -941,7 +941,7 @@ describe('ssh transport lifecycle', () => {
 
   it('builds the real transport by default', () => {
     const execution = makeExecutionService(undefined, undefined, undefined, {
-      ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/known_hosts' },
     });
 
     // The real transport writes nothing until a call resolves or runs, so
@@ -1456,7 +1456,7 @@ describe('RunExecutionService executeRun', () => {
 
     const staleChat = path.join(
       hostRoot,
-      'llame',
+      'stead',
       'chats',
       '0b0b2a2e-7a7f-4a53-9d0e-2f2f6a3c3b11',
     );
@@ -1520,7 +1520,7 @@ describe('RunExecutionService executeRun', () => {
 
     const staleChat = path.join(
       hostRoot,
-      'llame',
+      'stead',
       'chats',
       '0b0b2a2e-7a7f-4a53-9d0e-2f2f6a3c3b11',
     );
@@ -2814,7 +2814,7 @@ describe('RunExecutionService executeRun', () => {
               call.method === 'fs.list' &&
               isRecord(call.params) &&
               isString(call.params['path']) &&
-              /\/\.(?:claude|agents|llame)\/skills$/u.test(call.params['path']),
+              /\/\.(?:claude|agents|stead)\/skills$/u.test(call.params['path']),
           ),
       ).toHaveLength(6);
 
@@ -2951,7 +2951,7 @@ describe('RunExecutionService executeRun', () => {
               call.method === 'fs.list' &&
               isRecord(call.params) &&
               isString(call.params['path']) &&
-              /\/\.(?:claude|agents|llame)\/skills$/u.test(call.params['path']),
+              /\/\.(?:claude|agents|stead)\/skills$/u.test(call.params['path']),
           ),
       ).toHaveLength(6);
     } finally {
@@ -4993,7 +4993,7 @@ describe('RunExecutionService executeRun', () => {
 
     const skillDirectory = path.join(
       root,
-      '.llame',
+      '.stead',
       'skills',
       'workspace-only',
     );
@@ -5280,7 +5280,7 @@ describe('RunExecutionService executeRun', () => {
 
     const packageDirectory = path.join(
       root,
-      '.llame',
+      '.stead',
       'skills',
       'workspace-only',
     );
@@ -6468,7 +6468,7 @@ describe('RunExecutionService executeRun', () => {
         // what the peer scripts, so this attempt's Machine path runs end to end.
         machineConnector: new MachineConnector({
           machines: {
-            ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+            ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
             hosts: { devl: { destination: 'box' } },
           },
           hubVersion: '9.9.9',
@@ -6536,7 +6536,7 @@ describe('RunExecutionService executeRun', () => {
         allowed: ['enter_workspace'],
         machineConnector: new MachineConnector({
           machines: {
-            ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+            ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
             hosts: { devl: { destination: 'box' } },
           },
           hubVersion: '9.9.9',
@@ -7474,7 +7474,7 @@ describe('RunExecutionService executeRun — stream completion', () => {
       }),
       300,
     );
-    await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    await executeBoundTool(options, { q: 'stead' }, 'call-1');
     await options.onFinish?.({
       text: 'answer',
       usage: ZERO_USAGE,
@@ -8500,7 +8500,7 @@ describe('RunExecutionService executeRun — stream failure', () => {
     expect(Sentry.setConversationId).toHaveBeenCalledWith(chatId);
     expect(Sentry.setUser).toHaveBeenCalledWith({ id: userId });
     expect(vi.mocked(Sentry.captureException).mock.calls).toEqual([
-      [failure, { tags: { 'llame.run_id': runId, 'llame.chat_id': chatId } }],
+      [failure, { tags: { 'stead.run_id': runId, 'stead.chat_id': chatId } }],
     ]);
   });
 
@@ -8565,7 +8565,7 @@ describe('RunExecutionService executeRun — stream failure', () => {
         providerModelId: 'test-model',
         modelId: 'system:test:test-model',
         contextWindowTokens: 128_000,
-        userAgent: 'llame/0.0.0-test',
+        userAgent: 'stead/0.0.0-test',
         requestHeaders: {},
         baseUrl: 'https://endpoint.example.test/v1',
         fetch: () =>
@@ -10015,7 +10015,7 @@ function createToolLoopClient(
       providerModelId: 'test-model',
       modelId: 'fake-model',
       contextWindowTokens: 128_000,
-      userAgent: 'llame/test',
+      userAgent: 'stead/test',
       requestHeaders: {},
       baseUrl: 'https://example.test/v1',
       // The real model catalog's declared input; the step composer and the
@@ -11270,7 +11270,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
       'host-a',
       {
         ...withDeclaredBashTool(),
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         sshClientFactory: () => client,
         segmentAborts: aborts,
       },
@@ -12066,7 +12066,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     // a built-in number.
     expect(options.maxSteps).toBeNull();
     options.onTextDelta?.('before ');
-    await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    await executeBoundTool(options, { q: 'stead' }, 'call-1');
     await options.onFinish?.({
       text: 'before answer',
       usage: ZERO_USAGE,
@@ -12087,7 +12087,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     expect(appended[3]?.payload).toStrictEqual({
       toolCallId: 'call-1',
       toolName: toolDeclaration.id,
-      input: { q: 'llame' },
+      input: { q: 'stead' },
       stepNumber: 0,
       permission: allowDecision(toolDeclaration.id),
     });
@@ -12105,7 +12105,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     });
     expect(execute).toHaveBeenCalledWith(
       expect.objectContaining({ userId, chatId, toolCallId: 'call-1' }),
-      { q: 'llame' },
+      { q: 'stead' },
     );
 
     const completedTelemetry: unknown = expect.objectContaining({
@@ -12124,7 +12124,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
             type: `tool-${toolDeclaration.id}`,
             toolCallId: 'call-1',
             state: 'output-available',
-            input: { q: 'llame' },
+            input: { q: 'stead' },
             output: { status: 'success', hits: 2 },
             outcome: 'success',
             classification: 'unverified',
@@ -12158,7 +12158,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     await execution.service.executeRun(executionInput(capturing.client));
     const options = capturing.streamOptions();
     options.onTextDelta?.('before ');
-    await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    await executeBoundTool(options, { q: 'stead' }, 'call-1');
     // A step can write text after its calls: it stays in the step that
     // streamed it, even though the next step's deliveries are what drain it.
     options.onTextDelta?.('after ');
@@ -12220,7 +12220,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     // The stream reports the call's own metadata before the gate releases the
     // call (design A7); the request then records what the run holds.
     options.onToolCallMetadata?.('call-1', providerMetadata);
-    await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    await executeBoundTool(options, { q: 'stead' }, 'call-1');
     options.onTextDelta?.('answer');
     await options.onFinish?.({
       text: 'answer',
@@ -12234,7 +12234,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     ).toStrictEqual({
       toolCallId: 'call-1',
       toolName: toolDeclaration.id,
-      input: { q: 'llame' },
+      input: { q: 'stead' },
       stepNumber: 0,
       permission: allowDecision(toolDeclaration.id),
       providerMetadata,
@@ -12383,7 +12383,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     await execution.service.executeRun(executionInput(capturing.client));
     const options = capturing.streamOptions();
     options.onTextDelta?.('before ');
-    const settled = await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    const settled = await executeBoundTool(options, { q: 'stead' }, 'call-1');
     await options.onFinish?.({
       text: 'before answer',
       usage: ZERO_USAGE,
@@ -12415,7 +12415,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
             type: `tool-${toolDeclaration.id}`,
             toolCallId: 'call-1',
             state: 'output-available',
-            input: { q: 'llame' },
+            input: { q: 'stead' },
             output: { status: 'success', hits: 2 },
             outcome: 'success',
             classification: 'unverified',
@@ -12486,7 +12486,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
 
     await execution.service.executeRun(executionInput(capturing.client));
     const options = capturing.streamOptions();
-    await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    await executeBoundTool(options, { q: 'stead' }, 'call-1');
     await options.onFinish?.({
       text: 'answer',
       usage: ZERO_USAGE,
@@ -12586,7 +12586,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
 
     await execution.service.executeRun(executionInput(capturing.client));
     const options = capturing.streamOptions();
-    const settled = await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    const settled = await executeBoundTool(options, { q: 'stead' }, 'call-1');
     await options.onFinish?.({
       text: 'answer',
       usage: ZERO_USAGE,
@@ -12634,7 +12634,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
       {
         mcp__demo__lookup: {
           allow: true,
-          reject: [{ field: 'q', literal: 'llame' }],
+          reject: [{ field: 'q', literal: 'stead' }],
         },
       },
       'restarted-policy',
@@ -12655,7 +12655,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
 
     await execution.service.executeRun(executionInput(capturing.client));
     const options = capturing.streamOptions();
-    const result = await executeBoundTool(options, { q: 'llame' }, 'call-1');
+    const result = await executeBoundTool(options, { q: 'stead' }, 'call-1');
     await options.onFinish?.({
       text: 'continued',
       usage: ZERO_USAGE,
@@ -12679,7 +12679,7 @@ describe('RunExecutionService executeRun — tool loop', () => {
     ).toStrictEqual({
       toolCallId: 'call-1',
       toolName: toolDeclaration.id,
-      input: { q: 'llame' },
+      input: { q: 'stead' },
       stepNumber: 0,
       permission: {
         policyId: 'restarted-policy',
@@ -13986,7 +13986,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
       undefined,
       {
         allowed: ['bash'],
-        configPath: path.join(tmpDir, 'llame.config.json'),
+        configPath: path.join(tmpDir, 'stead.config.json'),
         toolPromptFiles: { bash: 'bash-gated.md' },
       },
     );
@@ -14129,7 +14129,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
       undefined,
       {
         allowed: ['web_search'],
-        configPath: path.join(tmpDir, 'llame.config.json'),
+        configPath: path.join(tmpDir, 'stead.config.json'),
         toolPromptFiles: { web_search: 'web-search-override.md' },
         webSearch,
       },
@@ -14192,7 +14192,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
     expect(capturing.streamOptions().system).toBe('Engines: brave exa');
   });
 
-  it('declares no engine list on another llame-owned tool', async () => {
+  it('declares no engine list on another Stead-owned tool', async () => {
     mockNormalExecutionRepositories();
     const capturing = makeCapturingClient();
 
@@ -14205,7 +14205,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
 
     await execution.service.executeRun(executionInput(capturing.client));
 
-    // Another admitted llame-owned tool renders its template alone: the list
+    // Another admitted Stead-owned tool renders its template alone: the list
     // belongs to `web_search` and to no other description.
     const description =
       capturing.streamOptions().tools?.['bash']?.description ?? '';
@@ -14233,7 +14233,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
       undefined,
       {
         allowed: ['web_search'],
-        configPath: path.join(tmpDir, 'llame.config.json'),
+        configPath: path.join(tmpDir, 'stead.config.json'),
         toolPromptFiles: { web_search: 'web-search-space.md' },
         webSearch,
       },
@@ -21264,7 +21264,7 @@ describe('RunExecutionService instruction files', () => {
         expect.arrayContaining([
           path.join(root, '.claude', 'skills'),
           path.join(root, '.agents', 'skills'),
-          path.join(root, '.llame', 'skills'),
+          path.join(root, '.stead', 'skills'),
         ]),
       );
 
@@ -23195,7 +23195,7 @@ describe('RunExecutionService prompt imports', () => {
 
   it('imports the outline of a web page for an :outline marker', async () => {
     const { append } = serveRepositories();
-    const locator = 'https://github.com/leon0399/llame/issues/1029:outline';
+    const locator = 'https://github.com/usestead/stead/issues/1029:outline';
 
     const read = stubWebRead(locator, {
       representation: 'outline',
@@ -30520,7 +30520,7 @@ describe('RunExecutionService executeRun — owner interrupt settlement', () => 
     const rig = interruptRig(
       { native: ['bash'] },
       {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         sshClientFactory: () => client,
       },
     );
@@ -33295,7 +33295,7 @@ describe('a send that breaks after a started tool call', () => {
         providerModelId: 'test-model',
         modelId: 'fake-model',
         contextWindowTokens: 128_000,
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         requestHeaders: {},
       },
       { createOpenAI: () => provider, streamText },

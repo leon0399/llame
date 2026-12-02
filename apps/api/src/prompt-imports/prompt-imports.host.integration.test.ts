@@ -2,7 +2,7 @@
  * Prompt imports on the host Machine through its real daemon (host-as-machine
  * D8, D12; prompt-imports "Local and Knowledge targets are silently
  * pre-evaluated before probing"): an admitted host target probes through the
- * built `llame-machine` child and reads through it, a denied target never
+ * built `stead-machine` child and reads through it, a denied target never
  * probes, and a target outside every registered root stays prose with no read.
  */
 

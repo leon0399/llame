@@ -12,8 +12,8 @@ import {
   type WorktreeLease,
 } from '../db/schema';
 import { type Db, TenantDbService } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type MachinesService } from '../machines/machines.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { type MachineStatusView } from '../machines/machines-status';
@@ -67,7 +67,7 @@ const REPOSITORY_ID = '22222222-2222-4222-8222-222222222222';
 const CHECKOUT_ID = '55555555-5555-4555-8555-555555555555';
 const LINK_ID = '44444444-4444-4444-8444-444444444444';
 const MACHINE = 'machine://host-a';
-const ROOT_PATH = '/srv/llame';
+const ROOT_PATH = '/srv/stead';
 const ROOT = `${MACHINE}${ROOT_PATH}`;
 
 /** The Machines this process knows: all of them here, plus one it cannot reach. */
@@ -79,9 +79,9 @@ const MACHINES = {
     nas: { destination: 'nas.example' },
     attic: { destination: 'attic.example' },
   },
-} satisfies NonNullable<LlameConfig['machines']>;
+} satisfies NonNullable<SteadConfig['machines']>;
 
-function configWith(tools: Partial<LlameConfig['tools']> = {}): LlameConfig {
+function configWith(tools: Partial<SteadConfig['tools']> = {}): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     machines: MACHINES,
@@ -121,7 +121,7 @@ function projectRow(overrides: Partial<Project> = {}): Project {
   return {
     id: PROJECT_ID,
     ownerUserId: OWNER,
-    name: 'llame',
+    name: 'stead',
     description: null,
     instructions: null,
     createdAt: CREATED_AT,
@@ -140,7 +140,7 @@ function linkRow(
     ownerUserId: OWNER,
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
-    alias: 'llame',
+    alias: 'stead',
     isPrimary: false,
     isolation: 'inherit',
     createdAt: CREATED_AT,
@@ -153,8 +153,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: REPOSITORY_ID,
     ownerUserId: OWNER,
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     ...overrides,
@@ -354,7 +354,7 @@ function resolvableCatalog(stubs: RepositoryStubs) {
 function makeService(options: {
   readonly stubs: RepositoryStubs;
   readonly machines?: ReadonlyArray<MachineStatusView>;
-  readonly config?: LlameConfig;
+  readonly config?: SteadConfig;
 }) {
   // Every repository the route touches is spied at its prototype, so the
   // transaction handle is never dereferenced.
@@ -1067,7 +1067,7 @@ describe('ChatCreationService resend rules', () => {
   });
 
   it('answers outcome_unknown for a resend whose worktree add never committed', async () => {
-    const recorded = '/srv/.llame-worktrees/llame/lost-field';
+    const recorded = '/srv/.stead-worktrees/stead/lost-field';
     const stubs = stubRepositories();
     stubs.findChatById.mockResolvedValue(chat);
     stubs.findAttempts.mockResolvedValue([
@@ -1106,8 +1106,8 @@ describe('ChatCreationService resend rules', () => {
     const worktreeRow = checkoutRow({
       id: '88888888-8888-4888-8888-888888888888',
       kind: 'worktree',
-      path: '/srv/.llame-worktrees/llame/one',
-      branch: 'llame/one',
+      path: '/srv/.stead-worktrees/stead/one',
+      branch: 'stead/one',
       origin: 'created',
     });
 
@@ -1128,7 +1128,7 @@ describe('ChatCreationService resend rules', () => {
         workspace: {
           status: 'bound',
           root: worktreeRow.path,
-          worktree: { path: worktreeRow.path, branch: 'llame/one' },
+          worktree: { path: worktreeRow.path, branch: 'stead/one' },
         },
       },
     );
@@ -1157,8 +1157,8 @@ describe('ChatCreationService resend rules', () => {
     const worktreeRow = checkoutRow({
       id: '88888888-8888-4888-8888-888888888888',
       kind: 'worktree',
-      path: '/srv/.llame-worktrees/llame/one',
-      branch: 'llame/one',
+      path: '/srv/.stead-worktrees/stead/one',
+      branch: 'stead/one',
       parentCheckoutId: CHECKOUT_ID,
       origin: 'created',
     });
@@ -1178,7 +1178,7 @@ describe('ChatCreationService resend rules', () => {
       executorId: 'host-a',
       worktree: {
         path: worktreeRow.path,
-        branch: 'llame/one',
+        branch: 'stead/one',
         baseCommit: 'a'.repeat(40),
       },
     });

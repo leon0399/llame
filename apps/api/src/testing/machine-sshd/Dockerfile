@@ -3,15 +3,15 @@
 # task 4.2). One image serves both roles, because the difference between them is
 # only the `authorized_keys` options the suite installs before start — a
 # `restrict,port-forwarding,permitopen="box:22"` entry makes a jump host, and
-# `restrict,port-forwarding,command="/usr/local/bin/llame-machine-forced-command"` makes the box
+# `restrict,port-forwarding,command="/usr/local/bin/stead-machine-forced-command"` makes the box
 # (design D1). The forced command allows socket discovery and the direct stdio
 # protocol test, and rejects every other SSH command.
 # The test copies the static daemon binary into the container.
 #
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 
-COPY forced-command.sh /usr/local/bin/llame-machine-forced-command
-RUN chmod 0755 /usr/local/bin/llame-machine-forced-command
+COPY forced-command.sh /usr/local/bin/stead-machine-forced-command
+RUN chmod 0755 /usr/local/bin/stead-machine-forced-command
 
 # openssh-server is the fixture under test. iptables is how the suite makes a
 # hop drop packets silently: the black-hole case needs NET_ADMIN, which the
@@ -28,8 +28,8 @@ RUN apt-get update \
 # `/run/sshd` is the privilege-separation directory the packaged sshd expects
 # but nothing creates without a service manager.
 RUN useradd --create-home --shell /bin/bash box \
-  && echo 'box:llame-fixture-not-a-credential' | chpasswd \
-  && mkdir -p /run/sshd /home/box/.ssh /home/box/work /home/box/.config/llame-machine \
+  && echo 'box:stead-fixture-not-a-credential' | chpasswd \
+  && mkdir -p /run/sshd /home/box/.ssh /home/box/work /home/box/.config/stead-machine \
   && chmod 0700 /home/box/.ssh \
   && chmod 0750 /home/box/work
 
@@ -70,8 +70,8 @@ RUN mkdir -p /home/box/work/fixture/empty-dir /home/box/work/fixture/many \
   && i=0 \
   && while [ "$i" -lt 1500 ]; do : > "/home/box/work/fixture/many/f$(printf %04d "$i")"; i=$((i + 1)); done \
   && printf '%s\n' \
-    'echo "llame fixture: login shell startup noise"' \
-    'echo "llame fixture: login shell diagnostic noise" >&2' \
+    'echo "stead fixture: login shell startup noise"' \
+    'echo "stead fixture: login shell diagnostic noise" >&2' \
     > /home/box/.bashrc
 
 COPY sshd_config /etc/ssh/sshd_config

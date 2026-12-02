@@ -45,7 +45,7 @@ import type {
 } from './http-client';
 
 const URL_ = 'https://docs.example.test/guides/adapter-pipelines.html';
-const USER_AGENT = 'llame/1.2.3';
+const USER_AGENT = 'stead/1.2.3';
 const CAP_BYTES = 5 * 1024 * 1024;
 
 /** The transport and admission a test binds. */
@@ -338,7 +338,7 @@ describe('web fetch client', () => {
     vi.useRealTimers();
   });
 
-  it('sends one GET that identifies llame, negotiates Markdown, and carries no credential', async () => {
+  it('sends one GET that identifies stead, negotiates Markdown, and carries no credential', async () => {
     let requested: RequestInfo | URL | undefined;
     let seen: RequestInit | undefined;
 

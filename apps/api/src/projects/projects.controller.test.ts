@@ -30,7 +30,7 @@ const link: ProjectRepository = {
   ownerUserId: 'verified-user',
   projectId: '0b6f5499-dde4-43cf-89fe-037998a0fe64',
   repositoryId: '22222222-2222-4222-8222-222222222222',
-  alias: 'llame',
+  alias: 'stead',
   isPrimary: false,
   isolation: 'inherit',
   createdAt: new Date('2026-08-01T00:00:00.000Z'),

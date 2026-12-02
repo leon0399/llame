@@ -9,7 +9,7 @@ describe('web preparation deadline', () => {
 
   it('refuses preparation after the call budget is already spent', async () => {
     vi.useFakeTimers();
-    const deadline = startCallDeadline({ userAgent: 'llame/test' });
+    const deadline = startCallDeadline({ userAgent: 'stead/test' });
 
     try {
       await vi.advanceTimersByTimeAsync(30_000);
@@ -26,7 +26,7 @@ describe('web preparation deadline', () => {
   it.each(['success', 'failure'])(
     'releases its abort listener after preparation %s',
     async (outcome) => {
-      const deadline = startCallDeadline({ userAgent: 'llame/test' });
+      const deadline = startCallDeadline({ userAgent: 'stead/test' });
       let signal!: AbortSignal;
       const failure = new Error('PDF preparation failed');
 

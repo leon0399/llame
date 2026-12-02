@@ -188,9 +188,9 @@ async function knownResult(
       request.executorContext,
       request.context.configuredCredentials,
       {
-        stdout: { endedByLlame: outcome.stdoutOverflow },
+        stdout: { endedByStead: outcome.stdoutOverflow },
         stderr: {
-          endedByLlame: outcome.stderrOverflow,
+          endedByStead: outcome.stderrOverflow,
           ...(frames.stderrGapAt !== undefined && {
             gapAt: frames.stderrGapAt,
           }),

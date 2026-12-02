@@ -18,7 +18,7 @@ const vectorExtensionSqlPath = resolve(
   "docker/postgres/initdb/03-vector-extension.sql",
 );
 
-const container = process.env.E2E_DB_CONTAINER ?? "llame-e2e-postgres";
+const container = process.env.E2E_DB_CONTAINER ?? "stead-e2e-postgres";
 
 const image =
   process.env.E2E_DB_PG_IMAGE ??
@@ -29,7 +29,7 @@ const readyPort = Number(process.env.E2E_DB_READY_PORT ?? "4302");
 
 const postgresUrl =
   process.env.POSTGRES_URL ??
-  `postgres://app:app@localhost:${dbPort}/llame_e2e`;
+  `postgres://app:app@localhost:${dbPort}/stead_e2e`;
 
 const databaseName = new URL(postgresUrl).pathname.replace(/^\//, "");
 

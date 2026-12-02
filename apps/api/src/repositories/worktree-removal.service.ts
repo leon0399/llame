@@ -29,7 +29,7 @@ import { RepositoriesRepository } from './repositories.repository';
  * upstream unless HEAD is the base commit the lease recorded, because only
  * that proves the branch holds nothing the owner would lose.
  *
- * `git worktree remove` keeps the `llame/<name>` branch, so a clean removal
+ * `git worktree remove` keeps the `stead/<name>` branch, so a clean removal
  * loses no commit, and the row leaves only after git succeeds.
  */
 

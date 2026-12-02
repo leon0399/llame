@@ -248,7 +248,7 @@ errors](../selectors.md#media-types-and-errors)).
 
 Every request, probes included, carries
 `Accept: text/markdown, text/plain;q=0.9, text/html;q=0.8, */*;q=0.5` and the
-same `User-Agent: llame/<version>`. A publisher that serves Markdown or plain
+same `User-Agent: stead/<version>`. A publisher that serves Markdown or plain
 text for agents is therefore used without a second request and without a local
 conversion.
 
@@ -331,7 +331,7 @@ refused ([selectors](../selectors.md#media-types-and-errors)).
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `invalid_path`             | the locator is not an absolute web URL, has a port that is not a number, carries userinfo, or targets `edit` or `write`                                                                                                                               |
 | `invalid_selector`         | the split-off suffix is outside the shipped selector grammar, any selector is applied to an image or PDF body, or a GitHub blob line anchor is reversed, names line 0, or accompanies a selector                                                      |
-| `executor_unavailable`     | instance configuration resolved no boot-time version for `User-Agent: llame/<version>`                                                                                                                                                                |
+| `executor_unavailable`     | instance configuration resolved no boot-time version for `User-Agent: stead/<version>`                                                                                                                                                                |
 | `headers_timeout`          | no response headers arrived within 10 seconds                                                                                                                                                                                                         |
 | `call_timeout`             | the call passed 30 seconds across its requests                                                                                                                                                                                                        |
 | `body_too_large`           | the body declared or streamed more than its applicable body bound                                                                                                                                                                                     |

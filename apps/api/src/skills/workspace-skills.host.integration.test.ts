@@ -2,7 +2,7 @@
  * Host Workspace skills through the host Machine's real daemon (host-as-machine
  * design D8, D12; remote-machines "Host Workspace skills come from the host
  * Machine daemon"): preparation snapshots the Workspace's three skill sources
- * from the built `llame-machine` child and installs a catalog whose Machine
+ * from the built `stead-machine` child and installs a catalog whose Machine
  * reads come from that snapshot, while an operator's own directories stay host
  * paths read in process.
  */
@@ -104,7 +104,7 @@ describe('host Workspace skills through the daemon', () => {
     );
 
     try {
-      await writeSkill(join(root, '.llame', 'skills'), 'release', 'Ship it');
+      await writeSkill(join(root, '.stead', 'skills'), 'release', 'Ship it');
       await writeSkill(operator, 'review', 'Review a diff');
 
       await withLocalDaemon([root], async (daemon) => {
@@ -127,7 +127,7 @@ describe('host Workspace skills through the daemon', () => {
         expect(snapshot.entries).toEqual([
           expect.objectContaining({
             name: 'release',
-            sourceDirectory: daemon.locator(join(root, '.llame', 'skills')),
+            sourceDirectory: daemon.locator(join(root, '.stead', 'skills')),
           }),
           expect.objectContaining({
             name: 'review',

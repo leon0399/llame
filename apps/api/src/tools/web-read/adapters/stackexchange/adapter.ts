@@ -1,7 +1,7 @@
 import { parseHTML } from 'linkedom';
 import { z } from 'zod';
 
-import type { StackexchangeWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { StackexchangeWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type {
   WebFetchFailure,
   WebRequestInit,

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "Code search"
-description: "Compares four source-search tools and lists mechanisms worth studying for a future llame semantic search tool, without treating that tool as decided."
+description: "Compares four source-search tools and lists mechanisms worth studying for a future Stead semantic search tool, without treating that tool as decided."
 tags: [code-search, semantic-search, prior-art, knowledge]
 status: draft
 observed:
@@ -52,7 +52,7 @@ sources:
 meaning.[^jevgrep][^xerj][^jegrep][^omp-find] All four GitHub repositories
 exist, and oh-my-pi's `docs/tools/find.md` is the semantic find page.
 `crates/pi-builtins/src/find.rs` in that repository is a POSIX `find` and is a
-different program. llame does
+different program. Stead does
 not ship a source semantic-search tool. Personal Knowledge reads the current
 files and has no Knowledge index or embedding
 projection.[^spec-knowledge] Hybrid search that does ship is conversation
@@ -102,7 +102,7 @@ judge failure is not evidence of absence and surfaces an error. Its CLI prints
 a shorter unavailable line and sets exit code 1. The jegrep binary built from
 the inspected commit, pointed at a closed local port, printed `no hits` and
 exited 0 after every judge request failed. jevgrep's judge-failure result was
-not run. A future llame tool that borrows the cascade needs its own rule for
+not run. A future Stead tool that borrows the cascade needs its own rule for
 that case.[^omp-find][^jegrep][^jevgrep]
 
 ## Tradeoffs worth naming
@@ -135,7 +135,7 @@ help when the question names a function. Fixed windows with overlap help prose
 and languages without a grammar. XERJ does both, and it widens a hit to an
 enclosing syntax node only for a listed subset of languages, with a byte cap.
 jevgrep parses four languages and chunks the rest at 12,000 bytes. jegrep and
-oh-my-pi use 8 KiB line-aligned windows and 384-byte sketches. llame Knowledge
+oh-my-pi use 8 KiB line-aligned windows and 384-byte sketches. Stead Knowledge
 is Markdown files, so a prose section is the nearer analog for that corpus. A
 workspace code search is a separate corpus and is not specified
 today.[^spec-knowledge][^xerj][^jevgrep][^jegrep]
@@ -162,7 +162,7 @@ responses.[^prior-study][^chat-search-spec]
 
 These are reading targets for a later proposal. They are not a selected
 design, an OpenSpec change, or a claim that any published speed or recall
-number transfers to llame.
+number transfers to Stead.
 
 1. Return verbatim spans with stable coordinates, and keep the generated
    answer in a later step that reads those spans under the existing
@@ -179,7 +179,7 @@ number transfers to llame.
    the content-hash half of that rule, and it refuses to trust mtime
    alone.[^chat-search-spec][^xerj]
 4. Keep a lexical leg that works with no model. XERJ's feature hash shows how
-   easy it is to label a lexical vector "semantic". Any llame name for a
+   easy it is to label a lexical vector "semantic". Any Stead name for a
    vector leg should say which embedder produced it.
 5. Bound model-facing output (hit count, bytes, and a coverage line). XERJ's
    MCP token budget and jevgrep's stdout cap are concrete shapes.

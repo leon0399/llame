@@ -41,16 +41,16 @@ after rebasing instead of merging blank lines by hand.
 [`LICENSE`](vendor/eslint-stylistic/LICENSE) and
 [`UPSTREAM.md`](vendor/eslint-stylistic/UPSTREAM.md). It typechecks under this
 package's strict `tsconfig.json` without `@ts-nocheck`; like the rest of
-`vendor/`, it is excluded from llame's lint rules. Its `UPSTREAM.md` is
+`vendor/`, it is excluded from Stead's lint rules. Its `UPSTREAM.md` is
 upstream's text: the `pnpm check` and `pnpm sync:skill-assets` steps and
 `require-readable-spacing-cli.test.ts` it names exist upstream only. That CLI
-test was not ported. In llame, `pnpm lint` runs the rule through the native
+test was not ported. In Stead, `pnpm lint` runs the rule through the native
 Oxlint CLI on every workspace, which covers plugin loading and rejection;
-repeated-fix stability has no llame test.
+repeated-fix stability has no Stead test.
 
 ## Deliberately not adopted from the current revision
 
-- The `effect/` plugin and its five rules. llame has no `effect` dependency and
+- The `effect/` plugin and its five rules. Stead has no `effect` dependency and
   no `effect` import, and the upstream skill says to register that group only
   for repositories that depend on Effect directly.
 
@@ -77,9 +77,9 @@ now a single-pass push/pop.
   the predicate names is exempted; a second `unknown` parameter in the same
   signature, or a predicate on a different parameter, is still flagged. The
   current upstream revision converged on the same exemption
-  (`isTypePredicateSubject`); llame's form is kept because it shares the
+  (`isTypePredicateSubject`); Stead's form is kept because it shares the
   predicate-naming helper with the option below, and upstream's test cases for
-  it are merged into llame's suite. The standard Oxlint `RuleTester`
+  it are merged into Stead's suite. The standard Oxlint `RuleTester`
   regression lives beside the rule.
 - Local correctness patch: `no-unknown-parameters` gains an options schema,
   mirroring `no-runtime-typeof`'s `allowInTypeGuards` shape (both booleans,
@@ -138,19 +138,19 @@ now a single-pass push/pop.
   upstream's cases.
 - Local policy patch: `no-module-mocking` reports only first-party specifiers;
   external npm packages stay mockable. Upstream never changed this rule's
-  logic, so the patch is llame's alone: without it the rule reports 32 sites in
+  logic, so the patch is Stead's alone: without it the rule reports 32 sites in
   this repository instead of 1.
 - Style-only divergence, applied to every vendored rule and helper:
   `Array<T>`/`ReadonlyArray<T>` rather than `T[]`/`readonly T[]`, because
   `typescript/array-type` is set to `generic` in the root `.oxlintrc.json`.
   Formatting is `oxfmt`. Neither changes behavior.
 - `shared/scope.ts` and `shared/function-parameters.ts` are adopted under
-  upstream's own file names, replacing llame's `resolve-variable.ts` and
+  upstream's own file names, replacing Stead's `resolve-variable.ts` and
   `function-like.ts`, so the next re-pull matches file for file.
   `FunctionLikeNode` is kept as a documented local export in
   `function-parameters.ts`; upstream repeats that union inline in four rules,
   which lets the four drift apart.
-- `shared/dictionary-types.ts` keeps llame's deletion of
+- `shared/dictionary-types.ts` keeps Stead's deletion of
   `isPopulatedObjectExpression`: upstream still exports it, but nothing in
   upstream or here imports it.
 - Local correctness patch: `shared/array-method.ts` recognizes `flat` and
@@ -167,7 +167,7 @@ now a single-pass push/pop.
   `no-unsafe-dictionary-type` reads a local `Record<string, unknown>` as the
   built-in. The valid regression case sits with the existing import-shadowing
   case in `no-unsafe-dictionary-type.test.ts`. Both patches were raised in
-  review of this reconciliation; neither construct appears in llame's own
+  review of this reconciliation; neither construct appears in Stead's own
   source today, so they are insurance for the vendored rule, not fixes for a
   live false positive.
 - `no-runtime-typeof.test.ts` adds loose-equality existence probes
@@ -198,7 +198,7 @@ still reports here and not upstream.
 
 Update by reviewing the upstream diff, running its `install.mjs` into a temporary
 directory, and reconciling every local patch above before replacement. Remove a
-local patch when upstream carries equivalent coverage. Keep llame-specific
+local patch when upstream carries equivalent coverage. Keep Stead-specific
 enablement and exceptions in Oxlint configuration, not in the vendored rule
 source.
 
@@ -208,28 +208,28 @@ source.
 [`stella/stella`](https://github.com/stella/stella/tree/main/.oxlint-plugins),
 fetched 2026-08-31. Which rules were taken, which were rejected, and the
 evidence for each, are recorded in
-[`docs/research/lint/2026-08-31-stella-oxlint-plugins.md`](https://github.com/leon0399/llame/blob/75735d28/docs/research/lint/2026-08-31-stella-oxlint-plugins.md),
+[`docs/research/lint/2026-08-31-stella-oxlint-plugins.md`](https://github.com/usestead/stead/blob/75735d28/docs/research/lint/2026-08-31-stella-oxlint-plugins.md),
 which was deleted from the tree and survives at that pinned commit only.
 
 | File                                   | Enforces                                                       |
 | -------------------------------------- | -------------------------------------------------------------- |
 | `stella-utils.ts`                      | Shared AST helpers every vendored rule imports (verbatim)      |
 | `require-timestamptz-column.ts`        | Drizzle timestamp columns go through `src/db/columns.ts`       |
-| `forbid-process-env-outside-env-ts.ts` | Settings come from `llame.config.json`, not bare `process.env` |
+| `forbid-process-env-outside-env-ts.ts` | Settings come from `stead.config.json`, not bare `process.env` |
 | `no-unsafe-inner-html.ts`              | Raw-HTML sinks carry a `safe-html:` provenance comment         |
 
 **Two edits per rule, and no others.** Upstream exports a one-rule plugin per
-file (`eslintCompatPlugin`); llame registers every rule through a single
+file (`eslintCompatPlugin`); Stead registers every rule through a single
 `index.ts`, so the wrapper becomes an exported `defineRule`. And the shared
 helper import is repointed from `./utils.ts` to `./stella-utils.ts`. Detection
 logic, options, messages, and documented boundaries are upstream's.
 
 **`vendor/` is a typecheck and lint boundary, deliberately.** Each file opens
-with `@ts-nocheck` and the directory is excluded from llame's own anti-slop
+with `@ts-nocheck` and the directory is excluded from Stead's own anti-slop
 rules in `.oxlintrc.json`. Upstream compiles under a looser configuration than
-llame's `strict`, and enforcing llame's opinions here would mean rewriting the
+Stead's `strict`, and enforcing Stead's opinions here would mean rewriting the
 code — which is what vendoring exists to avoid. Adapting a vendored rule to
-llame's style is how you lose the ability to re-pull it.
+Stead's style is how you lose the ability to re-pull it.
 
 What still guards these files: `registry.check.mjs` imports the built plugin and
 asserts the rules it exposes match the two rule directories, so a vendored file
@@ -244,9 +244,9 @@ warning and then lints on without any anti-slop rule. Every workspace read
 previous registry check, which compared file names to map keys without ever
 loading the module.
 
-**Local adaptation, not a patch to upstream logic:** llame has no `env.ts`, so
+**Local adaptation, not a patch to upstream logic:** Stead has no `env.ts`, so
 `forbid-process-env-outside-env-ts` is configured through its own `allowedFiles`
 option in `.oxlintrc.json` rather than upstream's default patterns.
 `require-timestamptz-column`'s message names `@/api/db/columns`, which is
-stella's path alias; llame's helper is at `apps/api/src/db/columns.ts` and is
+stella's path alias; Stead's helper is at `apps/api/src/db/columns.ts` and is
 imported relatively. The message is upstream's text, left unedited.

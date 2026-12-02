@@ -1,4 +1,4 @@
-import type { GithubWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { GithubWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebRequestInit } from '../../http-client';
 import {
   primaryFailure,

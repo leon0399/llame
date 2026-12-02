@@ -9,7 +9,7 @@ import {
   MachineUnavailableError,
 } from './machine-session-errors';
 
-function fixture(commandOutput = '/tmp/llame-machine/daemon.sock\n') {
+function fixture(commandOutput = '/tmp/stead-machine/daemon.sock\n') {
   const calls: Array<{
     readonly command: string;
     readonly args: ReadonlyArray<string>;
@@ -20,7 +20,7 @@ function fixture(commandOutput = '/tmp/llame-machine/daemon.sock\n') {
     [];
 
   const created = createLocalChildTransportFactory({
-    command: '/repo/apps/machine/dist/x86_64-unknown-linux-musl/llame-machine',
+    command: '/repo/apps/machine/dist/x86_64-unknown-linux-musl/stead-machine',
     env: {},
     runCommand: (command, args, options) => {
       calls.push({ command, args, env: options.env });
@@ -54,13 +54,13 @@ describe('createLocalChildTransportFactory', () => {
     expect(calls).toEqual([
       {
         command:
-          '/repo/apps/machine/dist/x86_64-unknown-linux-musl/llame-machine',
+          '/repo/apps/machine/dist/x86_64-unknown-linux-musl/stead-machine',
         args: ['attach', '--print-socket'],
         env: { LANG: 'C.UTF-8', TERM: 'dumb' },
       },
     ]);
     expect(connected.map(({ path }) => path)).toEqual([
-      '/tmp/llame-machine/daemon.sock',
+      '/tmp/stead-machine/daemon.sock',
     ]);
   });
 
@@ -68,7 +68,7 @@ describe('createLocalChildTransportFactory', () => {
     const calls: Array<{ readonly env: NodeJS.ProcessEnv }> = [];
 
     const created = createLocalChildTransportFactory({
-      command: 'llame-machine',
+      command: 'stead-machine',
       env: {
         PATH: '/usr/bin:/bin',
         HOME: '/home/operator',
@@ -76,9 +76,9 @@ describe('createLocalChildTransportFactory', () => {
         USER: 'operator',
         LOGNAME: 'operator',
         LANG: 'fr_FR.UTF-8',
-        LLAME_MACHINE_CONFIG_DIR: '/srv/llame/machine',
+        STEAD_MACHINE_CONFIG_DIR: '/srv/stead/machine',
         XDG_CONFIG_HOME: '/home/operator/.config',
-        POSTGRES_URL: 'postgres://secret@db/llame',
+        POSTGRES_URL: 'postgres://secret@db/stead',
         SENTRY_AUTH_TOKEN: 'release-token',
         SENTRY_DSN: 'https://example.invalid/42',
         SENTRY_ENVIRONMENT: 'test',
@@ -87,7 +87,7 @@ describe('createLocalChildTransportFactory', () => {
       runCommand: (_command, _args, options) => {
         calls.push({ env: options.env });
 
-        return '/tmp/llame-machine/daemon.sock';
+        return '/tmp/stead-machine/daemon.sock';
       },
       connect: () => new Socket(),
     });
@@ -100,7 +100,7 @@ describe('createLocalChildTransportFactory', () => {
       TMPDIR: '/tmp',
       USER: 'operator',
       LOGNAME: 'operator',
-      LLAME_MACHINE_CONFIG_DIR: '/srv/llame/machine',
+      STEAD_MACHINE_CONFIG_DIR: '/srv/stead/machine',
       XDG_CONFIG_HOME: '/home/operator/.config',
       SENTRY_DSN: 'https://example.invalid/42',
       SENTRY_ENVIRONMENT: 'test',
@@ -144,7 +144,7 @@ describe('createLocalChildTransportFactory', () => {
   it('refuses a command that names no program', () => {
     const created = createLocalChildTransportFactory({
       command: '  ',
-      runCommand: () => '/tmp/llame-machine/daemon.sock',
+      runCommand: () => '/tmp/stead-machine/daemon.sock',
       connect: () => new Socket(),
     });
 
@@ -152,7 +152,7 @@ describe('createLocalChildTransportFactory', () => {
       MachineUnavailableError,
     );
     expect(() => created.open({ name: 'host-a' })).toThrow(
-      'LLAME_MACHINE_COMMAND names no program to run.',
+      'STEAD_MACHINE_COMMAND names no program to run.',
     );
   });
 
@@ -166,7 +166,7 @@ describe('createLocalChildTransportFactory', () => {
   });
   it('maps attach exit status 78 to identity mismatch', () => {
     const created = createLocalChildTransportFactory({
-      command: 'llame-machine',
+      command: 'stead-machine',
       runCommand: () => {
         throw Object.assign(new Error('identity mismatch'), { status: 78 });
       },
@@ -180,7 +180,7 @@ describe('createLocalChildTransportFactory', () => {
 
   it('maps other attach failures to unreachable', () => {
     const created = createLocalChildTransportFactory({
-      command: 'llame-machine',
+      command: 'stead-machine',
       runCommand: () => {
         throw Object.assign(new Error('daemon unavailable'), { status: 1 });
       },

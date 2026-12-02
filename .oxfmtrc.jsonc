@@ -39,11 +39,11 @@
 
     // Local, gitignored files.
     "CLAUDE.local.md",
-    "apps/api/llame.config.json",
-    "apps/api/llame.config.jsonc",
-    "apps/api/llame.config.yaml",
-    "apps/api/llame.config.yml",
-    "apps/api/llame.config.toml",
+    "apps/api/stead.config.json",
+    "apps/api/stead.config.jsonc",
+    "apps/api/stead.config.yaml",
+    "apps/api/stead.config.yml",
+    "apps/api/stead.config.toml",
     "apps/web/next-env.d.ts",
 
     // Owned by external tools with their own canonical serialization.

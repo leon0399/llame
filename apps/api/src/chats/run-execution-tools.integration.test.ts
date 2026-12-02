@@ -90,7 +90,7 @@ import {
 } from './context-builder';
 import { mergeRetainedMedia } from '../media/attempt-media';
 import { toChatMessageResponse } from './dto/chats.dto';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import type { RunModelCapability } from '../runs/run-execution.service';
 import {
@@ -1142,7 +1142,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
 
     const skillName = 'workspace-skill';
     const skillDescription = 'Use the Workspace skill for this task.';
-    const skillDirectory = path.join(root, '.llame', 'skills', skillName);
+    const skillDirectory = path.join(root, '.stead', 'skills', skillName);
     mkdirSync(skillDirectory, { recursive: true });
     writeFileSync(
       path.join(skillDirectory, 'SKILL.md'),
@@ -1290,7 +1290,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
       path.join(tmpdir(), 'workspace-no-read-operator-'),
     );
 
-    const skillDirectory = path.join(root, '.llame', 'skills', 'guarded');
+    const skillDirectory = path.join(root, '.stead', 'skills', 'guarded');
 
     mkdirSync(skillDirectory, { recursive: true });
     writeFileSync(
@@ -3834,7 +3834,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
   });
 
   it('keeps kb:// locator attribution through events, settlement, reconstruction, and replay, and replays historical knowledge_read parts whole', async () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-run-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-run-'));
 
     const knowledgeSpaceService = new KnowledgeSpaceService(
       tenantDb,
@@ -4519,7 +4519,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
 
   it('keeps Knowledge search passage attribution through events, settlement, reconstruction, and bounded replay', async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), 'llame-knowledge-search-run-'),
+      path.join(tmpdir(), 'stead-knowledge-search-run-'),
     );
 
     const knowledgeSpaceService = new KnowledgeSpaceService(
@@ -6355,7 +6355,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
       writeFileSync(path.join(root, 'linked.md'), 'linked rules\n');
       symlinkSync(
         path.join(root, 'linked.md'),
-        path.join(root, space.id, 'LLAME.md'),
+        path.join(root, space.id, 'STEAD.md'),
       );
       put(space.id, 'CLAUDE.md', 'space rules\n');
       put(space.id, 'notes/lore/AGENTS.md', 'lore rules\n');
@@ -6404,7 +6404,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
         // and a candidate reached through a link is not selected at all.
         expect(bundle).not.toContain('above-the-space rules');
         expect(bundle).not.toContain('linked rules');
-        expect(bundle).not.toContain('LLAME.md');
+        expect(bundle).not.toContain('STEAD.md');
 
         // The candidate reads are audited under `instructions` with the same
         // kb locators.

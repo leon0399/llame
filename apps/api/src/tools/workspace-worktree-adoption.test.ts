@@ -30,8 +30,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: 'repo-1',
     ownerUserId: 'owner-1',
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     ...overrides,
@@ -48,7 +48,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: 'owner-1',
     repositoryId: 'repo-1',
     executorId: 'worktree-host',
-    path: '/home/me/src/llame',
+    path: '/home/me/src/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'main',
@@ -65,11 +65,11 @@ function inspection(
 ): GitInspectSuccess {
   return {
     status: 'ok',
-    toplevel: '/home/me/src/llame',
-    commonDir: '/home/me/src/llame/.git',
+    toplevel: '/home/me/src/stead',
+    commonDir: '/home/me/src/stead/.git',
     linked: false,
     mainWorktree: null,
-    remotes: [{ name: 'origin', url: 'git@github.com:leon0399/llame.git' }],
+    remotes: [{ name: 'origin', url: 'git@github.com:usestead/stead.git' }],
     branch: 'main',
     head: 'a'.repeat(40),
     ...overrides,
@@ -80,8 +80,8 @@ function source(overrides: Partial<AdoptionSource> = {}): AdoptionSource {
   return {
     ownerUserId: 'owner-1',
     executorId: 'worktree-host',
-    mainClone: '/home/me/src/llame',
-    mainPath: '/home/me/src/llame',
+    mainClone: '/home/me/src/stead',
+    mainPath: '/home/me/src/stead',
     inspection: inspection(),
     ...overrides,
   };
@@ -125,7 +125,7 @@ describe('adoptSource', () => {
 
     const main = checkoutRow({
       id: 'checkout-main',
-      path: '/home/me/src/llame',
+      path: '/home/me/src/stead',
     });
 
     const repository = repositoryRow();
@@ -295,7 +295,7 @@ describe('adoptSource', () => {
     const stubs = catalog();
     stubs.createCheckout.mockImplementation((input) =>
       Promise.resolve(
-        input.path === '/home/me/src/llame'
+        input.path === '/home/me/src/stead'
           ? { ...checkoutRow(input), id: 'checkout-main' }
           : checkoutRow({ ...input, id: 'checkout-linked' }),
       ),
@@ -305,8 +305,8 @@ describe('adoptSource', () => {
       inspection: inspection({
         toplevel: '/home/me/src/other',
         linked: true,
-        mainWorktree: '/home/me/src/llame',
-        branch: 'llame/other',
+        mainWorktree: '/home/me/src/stead',
+        branch: 'stead/other',
       }),
     });
 
@@ -318,7 +318,7 @@ describe('adoptSource', () => {
         path: '/home/me/src/other',
         kind: 'worktree',
         parentCheckoutId: 'checkout-main',
-        branch: 'llame/other',
+        branch: 'stead/other',
         origin: 'adopted',
       }),
     );
@@ -330,7 +330,7 @@ describe('adoptSource', () => {
     const adoption = source({
       inspection: inspection({
         linked: true,
-        mainWorktree: '/home/me/src/llame',
+        mainWorktree: '/home/me/src/stead',
       }),
     });
 

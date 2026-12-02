@@ -133,13 +133,13 @@ tools, cache-aware context changes, and the separate experimental Durable runtim
    top-level identities. Forking clones the whole tree or one branch and
    validates lane config and tip
    integrity[^packages-agent-src-harness-session-fork-ts-l29-l121]. Moderate
-   confidence as a comparison for how llame represents child agents (#765) under
+   confidence as a comparison for how Stead represents child agents (#765) under
    one Chat without a second session system.
 3. **Four-phase tool execution.** Prepare, hook decision, gated execution, and
    finalize are separate
    steps[^packages-agent-src-harness-execution-tools-ts-l76-l176], and a
    synchronous gate admits each effect and supports cooperative abort. Moderate
-   confidence for llame's `runTool()` structure, which already has the same
+   confidence for Stead's `runTool()` structure, which already has the same
    gates in one function.
 4. **Go and Zen are separate providers over one generated wire table.**
    `opencode-go` and `opencode` are distinct provider ids sharing
@@ -162,8 +162,8 @@ tools, cache-aware context changes, and the separate experimental Durable runtim
    generated shards from the bundled catalogue, with an overlay fetched from
    pi.dev at most every four hours and cached
    locally[^packages-coding-agent-src-core-remote-catalog-provider-ts-l6-l12][^packages-coding-agent-src-core-remote-catalog-provider-ts-l66-l83][^packages-coding-agent-src-core-model-runtime-ts-l185-l192].
-   Moderate confidence for llame's provider-type model: the transferable part is
-   the table, not the generation pipeline, and llame's `openai-completions` type
+   Moderate confidence for Stead's provider-type model: the transferable part is
+   the table, not the generation pipeline, and Stead's `openai-completions` type
    already carries the `baseUrl` this needs.
 5. **Three-layer session identity, two wire repairs, and fail-fast quota.** The
    header is written in three layers: the provider wrapper of item 1, which still
@@ -192,7 +192,7 @@ tools, cache-aware context changes, and the separate experimental Durable runtim
    `FreeUsageLimitError`, and monthly-limit wording are non-retryable provider
    limits rather than transient
    throttles[^packages-ai-src-utils-retry-ts-l7-l20]. High confidence for
-   llame's Go provider (#809): header injection belongs in a provider wrapper,
+   Stead's Go provider (#809): header injection belongs in a provider wrapper,
    the value belongs to durable Chat identity, and per-lane namespacing is the
    precedent for child agents.
 
@@ -204,7 +204,7 @@ tools, cache-aware context changes, and the separate experimental Durable runtim
   so a misbehaving extension degrades silently.
 - No sandbox and no MCP. Extensions are in-process TypeScript with the OS user's
   full permissions; "project trust" gates whether project settings load, not
-  what a tool may do[^packages-coding-agent-docs-security-md-l9-l25]. llame's
+  what a tool may do[^packages-coding-agent-docs-security-md-l9-l25]. Stead's
   allowlist and tenancy model has no counterpart here.
 
 [^packages-ai-src-providers-opencode-headers-ts-l9-l24]: [`withOpenCodeSessionHeader`](https://github.com/badlogic/pi-mono/blob/f9bcd351dc3cedf989bc5fc0f8aa012db5737df2/packages/ai/src/providers/opencode-headers.ts#L9-L24)

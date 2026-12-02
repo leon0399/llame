@@ -10,7 +10,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { type ProductIdentityReader } from '../instance-config/product-identity';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
@@ -27,7 +27,7 @@ const CODEX_MODEL_ID = 'system:codex:gpt-test';
 
 function configuredCodexModels(): ModelsService {
   const instanceConfig: InstanceConfigReader & ProductIdentityReader = {
-    productUserAgent: 'llame/0.0.0-test',
+    productUserAgent: 'stead/0.0.0-test',
     config: {
       ...BUILT_IN_DEFAULTS,
       defaults: {

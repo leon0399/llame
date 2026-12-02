@@ -27,8 +27,8 @@ import { isRecord } from '@workspace/runtime-safety';
 import { type Message } from '../db/schema';
 import { type ContextItemPart, isContextItemPart } from './context-item';
 import { TenantDbService } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type ChatModelSelection } from '../models/model-selection';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
@@ -106,7 +106,7 @@ const SONNET = {
 
 const FAST = catalogEntry(FAST_ID, 'openai');
 
-const CONFIG: LlameConfig = {
+const CONFIG: SteadConfig = {
   ...BUILT_IN_DEFAULTS,
   defaults: { selector: '@coding', titleGenerationSelector: null },
   providers: [
@@ -202,7 +202,7 @@ describeIfDb('Continue on the next candidate', () => {
 
     const instanceConfig: InstanceConfigReader & {
       productUserAgent: string;
-    } = { config: CONFIG, productUserAgent: 'llame/next-candidate-test' };
+    } = { config: CONFIG, productUserAgent: 'stead/next-candidate-test' };
 
     models = new ModelsService(instanceConfig, null);
 

@@ -4,7 +4,7 @@ status: accepted
 
 # The model is told when output it already sent is cut from a reply that continues
 
-When llame cuts output that the model already streamed and then asks the same
+When Stead cuts output that the model already streamed and then asks the same
 model to go on in that reply, the next request says so in a context item. The
 first case is the `provider-failure` notice. After a send fails with a started
 tool call, the notice follows the last kept tool result. It states that the
@@ -14,7 +14,7 @@ last result is not kept.
 We chose this because a cut in the middle of a reply reads like the model's own
 choice. Without the notice, a model whose sentence vanished after a tool result
 sees a reply that simply stopped there. It may then repeat work, or claim
-progress it never reported. llame already tells the model when an owner
+progress it never reported. Stead already tells the model when an owner
 interrupt stops its step.
 
 The notice is stored in the reply in every outcome that the Run decides: when
@@ -46,6 +46,6 @@ the model does not receive again.
   `context-injection`.
 
 This was decided in the grilling for
-[continue a Run after a send that broke with started tool calls](https://github.com/leon0399/llame/issues/1828),
+[continue a Run after a send that broke with started tool calls](https://github.com/usestead/stead/issues/1828),
 and shaped the started-call rules of
 [`provider-failures`](../../openspec/specs/provider-failures/spec.md).

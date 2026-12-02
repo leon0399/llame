@@ -7,7 +7,7 @@ import { PgBossService } from '@wavezync/nestjs-pgboss';
 import { type Db, TenantDbService } from '../db/tenant-db.service';
 import { QueueModule } from '../queue/queue.module';
 import { QUEUE, type Queue } from '../queue/queue';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { RunDispatchService } from './run-dispatch.service';
 import { type RunJob } from './run-queues';
 import { RunEnqueueCollisionError } from './run-enqueue-collision-error';
@@ -27,7 +27,7 @@ describe('Run enqueue transaction boundary — real Postgres + pg-boss', () => {
   let queue: Queue;
   let pgBoss: PgBossService;
   let dispatch: RunDispatchService;
-  const queueSchema = `${process.env['LLAME_TEST_SCHEMA_PREFIX'] ?? 'llame_t'}_run_enqueue_${crypto.randomUUID().slice(0, 8)}`;
+  const queueSchema = `${process.env['STEAD_TEST_SCHEMA_PREFIX'] ?? 'stead_t'}_run_enqueue_${crypto.randomUUID().slice(0, 8)}`;
 
   const job = (runId: string): RunJob => ({
     runId,
@@ -70,7 +70,7 @@ describe('Run enqueue transaction boundary — real Postgres + pg-boss', () => {
     pgBoss = app.get(PgBossService);
     dispatch = new RunDispatchService(
       queue,
-      { config: BUILT_IN_DEFAULTS, productUserAgent: 'llame/test' },
+      { config: BUILT_IN_DEFAULTS, productUserAgent: 'stead/test' },
       new TenantDbService(db),
     );
   });

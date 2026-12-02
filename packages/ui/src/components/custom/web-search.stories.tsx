@@ -23,12 +23,12 @@ const meta = {
     ),
   ],
   args: {
-    input: { query: "llame web search" },
+    input: { query: "stead web search" },
     output: {
       status: "success",
       kind: "results",
       engine: "brave",
-      query: "llame web search",
+      query: "stead web search",
       results: [],
     },
     errorText: undefined,
@@ -48,10 +48,10 @@ const resultsOutput = {
   status: "success" as const,
   kind: "results" as const,
   engine: "brave",
-  query: "llame web search",
+  query: "stead web search",
   results: [
     {
-      title: "Llame release notes",
+      title: "Stead release notes",
       url: "https://example.com/releases",
       published: "2026-10-08",
       snippet: "A concise overview of the latest release.",
@@ -86,7 +86,7 @@ export const Results: Story = {
     await userEvent.click(canvas.getByRole("button", { name: /web_search/iu }));
 
     const releaseNotes = canvas.getByRole("button", {
-      name: outboundLinkName("Llame release notes"),
+      name: outboundLinkName("Stead release notes"),
     });
 
     await expect(releaseNotes).toBeInTheDocument();
@@ -139,7 +139,7 @@ export const Answer: Story = {
       status: "success" as const,
       kind: "answer" as const,
       engine: "perplexity",
-      query: "what changed in llame search",
+      query: "what changed in stead search",
       answer: "**The answer** is concise.\n\nIt includes *context*.",
       citations: [
         { title: "Search design", url: "https://example.com/design" },

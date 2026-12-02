@@ -20,7 +20,7 @@ import { getFontCssVariables } from "@/lib/appearance/font/service";
 // Each area names its pages through this template; a chat page sets its own
 // title from the chat (ChatHeader).
 export const metadata: Metadata = {
-  title: { default: "llame", template: "%s · llame" },
+  title: { default: "Stead", template: "%s · Stead" },
 };
 
 const fontGeist = Geist({

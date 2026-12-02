@@ -91,19 +91,19 @@ async function body<T>(response: APIResponse, label: string): Promise<T> {
  */
 function createClone(label: string): string {
   const directory = fs.mkdtempSync(
-    path.join(os.tmpdir(), `llame-e2e-${label}-`),
+    path.join(os.tmpdir(), `stead-e2e-${label}-`),
   );
 
   const git = (...args: Array<string>) =>
     execFileSync("git", args, { cwd: directory, stdio: "ignore" });
 
   git("init", "-b", "main");
-  git("config", "user.email", "e2e@llame.test");
-  git("config", "user.name", "llame e2e");
+  git("config", "user.email", "e2e@stead.test");
+  git("config", "user.name", "stead e2e");
   fs.writeFileSync(path.join(directory, "README.md"), `# ${label}\n`);
   git("add", "README.md");
   git("commit", "-m", "Initial commit");
-  git("remote", "add", "origin", `https://example.test/llame/${label}.git`);
+  git("remote", "add", "origin", `https://example.test/stead/${label}.git`);
 
   return directory;
 }
@@ -135,7 +135,7 @@ async function startProject(
       headers: ownerHeaders(account),
       data: {
         repositoryId: checkout.repositoryId,
-        alias: "llame",
+        alias: "stead",
         isPrimary: true,
       },
     }),
@@ -358,7 +358,7 @@ test.describe("chat start location (browser, full stack)", () => {
     const worktree = worktrees.find((row) => row.chatIds.includes(chatId));
     expect(worktree?.kind).toBe("worktree");
     // The placement rule puts it beside the clone, never inside it.
-    expect(worktree?.path).toContain("/.llame-worktrees/");
+    expect(worktree?.path).toContain("/.stead-worktrees/");
     const chat = await readChat(request, account, chatId);
     expect(chat.workspace.root).toBe(worktree?.path);
   });
@@ -372,7 +372,7 @@ test.describe("chat start location (browser, full stack)", () => {
     // The declared Machine never answers, but its checkout is a row like any
     // other, so the Machine level offers it and the create can name it.
     runSeedSql(
-      `INSERT INTO checkouts (owner_user_id, repository_id, executor_id, path, kind, branch, origin) VALUES ('${account.id}', '${started.checkout.repositoryId}', '${OFFICE_MACHINE}', 'machine://${OFFICE_MACHINE}/srv/src/llame-e2e', 'main', 'main', 'registered');`,
+      `INSERT INTO checkouts (owner_user_id, repository_id, executor_id, path, kind, branch, origin) VALUES ('${account.id}', '${started.checkout.repositoryId}', '${OFFICE_MACHINE}', 'machine://${OFFICE_MACHINE}/srv/src/stead-e2e', 'main', 'main', 'registered');`,
       account.id,
     );
 
@@ -429,12 +429,12 @@ test.describe("chat start location (browser, full stack)", () => {
     // (owner, executor, path) is unique, and both tests share the worker's
     // account when they land in one worker.
     runSeedSql(
-      `INSERT INTO checkouts (owner_user_id, repository_id, executor_id, path, kind, branch, origin) VALUES ('${account.id}', '${started.checkout.repositoryId}', '${OFFICE_MACHINE}', 'machine://${OFFICE_MACHINE}/srv/src/llame-e2e-outdated', 'main', 'main', 'registered');`,
+      `INSERT INTO checkouts (owner_user_id, repository_id, executor_id, path, kind, branch, origin) VALUES ('${account.id}', '${started.checkout.repositoryId}', '${OFFICE_MACHINE}', 'machine://${OFFICE_MACHINE}/srv/src/stead-e2e-outdated', 'main', 'main', 'registered');`,
       account.id,
     );
 
     const daemonWarning =
-      "Update the llame-machine daemon on that Machine to use git operations.";
+      "Update the stead-machine daemon on that Machine to use git operations.";
 
     // No local double can answer an outdated protocol, so the create answers
     // the status the hub produces for a daemon without the typed git methods.
@@ -477,7 +477,7 @@ test.describe("chat start location (browser, full stack)", () => {
     await pillCell(page, "Machine").click();
     await expect(
       page.getByRole("menuitemradio", {
-        name: new RegExp(`^${OFFICE_MACHINE}: Update the llame-machine`),
+        name: new RegExp(`^${OFFICE_MACHINE}: Update the stead-machine`),
       }),
     ).toBeDisabled();
   });

@@ -432,10 +432,10 @@ branch, and the base commit.
 
 #### Scenario: A local clone produces a worktree binding
 
-- **WHEN** a Chat calls `enter_workspace` with `path` `/home/dev/src/llame` and
+- **WHEN** a Chat calls `enter_workspace` with `path` `/home/dev/src/stead` and
   `worktree: {}`
 - **THEN** the call creates a directory under
-  `/home/dev/src/.llame-worktrees/llame/`, starts a branch for it, and binds that
+  `/home/dev/src/.stead-worktrees/stead/`, starts a branch for it, and binds that
   directory as the Workspace root
 - **AND** the result names the worktree root, the generated branch, and the base
   commit
@@ -445,12 +445,12 @@ branch, and the base commit.
 - **WHEN** a Chat calls `enter_workspace` with a source clone and the name
   `calm-otter-9f2c`
 - **THEN** the owner has a worktree checkout at the new directory with branch
-  `llame/calm-otter-9f2c`, whose parent is the main checkout of the source clone
+  `stead/calm-otter-9f2c`, whose parent is the main checkout of the source clone
 - **AND** a lease for that checkout names the Chat
 
 #### Scenario: A worktree call always switches the binding
 
-- **WHEN** a Chat bound to `/home/dev/src/llame` calls `enter_workspace` with
+- **WHEN** a Chat bound to `/home/dev/src/stead` calls `enter_workspace` with
   that path and `worktree`
 - **THEN** the call creates a worktree and binds the new directory as a target
   root that differs from the current root
@@ -462,7 +462,7 @@ An omitted `name` MUST generate `<adjective>-<noun>-<4 hex>`, and the call MUST
 use a supplied `name` as written. A `name` MUST NOT start with `-`, MUST NOT
 contain a `.` or `..` segment, and MUST pass the git branch-name rules. The
 directory slug MUST replace each `/` in the name with `-`. The branch MUST be
-`llame/<name>`, or the name itself when it contains `/`. An omitted `baseRef`
+`stead/<name>`, or the name itself when it contains `/`. An omitted `baseRef`
 MUST use the source HEAD. A `baseRef` MUST NOT start with `-`, and the call MUST
 NOT fetch or use the network.
 
@@ -472,7 +472,7 @@ NOT fetch or use the network.
   `worktree.name`
 - **THEN** the call uses a generated name in the form
   `<adjective>-<noun>-<4 hex>`
-- **AND** the branch is `llame/<generated name>`
+- **AND** the branch is `stead/<generated name>`
 
 #### Scenario: Generated names do not collide
 
@@ -514,9 +514,9 @@ NOT fetch or use the network.
 ### Requirement: Worktree placement follows the source clone and its worktree base
 
 The worktree directory MUST be
-`<parent>/.llame-worktrees/<display name>/<slug>`. `<parent>` MUST be the parent
+`<parent>/.stead-worktrees/<display name>/<slug>`. `<parent>` MUST be the parent
 of the real path of the source clone. A `worktree_base` on the main checkout MUST replace
-`<parent>/.llame-worktrees`. The call MUST canonicalize the directory by its
+`<parent>/.stead-worktrees`. The call MUST canonicalize the directory by its
 deepest ancestor that exists. The daemon MUST confirm that the real path of the
 new directory equals the decided directory before any copy. A difference MUST
 keep the new worktree and MUST fail as `copy_failed`, which the call reports as
@@ -526,33 +526,33 @@ MUST remove the new worktree and MUST fail as `worktree_failed`.
 
 #### Scenario: The default placement uses the clone parent
 
-- **WHEN** the source clone's main tree is `/home/dev/src/llame` and a
+- **WHEN** the source clone's main tree is `/home/dev/src/stead` and a
   Chat calls `enter_workspace` with that path and `worktree`
 - **THEN** the worktree directory is
-  `/home/dev/src/.llame-worktrees/llame/<slug>`
-- **AND** no directory is created inside `/home/dev/src/llame`
+  `/home/dev/src/.stead-worktrees/stead/<slug>`
+- **AND** no directory is created inside `/home/dev/src/stead`
 
 #### Scenario: A worktree base replaces the worktree directory
 
-- **WHEN** the main checkout of `/srv/work/llame` stores the `worktree_base`
+- **WHEN** the main checkout of `/srv/work/stead` stores the `worktree_base`
   `/srv/trees` and a Chat calls `enter_workspace` with that `path` and `worktree`
-- **THEN** the worktree is created under `/srv/trees/llame/`
-- **AND** no directory is created under `/srv/work/.llame-worktrees`
+- **THEN** the worktree is created under `/srv/trees/stead/`
+- **AND** no directory is created under `/srv/work/.stead-worktrees`
 
 #### Scenario: A subdirectory path places the worktree beside the clone
 
 - **WHEN** a Chat calls `enter_workspace` with `path`
-  `/home/dev/src/llame/apps/web` and `worktree`
-- **THEN** the source clone is `/home/dev/src/llame`
+  `/home/dev/src/stead/apps/web` and `worktree`
+- **THEN** the source clone is `/home/dev/src/stead`
 - **AND** the worktree directory is under
-  `/home/dev/src/.llame-worktrees/llame/`
+  `/home/dev/src/.stead-worktrees/stead/`
 
 #### Scenario: A symlinked worktree parent is decided on its canonical form
 
-- **WHEN** `/home/operator/src/.llame-worktrees` is a symlink to
+- **WHEN** `/home/operator/src/.stead-worktrees` is a symlink to
   `/tmp/elsewhere`, and a Chat calls `enter_workspace` with
-  `/home/operator/src/llame` and `worktree: { name: "clear-field-0192" }`
-- **THEN** the call decides `/tmp/elsewhere/llame/clear-field-0192` as the
+  `/home/operator/src/stead` and `worktree: { name: "clear-field-0192" }`
+- **THEN** the call decides `/tmp/elsewhere/stead/clear-field-0192` as the
   worktree directory
 - **AND** the real path of the new directory equals that decided directory
 
@@ -584,10 +584,10 @@ use its main clone as source and parent.
 #### Scenario: An unregistered clone is adopted
 
 - **WHEN** a Chat calls `enter_workspace` with `worktree` and the path
-  `/home/dev/src/llame`, whose remote is `git@github.com:leon0399/llame.git`,
+  `/home/dev/src/stead`, whose remote is `git@github.com:usestead/stead.git`,
   and the owner has no record of that remote
-- **THEN** the owner has a repository for `github.com/leon0399/llame`
-- **AND** the owner has a main checkout for `/home/dev/src/llame` with origin
+- **THEN** the owner has a repository for `github.com/usestead/stead`
+- **AND** the owner has a main checkout for `/home/dev/src/stead` with origin
   `adopted`
 - **AND** the worktree checkout refers to that main checkout
 
@@ -612,11 +612,11 @@ use its main clone as source and parent.
 #### Scenario: A linked-worktree source uses its main clone
 
 - **WHEN** the submitted `path` is a linked worktree of
-  `/home/dev/src/llame`, and a Chat calls `enter_workspace` with it and
+  `/home/dev/src/stead`, and a Chat calls `enter_workspace` with it and
   `worktree`
-- **THEN** the call uses `/home/dev/src/llame` as the source and the parent
+- **THEN** the call uses `/home/dev/src/stead` as the source and the parent
 - **AND** the new worktree directory is under
-  `/home/dev/src/.llame-worktrees/llame/`
+  `/home/dev/src/.stead-worktrees/stead/`
 
 #### Scenario: Two concurrent calls adopt one clone once
 

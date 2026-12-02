@@ -5,7 +5,7 @@ status: accepted
 # A model switch within a Run opens a new segment
 
 When a Run moves to another model partway through, the reply in progress
-closes. The new model continues the same Run in a new reply. llame already
+closes. The new model continues the same Run in a new reply. Stead already
 starts a segment this way when a steer or interrupt reaches a live Run.
 
 Each reply is therefore served by exactly one model. Reasoning replay, usage,
@@ -33,5 +33,5 @@ names the previous model.
   sent on another.
 
 This was decided in
-[Per-request model identity and cross-wire history](https://github.com/leon0399/llame/issues/1755),
-for [model roles with fallback chains](https://github.com/leon0399/llame/issues/1772).
+[Per-request model identity and cross-wire history](https://github.com/usestead/stead/issues/1755),
+for [model roles with fallback chains](https://github.com/usestead/stead/issues/1772).

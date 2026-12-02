@@ -4,7 +4,7 @@
  * stream names, and the candidates a `model.superseded` window removes.
  *
  * A wire can reuse one adapter id for several parts (a reasoning → tool →
- * reasoning step under a constant id), so the UI id is llame-owned and counted
+ * reasoning step under a constant id), so the UI id is Stead-owned and counted
  * per kind, and a boundary is decided by two DEFINED adapter ids that differ —
  * an absent id is "no information" and never one.
  */

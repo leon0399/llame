@@ -28,7 +28,7 @@ export async function fetchChatGitState(chatId: string) {
 
 /**
  * Read while the Session details panel is open on a bound Chat. The state
- * changes outside llame, so it is always stale: opening the panel and
+ * changes outside Stead, so it is always stale: opening the panel and
  * focusing the window read it again. It is never polled.
  */
 export function useChatGitStateQuery(

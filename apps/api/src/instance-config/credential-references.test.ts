@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { OpenAICodexProviderConfig, ProviderConfig } from './llame-config';
+import type { OpenAICodexProviderConfig, ProviderConfig } from './stead-config';
 import { collectCredentialReferences } from './credential-references';
 
 const codexCredentialProvider: OpenAICodexProviderConfig = {

@@ -68,12 +68,12 @@ The daemon MUST report effective file addresses and directory roots in its path-
 
 ### Requirement: The daemon adds the Machine instruction file by convention
 
-The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can resolve the address. It MUST report that address as the Machine instruction file even if the file is missing. It MUST NOT require a setting or write the entry to the configuration file.
+The daemon MUST add `STEAD.md` beside `config.toml` as an exact entry if it can resolve the address. It MUST report that address as the Machine instruction file even if the file is missing. It MUST NOT require a setting or write the entry to the configuration file.
 
 #### Scenario: The configuration directory determines the path
 
-- **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `LLAME.md`
-- **THEN** the path-list response reports `/srv/machine/LLAME.md` as an exact entry and the Machine instruction file path
+- **WHEN** the daemon uses `/srv/machine/config.toml` and that directory holds no `STEAD.md`
+- **THEN** the path-list response reports `/srv/machine/STEAD.md` as an exact entry and the Machine instruction file path
 - **AND** the list of directory roots does not change
 
 #### Scenario: The convention does not register the configuration directory
@@ -84,7 +84,7 @@ The daemon MUST add `LLAME.md` beside `config.toml` as an exact entry if it can 
 
 ### Requirement: A connection attaches to the running daemon or starts it
 
-Every connection to a Machine MUST first run `llame-machine attach --print-socket`.
+Every connection to a Machine MUST first run `stead-machine attach --print-socket`.
 The command MUST start the daemon of its OS account when no daemon holds the
 daemon lock, wait for its socket, and print that socket's absolute path. The
 installation MUST connect to that Unix socket directly for the host Machine,
@@ -108,9 +108,9 @@ or through an SSH Unix-socket forward for another Machine.
 ### Requirement: The daemon state is private to its OS account
 
 The daemon MUST keep its socket, its lock, and its job directories under
-`LLAME_MACHINE_STATE_DIR` when that nonempty operator override is set.
-Otherwise it MUST use `$XDG_STATE_HOME/llame-machine`, or
-`~/.local/state/llame-machine` when that variable is unset. The directory
+`STEAD_MACHINE_STATE_DIR` when that nonempty operator override is set.
+Otherwise it MUST use `$XDG_STATE_HOME/stead-machine`, or
+`~/.local/state/stead-machine` when that variable is unset. The directory
 MUST have mode 0700. One daemon MUST serve one OS account, and installations
 that share a box MUST use separate accounts.
 
@@ -125,7 +125,7 @@ The daemon MUST serve `stead.machine.bootstrap.v1.BootstrapService.GetInfo`. The
 
 At each successful handshake, the installation MUST record those facts and their capture time. It MUST record the total disk of each registered directory root that `MachineService.ListPaths` reports. Exact entries MUST NOT contribute disk facts.
 
-`llame-machine info` MUST print the instance id, release version, build id, and protocol version. `llame-machine --version` MUST print the release version. During alpha, capabilities MUST remain informational. The exact protocol-version match MUST decide which calls the installation can make. If a main-service method answers UNIMPLEMENTED, the installation MUST report update required. CI MUST refuse a bootstrap package break unless the change records a reviewed exception.
+`stead-machine info` MUST print the instance id, release version, build id, and protocol version. `stead-machine --version` MUST print the release version. During alpha, capabilities MUST remain informational. The exact protocol-version match MUST decide which calls the installation can make. If a main-service method answers UNIMPLEMENTED, the installation MUST report update required. CI MUST refuse a bootstrap package break unless the change records a reviewed exception.
 
 #### Scenario: Facts refresh at each handshake
 

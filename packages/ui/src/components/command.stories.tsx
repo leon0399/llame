@@ -190,7 +190,7 @@ export const InlineInput: Story = {
       <CommandInput variant="inline" placeholder="Repository name" />
       <CommandList>
         <CommandGroup heading="Your repositories">
-          <CommandItem>llame</CommandItem>
+          <CommandItem>stead</CommandItem>
           <CommandItem>website</CommandItem>
         </CommandGroup>
       </CommandList>
@@ -202,7 +202,7 @@ export const InlineInput: Story = {
     await userEvent.type(input, "web");
     await expect(canvas.getByRole("option", { name: "website" })).toBeVisible();
     await expect(
-      canvas.queryByRole("option", { name: "llame" }),
+      canvas.queryByRole("option", { name: "stead" }),
     ).not.toBeInTheDocument();
   },
 };

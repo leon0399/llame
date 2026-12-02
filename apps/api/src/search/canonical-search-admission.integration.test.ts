@@ -5,7 +5,7 @@ import { type Sql } from 'postgres';
 
 import { AppModule } from '../app.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import { PgBossQueueService } from '../queue/pgboss-queue.service';
 import { WorkerModule } from '../worker.module';

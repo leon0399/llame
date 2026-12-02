@@ -25,11 +25,11 @@ sources:
 
 - **Stack:** Rust workspace with Python and Svelte/Tauri components; MIT; abandoned
 
-ELAI is an archive of an abandoned harness experiment. Its value is accounting discipline: the author separates design goals, existing source, recorded fixtures, and claims that were never rebuilt or rerun, and the README explicitly says its enforcement model is a goal rather than proof that every path enforced it. That makes ELAI a negative reference for llame's evidence and completion contracts, not a runtime architecture to adopt.
+ELAI is an archive of an abandoned harness experiment. Its value is accounting discipline: the author separates design goals, existing source, recorded fixtures, and claims that were never rebuilt or rerun, and the README explicitly says its enforcement model is a goal rather than proof that every path enforced it. That makes ELAI a negative reference for Stead's evidence and completion contracts, not a runtime architecture to adopt.
 
 **Study**
 
-1. **F25: Reproducible evidence.** The benchmark guide[^benchmarks-md-l60-l70] requires the chain harness -> exact fixture -> saved result -> limitations and rejects registry or plan state as measurement. Use that evidence chain when evaluating llame changes.
+1. **F25: Reproducible evidence.** The benchmark guide[^benchmarks-md-l60-l70] requires the chain harness -> exact fixture -> saved result -> limitations and rejects registry or plan state as measurement. Use that evidence chain when evaluating Stead changes.
 2. **F26: Explicit unmeasured state.** `ViewStatus::Unmeasured`[^elai-cc-crates-orchestrator-src-governance-coverage-rs-l133-l145] makes missing producers and unreadable or empty evidence an explicit state instead of a synthetic score.
 3. **F27: Default-off feature ownership.** The wire-dark flag schema[^elai-cc-wire-dark-allowlist-toml-l1-l28] requires an owner, expiry, promotion plan, and smoke test for default-off paths.
 

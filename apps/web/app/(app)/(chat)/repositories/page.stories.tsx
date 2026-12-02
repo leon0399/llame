@@ -8,7 +8,7 @@ import {
   clearFieldWorktree,
   devboxClone,
   hostClone,
-  llame,
+  stead,
   routeFetch,
 } from "../projects/[id]/project-repository-story-support";
 
@@ -26,14 +26,14 @@ const meta = {
   ),
   beforeEach: () => {
     const linked: RepositoryListResponse = {
-      ...llame,
+      ...stead,
       projects: [
-        { projectId: "p1", name: "Research", alias: "llame", archivedAt: null },
+        { projectId: "p1", name: "Research", alias: "stead", archivedAt: null },
       ],
     };
 
     const unlinked: RepositoryListResponse = {
-      ...llame,
+      ...stead,
       id: "unlinked",
       displayName: "Unlinked repository",
       projects: [],
@@ -58,7 +58,7 @@ export const OwnedCatalog: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(
-      await view.findByRole("heading", { name: "llame" }),
+      await view.findByRole("heading", { name: "stead" }),
     ).toBeVisible();
     await expect(
       view.getByRole("heading", { name: "Unlinked repository" }),
@@ -69,7 +69,7 @@ export const OwnedCatalog: Story = {
     );
     await expect(view.getByText("No Project")).toBeVisible();
     // Each clone reads its live worktrees on mount; nothing to expand.
-    await expect(await view.findByText("llame/clear-field-0192")).toBeVisible();
+    await expect(await view.findByText("stead/clear-field-0192")).toBeVisible();
   },
 };
 

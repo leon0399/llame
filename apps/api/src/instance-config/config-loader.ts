@@ -16,7 +16,7 @@ import {
   ARTIFACT_MAX_BYTES_FLOOR,
   DEFAULT_EMBEDDING_BATCH_SIZE,
   type EmbeddingModelCatalogEntry,
-  type LlameConfig,
+  type SteadConfig,
   type KnowledgeConfig,
   type SkillsConfig,
   type McpRemoteServerConfig,
@@ -35,8 +35,8 @@ import {
   type RawModelEntry,
   type RawWebAdapterEntry,
   type WebAdapterConfig,
-} from './llame-config';
-import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
+} from './stead-config';
+import { BUILT_IN_DEFAULTS } from './stead-config-defaults';
 import type {
   ModelRoleCandidate,
   ModelRoleConfig,
@@ -140,7 +140,7 @@ import {
   parseCredentialKeys,
 } from '../credential-store/credential-keys';
 
-const DEFAULT_CONFIG_FILENAME = 'llame.config.jsonc';
+const DEFAULT_CONFIG_FILENAME = 'stead.config.jsonc';
 const CONFIG_EXTENSIONS = ['.jsonc', '.json', '.yaml', '.yml', '.toml'];
 
 /**
@@ -153,26 +153,26 @@ type LoaderContext = {
   readonly credentials: ConfiguredCredentialCollector;
 };
 
-/** The single `llame.config.<ext>` in the API runtime cwd, for any supported
- *  extension; `llame.config.jsonc` when none exists. More than one is
- *  ambiguous and fails. `LLAME_CONFIG_PATH` overrides (D1). */
+/** The single `stead.config.<ext>` in the API runtime cwd, for any supported
+ *  extension; `stead.config.jsonc` when none exists. More than one is
+ *  ambiguous and fails. `STEAD_CONFIG_PATH` overrides (D1). */
 export function resolveConfigPath(
   env: NodeJS.ProcessEnv = process.env,
   baseDir = process.cwd(),
 ): string {
-  const override = env.LLAME_CONFIG_PATH?.trim();
+  const override = env.STEAD_CONFIG_PATH?.trim();
 
   if (override && override.length > 0) return path.resolve(baseDir, override);
 
   const found = CONFIG_EXTENSIONS.flatMap((ext) => {
-    const candidate = path.resolve(baseDir, `llame.config${ext}`);
+    const candidate = path.resolve(baseDir, `stead.config${ext}`);
 
     return existsSync(candidate) ? [candidate] : [];
   });
 
   if (found.length > 1) {
     throw new InstanceConfigError(
-      `Found multiple config files: ${found.join(', ')}; keep one or set LLAME_CONFIG_PATH.`,
+      `Found multiple config files: ${found.join(', ')}; keep one or set STEAD_CONFIG_PATH.`,
     );
   }
 
@@ -186,7 +186,7 @@ function resolveDefaults(
   env: NodeJS.ProcessEnv,
   modelIds: ReadonlySet<string>,
   roleNames: ReadonlySet<string>,
-): LlameConfig['defaults'] {
+): SteadConfig['defaults'] {
   const selector = resolveNullableString({
     configPath: 'defaults.selector',
     ...readLeaf(raw, 'defaults', 'selector'),
@@ -218,7 +218,7 @@ function resolveDefaults(
 function resolveRunsConfig(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): LlameConfig['runs'] {
+): SteadConfig['runs'] {
   return {
     maxOutputTokens: resolveNumeric({
       configPath: 'runs.maxOutputTokens',
@@ -261,7 +261,7 @@ function resolveRunsConfig(
 function resolveHttpConfig(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): LlameConfig['http'] {
+): SteadConfig['http'] {
   return {
     trustProxy: resolveNullableString({
       configPath: 'http.trustProxy',
@@ -274,7 +274,7 @@ function resolveHttpConfig(
 function resolveDbConfig(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): LlameConfig['db'] {
+): SteadConfig['db'] {
   return {
     poolSize: requireResolvedNumber(
       resolveNumeric({
@@ -293,7 +293,7 @@ function resolveToolsConfig(
   raw: RawInstanceConfig | undefined,
   { env, credentials }: LoaderContext,
   decisionModelIds: ReadonlySet<string>,
-): LlameConfig['tools'] {
+): SteadConfig['tools'] {
   // `tools.nativeExecutorId` is gone (host-as-machine D3): the host is now a
   // `machines.hosts` entry named by `machines.local`. The schema keeps the
   // property only so this targeted error can name the replacement; a stored
@@ -341,7 +341,7 @@ function resolveToolsConfig(
 function resolveToolNumbers(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): Pick<LlameConfig['tools'], 'maxStepsPerRun' | 'callTimeoutSeconds'> {
+): Pick<SteadConfig['tools'], 'maxStepsPerRun' | 'callTimeoutSeconds'> {
   return {
     maxStepsPerRun: resolveNumeric({
       configPath: 'tools.maxStepsPerRun',
@@ -376,13 +376,13 @@ function resolveGrepBounds(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
   decisionModelIds: ReadonlySet<string>,
-): LlameConfig['tools']['grep'] {
+): SteadConfig['tools']['grep'] {
   const bounds = raw?.tools?.grep;
 
   if (!isRecord(bounds)) return BUILT_IN_DEFAULTS.tools.grep;
 
   const resolve = (
-    key: Exclude<keyof LlameConfig['tools']['grep'], 'rerank'>,
+    key: Exclude<keyof SteadConfig['tools']['grep'], 'rerank'>,
   ) =>
     resolveNumeric({
       configPath: `tools.grep.${key}`,
@@ -445,7 +445,7 @@ function resolveToolRerank(
 function resolveArtifactBounds(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): LlameConfig['tools']['artifacts'] {
+): SteadConfig['tools']['artifacts'] {
   const bounds = raw?.tools?.artifacts;
 
   if (!isRecord(bounds)) return BUILT_IN_DEFAULTS.tools.artifacts;
@@ -471,7 +471,7 @@ function resolveArtifactBounds(
 function resolveBashBounds(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): LlameConfig['tools']['bash'] {
+): SteadConfig['tools']['bash'] {
   const bounds = raw?.tools?.bash;
 
   if (!isRecord(bounds)) return BUILT_IN_DEFAULTS.tools.bash;
@@ -500,7 +500,7 @@ const JOB_MAX_SECONDS_CEILING = 8_000_000_000;
 function resolveJobBounds(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
-): LlameConfig['tools']['jobs'] {
+): SteadConfig['tools']['jobs'] {
   const bounds = raw?.tools?.jobs;
 
   if (!isRecord(bounds)) return BUILT_IN_DEFAULTS.tools.jobs;
@@ -746,7 +746,7 @@ function readValidatedConfig(env: NodeJS.ProcessEnv) {
 /** Load, validate, interpolate, and apply file > built-in-default precedence (the environment reaches config only via {env:...} tokens in the file). Throws InstanceConfigError on any failure — the only correct response is to abort boot (D6). */
 export function loadInstanceConfig(
   env: NodeJS.ProcessEnv = process.env,
-): LlameConfig {
+): SteadConfig {
   const { configPath, raw } = readValidatedConfig(env);
 
   const credentials = new ConfiguredCredentialCollector(env);
@@ -764,7 +764,7 @@ function resolveCredentialStore(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
   credentials: ConfiguredCredentialCollector,
-): LlameConfig['credentialStore'] {
+): SteadConfig['credentialStore'] {
   const keys = resolveCredentialKeys(raw, env, credentials);
 
   try {
@@ -817,7 +817,7 @@ function credentialKeyConfigError(
 }
 
 type ResolvedSearchSettings = Pick<
-  LlameConfig,
+  SteadConfig,
   'embeddingModels' | 'rerankModels' | 'search' | 'webSearch' | 'tools'
 >;
 
@@ -830,7 +830,7 @@ type InstanceSearchSettingsInput = {
 };
 
 /**
- * Build the one `LlameConfig` boot publishes from the validated document.
+ * Build the one `SteadConfig` boot publishes from the validated document.
  * Construction has no side effect: `loadInstanceConfig` applies the boot-time
  * machine assertion and credential bookkeeping after it returns.
  */
@@ -839,7 +839,7 @@ function buildInstanceConfig(
   env: NodeJS.ProcessEnv,
   configPath: string,
   credentials: ConfiguredCredentialCollector,
-): LlameConfig {
+): SteadConfig {
   const { providers, providersById, models, modelRoles } =
     resolveCatalogAndRoles(raw, env, configPath, credentials);
 
@@ -929,7 +929,7 @@ const NATIVE_TOOL_IDS = {
  * serve it. A non-default `machines.default` divergence between workers is
  * likewise allowed and narrated in the attempt's Workspace snapshot.
  */
-function assertMachineConfiguration(config: LlameConfig): void {
+function assertMachineConfiguration(config: SteadConfig): void {
   const machines = config.machines;
   const local = machines?.local;
   const defaultMachine = machines?.default;
@@ -1752,7 +1752,7 @@ function resolveRemoteSections(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
   configPath: string,
-): Pick<LlameConfig, 'machines' | 'ssh'> {
+): Pick<SteadConfig, 'machines' | 'ssh'> {
   const configDirectory = path.dirname(configPath);
   const machines = raw?.machines;
   const ssh = raw?.ssh;
@@ -4449,7 +4449,7 @@ function resolveSearchConfig(
   raw: RawInstanceConfig | undefined,
   env: NodeJS.ProcessEnv,
   embeddingModelIds: ReadonlySet<string>,
-): LlameConfig['search'] {
+): SteadConfig['search'] {
   const chatsEmbeddingModelId = resolveNullableString({
     configPath: 'search.chats.embeddingModelId',
     ...readLeaf(raw?.search, 'chats', 'embeddingModelId'),

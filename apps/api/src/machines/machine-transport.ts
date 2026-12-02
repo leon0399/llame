@@ -5,7 +5,7 @@
  * link ended (exit status, bounded stderr) so the session can classify them
  * into the one closed set of failure reasons the status column accepts.
  *
- * Production link: `ssh -F <generated> -T -- <destination> llame-machine
+ * Production link: `ssh -F <generated> -T -- <destination> stead-machine
  * attach --print-socket`. `-F` carries the generated safety block
  * (ssh-config.ts) and the `Include` of the operator's own configuration.
  */
@@ -23,7 +23,7 @@ export type MachineLinkEnd = {
   readonly code: number | null;
   readonly signal: string | null;
   readonly diagnostic: string;
-  /** True when llame ended the link itself (idle close or shutdown). */
+  /** True when Stead ended the link itself (idle close or shutdown). */
   readonly closedByHub: boolean;
 };
 

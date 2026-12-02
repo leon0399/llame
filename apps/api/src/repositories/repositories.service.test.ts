@@ -11,8 +11,8 @@ import { RepositoriesRepository } from './repositories.repository';
 const repository: Repository = {
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',
   ownerUserId: 'owner-a',
-  displayName: 'llame',
-  canonicalRemote: 'github.com/leon0399/llame',
+  displayName: 'stead',
+  canonicalRemote: 'github.com/usestead/stead',
   createdAt: new Date('2026-10-24T00:00:00.000Z'),
   updatedAt: new Date('2026-10-24T00:00:00.000Z'),
 };
@@ -167,7 +167,7 @@ describe('RepositoriesService', () => {
     await expect(
       failureOf(
         service.updateRepository('owner-a', repository.id, {
-          remote: 'https://github.com/leon0399/llame',
+          remote: 'https://github.com/usestead/stead',
         }),
       ),
     ).resolves.toMatchObject({ statusCode: 409, code: 'remote_taken' });
@@ -192,15 +192,15 @@ describe('createRepository', () => {
 
     await expect(
       service.createRepository('owner-a', {
-        displayName: 'llame',
-        remote: 'https://GitHub.com/leon0399/llame.git',
+        displayName: 'stead',
+        remote: 'https://GitHub.com/usestead/stead.git',
       }),
     ).resolves.toBe(repository);
 
     expect(create).toHaveBeenCalledWith({
       ownerUserId: 'owner-a',
-      displayName: 'llame',
-      canonicalRemote: 'github.com/leon0399/llame',
+      displayName: 'stead',
+      canonicalRemote: 'github.com/usestead/stead',
     });
   });
 
@@ -212,19 +212,19 @@ describe('createRepository', () => {
     ).mockResolvedValue(repository);
 
     await service.createRepository('owner-a', {
-      displayName: 'llame',
-      remote: 'https://github.com/leon0399/llame',
+      displayName: 'stead',
+      remote: 'https://github.com/usestead/stead',
     });
 
     // A canonical remote and an alias are unique in their own table, so the
     // check across both needs one lock to be atomic.
     expect(lockRemoteClaim).toHaveBeenCalledWith(
       'owner-a',
-      'github.com/leon0399/llame',
+      'github.com/usestead/stead',
     );
     expect(findRepositoryByAlias).toHaveBeenCalledWith(
       'owner-a',
-      'github.com/leon0399/llame',
+      'github.com/usestead/stead',
     );
   });
 
@@ -240,7 +240,7 @@ describe('createRepository', () => {
     await expect(
       failureOf(
         service.createRepository('owner-a', {
-          displayName: 'llame',
+          displayName: 'stead',
           remote: 'https://github.com/leon0399/other',
         }),
       ),
@@ -260,9 +260,9 @@ describe('createRepository', () => {
       .spyOn(RepositoriesRepository.prototype, 'createRepository')
       .mockResolvedValue(repository);
 
-    await service.createRepository('owner-a', { displayName: 'llame' });
+    await service.createRepository('owner-a', { displayName: 'stead' });
     await service.createRepository('owner-a', {
-      displayName: 'llame',
+      displayName: 'stead',
       remote: '   ',
     });
 
@@ -282,8 +282,8 @@ describe('createRepository', () => {
     ['   ', 'must not be blank'],
     ['.', 'must not be "." or ".."'],
     ['..', 'must not be "." or ".."'],
-    ['team/llame', 'must not contain "/" or a NUL byte'],
-    ['team\0llame', 'must not contain "/" or a NUL byte'],
+    ['team/stead', 'must not contain "/" or a NUL byte'],
+    ['team\0stead', 'must not contain "/" or a NUL byte'],
     ['x'.repeat(201), 'must be at most 200 characters'],
   ])('refuses the display name %j with 422', async (displayName, problem) => {
     const { service } = makeService();
@@ -313,15 +313,15 @@ describe('createRepository', () => {
     await expect(
       failureOf(
         service.createRepository('owner-a', {
-          displayName: 'llame',
-          remote: 'https://github.com/leon0399/llame',
+          displayName: 'stead',
+          remote: 'https://github.com/usestead/stead',
         }),
       ),
     ).resolves.toStrictEqual({
       statusCode: 409,
       error: 'Conflict',
       message:
-        "The remote github.com/leon0399/llame is already one of this owner's repositories.",
+        "The remote github.com/usestead/stead is already one of this owner's repositories.",
       code: 'remote_taken',
     });
   });
@@ -334,7 +334,7 @@ describe('createRepository', () => {
     ).mockResolvedValue(undefined);
 
     await expect(
-      failureOf(service.createRepository('owner-a', { displayName: 'llame' })),
+      failureOf(service.createRepository('owner-a', { displayName: 'stead' })),
     ).resolves.toStrictEqual({
       statusCode: 409,
       error: 'Conflict',
@@ -482,14 +482,14 @@ describe('updateRepository', () => {
     await expect(
       failureOf(
         service.updateRepository('owner-a', repository.id, {
-          remote: 'https://github.com/leon0399/llame',
+          remote: 'https://github.com/usestead/stead',
         }),
       ),
     ).resolves.toStrictEqual({
       statusCode: 409,
       error: 'Conflict',
       message:
-        "The remote github.com/leon0399/llame is already one of this owner's repositories.",
+        "The remote github.com/usestead/stead is already one of this owner's repositories.",
       code: 'remote_taken',
     });
   });
@@ -638,14 +638,14 @@ describe('declareAlias', () => {
         service.declareAlias(
           'owner-a',
           repository.id,
-          'https://github.com/leon0399/llame',
+          'https://github.com/usestead/stead',
         ),
       ),
     ).resolves.toStrictEqual({
       statusCode: 409,
       error: 'Conflict',
       message:
-        "The remote github.com/leon0399/llame is already one of this owner's repositories.",
+        "The remote github.com/usestead/stead is already one of this owner's repositories.",
       code: 'remote_taken',
     });
     expect(declare).not.toHaveBeenCalled();

@@ -46,11 +46,11 @@ Each field overrides one file:
 {
   "ssh": {
     // Default ~/.ssh/known_hosts. Every hop's host key must be in this file.
-    "knownHostsFile": "/etc/llame/ssh_known_hosts",
-    // Optional dedicated llame key, offered for the connections llame makes.
-    "identityFile": "/etc/llame/ssh_ed25519",
+    "knownHostsFile": "/etc/stead/ssh_known_hosts",
+    // Optional dedicated stead key, offered for the connections stead makes.
+    "identityFile": "/etc/stead/ssh_ed25519",
     // Default ~/.ssh/config. Its aliases, jump hosts, and users apply.
-    "configFile": "/etc/llame/ssh_config",
+    "configFile": "/etc/stead/ssh_config",
     // Optional agent: "SSH_AUTH_SOCK" or a socket path. Default: no agent.
     "identityAgent": "SSH_AUTH_SOCK",
   },
@@ -59,7 +59,7 @@ Each field overrides one file:
 
 Interpolation is not applied to these values, and an unknown key or a wrong
 type fails startup naming the field. Relative paths resolve from the
-configuration file, and `~/` from the llame process user's home. Every API and
+configuration file, and `~/` from the Stead process user's home. Every API and
 worker process that executes Runs needs an `ssh` client, the pinned file, and
 whatever the included configuration references; keep `read` and `bash` in
 `tools.allowed` for the users who may use them. An `ssh://` command needs no
@@ -76,17 +76,17 @@ and a target the rules deny or the read fails is reported as not imported (see
 
 ### Using an SSH agent
 
-By default llame uses no SSH agent, so a key that lives only in an agent does
+By default Stead uses no SSH agent, so a key that lives only in an agent does
 not authenticate and the call fails with `ssh_unavailable` reason
 `auth_failed`. Set `identityAgent` to `SSH_AUTH_SOCK` to use the agent named by
-that variable in the llame process environment, or to an absolute socket path.
+that variable in the Stead process environment, or to an absolute socket path.
 The agent is never forwarded to the remote host, and Machines never use it.
 
 Every key in that agent then authenticates to every destination a Run can
 reach, and the model chooses the destination. It is also offered to every jump
 host the included configuration names for that destination, which no
 permission rule judges. Bound the reach with a dedicated `knownHostsFile` that
-lists only the hosts llame may contact, with host-scoped allows (see
+lists only the hosts Stead may contact, with host-scoped allows (see
 [Permissions](#permissions-on-the-resolved-locator)), and with jump hosts you
 trust with those keys.
 `SSH_AUTH_SOCK` must also stay valid for the life of the worker process: an
@@ -137,7 +137,7 @@ operator's responsibility:
   evaluation (`ssh -F <generated> -G`), and OpenSSH runs `Match exec` conditions
   while evaluating. A locator that passes the submitted-text rejects therefore
   runs those commands, with the destination's `%h`/`%r` expanded, even when the
-  resolved text is then rejected. Keep `Match exec` out of the hosts llame
+  resolved text is then rejected. Keep `Match exec` out of the hosts Stead
   uses, or make it side-effect free.
 - **`CanonicalizeHostname`.** With canonicalization enabled, evaluation may do
   a DNS lookup for the destination. Resolution is bounded to 5 seconds and a

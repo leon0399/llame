@@ -195,7 +195,7 @@ function fixture(fixtureOptions: FixtureOptions = {}): Fixture {
 
   const connector = new MachineConnector({
     machines: {
-      ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
       hosts: { devl: { destination: 'box' } },
     },
     hubVersion: '9.9.9',

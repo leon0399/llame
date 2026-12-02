@@ -51,14 +51,14 @@ function decideDefault(
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(path.join(tmpdir(), 'llame-tool-permissions-'));
+  dir = mkdtempSync(path.join(tmpdir(), 'stead-tool-permissions-'));
 });
 
 function load(json: string, env: NodeJS.ProcessEnv = {}) {
-  const file = path.join(dir, 'llame.config.json');
+  const file = path.join(dir, 'stead.config.json');
   writeFileSync(file, json);
 
-  return loadInstanceConfig({ ...env, LLAME_CONFIG_PATH: file });
+  return loadInstanceConfig({ ...env, STEAD_CONFIG_PATH: file });
 }
 
 function loadError(json: string, env: NodeJS.ProcessEnv = {}): string {
@@ -203,7 +203,7 @@ const NO_ALLOW: MatrixExpectation = { decision: 'reject', reason: 'no_allow' };
 describe('shipped example configuration', () => {
   const exampleDocument: unknown = parseJsonc(
     readFileSync(
-      path.resolve(__dirname, '../../llame.config.jsonc.example'),
+      path.resolve(__dirname, '../../stead.config.jsonc.example'),
       'utf8',
     ),
   );
@@ -344,12 +344,12 @@ describe('shipped example configuration', () => {
       ['read', { path: '/project/certificate.pem' }, ALLOW],
       ['edit', { path: '/project/.mcp.json' }, EXPLICIT_REJECT],
       ['edit', { path: '/project/.MCP.JSON' }, EXPLICIT_REJECT],
-      ['edit', { path: '/project/.LLAME/skills/x/SKILL.md' }, EXPLICIT_REJECT],
+      ['edit', { path: '/project/.STEAD/skills/x/SKILL.md' }, EXPLICIT_REJECT],
       ['write', { path: '/project/.MCP.JSON' }, EXPLICIT_REJECT],
-      ['write', { path: '/project/.LLAME/skills/x/SKILL.md' }, EXPLICIT_REJECT],
-      ['edit', { path: '/project/.llame/skills/x/SKILL.md' }, EXPLICIT_REJECT],
+      ['write', { path: '/project/.STEAD/skills/x/SKILL.md' }, EXPLICIT_REJECT],
+      ['edit', { path: '/project/.stead/skills/x/SKILL.md' }, EXPLICIT_REJECT],
       ['write', { path: '/project/.mcp.json' }, EXPLICIT_REJECT],
-      ['write', { path: '/project/.llame/skills/x/SKILL.md' }, EXPLICIT_REJECT],
+      ['write', { path: '/project/.stead/skills/x/SKILL.md' }, EXPLICIT_REJECT],
       ['read', { path: 'http://example.test/page' }, ALLOW],
       ['read', { path: 'http://93.184.216.34/page' }, EXPLICIT_REJECT],
       ['read', { path: 'http://127.0.0.1:3000/' }, ALLOW],

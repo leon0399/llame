@@ -19,7 +19,7 @@ import {
   type ToolResult,
 } from '@workspace/runtime-safety';
 
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { formatMachineLocator } from '../../machines/machine-locator';
 import {
   measureToolResultForModel,

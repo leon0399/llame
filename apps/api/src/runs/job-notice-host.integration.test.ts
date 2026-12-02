@@ -40,7 +40,7 @@ describe('settled job host Runs', () => {
   let queueSchema: string;
 
   beforeAll(async () => {
-    queueSchema = `${process.env.LLAME_TEST_SCHEMA_PREFIX ?? 'llame_t'}_host_run_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    queueSchema = `${process.env.STEAD_TEST_SCHEMA_PREFIX ?? 'stead_t'}_host_run_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     harness = await bootWorkerHarness({ runsConcurrency: null, queueSchema });
     owner = await createUser(harness.db, 'job-notice-host');
     foreignOwner = await createUser(harness.db, 'job-notice-host-foreign');

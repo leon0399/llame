@@ -136,7 +136,7 @@ type ToolPhrase = {
   failed: string;
 };
 
-/** The phrase of each llame tool; its `summary` follows the verb. */
+/** The phrase of each Stead tool; its `summary` follows the verb. */
 const TOOL_PHRASES = new Map<string, ToolPhrase>([
   [
     "bash",

@@ -14,13 +14,13 @@ configured_by:
 
 # Instruction files
 
-llame loads Machine and per-directory instruction files into the model's
+Stead loads Machine and per-directory instruction files into the model's
 context as one `instructions` context item. The map of every document surface
 is [context documents](context-documents.md).
 
 ## Machine instruction file
 
-A Machine reports one conventional `LLAME.md` as its Machine instruction file.
+A Machine reports one conventional `STEAD.md` as its Machine instruction file.
 Existing triggers consider that file before the directory chains, including
 when an exact target lies outside every directory root. An untouched Machine
 contributes nothing.
@@ -113,8 +113,8 @@ registered roots, as described under [Machine triggers](#machine-triggers).
 
 | Chain | Names, first match wins                                                                               |
 | ----- | ----------------------------------------------------------------------------------------------------- |
-| Base  | `LLAME.override.md`, `LLAME.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.override.md`, `CLAUDE.md` |
-| Local | `LLAME.local.md`, `AGENTS.local.md`, `CLAUDE.local.md`                                                |
+| Base  | `STEAD.override.md`, `STEAD.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.override.md`, `CLAUDE.md` |
+| Local | `STEAD.local.md`, `AGENTS.local.md`, `CLAUDE.local.md`                                                |
 
 An empty regular file is selected and contributes nothing, which suppresses
 later names in its chain. A name that resolves to a non-regular entry (a
@@ -211,7 +211,7 @@ A `kb://` `read`, `edit`, or `write` triggers the same way, inside its Space:
 the walk starts at the Space's own directory and goes down to the touched
 directory, never above it, so a file in the Knowledge root itself is never a
 candidate. Only a Space identifier already in the canonical lower-case form
-llame formats and shows is a trigger; an identifier written with an upper-case
+Stead formats and shows is a trigger; an identifier written with an upper-case
 hex digit is not one, so that call reads the file but loads no instruction file
 from the Space. Each loaded file is named by its `kb://<knowledgeSpaceId>/<path>`
 locator, its canonical key is that same locator, and its pages are read through

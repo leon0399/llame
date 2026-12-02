@@ -69,7 +69,7 @@ Nothing derives a session value, so a Go adapter here is configuration, not code
 3. **Compaction as an origin-tagged message.** Summarized history becomes one
    `compaction_summary` message plus a retained
    tail[^packages-agent-core-v2-src-agent-contextmemory-compactionhandoff-ts-l68-l133].
-   Low applicability; llame keeps an explicit boundary.
+   Low applicability; Stead keeps an explicit boundary.
 4. **A construction-time header channel with no session derivation.** Provider
    configuration accepts an arbitrary `customHeaders` record, and the request
    builder merges it under any per-request header map before constructing the wire
@@ -86,7 +86,7 @@ Nothing derives a session value, so a Go adapter here is configuration, not code
   a global bypass has no place in a multi-user server.
 - MCP stdio servers inherit the full parent `process.env` with config env
   overlaid[^packages-agent-core-v2-src-mcpcore-client-stdio-ts-l279-l300].
-  llame's declared-environment rule for stdio MCP is the opposite and must
+  Stead's declared-environment rule for stdio MCP is the opposite and must
   stay.
 - No provenance or receipt concept; session state lives in local file
   backends with no tenant partitioning.

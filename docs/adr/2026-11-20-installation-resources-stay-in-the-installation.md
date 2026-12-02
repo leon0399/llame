@@ -29,6 +29,6 @@ confinement is the installation's own access control. Every process that
 serves Knowledge still mounts the Knowledge root.
 
 This was decided in the grilling session for
-[feat(machines): the host as a Machine](https://github.com/leon0399/llame/issues/1831)
+[feat(machines): the host as a Machine](https://github.com/usestead/stead/issues/1831)
 and is specified in the OpenSpec change
 [host-as-machine](../../openspec/changes/archive/2026-11-22-host-as-machine/proposal.md).

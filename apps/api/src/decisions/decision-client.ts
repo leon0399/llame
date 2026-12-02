@@ -24,7 +24,7 @@ import type { CredentialResolver } from '../credential-store/credential-resolver
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { ProviderFailure } from '../models/provider-failure/provider-failure';
 
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import {
   decisionEndpoint,
   nonChatHeaders,
@@ -74,7 +74,7 @@ export type DecisionClientDependencies = {
 
 /**
  * Create the decision client for one configured `system-one` provider and one
- * model alias. The base URL is the operator's; the wire path is llame's.
+ * model alias. The base URL is the operator's; the wire path is Stead's.
  */
 export function createDecisionClient(
   provider: ProviderConfig,

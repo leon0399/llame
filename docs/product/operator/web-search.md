@@ -100,7 +100,7 @@ The value is literal text: an `{env:...}` or `{path:...}` token or a line break 
 
 ## Query limits and result counts
 
-Each engine type declares its vendor's query limit in code. llame checks the submitted query before any request and never truncates it:
+Each engine type declares its vendor's query limit in code. Stead checks the submitted query before any request and never truncates it:
 
 | Type           | Query limit                  | Result count                               |
 | -------------- | ---------------------------- | ------------------------------------------ |
@@ -227,7 +227,7 @@ sources is undocumented and was not verified against a live subscription; if
 it drops them, every Codex answer is `ungrounded`.
 
 OpenAI and Anthropic cost about $10 per 1,000 searches plus tokens; this spend
-is not recorded in llame usage. Codex uses the operator's ChatGPT subscription
+is not recorded in Stead usage. Codex uses the operator's ChatGPT subscription
 for every owner's search, and OpenAI's docs exclude generic OAuth clients
 outside Codex—an operator risk. OpenAI and Anthropic require visible,
 clickable citations; the web chat renders them as links.
@@ -245,7 +245,7 @@ A Brave entry is:
 }
 ```
 
-`key` is required and SHOULD be whole-value secret interpolation. llame sends it only as `X-Subscription-Token` to Brave's fixed endpoint:
+`key` is required and SHOULD be whole-value secret interpolation. Stead sends it only as `X-Subscription-Token` to Brave's fixed endpoint:
 
 ```text
 https://api.search.brave.com/res/v1/web/search
@@ -265,7 +265,7 @@ Redirects are refused, so the key cannot follow a redirect to another host. Resp
 }
 ```
 
-`key` is required; llame sends it as `x-api-key` to `https://api.exa.ai/search`. A `site:host` token becomes `includeDomains` and a `-site:host` token becomes `excludeDomains`, and those tokens are removed from the outbound query. Only an operator that stands alone as a whitespace-delimited token is translated; one wrapped in quotes or parentheses (`"rust site:docs.rs"`, `(site:a.com OR site:b.com)`) stays in the query text and reaches no filter. `recency` becomes `startPublishedDate` using the current date; `limit` becomes `numResults`, clamped to 25 because Exa's pricing lists requests above 25 results as an Enterprise feature (its API accepts up to 100). Exa bills the first ten results with the request and each result above ten at $1 per 1,000 results, so the 20-result fetch default raises an `auto` call from $7 to about $17 per 1,000 requests.
+`key` is required; Stead sends it as `x-api-key` to `https://api.exa.ai/search`. A `site:host` token becomes `includeDomains` and a `-site:host` token becomes `excludeDomains`, and those tokens are removed from the outbound query. Only an operator that stands alone as a whitespace-delimited token is translated; one wrapped in quotes or parentheses (`"rust site:docs.rs"`, `(site:a.com OR site:b.com)`) stays in the query text and reaches no filter. `recency` becomes `startPublishedDate` using the current date; `limit` becomes `numResults`, clamped to 25 because Exa's pricing lists requests above 25 results as an Enterprise feature (its API accepts up to 100). Exa bills the first ten results with the request and each result above ten at $1 per 1,000 results, so the 20-result fetch default raises an `auto` call from $7 to about $17 per 1,000 requests.
 
 ## Exa MCP
 
@@ -277,7 +277,7 @@ Redirects are refused, so the key cannot follow a redirect to another host. Resp
 }
 ```
 
-`exa-mcp` calls Exa's hosted MCP at `https://mcp.exa.ai/mcp` from llame code; the
+`exa-mcp` calls Exa's hosted MCP at `https://mcp.exa.ai/mcp` from Stead code; the
 MCP and its tools are never exposed to the model. An optional `key` (for example
 `{env:EXA_API_KEY}`) raises limits. Without one, Exa's changelog (2 Feb 2026)
 gives about 3 requests/second and 150 calls/day per IP for unauthenticated use;
@@ -345,7 +345,7 @@ risk. SearXNG is the dependable keyless option.
 }
 ```
 
-`key` is required. llame sends it only as `Authorization: Bearer <key>` to
+`key` is required. Stead sends it only as `Authorization: Bearer <key>` to
 `https://api.deepseek.com/v1/tools/search`, and redirects are refused, so the
 key cannot follow a redirect to another host. `limit` becomes `count` (at most 50) and `objective` its first 128 code points as `ori_question`.
 
@@ -354,7 +354,7 @@ term appended to the query. The vendor caps the query at 128 code points, so
 when the dated query would be longer the date is omitted and the output notes
 that `deepseek` did not apply `recency`. DeepSeek filters on publication date,
 so a page that was updated but published earlier is excluded. `site:`,
-`-site:`, `lang:`, `after:`, and `before:` stay in the query text; llame
+`-site:`, `lang:`, `after:`, and `before:` stay in the query text; Stead
 translates none of them here.
 
 The snippet is the vendor's `summary` (the longer, model-oriented field) unless
@@ -362,7 +362,7 @@ it is empty, then its `snippet`. `date` becomes `published`. HTTP 401 and 403
 are `auth`, 429 `rate_limited`, 408 and 504 `timeout`, and every other status
 `upstream_error`; a 402 means the account is not funded and is reported as
 `upstream_error`, so top up the account. The vendor's 401 body echoes the key's
-last four characters, which llame never surfaces.
+last four characters, which Stead never surfaces.
 
 Price: $0.75 per 1,000 successful requests, per request rather than per token
 or result. Failed requests, empty results, and timeouts are not billed. The
@@ -396,7 +396,7 @@ The query is the only `search_queries` entry, `limit` becomes `max_results` (at
 most 20), and `objective` is sent as the vendor's `objective`. `site:` hosts
 become `include_domains` and `-site:` hosts `exclude_domains`, and those tokens
 leave the query. Parallel ignores exclusions while inclusions exist, so with
-both present llame sends the inclusions only and notes the dropped exclusions.
+both present Stead sends the inclusions only and notes the dropped exclusions.
 `recency` becomes `source_policy.after_date`. Each result's first excerpt
 becomes the snippet, without a leading copy of the title, and the request asks
 for at most 1,000 excerpt characters per result (the vendor's own default is
@@ -409,9 +409,9 @@ error bodies carry a reference id and are discarded; HTTP 401 and 403 are
 `auth`, 429 `rate_limited`, 408 and 504 `timeout`, and a 402 (credit exhausted)
 stays `upstream_error`, so watch the account balance.
 
-Processing is in the United States, and llame calls only that endpoint:
+Processing is in the United States, and Stead calls only that endpoint:
 Parallel's EU endpoint, which returns zero data retention and runs `basic`
-mode, is not configurable here. With llame, zero data retention therefore
+mode, is not configurable here. With Stead, zero data retention therefore
 needs an Enterprise plan, and the standard customer terms allow Parallel to
 train on customer input. Search answers at most 600 requests per minute over a
 rolling 60-second window; Parallel does not document whether that limit applies
@@ -428,7 +428,7 @@ per key or per organization.
 ```
 
 `parallel-mcp` calls the `web_search` tool of Parallel's hosted, keyless MCP
-endpoint at `https://search.parallel.ai/mcp` from llame code; the model never
+endpoint at `https://search.parallel.ai/mcp` from Stead code; the model never
 receives a tool declaration from it. It takes no `key` and rejects one. The
 call sends `objective` (the query when the call sets none), the query as the
 only search query, and the Chat id as `session_id`, which is the same exposure
@@ -439,8 +439,8 @@ characters per call and no documented rate limit, price, or retention period;
 Parallel's customer terms still apply to the queries. The tool takes no result
 count, so results are cut to `limit` after URL validation, and `recency` is not
 supported, which the output notes. A tool error arrives as HTTP 200 with an
-error flag and vendor text; llame reports `upstream_error` and drops the text.
-llame keeps one MCP session per configured engine and reconnects on failure.
+error flag and vendor text; Stead reports `upstream_error` and drops the text.
+Stead keeps one MCP session per configured engine and reconnects on failure.
 
 ## Yandex
 
@@ -458,7 +458,7 @@ llame keeps one MCP session per configured engine and reconnects on failure.
 `key` and `searchType` are required. `searchType` names the search index: `ru`
 (yandex.ru), `tr`, `com`, `kk` (yandex.kz), `be` (yandex.by), or `uz`.
 `folderId` is optional and defaults to the service account's own folder. `key`
-and `folderId` SHOULD be whole-value secret interpolation, and llame sends
+and `folderId` SHOULD be whole-value secret interpolation, and Stead sends
 neither anywhere but Yandex's fixed endpoint:
 
 ```text
@@ -473,7 +473,7 @@ answers HTTP 403 `PermissionDenied`. The key travels as
 document each, so `limit` becomes `groupsOnPage` (at most 100) and counts
 results; the vendor's default deep grouping returns one document per host.
 `maxPassages` is 3 and the response format is XML. Yandex answers with Base64
-XML in a JSON `rawData` field; llame decodes and parses it, strips the
+XML in a JSON `rawData` field; Stead decodes and parses it, strips the
 `<hlword>` query highlights, and reads each document's `title`, `url`,
 `headline` (or its first passage) as the snippet, and the date of `modtime` as
 `published`; the vendor documents no time zone for that stamp, so no time is
@@ -487,7 +487,7 @@ quoted phrases stay in the query text; `-site:` removal is the shared
 post-filter described in [Result removal](#result-removal).
 
 Yandex reports a search-level error inside a successful HTTP response, in the
-XML body. llame reads that `<error code>` before it reads any result: code 42
+XML body. Stead reads that `<error code>` before it reads any result: code 42
 is `auth`, codes 32 and 55 are `rate_limited`, and code 100 is `challenge`.
 Code 2 means the search query was empty and code 15 that the search found
 nothing; both make the engine empty. Every
@@ -506,14 +506,14 @@ Yandex Search API runs in Russia, and Yandex's own documentation states that
 its requests leave the information system certified under 152-FZ, the Russian
 federal personal-data law: every query text leaves your jurisdiction and is
 handled under Russian law. Search API stores no request data unless a request
-opts in with `x-data-logging-enabled`, which llame never sends; AI Studio's
+opts in with `x-data-logging-enabled`, which Stead never sends; AI Studio's
 platform data-storage page separately says it may keep depersonalized data for
 service quality, and the two statements conflict, so treat query retention as
 unknown. The [Search API terms](https://yandex.ru/legal/cloud_terms_search_api)
 §3.2 forbid changing the order of the results: display in any design is
 allowed, reordering is not. Keeping `yandex` in the chain is therefore fine,
 and putting it in an `aggregate`, whose rank fusion reorders its results, is
-the operator's own decision — llame neither validates against it nor hides it.
+the operator's own decision — Stead neither validates against it nor hides it.
 The same terms forbid using the service to build a competing general search
 engine and require the Yandex Search license for the results.
 
@@ -534,5 +534,5 @@ retention period, and its standard terms allow training on customer input.
 Yandex processes searches in Russia and publishes no result-retention period;
 its terms allow display but forbid reordering the results, and its documentation
 states that requests leave the 152-FZ-certified perimeter.
-Disable or avoid an engine if the operator cannot accept its terms for llame's
+Disable or avoid an engine if the operator cannot accept its terms for Stead's
 chat-part storage.

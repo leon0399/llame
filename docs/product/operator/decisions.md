@@ -1,8 +1,8 @@
 ---
 summary: "Enabling rank models: the system-one and cohere-rerank provider types, the decisionModels[] and rerankModels[] catalogues, the per-tool rerank block for web_search and grep, what naming a model discloses, cost, and what a failure means"
 read_when:
-  - you are wiring a Jev / System One decision endpoint into llame
-  - you are wiring a Cohere, OpenRouter, Jina, or Infinity rerank endpoint into llame
+  - you are wiring a Jev / System One decision endpoint into Stead
+  - you are wiring a Cohere, OpenRouter, Jina, or Infinity rerank endpoint into Stead
   - you are enabling ranking of web_search or grep results
   - a decision call failed and you need to know whether the output changed
 behavior:
@@ -160,7 +160,7 @@ names follow TypeSafe's `per_question_context` and `per_request_context`.
 
 The defaults fit hosted members such as Jev. **A small self-hosted model must
 declare its limits:** 32 grep cards fit the defaults and overflow a 512- or
-1,024-token checkpoint. llame has no tokenizer for these models, so it
+1,024-token checkpoint. Stead has no tokenizer for these models, so it
 estimates tokens as the UTF-8 bytes of the serialized state and questions,
 divided by 3 and rounded up. A server that reserves a fixed budget for the
 question inside its window, such as Laya (760 state tokens of 1,024 on the
@@ -193,7 +193,7 @@ with `model`, `query`, and `documents`, answered by `results` holding an
 - `key` is optional. A `key` that is absent or resolves blank makes the entry
   **keyless**, which is valid only with an explicit `baseUrl`. A keyless entry
   on the default Cohere URL fails startup naming `key`.
-- A keyless entry sends no `Authorization` header, and llame never reads
+- A keyless entry sends no `Authorization` header, and Stead never reads
   `COHERE_API_KEY` from the environment. An operator `headers` entry named
   `Authorization` is still sent.
 - `accountId` is rejected. The type has an empty default header map, and an
@@ -297,9 +297,9 @@ fails startup naming the path (`webSearch.rerank.model`,
 ### What naming a model discloses
 
 Naming a model is the operator's declaration, for everything that tool admits.
-llame sends the candidate cards of every ranked call to the endpoint of that
+Stead sends the candidate cards of every ranked call to the endpoint of that
 model's provider: host files, and also `kb://` Knowledge findings and
-`machine://` findings when the tool admits them. llame adds no per-source
+`machine://` findings when the tool admits them. Stead adds no per-source
 consent prompt and no data-class gate, and ranking never widens what a tool may
 read: a finding that read admission refuses never becomes a card. Name a model
 only on a provider you accept that disclosure for.
@@ -360,7 +360,7 @@ behind every other waiting request.
 The bound is per process and per entry: several worker processes, or two
 entries served by one server, multiply the load on that server, even when the
 entries name one account. Shared bounds across entries are
-[#1746](https://github.com/leon0399/llame/issues/1746). A call's `latencyMs`
+[#1746](https://github.com/usestead/stead/issues/1746). A call's `latencyMs`
 includes the time its requests waited for a slot.
 
 A rerank response must score every card of its request exactly once, with a
@@ -373,7 +373,7 @@ unavailable. An attempt timeout is retried like any other transient failure.
 unknown, never zero and never computed from a price. Its token count is
 `usage.total_tokens`, else `usage.prompt_tokens`. `outputTokens` is `0`. A
 rerank call writes no Run usage record: like a decision call it is a side call
-(tracked in [#1592](https://github.com/leon0399/llame/issues/1592)).
+(tracked in [#1592](https://github.com/usestead/stead/issues/1592)).
 
 The tool's own deadline and the Run's cancellation also stop every request and
 every retry wait. Those are not ranking failures: the tool reports its timeout

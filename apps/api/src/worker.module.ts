@@ -35,7 +35,7 @@ import { SearchModule } from './search/search.module';
  * Every consumer-owning service gates itself on WorkerProfileService
  * (InstanceConfigModule, via CoreInfraModule) — the same profile resolution
  * main.ts's api process uses — so which of the three groups this process
- * actually runs is a config/env choice (`LLAME_WORKER_PROFILE`), not
+ * actually runs is a config/env choice (`STEAD_WORKER_PROFILE`), not
  * something this module decides.
  */
 @Module({

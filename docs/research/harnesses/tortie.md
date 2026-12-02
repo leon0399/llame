@@ -47,7 +47,7 @@ agent multiplexer: named terminal sessions host coding-agent CLIs, survive quit
 via private tmux, and restore after reboot with scrollback plus an armed (not
 auto-run) provider `--resume`.[^tortie-product-l13-l46][^tortie-product-l25-l33]
 Neighbours: [Shipyard](./shipyard.md), [Ghostex](./ghostex.md). High confidence
-it hosts peers rather than implementing an agent loop. llame keeps Chat/Run;
+it hosts peers rather than implementing an agent loop. Stead keeps Chat/Run;
 study Tortie for durability ordering and attention UX.
 
 **Study**
@@ -55,7 +55,7 @@ study Tortie for durability ordering and attention UX.
 1. **Disposable client over durable sessions.** The app is framed as a disposable
    client; tmux is invisible in UI copy; sessions have names only.[^tortie-product-l25-l33]
    Closing Tortie must not stop agents.[^tortie-why-l9-l31] Same mental model as
-   llame's thin web over durable Runs.
+   Stead's thin web over durable Runs.
 2. **Manifest before spawn.** Important operations are recorded in SQLite before
    the child process starts. A failed remote journal write blocks spawn; each
    operation has an immutable identity distinct from the visible session
@@ -81,7 +81,7 @@ study Tortie for durability ordering and attention UX.
 7. **Renderer authority floor.** Context isolation, Node integration off, one
    typed `window.gmux` bridge; main checks sender and owns OS work.[^tortie-why-l76-l82]
 
-**llame fit**
+**Stead fit**
 
 - High: items 2, 3 and 5 for admit-before-execute, resume vs restart, shutdown
   admission.

@@ -704,7 +704,7 @@ test.describe("personal Knowledge tools (browser, full stack)", () => {
       "notes/oversized.md",
       "x".repeat(65 * 1024),
     );
-    const linkTargetRoot = mkdtempSync(path.join(tmpdir(), "llame-e2e-link-"));
+    const linkTargetRoot = mkdtempSync(path.join(tmpdir(), "stead-e2e-link-"));
     const linkTarget = path.join(linkTargetRoot, "secret.md");
     writeFileSync(linkTarget, "outside Knowledge root\n", "utf8");
     symlinkSync(

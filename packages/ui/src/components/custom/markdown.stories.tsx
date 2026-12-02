@@ -64,7 +64,7 @@ export const Code: Story = {
     children:
       "Set `POSTGRES_URL` before running the worker:\n\n" +
       "```bash\n" +
-      "export POSTGRES_URL=postgres://localhost/llame\n" +
+      "export POSTGRES_URL=postgres://localhost/stead\n" +
       "pnpm --filter api start:worker\n" +
       "```",
   },
@@ -80,8 +80,8 @@ export const Links: Story = {
   tags: ["ai-generated"],
   args: {
     children:
-      "See the [architecture spec](https://github.com/leon0399/llame/blob/master/SPEC.md) " +
-      "or browse the repo directly: https://github.com/leon0399/llame",
+      "See the [architecture spec](https://github.com/usestead/stead/blob/master/SPEC.md) " +
+      "or browse the repo directly: https://github.com/usestead/stead",
   },
 };
 

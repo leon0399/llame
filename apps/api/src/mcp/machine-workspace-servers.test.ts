@@ -37,7 +37,7 @@ import { type McpMachineRuntimeDefinition } from './mcp-server-client';
 
 /** Machine names as the operator configuration declares them. */
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { devl: { destination: 'box' } },
 };
 
@@ -62,7 +62,7 @@ type McpFixture = Fixture & {
   readonly opened: Array<{ workspace: string; server: string }>;
 };
 
-/** A real connector over the protocol peer, so every request is llame's own. */
+/** A real connector over the protocol peer, so every request is Stead's own. */
 function fixture(options: ProtocolPeerOptions = {}): Fixture {
   let latest: PeerSession | undefined;
   const peer = createProtocolPeer({ roots: ['/srv/work'], ...options });

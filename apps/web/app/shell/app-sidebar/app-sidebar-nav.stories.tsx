@@ -29,7 +29,7 @@ type Story = StoryObj<typeof meta>;
 /**
  * The primary rail's main nav (admin-area-org-tree task 2.3): live links
  * (Chats, Projects, Gallery) carry no chip, every not-yet-built placeholder renders
- * disabled with a visible "soon" chip (llame's unimplemented-UI convention:
+ * disabled with a visible "soon" chip (Stead's unimplemented-UI convention:
  * disabled, never hidden), and Administration is absent here — it is its own
  * bottom-pinned group per AppShell.dc.html.
  *

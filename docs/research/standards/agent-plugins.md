@@ -60,10 +60,10 @@ pinned maintainers file does not list that person yet.
    Claude Code keeps its own `.claude-plugin/plugin.json` layout and is not
    listed[^claude-code-plugins].
 
-**llame fit: study.** Both components map onto shipped surfaces: the skill
+**Stead fit: study.** Both components map onto shipped surfaces: the skill
 catalog and operator MCP servers, whose `.mcp.json`-shaped `mcpServers` map
 already uses the same transport names. An operator-installed plugin could feed
-both, with llame's allowlist, permission groups and runtime tool resolution
+both, with Stead's allowlist, permission groups and runtime tool resolution
 unchanged. Owner-installed plugins would be a new tenancy surface.
 
 **Caution:** the core defines no installer, registry, permission model, sandbox,

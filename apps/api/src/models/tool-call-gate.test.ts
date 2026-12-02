@@ -99,7 +99,7 @@ describe('refuseUnavailableToolCalls', () => {
       input: { url: 'https://example.test/' },
       reason: 'not_available',
       sdkRefusal: {
-        // The text the SDK itself renders, not llame's owner-facing message.
+        // The text the SDK itself renders, not Stead's owner-facing message.
         errorText: error.message,
         input: { url: 'https://example.test/' },
       },

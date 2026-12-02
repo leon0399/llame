@@ -1,4 +1,4 @@
-# Design System: llame
+# Design System: Stead
 
 > A monochrome control room for an AI operating layer — quiet surfaces, ink-on-paper text, and a single restrained accent reserved for danger.
 
@@ -8,7 +8,7 @@
 
 ## 0. How to use this file
 
-This is the source-of-truth brief for anyone — human or AI coding agent — generating or restyling a llame screen. It captures the _why_ and the _feel_ in natural language, backed by exact tokens.
+This is the source-of-truth brief for anyone — human or AI coding agent — generating or restyling a Stead screen. It captures the _why_ and the _feel_ in natural language, backed by exact tokens.
 
 - **Building a new screen or component?** Read §1–§2 for the mood, then pull concrete values from §3–§9.
 - **Prompting an AI agent (Claude, Cursor, etc.) to generate UI?** Paste §1–§2 and the relevant component section, then point it at the real primitives in `packages/ui/src/components`. The agent should _compose_ those primitives, not re-style them.
@@ -19,7 +19,7 @@ This is the source-of-truth brief for anyone — human or AI coding agent — ge
 
 ## 1. Visual Theme & Atmosphere
 
-llame looks like a well-lit, near-silent workshop. The interface is almost entirely **achromatic** — a grayscale stack from pure white through ash to near-black — so that the user's content (chats, knowledge, artifacts) is the only thing carrying color and weight. There is **no brand hue**, no gradient field, no decorative imagery. Separation between regions comes from subtle value shifts (white canvas against a faintly cooler off-white rail) and thin hairline borders, not from heavy shadows or chrome.
+Stead looks like a well-lit, near-silent workshop. The interface is almost entirely **achromatic** — a grayscale stack from pure white through ash to near-black — so that the user's content (chats, knowledge, artifacts) is the only thing carrying color and weight. There is **no brand hue**, no gradient field, no decorative imagery. Separation between regions comes from subtle value shifts (white canvas against a faintly cooler off-white rail) and thin hairline borders, not from heavy shadows or chrome.
 
 The mood is **calm, dense-but-uncluttered, and utilitarian**. Corners are softly rounded (10px), elevation is whisper-flat, and typography does most of the expressive work. The chromatic notes are few and each has one job: a saturated red reserved for destructive intent and failure, a blue reserved for a status that asks for attention without alarm (an unread reply), and a green reserved for a healthy live connection (an online Machine) — their rarity is what makes them legible. Color is present in exactly three governed places: **data visualization** (the chart ramp), **danger** (destructive), and **status signals** (info and success, as small marks only). Everything else is ink and paper.
 
@@ -274,7 +274,7 @@ Dialog, Popover, Dropdown menu, Sheet, Tooltip, Command (⌘K palette), Sonner (
 
 These are **intentionally undecided**, flagged so they're chosen deliberately rather than by drift:
 
-1. **No brand/primary hue.** Today "primary" is Ink (near-black). Whether llame ever adopts a chromatic brand accent — and where it would be allowed without breaking the monochrome discipline — is an open product/brand decision, not an oversight.
+1. **No brand/primary hue.** Today "primary" is Ink (near-black). Whether Stead ever adopts a chromatic brand accent — and where it would be allowed without breaking the monochrome discipline — is an open product/brand decision, not an oversight.
 2. **Stock-shadcn baseline.** The token set is essentially shadcn's `new-york`/`neutral` defaults. That's a fast, coherent starting point; any move toward a more bespoke identity (custom ramp, custom radius, motion language) should be a conscious step documented here.
 3. **Density profile.** The kit ships shadcn's default sizing. A denser "pro" mode (smaller controls, tighter rhythm) for power-user surfaces is unexplored.
 

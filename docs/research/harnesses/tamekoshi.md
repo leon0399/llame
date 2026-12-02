@@ -32,7 +32,7 @@ Tamekoshi is included because the batch asked for it. The note records claims. I
 2. **The site repeats a personal-assistant pitch.** The homepage describes voice calls, background work, meeting notes, and channel access, and labels a sample as a scripted product sample with fictional data. It says a bot computer is an isolated Linux desktop on Windows and Linux. Coding-agent support on the page, as captured by search snippets of that page, names Claude Code broadly and Cursor, Codex, Gemini CLI, and Antigravity with platform differences. Those sentences were not re-read as a pinned document.[^tamekoshi-site]
 3. **The privacy policy locates data.** It says messages and added context go to the AI provider chosen for each companion, that connected-app calls go to those apps, and that optional Windows and Linux computer screenshots and tool results go to the chosen provider. It says the publisher is kumanaya. It does not publish the application source.[^tamekoshi-privacy]
 
-**llame fit**
+**Stead fit**
 
 - Low, until source exists. A companion that displays another harness's approvals is a Surface. Whether it can fail closed when the companion is absent is a board claim (hooks exit immediately if the app is absent, and the board also says hooks fail open when the app is not running). Those two board sentences were not reconciled against code.
 - Avoid: treating the site's Linux computer, MCP catalog, or approval defaults as mechanisms. [The harness owns execution](../../../VISION.md#the-harness-owns-execution) cannot be checked here.

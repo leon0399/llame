@@ -44,7 +44,7 @@ sources:
   founding projects[^lf-aaif]. New contributions are Apache-2.0; older ones
   remain MIT.
 
-Only two dated revisions follow `2025-06-18`[^mcp-schema-tree]. llame's transport
+Only two dated revisions follow `2025-06-18`[^mcp-schema-tree]. Stead's transport
 choices are studied in [MCP transport](../tool-harness/2026-08-07-mcp-transport.md)
 and [MCP stdio](../tool-harness/2026-08-12-mcp-stdio.md); this note records the
 protocol deltas since then.
@@ -88,15 +88,15 @@ identity with the URI, and bind approval to the manifest so changed content need
 fresh approval[^ext-skills-spec]. `SKILL.md` format stays owned by Agent Skills.
 Client support is still sparse[^mcp-client-matrix].
 
-**llame fit: consumed.** Operator MCP servers ship over stdio and Streamable
+**Stead fit: consumed.** Operator MCP servers ship over stdio and Streamable
 HTTP; the newer revisions raise three points:
 
 - **Upgrade gap.** The pinned `@modelcontextprotocol/sdk` 1.29.0 negotiates at
   most `2025-11-25`. A server that speaks only `2026-07-28` cannot complete the
   old handshake with it; how many servers keep dual support is unmeasured. Watch
   SDK releases before operators hit this.
-- **Skills over MCP: study.** It would feed llame's skill catalog from operator
-  MCP servers. The digest-bound approval model fits llame's provenance rules;
+- **Skills over MCP: study.** It would feed Stead's skill catalog from operator
+  MCP servers. The digest-bound approval model fits Stead's provenance rules;
   server-supplied instructions are untrusted input and cannot inherit the trust
   of operator-authored skills.
 - **Tasks and multi-round-trip requests** overlap Run lifecycle and approval. Map

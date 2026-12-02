@@ -765,7 +765,7 @@ describe('RunsController', () => {
       `id: 7\ndata: ${JSON.stringify({
         sequence: 7,
         eventType: 'tool.completed',
-        // The owner sees llame's refusal only, never the SDK's raw text or
+        // The owner sees Stead's refusal only, never the SDK's raw text or
         // input form (design D3, proposal A8).
         payload: {
           toolCallId: 'call-9',

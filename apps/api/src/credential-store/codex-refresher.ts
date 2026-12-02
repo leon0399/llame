@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { protectStoredValue } from '../instance-config/configured-credentials';
-import type { LlameConfig } from '../instance-config/llame-config';
+import type { SteadConfig } from '../instance-config/stead-config';
 import { storedCredentials } from '../db/schema';
 import { sealPayload } from './credential-cipher';
 import type { CodexLoginSecret } from './credential-cipher';
@@ -28,7 +28,7 @@ type OpenedCurrent = {
 };
 
 type Dependencies = {
-  readonly config: { readonly config: LlameConfig };
+  readonly config: { readonly config: SteadConfig };
   readonly repository: StoredCredentialRepository;
   readonly options: CredentialRefreshOptions;
   readonly ring: CredentialKeyRing;

@@ -13,7 +13,7 @@
     // Never cached: these run against live external state (a real Postgres,
     // a real model endpoint) that turbo's hash cannot see — a stale cached
     // PASS would look identical to a real, current result.
-    // The Machine SSH integration suite copies the static llame-machine binary
+    // The Machine SSH integration suite copies the static stead-machine binary
     // into its sshd container, so integration tests build it first.
     "test:integration": {
       "cache": false,

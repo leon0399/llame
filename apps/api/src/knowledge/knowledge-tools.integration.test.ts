@@ -18,7 +18,7 @@ import postgres from 'postgres';
 
 import * as schema from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { runTool } from '../tools/runner';
 import { type ToolContext, type ToolResult } from '../tools/types';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
@@ -126,7 +126,7 @@ describe('Knowledge tools — real Postgres owner binding', () => {
   beforeAll(async () => {
     if (!TEST_DB_URL)
       throw new Error('Integration database was not provisioned.');
-    root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-tools-'));
+    root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-tools-'));
     sql = postgres(TEST_DB_URL, {
       max: 6,
       ssl: /sslmode=require/.test(TEST_DB_URL) ? 'require' : false,

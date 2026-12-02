@@ -81,7 +81,7 @@ export const Languages: Story = {
       </CodeBlock>
       <CodeBlock>
         <CodeBlockCode
-          code={`{\n  "name": "llame",\n  "private": true\n}`}
+          code={`{\n  "name": "stead",\n  "private": true\n}`}
           language="json"
           tabIndex={0}
           role="region"

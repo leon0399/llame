@@ -4,7 +4,7 @@ status: accepted
 
 # Automatic failover is opt-in per model role, failure group, and Run origin
 
-A model role lists the models that a Chat can use. By default, llame never
+A model role lists the models that a Chat can use. By default, Stead never
 moves a Run to the next candidate on its own. When a model request fails, the
 reply offers "Continue on next candidate", and the owner decides.
 
@@ -30,7 +30,7 @@ an owner drives under the owner's control.
   fallback chain is configured. That suits a single-user tool, where the person
   who configures the chain also watches the session.
 - Ask the owner before each failover. No harness that we read asks for an
-  availability failure. llame has no approval pause, so an unattended Run would
+  availability failure. Stead has no approval pause, so an unattended Run would
   wait until the owner returns.
 - Key the columns by product, such as chat, subagent, automation, and bot. A
   scheduled Run inside an existing Chat would then belong to two columns. A Run
@@ -51,5 +51,5 @@ an owner drives under the owner's control.
   job wakes the Chat.
 
 This was decided in
-[Who controls automatic failover, per failure group and Run origin](https://github.com/leon0399/llame/issues/1822),
-for [model roles with fallback chains](https://github.com/leon0399/llame/issues/1772).
+[Who controls automatic failover, per failure group and Run origin](https://github.com/usestead/stead/issues/1822),
+for [model roles with fallback chains](https://github.com/usestead/stead/issues/1772).

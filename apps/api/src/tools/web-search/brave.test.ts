@@ -10,7 +10,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: 'week',
   limit: 7,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat',
   removal: removalFor(undefined),
   ...overrides,
@@ -77,7 +77,7 @@ it('maps query, limit, freshness, headers, and HTML descriptions', async () => {
   expect(new Headers(seenInit?.headers).get('X-Subscription-Token')).toBe(
     'secret',
   );
-  expect(new Headers(seenInit?.headers).get('User-Agent')).toBe('llame/test');
+  expect(new Headers(seenInit?.headers).get('User-Agent')).toBe('stead/test');
   expect(result).toEqual({
     kind: 'results',
     results: [

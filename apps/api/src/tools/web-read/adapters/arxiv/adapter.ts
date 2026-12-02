@@ -1,4 +1,4 @@
-import type { ArxivWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { ArxivWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebResponse } from '../../http-client';
 import { renderWebDocument } from '../../pipeline';
 import {

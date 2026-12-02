@@ -63,7 +63,7 @@ const MACHINE = 'devl';
 const ROOT = '/home/me/shop';
 
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: {
     [MACHINE]: { destination: 'box' },
     dev2: { destination: 'second-box' },
@@ -487,7 +487,7 @@ function scopeOf(tree: MachineTree, path: string, name = MACHINE) {
   return probe({ name, path }).then((scope) => ({ connector, scope }));
 }
 
-const GUIDANCE = '/etc/llame-machine/LLAME.md';
+const GUIDANCE = '/etc/stead-machine/STEAD.md';
 
 describe('Machine instruction tier', () => {
   it('loads guidance before unchanged chains, once across roots and steps', async () => {
@@ -514,7 +514,7 @@ describe('Machine instruction tier', () => {
       locator('/other/AGENTS.md'),
     ]);
     expect(listed(machines.connector.recorded)).not.toContain(
-      '/etc/llame-machine',
+      '/etc/stead-machine',
     );
     expect(
       machines.connector.recorded.filter(
@@ -760,9 +760,9 @@ describe('Machine instruction tier', () => {
       instructionFile: GUIDANCE,
       files: {
         [GUIDANCE]: '@notes.md\n@last.md',
-        '/etc/llame-machine/notes.md': '@nested.md',
-        '/etc/llame-machine/nested.md': 'nested',
-        '/etc/llame-machine/last.md': 'last',
+        '/etc/stead-machine/notes.md': '@nested.md',
+        '/etc/stead-machine/nested.md': 'nested',
+        '/etc/stead-machine/last.md': 'last',
         [`${ROOT}/AGENTS.md`]: 'repo',
       },
     });
@@ -773,15 +773,15 @@ describe('Machine instruction tier', () => {
     const part = lastStaged(attempt.staged);
     expect(blockPaths(part)).toEqual([
       locator(GUIDANCE),
-      locator('/etc/llame-machine/notes.md'),
-      locator('/etc/llame-machine/nested.md'),
-      locator('/etc/llame-machine/last.md'),
+      locator('/etc/stead-machine/notes.md'),
+      locator('/etc/stead-machine/nested.md'),
+      locator('/etc/stead-machine/last.md'),
       locator(`${ROOT}/AGENTS.md`),
     ]);
     expect(importedBy(part)).toEqual([
       undefined,
       locator(GUIDANCE),
-      locator('/etc/llame-machine/notes.md'),
+      locator('/etc/stead-machine/notes.md'),
       locator(GUIDANCE),
       undefined,
     ]);

@@ -17,8 +17,8 @@ import {
   type GitInspectSuccess,
 } from '@workspace/machine-protocol';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
 import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
 import { type PermissionGroup } from '../tools/permissions/types';
@@ -52,7 +52,7 @@ const OTHER_REPOSITORY_ID = '7a1d2c3b-4e5f-4a6b-8c9d-0e1f2a3b4c5d';
 const PARENT_ID = '11111111-1111-4111-8111-111111111111';
 const CHILD_ID = '22222222-2222-4222-8222-222222222222';
 
-const ALLOWED_LOCAL: Partial<LlameConfig['tools']> = {
+const ALLOWED_LOCAL: Partial<SteadConfig['tools']> = {
   allowed: ['enter_workspace'],
 };
 
@@ -61,7 +61,7 @@ const MACHINES = {
   local: EXECUTOR,
   default: EXECUTOR,
   hosts: { [EXECUTOR]: {} },
-} satisfies NonNullable<LlameConfig['machines']>;
+} satisfies NonNullable<SteadConfig['machines']>;
 
 /** The canonical locator of one path on the test's host Machine. */
 const locator = (value: string): string => `machine://${EXECUTOR}${value}`;
@@ -149,10 +149,10 @@ function pathOf(call: PeerCall): string {
 const opened: Array<MachineConnector> = [];
 
 function makeService(options: {
-  readonly tools?: Partial<LlameConfig['tools']>;
+  readonly tools?: Partial<SteadConfig['tools']>;
   readonly group?: PermissionGroup;
   readonly inspection?: GitInspectResult;
-  readonly machines?: LlameConfig['machines'];
+  readonly machines?: SteadConfig['machines'];
   readonly stat?: (path: string) => StatValue;
 }) {
   const db: Db = drizzle.mock();

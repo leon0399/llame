@@ -39,7 +39,7 @@ const SSH_MISSING_BASH =
 const WINDOWS_SHELL =
   /is not recognized as an internal or external command|is not recognized as the name of a cmdlet|The system cannot find the (?:file|path) specified/iu;
 
-/** Why the host cannot run an llame script at all. */
+/** Why the host cannot run an Stead script at all. */
 export type SshUnsupportedHostCause = 'posix_shell' | 'no_script' | 'bash';
 
 /** What one completed process's streams mean before the marker. */
@@ -57,7 +57,7 @@ export type SshEndedPreludeFailure = Exclude<
 /**
  * The failure a process that never printed the start marker reports. A spawn
  * error is the missing client, our own deadline before the marker is a host
- * that never answered, and any other exit that ran no llame script is a host
+ * that never answered, and any other exit that ran no Stead script is a host
  * whose account cannot, unless the missing interpreter says which one.
  */
 export function classifySshPreludeFailure(

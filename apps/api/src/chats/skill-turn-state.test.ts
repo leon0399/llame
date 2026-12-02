@@ -304,7 +304,7 @@ describe('the frozen skill-catalog baseline', () => {
     const state = resolve(
       deps({
         skillDirectories: [],
-        extraSources: ['/work/.llame/skills'],
+        extraSources: ['/work/.stead/skills'],
         skillCatalog: {
           getSnapshot: () =>
             snapshot({
@@ -392,7 +392,7 @@ describe('the frozen skill-catalog baseline', () => {
         extraSources: [
           '/work/.claude/skills',
           '/work/.agents/skills',
-          '/work/.llame/skills',
+          '/work/.stead/skills',
         ],
       }),
       chat(),
@@ -403,7 +403,7 @@ describe('the frozen skill-catalog baseline', () => {
       omitted: 0,
     });
     expect(requested).toEqual([
-      ['/work/.claude/skills', '/work/.agents/skills', '/work/.llame/skills'],
+      ['/work/.claude/skills', '/work/.agents/skills', '/work/.stead/skills'],
     ]);
   });
 
@@ -416,7 +416,7 @@ describe('the frozen skill-catalog baseline', () => {
         extraSources: [
           '/missing/.claude/skills',
           '/missing/.agents/skills',
-          '/missing/.llame/skills',
+          '/missing/.stead/skills',
         ],
         skillCatalog: {
           getSnapshot: () =>

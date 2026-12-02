@@ -12,7 +12,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: 'week',
   limit: 7,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat',
   removal: removalFor(undefined),
   ...overrides,
@@ -92,7 +92,7 @@ describe('Perplexity adapter', () => {
     expect(headers.get('accept')).toBe('application/json');
     expect(headers.get('authorization')).toBe('Bearer secret');
     expect(headers.get('content-type')).toBe('application/json');
-    expect(headers.get('user-agent')).toBe('llame/test');
+    expect(headers.get('user-agent')).toBe('stead/test');
     expect(await parseBody(recorded.seen().init)).toStrictEqual({
       query: '-site:spam.test latest',
       max_results: 7,

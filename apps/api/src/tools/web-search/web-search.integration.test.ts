@@ -38,8 +38,8 @@ import {
 import { isTextPart } from '../../chats/context-builder';
 import type { CompactionCapability } from '../../compaction/compaction.service';
 import { loadInstanceConfig } from '../../instance-config/config-loader';
-import { type LlameConfig } from '../../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { type WebSearchConfig } from '../../instance-config/web-search-config';
 import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
 import { MemoryService } from '../../memory/memory.service';
@@ -469,10 +469,10 @@ const SEARCH_CONFIG: WebSearchConfig = {
  */
 function yandexSearchConfig(): WebSearchConfig {
   const directory = mkdtempSync(
-    path.join(tmpdir(), 'llame-yandex-integration-'),
+    path.join(tmpdir(), 'stead-yandex-integration-'),
   );
 
-  const configPath = path.join(directory, 'llame.config.jsonc');
+  const configPath = path.join(directory, 'stead.config.jsonc');
   writeFileSync(
     configPath,
     JSON.stringify({
@@ -492,7 +492,7 @@ function yandexSearchConfig(): WebSearchConfig {
   );
 
   const webSearch = loadInstanceConfig({
-    LLAME_CONFIG_PATH: configPath,
+    STEAD_CONFIG_PATH: configPath,
     YANDEX_API_KEY: YANDEX_SENTINEL_KEY,
     YANDEX_FOLDER_ID: YANDEX_SENTINEL_FOLDER_ID,
   }).webSearch;
@@ -622,7 +622,7 @@ const HOSTED_MODEL: SystemModelCatalogEntry = {
 };
 
 /** Two models on two providers: the Run's, and the one hosting the search. */
-const HOSTED_INSTANCE: Pick<LlameConfig, 'defaults' | 'providers' | 'models'> =
+const HOSTED_INSTANCE: Pick<SteadConfig, 'defaults' | 'providers' | 'models'> =
   {
     defaults: { selector: testModelEntry.id, titleGenerationSelector: null },
     providers: [
@@ -740,7 +740,7 @@ function service(options: ServiceOptions): RunExecutionService {
     options.hosted === undefined
       ? fakeModels
       : new ModelsService(
-          { config: config.config, productUserAgent: 'llame/web-search-test' },
+          { config: config.config, productUserAgent: 'stead/web-search-test' },
           null,
           hostedModelFactory(options.hosted),
         );

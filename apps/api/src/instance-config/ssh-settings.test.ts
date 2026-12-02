@@ -15,17 +15,17 @@ import { loadInstanceConfig } from './config-loader';
 let cwd: string;
 
 beforeEach(() => {
-  cwd = mkdtempSync(path.join(tmpdir(), 'llame-ssh-config-'));
+  cwd = mkdtempSync(path.join(tmpdir(), 'stead-ssh-config-'));
 });
 
 function writeConfig(config: UnknownRecord): void {
-  writeFileSync(path.join(cwd, 'llame.config.json'), JSON.stringify(config));
+  writeFileSync(path.join(cwd, 'stead.config.json'), JSON.stringify(config));
 }
 
 function load(env: NodeJS.ProcessEnv = {}) {
   return loadInstanceConfig({
     ...env,
-    LLAME_CONFIG_PATH: path.join(cwd, 'llame.config.json'),
+    STEAD_CONFIG_PATH: path.join(cwd, 'stead.config.json'),
   });
 }
 
@@ -60,13 +60,13 @@ describe('ssh configuration', () => {
     writeConfig({
       ssh: {
         knownHostsFile: 'ssh/known_hosts',
-        identityFile: '/etc/llame/id_ed25519',
+        identityFile: '/etc/stead/id_ed25519',
       },
     });
 
     expect(load().ssh).toEqual({
       knownHostsFile: path.join(cwd, 'ssh/known_hosts'),
-      identityFile: '/etc/llame/id_ed25519',
+      identityFile: '/etc/stead/id_ed25519',
     });
   });
 
@@ -97,7 +97,7 @@ describe('ssh configuration', () => {
   });
 
   it('rejects a NUL character in an ssh path, naming the key', () => {
-    writeConfig({ ssh: { knownHostsFile: '/etc/llame/known\u0000hosts' } });
+    writeConfig({ ssh: { knownHostsFile: '/etc/stead/known\u0000hosts' } });
 
     const message = loadError();
 
@@ -107,7 +107,7 @@ describe('ssh configuration', () => {
 
   it('rejects an unknown key inside the ssh section', () => {
     writeConfig({
-      ssh: { knownHostsFile: '/etc/llame/known_hosts', port: 22 },
+      ssh: { knownHostsFile: '/etc/stead/known_hosts', port: 22 },
     });
 
     expect(loadError()).toContain('/ssh/port: unrecognized key');

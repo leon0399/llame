@@ -11,14 +11,14 @@ describe("PREHYDRATION_PIN_SCRIPT", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     document.body.innerHTML = "";
-    delete window.__llameChatPinStop;
-    delete window.__llameChatPinEscaped;
+    delete window.__steadChatPinStop;
+    delete window.__steadChatPinEscaped;
   });
 
   afterEach(() => {
-    window.__llameChatPinStop?.();
-    delete window.__llameChatPinStop;
-    delete window.__llameChatPinEscaped;
+    window.__steadChatPinStop?.();
+    delete window.__steadChatPinStop;
+    delete window.__steadChatPinEscaped;
     vi.useRealTimers();
   });
 
@@ -46,21 +46,21 @@ describe("PREHYDRATION_PIN_SCRIPT", () => {
     new Function(PREHYDRATION_PIN_SCRIPT)();
   }
 
-  it("sets __llameChatPinEscaped when the reader wheels before hydration", () => {
+  it("sets __steadChatPinEscaped when the reader wheels before hydration", () => {
     mountScroller();
     runScript();
 
-    expect(window.__llameChatPinEscaped).toBeUndefined();
+    expect(window.__steadChatPinEscaped).toBeUndefined();
     window.dispatchEvent(new Event("wheel", { bubbles: true }));
-    expect(window.__llameChatPinEscaped).toBe(true);
+    expect(window.__steadChatPinEscaped).toBe(true);
   });
 
-  it("does not set __llameChatPinEscaped when React retires the pin", () => {
+  it("does not set __steadChatPinEscaped when React retires the pin", () => {
     mountScroller();
     runScript();
 
-    window.__llameChatPinStop?.();
-    expect(window.__llameChatPinEscaped).toBeUndefined();
+    window.__steadChatPinStop?.();
+    expect(window.__steadChatPinEscaped).toBeUndefined();
   });
 
   it("escapes on scroll keys, not composer typing", () => {
@@ -72,12 +72,12 @@ describe("PREHYDRATION_PIN_SCRIPT", () => {
     textarea.dispatchEvent(
       new KeyboardEvent("keydown", { key: "a", bubbles: true }),
     );
-    expect(window.__llameChatPinEscaped).toBeUndefined();
+    expect(window.__steadChatPinEscaped).toBeUndefined();
 
     window.dispatchEvent(
       new KeyboardEvent("keydown", { key: "ArrowUp", bubbles: true }),
     );
-    expect(window.__llameChatPinEscaped).toBe(true);
+    expect(window.__steadChatPinEscaped).toBe(true);
   });
 
   it("pins the scroller matching CHAT_SCROLLER_SELECTOR until stopped", async () => {

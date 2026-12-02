@@ -1,6 +1,6 @@
 /**
  * One Postgres LISTEN connection per consumer on one channel: the live change
- * hub on `llame_changes` and the run-control listener on `llame_run_control`.
+ * hub on `llame_changes` and the run-control listener on `stead_run_control`.
  * postgres.js keeps the connection outside the pool, reconnects with backoff,
  * and calls `onListen` on every (re)connect.
  */
@@ -28,7 +28,7 @@ export class PostgresChangeListener implements ChangeListener {
     onListen: () => void,
   ): Promise<void> {
     // Offline OpenAPI generation boots AppModule against no database.
-    if (this.config.get<string>('LLAME_OPENAPI_GENERATION') === '1') return;
+    if (this.config.get<string>('STEAD_OPENAPI_GENERATION') === '1') return;
     this.client = postgres(this.config.getOrThrow<string>('POSTGRES_URL'), {
       max: 1,
     });

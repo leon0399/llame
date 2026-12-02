@@ -21,7 +21,7 @@ The catalog's `reasoning` object declares the model's effort request vocabulary.
 #### Scenario: Existing generic adapter emits normalized reasoning
 
 - **WHEN** an existing selected model adapter emits normalized reasoning chunks
-- **THEN** llame collects and persists those chunks regardless of the catalog declaration
+- **THEN** Stead collects and persists those chunks regardless of the catalog declaration
 
 #### Scenario: Reasoning is collected regardless of the run's effort
 
@@ -52,7 +52,7 @@ Reasoning content that the selected adapter normalizes SHALL be surfaced as the 
 
 - **WHEN** an `openai-completions` endpoint emits `reasoning_content` the adapter normalizes
 - **THEN** the run collects and persists it under this capability's contract
-- **AND** no llame-authored parser is involved
+- **AND** no Stead-authored parser is involved
 
 #### Scenario: The turn's follow-up request carries prior reasoning
 
@@ -71,7 +71,7 @@ OpenRouter, Hugging Face, and other third-party OpenAI-compatible endpoints SHAL
 #### Scenario: Third-party endpoint emits unsupported raw reasoning data
 
 - **WHEN** a third-party compatible endpoint returns reasoning in a response shape not normalized by the selected adapter
-- **THEN** llame does not synthesize a reasoning part from that data in this change
+- **THEN** Stead does not synthesize a reasoning part from that data in this change
 
 ### Requirement: Reasoning part identity follows the adapter's part id
 
@@ -173,7 +173,7 @@ Chat. The privacy of the parts stays the same everywhere else.
 - **WHEN** a Chat that copied the messages of another Chat continues on the model that produced them
 - **THEN** its own stored reasoning parts and their metadata replay, so its model-facing prefix matches the Chat that it copied
 - **AND** a provider that no longer accepts a copied item fails or ignores it under the failure contract
-- **AND** llame does not rewrite or remove the item
+- **AND** Stead does not rewrite or remove the item
 
 ### Requirement: Opaque continuation state is transient and private
 
@@ -341,7 +341,7 @@ Reasoning support on the `openai-completions` wire SHALL be accepted only after 
 ### Requirement: Earlier reasoning replays only for the model that produced it
 
 A reasoning part of an earlier turn MUST replay only when two conditions are
-true. Its reply records the llame model id of the request. That reply
+true. Its reply records the Stead model id of the request. That reply
 completed, or an owner interrupt closed it. Otherwise the system MUST omit the part and its provider metadata.
 Within one turn, and in the kept parts of a Continue Run, a reasoning part MUST
 replay only on the model that its reply records. The segments of one Run are one turn for this rule,

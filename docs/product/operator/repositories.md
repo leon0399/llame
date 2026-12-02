@@ -1,7 +1,7 @@
 ---
 summary: "Registering the git repositories and checkouts a Chat can start from, linking them to Projects, storing and applying a Project's instructions, and the Machine paths registration may inspect"
 read_when:
-  - you want llame to know which clone or worktree a Chat runs on
+  - you want Stead to know which clone or worktree a Chat runs on
   - you need to register, inspect, or remove a checkout
   - you need a live worktree inventory or must diagnose a partial tree
   - you are linking a Project to a repository or setting its isolation policy
@@ -88,17 +88,17 @@ identity and never take an owner from the request.
 # Create one repository record (optional remote, stored normalized).
 curl -X POST localhost:3001/api/v1/repositories -b "session=…" \
   -H 'content-type: application/json' \
-  -d '{"displayName":"llame","remote":"git@github.com:leon0399/llame.git"}'
+  -d '{"displayName":"stead","remote":"git@github.com:usestead/stead.git"}'
 
 # List it, then declare an alternate remote for a rename or a fork.
 curl localhost:3001/api/v1/repositories -b "session=…"
 curl -X POST localhost:3001/api/v1/repositories/<id>/aliases -b "session=…" \
   -H 'content-type: application/json' \
-  -d '{"remote":"https://github.com/leon0399/llame-old"}'
+  -d '{"remote":"https://github.com/usestead/stead-old"}'
 
-# Register a checkout: llame inspects the path and records what git reports.
+# Register a checkout: stead inspects the path and records what git reports.
 curl -X POST localhost:3001/api/v1/checkouts -b "session=…" \
-  -H 'content-type: application/json' -d '{"path":"/home/me/src/llame"}'
+  -H 'content-type: application/json' -d '{"path":"/home/me/src/stead"}'
 
 # Every checkout with the Chats bound to it and the Chat that leased a worktree.
 curl 'localhost:3001/api/v1/checkouts?repositoryId=<id>' -b "session=…"
@@ -162,8 +162,8 @@ repository:
 
 - The remote is normalized before it is stored: scheme and credentials are
   dropped, the host is lowercased, one `.git` is removed, and every trailing
-  slash goes with it. `git@github.com:leon0399/llame.git` and
-  `https://github.com/leon0399/llame` are therefore one repository. An explicit
+  slash goes with it. `git@github.com:usestead/stead.git` and
+  `https://github.com/usestead/stead` are therefore one repository. An explicit
   port stays in the host part, so `ssh://git@example.com:2222/o/r` stores
   `example.com:2222/o/r`, and submitting that stored value again (as a selector
   or in a patch) normalizes to itself.
@@ -173,7 +173,7 @@ repository:
 - A clone without an `origin` remote joins the selected repository, or gets a
   new remote-less repository whose display name comes from the clone's
   directory name.
-- A repository llame has not seen before is adopted with the display name of
+- A repository Stead has not seen before is adopted with the display name of
   the last remote segment, else of the clone directory.
 - A path git reports as a linked worktree is recorded as a `worktree` row whose
   parent is the main clone, which is adopted as a `main` row when it is not
@@ -236,7 +236,7 @@ Filter drivers do still run. `filter.<driver>.smudge`, `.clean`, and
 operations that read or materialize a working tree, and they run as the
 Machine user — the same identity that runs `bash` for the owner. That is the
 trust boundary `enter_workspace` already carries as `execute_code`: a clone
-whose configuration names a filter command can run that command when llame
+whose configuration names a filter command can run that command when Stead
 inspects it. Disabling filters entirely is rejected: it would break a Git LFS
 checkout.
 
@@ -247,10 +247,10 @@ and the model uses it when one Chat needs its own tree of the clone it names.
 The submitted `path` is the source clone, which may be a subdirectory of it or a
 linked worktree of it: the source is the main tree git reports.
 
-- **Placement.** `<parent>/.llame-worktrees/<display name>/<slug>`, where
+- **Placement.** `<parent>/.stead-worktrees/<display name>/<slug>`, where
   `<parent>` is the parent directory of the clone's real path, and `<slug>` is
   the worktree name with each `/` replaced by `-`. A `worktree_base` on the main
-  checkout replaces `<parent>/.llame-worktrees`, so one machine can keep every
+  checkout replaces `<parent>/.stead-worktrees`, so one machine can keep every
   tree under one directory. Nothing is ever created inside the clone. A
   `worktree_base` must be on the Machine of that main checkout: a
   `machine://<same name>/` locator, or an absolute path when that Machine is
@@ -258,14 +258,14 @@ linked worktree of it: the source is the main tree git reports.
   a value on another Machine answers `422`.
 - **Name and branch.** An omitted name becomes `<adjective>-<noun>-<4 hex>`, and
   a supplied name is used as written. A name must not start with `-`, contain a
-  `.` or `..` segment, or break git's ref rules. The branch is `llame/<name>`,
+  `.` or `..` segment, or break git's ref rules. The branch is `stead/<name>`,
   or the name itself when it holds a `/` — so `feature/login` keeps its
   hierarchy. An omitted `baseRef` starts at the source clone's current HEAD, and
   no fetch runs.
 - **Decisions.** The policy decides four paths in order: the submitted path, its
   canonical form, the main clone git reports, and the canonical worktree
   directory. The directory is resolved through its deepest existing ancestor, so
-  a symlinked `.llame-worktrees` decides where it really lands, and a reject on
+  a symlinked `.stead-worktrees` decides where it really lands, and a reject on
   any of the four refuses the call before the write it guards. On every
   Machine, the host Machine included, the daemon's registered roots bound the
   directory, and a path outside them fails as `path_not_registered`.
@@ -366,7 +366,7 @@ curl -X POST localhost:3001/api/v1/projects/<project>/repositories \
 # Change the alias, the primary flag, or the isolation policy.
 curl -X PATCH localhost:3001/api/v1/projects/<project>/repositories/<repository> \
   -b "session=…" -H 'content-type: application/json' \
-  -d '{"alias":"llame","isolation":"always_worktree"}'
+  -d '{"alias":"stead","isolation":"always_worktree"}'
 
 # Unlink: the link and its defaults go, the repository and its checkouts stay.
 curl -X DELETE \
@@ -544,7 +544,7 @@ curl localhost:3001/api/v1/projects/<project> -b "session=…"
 
 # Omit the field to leave the text unchanged, or pass null to clear it.
 curl -X PATCH localhost:3001/api/v1/projects/<project> -b "session=…" \
-  -H 'content-type: application/json' -d '{"name":"llame"}'
+  -H 'content-type: application/json' -d '{"name":"stead"}'
 curl -X PATCH localhost:3001/api/v1/projects/<project> -b "session=…" \
   -H 'content-type: application/json' -d '{"instructions":null}'
 ```

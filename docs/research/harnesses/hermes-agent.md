@@ -319,12 +319,12 @@ sources:
 
 - **Stack:** Python; multi-platform gateway; FTS5 session search
 
-Self-improving agent with agent-curated memory, isolated subagents, and a pluggable memory-provider boundary. The useful comparison is lifecycle and context handling: llame owns Chat/Run identity and isolation, and any future memory implementation would be an adapter behind those boundaries.
+Self-improving agent with agent-curated memory, isolated subagents, and a pluggable memory-provider boundary. The useful comparison is lifecycle and context handling: Stead owns Chat/Run identity and isolation, and any future memory implementation would be an adapter behind those boundaries.
 
 **Study**
 
-1. **Recall-time framing and scrubbing.** `sanitize_context()` and `StreamingContextScrubber`[^agent-memory-manager-py-l167-l285] remove fake memory/system framing, handle split tags in streams, and wrap recalled data as reference material. High confidence applicability to llame's model-visible context items; a framing control, not a write-time content scan.
-2. **Provider lifecycle and boundary ordering.** `MemoryProvider`[^agent-memory-provider-py-l58-l145] defines initialization, prefetch, turn sync, and session callbacks. The manager serializes background writes and queues end-of-session extraction before switching sessions (ordering[^agent-memory-manager-py-l480-l500]). Moderate confidence for future executor or memory adapters; Hermes' session lineage differs from llame's Chat/Run model.
+1. **Recall-time framing and scrubbing.** `sanitize_context()` and `StreamingContextScrubber`[^agent-memory-manager-py-l167-l285] remove fake memory/system framing, handle split tags in streams, and wrap recalled data as reference material. High confidence applicability to Stead's model-visible context items; a framing control, not a write-time content scan.
+2. **Provider lifecycle and boundary ordering.** `MemoryProvider`[^agent-memory-provider-py-l58-l145] defines initialization, prefetch, turn sync, and session callbacks. The manager serializes background writes and queues end-of-session extraction before switching sessions (ordering[^agent-memory-manager-py-l480-l500]). Moderate confidence for future executor or memory adapters; Hermes' session lineage differs from Stead's Chat/Run model.
 3. **Zen and Go are two providers over one relay, and the wire is per model.**
    Both register as separate built-in tuples with their own base URLs, key env
    vars, and comments explaining that Go mixes API
@@ -389,7 +389,7 @@ Self-improving agent with agent-curated memory, isolated subagents, and a plugga
    declares that tool messages cannot carry list-type content, since both the
    console relay and the vendor reject it and the rejected row stays in
    history[^plugins-model-providers-opencode-zen-init-py-l120-l127]. Moderate to high
-   confidence llame needs equivalents: caching and reasoning-field behavior differ per
+   confidence Stead needs equivalents: caching and reasoning-field behavior differ per
    model, not per provider.
 7. **Attribution headers through provider defaults, and a usage endpoint.** Both
    relays get fixed `HTTP-Referer`, `X-Title`, and `User-Agent: HermesAgent/<version>` headers installed as provider default
@@ -514,7 +514,7 @@ Self-improving agent with agent-curated memory, isolated subagents, and a plugga
    `TERMINAL_ENV`.[^tools-environments-init-l1-l3][^website-arch-l216]
    That is multi-container / multi-host **tool** placement on one Hermes
    process, not a multi-box control-plane registry. High confidence for a
-   llame CLI: a bidirectional channel where the run blocks on a client answer,
+   Stead CLI: a bidirectional channel where the run blocks on a client answer,
    with replay of still-open requests on reconnect and a truncated flag when
    that replay is incomplete, is the shape a local tool executor needs. The
    current Ink client restores still-open questions from the canonical resume
@@ -583,7 +583,7 @@ Self-improving agent with agent-curated memory, isolated subagents, and a plugga
     process runs for `compute_host` or `hosted_room` was not traced. The
     legacy resolver uses `abspath`, which leaves symlinks
     unresolved[^tui-gateway-session-workdir-py-l60-l63]. Moderate confidence:
-    llame should run tools in the CLI against `realpath` of the process launch
+    Stead should run tools in the CLI against `realpath` of the process launch
     directory, keep an explicit workspace distinct from an inherited one, and
     treat paths the server supplies as untrusted.
 

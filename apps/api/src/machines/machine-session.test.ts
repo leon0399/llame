@@ -316,7 +316,7 @@ describe('MachineSession Connect-ES adapter', () => {
         { path: '/srv/workspace', recursive: true, filesystemBytes: 7n },
         { path: '/srv/notes.md', recursive: false },
       ],
-      instructionFile: '/srv/machine/LLAME.md',
+      instructionFile: '/srv/machine/STEAD.md',
     });
 
     const result = await session.ready();
@@ -332,9 +332,9 @@ describe('MachineSession Connect-ES adapter', () => {
       paths: [
         { path: '/srv/workspace', recursive: true },
         { path: '/srv/notes.md', recursive: false },
-        { path: '/srv/machine/LLAME.md', recursive: false },
+        { path: '/srv/machine/STEAD.md', recursive: false },
       ],
-      instructionFile: '/srv/machine/LLAME.md',
+      instructionFile: '/srv/machine/STEAD.md',
     });
 
     await session.ready();
@@ -348,9 +348,9 @@ describe('MachineSession Connect-ES adapter', () => {
       paths: [
         { path: '/srv/workspace', recursive: true },
         { path: '/srv/notes.md', recursive: false },
-        { path: '/srv/machine/LLAME.md', recursive: false },
+        { path: '/srv/machine/STEAD.md', recursive: false },
       ],
-      instructionFile: '/srv/machine/LLAME.md',
+      instructionFile: '/srv/machine/STEAD.md',
     });
   });
 

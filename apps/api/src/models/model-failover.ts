@@ -1,4 +1,4 @@
-import type { LlameConfig } from '../instance-config/llame-config';
+import type { SteadConfig } from '../instance-config/stead-config';
 
 import type {
   FailoverCell,
@@ -38,7 +38,7 @@ export function failureGroup(
 }
 
 export function policyCell(
-  config: LlameConfig,
+  config: SteadConfig,
   role: ModelRoleConfig | undefined,
   origin: RunOrigin,
   group: FailureGroup,
@@ -53,7 +53,7 @@ export function policyCell(
 function shouldWaitForQuota(input: {
   cell: FailoverCell;
   failure: ProviderFailure;
-  config: LlameConfig;
+  config: SteadConfig;
   quotaRequest: QuotaRequestState | undefined;
   afterCut: boolean;
   now: number;
@@ -76,7 +76,7 @@ function shouldWaitForQuota(input: {
 }
 
 function nextAllowedCandidate(
-  config: LlameConfig,
+  config: SteadConfig,
   role: ModelRoleConfig,
   selector: string,
   currentModelId: string,
@@ -121,7 +121,7 @@ export function skipsPaidCandidate(
 
 function roleFailoverTarget(
   input: {
-    config: LlameConfig;
+    config: SteadConfig;
     selector: string;
     currentModelId: string;
     origin: RunOrigin;
@@ -163,7 +163,7 @@ function roleFailoverTarget(
 }
 
 export function failoverTarget(input: {
-  config: LlameConfig;
+  config: SteadConfig;
   selector: string;
   currentModelId: string;
   origin: RunOrigin;
@@ -185,7 +185,7 @@ export function failoverTarget(input: {
 
 /** Reads config inside each call so policy changes are observed at failure time. */
 export function createFailoverDecision(instanceConfigService: {
-  readonly config: LlameConfig;
+  readonly config: SteadConfig;
 }) {
   return (input: {
     selector: string;

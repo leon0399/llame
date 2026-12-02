@@ -29,7 +29,7 @@ High-confidence narrow reference for prompt assets; moderate applicability to
 future Profiles/Skills. Pattern loading[^internal-plugins-db-fsdb-patterns-go]
 supports named files, explicit variables, an input insertion point and custom
 overrides. Request assembly[^internal-core-chatter-go-l218-l346] composes
-patterns with reusable context and strategies. This informs llame's file-native
+patterns with reusable context and strategies. This informs Stead's file-native
 profile direction: resolve composition through trusted code and bind the
 effective result to the Run receipt.
 
@@ -41,9 +41,9 @@ hashes do not establish trust or prevent a replacement after the check.
 **Caution:** template expansion can invoke file, network and executable
 plugins during prompt construction. Extension execution[^internal-plugins-template-extension-executor-go-l31-l152]
 uses unsandboxed `sh -c` with inherited process environment; only the
-file-output path applies its timeout. These need llame's explicit tool and
+file-output path applies its timeout. These need Stead's explicit tool and
 executor authority, not permission inferred from a prompt asset. Local JSON
-sessions and a global server API key do not supply llame's durable Runs or
+sessions and a global server API key do not supply Stead's durable Runs or
 owner isolation. Study assets and integrity checks without importing a second
 session store or ambient execution into prompt rendering.
 

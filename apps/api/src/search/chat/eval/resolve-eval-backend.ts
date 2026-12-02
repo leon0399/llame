@@ -1,4 +1,4 @@
-import type { LlameConfig } from '../../../instance-config/llame-config';
+import type { SteadConfig } from '../../../instance-config/stead-config';
 import type { CredentialResolver } from '../../../credential-store/credential-resolver';
 
 import { loadInstanceConfig } from '../../../instance-config/config-loader';
@@ -16,7 +16,7 @@ export type EvalEmbedBackend = {
 export function resolveEvalEmbedBackend(
   resolver: CredentialResolver | null = null,
 ): EvalEmbedBackend | undefined {
-  let config: LlameConfig;
+  let config: SteadConfig;
 
   try {
     config = loadInstanceConfig();

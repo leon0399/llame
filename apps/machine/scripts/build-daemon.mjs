@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the Rust daemon and copies it to dist/<target>/llame-machine, the
+// Builds the Rust daemon and copies it to dist/<target>/stead-machine, the
 // path the API and its tests resolve: the static musl target of this host's
 // architecture. `--release-targets` builds every
 // shipped target instead of the host's.
@@ -40,7 +40,7 @@ function build(target) {
       "--release",
       "--locked",
       "-p",
-      "llame-machine",
+      "stead-machine",
       "--target",
       target,
     ],
@@ -53,16 +53,16 @@ function build(target) {
       },
     },
   );
-  const built = join(repo, "target", target, "release", "llame-machine");
+  const built = join(repo, "target", target, "release", "stead-machine");
   const out = join(app, "dist", target);
 
   mkdirSync(out, { recursive: true });
   // A running daemon holds the old file open for execution; replace the
   // directory entry instead of writing into it.
-  const temp = join(out, `.llame-machine.${process.pid}`);
+  const temp = join(out, `.stead-machine.${process.pid}`);
 
   copyFileSync(built, temp);
-  renameSync(temp, join(out, "llame-machine"));
+  renameSync(temp, join(out, "stead-machine"));
 }
 
 requireRustup();

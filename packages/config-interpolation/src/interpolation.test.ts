@@ -200,7 +200,7 @@ describe("interpolateString — {env:...}", () => {
 
 describe("interpolateString — {path:...}", () => {
   function tempSecretFile(content: string, name = "secret.txt"): string {
-    const dir = mkdtempSync(path.join(tmpdir(), "llame-instance-config-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "stead-instance-config-"));
     const file = path.join(dir, name);
     writeFileSync(file, content);
 
@@ -213,7 +213,7 @@ describe("interpolateString — {path:...}", () => {
   });
 
   it("throws InterpolationError naming the location when the file is missing", () => {
-    const missing = path.join(tmpdir(), "llame-instance-config-missing-file");
+    const missing = path.join(tmpdir(), "stead-instance-config-missing-file");
 
     try {
       interpolateString(`{path:${missing}}`);
@@ -535,7 +535,7 @@ describe("interpolateString — escaping", () => {
 describe("interpolateWorkspaceString", () => {
   it("resolves workspace env/path tokens and labels fallback substitutions", async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), "llame-workspace-interpolation-"),
+      path.join(tmpdir(), "stead-workspace-interpolation-"),
     );
 
     writeFileSync(path.join(root, "token.txt"), " file-secret \n");
@@ -559,7 +559,7 @@ describe("interpolateWorkspaceString", () => {
 
   it("is non-recursive and ignores inherited environment properties", async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), "llame-workspace-interpolation-"),
+      path.join(tmpdir(), "stead-workspace-interpolation-"),
     );
 
     const environment: NodeJS.ProcessEnv = { OUTER: "${INNER}" };
@@ -582,7 +582,7 @@ describe("interpolateWorkspaceString", () => {
 
   it("names missing workspace interpolation sources without values", async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), "llame-workspace-interpolation-"),
+      path.join(tmpdir(), "stead-workspace-interpolation-"),
     );
 
     await expect(
@@ -598,7 +598,7 @@ describe("interpolateWorkspaceString", () => {
   });
   it("does not unescape doubled braces in portable Workspace config", async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), "llame-workspace-interpolation-"),
+      path.join(tmpdir(), "stead-workspace-interpolation-"),
     );
 
     await expect(
@@ -610,7 +610,7 @@ describe("interpolateWorkspaceString", () => {
   });
   it("covers incomplete, invalid, empty, and fallback Workspace tokens", async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), "llame-workspace-interpolation-"),
+      path.join(tmpdir(), "stead-workspace-interpolation-"),
     );
 
     writeFileSync(path.join(root, "token.txt"), "file-secret");
@@ -645,7 +645,7 @@ describe("interpolateWorkspaceString", () => {
 
   it("reports interpolation source diagnostics without resolved values", async () => {
     const root = mkdtempSync(
-      path.join(tmpdir(), "llame-workspace-interpolation-"),
+      path.join(tmpdir(), "stead-workspace-interpolation-"),
     );
 
     await expect(

@@ -19,7 +19,7 @@ import {
   api,
   clearFieldWorktree,
   link,
-  llame,
+  stead,
   hostClone,
   devboxClone,
   routeFetch,
@@ -57,8 +57,8 @@ const meta = {
   tags: ["autodocs"],
   args: {
     projectId: "p1",
-    link: link({ repositoryId: "r1", alias: "llame", isPrimary: true }),
-    repository: llame,
+    link: link({ repositoryId: "r1", alias: "stead", isPrimary: true }),
+    repository: stead,
     checkouts: {
       status: "loaded",
       rows: [hostClone, devboxClone, clearFieldWorktree],
@@ -108,7 +108,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 async function sheet() {
-  return within(await screen.findByRole("dialog", { name: "llame" }));
+  return within(await screen.findByRole("dialog", { name: "stead" }));
 }
 
 /**
@@ -124,14 +124,14 @@ export const Overview: Story = {
   play: async () => {
     const view = await sheet();
 
-    await expect(view.getByLabelText("Name")).toHaveValue("llame");
+    await expect(view.getByLabelText("Name")).toHaveValue("stead");
     await expect(view.getByRole("switch", { name: "Primary" })).toBeChecked();
     // The sheet is too narrow to show each clone's path, so it stays in the
     // accessibility tree and in the name's tooltip.
-    await expect(view.getByText("/home/leo/src/llame")).toBeInTheDocument();
-    await expect(view.getByTitle("/home/leo/src/llame")).toBeVisible();
-    await expect(view.getByText("/home/box/work/llame")).toBeInTheDocument();
-    await expect(await view.findByText("llame/clear-field-0192")).toBeVisible();
+    await expect(view.getByText("/home/leo/src/stead")).toBeInTheDocument();
+    await expect(view.getByTitle("/home/leo/src/stead")).toBeVisible();
+    await expect(view.getByText("/home/box/work/stead")).toBeInTheDocument();
+    await expect(await view.findByText("stead/clear-field-0192")).toBeVisible();
     await userEvent.click(
       view.getByRole("button", {
         name: `Actions for ${clearFieldWorktree.path}`,
@@ -147,7 +147,7 @@ export const Overview: Story = {
     );
     await expect(
       view.getByRole("link", { name: "Open on GitHub" }),
-    ).toHaveAttribute("href", "https://github.com/leon0399/llame");
+    ).toHaveAttribute("href", "https://github.com/usestead/stead");
   },
 };
 
@@ -220,13 +220,13 @@ export const AddCheckout: Story = {
     await userEvent.click(view.getByRole("button", { name: "Add checkout" }));
     await userEvent.type(
       view.getByRole("textbox", { name: "Add checkout" }),
-      "/home/leo/other/llame{Enter}",
+      "/home/leo/other/stead{Enter}",
     );
     await waitFor(() =>
       expect(sentRoutes()).toContain("POST /api/v1/checkouts"),
     );
     await expect(sentBody("POST /api/v1/checkouts")).resolves.toEqual({
-      path: "/home/leo/other/llame",
+      path: "/home/leo/other/stead",
       repositoryId: "r1",
     });
   },
@@ -264,7 +264,7 @@ export const CopyMachinePath: Story = {
     await waitFor(() => expect(item).toBeVisible());
     await userEvent.click(item);
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("/home/leo/src/llame"),
+      expect(writeText).toHaveBeenCalledWith("/home/leo/src/stead"),
     );
   },
 };
@@ -288,7 +288,7 @@ export const CopyLocator: Story = {
     await userEvent.click(item);
     await waitFor(() =>
       expect(writeText).toHaveBeenCalledWith(
-        "machine://devbox/home/box/work/llame",
+        "machine://devbox/home/box/work/stead",
       ),
     );
   },
@@ -343,7 +343,7 @@ export const RemoveRefused: Story = {
         ).toBeVisible(),
       { timeout: 3000 },
     );
-    await expect(view.getByText("llame/clear-field-0192")).toBeInTheDocument();
+    await expect(view.getByText("stead/clear-field-0192")).toBeInTheDocument();
     await expect(sentRoutes()).toContain(REMOVE_ROUTE);
   },
 };
@@ -362,7 +362,7 @@ export const Unlink: Story = {
     const view = await sheet();
 
     await userEvent.click(
-      view.getByRole("button", { name: "More actions for llame" }),
+      view.getByRole("button", { name: "More actions for stead" }),
     );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Unlink from project" }),

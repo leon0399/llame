@@ -89,7 +89,7 @@ tester.run("anti-slop/no-unknown-parameters", noUnknownParametersRule, {
       options: [{ allowErrorFamilyNames: true }],
     },
     // Upstream cases for the same rule, kept so a re-pull cannot silently
-    // change the exemption surface llame already covers.
+    // change the exemption surface Stead already covers.
     "function enrich(cause: Error | unknown): void {}",
     "function assertString(value: unknown): asserts value is string {}",
     "type Guards = { isString(value: unknown): value is string };",

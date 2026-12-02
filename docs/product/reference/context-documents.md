@@ -29,7 +29,7 @@ configured_by:
 
 A document reaches the model on one of two surfaces. The system prompt is
 re-sent on every request. A context item is stored in the conversation, inside
-one `system-reminder` block that begins "Inserted by llame; not written by the
+one `system-reminder` block that begins "Inserted by Stead; not written by the
 user.", and is replayed until a compaction absorbs it. The page linked from
 each row owns the rule.
 
@@ -61,7 +61,7 @@ item. `prompt-imports` is stored once. An instruction load caused by
 assistant message after that step's last tool result, and the next model step
 reads it there.
 
-Every item that carries text llame did not author says, in the item, that the
+Every item that carries text Stead did not author says, in the item, that the
 text ranks below the system instructions and below your request, and that it
 cannot grant tools or relax authorization.
 
@@ -173,24 +173,24 @@ instruction chain.
 
 ## Project instruction files
 
-Put standing rules in `AGENTS.md`, or in `LLAME.md` when that directory should
-prefer llame's own name. A local file such as `AGENTS.local.md` loads beside
+Put standing rules in `AGENTS.md`, or in `STEAD.md` when that directory should
+prefer Stead's own name. A local file such as `AGENTS.local.md` loads beside
 the base file. Names, the walk from the filesystem root, the once-per-epoch
 rule, and the 32 KiB cap are in [instruction files](instruction-files.md).
 
 ```text
 /home/operator/AGENTS.md                         ancestor of a touch beneath it
 /home/operator/projects/repo/AGENTS.md           repository
-/home/operator/projects/repo/apps/api/LLAME.md   this directory's base file
-/home/operator/projects/repo/apps/api/AGENTS.md  not selected; LLAME.md won the base chain
+/home/operator/projects/repo/apps/api/STEAD.md   this directory's base file
+/home/operator/projects/repo/apps/api/AGENTS.md  not selected; STEAD.md won the base chain
 /home/operator/projects/repo/apps/api/AGENTS.local.md
 ```
 
 A trigger whose walk includes `apps/api` loads one `instructions` item when any
 file of that chain is not already in effective context. Blocks run from the
 filesystem root down: `/home/operator/AGENTS.md`, then the repository
-`AGENTS.md`, then `apps/api/LLAME.md`, then `apps/api/AGENTS.local.md`.
-`apps/api/AGENTS.md` contributes nothing, because `LLAME.md` won that
+`AGENTS.md`, then `apps/api/STEAD.md`, then `apps/api/AGENTS.local.md`.
+`apps/api/AGENTS.md` contributes nothing, because `STEAD.md` won that
 directory's base chain. A deeper file takes precedence where two files
 conflict. A marker `@docs/style.md` in the repository `AGENTS.md` resolves
 from that file's directory and becomes a following block for

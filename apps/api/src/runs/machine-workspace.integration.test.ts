@@ -160,7 +160,7 @@ describe('Machine Workspaces through the durable worker', () => {
     devl = createFakeMachine({ roots: [shop, ownersRoot] });
     gpu = createFakeMachine({ roots: [gpuRoot] });
     machines = {
-      ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
       hosts: {
         devl: { destination: 'box' },
         gpu: { destination: 'me@gpu.lan:2222' },
@@ -635,7 +635,7 @@ describe('Machine Workspaces through the durable worker', () => {
     // in anything the model sees.
     expect(text).not.toContain('box');
     expect(text).not.toContain('gpu.lan');
-    expect(text).not.toContain('/etc/llame/machine_known_hosts');
+    expect(text).not.toContain('/etc/stead/machine_known_hosts');
   });
 
   it('reports a Machine Workspace MCP server that read-only did not start', async () => {

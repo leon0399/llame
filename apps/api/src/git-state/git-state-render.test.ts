@@ -28,8 +28,8 @@ const BASE: GitStateSuccess = {
   submodules: [],
   commits: [{ short: 'abc1234', subject: 'fix the parser' }],
   remotes: [
-    { name: 'origin', url: 'git@github.com:leon0399/llame.git' },
-    { name: 'backup', url: '/srv/mirrors/llame.git' },
+    { name: 'origin', url: 'git@github.com:usestead/stead.git' },
+    { name: 'backup', url: '/srv/mirrors/stead.git' },
   ],
 };
 
@@ -47,7 +47,7 @@ describe('renderGitObservation', () => {
   it('renders the full snapshot exactly', () => {
     expect(render()).toBe(
       [
-        'Git state of the repository that holds the Workspace root, as llame observed it here. It does not update after your own commands.',
+        'Git state of the repository that holds the Workspace root, as Stead observed it here. It does not update after your own commands.',
         'Repository: `/home/dev/src/mono` (root `apps/api`)',
         'Branch: `feature/x` -> `origin/feature/x`, ahead 2, behind 0 as of 2026-11-08 09:12 UTC',
         'HEAD: `abc1234`',
@@ -59,7 +59,7 @@ describe('renderGitObservation', () => {
         'Ignored files are not listed; their absence here does not mean they do not exist.',
         'Recent commits:',
         'abc1234 fix the parser',
-        'Remotes: origin github.com/leon0399/llame, backup local',
+        'Remotes: origin github.com/usestead/stead, backup local',
         PRECEDENCE,
       ].join('\n'),
     );
@@ -248,23 +248,23 @@ describe('normalizeGitState', () => {
     const view = normalizeGitState({
       ...BASE,
       remotes: [
-        { name: 'origin', url: 'git@github.com:leon0399/llame.git' },
-        { name: 'upstream', url: 'https://github.com/other/llame' },
+        { name: 'origin', url: 'git@github.com:usestead/stead.git' },
+        { name: 'upstream', url: 'https://github.com/other/stead' },
       ],
     });
 
     expect(view.remotes).toEqual([
-      { name: 'origin', value: 'github.com/leon0399/llame' },
-      { name: 'upstream', value: 'github.com/other/llame' },
+      { name: 'origin', value: 'github.com/usestead/stead' },
+      { name: 'upstream', value: 'github.com/other/stead' },
     ]);
   });
 
   it.each([
-    'https://ghp_secret@github.com/leon0399/llame.git',
-    'https://user:ghp_secret@github.com/leon0399/llame.git?x=1#frag',
-    'https://user:ghp_se/cret@github.com/leon0399/llame',
-    'https://github.com/leon0399/llame.git?token=ghp_secret',
-    'https://github.com/leon0399/llame#ghp_secret',
+    'https://ghp_secret@github.com/usestead/stead.git',
+    'https://user:ghp_secret@github.com/usestead/stead.git?x=1#frag',
+    'https://user:ghp_se/cret@github.com/usestead/stead',
+    'https://github.com/usestead/stead.git?token=ghp_secret',
+    'https://github.com/usestead/stead#ghp_secret',
   ])('removes a token from %s', (url) => {
     const view = normalizeGitState({
       ...BASE,
@@ -276,19 +276,19 @@ describe('normalizeGitState', () => {
     expect(JSON.stringify(view)).not.toContain('secret');
     expect(JSON.stringify(view)).not.toContain('cret');
     expect(text).not.toContain('secret');
-    expect(view.remotes[0]?.value).toBe('github.com/leon0399/llame');
+    expect(view.remotes[0]?.value).toBe('github.com/usestead/stead');
   });
 
   it.each([
-    '/srv/mirrors/llame.git',
+    '/srv/mirrors/stead.git',
     '../sibling/repo',
     './repo',
     '~/repo',
-    'file:///srv/mirrors/llame.git',
+    'file:///srv/mirrors/stead.git',
     'FILE://host/srv/x',
-    String.raw`C:\repos\llame`,
-    'C:/repos/llame',
-    'mirrors/llame.git',
+    String.raw`C:\repos\stead`,
+    'C:/repos/stead',
+    'mirrors/stead.git',
     '../x',
     '/srv/x.git',
     'file:///x',
@@ -379,14 +379,14 @@ describe('normalizeGitState', () => {
   });
 
   it('shows the address of a transport helper without its token', () => {
-    const url = 'https::https://user:ghp_secret@github.com/leon0399/llame.git';
+    const url = 'https::https://user:ghp_secret@github.com/usestead/stead.git';
 
     const view = normalizeGitState({
       ...BASE,
       remotes: [{ name: 'origin', url }],
     });
 
-    expect(view.remotes[0]?.value).toBe('github.com/leon0399/llame');
+    expect(view.remotes[0]?.value).toBe('github.com/usestead/stead');
     expect(JSON.stringify(view)).not.toContain('ghp_secret');
     expect(render({ remotes: [{ name: 'origin', url }] })).not.toContain(
       'ghp_secret',

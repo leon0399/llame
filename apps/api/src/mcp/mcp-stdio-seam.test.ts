@@ -19,7 +19,7 @@ describe('stdio config-to-client seam', () => {
   it('redacts a config-interpolated secret from diagnostics and results', async () => {
     const secret = 'ghp_seam_secret_value';
     const dir = mkdtempSync(join(tmpdir(), 'mcp-seam-'));
-    const configPath = join(dir, 'llame.config.json');
+    const configPath = join(dir, 'stead.config.json');
     writeFileSync(
       configPath,
       JSON.stringify({
@@ -39,7 +39,7 @@ describe('stdio config-to-client seam', () => {
     // belongs in the same object rather than in process.env.
     const entry = loadInstanceConfig({
       SEAM_PAT: secret,
-      LLAME_CONFIG_PATH: configPath,
+      STEAD_CONFIG_PATH: configPath,
     }).mcpServers.local;
 
     if (entry.type !== 'stdio') expect.unreachable('expected a stdio entry');

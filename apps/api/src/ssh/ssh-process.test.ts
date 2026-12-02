@@ -29,7 +29,7 @@ describe('classifySshLinkFailure', () => {
       ),
     ).toBe('unreachable');
     expect(
-      classifySshLinkFailure(false, 'llame-machine: command not found'),
+      classifySshLinkFailure(false, 'stead-machine: command not found'),
     ).toBe('unreachable');
     expect(classifySshLinkFailure(false, '')).toBe('unreachable');
   });
@@ -51,7 +51,7 @@ describe('spawnOneShotSshProcess', () => {
   let directory: string;
 
   beforeEach(() => {
-    directory = mkdtempSync(path.join(tmpdir(), 'llame-ssh-process-'));
+    directory = mkdtempSync(path.join(tmpdir(), 'stead-ssh-process-'));
   });
 
   afterEach(() => {
@@ -117,11 +117,11 @@ describe('spawnOneShotSshProcess', () => {
       ssh.onClose((code) => resolve(code));
     });
 
-    ssh.stdin.end('llame\n');
+    ssh.stdin.end('stead\n');
     const code = await closed;
 
     expect(code).toBe(0);
-    expect(stdout).toBe('llame\n');
+    expect(stdout).toBe('stead\n');
   });
 });
 

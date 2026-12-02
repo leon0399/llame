@@ -18,7 +18,7 @@ runs:
       env:
         NODE_ENV: production
         PORT: "4301"
-        POSTGRES_URL: postgres://app:app@localhost:55433/llame_e2e
+        POSTGRES_URL: postgres://app:app@localhost:55433/stead_e2e
         WEB_ORIGIN: http://localhost:4300
         SESSION_COOKIE_DOMAIN: localhost
         OPENAI_API_KEY: dast-mock-key
@@ -27,9 +27,9 @@ runs:
         # one IP would otherwise measure the throttler, not the API.
         AUTH_RATE_LIMIT_PER_MINUTE: "100000"
         API_RATE_LIMIT_PER_MINUTE: "1000000"
-        LLAME_CONFIG_PATH: ${{ github.workspace }}/e2e/support/fixtures/llame.config.e2e.json
+        STEAD_CONFIG_PATH: ${{ github.workspace }}/e2e/support/fixtures/stead.config.e2e.json
       run: |
-        mkdir -p dast-report/logs /tmp/llame-e2e-knowledge
+        mkdir -p dast-report/logs /tmp/stead-e2e-knowledge
         node --import tsx e2e/support/db-server.ts >dast-report/logs/db.log 2>&1 &
         node --import tsx e2e/support/model-server.ts >dast-report/logs/model.log 2>&1 &
         node --import tsx e2e/support/mcp-server.ts >dast-report/logs/mcp.log 2>&1 &

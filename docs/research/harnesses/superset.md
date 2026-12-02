@@ -67,41 +67,41 @@ mobile surfaces, which are product docs more than inspected runtime code.
 
 1. **Worktrees are isolation of files, not sandboxes.** The README states
    worktrees separate working files and do not sandbox processes or prevent
-   merge conflicts.[^readme-l67-l69] llame must not treat peer worktree adapters
+   merge conflicts.[^readme-l67-l69] Stead must not treat peer worktree adapters
    as a tenancy or OS isolation boundary.
 2. **Terminal agent as a declared command surface.** `TerminalAgentDefinition`
    carries `command`, `promptCommand`, `promptTransport`, optional
    `resumeCommand`, `forkCommand` (with `{sessionId}` token) and a locked-down
    `nonInteractiveCommand` for headless runs.[^agent-def-l13-l67] That is the
-   checklist for a llame executor adapter that must resume, fork or run
+   checklist for a Stead executor adapter that must resume, fork or run
    one-shot without inventing provider-specific APIs.
 3. **Launch request is typed and sourced.** Launch status is
    `queued` / `launching` / `running` / `failed`; sources include
    `new-workspace`, `mcp` and `command-watcher`; the request schema is
    terminal-kind only in the inspected
    revision.[^agent-launch-l20-l74] Useful for correlating peer starts with a
-   llame Run attempt token.
+   Stead Run attempt token.
 4. **Provider CLIs own credentials.** Multi-login profiles point
    `CLAUDE_CONFIG_DIR` / `CODEX_HOME` at provisioned dirs; Superset never
    touches credential stores, and capability directories are
    symlinked while auth identity stays
-   per-account.[^agent-tooling-l47-l76] Same rule for llame: do not hoist peer
-   OAuth into llame's secret surface.
+   per-account.[^agent-tooling-l47-l76] Same rule for Stead: do not hoist peer
+   OAuth into Stead's secret surface.
 5. **Host service version skew.** `host-service` is called by desktop, CLI and
    mobile across versions; changes must be additive, and clients must guard
    missing procedures rather than relying only on
    `MIN_HOST_SERVICE_VERSION`.[^host-service-l1-l14] Directly applicable to
-   llame API/web/worker skew.
+   Stead API/web/worker skew.
 6. **Any CLI agent as custom terminal.** Built-ins plus "any other CLI agent"
    via settings; per-agent launch commands and prompt
-   templates.[^readme-l167-l209] Supports llame's peer-as-adapter model when the
+   templates.[^readme-l167-l209] Supports Stead's peer-as-adapter model when the
    peer is a local binary, not an HTTP identity.
 7. **Remote Access hosts and cloud workspaces.** Connect another machine and
    reach its workspaces from desktop, CLI or phone; cloud workspaces run without
    keeping the laptop online.[^readme-l112-l139] Multi-host placement beside
    local worktrees; Remote Access still needs the host awake and online.
 
-**llame fit**
+**Stead fit**
 
 - High: items 2 and 3 for executor capability and launch correlation.
 - Moderate: items 4, 5 and 7 for credential discipline, API skew and multi-host
@@ -112,7 +112,7 @@ mobile surfaces, which are product docs more than inspected runtime code.
 
 **Caution:** ELv2 blocks offering substantial features as a hosted managed
 service and forbids license-key circumvention.[^license-l1-l17] Unsuitable as a
-dependency for llame's own hosted control plane. Remote and cloud workspace
+dependency for Stead's own hosted control plane. Remote and cloud workspace
 paths still assume a trusted host machine for agent processes.
 
 [^readme-l1-l36]: [CLI agents in one workspace with review and browser preview](https://github.com/superset-sh/superset/blob/575bd21377f2716ca5db67dc3f1b9244a63c20d9/README.md#L1-L36)

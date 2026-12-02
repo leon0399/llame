@@ -2,9 +2,9 @@
 okf_version: "0.2"
 ---
 
-# llame research
+# Stead research
 
-Noncanonical research for llame, kept as one
+Noncanonical research for Stead, kept as one
 [Open Knowledge Format](https://github.com/GoogleCloudPlatform/open-knowledge-format/blob/ad30107c31c06aec8a7d5636e0d1058118604e6f/SPEC.md)
 v0.2 bundle rooted in this directory. [SPEC.md](../../SPEC.md), OpenSpec and
 shipped code win any disagreement. Authoring rules are in [AGENTS.md](./AGENTS.md).
@@ -23,7 +23,7 @@ shipped code win any disagreement. Authoring rules are in [AGENTS.md](./AGENTS.m
 - [Tool harness](./tool-harness/index.md) - Tool loop, MCP, code mode, judgments, reads, permissions and prompt caching.
 - [Harness transparency](./harness-transparency/index.md) - Disclosing context changes to the model and the owner.
 - [Product vision](./product-vision/index.md) - Product direction, local Nodes and federation research.
-- [Database migrations](./database-migrations/index.md) - Migration-history and query-layer alternatives evaluated against llame's PostgreSQL and tenant-isolation requirements.
+- [Database migrations](./database-migrations/index.md) - Migration-history and query-layer alternatives evaluated against Stead's PostgreSQL and tenant-isolation requirements.
 - [Testing](./testing/index.md) - Test harness and tooling research.
 - [Realtime updates](./realtime/index.md) - Server-to-client push for record changes: change signal, transport, and AsyncAPI contracts for the WebSocket, job queue and NOTIFY wires.
 - [Credentials](./credentials/index.md) - Login flows, storage, and refresh for provider, MCP, and outside-service credentials, and the client identity and terms each provider imposes.
@@ -31,4 +31,4 @@ shipped code win any disagreement. Authoring rules are in [AGENTS.md](./AGENTS.m
 ## Records
 
 - [Development pipeline measurements](./development-pipeline.md) - Records measured CI and local timings behind issue #730, showing incremental mutation reuse cut a cold API shard from 76m10s to 2m26s, plus the scope guarantees kept and nine ranked follow-up options. Data: [statistics](./development-pipeline-statistics.json).
-- [Model system prompt research provenance](./model-system-prompts.md) - Records that the public system_prompts_leaks corpus served only as comparative research provenance for llame's prompt architecture, with no prompt body copied into runtime assets.
+- [Model system prompt research provenance](./model-system-prompts.md) - Records that the public system_prompts_leaks corpus served only as comparative research provenance for Stead's prompt architecture, with no prompt body copied into runtime assets.

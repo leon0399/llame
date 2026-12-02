@@ -33,7 +33,7 @@ const OTHER_SPACE = 'b6230f3c-4a5e-4c9b-8f0e-1d2c3b4a5e6f';
 let root: string;
 
 beforeEach(() => {
-  root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-probe-'));
+  root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-probe-'));
   mkdirSync(path.join(root, SPACE), { recursive: true });
   mkdirSync(path.join(root, OTHER_SPACE), { recursive: true });
 });

@@ -106,7 +106,7 @@ whichever coding agent does the work, and the README summarizes it as "if
 OpenClaw is an employee, Paperclip is the company".[^readme-l37-l47] It is a
 harness in this bundle's sense because it launches and supervises tool-enabled
 agent processes, though it implements no agent loop of its own. It overlaps
-llame's meta-harness thesis (own identity and lifecycle, treat agents as
+Stead's meta-harness thesis (own identity and lifecycle, treat agents as
 executors) but pitches a single-operator autonomous organization, not a
 multi-user chat product. High confidence on the shape; moderate on behavior
 under load, since the specs are long and visibly accreted.
@@ -124,7 +124,7 @@ under load, since the specs are long and visibly accreted.
    HTTP and plain-process adapters also exist; the README range names Cursor,
    Gemini, OpenClaw and HTTP bots, and the rest appear as workspace adapter
    dependencies of the server.[^readme-l224-l329][^server-package] The no-silent-fallback
-   rule is the part llame should copy.
+   rule is the part Stead should copy.
 2. **Heartbeat wakeups.** Agents run when woken: assignment, comment, blocker
    resolution, schedule or manual. Wakeups are rows with `source`,
    `coalescedCount` and `idempotencyKey`; a run is a `heartbeat_runs` row with
@@ -132,7 +132,7 @@ under load, since the specs are long and visibly accreted.
    The scheduler skips a paused agent, an agent with an active run and an agent
    past its hard budget, and a renewable controller lease protects a claimed run
    across overlapping deployments.[^spec-l1446-l1463] Scheduling runs inside the
-   server process with no separate queue.[^spec-l98-l123] llame's pg-boss gives
+   server process with no separate queue.[^spec-l98-l123] Stead's pg-boss gives
    stronger delivery; the coalescing and skip rules are what transfer.
 3. **Tickets as the durable unit.** A task is an issue with one assignee, parent
    and blocker edges, comments, documents and goal ancestry. Checkout is a single
@@ -162,14 +162,14 @@ under load, since the specs are long and visibly accreted.
    first or Off; an ask-first approval runs the stored signed arguments once,
    decline runs nothing, and an interrupted uncertain execution is surfaced, not
    replayed.[^spec-l1494-l1537] Agents cannot bypass approval gates, edit
-   budgets or mutate keys.[^spec-l660-l673] Relevant to llame's approvals work
+   budgets or mutate keys.[^spec-l660-l673] Relevant to Stead's approvals work
    in #778.
 7. **Routines.** Recurring tasks with cron, webhook or API triggers; each firing
    creates a tracked issue and wakes the assignee. Concurrency policy defaults to
    `coalesce_if_active` (alternatives `skip_if_active`, `always_enqueue`) and
    catch-up to `skip_missed`.[^routines-schema-l37-l38][^readme-l224-l329]
    Moderate confidence this is the cleanest published automation contract in the
-   bundle; it maps directly onto scheduled llame Runs.
+   bundle; it maps directly onto scheduled Stead Runs.
 8. **Isolation and auth.** Every table carries `company_id`, and the
    specification requires "strict company boundary checks on every entity
    fetch/mutation" in application code.[^spec-l1666-l1677] No Postgres row-level
@@ -179,7 +179,7 @@ under load, since the specs are long and visibly accreted.
    short-lived run JWTs; humans use `local_trusted` (no login) or `authenticated`
    modes.[^modes-l29-l52][^spec-l660-l673]
 
-**llame fit**
+**Stead fit**
 
 - High: item 1's no-silent-fallback rule and item 4's settlement ledger for any
   executor adapter; item 3's checkout plus liveness contract for child agents.
@@ -188,22 +188,22 @@ under load, since the specs are long and visibly accreted.
 - Moderate: item 5 for per-owner budget caps; copy the unpriced-blocks default
   and receipt drain, not the company/agent/project scope tree.
 - Moderate: item 6's stored-arguments approval and no-replay-on-uncertainty rule.
-- Low: the company/CEO/org-chart layer; llame has owners and Projects, not
+- Low: the company/CEO/org-chart layer; Stead has owners and Projects, not
   employees, and #778 does not need a hiring workflow.
 - Avoid: application-only tenant checks. The landing page claims "complete data
   isolation" between companies in one deployment,[^paperclip-site] but the
   inspected source enforces it in application code, not in the datastore.
-  llame's RLS-forced isolation is stronger, and Paperclip's pattern would
+  Stead's RLS-forced isolation is stronger, and Paperclip's pattern would
   regress it.
 
 **Caution:** Host-lane runtime reuse is disabled because a run-minted API key
 is a stateless token the control plane never revokes at run end, so a warm
-runtime would carry a live credential into the next run.[^acp-l111-l119] Any llame
+runtime would carry a live credential into the next run.[^acp-l111-l119] Any Stead
 runtime-pooling design needs per-Run credentials that die with the Run. The
 specification is long and carries many dated addenda, and the README positions autonomous 24/7 operation; treat claims of
 reliability as unmeasured. Separately, "agents" here are subprocess executors
 with ambient host access in `local_trusted` mode, which is incompatible with
-llame's multi-user model without sandboxed execution targets.
+Stead's multi-user model without sandboxed execution targets.
 
 [^readme-l37-l47]: [Product statement: company metaphor and bring-your-own-agent](https://github.com/paperclipai/paperclip/blob/317ed367d4e7ef3221cccab2079018534b5be560/README.md#L37-L47)
 

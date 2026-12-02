@@ -289,7 +289,7 @@ export class BoundedStdioTransport {
     return new Promise((resolve, reject) => {
       const child = spawn(this.config.command, [...(this.config.args ?? [])], {
         // Merged over the base allowlist, matching the pinned SDK's own
-        // getDefaultEnvironment() — nothing else of llame's ambient
+        // getDefaultEnvironment() — nothing else of Stead's ambient
         // environment is passed through.
         env: { ...getDefaultEnvironment(), ...this.config.env },
         stdio: ['pipe', 'pipe', 'pipe'],

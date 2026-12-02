@@ -53,7 +53,7 @@ describe('UpdateRepositoryDto', () => {
       validate(plainToInstance(UpdateRepositoryDto, { remote: null })),
       validate(
         plainToInstance(UpdateRepositoryDto, {
-          remote: 'git@github.com:leon0399/llame.git',
+          remote: 'git@github.com:usestead/stead.git',
         }),
       ),
       validate(plainToInstance(UpdateRepositoryDto, { remote: 42 })),

@@ -82,7 +82,7 @@ export function answerStream(
 
 /**
  * A client whose provider answers by `script`. Retries are off, so a scripted
- * provider failure surfaces once, as the llame clients' own single attempt does.
+ * provider failure surfaces once, as the Stead clients' own single attempt does.
  * As in every production client, each provider request's usage reaches the
  * caller's `onRequestUsage` when it supplies one.
  */

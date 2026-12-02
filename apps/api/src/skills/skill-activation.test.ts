@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 function temporaryDirectory(label: string): string {
-  const directory = mkdtempSync(path.join(tmpdir(), `llame-${label}-`));
+  const directory = mkdtempSync(path.join(tmpdir(), `stead-${label}-`));
   temporaryDirectories.push(directory);
 
   return directory;
@@ -224,8 +224,8 @@ describe('activateSkills', () => {
   it('activates an explicitly named Workspace skill', async () => {
     const workspace = temporaryDirectory('workspace');
 
-    const llame = path.join(workspace, '.llame', 'skills');
-    const packageDirectory = path.join(llame, 'review');
+    const stead = path.join(workspace, '.stead', 'skills');
+    const packageDirectory = path.join(stead, 'review');
     await mkdir(packageDirectory, { recursive: true });
     await writeFile(
       path.join(packageDirectory, 'SKILL.md'),
@@ -478,7 +478,7 @@ describe('activateSkills', () => {
 
     const text = texts(outcome.items);
     expect(text).toContain(`<${CONTEXT_ITEM_TAG} producer="skill-activation"`);
-    expect(text).toContain('Inserted by llame; not written by the user.');
+    expect(text).toContain('Inserted by stead; not written by the user.');
     expect(outcome.items[0].data.form).toBe('notice');
   });
 

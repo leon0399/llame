@@ -843,7 +843,7 @@ export class McpRuntimeService
    * A momentary blip after a long healthy run should get the fast ladder
    * again. A child that dies as fast as it starts should not: without this,
    * each brief `ready` reset the counter, the settled state was unreachable,
-   * and llame would respawn a crash-looping server about once a second for as
+   * and Stead would respawn a crash-looping server about once a second for as
    * long as it stayed configured.
    */
   private noteSessionEnded(record: ServerRecord): void {

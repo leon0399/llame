@@ -10,7 +10,7 @@
  * is its source of truth, and its message payloads are OpenAPI 3.0 schemas
  * that reference the HTTP API's record schemas in `openapi.json`, so a record
  * sent over the socket has the same shape the HTTP API returns. `--channels`
- * renders one constant per channel instead (address, `x-llame-queue`
+ * renders one constant per channel instead (address, `x-stead-queue`
  * options, payload schema), for documents such as `apps/api/asyncapi.queues.yaml`
  * whose channels each carry one message. Every document is validated with
  * the official AsyncAPI parser before anything is generated.
@@ -52,7 +52,7 @@ const SUPPORTED_SCHEMA_KEYWORDS = new Set([
 
 const SCHEMA_POINTER_PREFIX = "/components/schemas/";
 
-/** The `QueueOptions` keys pg-boss applies per queue, the only keys `x-llame-queue` may set. */
+/** The `QueueOptions` keys pg-boss applies per queue, the only keys `x-stead-queue` may set. */
 const QUEUE_OPTION_KEYS = new Set([
   "policy",
   "retryLimit",
@@ -288,7 +288,7 @@ export async function renderLiveProtocol(
 
 /**
  * Renders one `<channel>Channel` constant per channel: its address, its
- * `x-llame-queue` options when declared, and its single message's payload
+ * `x-stead-queue` options when declared, and its single message's payload
  * schema.
  */
 export async function renderChannelModule(
@@ -315,7 +315,7 @@ export async function renderChannelModule(
         throw new Error(`Channel ${key} needs a component payload`);
       }
       const payload = emitter.emit(parseRef(message.payload.$ref, source));
-      const options = channel["x-llame-queue"];
+      const options = channel["x-stead-queue"];
       for (const option of Object.keys(options ?? {})) {
         if (!QUEUE_OPTION_KEYS.has(option)) {
           throw new Error(

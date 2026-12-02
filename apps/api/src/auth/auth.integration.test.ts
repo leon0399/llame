@@ -77,7 +77,7 @@ d('auth e2e — real HTTP + Postgres', () => {
     expect(setCookie).toMatch(/HttpOnly/i);
     // The cookie carries the RAW token (it's the transport); only the DB copy is hashed.
     // So the cookie value equals the response token.
-    expect(cookieA).toBe(`llame_session=${tokenA}`);
+    expect(cookieA).toBe(`stead_session=${tokenA}`);
   });
 
   it('GET /auth/v1/me works via cookie, Bearer, and lowercase bearer; 401 without auth', async () => {

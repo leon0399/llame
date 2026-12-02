@@ -74,11 +74,11 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 
 /** One clone in a directory of its own, so each fixture places privately. */
 function clone(options: { readonly remote?: string } = {}): string {
-  const directory = join(tempDirectory('worktree-clone-'), 'llame');
+  const directory = join(tempDirectory('worktree-clone-'), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
@@ -316,14 +316,14 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
   }
 
   it('creates the worktree, records the rows, one attempt, and one narration', async () => {
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const base = headOf(source);
 
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -338,7 +338,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
       root: canonicalDirectory,
       worktree: {
         path: canonicalDirectory,
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         baseCommit: base,
       },
     });
@@ -352,10 +352,10 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     const rows = await catalog();
 
     const repository = rows.repositories.find(
-      (row) => row.canonicalRemote === 'github.com/leon0399/llame',
+      (row) => row.canonicalRemote === 'github.com/usestead/stead',
     );
 
-    expect(repository).toMatchObject({ displayName: 'llame' });
+    expect(repository).toMatchObject({ displayName: 'stead' });
     const main = rows.checkouts.find((row) => row.path === locatorOf(source));
     expect(main).toMatchObject({
       kind: 'main',
@@ -371,7 +371,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     expect(worktree).toMatchObject({
       kind: 'worktree',
       origin: 'created',
-      branch: 'llame/clear-field-0192',
+      branch: 'stead/clear-field-0192',
       parentCheckoutId: main?.id,
       repositoryId: repository?.id,
     });
@@ -465,7 +465,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
       worktrees
         .map((row) => row.branch)
         .sort((a, b) => (a ?? '').localeCompare(b ?? '')),
-    ).toStrictEqual(['llame/first', 'llame/second']);
+    ).toStrictEqual(['stead/first', 'stead/second']);
   });
 
   it.each([
@@ -520,7 +520,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
       for (const run of [runA, runB]) {
         const chat = await chatOf(run.chatId);
         expect(chat.workspaceRoot).toContain(
-          `machine://${HOST}${join(source, '..', '.llame-worktrees')}`,
+          `machine://${HOST}${join(source, '..', '.stead-worktrees')}`,
         );
         expect(chat.workspaceGeneration).toBe(1);
       }
@@ -542,7 +542,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     });
     expect(repository).toMatchObject({
       canonicalRemote: null,
-      displayName: 'llame',
+      displayName: 'stead',
     });
   });
 
@@ -569,7 +569,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     expect(await observationOf(runId, 'worktree-entry')).toMatchObject({
       status: 'success',
       root: locatorOf(
-        join(source, '..', '.llame-worktrees', 'linked', 'clear-field-0192'),
+        join(source, '..', '.stead-worktrees', 'linked', 'clear-field-0192'),
       ),
     });
     expect(main).toMatchObject({ kind: 'main', origin: 'adopted' });
@@ -630,7 +630,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
 
   it('leaves the binding alone when git cannot create the worktree', async () => {
     const source = clone({ remote: 'git@github.com:leon0399/broken.git' });
-    runGit(source, ['branch', 'llame/taken']);
+    runGit(source, ['branch', 'stead/taken']);
     const before = await catalog();
 
     const { chatId, runId } = await runEntry(source, { name: 'taken' });
@@ -668,7 +668,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
+      '.stead-worktrees',
       'switch',
       'switched',
     );
@@ -690,7 +690,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
+      '.stead-worktrees',
       'recorded',
       'recorded',
     );
@@ -729,7 +729,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
         path: plannedLocator(directory),
         kind: 'worktree',
         parentCheckoutId: main.id,
-        branch: 'llame/elsewhere',
+        branch: 'stead/elsewhere',
         origin: 'created',
       });
     });
@@ -769,7 +769,7 @@ describeIfDb('enter_workspace with a worktree, over the real worker', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
+      '.stead-worktrees',
       'fenced',
       'fenced',
     );

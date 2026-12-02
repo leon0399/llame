@@ -16,7 +16,7 @@ import http, {
 const port = Number(process.env.E2E_MCP_PORT ?? "4304");
 
 const TOOL_NAME = "search";
-const SESSION_ID = "llame-e2e-session";
+const SESSION_ID = "stead-e2e-session";
 
 const FIXTURE_RESULT = [
   "FIXTURE_EVIDENCE_SENTINEL",
@@ -128,7 +128,7 @@ async function handleMcpRequest(
         result: {
           protocolVersion: "2025-11-25",
           capabilities: { tools: {} },
-          serverInfo: { name: "llame-e2e-fixture", version: "1.0.0" },
+          serverInfo: { name: "stead-e2e-fixture", version: "1.0.0" },
         },
       },
       { "mcp-session-id": SESSION_ID },

@@ -206,7 +206,7 @@ async fn read_configs(root: &Path) -> Vec<Configured> {
     let mut unavailable_entries = Vec::new();
     for (label, file) in [
         (".mcp.json", root.join(".mcp.json")),
-        (".llame/mcp.json", root.join(".llame/mcp.json")),
+        (".stead/mcp.json", root.join(".stead/mcp.json")),
     ] {
         let text = match read_regular_file_async(&file).await {
             Ok(text) => text,

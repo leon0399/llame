@@ -556,7 +556,7 @@ describe('toolActivityPart', () => {
     expect(part).toMatchObject({
       toolCallId: 'call-1',
       state: 'output-error',
-      // The owner-facing error stays llame's own message; the SDK's text lives
+      // The owner-facing error stays Stead's own message; the SDK's text lives
       // beside it for the model only (design D3, proposal A8).
       errorText: 'Invalid input for the read tool.',
       outcome: 'invalid_input',
@@ -2244,7 +2244,7 @@ describe('reconstructDurableAssistant', () => {
     ]);
   });
 
-  it('rebuilds a refused call’s SDK text and input beside llame’s error', () => {
+  it('rebuilds a refused call’s SDK text and input beside stead’s error', () => {
     const sdkErrorText =
       "Model tried to call unavailable tool 'fetch_page'. Available tools: read.";
 
@@ -2274,7 +2274,7 @@ describe('reconstructDurableAssistant', () => {
       expect.objectContaining({
         toolCallId: 'call-1',
         step: 1,
-        // The owner-facing error stays llame's own message; the SDK's text and
+        // The owner-facing error stays Stead's own message; the SDK's text and
         // input live beside it for the model only (design D3, proposal A8).
         errorText: 'Tool "fetch_page" is not available.',
         outcome: 'not_available',
@@ -2310,7 +2310,7 @@ describe('reconstructDurableAssistant', () => {
 });
 
 describe('system-origin tool activity', () => {
-  // Skill activation is llame's own read, not a call the model made. It is
+  // Skill activation is Stead's own read, not a call the model made. It is
   // recorded durably and excluded from the assistant transcript, so the model
   // never sees a fabricated call and the UI never replays one.
   const requested = (toolCallId: string) => ({
@@ -2443,7 +2443,7 @@ describe('system-origin tool activity', () => {
   it('ignores an unrecognized origin rather than trusting it', () => {
     // Only the shipped discriminator is system-origin; anything else is an
     // unknown value and stays model-origin rather than being silently treated
-    // as llame's own activity.
+    // as Stead's own activity.
     const result = reconstructDurableAssistant([
       event('tool.requested', {
         toolCallId: 'other-1',

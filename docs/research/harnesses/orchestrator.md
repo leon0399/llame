@@ -53,14 +53,14 @@ executed tests.
 1. **Durable facts, derived display.** Display columns such as `working`,
    `needs_input`, `ci_failed` and `mergeable` are computed at read time from
    durable activity, hibernation, termination and PR facts. Display status is
-   never stored.[^ao-arch-l49-l80] Useful pattern for llame Run projections that
+   never stored.[^ao-arch-l49-l80] Useful pattern for Stead Run projections that
    must not invent a second authority beside persisted events.
 2. **ACP Chat hosts survive daemon replace.** Codex and ACP Chat processes run
    in detached per-session hosts so replacing the daemon or desktop does not
    stop an in-flight turn; connection setup, JSON-RPC correlation, pending
    interactions and acknowledged prompt replay are preserved while the
    replacement rebuilds its typed controller.[^ao-arch-l1-l19] Directly
-   applicable to llame peer-adapter process ownership across worker restarts.
+   applicable to Stead peer-adapter process ownership across worker restarts.
 3. **One interface mode at a time.** A session is either TUI (PTY/ConPTY, tmux
    fallback) or Chat (native protocol, no agent terminal). A durable handoff can
    move a compatible conversation between modes, but both controllers are never
@@ -74,23 +74,23 @@ executed tests.
    resume only after a settled primary turn with no pending approval or
    unconfirmed outcome; waiting/blocked turns never hibernate. The Chat view
    renews a short lease; hibernation is a process boundary, not a display
-   status.[^ao-arch-l49-l80] Compare with llame Run attempt lifecycle rather than
+   status.[^ao-arch-l49-l80] Compare with Stead Run attempt lifecycle rather than
    copying the lease numbers.
 6. **Clients are viewports.** Electron, Expo and `ao` CLI speak REST/SSE to a
    loopback HTTP daemon; persistence is SQLite with CDC broadcast.[^ao-arch-l84-l127]
-   Same daemon-owns-authority split as llame API/workers vs thin web.
+   Same daemon-owns-authority split as Stead API/workers vs thin web.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1 to 3 for Run projection and ACP process ownership.
 - Moderate: items 4 and 5 for Workspace isolation and idle peer process policy.
-- Low: item 6 as storage topology; llame already persists in Postgres with RLS.
+- Low: item 6 as storage topology; Stead already persists in Postgres with RLS.
 - Avoid: Electron/SQLite local daemon as Chat authority next to owner-scoped
   `messages.parts`.
 
 **Caution:** Local-first single-machine trust model. Mobile pairs over
 authenticated LAN REST/SSE; execution stays on the desktop host.[^ao-arch-l84-l127]
-No llame-style multi-tenant RLS boundary. Product marketing treats agents as
+No Stead-style multi-tenant RLS boundary. Product marketing treats agents as
 executors under one supervisor — that vocabulary transfers; the local SQLite
 session store does not.[^ao-readme-l88-l96]
 

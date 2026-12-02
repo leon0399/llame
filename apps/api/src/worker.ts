@@ -9,7 +9,7 @@ import { WorkerModule } from './worker.module';
  * Dedicated worker entrypoint (#116, durable-run-workers D4) — no HTTP
  * server: an application context that boots exactly the consumer-owning
  * services (via WorkerModule) each self-gated by WorkerProfileService on the
- * SAME `LLAME_WORKER_PROFILE` resolution main.ts's api process uses. There is
+ * SAME `STEAD_WORKER_PROFILE` resolution main.ts's api process uses. There is
  * no `RUN_EXECUTION_MODE` co-location toggle — a dedicated prod deployment
  * runs this entrypoint with a profile that has consumer groups (e.g. `all`),
  * paired with the api process on `web` (no groups); co-located dev keeps
@@ -27,7 +27,7 @@ async function bootstrap() {
   // D5) before exit.
   app.enableShutdownHooks();
   logger.log(
-    'Worker context ready (no HTTP) — consumers gated by LLAME_WORKER_PROFILE',
+    'Worker context ready (no HTTP) — consumers gated by STEAD_WORKER_PROFILE',
   );
 }
 

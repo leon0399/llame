@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { configuredCredentials } from '../instance-config/configured-credentials';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { sealPayload } from './credential-cipher';
 import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from './credential-refresh-options';
 import { CredentialOperations } from './credential-operations';

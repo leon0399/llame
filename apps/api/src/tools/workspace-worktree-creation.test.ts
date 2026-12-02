@@ -62,7 +62,7 @@ const CHAT_ID = '3f9b2ab7-8ba1-4f34-9a4e-0f6e3f6a2b10';
 const NAME: WorktreeName = {
   name: 'clear-field-0192',
   slug: 'clear-field-0192',
-  branch: 'llame/clear-field-0192',
+  branch: 'stead/clear-field-0192',
 };
 
 const MACHINE = 'creation-host';
@@ -100,11 +100,11 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 
 /** One commit-holding clone in a directory of its own. */
 function clone(): string {
-  const directory = join(tempDirectory(), 'llame');
+  const directory = join(tempDirectory(), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
@@ -136,8 +136,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: '22222222-2222-4222-8222-222222222222',
     ownerUserId: OWNER,
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     ...overrides,
@@ -150,7 +150,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: OWNER,
     repositoryId: '22222222-2222-4222-8222-222222222222',
     executorId: 'creation-host',
-    path: '/srv/llame',
+    path: '/srv/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'main',
@@ -253,8 +253,8 @@ describe('planCreationWorktree', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -262,7 +262,7 @@ describe('planCreationWorktree', () => {
       mainClone: at(source),
       copySource: at(source),
       directory: at(directory),
-      branch: 'llame/clear-field-0192',
+      branch: 'stead/clear-field-0192',
       sourceHead: headOf(source),
     });
     // The canonical clone IS the main tree here, so only the directory is a
@@ -389,7 +389,7 @@ describe('planCreationWorktree', () => {
     );
 
     expect(plan).toEqual({ status: 'failed', result: rejection });
-    expect(existsSync(join(source, '..', '.llame-worktrees'))).toBe(false);
+    expect(existsSync(join(source, '..', '.stead-worktrees'))).toBe(false);
   });
 
   it('reports a supplied name whose directory already exists', async () => {
@@ -398,8 +398,8 @@ describe('planCreationWorktree', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -431,9 +431,9 @@ describe('addCreationWorktree', () => {
         mainClone: at(source),
         copySource: at(source),
         directory: at(
-          join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+          join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
         ),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         sourceHead: base,
       },
     );
@@ -441,8 +441,8 @@ describe('addCreationWorktree', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -451,12 +451,12 @@ describe('addCreationWorktree', () => {
       root: at(directory),
       worktree: {
         path: at(directory),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         baseCommit: base,
       },
     });
     expect(runGit(source, ['worktree', 'list', '--porcelain'])).toContain(
-      'branch refs/heads/llame/clear-field-0192',
+      'branch refs/heads/stead/clear-field-0192',
     );
     expect(catalog.createCheckout).toHaveBeenCalledWith({
       ownerUserId: OWNER,
@@ -465,7 +465,7 @@ describe('addCreationWorktree', () => {
       path: at(directory),
       kind: 'worktree',
       parentCheckoutId: '55555555-5555-4555-8555-555555555555',
-      branch: 'llame/clear-field-0192',
+      branch: 'stead/clear-field-0192',
       origin: 'created',
     });
     expect(catalog.createLease).toHaveBeenCalledWith({
@@ -496,9 +496,9 @@ describe('addCreationWorktree', () => {
       mainClone: at(source),
       copySource: at(source),
       directory: at(
-        join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+        join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
       ),
-      branch: 'llame/clear-field-0192',
+      branch: 'stead/clear-field-0192',
       sourceHead: second,
     };
 
@@ -531,9 +531,9 @@ describe('addCreationWorktree', () => {
         mainClone: at(source),
         copySource: at(source),
         directory: at(
-          join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+          join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
         ),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         sourceHead: headOf(source),
       },
     );
@@ -555,7 +555,7 @@ describe('addCreationWorktree', () => {
     const source = clone();
     // A branch of that name already exists, so `git worktree add -b` fails
     // after the plan allowed it: the directory does not exist yet.
-    runGit(source, ['branch', 'llame/clear-field-0192']);
+    runGit(source, ['branch', 'stead/clear-field-0192']);
 
     const outcome = await addCreationWorktree(
       context(),
@@ -565,9 +565,9 @@ describe('addCreationWorktree', () => {
         mainClone: at(source),
         copySource: at(source),
         directory: at(
-          join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+          join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
         ),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         sourceHead: headOf(source),
       },
     );
@@ -595,9 +595,9 @@ describe('addCreationWorktree', () => {
         mainClone: at(source),
         copySource: at(source),
         directory: at(
-          join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+          join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
         ),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         sourceHead: headOf(source),
       }),
     ).resolves.toEqual({ status: 'conflict' });
@@ -614,9 +614,9 @@ describe('addCreationWorktree', () => {
         mainClone: at(source),
         copySource: at(source),
         directory: at(
-          join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+          join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
         ),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         sourceHead: headOf(source),
       }),
     ).rejects.toThrow('vanished under its lock');
@@ -659,7 +659,7 @@ describe('addCreationWorktree', () => {
       vi.spyOn(ExecutorGit.prototype, 'worktreeAdd').mockResolvedValue(failure);
 
       const directory = at(
-        join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+        join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
       );
 
       const outcome = await addCreationWorktree(
@@ -670,7 +670,7 @@ describe('addCreationWorktree', () => {
           mainClone: at(source),
           copySource: at(source),
           directory,
-          branch: 'llame/clear-field-0192',
+          branch: 'stead/clear-field-0192',
           sourceHead: headOf(source),
         },
       );
@@ -699,9 +699,9 @@ describe('addCreationWorktree', () => {
       mainClone: at(source),
       copySource: at(source),
       directory: at(
-        join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+        join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
       ),
-      branch: 'llame/clear-field-0192',
+      branch: 'stead/clear-field-0192',
       sourceHead: headOf(source),
     });
     expect(removeWorktree).not.toHaveBeenCalled();

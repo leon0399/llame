@@ -40,7 +40,7 @@ import {
   type KeptStepNumbers,
 } from '../chats/continue-projection';
 import { RunningReplyRepository } from '../chats/running-reply-repository';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { type ModelClient } from '../models/model-client';
 import { RunExecutionService } from '../runs/run-execution.service';
@@ -913,7 +913,7 @@ describeIfDb('a Continue Run', () => {
           toolCallId: CALL_ID,
           state: 'output-error',
           input: { path: 7 },
-          errorText: 'llame refusal message',
+          errorText: 'stead refusal message',
           outcome: 'invalid_input',
           sdkRefusal: { errorText: sdkErrorText, input: { path: 7 } },
         },
@@ -929,12 +929,12 @@ describeIfDb('a Continue Run', () => {
       }),
     );
 
-    // The SDK refused the call before llame ran it, so the live step sent the
+    // The SDK refused the call before Stead ran it, so the live step sent the
     // SDK's text; the owner-facing refusal message never reaches the model.
     const result = toolResultOf(requests[0]?.messages ?? [], CALL_ID);
     expect(result?.output).toEqual({ type: 'error-text', value: sdkErrorText });
     expect(JSON.stringify(requests[0]?.messages)).not.toContain(
-      'llame refusal message',
+      'stead refusal message',
     );
   });
 

@@ -4,8 +4,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { type ProviderConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type ProviderConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ModelsService } from '../models/models.service';
 import { createFakeModelClient } from '../models/fake-model-client';
 import type { ModelClient } from '../models/model-client';
@@ -66,7 +66,7 @@ function makeService(client?: ModelClient) {
         providers: [provider],
         models: [titleModel],
       },
-      productUserAgent: 'llame/0.0.0-test',
+      productUserAgent: 'stead/0.0.0-test',
     },
     null,
   );
@@ -435,7 +435,7 @@ describe('TitleService', () => {
           headers: {},
         },
         model: { ...titleModel, provider: 'completions' },
-        userAgent: 'llame/0.0.0-test',
+        userAgent: 'stead/0.0.0-test',
         credentials: [key],
       },
       {

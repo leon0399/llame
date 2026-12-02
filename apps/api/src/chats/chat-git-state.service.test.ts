@@ -54,11 +54,11 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 function repository(): string {
   const base = mkdtempSync(join(tmpdir(), 'chat-git-state-'));
   created.push(base);
-  const directory = join(realpathSync(base), 'llame');
+  const directory = join(realpathSync(base), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', '.']);
   runGit(directory, ['commit', '--quiet', '--message', 'first commit']);
@@ -172,7 +172,7 @@ describe('ChatGitStateService', () => {
       'remote',
       'add',
       'origin',
-      'https://x-access-token:ghp_secret@github.com/leon0399/llame.git',
+      'https://x-access-token:ghp_secret@github.com/usestead/stead.git',
     ]);
     const { executors } = realExecutors();
     const { service } = serviceFor(chatAt(root), executors);
@@ -181,7 +181,7 @@ describe('ChatGitStateService', () => {
 
     expect(state).toMatchObject({
       status: 'ok',
-      remotes: [{ name: 'origin', value: 'github.com/leon0399/llame' }],
+      remotes: [{ name: 'origin', value: 'github.com/usestead/stead' }],
     });
     expect(JSON.stringify(state)).not.toContain('ghp_secret');
   });

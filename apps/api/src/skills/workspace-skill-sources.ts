@@ -7,13 +7,13 @@ import {
 
 /**
  * The three Skill sources of a Workspace root, from lowest to highest
- * precedence: Claude's convention, the Agent Skills convention, and llame's
+ * precedence: Claude's convention, the Agent Skills convention, and Stead's
  * own.
  */
 const SKILL_SOURCE_SEGMENTS: ReadonlyArray<ReadonlyArray<string>> = [
   ['.claude', 'skills'],
   ['.agents', 'skills'],
-  ['.llame', 'skills'],
+  ['.stead', 'skills'],
 ];
 
 /** One Workspace skill source, and the address behind it. */

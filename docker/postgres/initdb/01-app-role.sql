@@ -1,4 +1,4 @@
--- Runs ONCE, on a fresh data volume, as the `postgres` superuser, connected to `llame`.
+-- Runs ONCE, on a fresh data volume, as the `postgres` superuser, connected to `stead`.
 --
 -- Creates the role the application connects as. It is deliberately:
 --   - NOT a superuser and NOT BYPASSRLS (either would bypass Row-Level Security), and
@@ -12,6 +12,6 @@
 -- Dev-only credentials; do not reuse anywhere real.
 CREATE ROLE app WITH LOGIN PASSWORD 'app' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
 
-ALTER DATABASE llame OWNER TO app;
+ALTER DATABASE stead OWNER TO app;
 ALTER SCHEMA public OWNER TO app;
 GRANT ALL ON SCHEMA public TO app;

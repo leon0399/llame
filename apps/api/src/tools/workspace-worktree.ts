@@ -70,7 +70,7 @@ function baseReference(
  */
 
 /** The hidden directory that holds the worktrees of one clone. */
-export const WORKTREE_DIRECTORY = '.llame-worktrees';
+export const WORKTREE_DIRECTORY = '.stead-worktrees';
 
 /** How many generated names one call tries before the caller gives up. */
 export const WORKTREE_NAME_ATTEMPTS = 8;
@@ -134,20 +134,20 @@ const NOUNS = [
  * The name rule both entry points share, so a supplied and a generated name
  * cannot drift: the slug replaces each `/` with `-`, and a name that carries a
  * `/` is the whole branch, so `feature/login` keeps its hierarchy while
- * `calm-otter-9f2c` becomes `llame/calm-otter-9f2c`.
+ * `calm-otter-9f2c` becomes `stead/calm-otter-9f2c`.
  */
 function worktreeNameOf(name: string): WorktreeName {
   return {
     name,
     slug: name.replaceAll('/', '-'),
-    branch: name.includes('/') ? name : `llame/${name}`,
+    branch: name.includes('/') ? name : `stead/${name}`,
   };
 }
 
 /**
  * The name a caller supplied, or why it is refused. The name itself is checked
  * as well as the branch it produces: `-upload` would become a harmless
- * `llame/-upload` branch, and a leading `-` is still never a name a caller
+ * `stead/-upload` branch, and a leading `-` is still never a name a caller
  * meant. The branch rule is the executor's own.
  */
 export function namedWorktree(
@@ -217,14 +217,14 @@ export function generatedWorktreeName(
   return worktreeNameOf(`${adjective}-${noun}-${suffix}`);
 }
 
-/** The default base: the clone's own parent directory plus `.llame-worktrees`. */
+/** The default base: the clone's own parent directory plus `.stead-worktrees`. */
 export function defaultWorktreeBase(mainClone: string): string {
   return path.posix.join(path.posix.dirname(mainClone), WORKTREE_DIRECTORY);
 }
 
 /**
  * One worktree's directory on its executor: `<base>/<display name>/<slug>`.
- * `base` is the clone's parent directory plus `.llame-worktrees`, or the main
+ * `base` is the clone's parent directory plus `.stead-worktrees`, or the main
  * checkout's own `worktree_base`.
  */
 export function worktreeDirectory(

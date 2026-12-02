@@ -1,7 +1,7 @@
 schema: spec-driven
 
 context: |
-  llame is a personal-first meta-harness; preserve Chat/Run ownership,
+  stead is a personal-first meta-harness; preserve Chat/Run ownership,
   tenant isolation, durable history, and fail-closed authorization.
   Read CONTRIBUTING.md for approval, publication, Project tracking, CI,
   monitoring, and merge policy; CODING_STANDARDS.md for implementation scope;

@@ -731,7 +731,7 @@ The table below is the authoritative recommended reject list, shipped in the exa
 | E3  | `enter_workspace.path`                                         | regex   | `(^\|[/\\])Downloads([/\\]\|$)`                                                                                                                                 |
 | F4  | `read.path`                                                    | regex   | `(^\|[/\\])\.env($\|:\|\.(local\|development\|production\|staging\|test)(\.local)?($\|:))`                                                                      |
 | W1  | `edit.path`, `write.path`                                      | regex   | `(?i)(^\|[/\\])\.mcp\.json$`                                                                                                                                    |
-| W2  | `edit.path`, `write.path`                                      | regex   | `(?i)(^\|[/\\])\.(llame\|agents\|claude)[/\\]`                                                                                                                  |
+| W2  | `edit.path`, `write.path`                                      | regex   | `(?i)(^\|[/\\])\.(stead\|agents\|claude)[/\\]`                                                                                                                  |
 | F5a | `read.path`                                                    | regex   | `^http://(?:[1-9]\|1[1-9]\|[2-9]\d\|10[1-9]\|11\d\|12[0-689]\|1[3-5]\d\|16[0-8]\|17[013-9]\|18\d\|19[013-9]\|2[0-4]\d\|25[0-5])\.\d{1,3}\.\d{1,3}\.\d{1,3}[:/]` |
 | F5b | `read.path`                                                    | regex   | `^http://100\.(?:\d\|[1-5]\d\|6[0-3]\|12[89]\|1[3-9]\d\|2\d\d)\.\d{1,3}\.\d{1,3}[:/]`                                                                           |
 | F5c | `read.path`                                                    | regex   | `^http://169\.(?:\d\|[1-9]\d\|1\d\d\|2[0-4]\d\|25[0-35])\.\d{1,3}\.\d{1,3}[:/]`                                                                                 |
@@ -760,7 +760,7 @@ The table below is the authoritative recommended reject list, shipped in the exa
 | `read: kb://SPACE/.env.production:raw`                                                                                  | Reject F4 after Knowledge selector projection.                                                                                                     |
 | `read: kb://SPACE/.env.example`                                                                                         | Allow; the name alone is not treated as a credential.                                                                                              |
 | `read: /project/docker-compose.yml` or `/project/certificate.pem`                                                       | Allow; blanket extension/configuration bans obstruct routine inspection.                                                                           |
-| `write: /project/.mcp.json` or `/project/.llame/skills/x/SKILL.md`                                                      | Reject W1 or W2 when the submitted text matches; an in-repository alias can bypass these text-only rejects because no executor-level guard exists. |
+| `write: /project/.mcp.json` or `/project/.stead/skills/x/SKILL.md`                                                      | Reject W1 or W2 when the submitted text matches; an in-repository alias can bypass these text-only rejects because no executor-level guard exists. |
 | A newly discovered MCP tool, even in an allowed namespace                                                               | Reject until an explicit permission group is supplied.                                                                                             |
 | `read: http://example.test/page` resolving to `93.184.216.34`                                                           | Reject F5a on the address locator; cleartext to a public address is refused.                                                                       |
 | `read: http://93.184.216.34/page`                                                                                       | Reject F5a before any connection; an IP-literal host is its own address.                                                                           |
@@ -818,7 +818,7 @@ They MUST match no hostname text, so the addresses that its host resolves to dec
 
 #### Scenario: Recommended write policy rejects Workspace control paths
 
-- **WHEN** the recommended example policy is in force and `write` submits `/project/.mcp.json` or `/project/.llame/skills/x/SKILL.md`
+- **WHEN** the recommended example policy is in force and `write` submits `/project/.mcp.json` or `/project/.stead/skills/x/SKILL.md`
 - **THEN** W1 or W2 rejects each call
 - **AND** no file is created or modified
 
@@ -836,7 +836,7 @@ They MUST match no hostname text, so the addresses that its host resolves to dec
 
 #### Scenario: Workspace control rejects do not resolve aliases
 
-- **WHEN** `write` submits an in-repository symlink alias whose target is `.mcp.json` or a path beneath `.llame`, `.agents`, or `.claude`
+- **WHEN** `write` submits an in-repository symlink alias whose target is `.mcp.json` or a path beneath `.stead`, `.agents`, or `.claude`
 - **THEN** the W1 or W2 text reject can miss the submitted alias
 - **AND** no executor-level guard rejects the alias, so the remaining policy rules determine the decision
 
@@ -1046,7 +1046,7 @@ bypass decision.
 
 #### Scenario: A submitted path reject refuses creation
 
-- **WHEN** the `enter_workspace` group rejects `/home/operator/src/llame`, and
+- **WHEN** the `enter_workspace` group rejects `/home/operator/src/stead`, and
   `enter_workspace` submits that path with `worktree`
 - **THEN** the submitted-path decision is `reject`, and the call returns
   `permission_denied` before any filesystem probe or git call
@@ -1090,10 +1090,10 @@ decision as a bypass decision.
 
 #### Scenario: A rejected main clone behind an allowed subdirectory
 
-- **WHEN** the group allows `/home/dev/src/llame/apps/` and rejects
-  `/home/dev/src/llame`, and `enter_workspace` submits
-  `/home/dev/src/llame/apps/web` with `worktree`
-- **THEN** the `main_clone` decision uses `/home/dev/src/llame` and returns
+- **WHEN** the group allows `/home/dev/src/stead/apps/` and rejects
+  `/home/dev/src/stead`, and `enter_workspace` submits
+  `/home/dev/src/stead/apps/web` with `worktree`
+- **THEN** the `main_clone` decision uses `/home/dev/src/stead` and returns
   `reject`
 - **AND** the call returns `permission_denied` before `git.worktreeAdd` and any
   write
@@ -1119,39 +1119,39 @@ decision as a bypass decision.
 #### Scenario: A worktree directory reject refuses creation
 
 - **WHEN** the `enter_workspace` group rejects every path that contains
-  `\.llame-worktrees/`, and `enter_workspace` submits
-  `/home/operator/src/llame` with `worktree: {"name": "clear-field-0192"}` on the current Machine `devl`
+  `\.stead-worktrees/`, and `enter_workspace` submits
+  `/home/operator/src/stead` with `worktree: {"name": "clear-field-0192"}` on the current Machine `devl`
 - **THEN** the `worktree_directory` decision for
-  `machine://devl/home/operator/src/.llame-worktrees/llame/clear-field-0192` is `reject`
+  `machine://devl/home/operator/src/.stead-worktrees/stead/clear-field-0192` is `reject`
 - **AND** the call returns `permission_denied` before `git.worktreeAdd` and any
   write, and the bound Workspace root and its generation are unchanged
 
 #### Scenario: A symlinked worktree parent is decided on its canonical form
 
-- **WHEN** `/home/operator/src/.llame-worktrees` on `devl` is a directory symlink to
+- **WHEN** `/home/operator/src/.stead-worktrees` on `devl` is a directory symlink to
   `/tmp/elsewhere`, the `enter_workspace` group rejects `^machine://[^/]+/tmp/`, and
-  `enter_workspace` submits `/home/operator/src/llame` with
+  `enter_workspace` submits `/home/operator/src/stead` with
   `worktree: {"name": "clear-field-0192"}`
 - **THEN** the `worktree_directory` decision uses
-  `machine://devl/tmp/elsewhere/llame/clear-field-0192` and returns `reject`
+  `machine://devl/tmp/elsewhere/stead/clear-field-0192` and returns `reject`
 - **AND** the call returns `permission_denied` before `git.worktreeAdd`
 
 #### Scenario: Allows on every decision create the worktree
 
-- **WHEN** the `enter_workspace` group allows `machine://devl/home/operator/src/llame` and
-  `machine://devl/home/operator/src/.llame-worktrees/`, and `enter_workspace` submits
-  `/home/operator/src/llame` with `worktree: {"name": "clear-field-0192"}` on the current Machine `devl`
+- **WHEN** the `enter_workspace` group allows `machine://devl/home/operator/src/stead` and
+  `machine://devl/home/operator/src/.stead-worktrees/`, and `enter_workspace` submits
+  `/home/operator/src/stead` with `worktree: {"name": "clear-field-0192"}` on the current Machine `devl`
 - **THEN** the submitted-path, `canonical`, and `main_clone` decisions for
-  `machine://devl/home/operator/src/llame` record `allow` with their policy provenance
+  `machine://devl/home/operator/src/stead` record `allow` with their policy provenance
 - **AND** the `worktree_directory` decision for
-  `machine://devl/home/operator/src/.llame-worktrees/llame/clear-field-0192` records `allow`
+  `machine://devl/home/operator/src/.stead-worktrees/stead/clear-field-0192` records `allow`
   with its policy provenance
 - **AND** one `git.worktreeAdd` call runs, and the Workspace binds the worktree
   directory
 
 #### Scenario: Bypass records the worktree decisions
 
-- **WHEN** a `bypass` attempt calls `enter_workspace` for `/home/operator/src/llame` with `worktree`, and the group rejects both paths
+- **WHEN** a `bypass` attempt calls `enter_workspace` for `/home/operator/src/stead` with `worktree`, and the group rejects both paths
 - **THEN** the submitted-path, `canonical`, `main_clone`, and `worktree_directory` decisions are all recorded with `allow`, reason `permission_mode_bypass`, the policy-instance ID of the process, and no clause reference
 - **AND** the worktree is created
 
@@ -1387,8 +1387,8 @@ record no decision of its own.
 
 #### Scenario: The git entry path is the evaluated value
 
-- **WHEN** the system checks the git entry `/home/dev/src/llame/.git`
-- **THEN** the `read` group evaluates `/home/dev/src/llame/.git` as the `path` value
+- **WHEN** the system checks the git entry `/home/dev/src/stead/.git`
+- **THEN** the `read` group evaluates `/home/dev/src/stead/.git` as the `path` value
 - **AND** no tool call, decision record, or tool part results
 
 ### Requirement: The git entry check obeys modes and rejects

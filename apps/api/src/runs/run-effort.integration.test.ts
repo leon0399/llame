@@ -78,7 +78,7 @@ describeIfDb('Reasoning effort — persisted, then executed verbatim', () => {
   }
 
   // Padded on purpose: one test then covers the whole round trip AND proves
-  // neither the column nor the executor trims a token llame never constrains.
+  // neither the column nor the executor trims a token Stead never constrains.
   it('stores the effort concretely and sends exactly that value', async () => {
     const modelId = `effort-stored-${Date.now()}`;
     const { runId, sent, chat } = await execute(modelId, ' Very-High_2 ');

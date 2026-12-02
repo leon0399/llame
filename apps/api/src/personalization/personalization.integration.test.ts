@@ -107,14 +107,14 @@ describe('/api/v1/me/personalization (HTTP)', () => {
   it('stores authored fields and reads them back', async () => {
     await patch(cookieA, {
       preferredName: 'Leo',
-      about: 'Builds llame',
+      about: 'Builds stead',
       responsePreferences: 'Be terse',
     }).expect(200);
 
     const res = await get(cookieA).expect(200);
     expect(res.body).toMatchObject({
       preferredName: 'Leo',
-      about: 'Builds llame',
+      about: 'Builds stead',
       responsePreferences: 'Be terse',
       enabled: true,
       shareAccountIdentity: false,
@@ -127,7 +127,7 @@ describe('/api/v1/me/personalization (HTTP)', () => {
     await patch(cookieA, { preferredName: 'Leonid' }).expect(200);
     expect((await get(cookieA).expect(200)).body).toMatchObject({
       preferredName: 'Leonid',
-      about: 'Builds llame',
+      about: 'Builds stead',
     });
 
     await patch(cookieA, { about: null }).expect(200);

@@ -3,15 +3,15 @@ import { describe, expect, it } from "vitest";
 import { addAppUtm } from "./url";
 
 describe("addAppUtm", () => {
-  it("appends the llame utm_source to a bare URL", () => {
+  it("appends the stead utm_source to a bare URL", () => {
     expect(addAppUtm("https://example.com/path")).toBe(
-      "https://example.com/path?utm_source=llame.chat",
+      "https://example.com/path?utm_source=stead.chat",
     );
   });
 
   it("overwrites an existing utm_source rather than duplicating the param", () => {
     expect(addAppUtm("https://example.com/?utm_source=other")).toBe(
-      "https://example.com/?utm_source=llame.chat",
+      "https://example.com/?utm_source=stead.chat",
     );
   });
 

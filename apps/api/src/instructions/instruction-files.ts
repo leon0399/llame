@@ -24,8 +24,8 @@ import { type ToolResult } from '../tools/types';
 
 /** First existing regular file per directory wins; an earlier name replaces later ones. */
 export const BASE_CHAIN = [
-  'LLAME.override.md',
-  'LLAME.md',
+  'STEAD.override.md',
+  'STEAD.md',
   'AGENTS.override.md',
   'AGENTS.md',
   'CLAUDE.override.md',
@@ -34,7 +34,7 @@ export const BASE_CHAIN = [
 
 /** Selected independently of the base chain, base file first in a bundle. */
 export const LOCAL_CHAIN = [
-  'LLAME.local.md',
+  'STEAD.local.md',
   'AGENTS.local.md',
   'CLAUDE.local.md',
 ] as const;

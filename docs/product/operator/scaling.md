@@ -10,7 +10,7 @@ read_when:
 
 # Horizontal scaling
 
-llame scales API and worker processes around one Postgres database containing
+Stead scales API and worker processes around one Postgres database containing
 the application and pg-boss schemas.
 
 ```text
@@ -39,8 +39,8 @@ extension migration fails.
 
 ## Worker profiles
 
-`workers` in `llame.config.jsonc` maps profile names to consumer-group
-concurrency. `LLAME_WORKER_PROFILE` selects one at boot (default `all`). Fixed
+`workers` in `stead.config.jsonc` maps profile names to consumer-group
+concurrency. `STEAD_WORKER_PROFILE` selects one at boot (default `all`). Fixed
 groups:
 
 - `runs`: Run worker plus dead-letter handling;
@@ -64,15 +64,15 @@ Illustrative split (the repository still ships no production image/compose):
 services:
   api:
     command: node dist/main.js
-    environment: { LLAME_WORKER_PROFILE: web }
+    environment: { STEAD_WORKER_PROFILE: web }
   worker:
     command: node dist/worker.js
-    environment: { LLAME_WORKER_PROFILE: all }
+    environment: { STEAD_WORKER_PROFILE: all }
     deploy: { replicas: 3 }
 ```
 
 Both commands run from `apps/api`, so deploy `apps/api/package.json` beside
-`dist/`: boot reads llame's version from that manifest and fails startup when
+`dist/`: boot reads Stead's version from that manifest and fails startup when
 it is absent.
 
 To isolate a job class, define a profile containing only that group and remove

@@ -41,8 +41,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',
     ownerUserId: 'owner-a',
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: INSTANT,
     updatedAt: INSTANT,
     ...overrides,
@@ -54,7 +54,7 @@ function aliasRow(overrides: Partial<RepositoryAlias> = {}): RepositoryAlias {
     id: '6a2f0f9e-2e0a-4b6f-9a8e-6f4a1c2d3e4f',
     ownerUserId: 'owner-a',
     repositoryId: repositoryRow().id,
-    canonicalAlias: 'github.com/leon0399/llame-old',
+    canonicalAlias: 'github.com/usestead/stead-old',
     createdAt: INSTANT,
     ...overrides,
   };
@@ -66,7 +66,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: 'owner-a',
     repositoryId: repositoryRow().id,
     executorId: 'local',
-    path: '/home/owner/llame',
+    path: '/home/owner/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'master',
@@ -175,7 +175,7 @@ describe('RepositoriesRepository catalog reads', () => {
   it('reads one repository by canonical remote within the owner', async () => {
     const { db, queries } = makeMockDb();
     await new RepositoriesRepository(db)
-      .findRepositoryByRemote('owner-a', 'github.com/leon0399/llame')
+      .findRepositoryByRemote('owner-a', 'github.com/usestead/stead')
       .catch(() => null);
 
     expect(lastQuery(queries).sql).toContain(
@@ -184,7 +184,7 @@ describe('RepositoriesRepository catalog reads', () => {
     expect(lastQuery(queries).sql).toContain('limit $3');
     expect(lastQuery(queries).params).toEqual([
       'owner-a',
-      'github.com/leon0399/llame',
+      'github.com/usestead/stead',
       1,
     ]);
   });
@@ -268,7 +268,7 @@ describe('RepositoriesRepository alias lookup', () => {
   it('joins the alias to its repository on the composite owner key', async () => {
     const { db, queries } = makeMockDb();
     await new RepositoriesRepository(db)
-      .findRepositoryByAlias('owner-a', 'github.com/leon0399/llame-old')
+      .findRepositoryByAlias('owner-a', 'github.com/usestead/stead-old')
       .catch(() => null);
 
     // The owner column is part of the join, not just the WHERE clause: a
@@ -286,7 +286,7 @@ describe('RepositoriesRepository alias lookup', () => {
     expect(lastQuery(queries).sql).toContain('limit $3');
     expect(lastQuery(queries).params).toEqual([
       'owner-a',
-      'github.com/leon0399/llame-old',
+      'github.com/usestead/stead-old',
       1,
     ]);
   });
@@ -296,7 +296,7 @@ describe('RepositoriesRepository alias lookup', () => {
     await expect(
       new RepositoriesRepository(
         makeStubDb({ select: [{ repository }] }),
-      ).findRepositoryByAlias('owner-a', 'github.com/leon0399/llame-old'),
+      ).findRepositoryByAlias('owner-a', 'github.com/usestead/stead-old'),
     ).resolves.toBe(repository);
 
     // An absent alias yields no rows, so the unwrap must survive the undefined
@@ -304,7 +304,7 @@ describe('RepositoriesRepository alias lookup', () => {
     await expect(
       new RepositoriesRepository(
         makeStubDb({ select: [] }),
-      ).findRepositoryByAlias('owner-a', 'github.com/leon0399/llame-old'),
+      ).findRepositoryByAlias('owner-a', 'github.com/usestead/stead-old'),
     ).resolves.toBeUndefined();
   });
 });
@@ -315,12 +315,12 @@ describe('RepositoriesRepository catalog writes', () => {
     const repository = new RepositoriesRepository(db);
 
     await repository
-      .lockRemoteClaim('owner-a', 'github.com/leon0399/llame')
+      .lockRemoteClaim('owner-a', 'github.com/usestead/stead')
       .catch(() => null);
     expect(lastQuery(queries).sql).toContain('pg_advisory_xact_lock');
     expect(lastQuery(queries).sql).toContain("hashtext('repository-remotes')");
     expect(lastQuery(queries).params).toEqual([
-      'owner-a:github.com/leon0399/llame',
+      'owner-a:github.com/usestead/stead',
     ]);
 
     // A repository without a remote still takes the lock; its key is the empty

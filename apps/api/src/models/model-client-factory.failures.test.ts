@@ -13,7 +13,7 @@ import { jsonSchema, type ModelMessage } from 'ai';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
 
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import { buildHarness } from '../testing/anthropic-model-client-fixtures';
 import { createAnthropicModelClient } from './anthropic-model-client';
 import type { ChatIdentity, ModelClient } from './model-client';
@@ -33,7 +33,7 @@ const messages = [
   { role: 'user', content: 'Say hello.' },
 ] satisfies Array<ModelMessage>;
 
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 
 /** The entry's resolved credential; nothing upstream may echo it. */
 const KEY = 'CONFIGURED-KEY-CANARY-4c1d';

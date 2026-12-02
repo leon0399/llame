@@ -110,7 +110,7 @@ export function readFrontmatterInvocationControl(
  * delimiter, with the delimiter itself removed.
  *
  * Claude Code, OMP, and OpenCode all deliver the body without frontmatter on
- * invocation, and so does llame's activation item: frontmatter is package
+ * invocation, and so does Stead's activation item: frontmatter is package
  * metadata the catalog already published (name and description appear in the
  * item's own header), so repeating it as instruction text would present
  * metadata as something to follow. A file with no parsable frontmatter is

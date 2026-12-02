@@ -71,7 +71,7 @@ machine-readable ways:
 - one comment that opens with a marker, followed by a plain sentence:
 
   ```html
-  <!-- llame:pickup {"stage":"implement","by":"agent","harness":"omp","session":"w2P:p2","change":"continue-after-broken-send","started":"2026-11-20T21:40Z"} -->
+  <!-- stead:pickup {"stage":"implement","by":"agent","harness":"omp","session":"w2P:p2","change":"continue-after-broken-send","started":"2026-11-20T21:40Z"} -->
   ```
 
   `stage` matches the label. `by` is `person` or `agent`, and an agent adds its
@@ -87,7 +87,7 @@ resumes.
 
 A stage ends when the item waits only on a person and the worker has nothing
 left to do. Then the worker removes the `working:*` label and posts a release
-marker: `<!-- llame:release {"stage":"implement","outcome":"handed-back"} -->`.
+marker: `<!-- stead:release {"stage":"implement","outcome":"handed-back"} -->`.
 
 | Stage     | Release when                                                                                                       | Outcome       |
 | --------- | ------------------------------------------------------------------------------------------------------------------ | ------------- |
@@ -117,7 +117,7 @@ whose earlier cutovers are neither done nor handed off stops with
 ## Talking to the worker
 
 Conversation with an agent happens in its own session: a terminal pane, a cloud
-session, or a llame Chat. The pickup marker's `session` field says where to
+session, or a Stead Chat. The pickup marker's `session` field says where to
 find it, and a `needs:human` comment names the session to answer in. Issue
 comments carry the conversation only for an engine that has no session
 interface.

@@ -12,8 +12,8 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type ConsumeOptions, type QueueConsumer } from '../queue/queue';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type WorkerConcurrencyResolver } from '../instance-config/worker-profile.service';
 import {
   ModelNotAvailableError,
@@ -85,7 +85,7 @@ function makeService(
     runWait?: Pick<RunWaitService, 'wakeInTransaction'>;
     canonicalSearchCoverage?: CanonicalSearchCoverageGate;
     allowedTools?: Array<string>;
-    machines?: LlameConfig['machines'];
+    machines?: SteadConfig['machines'];
     runsConcurrency?: number | null;
     compactionRun?: Pick<CompactionRunService, 'execute'>;
     tenantDb?: TenantRunner;

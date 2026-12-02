@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "A2UI (Agent-to-User Interface)"
-description: "Declarative, streaming JSON format for agent-generated UI rendered from a client-owned component catalog; candidate owner-input and structured-result surface for llame"
+description: "Declarative, streaming JSON format for agent-generated UI rendered from a client-owned component catalog; candidate owner-input and structured-result surface for Stead"
 resource: "https://a2ui.org/"
 tags:
   - generative-ui
@@ -188,8 +188,8 @@ demo source was run for this entry.
 | Back to agent      | `action` with `context`                | Named actions run by app handlers | Next-run tool message or `resume`                |
 | Carries the others | Over A2A, AG-UI, MCP                   | Accepts A2UI input                | Carries A2UI, MCP Apps (see [AG-UI](./ag-ui.md)) |
 
-**llame fit: study.** Confidence is moderate, and the protocol itself still
-moves, so track its releases while studying it. llame renders stored
+**Stead fit: study.** Confidence is moderate, and the protocol itself still
+moves, so track its releases while studying it. Stead renders stored
 `messages.parts` through fixed `@workspace/ui` elements, and the repository rule
 requires a spec for any new replay transform or part type. An A2UI surface would be
 a stored part type, so adopting it is a spec decision, not a library install.
@@ -202,16 +202,16 @@ Applications, in rough order of value:
   against the declared form, never as an implicit Run mutation.
 - **Structured tool results and artifacts (low-to-moderate).** A catalog mapped
   to shadcn primitives could render search results or a tabular `read` output.
-  json-render's inline mode is the closer match to llame's parts model today. Large
-  files belong behind llame's artifact boundary ([#41](https://github.com/leon0399/llame/issues/41)),
+  json-render's inline mode is the closer match to Stead's parts model today. Large
+  files belong behind Stead's artifact boundary ([#41](https://github.com/usestead/stead/issues/41)),
   not in a data model.
 - **Approval UI (low, deferred).** An A2UI card with approve and deny buttons is
   trivially drawable, but current permissions fail closed and do not pause for a
   decision. The server must treat a returned `action` as untrusted input, not
-  as authorization ([#778](https://github.com/leon0399/llame/issues/778)). See the
+  as authorization ([#778](https://github.com/usestead/stead/issues/778)). See the
   interrupt discussion in [AG-UI](./ag-ui.md).
 - **Channels (low).** A catalog is renderer-specific. A channel with its own
-  widget set ([#42](https://github.com/leon0399/llame/issues/42)) needs its own
+  widget set ([#42](https://github.com/usestead/stead/issues/42)) needs its own
   catalog and a text fallback; the project's graceful-degradation guidance
   points the same way.
 
@@ -233,7 +233,7 @@ Applications, in rough order of value:
   surfaces whose model holds secrets or other Chats' data.
 - **Attribution can be spoofed.** `agentDisplayName` and `iconUrl` in the theme are
   chosen by the agent; the spec has an orchestrator overwrite them with the verified
-  identity.[^a2ui-spec-functions] llame must set them, never forward them.
+  identity.[^a2ui-spec-functions] Stead must set them, never forward them.
 - **Validation is weaker than schema-constrained output.** Prompt-first generation
   means invalid payloads are expected. Validate before persisting, persist only the
   validated form, and make replay re-validate against the pinned catalog version.

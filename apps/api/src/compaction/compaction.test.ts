@@ -1368,7 +1368,7 @@ describe('media sizing (vision-media D6, pdf-media D6)', () => {
 });
 
 describe('buildCompactionRequest', () => {
-  const CHAT_SYSTEM = 'You are llame, an answer-only assistant.';
+  const CHAT_SYSTEM = 'You are stead, an answer-only assistant.';
 
   it('reuses the chat system prompt and ends with the summarize instruction as a user turn', () => {
     const absorb = [

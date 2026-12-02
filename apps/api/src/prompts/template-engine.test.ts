@@ -12,7 +12,7 @@ const ESCAPED_VALUE = '&lt;&amp;&gt;&quot;&#x27;';
 let directory: string;
 
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), 'llame-template-engine-'));
+  directory = mkdtempSync(path.join(tmpdir(), 'stead-template-engine-'));
   mkdirSync(path.join(directory, 'prompts'), { recursive: true });
 });
 

@@ -120,4 +120,4 @@ jobs:
         env:
           RUST_TARGET: ${{ matrix.target }}
           TARGET_CC: ${{ matrix.compiler }}
-        run: cargo build --locked --release -p llame-machine --target "$RUST_TARGET"
+        run: cargo build --locked --release -p stead-machine --target "$RUST_TARGET"

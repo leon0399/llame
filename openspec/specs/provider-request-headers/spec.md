@@ -53,7 +53,7 @@ Each provider type MUST have a default header map. The map `{ "X-Session-Id": "{
 
 #### Scenario: An operator value replaces a default
 
-- **WHEN** an `openai-responses` entry declares `"headers": { "X-Session-Id": "llame-{session:id}" }`
+- **WHEN** an `openai-responses` entry declares `"headers": { "X-Session-Id": "stead-{session:id}" }`
 - **THEN** its requests carry exactly one `X-Session-Id` header with the operator's rendered value
 
 #### Scenario: Codex sends no default header
@@ -73,7 +73,7 @@ Each provider type MUST have a default header map. The map `{ "X-Session-Id": "{
 
 ### Requirement: Operator header values take precedence over the client's own
 
-An operator string value SHALL replace any header llame's client sets under the same name, compared under ASCII case-folding, including `User-Agent`, credentials, and the session and identity headers other capabilities require; those requirements describe the default. `null` and an empty render SHALL withdraw only the operator or default value, never a client-set header. A header the adapter composes after per-call headers is outside this precedence.
+An operator string value SHALL replace any header Stead's client sets under the same name, compared under ASCII case-folding, including `User-Agent`, credentials, and the session and identity headers other capabilities require; those requirements describe the default. `null` and an empty render SHALL withdraw only the operator or default value, never a client-set header. A header the adapter composes after per-call headers is outside this precedence.
 
 #### Scenario: The Messages adapter merges a lowercase anthropic-beta
 
@@ -81,10 +81,10 @@ An operator string value SHALL replace any header llame's client sets under the 
 - **THEN** its requests carry `x` merged with the adapter's own betas
 - **AND** on a streaming request, a differently cased `Anthropic-Beta` is replaced by the adapter's own value
 
-#### Scenario: An operator User-Agent replaces llame's
+#### Scenario: An operator User-Agent replaces Stead's
 
 - **WHEN** an `openai-completions` entry declares `"headers": { "User-Agent": "acme-gateway-client/1" }`
-- **THEN** its streaming and structured requests carry a `User-Agent` that begins with `acme-gateway-client/1`, not llame's product token
+- **THEN** its streaming and structured requests carry a `User-Agent` that begins with `acme-gateway-client/1`, not Stead's product token
 
 #### Scenario: An operator value replaces a provider type's own header
 
@@ -95,12 +95,12 @@ An operator string value SHALL replace any header llame's client sets under the 
 
 - **WHEN** an `opencode-go` entry declares `"headers": { "x-opencode-session": null }`
 - **THEN** startup succeeds
-- **AND** its requests still carry the gateway session header llame renders
+- **AND** its requests still carry the gateway session header Stead renders
 
 #### Scenario: An empty render does not strip a client-owned header
 
 - **WHEN** an `opencode-go` entry declares `"headers": { "x-opencode-session": "{env:S:-}" }` and `S` is unset
-- **THEN** its requests carry the gateway session header llame renders
+- **THEN** its requests carry the gateway session header Stead renders
 
 ### Requirement: Header values are templates resolved at startup
 
@@ -159,12 +159,12 @@ A header string MUST resolve `{env:…}` and `{path:…}` once at startup under 
 
 ### Requirement: Every language-model request carries the rendered headers
 
-Every language-model request of a provider client MUST carry the effective header map of the entry, rendered for that request. This rule covers streaming requests and structured-generation requests, and also compaction and title generation. llame MUST NOT put rendered headers in model context, persisted message parts, or owner-visible output. Embedding, decision, and rerank requests MUST carry the nonempty headers of the same account map. They MUST render `{credential:…}` per request and MUST omit each header with a session placeholder, because those calls have no Chat identity.
+Every language-model request of a provider client MUST carry the effective header map of the entry, rendered for that request. This rule covers streaming requests and structured-generation requests, and also compaction and title generation. Stead MUST NOT put rendered headers in model context, persisted message parts, or owner-visible output. Embedding, decision, and rerank requests MUST carry the nonempty headers of the same account map. They MUST render `{credential:…}` per request and MUST omit each header with a session placeholder, because those calls have no Chat identity.
 
 #### Scenario: A configured custom header reaches the provider
 
-- **WHEN** an `openai-completions` entry declares `"headers": { "x-litellm-tags": "llame" }`
-- **THEN** its streaming and structured requests both carry `x-litellm-tags: llame`
+- **WHEN** an `openai-completions` entry declares `"headers": { "x-litellm-tags": "stead" }`
+- **THEN** its streaming and structured requests both carry `x-litellm-tags: stead`
 
 #### Scenario: A rerank request renders a Credential header
 
@@ -174,10 +174,10 @@ Every language-model request of a provider client MUST carry the effective heade
 ### Requirement: Interpolated header values get the provider key's non-disclosure
 
 A header value that `{env:…}` or `{path:…}` resolves MUST get the protection
-of a provider `key`. llame MUST NOT write it to a log, a diagnostic, or a
+of a provider `key`. Stead MUST NOT write it to a log, a diagnostic, or a
 startup error. A resolved value with CR, LF, or NUL MUST fail startup and name
 the path, because the header validation error quotes the value. If a provider
-echoes a resolved header value that is a member, llame MUST redact it
+echoes a resolved header value that is a member, Stead MUST redact it
 (`provider-api-selection`, "Provider failures never carry a configured
 credential").
 

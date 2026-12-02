@@ -2,17 +2,17 @@
  * WorkerProfileService unit tests (durable-run-workers D2/D4, task 7.5):
  * profile routing — a profile with a SUBSET of groups makes only those
  * groups' concurrency resolvable; `all` resolves every group; an unknown
- * `LLAME_WORKER_PROFILE` fails closed at construction (which aborts Nest
+ * `STEAD_WORKER_PROFILE` fails closed at construction (which aborts Nest
  * bootstrap, same posture as InstanceConfigService's own config errors).
  * Pure DI unit test — no queue, no database.
  */
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { type InstanceConfigReader } from './instance-config.service';
-import { type WorkerProfile } from './llame-config';
-import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
+import { type WorkerProfile } from './stead-config';
+import { BUILT_IN_DEFAULTS } from './stead-config-defaults';
 import { WorkerProfileService } from './worker-profile.service';
 
-const ENV_KEY = 'LLAME_WORKER_PROFILE';
+const ENV_KEY = 'STEAD_WORKER_PROFILE';
 
 let originalEnv: string | undefined;
 
@@ -35,7 +35,7 @@ function fakeInstanceConfig(
 }
 
 describe('WorkerProfileService — profile resolution', () => {
-  it('defaults to the `all` profile when LLAME_WORKER_PROFILE is unset', () => {
+  it('defaults to the `all` profile when STEAD_WORKER_PROFILE is unset', () => {
     const service = new WorkerProfileService(
       fakeInstanceConfig(BUILT_IN_DEFAULTS.workers),
     );
@@ -80,7 +80,7 @@ describe('WorkerProfileService — profile resolution', () => {
     expect(service.concurrencyFor('search-embed')).toBeNull();
   });
 
-  it('fails closed when LLAME_WORKER_PROFILE names a profile absent from the workers map', () => {
+  it('fails closed when STEAD_WORKER_PROFILE names a profile absent from the workers map', () => {
     process.env[ENV_KEY] = 'nonexistent';
     expect(
       () =>
@@ -92,7 +92,7 @@ describe('WorkerProfileService — profile resolution', () => {
     ).toThrow(/nonexistent/);
   });
 
-  it('an empty/blank-string LLAME_WORKER_PROFILE falls back to the default `all`, not to an empty profile name', () => {
+  it('an empty/blank-string STEAD_WORKER_PROFILE falls back to the default `all`, not to an empty profile name', () => {
     process.env[ENV_KEY] = '   ';
 
     const service = new WorkerProfileService(

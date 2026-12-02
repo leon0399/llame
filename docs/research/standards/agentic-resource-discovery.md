@@ -80,9 +80,9 @@ and consumers may still read the catalog locations.
    MCP-specific package index[^mcp-server-json]; a catalog can point at MCP
    artifacts but does not replace it.
 
-**llame fit: watch.** Every executor, MCP server and skill in llame is
+**Stead fit: watch.** Every executor, MCP server and skill in Stead is
 operator-configured. A catalog could become an import format for that
-configuration, and ARD's relevance-versus-trust split matches llame's rule that
+configuration, and ARD's relevance-versus-trust split matches Stead's rule that
 relevance is never authorization. Open-web discovery that adds tools at run
 time would need tenant scope, permission groups and provenance first.
 

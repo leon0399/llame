@@ -22,7 +22,7 @@ this performs no network discovery or model eligibility check.
 
 OpenCode routes use exact `(provider type, providerModelId)` entries from a
 bundled snapshot of [OpenCode's model catalog](https://github.com/anomalyco/opencode/blob/cdd0585e048b08d85df1f854b7deb3fa52b8dac4/packages/core/src/models-dev/snapshot.txt).
-The importer normalizes the model's first declared API to llame's wire names:
+The importer normalizes the model's first declared API to Stead's wire names:
 `anthropic-messages`, `openai-responses`, or `openai-completions`.
 No prefix, suffix, or sibling-provider inference is performed.
 For example, Go `minimax-m3` selects Messages while `minimax-m3.1-flash`
@@ -30,7 +30,7 @@ selects Chat Completions.
 
 Unknown models and entries recorded as `null` require an explicit supported
 `wire`. The current unsupported protocol is Google's native Generate Content,
-tracked in [#1741](https://github.com/leon0399/llame/issues/1741); those entries
+tracked in [#1741](https://github.com/usestead/stead/issues/1741); those entries
 stay `null` until its adapter ships. The importer rejects any newly encountered
 protocol so it gets a support decision and tracking issue instead of a guessed wire.
 The snapshot supplies protocol metadata only: it does not enable models,
@@ -167,7 +167,7 @@ kind/wire pair or missing model metadata fails startup naming the model's
 
 The override never changes the account's base URL. Provider options follow
 the resolved adapter's namespace and existing precedence. A provider that
-rejects the selected protocol fails the request; llame does not retry another
+rejects the selected protocol fails the request; Stead does not retry another
 wire or account. The normalized server configuration contains the selected
 wire; the public model catalogue does not expose account routing metadata.
 
@@ -186,7 +186,7 @@ its configuration. Startup derives the Credential kind from the provider:
 
 ```jsonc
 {
-  "credentialStore": { "keys": ["{env:LLAME_CREDENTIAL_KEY}"] },
+  "credentialStore": { "keys": ["{env:STEAD_CREDENTIAL_KEY}"] },
   "providers": [
     {
       "id": "gateway",
@@ -313,7 +313,7 @@ A failed Run records the model request's failure class in `error.code` and its
 `run.failed` event. Existing context incompatibility codes remain unchanged.
 The class survives credential redaction; messages keep their wire-specific bounds.
 Eligible model requests retry within the same Run attempt: after the initial
-send, llame makes up to 10 retries with full jitter (500 ms exponential base,
+send, Stead makes up to 10 retries with full jitter (500 ms exponential base,
 capped at 8 s). Short provider delay hints and authoritative reset instants up
 to 60 s are honored. Long rate-limit hints fail the request, long delay hints
 for other failures are ignored. A step request with a classified quota or rate
@@ -367,7 +367,7 @@ retry.
 | `context_overflow`                          | Check the model's context limit and compaction settings.                                                                             |
 | `invalid_request`                           | Check model options against the selected wire.                                                                                       |
 | `content_policy`                            | Inspect the provider's rejection without changing credentials or routes.                                                             |
-| `unknown`                                   | Use the bounded failure message; llame recognized no more specific class.                                                            |
+| `unknown`                                   | Use the bounded failure message; Stead recognized no more specific class.                                                            |
 
 This classification does not infer a reset from calendar rules or provider prose.
 A bare `Retry-After` is a delay hint. Codex resets name an exhausted usage window;
@@ -390,7 +390,7 @@ Non-chat calls omit session-templated headers. Set a default entry to `null` to
 remove it. For example, a strict proxy that rejects unknown headers can use
 `"X-Session-Id": null`.
 
-Operator values overlay llame's own headers, including `User-Agent`,
+Operator values overlay Stead's own headers, including `User-Agent`,
 credentials, and OpenCode Go's `x-opencode-*`. The operator is responsible for
 these overrides. Use `{env:...}` or `{path:...}` for secrets.
 

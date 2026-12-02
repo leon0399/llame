@@ -10,25 +10,25 @@ describe('skills.directories instance configuration', () => {
   let previousProfile: string | undefined;
 
   beforeEach(() => {
-    previousProfile = process.env.LLAME_WORKER_PROFILE;
-    cwd = mkdtempSync(path.join(tmpdir(), 'llame-skills-config-'));
-    delete process.env.LLAME_WORKER_PROFILE;
+    previousProfile = process.env.STEAD_WORKER_PROFILE;
+    cwd = mkdtempSync(path.join(tmpdir(), 'stead-skills-config-'));
+    delete process.env.STEAD_WORKER_PROFILE;
   });
 
   afterEach(() => {
-    if (previousProfile === undefined) delete process.env.LLAME_WORKER_PROFILE;
-    else process.env.LLAME_WORKER_PROFILE = previousProfile;
+    if (previousProfile === undefined) delete process.env.STEAD_WORKER_PROFILE;
+    else process.env.STEAD_WORKER_PROFILE = previousProfile;
   });
 
   function loadInstanceConfig(env: NodeJS.ProcessEnv = process.env) {
     return loadInstanceConfigFromPath({
       ...env,
-      LLAME_CONFIG_PATH: path.join(cwd, 'llame.config.json'),
+      STEAD_CONFIG_PATH: path.join(cwd, 'stead.config.json'),
     });
   }
 
   function writeConfig(value: string): void {
-    writeFileSync(path.join(cwd, 'llame.config.json'), value);
+    writeFileSync(path.join(cwd, 'stead.config.json'), value);
   }
 
   it('defaults the source list to empty', () => {

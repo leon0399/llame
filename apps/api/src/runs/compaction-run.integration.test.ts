@@ -75,7 +75,7 @@ describe('Compaction Run execution', () => {
   let queueSchema: string;
 
   beforeAll(async () => {
-    queueSchema = `llame_t_compact_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    queueSchema = `stead_t_compact_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     harness = await bootWorkerHarness({ runsConcurrency: 1, queueSchema });
     userId = await createUser(harness.db, `compaction-${randomUUID()}`);
   });

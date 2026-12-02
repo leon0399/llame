@@ -30,7 +30,7 @@ import {
 const SPACE_ID = '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e';
 
 async function fixture() {
-  const root = await mkdtemp(path.join(tmpdir(), 'llame-knowledge-files-'));
+  const root = await mkdtemp(path.join(tmpdir(), 'stead-knowledge-files-'));
   const directory = path.join(root, SPACE_ID);
   await mkdir(directory);
 
@@ -526,13 +526,13 @@ describe('KnowledgeFilesystemAdapter', () => {
     'rejects a %s binding',
     async (kind) => {
       const root = await mkdtemp(
-        path.join(tmpdir(), 'llame-knowledge-binding-'),
+        path.join(tmpdir(), 'stead-knowledge-binding-'),
       );
 
       const child = path.join(root, SPACE_ID);
 
       const outside = await mkdtemp(
-        path.join(tmpdir(), 'llame-knowledge-target-'),
+        path.join(tmpdir(), 'stead-knowledge-target-'),
       );
 
       try {
@@ -695,7 +695,7 @@ describe('KnowledgeFilesystemAdapter', () => {
   it('refuses symlink components and entries without following them', async () => {
     await withFixture(async ({ binding, directory }) => {
       const outside = await mkdtemp(
-        path.join(tmpdir(), 'llame-knowledge-outside-'),
+        path.join(tmpdir(), 'stead-knowledge-outside-'),
       );
 
       await writeFile(path.join(outside, 'secret.md'), 'do not read');
@@ -715,7 +715,7 @@ describe('KnowledgeFilesystemAdapter', () => {
   it('resolves a host path without following any symbolic link', async () => {
     await withFixture(async ({ binding, directory }) => {
       const outside = await mkdtemp(
-        path.join(tmpdir(), 'llame-knowledge-outside-'),
+        path.join(tmpdir(), 'stead-knowledge-outside-'),
       );
 
       await mkdir(path.join(outside, 'notes'), { recursive: true });
@@ -773,7 +773,7 @@ describe('KnowledgeFilesystemAdapter', () => {
   it('creates a write path one component at a time and never through a link', async () => {
     await withFixture(async ({ binding, directory }) => {
       const outside = await mkdtemp(
-        path.join(tmpdir(), 'llame-knowledge-escape-'),
+        path.join(tmpdir(), 'stead-knowledge-escape-'),
       );
 
       const adapter = new KnowledgeFilesystemAdapter(binding);
@@ -843,7 +843,7 @@ describe('KnowledgeFilesystemAdapter', () => {
   it('reports a target swapped outside the Space after validation', async () => {
     await withFixture(async ({ binding, directory }) => {
       const outside = await mkdtemp(
-        path.join(tmpdir(), 'llame-knowledge-swap-'),
+        path.join(tmpdir(), 'stead-knowledge-swap-'),
       );
 
       await writeFile(path.join(outside, 'note.md'), 'secret\n');

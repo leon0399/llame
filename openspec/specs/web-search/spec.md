@@ -252,7 +252,7 @@ In other cases it MUST fail.
 #### Scenario: Cancellation aborts every child
 
 - **WHEN** the owner cancels the Run while two aggregate children are in flight
-- **THEN** llame aborts both requests
+- **THEN** Stead aborts both requests
 
 #### Scenario: Every skipped child fails as unsupported
 
@@ -280,7 +280,7 @@ In other cases it MUST fail.
 ### Requirement: API and keyless engines speak their vendor wire
 
 `brave`, `exa`, and `perplexity` (Search API) use a key. `searxng` uses its
-`baseUrl`. `exa-mcp` calls the hosted Exa MCP tool `web_search_exa` from llame
+`baseUrl`. `exa-mcp` calls the hosted Exa MCP tool `web_search_exa` from Stead
 code with an optional key. `duckduckgo` posts to the HTML endpoint.
 `deepseek`, `parallel`, `parallel-mcp`, and `yandex` are also engine types.
 Each engine MUST map `recency` and the fetch size where its vendor supports
@@ -290,7 +290,7 @@ host.
 #### Scenario: Keyless Exa MCP
 
 - **WHEN** an `exa-mcp` engine without a key runs a query
-- **THEN** llame calls the hosted MCP tool and returns normalized results
+- **THEN** Stead calls the hosted MCP tool and returns normalized results
 - **AND** the model receives no declaration of an MCP tool from that endpoint
 
 #### Scenario: DuckDuckGo challenge
@@ -688,7 +688,7 @@ HTTP statuses MUST map as for `deepseek`.
 
 ### Requirement: Keyless Parallel engines call the hosted Parallel MCP tool
 
-A `parallel-mcp` engine MUST call the `web_search` tool of the hosted Parallel MCP endpoint from llame code, without a key. It MUST send `objective`, the query as the only `search_queries` entry, and the Chat id as `session_id`. A tool result that reports an error MUST map to `upstream_error`, and its text MUST NOT occur in the output. The model MUST NOT receive a declaration of a tool from that endpoint.
+A `parallel-mcp` engine MUST call the `web_search` tool of the hosted Parallel MCP endpoint from Stead code, without a key. It MUST send `objective`, the query as the only `search_queries` entry, and the Chat id as `session_id`. A tool result that reports an error MUST map to `upstream_error`, and its text MUST NOT occur in the output. The model MUST NOT receive a declaration of a tool from that endpoint.
 
 #### Scenario: The engine discloses no tool error
 

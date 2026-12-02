@@ -9,7 +9,7 @@ import {
   normalizeCompactionSummary,
 } from '../../src/compaction/compaction';
 import { loadInstanceConfig } from '../../src/instance-config/config-loader';
-import type { LlameConfig } from '../../src/instance-config/llame-config';
+import type { SteadConfig } from '../../src/instance-config/stead-config';
 import { loadProductUserAgent } from '../../src/instance-config/product-identity';
 import { ModelsService } from '../../src/models/models.service';
 import type {
@@ -177,10 +177,10 @@ function createEvalModelClient(): ModelClient {
 
   const environment = {
     ...process.env,
-    LLAME_CONFIG_PATH: configPath,
+    STEAD_CONFIG_PATH: configPath,
   };
 
-  let config: LlameConfig;
+  let config: SteadConfig;
 
   try {
     config = loadInstanceConfig(environment);

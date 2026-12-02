@@ -2,7 +2,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 
 /**
  * In per-worker mode globalSetup cloned the migrated template once per worker
- * (`llame_test_1` .. `llame_test_<maxWorkers>`, see
+ * (`stead_test_1` .. `stead_test_<maxWorkers>`, see
  * vitest.integration.global-setup.mts) and stamped the count into the env it
  * hands to workers. Point every URL the suites read at THIS worker's clone, so
  * parallel files share a cluster — roles, extensions, the image — but never a
@@ -15,7 +15,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
  * caller-supplied TEST_DATABASE_URL, whose single database is shared and whose
  * files therefore run sequentially.
  */
-const WORKER_DB_COUNT_VAR = 'LLAME_TEST_WORKER_DB_COUNT';
+const WORKER_DB_COUNT_VAR = 'STEAD_TEST_WORKER_DB_COUNT';
 
 const DATABASE_URL_VARS = [
   'TEST_DATABASE_URL',
@@ -47,7 +47,7 @@ if (workerDatabaseCount !== undefined) {
     }
 
     const url = new URL(value);
-    url.pathname = `/llame_test_${poolId}`;
+    url.pathname = `/stead_test_${poolId}`;
     process.env[key] = url.href;
   }
 }
@@ -63,7 +63,7 @@ if (workerDatabaseCount !== undefined) {
  */
 // Prefixed by the run (globalSetup) so teardown drops exactly this run's
 // schemas and never a concurrent run's.
-const prefix = process.env.LLAME_TEST_SCHEMA_PREFIX ?? 'llame_t';
+const prefix = process.env.STEAD_TEST_SCHEMA_PREFIX ?? 'stead_t';
 
 process.env.PGBOSS_SCHEMA = `${prefix}_pgboss_${Math.random().toString(36).slice(2, 8)}`;
 
@@ -89,7 +89,7 @@ process.env.PGBOSS_SCHEMA = `${prefix}_pgboss_${Math.random().toString(36).slice
 // reset on every re-evaluation, so the guard lives on `process` itself,
 // which persists; the symbol key is typed via module augmentation instead
 // of Reflect.get/set, which would bypass NodeJS.Process's own type.
-const HANDLER_INSTALLED = Symbol.for('llame_integration_error_handlers');
+const HANDLER_INSTALLED = Symbol.for('stead_integration_error_handlers');
 
 declare global {
   namespace NodeJS {

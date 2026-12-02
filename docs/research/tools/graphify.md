@@ -66,7 +66,7 @@ sources:
 - **Decision:** Include as a focused noncanonical reference with moderate
   confidence: it adds concrete graph projection and query contracts beyond the
   existing gbrain and agent-memory notes. Knowledge graphs remain deferred in
-  llame, and this note implies no Graphify integration or change to llame's
+  Stead, and this note implies no Graphify integration or change to Stead's
   Knowledge source-of-truth contract.
 
 **Study**
@@ -77,9 +77,9 @@ transcription is local.[^readme-md-l30-l34][^readme-md-l562-l569] Nodes and edge
 store `source_file` and `source_location`, and edges are labelled `EXTRACTED`,
 `INFERRED` or `AMBIGUOUS`; the prompt defines `EXTRACTED` as explicit source
 evidence and `INFERRED` as a
-deduction.[^architecture-md-l50-l73][^llm-py-l478-l507] A llame graph projection
+deduction.[^architecture-md-l50-l73][^llm-py-l478-l507] A Stead graph projection
 could keep source locations and mark inferred edges weaker than source-backed
-ones. The labels describe the extraction, not authorization or truth: llame would
+ones. The labels describe the extraction, not authorization or truth: Stead would
 still need owner-scoped access, immutable Run context and its own
 citation/provenance contract.
 
@@ -92,8 +92,8 @@ default `allow_legacy` fallback may reuse entries whose prompt version is unknow
 so fingerprinting is not an unconditional provenance
 guarantee.[^cache-py-l964-l997] Its MCP query accepts BFS/DFS, caps traversal
 depth at six, and passes an explicit output token budget to the renderer; the
-caller chooses that budget, so llame would need its own maximum rather than
-trusting caller input.[^serve-py-l1693-l1713][^serve-py-l1848-l1876] A later llame
+caller chooses that budget, so Stead would need its own maximum rather than
+trusting caller input.[^serve-py-l1693-l1713][^serve-py-l1848-l1876] A later Stead
 projection over owner-bound Knowledge could rebuild from current files, cache
 extraction and bound traversal/context. A content hash is cache freshness evidence
 only, not a stable Git revision, accepted Knowledge snapshot or owner
@@ -105,7 +105,7 @@ neutralizes known prompt-control sentinels before sending it to a
 model.[^llm-py-l582-l603] Code and local transcription can stay on the host;
 documents, PDFs and images go to the selected assistant/provider, partly
 automatically unless the operator pins it.[^readme-md-l562-l569] This supports
-llame's model-input rule for retrieved Knowledge: labels, rationales and inferred
+Stead's model-input rule for retrieved Knowledge: labels, rationales and inferred
 edges enter the model as bounded untrusted data. Graphify has no owner/Run receipt
 linking a graph answer to an authorized source read, and its prompt-injection
 framing stays a model-side defense.
@@ -117,10 +117,10 @@ PR-impact tools, each able to select a project directory containing a
 loopback and can require one shared API key or Bearer token, but OAuth and
 per-owner authorization are explicitly
 absent.[^serve-py-l2380-l2400][^security-md-l23-l49] This local-tool model suits a
-developer- or operator-owned graph; a llame adapter must resolve the authenticated
+developer- or operator-owned graph; a Stead adapter must resolve the authenticated
 Knowledge owner before choosing a graph, prevent cross-owner `project_path`
 selection, and scrub or translate host-relative source paths. Graphify's process
-and API-key boundary cannot substitute for llame's RLS and Run-scoped isolation.
+and API-key boundary cannot substitute for Stead's RLS and Run-scoped isolation.
 
 [^readme-md-l30-l34]: [local graph extraction and confidence claims](https://github.com/Graphify-Labs/graphify/blob/23f2ffaa43fd12f25d9eabe91e6d184b5d89b474/README.md#L30-L34)
 

@@ -6,7 +6,7 @@ export type FunctionParameter = ESTree.ParamPattern;
  * Local addition, not upstream: any node whose params and return type belong to
  * one function-like contract -- a real function, an arrow, or its
  * interface-only spellings. Upstream repeats this union inline in four rules;
- * llame exports it once so the four rules cannot drift apart.
+ * Stead exports it once so the four rules cannot drift apart.
  */
 export type FunctionLikeNode =
   | ESTree.ArrowFunctionExpression

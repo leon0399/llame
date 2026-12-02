@@ -1,7 +1,7 @@
 # `read` for web URLs compared
 
-llame's `read` on `http(s)://` next to other harnesses' web fetch tools. Add a
-harness as a column, a capability as a row. llame's behavior is owned by [web
+Stead's `read` on `http(s)://` next to other harnesses' web fetch tools. Add a
+harness as a column, a capability as a row. Stead's behavior is owned by [web
 locators](../../product/reference/locators/web.md) and [web
 adapters](../../product/reference/web-adapters.md).
 
@@ -21,7 +21,7 @@ Codex CLI has no native URL fetch tool. `unverified`: the source did not settle 
 
 ## Capabilities
 
-| Capability         | llame                                                                                           | omp                                                                       | Claude Code                                        | OpenCode                                         | OpenClaw                                | Gemini CLI                                            |
+| Capability         | Stead                                                                                           | omp                                                                       | Claude Code                                        | OpenCode                                         | OpenClaw                                | Gemini CLI                                            |
 | ------------------ | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------ | --------------------------------------- | ----------------------------------------------------- |
 | Tool               | `read`, shared with files                                                                       | `read`, shared with files                                                 | `WebFetch`                                         | `webfetch`                                       | `web_fetch`                             | `web_fetch`                                           |
 | Model sees         | rendered page text                                                                              | rendered page text                                                        | a second model's answer to a prompt about the page | Markdown, text, or HTML as requested             | extracted Markdown or text              | a model's answer by default; page text in direct mode |
@@ -42,10 +42,10 @@ Codex CLI has no native URL fetch tool. `unverified`: the source did not settle 
 ## Site adapters
 
 Handlers that read a recognized URL from the site's API. omp's are built in;
-llame's are opt-in `tools.webAdapters` entries. Only Gemini CLI among the rest
+Stead's are opt-in `tools.webAdapters` entries. Only Gemini CLI among the rest
 special-cases a site (GitHub `blob` to raw).
 
-| Site                            | Category         | llame entry     | omp handler                                                                                                                                                                     |
+| Site                            | Category         | Stead entry     | omp handler                                                                                                                                                                     |
 | ------------------------------- | ---------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Artifact Hub                    | package registry | —               | [`artifacthub.ts`](https://github.com/can1357/oh-my-pi/blob/d49918fab2dba3986927f2d46721629ed0f3a02c/packages/coding-agent/src/web/scrapers/artifacthub.ts)                     |
 | arXiv                           | research         | `arxiv`         | [`arxiv.ts`](https://github.com/can1357/oh-my-pi/blob/d49918fab2dba3986927f2d46721629ed0f3a02c/packages/coding-agent/src/web/scrapers/arxiv.ts)                                 |

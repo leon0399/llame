@@ -11,9 +11,9 @@ We deleted the in-process executor, including for development and tests.
 
 Each call costs about 1 ms more, measured on the current Node daemon. In
 return, every capability has one implementation and one set of tests, and
-llame negotiates the protocol version with every executor in the same way. The
+Stead negotiates the protocol version with every executor in the same way. The
 whole daemon process can also be confined later as one Sandbox. To confine an
-in-process executor, llame would have to confine the worker that holds the
+in-process executor, Stead would have to confine the worker that holds the
 database and provider credentials.
 
 ## Considered options
@@ -32,9 +32,9 @@ contract replace it behind `MachineConnector` later, so call sites move once.
 `pnpm dev` needs a daemon binary before it starts.
 
 This was decided on the wayfinder map
-[the way to one executor contract with Sandboxes](https://github.com/leon0399/llame/issues/1778),
+[the way to one executor contract with Sandboxes](https://github.com/usestead/stead/issues/1778),
 in these tickets:
 
-- [Host daemon transport and supervision](https://github.com/leon0399/llame/issues/1780)
-- [Per-call overhead of the daemon against in-process tools](https://github.com/leon0399/llame/issues/1782)
-- [Cutover: delete the in-process executor or keep a fallback](https://github.com/leon0399/llame/issues/1784)
+- [Host daemon transport and supervision](https://github.com/usestead/stead/issues/1780)
+- [Per-call overhead of the daemon against in-process tools](https://github.com/usestead/stead/issues/1782)
+- [Cutover: delete the in-process executor or keep a fallback](https://github.com/usestead/stead/issues/1784)

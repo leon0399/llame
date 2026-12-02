@@ -1,4 +1,4 @@
-# Contributing to llame
+# Contributing to Stead
 
 This file owns delivery policy from issue through merge. The closest
 `AGENTS.md` owns implementation details. Procedures live in agent skills

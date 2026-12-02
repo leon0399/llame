@@ -11,7 +11,7 @@ import { configureApp } from '../app.setup';
 import { checkouts, repositories } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
@@ -255,13 +255,13 @@ describe('checkout worktree inventory HTTP isolation', () => {
             },
           },
         },
-        productUserAgent: 'llame/test',
+        productUserAgent: 'stead/test',
       })
       .overrideProvider(MachineConnector)
       .useValue(
         new MachineConnector({
           machines: MACHINES,
-          hubVersion: 'llame/test',
+          hubVersion: 'stead/test',
           bindIdentity: () => Promise.resolve('match'),
           transportFactory: peer.factory,
           idleCloseMs: 1000,

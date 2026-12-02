@@ -19,7 +19,7 @@ function checkout(
     id,
     repositoryId: "repo-1",
     executorId: "host",
-    path: `machine://host/home/leo/src/llame-${id}`,
+    path: `machine://host/home/leo/src/stead-${id}`,
     kind: "main",
     parentCheckoutId: null,
     branch: "main",
@@ -35,7 +35,7 @@ function checkout(
 
 /** The parameters a URL carries, as the browser-side reader sees them. */
 function queryOf(href: string) {
-  return new URL(href, "https://llame.test").searchParams;
+  return new URL(href, "https://stead.test").searchParams;
 }
 
 describe("startLocationDeepLink", () => {
@@ -169,7 +169,7 @@ describe("projectStartRedirect", () => {
 describe("startLocationFromRoot", () => {
   it("copies a main checkout and asks for a worktree of it", () => {
     expect(
-      startLocationFromRoot("machine://host/home/leo/src/llame-c1", [
+      startLocationFromRoot("machine://host/home/leo/src/stead-c1", [
         checkout("c1"),
       ]),
     ).toEqual({
@@ -183,14 +183,14 @@ describe("startLocationFromRoot", () => {
   it("copies a worktree root's source main checkout", () => {
     expect(
       startLocationFromRoot(
-        "machine://host/home/leo/.llame-worktrees/llame/clear-field",
+        "machine://host/home/leo/.stead-worktrees/stead/clear-field",
         [
           checkout("c1"),
           checkout("w1", {
             kind: "worktree",
-            path: "machine://host/home/leo/.llame-worktrees/llame/clear-field",
+            path: "machine://host/home/leo/.stead-worktrees/stead/clear-field",
             parentCheckoutId: "c1",
-            branch: "llame/clear-field",
+            branch: "stead/clear-field",
           }),
         ],
       ),

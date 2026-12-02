@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { SubstackWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { SubstackWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebRequestInit } from '../../http-client';
 import { convertToMarkdown } from '../../pipeline';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';

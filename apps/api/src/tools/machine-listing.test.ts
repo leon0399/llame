@@ -7,7 +7,7 @@ import { configuredMachines } from './machine-listing';
 import { type ToolContext } from './types';
 
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: {
     devl: { destination: 'box' },
     gpu: { destination: 'me@gpu.lan:2222' },

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createRewriteAdapter } from './rewrite';
 import type { WebAdapterIo } from './contract';
 import type { WebResponse, WebFetchFailure } from '../http-client';
-import type { RewriteWebAdapterConfig } from '../../../instance-config/llame-config';
+import type { RewriteWebAdapterConfig } from '../../../instance-config/stead-config';
 
 const BASE_CONFIG: RewriteWebAdapterConfig = {
   id: 'pcstyle',

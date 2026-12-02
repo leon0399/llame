@@ -1,14 +1,14 @@
 ---
 summary: "Index of operator runbooks: enabling tools, permissions, Knowledge, skills, MCP, providers, and scaling"
 read_when:
-  - you need to configure, restrict, deploy, or troubleshoot a llame capability
+  - you need to configure, restrict, deploy, or troubleshoot a Stead capability
 ---
 
 # Operator
 
-The instance configuration is `apps/api/llame.config.jsonc` (default; override
-with `LLAME_CONFIG_PATH`). Without an override, whichever single
-`llame.config.<ext>` exists there loads; more than one fails startup. Its format is chosen by the file extension: JSONC
+The instance configuration is `apps/api/stead.config.jsonc` (default; override
+with `STEAD_CONFIG_PATH`). Without an override, whichever single
+`stead.config.<ext>` exists there loads; more than one fails startup. Its format is chosen by the file extension: JSONC
 (`.jsonc`/`.json`), YAML with anchors and merge keys (`.yaml`/`.yml`), or TOML
 (`.toml`). It and every file it references are read when an API or
 worker process starts, so a change applies only after every API and worker
@@ -30,7 +30,7 @@ below state additional ordering where a change needs it.
 - [Chat commands](chat-commands.md): the data fix a downgrade below the
   `/compact` focus release needs.
 - [Machines](machines.md): the host entry and remote Machines, the
-  `llame-machine` daemon, registered paths, permissions, and status.
+  `stead-machine` daemon, registered paths, permissions, and status.
 - [SSH locators](ssh.md): experimental `ssh://` reads and bash working
   directories on external hosts, pinned keys, the included SSH configuration,
   and its threats.

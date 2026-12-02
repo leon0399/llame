@@ -10,12 +10,12 @@ import { loadInstanceConfig as loadInstanceConfigFromPath } from './config-loade
 let tmpDir: string;
 
 beforeEach(() => {
-  tmpDir = mkdtempSync(path.join(tmpdir(), 'llame-decisions-config-'));
+  tmpDir = mkdtempSync(path.join(tmpdir(), 'stead-decisions-config-'));
 });
 
 function writeConfig(content: UnknownRecord): void {
   writeFileSync(
-    path.join(tmpDir, 'llame.config.json'),
+    path.join(tmpDir, 'stead.config.json'),
     JSON.stringify(content),
   );
 }
@@ -24,7 +24,7 @@ function loadInstanceConfig(env: NodeJS.ProcessEnv = {}) {
   return loadInstanceConfigFromPath({
     ...process.env,
     ...env,
-    LLAME_CONFIG_PATH: path.join(tmpDir, 'llame.config.json'),
+    STEAD_CONFIG_PATH: path.join(tmpDir, 'stead.config.json'),
   });
 }
 

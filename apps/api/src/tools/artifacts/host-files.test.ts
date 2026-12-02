@@ -1,6 +1,6 @@
 /**
  * Host files of tool-result artifacts (tool-result-artifacts D10): a `bash`
- * artifact is written under `$TMPDIR/llame/chats/<chatId>/artifacts/` after the
+ * artifact is written under `$TMPDIR/stead/chats/<chatId>/artifacts/` after the
  * commit, reconciled by size and modification time, and swept after seven days.
  * Every test runs in its own `$TMPDIR`.
  */
@@ -58,9 +58,9 @@ function mkdirPrivate(directory: string): void {
   mkdirSync(directory, { recursive: true, mode: 0o700 });
 }
 
-/** The directory `$TMPDIR/llame/chats/<chatId>` names the sweep. */
+/** The directory `$TMPDIR/stead/chats/<chatId>` names the sweep. */
 function chatRoot(chatId: string): string {
-  return path.join(tmpdir(), 'llame', 'chats', chatId);
+  return path.join(tmpdir(), 'stead', 'chats', chatId);
 }
 
 /**
@@ -412,7 +412,7 @@ describe('writing host files after the commit', () => {
 
   it('writes nothing when the host root is a symbolic link', async () => {
     const real = mkdtempSync(path.join(temporaryRoot, 'real-'));
-    symlinkSync(real, path.join(temporaryRoot, 'llame'));
+    symlinkSync(real, path.join(temporaryRoot, 'stead'));
 
     const written = await write(CHAT);
 
@@ -421,9 +421,9 @@ describe('writing host files after the commit', () => {
   });
 
   it('writes nothing when the host root is not private', async () => {
-    mkdirPrivate(path.join(temporaryRoot, 'llame', 'chats'));
+    mkdirPrivate(path.join(temporaryRoot, 'stead', 'chats'));
     // A group- or other-readable root is another user's to list and replace.
-    await chmod(path.join(temporaryRoot, 'llame'), 0o755);
+    await chmod(path.join(temporaryRoot, 'stead'), 0o755);
 
     const written = await write(CHAT);
 
@@ -440,8 +440,8 @@ describe('writing host files after the commit', () => {
     });
 
     expect(written).toBeUndefined();
-    // `../escape` resolves beside the verified `chats` root, under `llame`.
-    expect(existsSync(path.join(temporaryRoot, 'llame', 'escape'))).toBe(false);
+    // `../escape` resolves beside the verified `chats` root, under `stead`.
+    expect(existsSync(path.join(temporaryRoot, 'stead', 'escape'))).toBe(false);
   });
 
   it('writes nothing when a bash command replaced the artifact directory', async () => {
@@ -484,7 +484,7 @@ describe('writing host files after the commit', () => {
 
   it('refuses an unsafe root with one warning for the whole process', async () => {
     const warn = vi.spyOn(Logger.prototype, 'warn');
-    writeFileSync(path.join(temporaryRoot, 'llame'), '');
+    writeFileSync(path.join(temporaryRoot, 'stead'), '');
 
     const first = await write(CHAT);
     const second = await write(CHAT);
@@ -892,8 +892,8 @@ describe('reconciling host files', () => {
   });
 
   it('reads no part when the host root is not private', async () => {
-    mkdirPrivate(path.join(temporaryRoot, 'llame', 'chats'));
-    await chmod(path.join(temporaryRoot, 'llame'), 0o755);
+    mkdirPrivate(path.join(temporaryRoot, 'stead', 'chats'));
+    await chmod(path.join(temporaryRoot, 'stead'), 0o755);
     const list = vi.spyOn(ArtifactsRepository.prototype, 'listChatPartFiles');
 
     await reconcileArtifactFiles(context());
@@ -938,7 +938,7 @@ describe('sweeping host directories', () => {
   });
 
   it('leaves an entry that is not a Chat directory', async () => {
-    const directory = path.join(tmpdir(), 'llame', 'chats', 'not-a-chat');
+    const directory = path.join(tmpdir(), 'stead', 'chats', 'not-a-chat');
     mkdirPrivate(directory);
     const stale = new Date(NOW.getTime() - SWEEP_AFTER_MS * 2);
     utimesSync(directory, stale, stale);
@@ -976,7 +976,7 @@ describe('sweeping host directories', () => {
     mkdirPrivate(chat);
     const stale = new Date(NOW.getTime() - 8 * DAY_MS);
     utimesSync(chat, stale, stale);
-    symlinkSync(real, path.join(temporaryRoot, 'llame'));
+    symlinkSync(real, path.join(temporaryRoot, 'stead'));
 
     await sweepArtifactDirectories(NOW);
 

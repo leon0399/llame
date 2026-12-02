@@ -78,7 +78,7 @@ Because the `users` table carries no row-level security of its own, reads of acc
 
 Personalization SHALL reach the model by extending the prompt-template context allowlist established by the Handlebars templating capability, not by introducing a second substitution mechanism. The allowlist SHALL gain exactly `user.personalization.preferredName`, `user.personalization.about`, `user.personalization.responsePreferences`, `user.name` (the account display name), and `user.email` (the account email address). Context path names SHALL match the API field names exactly, so the prompt vocabulary and the API contract cannot drift apart. Neither toggle SHALL be renderable: they control whether the others appear, and are not content.
 
-llame SHALL NOT provide a **composite context value** that renders a section the operator cannot reshape. Operators own the structure, labels, ordering, and any explanatory or framing text, expressed in a prompt file they can edit or replace, and use the built-in conditionals to omit a label together with an absent value.
+Stead SHALL NOT provide a **composite context value** that renders a section the operator cannot reshape. Operators own the structure, labels, ordering, and any explanatory or framing text, expressed in a prompt file they can edit or replace, and use the built-in conditionals to omit a label together with an absent value.
 
 Absence SHALL be expressed by omission from the context at every level: an individual field with no value is absent; `user.personalization` is absent when personalization is disabled or every authored field is empty; and `user` itself is absent when nothing beneath it would render, so an operator can gate a whole section including its framing prose on one expression. A value that is empty **after trimming** SHALL be treated as absent. Omission rather than an empty value is required, not stylistic: escaped values are marked already-safe and such a wrapper is always truthy, so a wrapped empty value would make every conditional over it evaluate true.
 
@@ -154,7 +154,7 @@ Within the block, single-line entries (preferred name, account name, account ema
 
 The subsection headings are **presentation, not a security boundary**: authored text may itself contain a line spelling one of them, and no attempt SHALL be made to strip or escape markdown headings inside authored values, because doing so would mangle text owners legitimately write. This is accepted rather than defended, on the grounds that both authored fields carry identical authority and both sit inside a delimiter the sanitizer keeps intact — a forged heading relabels the owner's own text within the owner's own data block and confers nothing. Only the delimiter itself is structurally guaranteed.
 
-The packaged default SHALL reference the account-identity paths inside conditionals, so an owner's `shareAccountIdentity` toggle takes effect on a stock installation without an operator editing any file. Operators MAY reshape, reorder, or remove this block in their own prompt files; llame ships it as a default, not as an unreshapeable element.
+The packaged default SHALL reference the account-identity paths inside conditionals, so an owner's `shareAccountIdentity` toggle takes effect on a stock installation without an operator editing any file. Operators MAY reshape, reorder, or remove this block in their own prompt files; Stead ships it as a default, not as an unreshapeable element.
 
 #### Scenario: Packaged default frames the block
 

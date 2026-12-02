@@ -44,8 +44,8 @@ const messages = [
  */
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 const PROVIDER_USAGE = {
   inputTokens: {

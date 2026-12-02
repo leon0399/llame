@@ -221,7 +221,7 @@ const WORKSPACE_FAILURE_FALLBACKS: Record<
   machine_identity_mismatch:
     "The Machine answered with a different identity than the one bound to its name; an operator must run machines:forget if the change is legitimate.",
   machine_update_required:
-    "Update the llame-machine daemon on that Machine to use git operations.",
+    "Update the stead-machine daemon on that Machine to use git operations.",
   outcome_unknown: "The Machine link was lost during the worktree step.",
 };
 

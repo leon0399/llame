@@ -51,12 +51,12 @@ export function revokeKnowledgeSpaceFixtureAccess(
   ownerUserId: string,
   knowledgeSpaceId: string,
 ): void {
-  const container = process.env.E2E_DB_CONTAINER ?? "llame-e2e-postgres";
+  const container = process.env.E2E_DB_CONTAINER ?? "stead-e2e-postgres";
   const dbPort = process.env.E2E_DB_PORT ?? "55433";
 
   const databaseUrl =
     process.env.POSTGRES_URL ??
-    `postgres://app:app@localhost:${dbPort}/llame_e2e`;
+    `postgres://app:app@localhost:${dbPort}/stead_e2e`;
 
   const databaseName = new URL(databaseUrl).pathname.replace(/^\//, "");
   const escape = (value: string) => value.replaceAll("'", "''");

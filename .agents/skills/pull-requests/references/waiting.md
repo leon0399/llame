@@ -54,8 +54,8 @@ nothing else to do.
 1. Find the failing step and its error:
 
    ```bash
-   gh api repos/leon0399/llame/actions/jobs/<job-id> --jq '.steps[] | select(.conclusion == "failure") | .name'
-   gh run view --repo leon0399/llame --job <job-id> --log > /tmp/job-<job-id>.log
+   gh api repos/usestead/stead/actions/jobs/<job-id> --jq '.steps[] | select(.conclusion == "failure") | .name'
+   gh run view --repo usestead/stead --job <job-id> --log > /tmp/job-<job-id>.log
    ```
 
    The watcher's `fail` line carries the job link; its last path segment is the

@@ -52,7 +52,7 @@ export function codexAuthorizeUrl(input: {
     ['id_token_add_organizations', 'true'],
     ['codex_cli_simplified_flow', 'true'],
     ['state', input.state],
-    ['originator', 'llame'],
+    ['originator', 'stead'],
   ]);
 
   return `${input.issuer}/oauth/authorize?${params.toString()}`;

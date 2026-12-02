@@ -10,7 +10,7 @@ describe('workspaceSkillSources', () => {
     expect(workspaceSkillSources('machine://devl/home/me/shop')).toEqual([
       'machine://devl/home/me/shop/.claude/skills',
       'machine://devl/home/me/shop/.agents/skills',
-      'machine://devl/home/me/shop/.llame/skills',
+      'machine://devl/home/me/shop/.stead/skills',
     ]);
   });
 
@@ -30,14 +30,14 @@ describe('workspaceSkillSources', () => {
       },
       {
         name: 'devl',
-        path: '/home/me/my shop/.llame/skills',
-        locator: 'machine://devl/home/me/my shop/.llame/skills',
+        path: '/home/me/my shop/.stead/skills',
+        locator: 'machine://devl/home/me/my shop/.stead/skills',
       },
     ]);
     expect(workspaceSkillSources('machine://devl/home/me/shop/')).toEqual([
       'machine://devl/home/me/shop/.claude/skills',
       'machine://devl/home/me/shop/.agents/skills',
-      'machine://devl/home/me/shop/.llame/skills',
+      'machine://devl/home/me/shop/.stead/skills',
     ]);
   });
 
@@ -47,7 +47,7 @@ describe('workspaceSkillSources', () => {
     expect(workspaceSkillSources('machine://host-a/work/project')).toEqual([
       'machine://host-a/work/project/.claude/skills',
       'machine://host-a/work/project/.agents/skills',
-      'machine://host-a/work/project/.llame/skills',
+      'machine://host-a/work/project/.stead/skills',
     ]);
   });
 
@@ -68,11 +68,11 @@ describe('workspaceSkillSources', () => {
   });
 
   it('derives each source inside the root it was given', () => {
-    const [claude, agents, llame] =
+    const [claude, agents, stead] =
       machineWorkspaceSkillSources('machine://devl/srv/app') ?? [];
 
     expect(path.posix.dirname(claude.path)).toBe('/srv/app/.claude');
     expect(path.posix.dirname(agents.path)).toBe('/srv/app/.agents');
-    expect(path.posix.dirname(llame.path)).toBe('/srv/app/.llame');
+    expect(path.posix.dirname(stead.path)).toBe('/srv/app/.stead');
   });
 });

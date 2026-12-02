@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
  * Prepares the local Machine a `pnpm dev` API serves. The API discovers its
- * own static `llame-machine` binary with `attach --print-socket`, after this
+ * own static `stead-machine` binary with `attach --print-socket`, after this
  * helper registers the checkout and temporary directory as roots.
  *
  * Runs the daemon binary's own `paths add --recursive`, so canonicalisation and file format
  * are the daemon's, and registration is idempotent.
  *
- * `LLAME_MACHINE_EXTRA_ROOTS` adds roots a harness needs beyond the checkout
+ * `STEAD_MACHINE_EXTRA_ROOTS` adds roots a harness needs beyond the checkout
  * and the temp directory — the e2e suite's host-file fixtures live outside
  * both — separated by the platform's path delimiter. A developer's `pnpm dev`
  * leaves it unset.
@@ -23,11 +23,11 @@ const here = import.meta.dirname;
 const apiRoot = resolve(here, '..');
 const repoRoot = resolve(apiRoot, '../..');
 const binary = daemonBinary();
-const configDir = resolve(repoRoot, '.llame-dev/machine-host');
+const configDir = resolve(repoRoot, '.stead-dev/machine-host');
 
 /** Extra roots from the environment, in the order the harness named them. */
 function extraRoots(): ReadonlyArray<string> {
-  const value = process.env['LLAME_MACHINE_EXTRA_ROOTS'];
+  const value = process.env['STEAD_MACHINE_EXTRA_ROOTS'];
 
   if (value === undefined) return [];
 
@@ -48,11 +48,11 @@ mkdirSync(configDir, { recursive: true });
 
 // The directory is generated state; ignore it locally without touching the
 // repository's own ignore rules.
-writeFileSync(resolve(repoRoot, '.llame-dev/.gitignore'), '*\n', 'utf8');
+writeFileSync(resolve(repoRoot, '.stead-dev/.gitignore'), '*\n', 'utf8');
 
 for (const root of [resolve(repoRoot, '..'), tmpdir(), ...extraRoots()]) {
   execFileSync(binary, ['paths', 'add', root, '--recursive'], {
-    env: { ...process.env, LLAME_MACHINE_CONFIG_DIR: configDir },
+    env: { ...process.env, STEAD_MACHINE_CONFIG_DIR: configDir },
     stdio: ['ignore', 'ignore', 'inherit'],
   });
 }

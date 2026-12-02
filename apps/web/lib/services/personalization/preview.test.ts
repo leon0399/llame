@@ -32,22 +32,22 @@ describe("buildPersonalizationPreview", () => {
     // render. The preview's whole claim is "exactly as it is sent", so a
     // spacing drift on either side has to fail a test.
     expect(
-      buildPersonalizationPreview(profile({ about: "Builds llame" }), account)
+      buildPersonalizationPreview(profile({ about: "Builds stead" }), account)
         .text,
-    ).toBe("\n### About them\n\nBuilds llame\n");
+    ).toBe("\n### About them\n\nBuilds stead\n");
 
     expect(
       buildPersonalizationPreview(
         profile({
           preferredName: "Leo",
-          about: "Builds llame",
+          about: "Builds stead",
           responsePreferences: "Be terse",
         }),
         account,
       ).text,
     ).toBe(
       "Preferred name: Leo\n" +
-        "\n### About them\n\nBuilds llame\n" +
+        "\n### About them\n\nBuilds stead\n" +
         "\n### Response preferences\n\nBe terse\n",
     );
   });
@@ -88,7 +88,7 @@ describe("buildPersonalizationPreview", () => {
     const { text } = buildPersonalizationPreview(
       profile({
         preferredName: "Leo",
-        about: "Builds llame",
+        about: "Builds stead",
         shareAccountIdentity: true,
       }),
       account,

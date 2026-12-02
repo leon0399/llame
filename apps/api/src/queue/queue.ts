@@ -1,5 +1,5 @@
 /**
- * Queue abstraction (#47) — the seam between llame and its job-queue engine.
+ * Queue abstraction (#47) — the seam between Stead and its job-queue engine.
  *
  * Callers depend on this interface (via the QUEUE token), never on pg-boss
  * directly — a dependency firewall and test seam first, an engine swap second:

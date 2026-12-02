@@ -32,7 +32,7 @@ afterEach(() => {
 });
 
 function temporaryDirectory(label: string): string {
-  const directory = mkdtempSync(path.join(tmpdir(), `llame-skills-${label}-`));
+  const directory = mkdtempSync(path.join(tmpdir(), `stead-skills-${label}-`));
   temporaryDirectories.push(directory);
 
   return directory;
@@ -365,22 +365,22 @@ describe('SkillCatalog discovery', () => {
     const operator = temporaryDirectory('operator');
     const claude = temporaryDirectory('claude');
     const agents = temporaryDirectory('agents');
-    const llame = temporaryDirectory('llame');
+    const stead = temporaryDirectory('stead');
     createPackage(operator, 'review', { description: 'Operator review' });
     createPackage(claude, 'review', { description: 'Claude review' });
     createPackage(agents, 'review', { description: 'Agents review' });
-    createPackage(llame, 'review', { description: 'Llame review' });
+    createPackage(stead, 'review', { description: 'Stead review' });
 
     const snapshot = new SkillCatalog([operator]).getSnapshot([
       claude,
       agents,
-      llame,
+      stead,
     ]);
 
     expect(snapshot.available).toBe(true);
     expect(entryNamed(snapshot, 'review')).toMatchObject({
-      description: 'Llame review',
-      sourceDirectory: llame,
+      description: 'Stead review',
+      sourceDirectory: stead,
     });
   });
 
@@ -596,15 +596,15 @@ describe('SkillCatalog discovery', () => {
     const source = temporaryDirectory('escape-sidecar');
     const outside = temporaryDirectory('outside-sidecar');
     writeFileSync(
-      path.join(outside, 'llame.yaml'),
+      path.join(outside, 'stead.yaml'),
       'policy:\n  allow_implicit_invocation: false\n',
     );
     createPackage(source, 'pdf');
     const agentsDir = path.join(source, 'pdf', 'agents');
     mkdirSync(agentsDir, { recursive: true });
     symlinkSync(
-      path.join(outside, 'llame.yaml'),
-      path.join(agentsDir, 'llame.yaml'),
+      path.join(outside, 'stead.yaml'),
+      path.join(agentsDir, 'stead.yaml'),
     );
 
     const entry = entryNamed(snapshotOf(source), 'pdf');
@@ -623,11 +623,11 @@ describe('SkillCatalog invocation controls', () => {
     return entryNamed(snapshotOf(source), 'pdf');
   }
 
-  it('lets a configured llame boolean stop resolution despite fallbacks', () => {
+  it('lets a configured stead boolean stop resolution despite fallbacks', () => {
     const entry = packageWith({
       extraFrontmatter: 'disable-model-invocation: true',
       sidecars: {
-        'agents/llame.yaml': 'policy:\n  allow_implicit_invocation: true\n',
+        'agents/stead.yaml': 'policy:\n  allow_implicit_invocation: true\n',
         'agents/openai.yaml': 'policy: [unclosed\n',
       },
     });
@@ -636,22 +636,22 @@ describe('SkillCatalog invocation controls', () => {
     expect(entry.proactive).toBe(true);
   });
 
-  it('treats a disabling llame boolean as manual-only', () => {
+  it('treats a disabling stead boolean as manual-only', () => {
     const entry = packageWith({
       extraFrontmatter: 'disable-model-invocation: false',
       sidecars: {
-        'agents/llame.yaml': 'policy:\n  allow_implicit_invocation: false\n',
+        'agents/stead.yaml': 'policy:\n  allow_implicit_invocation: false\n',
       },
     });
 
     expect(entry.proactive).toBe(false);
   });
 
-  it('ignores a malformed frontmatter control when a llame control wins', () => {
+  it('ignores a malformed frontmatter control when a stead control wins', () => {
     const entry = packageWith({
       extraFrontmatter: 'disable-model-invocation: "not-a-boolean"',
       sidecars: {
-        'agents/llame.yaml': 'policy:\n  allow_implicit_invocation: true\n',
+        'agents/stead.yaml': 'policy:\n  allow_implicit_invocation: true\n',
       },
     });
 
@@ -662,7 +662,7 @@ describe('SkillCatalog invocation controls', () => {
   it('falls through a sidecar that configures no control', () => {
     const entry = packageWith({
       extraFrontmatter: 'disable-model-invocation: true',
-      sidecars: { 'agents/llame.yaml': 'policy: {}\n' },
+      sidecars: { 'agents/stead.yaml': 'policy: {}\n' },
     });
 
     expect(entry.proactive).toBe(false);
@@ -691,7 +691,7 @@ describe('SkillCatalog invocation controls', () => {
 
   it('invalidates the package for a malformed consulted sidecar', () => {
     const entry = packageWith({
-      sidecars: { 'agents/llame.yaml': 'policy: [unclosed\n' },
+      sidecars: { 'agents/stead.yaml': 'policy: [unclosed\n' },
     });
 
     expect(entry.available).toBe(false);
@@ -701,7 +701,7 @@ describe('SkillCatalog invocation controls', () => {
   it('invalidates the package for a wrong-typed consulted control', () => {
     const entry = packageWith({
       sidecars: {
-        'agents/llame.yaml': 'policy:\n  allow_implicit_invocation: "yes"\n',
+        'agents/stead.yaml': 'policy:\n  allow_implicit_invocation: "yes"\n',
       },
     });
 
@@ -716,13 +716,13 @@ describe('SkillCatalog invocation controls', () => {
     expect(entry.available).toBe(false);
   });
 
-  it('still validates required metadata when a llame control is valid', () => {
+  it('still validates required metadata when a stead control is valid', () => {
     const source = temporaryDirectory('control');
     writeSkillFile(source, 'pdf', '---\nname: pdf\n---\n# No description\n');
     const packageDirectory = path.join(source, 'pdf', 'agents');
     mkdirSync(packageDirectory, { recursive: true });
     writeFileSync(
-      path.join(packageDirectory, 'llame.yaml'),
+      path.join(packageDirectory, 'stead.yaml'),
       'policy:\n  allow_implicit_invocation: true\n',
     );
 

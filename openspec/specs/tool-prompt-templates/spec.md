@@ -2,14 +2,14 @@
 
 ## Purpose
 
-Provide operator-customizable file descriptions for llame-owned tools, rendered
+Provide operator-customizable file descriptions for Stead-owned tools, rendered
 with the system prompt from each worker execution attempt's safe current context.
 
 ## Requirements
 
-### Requirement: llame-owned descriptions are complete file templates
+### Requirement: Stead-owned descriptions are complete file templates
 
-Every registered llame-owned tool SHALL have a packaged complete Markdown
+Every registered Stead-owned tool SHALL have a packaged complete Markdown
 description. System and description templates SHALL share the existing template
 language, allowed variables, neutralization, omission, bounded-iteration, and
 single-pass rendering rules. Selection SHALL follow `instance-config`
@@ -20,7 +20,7 @@ MCP descriptions SHALL remain opaque source-authored text.
 #### Scenario: Packaged descriptions cover the registry
 
 - **WHEN** a worker starts without overrides
-- **THEN** it loads a complete packaged description for every llame-owned tool
+- **THEN** it loads a complete packaged description for every Stead-owned tool
 - **AND** its compiled runtime can load those files independently of the source tree
 
 #### Scenario: Both prompt surfaces share variables

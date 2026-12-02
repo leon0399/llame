@@ -83,7 +83,7 @@ once a subscription key exists[^packages-opencode-src-plugin-mimo-ts-l95-l98].
    watermark[^packages-opencode-src-session-prefix-snapshot-ts-l85-l191]; compaction
    reuses the frozen tool set rather than recomputing
    it[^packages-opencode-src-session-compaction-ts-l272-l420]. High confidence as
-   the closest peer analog to llame's immutable per-Run receipt of prompt and
+   the closest peer analog to Stead's immutable per-Run receipt of prompt and
    tools.
 2. **Permission service with parent-grant inheritance.** Deny wins; a forced ask
    for `bash_delete` cannot be pre-authorized by wildcard; background subagents
@@ -96,7 +96,7 @@ once a subscription key exists[^packages-opencode-src-plugin-mimo-ts-l95-l98].
    turn-lifecycle notification and empty sampling capabilities to avoid
    server-pushed payloads it cannot
    honor[^packages-opencode-src-mcp-index-ts-l1-l93]. Moderate confidence for
-   llame's MCP client advertisement.
+   Stead's MCP client advertisement.
 4. **Local self-improvement from trajectories.** `dream` consolidates durable
    project memory from the local read-only trajectory
    database[^packages-opencode-src-agent-prompt-dream-txt-l1-l73]; `distill` mines
@@ -111,7 +111,7 @@ once a subscription key exists[^packages-opencode-src-plugin-mimo-ts-l95-l98].
    upstream[^packages-console-app-src-routes-zen-util-handler-ts-l169-l175]. The
    session value is not authentication: it keys a sticky upstream provider in KV
    for 24 hours[^packages-console-app-src-routes-zen-util-stickyprovidertracker-ts-l3-l16],
-   which llame's brief calls backend pinning, and is truncated to 30 characters
+   which Stead's brief calls backend pinning, and is truncated to 30 characters
    for usage attribution. Go is not a separate code path: `zen/go/v1/chat/completions`
    and `zen/go/v1/messages` are thin wrappers passing `format: "oa-compat"` or
    `"anthropic"` with the lite model

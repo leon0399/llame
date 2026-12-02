@@ -129,7 +129,7 @@ function FolderPathField({
       <Input
         id={id}
         value={path}
-        placeholder="/home/leo/src/llame"
+        placeholder="/home/leo/src/stead"
         onChange={(event) => onPath(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== "Enter") return;

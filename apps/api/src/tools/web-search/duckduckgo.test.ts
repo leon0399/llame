@@ -12,7 +12,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: 'week',
   limit: 7,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat',
   removal: removalFor(undefined),
   ...overrides,
@@ -72,7 +72,7 @@ describe('DuckDuckGo HTML engine', () => {
     expect(headers.get('Content-Type')).toBe(
       'application/x-www-form-urlencoded',
     );
-    expect(headers.get('User-Agent')).toBe('llame/test');
+    expect(headers.get('User-Agent')).toBe('stead/test');
     expect(form.get('q')).toBe('site:example.test cats');
     expect(form.get('df')).toBe('w');
     expect(output).toStrictEqual({

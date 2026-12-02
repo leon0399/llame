@@ -23,8 +23,8 @@ sources:
 - **Stack:** Python/FastAPI, SQLAlchemy, SvelteKit, SQLite or PostgreSQL; Open WebUI License
 
 A reference for application-level multi-user sharing and permission-filtered tool
-catalogs. Moderate confidence for reuse in future llame sharing capabilities; its
-access predicates need to coexist with llame's datastore-enforced isolation.
+catalogs. Moderate confidence for reuse in future Stead sharing capabilities; its
+access predicates need to coexist with Stead's datastore-enforced isolation.
 
 **Study**
 

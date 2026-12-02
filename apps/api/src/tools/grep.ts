@@ -24,7 +24,7 @@ import {
 } from '@workspace/native-file-tools';
 import { z } from 'zod';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import {

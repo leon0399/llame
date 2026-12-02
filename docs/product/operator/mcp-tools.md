@@ -9,7 +9,7 @@ behavior:
 
 # MCP tools
 
-llame connects to operator-managed MCP servers and exposes allowlisted tools
+Stead connects to operator-managed MCP servers and exposes allowlisted tools
 whose calls pass per-tool permissions. Put `mcpServers` in the instance
 configuration named in the [operator index](index.md#operator).
 Configuration is restart-applied, and every API/worker process owns its clients
@@ -41,7 +41,7 @@ restart; accepted Runs retain their bound declarations. Protected header
 values and session IDs remain transport-only and never enter model input,
 receipts, persistence, errors, or logs.
 
-llame redacts a remote server's protected values from its declarations, call
+Stead redacts a remote server's protected values from its declarations, call
 arguments, results, and errors: every `{env:…}`/`{path:…}` substitution in
 `url` and `headers`, the whole value of an `Authorization`,
 `Proxy-Authorization`, or `Cookie` header even when literal, and the session
@@ -71,7 +71,7 @@ secret carried in another header.
 
 Stdio entries are `{ type, command, args?, env?, cwd? }`. No shell parses the
 command or args. The child receives only the MCP SDK's small POSIX base env plus
-declared `env`; llame's provider/database secrets do not pass through.
+declared `env`; Stead's provider/database secrets do not pass through.
 
 Interpolation marks only substituted values as protected. Therefore:
 
@@ -84,18 +84,18 @@ Set `cwd` when the server uses relative paths. Pin binaries/images, prefer a
 direct binary or `docker run --init --rm` over `npx`, and ensure first launch
 finishes within 30 seconds.
 
-Stdio runs unsandboxed as the llame user with its filesystem/network access.
+Stdio runs unsandboxed as the Stead user with its filesystem/network access.
 Stderr is captured, bounded, sanitized, and attributed to the server. Every
 remote response/SSE event and stdio message is capped at 1 MiB before parsing;
-excess stops the local server. llame signals only the process it launched and
+excess stops the local server. Stead signals only the process it launched and
 cannot guarantee cleanup of grandchildren. Treat configuration as installing
 host software.
 
 ## Workspace MCP
 
 A bound Workspace's Machine loads its MCP configuration from `<root>/.mcp.json`
-and `<root>/.llame/mcp.json`. Each file accepts either a top-level `mcpServers`
-named map or a bare named map. The `.llame/mcp.json` map is applied second:
+and `<root>/.stead/mcp.json`. Each file accepts either a top-level `mcpServers`
+named map or a bare named map. The `.stead/mcp.json` map is applied second:
 an entry there replaces the entry with the same server name from `.mcp.json`,
 while entries with other names from both files remain available.
 
@@ -142,13 +142,13 @@ The host daemon child receives only a base environment, described under
 reads a variable only the worker defines therefore leaves that server
 unavailable with the unset-variable diagnostic. Set the variable in the
 daemon's environment, for example in a wrapper script named by
-`LLAME_MACHINE_COMMAND`. A remote Machine never receives a hub value at all.
+`STEAD_MACHINE_COMMAND`. A remote Machine never receives a hub value at all.
 
 That host boundary covers variables, not files. The host daemon runs as the
 worker's OS user, so an absolute `{path:...}` location can read any file that
 user can read — worker credential files and `.env.local` included — and a stdio
 server it starts can read the worker's `/proc/<pid>/environ`. Run the daemon as
-a separate OS user through the `LLAME_MACHINE_COMMAND` wrapper when hub
+a separate OS user through the `STEAD_MACHINE_COMMAND` wrapper when hub
 credentials must stay out of host Workspaces; that user still needs the
 registered roots and the files its Workspaces use.
 
@@ -171,7 +171,7 @@ header values are not. Resolved interpolation substitutions in stdio
 `command`, `args`, `env`, and `cwd` are protected. A literal supplied only as
 a `${VAR:-default}` fallback is excluded in stdio `command`, `args`, and `env`;
 the fallback in `cwd` remains protected. A literal stdio `env` value is not
-protected merely because it is literal. llame redacts protected values from
+protected merely because it is literal. Stead redacts protected values from
 that server's declarations, call arguments and results, diagnostics, entry
 result, receipts, persisted errors, and model-facing content. This is a
 per-server guarantee: another tool that independently reads the same source
@@ -239,7 +239,7 @@ from its start, so the normal tool-availability announcement reports them.
 
 A Workspace's root names a Machine, so its MCP servers resolve and run on that
 Machine, the host Machine included. The hub sends only a server's name: the
-Machine reads `<root>/.mcp.json` and `<root>/.llame/mcp.json`, reapplying the
+Machine reads `<root>/.mcp.json` and `<root>/.stead/mcp.json`, reapplying the
 same overlay and entry rules above, interpolates against its own environment
 and filesystem, and starts stdio servers or opens HTTP servers with the hub's
 own HTTP safeguards. A `localhost` URL therefore means the Machine, not the
@@ -307,7 +307,7 @@ it selects, and the permission group every call needs, are described in
 [MCP tools](../reference/tools/mcp-tools.md); the Workspace entry policy and
 its W1/W2 rejects are in [Native file tools](native-files.md#workspace-entry).
 
-Tool arguments leave llame. Trust the server for any conversation data the
+Tool arguments leave Stead. Trust the server for any conversation data the
 model may send. Redirects are disabled. Private/loopback endpoints are allowed;
 MCP is not a network sandbox.
 

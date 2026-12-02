@@ -43,7 +43,7 @@ run's queue time without making anything faster.
   draft flag, as the lever.
 - **Verify every pushed head started CI.** `gh stack push` sends all branches
   within seconds, and an upper layer can end up with no run. For each pushed
-  branch, `gh api "repos/leon0399/llame/actions/runs?branch=<branch>"` must list
+  branch, `gh api "repos/usestead/stead/actions/runs?branch=<branch>"` must list
   a run whose `head_sha` is the new head; otherwise push that branch again.
 
 ## Conflicts with master

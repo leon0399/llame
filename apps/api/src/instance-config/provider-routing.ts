@@ -1,5 +1,5 @@
 import { InstanceConfigError } from '@workspace/config-interpolation';
-import type { ProviderConfig } from './llame-config';
+import type { ProviderConfig } from './stead-config';
 import type { RequestHeaderTemplates } from '../models/request-headers';
 import type { BillingMode } from '../models/model-client';
 import modelMetadata from './provider-model-wires.json';
@@ -76,7 +76,7 @@ const VENDOR_DEFAULTS: VendorDefaults = {
   'cohere-rerank': { rerank: 'cohere-rerank' },
 };
 
-// The importer normalizes exact provider/model entries to llame wire names.
+// The importer normalizes exact provider/model entries to Stead wire names.
 // TODO(#1741): Enable null Google entries after the native adapter ships.
 const OPEN_CODE_MODELS: Record<
   string,

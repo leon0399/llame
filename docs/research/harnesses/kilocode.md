@@ -132,7 +132,7 @@ this revision. Compare with [OpenCode](./opencode.md) for the upstream.
    legacy ids kept in the
    list[^packages-opencode-test-tool-fixtures-models-api-json-l33652-l33672].
    High confidence for #809: the same "a base URL, not a second type" shape
-   llame uses, with the per-model override carried in the catalogue.
+   Stead uses, with the per-model override carried in the catalogue.
 4. **Two Go-aware request transforms, one exact-id trap.** When the provider id
    starts with `opencode`, the request sets `promptCacheKey` to the session id
    and asks for encrypted reasoning with `reasoningSummary: "auto"`; opting out
@@ -156,13 +156,13 @@ this revision. Compare with [OpenCode](./opencode.md) for the upstream.
    `ask`[^packages-opencode-src-permission-index-ts-l106-l135], and a hard
    ruleset plus config-file protection override saved
    approvals[^packages-opencode-src-permission-index-ts-l193-l249]. High
-   confidence as a shape for llame approvals (#778): saved grants must not
+   confidence as a shape for Stead approvals (#778): saved grants must not
    override operator restrictions.
 7. **Fail-closed headless subagent guard.** Non-interactive root sessions are
    marked headless and any permission ask from their descendants is denied
    rather than left pending
    forever[^packages-opencode-src-kilocode-permission-headless-ts-l1-l45].
-   High confidence for llame's pg-boss Runs with no attached terminal (#765).
+   High confidence for Stead's pg-boss Runs with no attached terminal (#765).
 8. **`task` tool bounds.** Depth cap from config, child tool set stripped of
    `question`, `todowrite`, and `task`, child session persisted with
    `parentID`[^packages-opencode-src-tool-task-ts-l118-l288]. High confidence
@@ -170,7 +170,7 @@ this revision. Compare with [OpenCode](./opencode.md) for the upstream.
 9. **Separate pruning and compaction.** A turn budget preserves the recent
    tail while `prune()` erases old tool outputs behind a step floor and
    protects named tools[^packages-opencode-src-session-compaction-ts-l96-l300].
-   Moderate confidence for llame's compaction design.
+   Moderate confidence for Stead's compaction design.
 
 **Caution**
 

@@ -20,16 +20,16 @@ describe('wire fs.grep with the real daemon', () => {
   let session: MachineSession;
 
   beforeAll(() => {
-    configDir = mkdtempSync(join(tmpdir(), 'llame-search-config-'));
-    stateDir = mkdtempSync(join(tmpdir(), 'llame-search-state-'));
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'llame-search-root-')));
+    configDir = mkdtempSync(join(tmpdir(), 'stead-search-config-'));
+    stateDir = mkdtempSync(join(tmpdir(), 'stead-search-state-'));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'stead-search-root-')));
     writeFileSync(join(root, 'a.txt'), `needle ${'a'.repeat(300)}\n`);
     writeFileSync(join(root, 'b.txt'), 'needle second\n');
     execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
       stdio: 'pipe',
     });
@@ -38,8 +38,8 @@ describe('wire fs.grep with the real daemon', () => {
       command: MACHINE_BINARY,
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
     });
 

@@ -83,7 +83,7 @@ function modelWire(protocol: string): ModelWire | null {
     case 'chat-completions':
       return 'openai-completions';
     case 'generate-content':
-      // TODO(#1741): Map to llame's Google wire when its native adapter ships.
+      // TODO(#1741): Map to Stead's Google wire when its native adapter ships.
       return null;
     default:
       // A new protocol needs an explicit support decision and tracking issue.

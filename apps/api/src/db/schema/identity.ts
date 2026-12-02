@@ -283,7 +283,7 @@ export const memberships = pgTable(
 export type Membership = InferSelectModel<typeof memberships>;
 
 // Canonical external identity map (#44, SPEC §7.1/§19.2): (provider,
-// external_subject) → one llame user. This is what lets the same person be
+// external_subject) → one Stead user. This is what lets the same person be
 // one account across web, Telegram, Discord, … Designed fresh — reference
 // research (Hermes) confirmed no OSS comp actually solves this. Distinct from
 // NextAuth's `accounts` table, which is web-OAuth login plumbing only.

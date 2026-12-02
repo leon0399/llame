@@ -52,7 +52,7 @@ const host = pathScope();
 let root: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'llame-instructions-'));
+  root = await mkdtemp(join(tmpdir(), 'stead-instructions-'));
   vi.spyOn(NativeFilesRepository.prototype, 'begin').mockResolvedValue(
     undefined,
   );
@@ -174,15 +174,15 @@ describe('touchedPath', () => {
 });
 
 describe('selectCandidates', () => {
-  it('prefers LLAME.md over AGENTS.md', async () => {
-    const llame = join(root, 'LLAME.md');
-    await writeFile(llame, '# Llame\n');
+  it('prefers STEAD.md over AGENTS.md', async () => {
+    const stead = join(root, 'STEAD.md');
+    await writeFile(stead, '# Stead\n');
     await writeFile(join(root, 'AGENTS.md'), '# Agents\n');
 
     expect(await selectCandidates(host, root)).toEqual([
       {
-        path: llame,
-        canonicalPath: await realpath(llame),
+        path: stead,
+        canonicalPath: await realpath(stead),
         size: 8,
       },
     ]);
@@ -204,10 +204,10 @@ describe('selectCandidates', () => {
     ]);
   });
 
-  it('prefers LLAME.override.md over LLAME.md and AGENTS.md', async () => {
-    const override = join(root, 'LLAME.override.md');
+  it('prefers STEAD.override.md over STEAD.md and AGENTS.md', async () => {
+    const override = join(root, 'STEAD.override.md');
     await writeFile(override, 'override\n');
-    await writeFile(join(root, 'LLAME.md'), '# Llame\n');
+    await writeFile(join(root, 'STEAD.md'), '# Stead\n');
     await writeFile(join(root, 'AGENTS.md'), '# Agents\n');
 
     const candidates = await selectCandidates(host, root);
@@ -230,9 +230,9 @@ describe('selectCandidates', () => {
   });
 
   it('selects the first local name independently of the base chain', async () => {
-    const base = join(root, 'LLAME.md');
-    const local = join(root, 'LLAME.local.md');
-    await writeFile(base, '# Llame\n');
+    const base = join(root, 'STEAD.md');
+    const local = join(root, 'STEAD.local.md');
+    await writeFile(base, '# Stead\n');
     await writeFile(local, '# Local\n');
     await writeFile(join(root, 'AGENTS.local.md'), '# Other local\n');
 
@@ -259,7 +259,7 @@ describe('selectCandidates', () => {
   });
 
   it('selects an empty file and suppresses later names', async () => {
-    const empty = join(root, 'LLAME.md');
+    const empty = join(root, 'STEAD.md');
     await writeFile(empty, '');
     await writeFile(join(root, 'AGENTS.md'), '# Agents\n');
 

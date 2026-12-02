@@ -74,7 +74,7 @@ export class MachineIdentityMismatchError extends MachineUnavailableError {
 export class MachineUpdateRequiredError extends Error {
   constructor(machine: string, method: string) {
     super(
-      `The llame-machine daemon on ${machine} does not implement ${method}. Update the daemon on that Machine.`,
+      `The stead-machine daemon on ${machine} does not implement ${method}. Update the daemon on that Machine.`,
     );
     this.name = 'MachineUpdateRequiredError';
   }

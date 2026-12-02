@@ -2,7 +2,7 @@
  * Markdown link and product-page frontmatter checker.
  *
  * The docs are read by humans on GitHub *and* served to the model through a
- * `llame://docs/` locator, so a stale relative link is a real defect: nothing
+ * `stead://docs/` locator, so a stale relative link is a real defect: nothing
  * in the rendered page tells the reader that the target moved. Markdownlint
  * owns document style, this script owns resolution — every relative link must
  * reach a file that exists, every fragment must equal a heading slug in the
@@ -17,7 +17,7 @@
  * — a research bundle that renames a document leaves a dangling citation
  * behind — while its external citations are untouched, since this checker
  * resolves relative paths only. Frontmatter obligations stay scoped to
- * `docs/product/`, the tree the `llame://docs/` listing prints.
+ * `docs/product/`, the tree the `stead://docs/` listing prints.
  */
 
 import { execFileSync } from "node:child_process";
@@ -46,7 +46,7 @@ function readIgnoredGlobs() {
   return ignores;
 }
 
-/** Pages whose frontmatter the `llame://docs/` listing prints. */
+/** Pages whose frontmatter the `stead://docs/` listing prints. */
 export const productPrefix = "docs/product/";
 
 /** Reference pages name the capability that owns the behavior they state. */

@@ -7,7 +7,7 @@ import { AdminSectionNav } from "./admin-section-nav";
 const meta = {
   component: AdminSectionNav,
   tags: ["autodocs"],
-  args: { host: "llame.local" },
+  args: { host: "stead.local" },
   parameters: {
     layout: "centered",
     nextjs: {
@@ -34,7 +34,7 @@ type Story = StoryObj<typeof meta>;
  * The admin area's second rail (admin-area-org-tree task 2.1): Organizations
  * is the only live section, marked active from the current pathname; the five
  * unshipped sections stay visible as disabled placeholders with a "soon" chip
- * (llame's unimplemented-UI convention: disabled, never hidden), and the
+ * (Stead's unimplemented-UI convention: disabled, never hidden), and the
  * footer names the instance host.
  *
  * @summary admin rail with one live section and disabled placeholders
@@ -67,6 +67,6 @@ export const Basic: Story = {
       canvas.queryByRole("link", { name: /Users & accounts/i }),
     ).not.toBeInTheDocument();
 
-    await expect(canvas.getByText(/instance · llame\.local/)).toBeVisible();
+    await expect(canvas.getByText(/instance · stead\.local/)).toBeVisible();
   },
 };

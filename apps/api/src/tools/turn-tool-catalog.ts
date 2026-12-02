@@ -303,6 +303,7 @@ export function hashToolAvailabilityManifest(
   manifest: ToolAvailabilityManifest,
 ): string {
   return hashWithDomain(
+    // Frozen pre-rename domain tag: stored hashes depend on it.
     'llame:model-context:tool-availability:v1',
     canonicalJson(manifest),
   );
@@ -310,6 +311,7 @@ export function hashToolAvailabilityManifest(
 
 export function hashToolDeclaration(declaration: ModelToolDeclaration): string {
   return hashWithDomain(
+    // Frozen pre-rename domain tag: stored hashes depend on it.
     'llame:tool-declaration:v1',
     canonicalJson(declaration),
   );

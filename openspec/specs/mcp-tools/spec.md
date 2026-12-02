@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Defines how operator-configured MCP servers — remote Streamable HTTP endpoints and local stdio child processes — contribute allowlisted tools authorized by operator permissions to llame without making unrelated chats depend on a server's health or exposing its credentials.
+Defines how operator-configured MCP servers — remote Streamable HTTP endpoints and local stdio child processes — contribute allowlisted tools authorized by operator permissions to Stead without making unrelated chats depend on a server's health or exposing its credentials.
 
 ## Requirements
 
@@ -31,13 +31,13 @@ This capability SHALL offer MCP protocol `2025-11-25` and MAY negotiate only the
 #### Scenario: Session-capable Streamable HTTP revision negotiates
 
 - **WHEN** a configured server negotiates `2025-03-26`, `2025-06-18`, or `2025-11-25`
-- **THEN** llame uses the negotiated session-capable Streamable HTTP revision
+- **THEN** Stead uses the negotiated session-capable Streamable HTTP revision
 
 #### Scenario: Modern sessionless revision is not silently approximated
 
 - **WHEN** a server supports only MCP `2026-07-28`
 - **THEN** its tools remain unavailable under this capability with a closed protocol-unsupported reason
-- **AND** llame does not emulate the modern wire shape or fall back to deprecated HTTP+SSE
+- **AND** Stead does not emulate the modern wire shape or fall back to deprecated HTTP+SSE
 
 ### Requirement: MCP tool ids are stable, provider-safe, and collision-free
 
@@ -48,11 +48,11 @@ Startup allowlist parsing SHALL enforce that exact entries use the same grammar,
 #### Scenario: Tool receives a namespaced id
 
 - **WHEN** server `web` declares tool `search`
-- **THEN** the admitted llame tool id is `mcp__web__search`
+- **THEN** the admitted Stead tool id is `mcp__web__search`
 
 #### Scenario: Normalization collision is refused
 
-- **WHEN** two discovered source names would normalize to the same llame tool id
+- **WHEN** two discovered source names would normalize to the same Stead tool id
 - **THEN** neither ambiguous declaration is advertised or executable
 - **AND** valid non-colliding siblings remain eligible
 
@@ -80,7 +80,7 @@ Startup allowlist parsing SHALL enforce that exact entries use the same grammar,
 
 ### Requirement: Discovery is complete, bounded, and isolated
 
-Every MCP operation, on both transports, SHALL enforce a fixed v1 limit of 1 MiB consumed before JSON/JSON-RPC parsing: for a remote transport, per non-streaming response body or SSE event; for a local stdio transport, per unterminated line accumulated since the last successfully framed message. The adapter SHALL supply the pinned HTTP transport with a bounded `fetch` implementation that wraps every returned `Response` before the package consumes it, including non-2xx bodies the package later reads as text; `Content-Length` MAY reject early but SHALL NOT be the sole enforcement. For stdio, llame SHALL own the child process spawn and the stdout read path itself rather than delegate that piece to the pinned client library, because the library's own stdio reader accumulates a child's output without any pre-parse bound. An overrun on either transport SHALL classify as malformed transport/JSON-RPC input; for stdio, the overrun SHALL also terminate the child process, which is then treated as any other exited stdio server.
+Every MCP operation, on both transports, SHALL enforce a fixed v1 limit of 1 MiB consumed before JSON/JSON-RPC parsing: for a remote transport, per non-streaming response body or SSE event; for a local stdio transport, per unterminated line accumulated since the last successfully framed message. The adapter SHALL supply the pinned HTTP transport with a bounded `fetch` implementation that wraps every returned `Response` before the package consumes it, including non-2xx bodies the package later reads as text; `Content-Length` MAY reject early but SHALL NOT be the sole enforcement. For stdio, Stead SHALL own the child process spawn and the stdout read path itself rather than delegate that piece to the pinned client library, because the library's own stdio reader accumulates a child's output without any pre-parse bound. An overrun on either transport SHALL classify as malformed transport/JSON-RPC input; for stdio, the overrun SHALL also terminate the child process, which is then treated as any other exited stdio server.
 
 Only the aggregate discovery response-byte budget below remains stdio-exempt, because it is a distinct running total across an entire discovery operation that the per-message bound does not itself track; every other limit below SHALL apply to both transports.
 
@@ -110,7 +110,7 @@ Tool discovery SHALL follow pagination until completion under additional fixed v
 #### Scenario: Oversized stdio message is bounded before parsing
 
 - **WHEN** a stdio server writes bytes without a terminating newline past the 1 MiB pre-parse bound
-- **THEN** llame stops consuming before JSON/JSON-RPC parsing and terminates the child process
+- **THEN** Stead stops consuming before JSON/JSON-RPC parsing and terminates the child process
 - **AND** the server is treated as an exited stdio server, following its unavailable and bounded-retry behavior
 
 #### Scenario: Incomplete discovery is never published
@@ -208,7 +208,7 @@ This requirement SHALL not authorize persistence of tool definitions. MCP schema
 
 ### Requirement: MCP calls use bounded non-retrying execution and portable results
 
-Each MCP tool call SHALL use the existing per-call Run cancellation signal and effective tool-call timeout, on every transport. llame SHALL NOT automatically retry an MCP tool call on any transport. A successful MCP response SHALL map deterministically into the existing structured tool-result contract and flow through the existing truncation, persistence, live-stream, and later-turn replay paths. An MCP error, timeout, disconnect, or missing result SHALL become a structured non-fatal tool observation; raw remote exception text SHALL NOT become the recorded result.
+Each MCP tool call SHALL use the existing per-call Run cancellation signal and effective tool-call timeout, on every transport. Stead SHALL NOT automatically retry an MCP tool call on any transport. A successful MCP response SHALL map deterministically into the existing structured tool-result contract and flow through the existing truncation, persistence, live-stream, and later-turn replay paths. An MCP error, timeout, disconnect, or missing result SHALL become a structured non-fatal tool observation; raw remote exception text SHALL NOT become the recorded result.
 
 For a remote transport, a call's response body, non-2xx error body, or SSE event SHALL remain subject to the transport-wide 1 MiB pre-parse cap at the adapter-supplied `fetch` boundary; exceeding that cap SHALL abort consumption and classify as malformed transport/JSON-RPC input. For a local stdio transport, a call's response line SHALL remain subject to the same 1 MiB pre-parse cap per "Discovery is complete, bounded, and isolated"; exceeding it SHALL abort consumption, classify as malformed transport/JSON-RPC input, and terminate the child process. A malformed or unparseable stdio message that stays within the cap SHALL still classify as malformed transport/JSON-RPC input.
 
@@ -244,7 +244,7 @@ Any HTTP failure during initialization, discovery, or background refresh SHALL m
 #### Scenario: Oversized tool-call response is bounded before parsing
 
 - **WHEN** a tool-call response body or SSE event exceeds 1 MiB
-- **THEN** llame aborts consumption before JSON/JSON-RPC parsing and records a structured non-fatal error observation
+- **THEN** Stead aborts consumption before JSON/JSON-RPC parsing and records a structured non-fatal error observation
 - **AND** that process withdraws the server catalog and starts background reconnect as for malformed transport input
 
 #### Scenario: Call-level HTTP rejection follows the status matrix
@@ -274,11 +274,11 @@ Any HTTP failure during initialization, discovery, or background refresh SHALL m
 #### Scenario: Call is not automatically retried
 
 - **WHEN** an MCP call fails with a transient transport error
-- **THEN** llame records one failed call and does not issue the same call again automatically
+- **THEN** Stead records one failed call and does not issue the same call again automatically
 
 ### Requirement: Disconnect withdraws tools and reconnect requires fresh discovery
 
-When an MCP client disconnects, llame SHALL atomically withdraw every tool from that server before scheduling a reconnect. Reconnect attempts SHALL run in the background, remain single-flight, and SHALL reset the attempt counter only after initialization plus complete discovery and admission succeed.
+When an MCP client disconnects, Stead SHALL atomically withdraw every tool from that server before scheduling a reconnect. Reconnect attempts SHALL run in the background, remain single-flight, and SHALL reset the attempt counter only after initialization plus complete discovery and admission succeed.
 
 For a remote transport, reconnect SHALL use AWS Full Jitter: for zero-based failure attempt `n`, sample uniformly from zero through `min(5 minutes, 1 second * 2^n)`, and attempts SHALL continue indefinitely while the server remains configured. For a local stdio transport, attempts SHALL instead be bounded as specified in "stdio launch failures retry a bounded number of times", because an unbounded loop there respawns a child process rather than reopening a socket, and the most common cause is a configuration error that no number of retries resolves. A worker attempt that observes the server already unavailable or reconnecting SHALL use that runtime state immediately rather than wait for or initiate a reconnect. Reconnection SHALL create a fresh client and session and SHALL publish no tool until complete fresh discovery and admission succeeds. A timer or cached declaration MUST NOT re-advertise a stale tool.
 
@@ -343,9 +343,9 @@ Within an attempt, source-declaration equality and executor/lifecycle checks SHA
 
 ### Requirement: MCP credentials and secret-bearing payloads never escape
 
-Instance administrators MAY authenticate an MCP server with static headers whose values use llame's existing `{env:…}` and `{path:…}` interpolation. Protected header values and session identifiers SHALL remain transport-only and SHALL NOT be disclosed to end users or models. Each remote server's private protected-value set SHALL contain the non-empty resolved value of every `{env:…}` / `{path:…}` token in its `url`, the non-empty trimmed resolved value of every such token in its `headers` (the HTTP runtime trims a header value before sending it, and the trimmed form is a substring of the untrimmed one), the non-empty trimmed whole value of every `Authorization`, `Proxy-Authorization`, or `Cookie` header (names matched ASCII case-insensitively) whether literal or interpolated, and its active session id. Other literal header text SHALL NOT be protected: protected values are matched as substrings across tool traffic, so protecting a non-secret literal such as `X-MCP-Readonly: true` would redact every occurrence of `true` from results and refuse calls whose arguments contain it. Protected values MUST NOT appear in public tool identities, declarations, logs, diagnostics, context receipts, run events, persisted errors, model-facing content, or test output.
+Instance administrators MAY authenticate an MCP server with static headers whose values use Stead's existing `{env:…}` and `{path:…}` interpolation. Protected header values and session identifiers SHALL remain transport-only and SHALL NOT be disclosed to end users or models. Each remote server's private protected-value set SHALL contain the non-empty resolved value of every `{env:…}` / `{path:…}` token in its `url`, the non-empty trimmed resolved value of every such token in its `headers` (the HTTP runtime trims a header value before sending it, and the trimmed form is a substring of the untrimmed one), the non-empty trimmed whole value of every `Authorization`, `Proxy-Authorization`, or `Cookie` header (names matched ASCII case-insensitively) whether literal or interpolated, and its active session id. Other literal header text SHALL NOT be protected: protected values are matched as substrings across tool traffic, so protecting a non-secret literal such as `X-MCP-Readonly: true` would redact every occurrence of `true` from results and refuse calls whose arguments contain it. Protected values MUST NOT appear in public tool identities, declarations, logs, diagnostics, context receipts, run events, persisted errors, model-facing content, or test output.
 
-Before any MCP declaration, call argument, result, or error object from either transport enters a logging, persistence, or model-context path, llame SHALL apply the protected-value boundary. String leaves SHALL replace direct occurrences; a non-string JSON scalar whose canonical JSON spelling exactly equals a protected value SHALL be replaced as a whole with the same JSON-string redaction marker. This replacement SHALL preserve object/array container topology and safe keys but MAY change the matching scalar leaf type; secrecy SHALL take precedence over fidelity to the server's output schema after redaction. Redaction SHALL occur before truncation or serialization so no alternate typed representation preserves a direct secret echo.
+Before any MCP declaration, call argument, result, or error object from either transport enters a logging, persistence, or model-context path, Stead SHALL apply the protected-value boundary. String leaves SHALL replace direct occurrences; a non-string JSON scalar whose canonical JSON spelling exactly equals a protected value SHALL be replaced as a whole with the same JSON-string redaction marker. This replacement SHALL preserve object/array container topology and safe keys but MAY change the matching scalar leaf type; secrecy SHALL take precedence over fidelity to the server's output schema after redaction. Redaction SHALL occur before truncation or serialization so no alternate typed representation preserves a direct secret echo.
 
 An object key containing a protected value SHALL NOT be rewritten. A declaration containing such a key SHALL be refused. A call argument containing such a key SHALL be rejected before execution on either transport. A result or error containing such a key SHALL settle the affected call as a generic `execution_failed` observation without persisting or displaying the raw payload; it SHALL NOT withdraw an otherwise healthy server. Safe sibling declarations and calls SHALL remain unaffected.
 
@@ -362,7 +362,7 @@ An object key containing a protected value SHALL NOT be rewritten. A declaration
 #### Scenario: Secret-bearing object key fails the containing unit
 
 - **WHEN** a declaration, call argument, result, or error object has a key containing a protected value or active session id
-- **THEN** llame refuses that declaration, rejects that argument before execution, or settles that result/error as generic `execution_failed` according to its stage
+- **THEN** Stead refuses that declaration, rejects that argument before execution, or settles that result/error as generic `execution_failed` according to its stage
 - **AND** the raw key and containing payload reach no durable, diagnostic, model-facing, or test surface
 - **AND** safe sibling tools and a healthy server remain available
 
@@ -406,7 +406,7 @@ The capability SHALL ship with a deterministic local Streamable HTTP fixture cov
 
 ### Requirement: Operators can configure local stdio MCP servers
 
-The instance configuration SHALL accept named local MCP servers that llame runs as child processes and communicates with over stdin and stdout. Each such server SHALL be launched from an executable and an ordered argument list, never from a shell-interpreted command string. A configured stdio server SHALL have the same independent lifecycle guarantee as a remote one: a server that fails to launch, fails to initialize, or exits MUST NOT prevent startup, native-tool use, answer-only Runs, or another MCP server from operating.
+The instance configuration SHALL accept named local MCP servers that Stead runs as child processes and communicates with over stdin and stdout. Each such server SHALL be launched from an executable and an ordered argument list, never from a shell-interpreted command string. A configured stdio server SHALL have the same independent lifecycle guarantee as a remote one: a server that fails to launch, fails to initialize, or exits MUST NOT prevent startup, native-tool use, answer-only Runs, or another MCP server from operating.
 
 Every process that resolves MCP tools SHALL run its own child process per configured stdio server, because the executing worker resolves each attempt from its own live catalog.
 
@@ -417,7 +417,7 @@ A stdio server SHALL be subject to the same negotiated-revision limits as a remo
 #### Scenario: Configured local server connects
 
 - **WHEN** an operator configures a stdio entry whose executable starts and speaks a supported MCP revision
-- **THEN** llame launches the child process, initializes an independent MCP client over its stdio streams, and discovers its tools
+- **THEN** Stead launches the child process, initializes an independent MCP client over its stdio streams, and discovers its tools
 
 #### Scenario: Failing executable does not block the instance
 
@@ -434,35 +434,35 @@ A stdio server SHALL be subject to the same negotiated-revision limits as a remo
 
 - **WHEN** a stdio server negotiates a revision outside `2025-03-26`, `2025-06-18`, and `2025-11-25`
 - **THEN** its tools remain unavailable with the protocol-unsupported reason
-- **AND** llame stops the child process rather than using the connection
+- **AND** Stead stops the child process rather than using the connection
 
 ### Requirement: A stdio server's environment is exactly what configuration declares
 
-llame SHALL construct a stdio server's environment from the values that entry declares, merged over the MCP client library's base environment allowlist and nothing else.
+Stead SHALL construct a stdio server's environment from the values that entry declares, merged over the MCP client library's base environment allowlist and nothing else.
 
-That allowlist is a small, fixed set of variables the library copies from llame's own environment so a child can locate its executable and home directory — on POSIX exactly `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, and `USER`. Each of those six SHALL be inherited by the child when llame's own environment defines it with a value that is not shell-function-shaped, since the library skips an undefined or `()`-prefixed value rather than synthesizing one; llame SHALL NOT fabricate a value the parent does not have. A declared value SHALL override an inherited one. Every **other** variable in llame's environment SHALL be absent from the child unless the entry declares it: llame SHALL NOT pass its ambient process environment through, so a credential such as the datastore URL or a provider key SHALL NOT reach a child process merely because llame itself holds it.
+That allowlist is a small, fixed set of variables the library copies from Stead's own environment so a child can locate its executable and home directory — on POSIX exactly `HOME`, `LOGNAME`, `PATH`, `SHELL`, `TERM`, and `USER`. Each of those six SHALL be inherited by the child when Stead's own environment defines it with a value that is not shell-function-shaped, since the library skips an undefined or `()`-prefixed value rather than synthesizing one; Stead SHALL NOT fabricate a value the parent does not have. A declared value SHALL override an inherited one. Every **other** variable in Stead's environment SHALL be absent from the child unless the entry declares it: Stead SHALL NOT pass its ambient process environment through, so a credential such as the datastore URL or a provider key SHALL NOT reach a child process merely because Stead itself holds it.
 
-This SHALL hold as a secrecy mechanism, not only as a convention: a value llame never resolved cannot be recognized in a child's output, so ambient inheritance would create diagnostic output llame is unable to redact.
+This SHALL hold as a secrecy mechanism, not only as a convention: a value Stead never resolved cannot be recognized in a child's output, so ambient inheritance would create diagnostic output Stead is unable to redact.
 
 #### Scenario: Ambient variable outside the base allowlist is not inherited
 
-- **WHEN** llame's own process environment contains a variable outside the base allowlist that a stdio entry does not declare
+- **WHEN** Stead's own process environment contains a variable outside the base allowlist that a stdio entry does not declare
 - **THEN** that variable is absent from the child process's environment
 
 #### Scenario: Base-allowlist variable is inherited
 
-- **WHEN** llame's environment defines `PATH` and a stdio entry declares none
-- **THEN** the child process still receives llame's `PATH`, so a bare executable name resolves
+- **WHEN** Stead's environment defines `PATH` and a stdio entry declares none
+- **THEN** the child process still receives Stead's `PATH`, so a bare executable name resolves
 
 #### Scenario: Undefined allowlist variable is not fabricated
 
-- **WHEN** llame's environment does not define `TERM` and a stdio entry declares none
+- **WHEN** Stead's environment does not define `TERM` and a stdio entry declares none
 - **THEN** `TERM` is simply absent from the child rather than synthesized
 
 #### Scenario: Declared value overrides the inherited one
 
 - **WHEN** a stdio entry declares a variable that is also in the base allowlist
-- **THEN** the child receives the declared value rather than llame's
+- **THEN** the child receives the declared value rather than Stead's
 
 #### Scenario: Declared variable reaches the child
 
@@ -477,11 +477,11 @@ Where a token is only part of a field's text, the protected value SHALL be the r
 
 A protected value SHALL NOT appear in model input, user-visible receipts, run events, persisted errors, or logs. For an operator-configured stdio entry, startup failures concerning these fields SHALL name only the configuration path. Workspace entries SHALL follow `Workspace MCP configuration is portable and protects interpolated values`: an unresolvable token makes that server unavailable with a diagnostic naming the variable or file location but never the resolved value.
 
-This rule deliberately differs from the remote-header rule, under which a credential header's whole value is protected regardless of origin. Arguments and environment values legitimately carry non-secret text — flags, paths, and ports — and protected values are matched as substrings across tool traffic, so protecting a low-entropy literal would refuse legitimate tool calls and corrupt legitimate results. `args` interpolation SHALL therefore remain permitted rather than restricted to `env`: a mechanical restriction cannot distinguish a legitimately interpolated non-secret argument from a credential, and llame's own protected-value redaction still applies equally to a secret resolved into either field. Three consequences SHALL be documented for operators rather than left to be discovered:
+This rule deliberately differs from the remote-header rule, under which a credential header's whole value is protected regardless of origin. Arguments and environment values legitimately carry non-secret text — flags, paths, and ports — and protected values are matched as substrings across tool traffic, so protecting a low-entropy literal would refuse legitimate tool calls and corrupt legitimate results. `args` interpolation SHALL therefore remain permitted rather than restricted to `env`: a mechanical restriction cannot distinguish a legitimately interpolated non-secret argument from a credential, and Stead's own protected-value redaction still applies equally to a secret resolved into either field. Three consequences SHALL be documented for operators rather than left to be discovered:
 
 - Interpolating a low-entropy value, such as a per-deployment directory, makes that string protected everywhere, which can refuse tool calls naming it and redact it from results. Writing such a value literally is the remedy.
 - A secret written literally instead of interpolated is not protected, and would therefore not be redacted from that server's diagnostic output. Secrets are always to be interpolated, never inlined.
-- A resolved `args` value becomes that child process's argv, which on a POSIX host is world-readable via `/proc/<pid>/cmdline` (mode 444) to any process on the host, unlike `env` (`/proc/<pid>/environ`, mode 400, readable only by the owning user or root). llame's protected-value redaction covers what llame itself logs, persists, and sends to a model; it does not and cannot prevent another process on the same host from observing a live child's command line. A credential SHALL therefore be interpolated into `env`, never `args`.
+- A resolved `args` value becomes that child process's argv, which on a POSIX host is world-readable via `/proc/<pid>/cmdline` (mode 444) to any process on the host, unlike `env` (`/proc/<pid>/environ`, mode 400, readable only by the owning user or root). Stead's protected-value redaction covers what Stead itself logs, persists, and sends to a model; it does not and cannot prevent another process on the same host from observing a live child's command line. A credential SHALL therefore be interpolated into `env`, never `args`.
 
 #### Scenario: Interpolated secret is protected
 
@@ -505,15 +505,15 @@ This rule deliberately differs from the remote-header rule, under which a creden
 - **WHEN** an operator-configured stdio entry's interpolation fails for its environment value or argument
 - **THEN** startup fails naming the configuration path without printing the resolved or partially resolved value
 
-#### Scenario: A credential interpolated into args is redacted from llame but visible in argv
+#### Scenario: A credential interpolated into args is redacted from Stead but visible in argv
 
 - **WHEN** an operator interpolates a secret into a stdio entry's `args` rather than its `env`
-- **THEN** the resolved value is still protected by every llame-owned surface — logs, diagnostics, receipts, model input
+- **THEN** the resolved value is still protected by every Stead-owned surface — logs, diagnostics, receipts, model input
 - **AND** it is nonetheless present in the child process's argv, observable by another process on the same host through `/proc/<pid>/cmdline`, which no application-level redaction can prevent
 
 ### Requirement: stdio diagnostic output is captured, bounded, and sanitized
 
-llame SHALL capture a stdio server's diagnostic output stream rather than letting it reach llame's own diagnostic stream directly, and SHALL begin capturing before the child is initialized so that early startup output is not lost. Captured output SHALL be bounded, so that a server emitting output without limit cannot exhaust llame's memory.
+Stead SHALL capture a stdio server's diagnostic output stream rather than letting it reach Stead's own diagnostic stream directly, and SHALL begin capturing before the child is initialized so that early startup output is not lost. Captured output SHALL be bounded, so that a server emitting output without limit cannot exhaust Stead's memory.
 
 Captured output SHALL pass through protected-value sanitization before it is recorded anywhere, and SHALL be attributed to its configured server name. Captured output SHALL NOT reach model input, user-visible receipts, run events, or persisted Run state; it is operator diagnostic material only.
 
@@ -530,7 +530,7 @@ Captured output SHALL pass through protected-value sanitization before it is rec
 #### Scenario: Unbounded output does not exhaust memory
 
 - **WHEN** a stdio server writes diagnostic output continuously
-- **THEN** llame retains only a bounded amount of it
+- **THEN** Stead retains only a bounded amount of it
 
 ### Requirement: stdio launch failures retry a bounded number of times
 
@@ -538,7 +538,7 @@ A stdio server that fails to launch, fails to initialize, or exits after connect
 
 The attempt budget SHALL be restored only by a session that demonstrated stability, not by any successful discovery. A child that initializes, completes discovery, and then exits SHALL consume budget on each such cycle, so that a server crash-looping after a successful start settles like any other persistent failure. A session that held its connection beyond a defined stability threshold SHALL restore the budget when it ends, so an isolated disconnection after a long healthy run is still treated as the momentary blip it is. The threshold SHALL exceed the combined delay of the fast retries, so that a server cycling through the ladder cannot earn a fresh budget by reaching the end of it.
 
-Because llame processes are long-running and expose no operator reinitialization surface, a settled stdio server SHALL remain scheduled on the periodic occasion defined by the reconnect requirement, and each such tick SHALL make one recovery attempt. A successful attempt SHALL restore the server through complete discovery, and its attempt budget SHALL be restored on the stability terms above rather than by the attempt itself; a failed attempt SHALL leave it settled until the next tick. Recovery latency is therefore bounded by that interval rather than being immediate, which is accepted: the bounded fast retry already covers a momentary blip, and this path exists for a condition that outlives it — a dependency that came up late, a registry or registry-mirror outage, a corrected host state. Attempts SHALL remain single-flight and SHALL be cancelled by shutdown like any other lifecycle work.
+Because Stead processes are long-running and expose no operator reinitialization surface, a settled stdio server SHALL remain scheduled on the periodic occasion defined by the reconnect requirement, and each such tick SHALL make one recovery attempt. A successful attempt SHALL restore the server through complete discovery, and its attempt budget SHALL be restored on the stability terms above rather than by the attempt itself; a failed attempt SHALL leave it settled until the next tick. Recovery latency is therefore bounded by that interval rather than being immediate, which is accepted: the bounded fast retry already covers a momentary blip, and this path exists for a condition that outlives it — a dependency that came up late, a registry or registry-mirror outage, a corrected host state. Attempts SHALL remain single-flight and SHALL be cancelled by shutdown like any other lifecycle work.
 
 A settled or retrying stdio server SHALL withdraw its callable tools and declarations immediately, retaining its last completely admitted exact ids as process-local unavailable inventory, exactly as a disconnected remote server does. Recovery SHALL require a fresh child process and complete discovery; no stale executor or declaration SHALL be reused.
 
@@ -547,7 +547,7 @@ The reconnect behavior of remote Streamable HTTP servers SHALL be unchanged by t
 #### Scenario: Repeated launch failure settles
 
 - **WHEN** a stdio server fails to launch on every attempt
-- **THEN** llame stops retrying after its bounded attempt budget and reports the server as unavailable
+- **THEN** Stead stops retrying after its bounded attempt budget and reports the server as unavailable
 
 #### Scenario: Crash loop after a successful start still settles
 
@@ -578,14 +578,14 @@ The reconnect behavior of remote Streamable HTTP servers SHALL be unchanged by t
 
 ### Requirement: stdio child processes are stopped on shutdown
 
-llame SHALL stop every stdio child process it launched when the instance shuts down, escalating from a graceful stop to a forced termination within a bounded deadline so that shutdown is not delayed indefinitely by an unresponsive server. llame SHALL NOT wait indefinitely for a child process to exit.
+Stead SHALL stop every stdio child process it launched when the instance shuts down, escalating from a graceful stop to a forced termination within a bounded deadline so that shutdown is not delayed indefinitely by an unresponsive server. Stead SHALL NOT wait indefinitely for a child process to exit.
 
-llame SHALL NOT guarantee termination of processes a configured executable itself spawned. This limitation SHALL be documented for operators rather than silently assumed.
+Stead SHALL NOT guarantee termination of processes a configured executable itself spawned. This limitation SHALL be documented for operators rather than silently assumed.
 
 #### Scenario: Unresponsive server does not block shutdown
 
 - **WHEN** a stdio server ignores a graceful stop during shutdown
-- **THEN** llame forcibly terminates it within a bounded deadline and completes shutdown
+- **THEN** Stead forcibly terminates it within a bounded deadline and completes shutdown
 
 ### Requirement: MCP eligibility and execution authorization are separate
 
@@ -628,11 +628,11 @@ MCP annotations, descriptions, and server claims SHALL NOT grant execution autho
 #### Scenario: Write-capable tools use the same gates
 
 - **WHEN** a safely admitted write-capable MCP tool is selected by `tools.allowed` and its call is accepted by `tools.permissions`
-- **THEN** the call may execute without llame claiming that the operation is read-only or independently verifying its effects
+- **THEN** the call may execute without Stead claiming that the operation is read-only or independently verifying its effects
 
 ### Requirement: Workspace MCP configuration is portable and protects interpolated values
 
-A bound Workspace MUST load its MCP server entries from `<root>/.mcp.json` and `<root>/.llame/mcp.json`. An entry in `<root>/.llame/mcp.json` MUST replace an entry with the same name in `<root>/.mcp.json`. Workspace entries MUST use the portable named-server shape. An entry with `command` and no `type` MUST be read as stdio. `type: "http"` or `type: "streamable-http"` MUST select the remote Streamable HTTP transport. A stdio entry can supply ordered `args`, `env`, and `cwd`. A remote entry MUST supply its URL and can supply headers.
+A bound Workspace MUST load its MCP server entries from `<root>/.mcp.json` and `<root>/.stead/mcp.json`. An entry in `<root>/.stead/mcp.json` MUST replace an entry with the same name in `<root>/.mcp.json`. Workspace entries MUST use the portable named-server shape. An entry with `command` and no `type` MUST be read as stdio. `type: "http"` or `type: "streamable-http"` MUST select the remote Streamable HTTP transport. A stdio entry can supply ordered `args`, `env`, and `cwd`. A remote entry MUST supply its URL and can supply headers.
 
 A stdio entry with no `cwd` MUST use the Workspace root, and a relative `cwd` MUST resolve from that root. The environment of a Workspace stdio child MUST be built as for an operator stdio server: the declared `env` values of the entry, after interpolation, over the fixed MCP base environment allowlist. The child MUST NOT inherit other variables of the environment that starts it.
 
@@ -648,8 +648,8 @@ A malformed Workspace MCP file, an invalid server name or entry, an unsupported 
 
 #### Scenario: Workspace-local config overrides the portable config
 
-- **WHEN** `<root>/.mcp.json` and `<root>/.llame/mcp.json` both define a server with the same name
-- **THEN** the `.llame/mcp.json` entry is used for that server
+- **WHEN** `<root>/.mcp.json` and `<root>/.stead/mcp.json` both define a server with the same name
+- **THEN** the `.stead/mcp.json` entry is used for that server
 - **AND** entries with different names from both files remain available to the Workspace
 
 #### Scenario: Portable stdio and remote entries load
@@ -668,16 +668,16 @@ A malformed Workspace MCP file, an invalid server name or entry, an unsupported 
 - **WHEN** a Workspace MCP field contains `{path:secrets/token}` and `<root>/secrets/token` exists
 - **THEN** the token reads that file relative to the Workspace root
 
-#### Scenario: Workspace interpolation can read llame's process environment
+#### Scenario: Workspace interpolation can read Stead's process environment
 
-- **WHEN** a Workspace MCP field contains `${LLAME_ONLY}` or `{env:LLAME_ONLY}` and the Machine daemon of the Workspace defines that variable
+- **WHEN** a Workspace MCP field contains `${STEAD_ONLY}` or `{env:STEAD_ONLY}` and the Machine daemon of the Workspace defines that variable
 - **THEN** its value is used for that field
 - **AND** for a Workspace on the host Machine, a variable that only the worker process defines is unset
 
 #### Scenario: Unreferenced ambient variable is not inherited
 
-- **WHEN** llame's environment defines `LLAME_AMBIENT_ONLY` and no Workspace MCP field references or declares it
-- **THEN** a Workspace stdio child does not receive `LLAME_AMBIENT_ONLY` in its environment
+- **WHEN** Stead's environment defines `STEAD_AMBIENT_ONLY` and no Workspace MCP field references or declares it
+- **THEN** a Workspace stdio child does not receive `STEAD_AMBIENT_ONLY` in its environment
 
 #### Scenario: Interpolated values are protected and redacted
 

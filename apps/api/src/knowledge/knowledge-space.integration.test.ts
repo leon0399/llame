@@ -11,7 +11,7 @@ import request from 'supertest';
 import { AppModule } from '../app.module';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { configureApp } from '../app.setup';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
 import {
@@ -90,7 +90,7 @@ d('Knowledge Spaces REST API', () => {
   }
 
   beforeAll(async () => {
-    root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-http-'));
+    root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-http-'));
 
     const moduleRef = await Test.createTestingModule({
       imports: [AppModule],

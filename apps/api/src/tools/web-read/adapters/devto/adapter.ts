@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { DevtoWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { DevtoWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebRequestInit } from '../../http-client';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';
 

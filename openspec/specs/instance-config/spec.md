@@ -2,29 +2,29 @@
 
 ## Purpose
 
-Operator config-as-code: an optional, strictly-validated `llame.config.jsonc` (default; loadable as JSONC, YAML, or TOML by extension) is the sole source of operator/system settings above built-in defaults (model defaults, provider connections, the executable model catalog, run timers, trust proxy). The published JSON Schema is itself the boot validator; string values interpolate `{env:NAME}` / `{env:NAME:-default}` / `{path:LOCATION}` so 12-factor env injection and Docker/K8s file-mounted secrets work without bare env-var fallbacks — the environment reaches configuration only through tokens written in the file. Tenant-owned (per-user, per-chat) settings are out of scope: they are database rows under RLS, never file entries.
+Operator config-as-code: an optional, strictly-validated `stead.config.jsonc` (default; loadable as JSONC, YAML, or TOML by extension) is the sole source of operator/system settings above built-in defaults (model defaults, provider connections, the executable model catalog, run timers, trust proxy). The published JSON Schema is itself the boot validator; string values interpolate `{env:NAME}` / `{env:NAME:-default}` / `{path:LOCATION}` so 12-factor env injection and Docker/K8s file-mounted secrets work without bare env-var fallbacks — the environment reaches configuration only through tokens written in the file. Tenant-owned (per-user, per-chat) settings are out of scope: they are database rows under RLS, never file entries.
 
 ## Requirements
 
 ### Requirement: Optional operator config file
 
-The system SHALL load an operator-owned configuration file at startup and use its contents as the source of system-wide (operator) settings. The default location SHALL be `llame.config.jsonc` in the API's runtime working directory (co-located with `.env.local`), overridable via the `LLAME_CONFIG_PATH` environment variable (absolute path wins when set). The file SHALL be optional: when absent, the system SHALL boot on documented built-in defaults without error. The file SHALL be parsed by extension: `.jsonc` and `.json` as **JSONC** (JSON with comments and trailing commas), `.yaml` and `.yml` as YAML (with anchors and merge keys resolved), and `.toml` as TOML; any other extension SHALL fail startup naming the file. When no `LLAME_CONFIG_PATH` override is set, the system SHALL load whichever single `llame.config.jsonc`, `llame.config.json`, `llame.config.yaml`, `llame.config.yml`, or `llame.config.toml` exists in that directory, and SHALL fail startup naming the files when more than one exists. It is deploy-time, version-controllable source of truth (config-as-code) and SHALL NOT hold tenant-owned (per-user, per-chat) data.
+The system SHALL load an operator-owned configuration file at startup and use its contents as the source of system-wide (operator) settings. The default location SHALL be `stead.config.jsonc` in the API's runtime working directory (co-located with `.env.local`), overridable via the `STEAD_CONFIG_PATH` environment variable (absolute path wins when set). The file SHALL be optional: when absent, the system SHALL boot on documented built-in defaults without error. The file SHALL be parsed by extension: `.jsonc` and `.json` as **JSONC** (JSON with comments and trailing commas), `.yaml` and `.yml` as YAML (with anchors and merge keys resolved), and `.toml` as TOML; any other extension SHALL fail startup naming the file. When no `STEAD_CONFIG_PATH` override is set, the system SHALL load whichever single `stead.config.jsonc`, `stead.config.json`, `stead.config.yaml`, `stead.config.yml`, or `stead.config.toml` exists in that directory, and SHALL fail startup naming the files when more than one exists. It is deploy-time, version-controllable source of truth (config-as-code) and SHALL NOT hold tenant-owned (per-user, per-chat) data.
 
 #### Scenario: File present and valid
 
-- **WHEN** the instance starts with a well-formed `llame.config.jsonc`
+- **WHEN** the instance starts with a well-formed `stead.config.jsonc`
 - **THEN** its values populate the operator/system settings
 - **AND** startup succeeds
 
 #### Scenario: Any supported extension is discovered
 
-- **WHEN** no `LLAME_CONFIG_PATH` is set and the only config file is `llame.config.json` (or `.yaml`, `.yml`, `.toml`)
+- **WHEN** no `STEAD_CONFIG_PATH` is set and the only config file is `stead.config.json` (or `.yaml`, `.yml`, `.toml`)
 - **THEN** that file is loaded, `.json` parsed as JSONC
 - **AND** startup succeeds without requiring a rename
 
 #### Scenario: Ambiguous default config
 
-- **WHEN** no `LLAME_CONFIG_PATH` is set and more than one `llame.config.*` file with a supported extension exists
+- **WHEN** no `STEAD_CONFIG_PATH` is set and more than one `stead.config.*` file with a supported extension exists
 - **THEN** startup fails naming those files
 
 #### Scenario: File absent
@@ -40,7 +40,7 @@ The system SHALL load an operator-owned configuration file at startup and use it
 
 #### Scenario: Path override
 
-- **WHEN** `LLAME_CONFIG_PATH` is set to an existing file
+- **WHEN** `STEAD_CONFIG_PATH` is set to an existing file
 - **THEN** that file is loaded instead of the default location
 
 #### Scenario: Malformed file
@@ -373,7 +373,7 @@ Each `effortLevels` item MUST be a bare nonblank string or an object `{ "value":
 and `label` MUST both be present and nonblank. An object that breaks this rule MUST fail startup, and
 the error MUST name the model id. The system MUST NOT make a label from a bare string.
 
-Each `value` MUST be an opaque token of the provider. The system MUST NOT limit values to a llame
+Each `value` MUST be an opaque token of the provider. The system MUST NOT limit values to a Stead
 vocabulary. It MUST NOT apply a character pattern, a case rule, or a length limit to them. Provider
 vocabularies differ, and they change between model releases. A `value` MUST be nonblank, and it MUST
 be unique in its entry. `defaultEffort` MUST equal one of the values. Two values can have the same
@@ -457,7 +457,7 @@ available-model entry of the model MUST publish the resolved array, as `availabl
 
 #### Scenario: Provider-native levels are accepted verbatim
 
-- **WHEN** the `value` of an `effortLevels` item is a token that no llame vocabulary holds
+- **WHEN** the `value` of an `effortLevels` item is a token that no Stead vocabulary holds
 - **THEN** startup succeeds, and the system keeps the `value` unchanged
 - **AND** the system does not rewrite, change the case of, reorder, or convert any value
 
@@ -823,7 +823,7 @@ Instance configuration SHALL accept `skills.directories` as an ordered array of 
 ### Requirement: Tool prompt files support instance and model precedence
 
 Configuration SHALL accept optional `tools.promptFiles` and
-`models[].toolPromptFiles` maps from registered llame-owned exact tool ids to
+`models[].toolPromptFiles` maps from registered Stead-owned exact tool ids to
 complete prompt-file paths. For each id, the selected model's entry SHALL win
 over the instance entry, which SHALL win over the packaged default. Missing or
 null entries SHALL follow existing absence semantics; an empty map SHALL not
@@ -886,7 +886,7 @@ system prompt; rendered tool descriptions SHALL not be stored in receipts.
 
 ### Requirement: Prompt-file rules govern replaceable files only
 
-The prompt-file requirements of this capability, namely boot-time Handlebars validation, the permitted node kinds, the context-path allowlist, bounded iteration, and the value-escaping regime under "Model prompt files are dedicated visible-content configuration" and "Tool prompt files support instance and model precedence", SHALL govern configured prompt files and the packaged defaults an operator may replace through `systemPromptFile`, `tools.promptFiles`, or `models[].toolPromptFiles`. A packaged template that no configuration can select or replace SHALL be outside those requirements; its rendering rules are owned by the capability that renders it: `context-injection` for rail item bodies, `model-system-prompts` for summarization instructions and title prompts, and `tool-calling` for the output framing and closed notices llame places inside tool results.
+The prompt-file requirements of this capability, namely boot-time Handlebars validation, the permitted node kinds, the context-path allowlist, bounded iteration, and the value-escaping regime under "Model prompt files are dedicated visible-content configuration" and "Tool prompt files support instance and model precedence", SHALL govern configured prompt files and the packaged defaults an operator may replace through `systemPromptFile`, `tools.promptFiles`, or `models[].toolPromptFiles`. A packaged template that no configuration can select or replace SHALL be outside those requirements; its rendering rules are owned by the capability that renders it: `context-injection` for rail item bodies, `model-system-prompts` for summarization instructions and title prompts, and `tool-calling` for the output framing and closed notices Stead places inside tool results.
 
 The reserved-delimiter neutralization rules this capability defines for owner-authored values SHALL continue to apply wherever a producer neutralizes untrusted text, regardless of which template renders it. The shared template engine's default escaping SHALL remain unused by every template.
 
@@ -1094,7 +1094,7 @@ The configuration SHALL accept optional `tools.permissions` under the closed pub
 
 ### Requirement: Remote MCP servers use the portable named-object shape
 
-The top-level `mcpServers` setting SHALL be an object that maps server names to entries discriminated by `type`, matching the portable `.mcp.json` convention rather than inventing an array form. A remote entry SHALL be shaped exactly as `{ type, url, headers? }`. A server name SHALL contain 1–56 provider-safe ASCII letters, digits, `_`, or `-`, SHALL exclude the reserved `__` namespace separator, and SHALL be unique as a JSON object key. The 56-character bound SHALL be derived from the fixed provider-independent 64-character `mcp__<server>__<tool>` budget while reserving one character for the shortest valid normalized tool segment, and configuration validation SHALL use the same bound as `mcp-tool-id-v1`. These naming rules SHALL apply to every entry regardless of `type`. Duplicate properties MUST be rejected rather than silently overwritten. `type` SHALL accept `"http"` and the explicit MCP name `"streamable-http"` as aliases for the same Streamable HTTP transport, and SHALL accept `"stdio"` for the local-process transport specified separately; any other value SHALL fail startup. `type` SHALL be required rather than inferred from which sibling fields are present. `url` SHALL be an absolute `http` or `https` URL with empty username and password components; userinfo SHALL be rejected before transport construction. `headers`, when present, SHALL map non-empty header names to string values supporting llame's existing `{env:…}` and `{path:…}` interpolation rules. Header names that collide under ASCII case-folding SHALL be rejected before transport construction. Attempts to override `Accept`, `Content-Type`, `MCP-Protocol-Version`, `MCP-Session-Id`, `Last-Event-ID`, or another transport-owned header SHALL be detected by the same ASCII-case-folded comparison. Fields belonging to another transport's variant SHALL be rejected as unknown for this one. Unknown fields, invalid names, invalid URLs, URL userinfo, empty or colliding header names, and transport-owned headers SHALL fail startup naming only the configuration path, without printing resolved header values or credential-bearing URL text.
+The top-level `mcpServers` setting SHALL be an object that maps server names to entries discriminated by `type`, matching the portable `.mcp.json` convention rather than inventing an array form. A remote entry SHALL be shaped exactly as `{ type, url, headers? }`. A server name SHALL contain 1–56 provider-safe ASCII letters, digits, `_`, or `-`, SHALL exclude the reserved `__` namespace separator, and SHALL be unique as a JSON object key. The 56-character bound SHALL be derived from the fixed provider-independent 64-character `mcp__<server>__<tool>` budget while reserving one character for the shortest valid normalized tool segment, and configuration validation SHALL use the same bound as `mcp-tool-id-v1`. These naming rules SHALL apply to every entry regardless of `type`. Duplicate properties MUST be rejected rather than silently overwritten. `type` SHALL accept `"http"` and the explicit MCP name `"streamable-http"` as aliases for the same Streamable HTTP transport, and SHALL accept `"stdio"` for the local-process transport specified separately; any other value SHALL fail startup. `type` SHALL be required rather than inferred from which sibling fields are present. `url` SHALL be an absolute `http` or `https` URL with empty username and password components; userinfo SHALL be rejected before transport construction. `headers`, when present, SHALL map non-empty header names to string values supporting Stead's existing `{env:…}` and `{path:…}` interpolation rules. Header names that collide under ASCII case-folding SHALL be rejected before transport construction. Attempts to override `Accept`, `Content-Type`, `MCP-Protocol-Version`, `MCP-Session-Id`, `Last-Event-ID`, or another transport-owned header SHALL be detected by the same ASCII-case-folded comparison. Fields belonging to another transport's variant SHALL be rejected as unknown for this one. Unknown fields, invalid names, invalid URLs, URL userinfo, empty or colliding header names, and transport-owned headers SHALL fail startup naming only the configuration path, without printing resolved header values or credential-bearing URL text.
 
 #### Scenario: Static bearer header resolves from a secret
 
@@ -1105,12 +1105,12 @@ The top-level `mcpServers` setting SHALL be an object that maps server names to 
 #### Scenario: Portable HTTP entry loads
 
 - **WHEN** `mcpServers.web` contains `{ "type": "http", "url": "https://example.test/mcp" }`
-- **THEN** llame configures the Streamable HTTP server named `web`
+- **THEN** Stead configures the Streamable HTTP server named `web`
 
 #### Scenario: Explicit Streamable HTTP alias loads
 
 - **WHEN** `mcpServers.web.type` is `streamable-http`
-- **THEN** llame configures the same transport as `http`
+- **THEN** Stead configures the same transport as `http`
 
 #### Scenario: Duplicate server property fails startup
 
@@ -1156,16 +1156,16 @@ The top-level `mcpServers` setting SHALL be an object that maps server names to 
 
 An `mcpServers` entry whose `type` is `"stdio"` SHALL be shaped exactly as `{ type, command, args?, env?, cwd? }`. `command` SHALL be a non-empty string naming an executable, resolved against the child process's search path or given as a host path. `args`, when present, SHALL be an ordered array of strings. There SHALL be no field accepting a whole command line as one shell-interpreted string. `env`, when present, SHALL map non-empty variable names to string values. `cwd`, when present, SHALL be a string naming the child process's working directory. There SHALL be no field for disabling an entry in place; the configuration file is JSONC, so an entry that should not run is commented out or removed.
 
-`command`, each element of `args`, and each `env` value SHALL support llame's existing `{env:…}` and `{path:…}` interpolation rules. No other interpolation syntax SHALL be introduced for these fields; a `${…}` sequence carries no meaning and is ordinary text.
+`command`, each element of `args`, and each `env` value SHALL support Stead's existing `{env:…}` and `{path:…}` interpolation rules. No other interpolation syntax SHALL be introduced for these fields; a `${…}` sequence carries no meaning and is ordinary text.
 
 Unknown fields, an empty `command`, a non-string argument, an empty variable name, and fields belonging to a remote entry SHALL fail startup naming only the configuration path, without printing resolved argument or environment values.
 
-The operator-facing surface SHALL state plainly that a configured stdio server executes on the llame host with llame's own filesystem and network access and is not sandboxed, so configuring one is a trust decision equivalent to installing software on that host. It SHALL also state that a credential interpolated into `args` becomes part of that child process's argv, observable by another process on the host, and that `env` SHALL be used for credential values instead — the `mcp-tools` capability's protected-value redaction covers what llame itself logs, persists, and sends to a model, and cannot reach argv visible to another process.
+The operator-facing surface SHALL state plainly that a configured stdio server executes on the Stead host with Stead's own filesystem and network access and is not sandboxed, so configuring one is a trust decision equivalent to installing software on that host. It SHALL also state that a credential interpolated into `args` becomes part of that child process's argv, observable by another process on the host, and that `env` SHALL be used for credential values instead — the `mcp-tools` capability's protected-value redaction covers what Stead itself logs, persists, and sends to a model, and cannot reach argv visible to another process.
 
 #### Scenario: Portable stdio entry loads
 
 - **WHEN** `mcpServers.files` contains `{ "type": "stdio", "command": "node", "args": ["/srv/mcp/files.js"] }`
-- **THEN** llame configures the stdio server named `files`
+- **THEN** Stead configures the stdio server named `files`
 
 #### Scenario: Interpolated environment secret loads
 
@@ -1491,7 +1491,7 @@ When the operator enables a mode other than `"default"`, every authenticated use
 
 #### Scenario: Interpolated mode values are rejected
 
-- **WHEN** an item of `tools.permissionModes` is `{env:LLAME_MODE}`
+- **WHEN** an item of `tools.permissionModes` is `{env:STEAD_MODE}`
 - **THEN** startup fails with a diagnostic that names `tools.permissionModes`
 
 #### Scenario: Read-only is enabled explicitly
@@ -1745,7 +1745,7 @@ and name the path.
 
 ### Requirement: Configured credentials form one protected set
 
-At startup each API process and worker process MUST derive one set of configured credentials. The set MUST stay in process memory. After startup, llame MUST add only the values that `credential-store` names, and MUST NOT remove a member. llame MUST NOT serialize the set to an API, an event, a log, or model context. llame MUST NOT send it to a Machine or a remote host. llame sends values without the whitespace at their two ends. If that trimmed form of a member passes the gate, the trimmed form MUST also be a member.
+At startup each API process and worker process MUST derive one set of configured credentials. The set MUST stay in process memory. After startup, Stead MUST add only the values that `credential-store` names, and MUST NOT remove a member. Stead MUST NOT serialize the set to an API, an event, a log, or model context. Stead MUST NOT send it to a Machine or a remote host. Stead sends values without the whitespace at their two ends. If that trimmed form of a member passes the gate, the trimmed form MUST also be a member.
 
 #### Scenario: The set is never serialized
 
@@ -1773,12 +1773,12 @@ At startup each API process and worker process MUST derive one set of configured
 A member MUST have at least 16 characters and an estimated entropy of at
 least 64 bits. The estimate is the length times the Shannon entropy per
 character of the value's own characters. A value below either bound MUST NOT
-be a member, so llame does not redact it from a command result or an upstream
-failure. llame MUST NOT detect a credential by its format.
+be a member, so Stead does not redact it from a command result or an upstream
+failure. Stead MUST NOT detect a credential by its format.
 
 #### Scenario: A short or simple value is not a member
 
-- **WHEN** `POSTGRES_URL` is `postgres://app:app@db:5432/llame` and a provider declares the literal `key` `app`
+- **WHEN** `POSTGRES_URL` is `postgres://app:app@db:5432/stead` and a provider declares the literal `key` `app`
 - **THEN** the set contains neither `app` nor `postgres`
 - **AND** a bash result that prints `apps/api/src` is unchanged
 
@@ -1838,7 +1838,7 @@ NOT contain the whole `POSTGRES_URL`.
 
 #### Scenario: The database password and PGPASSWORD are members
 
-- **WHEN** `POSTGRES_URL` is `postgres://app:pw%407Qx2Lm9Vb4Rt8Wn3@db:5432/llame` and `PGPASSWORD` is `pgp-7Qx2Lm9Vb4Rt8Wn3`
+- **WHEN** `POSTGRES_URL` is `postgres://app:pw%407Qx2Lm9Vb4Rt8Wn3@db:5432/stead` and `PGPASSWORD` is `pgp-7Qx2Lm9Vb4Rt8Wn3`
 - **THEN** the set contains `pw%407Qx2Lm9Vb4Rt8Wn3`, `pw@7Qx2Lm9Vb4Rt8Wn3`, and `pgp-7Qx2Lm9Vb4Rt8Wn3`
 - **AND** it does not contain the whole `POSTGRES_URL`
 
@@ -1892,7 +1892,7 @@ The set MUST NOT contain a provider `baseUrl`, a remote MCP `url`, or any part o
 #### Scenario: A keyless provider contributes nothing
 
 - **WHEN** a provider's `key` is omitted or resolves blank
-- **THEN** no value from that provider's `key` is in the set. The keyless placeholder that llame sends on the wire is also not a member
+- **THEN** no value from that provider's `key` is in the set. The keyless placeholder that Stead sends on the wire is also not a member
 
 ### Requirement: Decision model catalog configuration
 

@@ -315,7 +315,7 @@ describe('createRunEventTranslator', () => {
   it('emits no UI chunk for system-origin skill activation', () => {
     const t = createRunEventTranslator('run-activation');
 
-    // Skill activation is llame's own read, not a call the model made, so it
+    // Skill activation is Stead's own read, not a call the model made, so it
     // has no tool part in the UI. Both events must be inert: a completion chunk
     // without its request would be an orphan the client cannot attach.
     expect(
@@ -346,7 +346,7 @@ describe('createRunEventTranslator', () => {
   it('emits no UI chunk for an instructions-origin system read', () => {
     const t = createRunEventTranslator('run-instructions');
 
-    // The instruction-file reads are llame's own, so they have no tool part
+    // The instruction-file reads are Stead's own, so they have no tool part
     // in the UI either: both events must be inert.
     expect(
       t.translate({
@@ -376,7 +376,7 @@ describe('createRunEventTranslator', () => {
   it('emits no UI chunk for a prompt-import-origin system read', () => {
     const t = createRunEventTranslator('run-prompt-import');
 
-    // The owner's `@path` imports are llame's own reads; the model never asked
+    // The owner's `@path` imports are Stead's own reads; the model never asked
     // for them, so the live stream shows no tool part for either event.
     expect(
       t.translate({
@@ -899,7 +899,7 @@ describe('createRunEventTranslator', () => {
       },
     ]);
 
-    // The UI id stays llame-owned (a wire can reuse one adapter id for
+    // The UI id stays Stead-owned (a wire can reuse one adapter id for
     // several parts), but the boundary matches the persisted one.
     expect(
       t.translate({
@@ -1435,7 +1435,7 @@ describe('RunStreamBridgeService', () => {
       { type: 'TEXT_MESSAGE_END', messageId },
       {
         type: 'CUSTOM',
-        name: 'llame.run-delivered',
+        name: 'stead.run-delivered',
         value: { messageId: 'delivered-message' },
       },
     ].map((event) => `data: ${JSON.stringify(event)}\n\n`);
@@ -1463,7 +1463,7 @@ describe('RunStreamBridgeService', () => {
     // after the latest delivery.
     expect(body.startsWith(RUN_STARTED_FRAME)).toBe(true);
     expect(body).toContain('"delta":"second"');
-    expect(body).not.toContain('llame.run-delivered');
+    expect(body).not.toContain('stead.run-delivered');
     expect(listByRunId).toHaveBeenCalledWith(RUN_ID, 'user-1', {
       afterSequence: 2,
     });

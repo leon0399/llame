@@ -312,7 +312,7 @@ inserts no job. A failed insert MUST roll the transaction back, leaving the Run 
 
 ### Requirement: Run failures are classified — infra retries, model failure is terminal
 
-Runs MUST execute on the `job-queue` substrate. An infrastructure failure MUST get the retry and dead-letter policy of the queue (see the `job-queue` capability). A database outage, a store read that fails, and a thrown handler are infrastructure failures. A run-level failure, such as a model error, MUST instead become the durable terminal state of the Run, and the queue job MUST still succeed. A Credential that is not stored, needs login, has another kind, or does not decrypt MUST give a run-level `auth` failure. llame MUST NOT run a turn again when its failure is already the source of truth.
+Runs MUST execute on the `job-queue` substrate. An infrastructure failure MUST get the retry and dead-letter policy of the queue (see the `job-queue` capability). A database outage, a store read that fails, and a thrown handler are infrastructure failures. A run-level failure, such as a model error, MUST instead become the durable terminal state of the Run, and the queue job MUST still succeed. A Credential that is not stored, needs login, has another kind, or does not decrypt MUST give a run-level `auth` failure. Stead MUST NOT run a turn again when its failure is already the source of truth.
 
 #### Scenario: Model-error run is terminal and the job succeeds
 
@@ -586,25 +586,25 @@ same Run MUST use the published checkpoint again and MUST NOT pay for a second s
 
 ### Requirement: Received reasoning is durable before browser delivery
 
-Each normalized reasoning delta that llame receives for live delivery MUST be durably recorded
-before llame forwards it to a browser stream. The event log of the Run MUST keep those deltas before a worker
+Each normalized reasoning delta that Stead receives for live delivery MUST be durably recorded
+before Stead forwards it to a browser stream. The event log of the Run MUST keep those deltas before a worker
 failure or an upstream provider failure. The transcript MUST project them on successful and failed
 terminal Runs. It MUST NOT project the deltas of a send that a `model.superseded` event of
 `provider-failures` names.
 
 #### Scenario: Successful run retains streamed reasoning
 
-- **WHEN** llame receives reasoning deltas for live delivery and the run subsequently succeeds
+- **WHEN** Stead receives reasoning deltas for live delivery and the run subsequently succeeds
 - **THEN** the final assistant message contains the received reasoning in durable event order
 
 #### Scenario: Provider failure retains received reasoning
 
-- **WHEN** llame receives reasoning deltas for live delivery and the upstream provider subsequently fails
+- **WHEN** Stead receives reasoning deltas for live delivery and the upstream provider subsequently fails
 - **THEN** the terminal failed run retains every reasoning delta durably recorded before that failure
 
 #### Scenario: Worker failure never contradicts prior browser output
 
-- **WHEN** llame has forwarded a reasoning delta to the browser and the worker subsequently fails
+- **WHEN** Stead has forwarded a reasoning delta to the browser and the worker subsequently fails
 - **THEN** reconnect replay includes that delta
 
 #### Scenario: A superseded send keeps its reasoning in the log only

@@ -18,8 +18,8 @@ import { type Mock } from 'vitest';
 
 import { type Checkout } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { CheckoutRemovalRepository } from './checkout-removal.repository';
@@ -81,11 +81,11 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 
 /** One clone with a commit, in a directory of its own. */
 function clone(): string {
-  const directory = join(tempDirectory(), 'llame');
+  const directory = join(tempDirectory(), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
@@ -152,7 +152,7 @@ function executors(): ExecutorGit {
   return new ExecutorGit(connectorOf());
 }
 
-function configWith(tools: Partial<LlameConfig['tools']> = {}): LlameConfig {
+function configWith(tools: Partial<SteadConfig['tools']> = {}): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     tools: {
@@ -172,7 +172,7 @@ type RemovalUnderTest = {
 
 function service(
   options: {
-    readonly config?: LlameConfig;
+    readonly config?: SteadConfig;
     readonly executors?: ExecutorGit;
     readonly group?: PermissionGroup;
   } = {},
@@ -246,7 +246,7 @@ function checkoutRow(directory: string): Checkout {
     path: at(directory),
     kind: 'worktree',
     parentCheckoutId: 'main-1',
-    branch: 'llame/x',
+    branch: 'stead/x',
     origin: 'created',
     worktreeBase: null,
     createdAt: CREATED_AT,
@@ -286,8 +286,8 @@ async function failureOf(promise: Promise<void>): Promise<{
 describe('WorktreeRemovalService', () => {
   it('removes a clean worktree with an upstream and keeps its branch', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     const remove = vi.spyOn(executorsOf, 'removeWorktree');
@@ -300,15 +300,15 @@ describe('WorktreeRemovalService', () => {
     expect(existsSync(directory)).toBe(false);
     expect(remove).toHaveBeenCalledOnce();
     expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
-    expect(runGit(source, ['branch', '--list', 'llame/x'])).toContain(
-      'llame/x',
+    expect(runGit(source, ['branch', '--list', 'stead/x'])).toContain(
+      'stead/x',
     );
   });
 
   it('removes a worktree of a clone whose config asks for a monitor and a hook', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     const marker = hostile(source);
     rowOf(checkoutRow(directory));
     const { removal, deleteCheckout } = service();
@@ -325,7 +325,7 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps a dirty worktree', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     writeFileSync(join(directory, 'README.md'), 'changed\n');
     rowOf(checkoutRow(directory));
     const { removal, deleteCheckout } = service();
@@ -343,8 +343,8 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps a worktree that is ahead of its upstream', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     writeFileSync(join(directory, 'later.txt'), 'later\n');
     runGit(directory, ['add', 'later.txt']);
     runGit(directory, ['commit', '--quiet', '--message', 'later']);
@@ -364,7 +364,7 @@ describe('WorktreeRemovalService', () => {
 
   it('removes a fresh worktree whose HEAD is the recorded base commit', async () => {
     const source = clone();
-    const { directory, head } = worktree(source, 'llame/x');
+    const { directory, head } = worktree(source, 'stead/x');
     rowOf(checkoutRow(directory));
     const { removal, deleteCheckout, findLease } = service();
     findLease.mockResolvedValue({
@@ -387,7 +387,7 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps a worktree with no upstream whose HEAD moved past its base', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     writeFileSync(join(directory, 'later.txt'), 'later\n');
     runGit(directory, ['add', 'later.txt']);
     runGit(directory, ['commit', '--quiet', '--message', 'later']);
@@ -416,7 +416,7 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps a worktree with no lease and no upstream', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     rowOf(checkoutRow(directory));
     const { removal } = service();
 
@@ -433,10 +433,10 @@ describe('WorktreeRemovalService', () => {
 
   it('A gone upstream fails closed', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     runGit(directory, ['remote', 'add', 'origin', source]);
-    runGit(directory, ['config', 'branch.llame/x.remote', 'origin']);
-    runGit(directory, ['config', 'branch.llame/x.merge', 'refs/heads/gone']);
+    runGit(directory, ['config', 'branch.stead/x.remote', 'origin']);
+    runGit(directory, ['config', 'branch.stead/x.merge', 'refs/heads/gone']);
     rowOf(checkoutRow(directory));
     const { removal, deleteCheckout } = service();
 
@@ -454,15 +454,15 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps a worktree whose upstream is present but its ahead count unknown', async () => {
     const source = clone();
-    const { directory, head } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory, head } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'state').mockResolvedValue({
       status: 'ok',
       toplevel: directory,
       rootRelative: '',
-      branch: 'llame/x',
+      branch: 'stead/x',
       detached: false,
       head,
       upstream: {
@@ -497,7 +497,7 @@ describe('WorktreeRemovalService', () => {
   it('A dirty submodule keeps the worktree', async () => {
     const source = clone();
     const library = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     runGit(directory, [
       '-c',
       'protocol.file.allow=always',
@@ -508,7 +508,7 @@ describe('WorktreeRemovalService', () => {
       'library',
     ]);
     runGit(directory, ['commit', '--quiet', '--message', 'add library']);
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     runGit(directory, ['update-ref', 'refs/heads/main', 'HEAD']);
     writeFileSync(join(directory, 'library', 'README.md'), 'changed\n');
     rowOf(checkoutRow(directory));
@@ -540,8 +540,8 @@ describe('WorktreeRemovalService', () => {
     'An unreadable state keeps the worktree: %s',
     async (_case, failure, message) => {
       const source = clone();
-      const { directory } = worktree(source, 'llame/x');
-      runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+      const { directory } = worktree(source, 'stead/x');
+      runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
       rowOf(checkoutRow(directory));
       const executorsOf = executors();
       vi.spyOn(executorsOf, 'state').mockResolvedValue(failure);
@@ -559,7 +559,7 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps the worktree when the entry cannot be located', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'locateEntry').mockResolvedValue({
@@ -579,8 +579,8 @@ describe('WorktreeRemovalService', () => {
 
   it('Worktree removal reads the state method', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     const state = vi.spyOn(executorsOf, 'state');
@@ -598,7 +598,7 @@ describe('WorktreeRemovalService', () => {
 
   it('refuses a removal when enter_workspace is not allowlisted', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     const locate = vi.spyOn(executorsOf, 'locateEntry');
@@ -621,7 +621,7 @@ describe('WorktreeRemovalService', () => {
 
   it('refuses a removal a bare-path reject names, starting no git call', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     const locate = vi.spyOn(executorsOf, 'locateEntry');
@@ -651,8 +651,8 @@ describe('WorktreeRemovalService', () => {
     'refuses a denied parent before any Git read or removal (force=%s)',
     async (force) => {
       const source = clone();
-      const { directory } = worktree(source, 'llame/x');
-      runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+      const { directory } = worktree(source, 'stead/x');
+      runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
       rowOf(checkoutRow(directory));
       const executorsOf = executors();
       const state = vi.spyOn(executorsOf, 'state');
@@ -661,7 +661,7 @@ describe('WorktreeRemovalService', () => {
 
       const { removal, deleteCheckout } = service({
         executors: executorsOf,
-        group: { allow: true, reject: [{ field: 'path', regex: '/llame$' }] },
+        group: { allow: true, reject: [{ field: 'path', regex: '/stead$' }] },
       });
 
       await expect(
@@ -680,8 +680,8 @@ describe('WorktreeRemovalService', () => {
 
   it('removes a worktree the group allows by its canonical stored locator', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     rowOf(checkoutRow(directory));
 
     const { removal, deleteCheckout } = service({
@@ -701,7 +701,7 @@ describe('WorktreeRemovalService', () => {
 
   it('refuses a removal when the stored Machine is not configured', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
+    const { directory } = worktree(source, 'stead/x');
     rowOf(checkoutRow(directory));
 
     const connector = new MachineConnector({
@@ -767,8 +767,8 @@ describe('WorktreeRemovalService', () => {
 
   it('answers a git removal failure with its standard error', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     rowOf(checkoutRow(directory));
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'removeWorktree').mockResolvedValue({
@@ -790,8 +790,8 @@ describe('WorktreeRemovalService', () => {
 
   it('keeps the row when the directory is already gone', async () => {
     const source = clone();
-    const { directory } = worktree(source, 'llame/x');
-    runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+    const { directory } = worktree(source, 'stead/x');
+    runGit(directory, ['branch', '--set-upstream-to=main', 'stead/x']);
     rmSync(directory, { recursive: true, force: true });
     rowOf(checkoutRow(directory));
     const { removal, deleteCheckout } = service();
@@ -807,7 +807,7 @@ describe('WorktreeRemovalService', () => {
 
 it('explicit force bypasses dirty and upstream checks and is forwarded to Git', async () => {
   const source = clone();
-  const tree = worktree(source, 'llame/force');
+  const tree = worktree(source, 'stead/force');
   writeFileSync(join(tree.directory, 'untracked.txt'), 'discarded');
   const git = executors();
 
@@ -833,7 +833,7 @@ it.each([false, true])(
   'refuses active work even when force is %s',
   async (force) => {
     const source = clone();
-    const tree = worktree(source, 'llame/busy');
+    const tree = worktree(source, 'stead/busy');
     const git = executors();
     const remove = vi.spyOn(git, 'removeWorktree');
     const { removal, activeWork, deleteCheckout } = service({ executors: git });
@@ -860,8 +860,8 @@ it.each([false, true])(
 
 it('force keeps the selected path literal instead of resolving its symlink', async () => {
   const source = clone();
-  const tree = worktree(source, 'llame/registered');
-  const other = worktree(source, 'llame/other');
+  const tree = worktree(source, 'stead/registered');
+  const other = worktree(source, 'stead/other');
   rmSync(tree.directory, { recursive: true });
   symlinkSync(other.directory, tree.directory);
   const git = executors();

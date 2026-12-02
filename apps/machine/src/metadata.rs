@@ -6,7 +6,7 @@ use tonic::{Request, metadata::MetadataMap};
 pub fn log<T>(request: &Request<T>) {
     let metadata = request.metadata();
     tracing::debug!(
-        tool_call_id = header(metadata, "x-llame-tool-call-id"),
+        tool_call_id = header(metadata, "x-stead-tool-call-id"),
         sentry_trace = header(metadata, "sentry-trace"),
         baggage = header(metadata, "baggage"),
         "machine request metadata"

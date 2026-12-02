@@ -3,7 +3,7 @@
 /**
  * Per-turn usage/cost/model for an assistant message — matches Leo's
  * authoritative design (the telemetry hover card in
- * `llame-double-sidebar.dc.html`'s `.tel-hc` / `.tel-badge` / `.tel-pop`
+ * `stead-double-sidebar.dc.html`'s `.tel-hc` / `.tel-badge` / `.tel-pop`
  * markup): a terse `font-mono` badge ("model · total time") that reveals a
  * 3-column breakdown (Performance / Tokens / Cost & model) on hover/focus.
  * Scoped to the PER-MESSAGE card only — the design also shows a separate
@@ -54,7 +54,7 @@ export type TurnUsage = {
   /**
    * Provider-reported cache-creation tokens. They are a SUBSET of
    * `inputTokens` (the adapter's input total includes them), reported
-   * separately so a cached turn's largest line stays visible; llame never
+   * separately so a cached turn's largest line stays visible; Stead never
    * infers or backfills the count.
    */
   cacheWriteTokens?: number;
@@ -388,7 +388,7 @@ function formatRate(tokensPerSecond: number): string {
  * recorded value: a turn persisted before #155 captured these metrics knows
  * only its Total, and an attempt that streamed no output has no first token,
  * rate, or delta count. The row set stays constant so a missing metric reads
- * as unrecorded rather than as absent from llame.
+ * as unrecorded rather than as absent from Stead.
  */
 function buildPerformanceSection(usage: TurnUsage): UsageSection | null {
   if (usage.latencyMs === undefined) return null;

@@ -331,7 +331,7 @@ class RunEventTranslatorImpl implements RunEventTranslator {
   }
 
   private onToolRequested(event: RunEventLike): Array<UiChunk> {
-    // Skill activation is llame's own read, not a call the model made, so it
+    // Skill activation is Stead's own read, not a call the model made, so it
     // has no tool part in the UI. Skipped here for the same reason it is
     // skipped in the durable reconstruction: one convention, both paths.
     if (isSystemOriginPayload(event.payload)) return [];

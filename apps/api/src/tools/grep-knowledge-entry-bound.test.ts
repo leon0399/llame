@@ -81,7 +81,7 @@ async function run(context: ToolContext, args: unknown): Promise<ToolResult> {
 describe('Knowledge entry bound', () => {
   it('stops at the bound with entry_bound instead of failing the call', async () => {
     const root = await realpath(
-      await mkdtemp(path.join(tmpdir(), 'llame-grep-bound-')),
+      await mkdtemp(path.join(tmpdir(), 'stead-grep-bound-')),
     );
 
     try {

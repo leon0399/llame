@@ -1,6 +1,6 @@
 ---
 name: unslop
-description: Cut generated-prose patterns from llame documentation, ADRs, PR bodies, and commit messages. Use when writing or editing prose under docs/, or when reviewing it.
+description: Cut generated-prose patterns from Stead documentation, ADRs, PR bodies, and commit messages. Use when writing or editing prose under docs/, or when reviewing it.
 ---
 
 # Unslop
@@ -11,7 +11,7 @@ below, then rewrite. Preserve meaning and match the intended tone.
 Rule numbers are stable ids that other documents cite. A removed rule leaves a
 gap.
 
-## llame adaptation
+## Stead adaptation
 
 Adapted from `pstack/skills/unslop/SKILL.md` in
 [cursor/plugins](https://github.com/cursor/plugins/blob/2f87c854fe3e2fcda44ca86b46ede35aad3c46b7/pstack/skills/unslop/SKILL.md),
@@ -20,7 +20,7 @@ Changes from upstream:
 
 - The skill can load on its own. Upstream disables model invocation.
 - A term that `docs/product/glossary.md` or `README.md` defines overrides rules
-  7, 26, and 31. "Meta-harness" stays, because the README names llame with it.
+  7, 26, and 31. "Meta-harness" stays, because the README names Stead with it.
 - `docs/AGENTS.md` owns the page-level prose rules and cites these numbers.
   `scripts/check-prose.mjs` enforces rules 7, 13, and 19 on `docs/adr/`.
 

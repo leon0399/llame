@@ -156,7 +156,7 @@ async function publishFile(
   input: WriteInput,
   options: { create: boolean; mode?: number; signal?: AbortSignal },
 ): Promise<void> {
-  const temporary = join(dirname(input.path), `.llame-${randomUUID()}.tmp`);
+  const temporary = join(dirname(input.path), `.stead-${randomUUID()}.tmp`);
   const file = await open(temporary, "wx", options.mode ?? 0o666);
 
   try {

@@ -74,7 +74,7 @@ function buildClient(
     providerModelId: 'test-model',
     modelId: 'system:test:test-model',
     contextWindowTokens: 128_000,
-    userAgent: 'llame/0.0.0-test',
+    userAgent: 'stead/0.0.0-test',
     baseUrl: 'https://endpoint.example.test/v1',
     requestHeaders: {},
     fetch,
@@ -449,7 +449,7 @@ describe('createOpenAICompletionsModelClient — bounded stream failures', () =>
     expect(error.cause).toBeUndefined();
   });
 
-  it('reports a redirect after llame retries a transient provider failure', async () => {
+  it('reports a redirect after stead retries a transient provider failure', async () => {
     const fetch = serve(
       () =>
         new Response('', {

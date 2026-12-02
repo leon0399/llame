@@ -49,7 +49,7 @@ const RUN_ID = '11111111-1111-4111-8111-111111111111';
 let root: string;
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), 'llame-instructions-producer-'));
+  root = await mkdtemp(join(tmpdir(), 'stead-instructions-producer-'));
 });
 
 afterEach(async () => {
@@ -430,7 +430,7 @@ describe('instructions producer Knowledge Space triggers', () => {
 
     const { producer, staged, prepare } = attemptOf({ space });
 
-    // Only the lower-case id llame itself formats is a trigger, so an
+    // Only the lower-case id Stead itself formats is a trigger, so an
     // upper-case locator names no instruction file to load: it asks the
     // owner's resolver about no Space at all, reads nothing, and stages
     // nothing — even though that resolver would happily resolve the id.
@@ -1002,7 +1002,7 @@ describe('instructions producer triggers', () => {
   it('resolves a relative read against the root in effect for the call', async () => {
     await write(join(root, 'AGENTS.md'), 'old root rules\n');
     await write(join(root, 'apps/api/AGENTS.md'), 'old api rules\n');
-    const newRoot = await mkdtemp(join(tmpdir(), 'llame-instructions-new-'));
+    const newRoot = await mkdtemp(join(tmpdir(), 'stead-instructions-new-'));
     await write(join(newRoot, 'AGENTS.md'), 'new root rules\n');
     await write(join(newRoot, 'apps/api/AGENTS.md'), 'new api rules\n');
 
@@ -1419,7 +1419,7 @@ describe('instructions producer imports', () => {
   });
   it('resolves a host import with a trailing slash from its importer', async () => {
     const rootFile = join(root, 'AGENTS.md');
-    const targetName = `.llame-import-${root.slice(root.lastIndexOf('/') + 1)}`;
+    const targetName = `.stead-import-${root.slice(root.lastIndexOf('/') + 1)}`;
     const target = join(root, targetName);
     const decoy = join(process.cwd(), targetName);
     await write(rootFile, `@${targetName}/\n`);

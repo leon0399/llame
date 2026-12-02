@@ -48,7 +48,7 @@ Gemini, Grok, Cursor and others run as sessions under one workspace, with chat
 and raw CLI views.[^ghostex-readme-l51-l51][^ghostex-readme-l63-l73] Closest
 neighbours in this bundle are [Zeron](./zeron.md), [Shipyard](./shipyard.md) and
 [Orca](./orca.md). High confidence it is an executor host, not an agent loop.
-llame should keep Chat/Run and RLS; study Ghostex for session durability and
+Stead should keep Chat/Run and RLS; study Ghostex for session durability and
 operator UX around peers.
 
 **Study**
@@ -56,13 +56,13 @@ operator UX around peers.
 1. **Server owns the session; UIs are clients.** Agent session lifecycle,
    terminal I/O, hooks, transcripts, git/worktrees and CLI verbs live in
    `gxserver`; `gx-chat-core` is the only chat brain for desktop, web and
-   phone.[^ghostex-agents-l5-l15] Same split llame wants: transport-neutral Run
+   phone.[^ghostex-agents-l5-l15] Same split Stead wants: transport-neutral Run
    execution behind thin surfaces.
 2. **Session daemons outlive the window.** POSIX zmx and Windows wmx keep agents
    running across gxserver restarts (~2 s reconnect gap when only gxserver is
    replaced). Wire-generation bumps kill every live daemon of a mismatched
    generation and therefore kill in-flight agents — intentional and
-   costly.[^ghostex-agents-l123-l129] llame's peer adapter needs an explicit
+   costly.[^ghostex-agents-l123-l129] Stead's peer adapter needs an explicit
    "protocol bump destroys Run" cost model.
 3. **Orchestrator / thread vocabulary.** An orchestrator plans a stream of work;
    a thread is a child agent session whose final message is the report back.
@@ -70,20 +70,20 @@ operator UX around peers.
    future child Runs; do not import Ghostex's session IDs as Chat identity.
 4. **Prompt queue while busy.** Tab queues a follow-up above the input until the
    agent is free; play interrupts and delivers immediately.[^ghostex-readme-l95-l113]
-   Same operator need as Waku/Zeron steer-or-queue; map to llame queued prompts
+   Same operator need as Waku/Zeron steer-or-queue; map to Stead queued prompts
    on an active Run, not a second transcript authority.
 5. **Agents that run agents via host CLI.** Peers open sessions and send prompts
    through the `ghostex` command rather than inventing a second protocol inside
    the model.[^ghostex-readme-l95-l113] Pattern for host-owned child execution
-   surfaces; keep authorization in llame.
+   surfaces; keep authorization in Stead.
 6. **Mid-task agent swap.** Model/effort and even agent handoff from the chat
-   box.[^ghostex-readme-l63-l73] llame may want Run-level executor rebinding; the
+   box.[^ghostex-readme-l63-l73] Stead may want Run-level executor rebinding; the
    Chat stays the same.
 7. **Remote machines in the sidebar.** Another computer joins via Easy Connect
    code or SSH and appears as a placement target.[^ghostex-readme-l130]
    Multi-host execution surface; still owner-device trust, not tenant RLS.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1 and 2 for peer-host vs UI ownership and daemon lifecycle costs.
 - Moderate: items 3 to 5 and 7 for child Runs, prompt queue, host CLI, and

@@ -7,8 +7,8 @@
  * function owner (docker/postgres/rls-function-owner.sql, which needs
  * superuser — see apps/api/src/db/AGENTS.md "app_rls (BYPASSRLS)").
  *
- * The migrated database is then cloned once per worker (`llame_test_1` ..
- * `llame_test_<maxWorkers>`), so files run in parallel on the one cluster
+ * The migrated database is then cloned once per worker (`stead_test_1` ..
+ * `stead_test_<maxWorkers>`), so files run in parallel on the one cluster
  * without sharing a database — see vitest.integration.setup.ts, which points
  * each worker's URLs at its clone. Cloning here rather than per worker keeps
  * the expensive part (migrations) at one run.
@@ -44,7 +44,7 @@ const POSTGRES_IMAGE =
  * vitest.integration.setup.ts, which runs in the worker (a separate process
  * from this file), so the name is spelled out there too.
  */
-const WORKER_DB_COUNT_VAR = 'LLAME_TEST_WORKER_DB_COUNT';
+const WORKER_DB_COUNT_VAR = 'STEAD_TEST_WORKER_DB_COUNT';
 
 function sqlFile(relativePath: string): string {
   return readFileSync(path.resolve(import.meta.dirname, relativePath), 'utf8');
@@ -53,7 +53,7 @@ function sqlFile(relativePath: string): string {
 /**
  * Cluster-level superuser work: the two login roles and the test database.
  * Separate from the rest because it runs on a DIFFERENT connection, before
- * `llame_test` exists to connect to.
+ * `stead_test` exists to connect to.
  */
 async function createRolesAndDatabase(superuserUri: string): Promise<void> {
   const asSuperuser = postgres(superuserUri, { max: 1 });
@@ -63,9 +63,9 @@ async function createRolesAndDatabase(superuserUri: string): Promise<void> {
       `CREATE ROLE app LOGIN PASSWORD 'app' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
     );
     await asSuperuser.unsafe(
-      `CREATE ROLE llame_test_unprivileged LOGIN PASSWORD 'llame_test_unprivileged' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
+      `CREATE ROLE stead_test_unprivileged LOGIN PASSWORD 'stead_test_unprivileged' NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE`,
     );
-    await asSuperuser.unsafe(`CREATE DATABASE llame_test OWNER app`);
+    await asSuperuser.unsafe(`CREATE DATABASE stead_test OWNER app`);
   } finally {
     await asSuperuser.end();
   }
@@ -117,7 +117,7 @@ async function prepareTestDatabase(
       sqlFile('../../docker/postgres/rls-function-owner.sql'),
     );
     await superuserOnTestDb.unsafe(
-      `GRANT USAGE ON SCHEMA public TO llame_test_unprivileged`,
+      `GRANT USAGE ON SCHEMA public TO stead_test_unprivileged`,
     );
   } finally {
     await superuserOnTestDb.end();
@@ -136,14 +136,14 @@ async function provision(
   await createRolesAndDatabase(superuserUri);
 
   const url = new URL(superuserUri);
-  url.pathname = '/llame_test';
-  const appUrl = `postgres://app:app@${url.host}/llame_test`;
+  url.pathname = '/stead_test';
+  const appUrl = `postgres://app:app@${url.host}/stead_test`;
 
   await prepareTestDatabase(url.href, appUrl);
 
   const unprivilegedUrl = new URL(url.href);
-  unprivilegedUrl.username = 'llame_test_unprivileged';
-  unprivilegedUrl.password = 'llame_test_unprivileged';
+  unprivilegedUrl.username = 'stead_test_unprivileged';
+  unprivilegedUrl.password = 'stead_test_unprivileged';
 
   return { appUrl, unprivilegedUrl: unprivilegedUrl.href };
 }
@@ -180,7 +180,7 @@ async function dropRunSchemas(url: string, prefix: string): Promise<void> {
 }
 
 /**
- * Clones the migrated `llame_test` template once per worker. Each clone is a
+ * Clones the migrated `stead_test` template once per worker. Each clone is a
  * full Postgres database copy (data, schema, ownership) taken inside the
  * server, so it costs far less than re-running the migrations per worker.
  *
@@ -201,12 +201,12 @@ async function cloneWorkerDatabases(
     // container's maintenance database, so it never matches itself.
     await asSuperuser`
       SELECT pg_terminate_backend(pid) FROM pg_stat_activity
-      WHERE datname = 'llame_test'
+      WHERE datname = 'stead_test'
     `;
 
     for (let worker = 1; worker <= count; worker++) {
       await asSuperuser.unsafe(
-        `CREATE DATABASE llame_test_${worker} TEMPLATE llame_test OWNER app`,
+        `CREATE DATABASE stead_test_${worker} TEMPLATE stead_test OWNER app`,
       );
     }
   } finally {
@@ -245,7 +245,7 @@ async function provisionCluster(
     process.env.TEST_DATABASE_URL = appUrl;
     process.env.TEST_UNPRIVILEGED_DATABASE_URL = unprivilegedUrl;
     process.env.POSTGRES_URL = appUrl;
-    // Worker-side marker: the setup file points each URL at llame_test_<pool>
+    // Worker-side marker: the setup file points each URL at stead_test_<pool>
     // when it sees this, and its absence means the single shared database.
     process.env[WORKER_DB_COUNT_VAR] = String(workerCount);
 
@@ -271,8 +271,8 @@ export default async function setup(
   // Every queue schema this run creates (per-file pg-boss schemas, the worker
   // harness, worker.module) is named from this prefix, so teardown can drop
   // exactly ours and nothing belonging to a concurrent run.
-  const runPrefix = `llame_t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
-  process.env.LLAME_TEST_SCHEMA_PREFIX = runPrefix;
+  const runPrefix = `stead_t${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+  process.env.STEAD_TEST_SCHEMA_PREFIX = runPrefix;
 
   if (process.env.TEST_DATABASE_URL) {
     const externalUrl = process.env.TEST_DATABASE_URL;

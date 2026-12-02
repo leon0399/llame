@@ -8,9 +8,9 @@ becoming an agentic harness.
 Each entry's `observed.date` is when its sources were last inspected.
 `revision` is present when the standard lives in a Git repository; web-only
 publications carry their version in the Status line. Every entry states a
-bold `llame fit:` label with one of three values: **consumed** (shipped llame
+bold `stead fit:` label with one of three values: **consumed** (shipped Stead
 behavior already uses the standard), **study** or **watch**. No label records
-a decision to adopt; llame's specs define whether and how the application uses
+a decision to adopt; Stead's specs define whether and how the application uses
 a standard.
 
 ## Agent protocols
@@ -22,7 +22,7 @@ a standard.
 - [A2A (Agent2Agent)](./agent2agent.md) — task protocol between independent
   agents; candidate remote executor adapter.
 - [AG-UI](./ag-ui.md) — event protocol connecting agent runs to user-facing
-  applications, including generative UI payloads; candidate durable llame Run
+  applications, including generative UI payloads; candidate durable Stead Run
   stream adapter.
 
 ## Packaging and discovery
@@ -36,7 +36,7 @@ a standard.
 ## Web content for agents
 
 - [llms.txt](./llms-txt.md) — path-scoped Markdown index and page companions;
-  consumed by llame's web `read`.
+  consumed by Stead's web `read`.
 - [Markdown for Agents](./markdown-for-agents.md) — Cloudflare's edge
   conversion behind `Accept: text/markdown`; consumed without vendor code.
 - [WebMCP](./webmcp.md) — page-declared browser tools; input for future

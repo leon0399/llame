@@ -90,10 +90,10 @@ describe('loadPackagedToolDescription', () => {
     expect(description).toMatch(/1 MiB/u);
     expect(description).toMatch(/1,000/u);
     // The authority: the remote login user, the instance's SSH identity, and
-    // the absence of isolation between llame users on that host.
+    // the absence of isolation between Stead users on that host.
     expect(description).toMatch(/remote host as its login user/u);
     expect(description).toMatch(/SSH identity of the instance/u);
-    expect(description).toMatch(/without isolation between llame users/u);
+    expect(description).toMatch(/without isolation between Stead users/u);
   });
 
   it('discloses ssh working directories and their remote host authority on bash', () => {
@@ -108,7 +108,7 @@ describe('loadPackagedToolDescription', () => {
     expect(description).toMatch(/outcome_unknown/u);
     // The authority: the instance's SSH identity and no isolation per user.
     expect(description).toMatch(/SSH identity of the instance/u);
-    expect(description).toMatch(/no function isolates llame users/u);
+    expect(description).toMatch(/no function isolates Stead users/u);
   });
 
   it('tells the model to set the directory with cwd, not cd in command', () => {

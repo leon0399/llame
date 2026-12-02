@@ -8,7 +8,7 @@ The canonical (provider, external_subject) → user mapping (SPEC §7.1/§19.2) 
 
 ### Requirement: One person, one account across providers
 
-The system SHALL maintain a canonical mapping from `(provider, external_subject)` to exactly one llame user (e.g. `telegram` chat user id, `discord` user id, `oidc:<issuer>` subject), with optional provider metadata. The pair `(provider, external_subject)` SHALL be unique instance-wide. This mapping is distinct from web-login OAuth plumbing (NextAuth `accounts`).
+The system SHALL maintain a canonical mapping from `(provider, external_subject)` to exactly one Stead user (e.g. `telegram` chat user id, `discord` user id, `oidc:<issuer>` subject), with optional provider metadata. The pair `(provider, external_subject)` SHALL be unique instance-wide. This mapping is distinct from web-login OAuth plumbing (NextAuth `accounts`).
 
 #### Scenario: Duplicate external subject is rejected
 

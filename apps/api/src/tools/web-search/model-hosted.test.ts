@@ -54,7 +54,7 @@ type HostedConfig = Extract<
 
 type Wire = HostedConfig['wire'];
 
-const QUERY = 'latest llame release';
+const QUERY = 'latest stead release';
 
 const hostedConfig = (wire: Wire): HostedConfig => ({
   id: 'hosted',
@@ -70,7 +70,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: undefined,
   limit: 10,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat-1',
   removal: removalFor(undefined),
   ...overrides,
@@ -139,7 +139,7 @@ describe('the hosted request', () => {
   it('sends one bounded request to the referenced model and answers with its citations', async () => {
     const { engine, inputs, createClient } = hostedEngine(
       'openai-responses',
-      answering('Llame 1.2 shipped.', [
+      answering('Stead 1.2 shipped.', [
         urlSourcePart('https://example.test/a', { title: 'Release notes' }),
         urlSourcePart('https://example.test/b'),
       ]),
@@ -149,7 +149,7 @@ describe('the hosted request', () => {
 
     await expect(engine(request({ signal }))).resolves.toStrictEqual({
       kind: 'answer',
-      answer: 'Llame 1.2 shipped.',
+      answer: 'Stead 1.2 shipped.',
       citations: [
         { url: 'https://example.test/a', title: 'Release notes' },
         { url: 'https://example.test/b' },
@@ -673,7 +673,7 @@ describe('provider failures through the real clients', () => {
             providerModelId: 'gpt-test',
             modelId: 'system:codex:gpt-test',
             contextWindowTokens: 128_000,
-            userAgent: 'llame/test',
+            userAgent: 'stead/test',
             requestHeaders: {},
           }),
         );
@@ -711,7 +711,7 @@ describe('provider failures through the real clients', () => {
           systemPromptSource: 'project_default',
           referencesSkills: false,
         },
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         credentials: [key],
       },
       {
@@ -753,7 +753,7 @@ describe('provider failures through the real clients', () => {
           providerModelId: 'gpt-test',
           modelId: 'system:codex:gpt-test',
           contextWindowTokens: 128_000,
-          userAgent: 'llame/test',
+          userAgent: 'stead/test',
           requestHeaders: {},
         }),
       );

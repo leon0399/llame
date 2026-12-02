@@ -348,7 +348,7 @@ function metadataUsages(stream: string): Array<unknown> {
       (event): event is { type: string; name: string; value: unknown } =>
         isRecord(event) &&
         event.type === 'CUSTOM' &&
-        event.name === 'llame.message-metadata' &&
+        event.name === 'stead.message-metadata' &&
         'value' in event,
     )
     .map((event) => {
@@ -1106,7 +1106,7 @@ describe('Run usage accounting through the worker and Postgres', () => {
       })
       .text();
 
-    const retryOffset = replay.indexOf('"name":"llame.model-retrying"');
+    const retryOffset = replay.indexOf('"name":"stead.model-retrying"');
     const resumedOffset = replay.indexOf('"delta":"resumed content"');
     expect(retryOffset).toBeGreaterThanOrEqual(0);
     expect(resumedOffset).toBeGreaterThan(retryOffset);

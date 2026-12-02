@@ -155,7 +155,7 @@ jobs:
 
       - uses: ./.github/actions/setup-rust
 
-      # The Machine SSH integration suite copies the built llame-machine
+      # The Machine SSH integration suite copies the built stead-machine
       # bundle into its sshd container (apps/api/turbo.json).
       - run: pnpm exec turbo run build --filter=machine --log-order=stream
 

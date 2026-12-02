@@ -109,7 +109,7 @@ export class AttemptReceiptResponse {
 
   @ApiProperty({
     description:
-      'Public llame model id this attempt requested, read from its ' +
+      'Public Stead model id this attempt requested, read from its ' +
       '`model.requested` event. A switch between attempts shows here even ' +
       "though the Run row only names its current segment's model. An attempt " +
       "without that event falls back to the Run's current model.",
@@ -147,7 +147,7 @@ export class AttemptReceiptResponse {
 export class ContextReceiptResponse {
   @ApiProperty({
     description:
-      "Public llame model id of the Run's current segment. Each attempt " +
+      "Public Stead model id of the Run's current segment. Each attempt " +
       'receipt names the model that attempt requested.',
   })
   modelId!: string;

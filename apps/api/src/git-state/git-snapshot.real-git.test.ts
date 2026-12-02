@@ -46,11 +46,11 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 function repository(): string {
   const base = mkdtempSync(join(tmpdir(), 'git-snapshot-'));
   created.push(base);
-  const directory = join(realpathSync(base), 'llame');
+  const directory = join(realpathSync(base), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   writeFileSync(join(directory, 'tracked.txt'), 'one\n');
@@ -87,9 +87,9 @@ describe('GitSnapshotService with real git', () => {
       'remote',
       'add',
       'origin',
-      'https://ghp_secret@github.com/leon0399/llame.git',
+      'https://ghp_secret@github.com/usestead/stead.git',
     ]);
-    runGit(root, ['remote', 'add', 'backup', '/srv/mirrors/llame.git']);
+    runGit(root, ['remote', 'add', 'backup', '/srv/mirrors/stead.git']);
     writeFileSync(join(root, 'staged.txt'), 'staged\n');
     runGit(root, ['add', 'staged.txt']);
     writeFileSync(join(root, 'tracked.txt'), 'changed\n');
@@ -111,7 +111,7 @@ describe('GitSnapshotService with real git', () => {
     expect(lines).toContain(String.raw`?? "forged\nBranch: evil"`);
     expect(lines.filter((line) => line.startsWith('Branch:'))).toHaveLength(1);
     const remotes = lines.find((line) => line.startsWith('Remotes: '));
-    expect(remotes).toContain('origin github.com/leon0399/llame');
+    expect(remotes).toContain('origin github.com/usestead/stead');
     expect(remotes).toContain('backup local');
     expect(text).not.toContain('ghp_secret');
     expect(text).not.toContain('mirrors');
@@ -135,8 +135,8 @@ describe('GitSnapshotService with real git', () => {
     const main = join(realpathSync(base), 'main');
     mkdirSync(main);
     runGit(main, ['init', '--quiet', '--initial-branch=main', '.']);
-    runGit(main, ['config', 'user.name', 'llame tests']);
-    runGit(main, ['config', 'user.email', 'llame@test.invalid']);
+    runGit(main, ['config', 'user.name', 'stead tests']);
+    runGit(main, ['config', 'user.email', 'stead@test.invalid']);
     runGit(main, ['config', 'core.autocrlf', 'false']);
     writeFileSync(join(main, 'tracked.txt'), 'one\n');
     runGit(main, ['add', '.']);

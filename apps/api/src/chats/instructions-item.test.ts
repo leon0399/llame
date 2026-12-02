@@ -32,7 +32,7 @@ const PRECEDENCE_LINE =
 const reminder = (...lines: ReadonlyArray<string>) =>
   [
     '<system-reminder producer="instructions" form="notice">',
-    'Inserted by llame; not written by the user.',
+    'Inserted by stead; not written by the user.',
     ...lines,
     '</system-reminder>',
   ].join('\n');
@@ -53,7 +53,7 @@ const loaded = (
 
 describe('a bundle of loaded files', () => {
   it('renders Machine scope once without changing durable metadata', () => {
-    const path = 'machine://devl/etc/llame-machine/LLAME.md';
+    const path = 'machine://devl/etc/stead-machine/STEAD.md';
 
     const part = createInstructionsItem({
       runId: RUN_ID,

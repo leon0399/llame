@@ -172,7 +172,7 @@ export function mediaOverflowCompacts(
 /**
  * Chars/4 over a built request projection, with every content part's opaque
  * `providerOptions` left out (D7, A7): those values are provider metadata
- * llame never interprets, and on the Responses and Chat Completions wires they
+ * Stead never interprets, and on the Responses and Chat Completions wires they
  * include a base64 blob of the provider's own reasoning — potentially far
  * larger than the prompt — so they must not size the continuation estimate.
  * Reasoning TEXT still counts: the model re-reads it on that continuation.
@@ -275,7 +275,7 @@ function withoutPromptProviderOptions(
 export function estimateContinuationTokens(input: {
   rows: Array<StoredMessage>;
   railText: string;
-  /** The llame model id the measured request runs on (model rule, D7). */
+  /** The Stead model id the measured request runs on (model rule, D7). */
   modelId: string;
   media?: MediaSizing;
   /**
@@ -478,7 +478,7 @@ export type CompactionRequest = Omit<ModelRequestContext, 'system'> & {
 
 export function buildCompactionRequest(input: {
   system?: string;
-  /** The llame model id the summarization request runs on (model rule, D7). */
+  /** The Stead model id the summarization request runs on (model rule, D7). */
   modelId: string;
   previous: ContextCheckpoint | undefined;
   absorb: Array<StoredMessage>;

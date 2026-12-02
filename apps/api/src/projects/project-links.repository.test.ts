@@ -46,7 +46,7 @@ function linkRow(
     ownerUserId: OWNER,
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
-    alias: 'llame',
+    alias: 'stead',
     isPrimary: false,
     isolation: 'inherit',
     createdAt: INSTANT,
@@ -59,8 +59,8 @@ function repositoryRow(): Repository {
   return {
     id: REPOSITORY_ID,
     ownerUserId: OWNER,
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: INSTANT,
     updatedAt: INSTANT,
   };
@@ -72,7 +72,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: OWNER,
     repositoryId: REPOSITORY_ID,
     executorId: 'host',
-    path: '/srv/llame',
+    path: '/srv/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'master',
@@ -197,7 +197,7 @@ describe('ProjectLinksRepository links', () => {
         ownerUserId: OWNER,
         projectId: PROJECT_ID,
         repositoryId: REPOSITORY_ID,
-        alias: 'llame',
+        alias: 'stead',
         isPrimary: false,
         isolation: 'inherit',
       })
@@ -216,7 +216,7 @@ describe('ProjectLinksRepository links', () => {
       OWNER,
       PROJECT_ID,
       REPOSITORY_ID,
-      'llame',
+      'stead',
       false,
       'inherit',
     ]);
@@ -412,7 +412,7 @@ describe('ProjectLinksRepository resolver reads', () => {
   it('counts the open chats bound to a root on an executor', async () => {
     const { db, queries } = makeMockDb();
     await new ProjectLinksRepository(db)
-      .countOpenChatsBoundTo(OWNER, '/srv/llame', 'host')
+      .countOpenChatsBoundTo(OWNER, '/srv/stead', 'host')
       .catch(() => null);
 
     expect(lastQuery(queries).sql).toContain('from "chats"');
@@ -420,19 +420,19 @@ describe('ProjectLinksRepository resolver reads', () => {
     expect(lastQuery(queries).sql).toContain('"workspace_executor_id" = $3');
     expect(lastQuery(queries).sql).toContain('"archived_at" is null');
     expect(lastQuery(queries).sql).toContain('count(*)::int');
-    expect(lastQuery(queries).params).toEqual([OWNER, '/srv/llame', 'host']);
+    expect(lastQuery(queries).params).toEqual([OWNER, '/srv/stead', 'host']);
   });
 
   it('returns the counted chats and zero when none match', async () => {
     await expect(
       new ProjectLinksRepository(
         makeStubDb({ select: [{ chats: 2 }] }),
-      ).countOpenChatsBoundTo(OWNER, '/srv/llame', 'host'),
+      ).countOpenChatsBoundTo(OWNER, '/srv/stead', 'host'),
     ).resolves.toBe(2);
     await expect(
       new ProjectLinksRepository(
         makeStubDb({ select: [] }),
-      ).countOpenChatsBoundTo(OWNER, '/srv/llame', 'host'),
+      ).countOpenChatsBoundTo(OWNER, '/srv/stead', 'host'),
     ).resolves.toBe(0);
   });
 });

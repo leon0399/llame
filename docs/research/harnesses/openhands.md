@@ -86,16 +86,16 @@ internals; low on Agent Server durability without inspecting that repo.
    Server API calls. It explicitly does not execute agent actions, provide
    sandbox isolation, hold provider credentials outside the backend, or run
    scheduled automations without the automation backend.[^oh-arch-l14-l31]
-   Same ownership cut llame wants: Chat/Run authority vs peer executor.
+   Same ownership cut Stead wants: Chat/Run authority vs peer executor.
 2. **ACP peers as Agent Server subprocesses.** For external agents the Agent
    Server spawns the provider CLI over ACP JSON-RPC on stdio and relays turns;
    Canvas only records which agent to run and collects secrets forms. Agent
-   choice is stored per backend.[^oh-acp-l8-l31] Direct pattern for llame ACP
+   choice is stored per backend.[^oh-acp-l8-l31] Direct pattern for Stead ACP
    adapters: host owns subprocess + credentials, UI does not mint authority.
 3. **Multi-backend placement is first-class.** One Canvas can switch among local,
    remote VM, Docker and Cloud Agent Server instances without changing the
-   product surface.[^oh-readme-l33-l45] Useful vocabulary for future llame
-   Workspace/node placement; identity must stay in llame, not in a backend
+   product surface.[^oh-readme-l33-l45] Useful vocabulary for future Stead
+   Workspace/node placement; identity must stay in Stead, not in a backend
    switcher.
 4. **Per-conversation Docker is not full isolation.**
    `OH_CONVERSATION_RUNTIME=docker` runs each new conversation in its own
@@ -113,13 +113,13 @@ internals; low on Agent Server durability without inspecting that repo.
    production-credential host.[^oh-selfhost-l7-l58] Application secret, not
    Postgres RLS or owner-scoped Chat/Run.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1, 2 and 4 for ownership split, ACP subprocess relay and isolation
   honesty.
 - Moderate: item 3 for multi-backend / remote placement UX.
 - Low: item 6 as a tenancy model; useful negative example vs authenticated RLS.
-- Avoid: treating Canvas conversation IDs or Agent Server sessions as llame
+- Avoid: treating Canvas conversation IDs or Agent Server sessions as Stead
   Chat/Run identity, or importing shared-key self-host as multi-tenant auth.
 
 **Caution:** This tree is the Canvas UI and local-stack launcher; durable agent

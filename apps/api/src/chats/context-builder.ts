@@ -72,7 +72,7 @@ export interface TextPart {
   /**
    * Opaque provider metadata the adapter attached to this text part (design
    * A7), stored verbatim beside the text: on the Responses wire the item's
-   * `itemId`. Same contract as `ReasoningPart`'s field — llame never reads a
+   * `itemId`. Same contract as `ReasoningPart`'s field — Stead never reads a
    * key inside it, and `buildContext` sends it back as the prompt part's
    * `providerOptions` when the reply meets the model rule of
    * `reasoning-output`. Absent when the adapter supplied none, and it changes
@@ -104,7 +104,7 @@ export interface ReasoningPart {
   step?: number;
   /**
    * Opaque provider metadata the adapter attached to this part (D15), stored
-   * verbatim beside the text. llame never reads a key inside it: the
+   * verbatim beside the text. Stead never reads a key inside it: the
    * continuation passes the value through unchanged as the emitted content
    * part's `providerOptions`, so the wire that produced the part recognizes it
    * again — and a wire that cannot represent it ignores or rejects it under
@@ -153,6 +153,7 @@ export function isReasoningPart(part: unknown): part is ReasoningPart {
  * Whether an owner interrupt cut this reasoning part (run-steering D8). The
  * collector marks it `providerMetadata.llame.interrupted`; it stays in the
  * transcript and no request carries it.
+ * The `llame` key predates the rename to Stead and stays: stored parts carry it.
  */
 export function isInterruptedReasoning(part: ReasoningPart): boolean {
   const llame = part.providerMetadata?.['llame'];
@@ -193,7 +194,7 @@ export interface ContextCheckpoint {
 export interface BuildContextOptions {
   systemPrompt: string;
   /**
-   * Required, with no default: the llame model id this request runs on. The
+   * Required, with no default: the Stead model id this request runs on. The
    * model rule of `reasoning-output` (D7) replays a reply's reasoning and its
    * provider metadata only when the reply's `usage.modelId` is this value, so
    * a caller must state the model it builds for.
@@ -814,7 +815,7 @@ function appendUserMessage(
 /**
  * One stored reply through the one projection. Assistant output is replayed
  * byte-identically and never neutralized: a model does not treat its own prior
- * turns as authoritative, and llame's users legitimately discuss llame's own
+ * turns as authoritative, and Stead's users legitimately discuss Stead's own
  * envelope, which neutralization would corrupt.
  */
 function appendAssistantMessage(

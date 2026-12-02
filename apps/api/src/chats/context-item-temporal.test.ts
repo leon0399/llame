@@ -157,7 +157,7 @@ describe('temporal rendering', () => {
 });
 
 describe('temporal rows in assembled context', () => {
-  const systemPrompt = 'You are llame.';
+  const systemPrompt = 'You are stead.';
 
   const msg = (input: {
     seq: number;

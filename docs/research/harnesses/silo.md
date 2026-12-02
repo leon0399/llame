@@ -62,7 +62,7 @@ sources:
 **Status:** Source and documentation inspection only; nothing was run. Multi-workspace
 desktop shell for developers juggling coding agents: persistent project tabs,
 host-owned terminals, and an extension SDK — closer to an IDE host than to
-llame's Chat/Run control plane.[^silo-readme-l1-l20] Neighbours: [Orca](./orca.md),
+Stead's Chat/Run control plane.[^silo-readme-l1-l20] Neighbours: [Orca](./orca.md),
 [AgentOne](./agent-one.md). High confidence on ADRs for process and ACP session
 boundaries; moderate on marketplace security claims.
 
@@ -71,7 +71,7 @@ boundaries; moderate on marketplace security claims.
 1. **Disposable UI, durable processes.** Rust owns window, filesystem, and
    long-lived child processes; the webview is disposable. Session hosts (one per
    live terminal backend) outlive reloads so terminals reattach.[^silo-arch-l97-l115][^silo-adr0010-l8-l43]
-   llame's analogue is API/worker ownership of Runs while the thin web client
+   Stead's analogue is API/worker ownership of Runs while the thin web client
    reconnects.
 2. **Package-graph extension boundary.** `silo.*` extensions depend on
    `@silo-code/sdk` (and `git-api`) only and physically cannot import the host;
@@ -87,18 +87,18 @@ boundaries; moderate on marketplace security claims.
    responder while the app is closed. Decision: the session resurrects; the
    process and in-flight turn do not. A host-owned transcript journal paints
    restore; `resume` wins over `load` when advertised.[^silo-adr0052-l8-l40]
-   Critical caution for any llame plan that "backgrounds" an ACP peer.
+   Critical caution for any Stead plan that "backgrounds" an ACP peer.
 5. **Sealed agent detection.** No public detector/register API; exact resume
    requires an explicit identity source (hook or agent registry), not cwd
-   heuristics.[^silo-adr0028-l14-l32] Same honesty rule as llame peer resume IDs.
+   heuristics.[^silo-adr0028-l14-l32] Same honesty rule as Stead peer resume IDs.
 
-**llame fit**
+**Stead fit**
 
 - High: item 4 for ACP ownership and quit/resume semantics.
 - Moderate: items 1 to 3 for host/webview split and capability surfaces.
 - Low: multi-workspace tab UX as product chrome only.
 - Avoid: Silo dock panels, extension `ctx`, or local journals as Chat/Run
-  identity. Peers remain executors; RLS stays in llame.
+  identity. Peers remain executors; RLS stays in Stead.
 
 **Caution:** In-process extensions are trusted code today; third-party install
 consent is not a sandbox.[^silo-adr0015-l17-l35] Local-first, no account, no

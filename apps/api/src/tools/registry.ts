@@ -42,7 +42,7 @@ export const TOOLS: ReadonlyArray<Tool> = [
 ];
 
 /**
- * The fate of one call. A `bash` call on the llame host is `background`: it
+ * The fate of one call. A `bash` call on the Stead host is `background`: it
  * yields to the interrupt by moving to a job, and the Run abort alone stops it.
  * The target comes from `bashTarget`, so an omitted `cwd` inside a Machine
  * Workspace is a Machine call and stays `cancel`, as every `ssh://` call does.

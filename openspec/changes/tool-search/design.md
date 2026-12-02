@@ -4,7 +4,7 @@ See `proposal.md` for motivation. Facts that shape the design, verified on 2026-
 `master` at `1bab08dc` and the installed packages (`ai@6.0.256`, `@ai-sdk/openai@3.0.97`,
 `@ai-sdk/anthropic@3.0.118`); the Workspace facts were verified at `12c63828`, after
 [workspace-entry](../archive/2026-09-27-workspace-entry/design.md) shipped
-([#974](https://github.com/leon0399/llame/issues/974)):
+([#974](https://github.com/usestead/stead/issues/974)):
 
 - **Per-attempt catalogs.** The worker composes each attempt's admitted catalog in memory
   (`run-execution.service.ts:2825-2859`, `effective-context-resolver.ts:43-75`) and persists only a
@@ -16,7 +16,7 @@ See `proposal.md` for motivation. Facts that shape the design, verified on 2026-
 - **One tool loop for every wire.** `applyToolCallingOptions` (`openai-model-client.ts:91-147`)
   is shared by the Responses, Chat Completions, and Messages clients; Codex and OpenCode Go
   compose over the first two. Its `prepareStep` returns `{ activeTools: [] }` once the step cap
-  is reached, and `experimental_repairToolCall` turns a call to an inactive tool into llame's
+  is reached, and `experimental_repairToolCall` turns a call to an inactive tool into Stead's
   `not_available` refusal.
 - **`activeTools` edits the wire tools array.** `ai` filters the tool object before the provider
   call (`filter-active-tools.ts:3-19`, `stream-text.ts:1650-1663`), so any per-step change of the
@@ -51,7 +51,7 @@ See `proposal.md` for motivation. Facts that shape the design, verified on 2026-
   model still sees its name and description; only `gpt-5.4` and later support `tool_search`
   ([tool search](https://developers.openai.com/api/docs/guides/tools-tool-search)). The adapter
   also emits `tool_choice: { type: "allowed_tools" }` from `providerOptions.openai.allowedTools`
-  without removing declarations (`index.js:4860-4885`); llame currently strips `allowedTools`
+  without removing declarations (`index.js:4860-4885`); Stead currently strips `allowedTools`
   from operator options as a reserved key. `additional_tools` input items and
   `configuration_update` are not in the installed or latest adapter.
 - **Chat Completions, OpenCode Go, Codex.** No native deferred loading is available or verified;
@@ -66,7 +66,7 @@ See `proposal.md` for motivation. Facts that shape the design, verified on 2026-
   `messages.parts` (`assistant-transcript.ts:307-348`), committed only with the winning
   attempt's assistant message. No invocation table or per-tool index exists.
 - **Two MCP sources, one id space.** Operator servers are process-wide; Workspace servers from
-  `.llame/mcp.json` and `.mcp.json` start per Chat, keyed by `(chatId, canonical root,
+  `.stead/mcp.json` and `.mcp.json` start per Chat, keyed by `(chatId, canonical root,
   workspace_generation)` (`mcp/workspace-mcp-clients.ts`, workspace-entry D8). Both produce
   `mcp__<server>__<tool>` ids; a started Workspace server shadows a byte-equal operator server
   id from the next attempt. MCP tools are classified `unverified`: an exact `tools.allowed` entry
@@ -269,7 +269,7 @@ them into the next Run's declared set. Deriving from history deletes that column
 the promotion step, and it keeps cross-Run loads cache-safe on `native` wires, where promotion
 would have rewritten `tools`.
 
-### D7. `search_tools` is an opt-in, llame-executed code-owned tool
+### D7. `search_tools` is an opt-in, Stead-executed code-owned tool
 
 The name is `search_tools`, not `tool_search`. `@ai-sdk/openai` treats every tool call and result
 whose name maps to `tool_search` as the provider's tool search (`index.js:3163-3186`,
@@ -307,7 +307,7 @@ with nothing discoverable, where a search simply reports every selected id as no
 declaring it keeps `tools` stable when deferral first engages and means no Run ever inserts it
 mid-Run. It counts toward `maxStepsPerRun`; the cap still wins in `prepareStep`. Every call to a
 tool it loads still needs that tool's own group. Its description is a packaged, overridable
-template like every llame-owned tool's (`tool-prompt-templates`).
+template like every Stead-owned tool's (`tool-prompt-templates`).
 
 Rejected: a synthesized, non-allowlistable tool exempt from `tools.permissions`. It avoided an
 opt-in but was the only tool outside the rule that an absent group rejects. Also rejected: a
@@ -315,10 +315,10 @@ synthesized tool that still needs a group, which fails silently. Deferral would 
 alone, every search would be denied, and the MCP tools outside the declared tier would be
 unreachable with no startup failure, because MCP discovery happens after boot.
 
-llame executes the search on every wire, including `native` ones. Provider-executed search
+Stead executes the search on every wire, including `native` ones. Provider-executed search
 (Anthropic BM25/regex, OpenAI hosted) is rejected: its results are provider-specific parts that
 cannot replay on another wire after a model switch, and the ranking would be the provider's,
-invisible to llame's usage signal and tie-breaks.
+invisible to Stead's usage signal and tie-breaks.
 
 ### D8. Inventory
 
@@ -355,7 +355,7 @@ under every strategy.
   projects as a tool result whose content is a short text line plus one `tool_reference` per
   loaded id present in this request's `tools` (admitted and not cut). The provider expands references inline and throughout
   history, so `tools` is constant for the epoch and a load costs only the appended result. No
-  llame-authored block carries `cache_control`; deferred tools could not carry it anyway, and
+  Stead-authored block carries `cache_control`; deferred tools could not carry it anyway, and
   `anthropic-messages` keeps its request-level default.
 - **`native` on `openai-responses`.** Discoverable functions carry `deferLoading: true`;
   `search_tools` is bound as `openai.tools.toolSearch({ execution: 'client', parameters })`. The
@@ -365,7 +365,7 @@ under every strategy.
   the owner's tool part, and a search that loads nothing projects an empty `tools`), which the
   adapter
   emits as `tool_search_call` and client `tool_search_output`. The SDK hands the tool
-  `{ arguments, call_id }`; llame unwraps it before the call is recorded, so the stored input is
+  `{ arguments, call_id }`; Stead unwraps it before the call is recorded, so the stored input is
   always D7's shape and the projection rebuilds `{ call_id: toolCallId, arguments }`.
 
 Startup fails when `native` is declared on `openai-completions`, `opencode-go`, or `openai-codex`,
@@ -392,7 +392,7 @@ Three request paths must carry the tools the model actually got, not the admitte
   which forbids calls; on Anthropic that invalidates the message cache once, at the cap only.
   `harness` keeps `activeTools: []`.
 - **The context-fit check** (`ensureRequestFitsContextWindow`) estimates tools as the provider
-  renders them, not as llame sends them: a declaration sent without deferral counts in full, a
+  renders them, not as Stead sends them: a declaration sent without deferral counts in full, a
   deferred tool on `anthropic-messages` counts nothing (it is excluded from the rendered
   prefix), and a deferred function on `openai-responses` counts only its name and description.
   Counting the sent set in full would make `native` trip on exactly the over-budget catalog this
@@ -407,10 +407,10 @@ between one prefix miss per newly used tool and none (see the prompt-cache study
 
 ### D10. The call gate
 
-llame's execute wrapper refuses a call to a discoverable tool that is not loaded for the current
+Stead's execute wrapper refuses a call to a discoverable tool that is not loaded for the current
 request with the recorded `not_available` outcome before any executor runs. Under `harness` the
 SDK refuses earlier through `activeTools`; under `native` the deferred declaration is in the
-request, so the wrapper is the only gate. llame cannot author the SDK's refusal text for
+request, so the wrapper is the only gate. Stead cannot author the SDK's refusal text for
 inactive tools (`Model tried to call unavailable tool '<id>'. Available tools: …`); because
 `search_tools` is active whenever it is admitted, that text already points the model at it under
 `harness`. Under `native` the wrapper's refusal is the model's only signal, so for a
@@ -452,7 +452,7 @@ What this change fixes so that selector is additive:
    adapter emits today; the model sees the tool without a search step and `tools` is untouched.
    On `openai-responses` the counterpart is an `additional_tools` developer item, absent from
    the adapter; until it lands, the selector can narrow instead of load, sending the full set
-   with `allowedTools` (llame would stop stripping that key for its own use), which preserves
+   with `allowedTools` (Stead would stop stripping that key for its own use), which preserves
    the prefix but saves no schema tokens. Under `harness` a selected tool joins the declared set.
 3. **`search_tools` stays the correction path.** A miss costs one search, never an unreachable
    tool.
@@ -534,7 +534,7 @@ controls, composes with D9: both keep `tools` constant and move change to the ta
 - [A mid-Run Workspace entry engages deferral late] → tools already declared stay declared, so
   one Run can carry more than the budget; the next attempt partitions from scratch.
 - [An operator never admits `search_tools`] → no attempt defers and prompts stay as large as
-  today; the operator runbook and `llame.config.json.example` document the opt-in.
+  today; the operator runbook and `stead.config.json.example` document the opt-in.
 
 ## Migration Plan
 

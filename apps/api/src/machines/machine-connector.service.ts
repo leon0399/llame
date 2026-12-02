@@ -69,7 +69,7 @@ export type MachineConnectorLogger = {
 export type MachineConnectorDeps = {
   /** The resolved `machines` section; undefined means the feature is absent. */
   readonly machines: MachinesConfig | undefined;
-  /** llame's own version, reported at each handshake. */
+  /** Stead's own version, reported at each handshake. */
   readonly hubVersion: string;
   /** Test seam: how a session's link is opened. */
   readonly transportFactory?: MachineTransportFactory;
@@ -564,7 +564,7 @@ export class MachineConnector {
       this.sessions.delete(name);
     }
 
-    // A clean close is llame's own doing, not a failure to report.
+    // A clean close is Stead's own doing, not a failure to report.
     if (end.reason === 'closed') return;
     this.recordContact(name, {
       hubProtocolVersion: PROTOCOL_VERSION,

@@ -294,7 +294,7 @@ function DaemonVersion({ machine }: { machine: MachineResponse }) {
 /** The row's actions at its end: Update for an older daemon, then the use
  *  switch. Neither is built yet, so both are visible and disabled (apps/web
  *  AGENTS.md); the section above the list says they are coming.
- *  TODO(#1815): updating a daemon from llame. TODO(#1993): an owner turning
+ *  TODO(#1815): updating a daemon from Stead. TODO(#1993): an owner turning
  *  a shared Machine off for themselves. */
 function MachineActions({
   machine,

@@ -24,7 +24,7 @@ function checkout(
     id,
     repositoryId: "repo-1",
     executorId,
-    path: `machine://${executorId}/home/leo/src/llame-${id}`,
+    path: `machine://${executorId}/home/leo/src/stead-${id}`,
     kind: "main",
     parentCheckoutId: null,
     branch: "main",
@@ -147,12 +147,12 @@ describe("executorOptions", () => {
       machines: [machine("nas")],
       unavailable: {
         executorId: "nas",
-        reason: "Update the llame-machine daemon on that Machine.",
+        reason: "Update the stead-machine daemon on that Machine.",
       },
     });
 
     expect(option.reason).toBe(
-      "Update the llame-machine daemon on that Machine.",
+      "Update the stead-machine daemon on that Machine.",
     );
   });
 
@@ -230,8 +230,8 @@ describe("resolveLocation", () => {
     });
 
     expect(location.warning?.step).toBe("machine");
-    expect(location.warning?.message).toContain("Update the llame-machine");
-    expect(location.executor?.reason).toContain("Update the llame-machine");
+    expect(location.warning?.message).toContain("Update the stead-machine");
+    expect(location.executor?.reason).toContain("Update the stead-machine");
   });
 
   it("names a mismatched Machine identity and disables the Machine with it", () => {

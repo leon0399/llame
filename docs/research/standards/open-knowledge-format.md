@@ -28,9 +28,9 @@ sources:
 High-confidence reference for optional Knowledge provenance metadata. Its
 conformance rules[^spec-md-l736-l764] require typed frontmatter in every
 non-reserved Markdown file. Making that a Knowledge Space requirement would
-exclude existing owner notes; retain llame's arbitrary-file read contract.
+exclude existing owner notes; retain Stead's arbitrary-file read contract.
 
-**llame fit: study**
+**Stead fit: study**
 
 1. **Authorship and verification.** Separate fields[^spec-md-l366-l410]
    distinguish content generation from a list of independent verification
@@ -52,7 +52,7 @@ exclude existing owner notes; retain llame's arbitrary-file read contract.
 
 **Caution:** Trust tiers are derived from declared actor names and are
 explicitly advisory. A `human:` label supplies neither authenticated
-verification nor access control, so llame would still enforce ownership, safe
+verification nor access control, so Stead would still enforce ownership, safe
 filesystem access and model-input trust outside the Markdown metadata. Reserved
 `index.md` and `log.md` conventions also prevent treating an arbitrary existing
 vault as an already-conformant OKF bundle.

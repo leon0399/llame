@@ -5,7 +5,7 @@ import {
   nativeWriteTool,
 } from '../tools/native-files';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { nativeGrepTool } from '../tools/grep';
 import {
@@ -167,7 +167,7 @@ describe('KnowledgeToolCandidateResolver', () => {
       config: {
         ...BUILT_IN_DEFAULTS,
         machines: {
-          ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+          ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
           hosts: { devl: { destination: 'box' } },
         },
       },
@@ -446,7 +446,7 @@ describe('KnowledgeToolCandidateResolver', () => {
       config: {
         ...BUILT_IN_DEFAULTS,
         machines: {
-          ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+          ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
           hosts: { devl: { destination: 'box' } },
         },
       },

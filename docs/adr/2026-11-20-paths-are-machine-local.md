@@ -37,4 +37,4 @@ reminder tells the model the current Machine whenever it changes and after
 each compaction.
 
 This was decided in
-[Host Machine naming and stored executor ids](https://github.com/leon0399/llame/issues/1783).
+[Host Machine naming and stored executor ids](https://github.com/usestead/stead/issues/1783).

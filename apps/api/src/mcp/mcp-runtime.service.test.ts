@@ -2133,7 +2133,7 @@ describe('McpRuntimeService stdio lifecycle', () => {
 
   // A child that reaches `ready` and then exits is the shape the plain
   // attempt counter could not settle: every brief success refunded the budget,
-  // so the ladder restarted forever and llame respawned the server about once
+  // so the ladder restarted forever and Stead respawned the server about once
   // a second for as long as it stayed configured.
   it('settles a child that keeps exiting right after discovery', async () => {
     vi.useFakeTimers();
@@ -2790,7 +2790,7 @@ describe('McpRuntimeService Machine definitions', () => {
     await runtime.onModuleDestroy();
   });
 
-  it('wires a diagnostic sink onto a local child but not a server llame dials', async () => {
+  it('wires a diagnostic sink onto a local child but not a server stead dials', async () => {
     let remote: McpServerClientConfig | undefined;
     let child: McpStdioServerClientConfig | undefined;
 

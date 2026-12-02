@@ -978,14 +978,14 @@ describe("truncateOversizedResult head spill", () => {
       locator: LOCATOR,
       lineCount: 900,
       hostFiles: {
-        locator: "machine://host-a/tmp/llame/chats/c/artifacts",
+        locator: "machine://host-a/tmp/stead/chats/c/artifacts",
         machine: "host-a",
         elsewhere: false,
       },
     });
 
     expect(noticeOf(result)).toContain(
-      `[full result: ${LOCATOR} (900 lines); continue with ${LOCATOR}:L1-; host files in machine://host-a/tmp/llame/chats/c/artifacts]`,
+      `[full result: ${LOCATOR} (900 lines); continue with ${LOCATOR}:L1-; host files in machine://host-a/tmp/stead/chats/c/artifacts]`,
     );
   });
 

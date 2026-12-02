@@ -18,14 +18,14 @@
  *   (Testcontainers), or point TEST_DATABASE_URL at your own migrated DB
  *   OPENAI_API_KEY     — via env or apps/api/.env.local, when the endpoint needs one
  *   OPENAI_BASE_URL    — optional cheap/free OpenAI-compatible endpoint
- *   DEFAULT_MODEL_ID   — the llame model id to execute (default example:
+ *   DEFAULT_MODEL_ID   — the Stead model id to execute (default example:
  *                        system:openai:gpt-5.4-mini)
  *
  *   pnpm --filter api test:evals   (sets RUN_MODEL_EVALS=1 itself)
  *
  * The overflow case's aggressive compaction threshold (providers-and-models-
  * as-code, #167) comes from the target model's `compactionThresholdTokens` in
- * `llame.config.jsonc` — set low on `system:openai:gpt-5.4-mini` in the
+ * `stead.config.jsonc` — set low on `system:openai:gpt-5.4-mini` in the
  * committed example — not from an env var. Overriding DEFAULT_MODEL_ID to a
  * model without its own low threshold falls back to its full context window
  * and the overflow case will need many more (real, paid) turns to trigger.

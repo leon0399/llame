@@ -22,8 +22,8 @@ import { isContextItemPart, type ContextItemPart } from '../chats/context-item';
 import { isModelChangePayload } from '../chats/context-item-producers';
 import { RunningReplyRepository } from '../chats/running-reply-repository';
 import { type AwaitingQuota, type Message } from '../db/schema';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import {
@@ -92,7 +92,7 @@ const SONNET: SystemModelCatalogEntry = {
   },
 };
 
-const CONFIG: LlameConfig = {
+const CONFIG: SteadConfig = {
   ...BUILT_IN_DEFAULTS,
   defaults: { selector: '@coding', titleGenerationSelector: null },
   providers: [
@@ -129,7 +129,7 @@ describe('Continue on next candidate from a quota wait', () => {
 
   /** The API surface, over a real catalog and the harness's queue. */
   function endpoint(): RunsController {
-    const reader = { config: CONFIG, productUserAgent: 'llame/nc-test' };
+    const reader = { config: CONFIG, productUserAgent: 'stead/nc-test' };
     const models = new ModelsService(reader, null);
 
     return new RunsController(

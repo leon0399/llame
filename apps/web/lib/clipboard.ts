@@ -16,7 +16,7 @@ function supportsClipboardWriteText(
 
 /**
  * Copy text to the clipboard, resilient to NON-secure contexts. Self-hosted
- * llame is commonly served over plain HTTP on a LAN, where
+ * Stead is commonly served over plain HTTP on a LAN, where
  * `navigator.clipboard` is undefined — fall back to the legacy execCommand
  * path so the copy button works there too. Returns whether it succeeded.
  */

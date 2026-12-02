@@ -54,11 +54,11 @@ describe('database data-query PostgreSQL regressions', () => {
     await admin.unsafe(
       'CREATE ROLE app_rls WITH NOLOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE',
     );
-    await admin.unsafe('CREATE DATABASE llame_data_query_test');
+    await admin.unsafe('CREATE DATABASE stead_data_query_test');
     await admin.end();
 
     const databaseUrl = new URL(adminUrl);
-    databaseUrl.pathname = '/llame_data_query_test';
+    databaseUrl.pathname = '/stead_data_query_test';
     vi.stubEnv('POSTGRES_URL', databaseUrl.href);
 
     try {

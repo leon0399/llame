@@ -24,7 +24,7 @@ import { waitFor } from '../testing/support';
  * the package, follows its relative script instruction into an absolute path,
  * and Bash runs that script with an explicit `cwd` while a task-relative input
  * argument keeps its meaning. A sibling module import proves the interpreter —
- * not llame — resolves imports relative to the script.
+ * not Stead — resolves imports relative to the script.
  */
 describe('skill package references and scripts through the model loop', () => {
   let harness: WorkerHarness;
@@ -243,7 +243,7 @@ describe('skill package references and scripts through the model loop', () => {
     expect(outputs.get('skill-run')).toMatchObject({ status: 'success' });
     const stdout = outputText(outputs, 'skill-run', 'stdout');
     // The interpreter resolved `from helper import label` against the script's
-    // own directory; the explicit cwd is the one llame was given, and the
+    // own directory; the explicit cwd is the one Stead was given, and the
     // task-relative argument kept its meaning.
     expect(stdout).toContain('extracted:payload');
     expect(stdout).toContain(`cwd=${basename(workDirectory)}`);

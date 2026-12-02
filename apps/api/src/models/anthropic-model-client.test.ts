@@ -144,7 +144,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
-      userAgent: 'llame/9.9.9-canary',
+      userAgent: 'stead/9.9.9-canary',
     });
 
     await expect(
@@ -152,9 +152,9 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     ).resolves.toBe('hello');
 
     // The per-call header, on the serialized request the real adapter POSTed:
-    // llame's token leads, and the SDK's own tokens follow it.
+    // Stead's token leads, and the SDK's own tokens follow it.
     expect(firstRequest(harness).headers.get('user-agent')).toMatch(
-      /^llame\/9\.9\.9-canary( |$)/,
+      /^stead\/9\.9\.9-canary( |$)/,
     );
   });
 
@@ -200,7 +200,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     expect(firstRequest(harness).headers.get('x-session-id')).toBeNull();
   });
 
-  it('lets an operator User-Agent replace llame’s token on streaming requests', async () => {
+  it('lets an operator User-Agent replace stead’s token on streaming requests', async () => {
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {
@@ -326,7 +326,7 @@ describe('createAnthropicModelClient — effort and thinking defaults (3.5)', ()
       display: 'summarized',
       block_binding: { prefix_mismatch_behavior: 'drop_block' },
     });
-    // The default lifetime travels top-level; no llame-authored content block
+    // The default lifetime travels top-level; no Stead-authored content block
     // carries a cache marker.
     expect(body['cache_control']).toEqual({ type: 'ephemeral' });
     expect(JSON.stringify(body['messages'])).not.toContain('cache_control');
@@ -424,7 +424,7 @@ describe('createAnthropicModelClient — effort and thinking defaults (3.5)', ()
     expect(body['thinking']).toEqual({ type: 'enabled', budget_tokens: 4096 });
     expect(body['output_config']).toEqual({ effort: 'high' });
     // The adapter cannot carry the binding on the manual shape (its union
-    // strips it silently), so llame claims no drop behavior there.
+    // strips it silently), so Stead claims no drop behavior there.
     expect(firstRequest(harness).headers.get('anthropic-beta')).toBeNull();
     expect(body['max_tokens']).toBe(128_000 + 4096);
   });
@@ -461,7 +461,7 @@ describe('createAnthropicModelClient — effort and thinking defaults (3.5)', ()
         client.streamText({ chat: CHAT, messages }).text,
       ).resolves.toBe('hello');
 
-      // llame's own drop instruction survives on the adaptive shape; the
+      // Stead's own drop instruction survives on the adaptive shape; the
       // operator value never does.
       expect(firstRequest(harness).body['thinking']).toEqual({
         type: 'adaptive',

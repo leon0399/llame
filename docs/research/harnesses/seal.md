@@ -37,7 +37,7 @@ reconnect test cases for the current stream contract.
 1. **F10: Durable parent/child completion.** A session workflow[^backend-agent-driver-py]
    starts turn workflows and waits on typed hooks, and the subagent tool[^backend-agent-turn-py-l210-l257]
    starts a child turn, records its identity, and awaits durable completion. Study
-   the lifecycle mapping while retaining llame-owned Chat/Run identities.
+   the lifecycle mapping while retaining Stead-owned Chat/Run identities.
 2. **F11: Cursor before resume.** Approval submission[^backend-app-chat-py-l101-l117]
    calculates the continuation cursor before resuming a batch of decisions, so
    resumed output cannot advance past the cursor before it is captured: a concrete
@@ -45,13 +45,13 @@ reconnect test cases for the current stream contract.
 3. **F12: Reconnect and nested output.** The stream adapter[^backend-app-chat-py]
    tails child progress into preliminary nested output; completed child messages
    support reconstruction on reload. Contract tests cover parallel approvals[^backend-tests-test-contract-py-l194-l230]
-   and reload behavior: useful test scenarios, not evidence that llame needs
+   and reload behavior: useful test scenarios, not evidence that Stead needs
    Vercel's workflow storage.
 
 **Caution:** This demo has no authenticated approval identity or owner-scoped
 access model, and child turns explicitly set `gated=False` to run bash without
-approval. A child lacking approval UI must not gain authority in llame. Keep
-llame's RLS, immutable context receipts, native mutation fencing, and existing
+approval. A child lacking approval UI must not gain authority in Stead. Keep
+Stead's RLS, immutable context receipts, native mutation fencing, and existing
 PostgreSQL/pg-boss execution path.
 
 [^backend-agent-driver-py]: [session workflow](https://github.com/vercel-labs/seal/blob/7724faa0c71c744a44751dcf15d666a296e8badb/backend/agent/driver.py)

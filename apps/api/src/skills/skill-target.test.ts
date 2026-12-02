@@ -39,7 +39,7 @@ afterEach(() => {
 
 function temporaryDirectory(label: string): string {
   const directory = mkdtempSync(
-    path.join(tmpdir(), `llame-skill-read-${label}-`),
+    path.join(tmpdir(), `stead-skill-read-${label}-`),
   );
 
   temporaryDirectories.push(directory);
@@ -99,29 +99,29 @@ describe('resolveSkillLocator', () => {
     const operator = temporaryDirectory('operator');
     const workspace = temporaryDirectory('workspace');
 
-    const [claude, agents, llame] = ['.claude', '.agents', '.llame'].map(
+    const [claude, agents, stead] = ['.claude', '.agents', '.stead'].map(
       (segment) => join(workspace, segment, 'skills'),
     );
 
     mkdirSync(claude, { recursive: true });
     mkdirSync(agents, { recursive: true });
-    mkdirSync(llame, { recursive: true });
+    mkdirSync(stead, { recursive: true });
     createPackage(operator, 'review', { description: 'Operator review' });
     createPackage(claude, 'review', { description: 'Claude review' });
     createPackage(agents, 'review', { description: 'Agents review' });
-    createPackage(llame, 'review', { description: 'Llame review' });
+    createPackage(stead, 'review', { description: 'Stead review' });
 
     const resolved = await resolveSkillLocator(
       new SkillCatalog([operator]),
       'review',
       NO_SKILL_SELECTION,
-      [claude, agents, llame],
+      [claude, agents, stead],
     );
 
     expect(resolved).toMatchObject({
-      hostPath: join(llame, 'review', 'SKILL.md'),
-      sourceDirectory: llame,
-      skillDirectory: join(llame, 'review'),
+      hostPath: join(stead, 'review', 'SKILL.md'),
+      sourceDirectory: stead,
+      skillDirectory: join(stead, 'review'),
     });
   });
 

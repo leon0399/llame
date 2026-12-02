@@ -53,7 +53,7 @@ describeIfDb('RLS integration — project repository links', () => {
     await asUser(
       owner,
       (tx) =>
-        tx`INSERT INTO repositories (id, owner_user_id, display_name) VALUES (${id}, ${owner}, 'llame')`,
+        tx`INSERT INTO repositories (id, owner_user_id, display_name) VALUES (${id}, ${owner}, 'stead')`,
     );
 
     return id;
@@ -86,7 +86,7 @@ describeIfDb('RLS integration — project repository links', () => {
       owner,
       (tx) =>
         tx`INSERT INTO project_repositories (id, owner_user_id, project_id, repository_id, alias, is_primary)
-           VALUES (${id}, ${owner}, ${projectId}, ${repositoryId}, 'llame', ${isPrimary})`,
+           VALUES (${id}, ${owner}, ${projectId}, ${repositoryId}, 'stead', ${isPrimary})`,
     );
 
     return id;
@@ -235,7 +235,7 @@ describeIfDb('RLS integration — project repository links', () => {
       (tx) => tx`SELECT alias FROM project_repositories WHERE id = ${link}`,
     );
 
-    expect(linkRow.alias).toBe('llame');
+    expect(linkRow.alias).toBe('stead');
   });
 
   it("an INSERT naming another owner's owner id fails with 42501", async () => {
@@ -247,7 +247,7 @@ describeIfDb('RLS integration — project repository links', () => {
         userB,
         (tx) =>
           tx`INSERT INTO project_repositories (owner_user_id, project_id, repository_id, alias)
-             VALUES (${userB}, ${project}, ${repository}, 'llame')`,
+             VALUES (${userB}, ${project}, ${repository}, 'stead')`,
       ),
     ).rejects.toMatchObject({ code: '42501' });
 
@@ -273,7 +273,7 @@ describeIfDb('RLS integration — project repository links', () => {
         userA,
         (tx) =>
           tx`INSERT INTO project_repositories (owner_user_id, project_id, repository_id, alias)
-             VALUES (${userA}, ${project}, ${foreignRepository}, 'llame')`,
+             VALUES (${userA}, ${project}, ${foreignRepository}, 'stead')`,
       ),
     ).rejects.toMatchObject({ code: '23503' });
   });

@@ -12,7 +12,7 @@ import { isNumber, isRecord } from '@workspace/runtime-safety';
 import { artifactMaxBytes } from './artifacts/spill';
 import { bashWorkingDirectory } from './env';
 import { type ToolContext } from './types';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 
 /**
  * The 750 ms the Bash watcher needs to prove process-group quiescence and the

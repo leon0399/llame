@@ -124,7 +124,7 @@ byte-for-byte source. `:raw` is not supported for directories.
 The two separators are one read in either order: `guide.md:L60-64:raw` and
 `guide.md:raw:L60-64` return the same lines, on every source. The split keeps
 the order as written, so a Machine daemon's literal-path probe tests the text
-the model wrote; llame itself writes the `raw:` order. A host or web split takes
+the model wrote; Stead itself writes the `raw:` order. A host or web split takes
 the colon segment before a trailing `:raw` as the range list only when that
 segment has the member-list shape, and that shape admits lettered members. So
 `notes.md:L4-5:raw` is the raw read of lines 4 through 5, `notes:draft:raw`
@@ -367,7 +367,7 @@ or authority token; a later read reauthorizes and rereads the current source.
 ## Project documents
 
 A [`projects://`](locators/projects.md) listing or detail is a Markdown source
-that llame renders from the owner's current rows. Native selectors address its
+that Stead renders from the owner's current rows. Native selectors address its
 rendered source lines, not the lines of a stored field. Encoding, chunk lines,
 and selector behavior are described in
 [projects](locators/projects.md#behavior). Each read renders the rows again, so

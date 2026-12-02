@@ -1,6 +1,6 @@
 /**
  * The local Machine link end to end (host-as-machine design D4/D12): the real
- * `llame-machine` binary spawned as a child through
+ * `stead-machine` binary spawned as a child through
  * `createLocalChildTransportFactory`, with a temporary configuration directory
  * whose root the binary's own `paths add --recursive` registered. The same session,
  * version check, and file reads the SSH suite exercises, minus the network.
@@ -70,10 +70,10 @@ describe('the local Machine link (host-as-machine)', () => {
   let root: string;
   let serverPidFile: string;
   beforeAll(() => {
-    configDir = mkdtempSync(join(tmpdir(), 'llame-local-machine-config-'));
-    stateDir = mkdtempSync(join(tmpdir(), 'llame-local-machine-state-'));
+    configDir = mkdtempSync(join(tmpdir(), 'stead-local-machine-config-'));
+    stateDir = mkdtempSync(join(tmpdir(), 'stead-local-machine-state-'));
     root = realpathSync(
-      mkdtempSync(join(tmpdir(), 'llame-local-machine-root-')),
+      mkdtempSync(join(tmpdir(), 'stead-local-machine-root-')),
     );
     writeFileSync(join(root, 'notes.txt'), NOTES);
     serverPidFile = join(root, 'mcp-server.pid');
@@ -100,8 +100,8 @@ describe('the local Machine link (host-as-machine)', () => {
     execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
       stdio: 'pipe',
     });
@@ -121,8 +121,8 @@ describe('the local Machine link (host-as-machine)', () => {
   function connect(_overrides: NodeJS.ProcessEnv = {}): MachineSession {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      LLAME_MACHINE_CONFIG_DIR: configDir,
-      LLAME_MACHINE_STATE_DIR: stateDir,
+      STEAD_MACHINE_CONFIG_DIR: configDir,
+      STEAD_MACHINE_STATE_DIR: stateDir,
     };
 
     const factory = createLocalChildTransportFactory({
@@ -198,7 +198,7 @@ describe('the local Machine link (host-as-machine)', () => {
 
   it('starts the child without the worker’s secrets', async () => {
     const session = connect({
-      POSTGRES_URL: 'postgres://secret@db/llame',
+      POSTGRES_URL: 'postgres://secret@db/stead',
       SENTRY_AUTH_TOKEN: 'release-token',
       SENTRY_DSN: 'https://example.invalid/42',
       SENTRY_ENVIRONMENT: 'test',
@@ -226,7 +226,7 @@ describe('the local Machine link (host-as-machine)', () => {
       const text = isString(answer['stdout']) ? answer['stdout'] : '';
       expect(text).toContain('PATH=');
       expect(text).not.toContain('POSTGRES_URL');
-      expect(text).not.toContain('postgres://secret@db/llame');
+      expect(text).not.toContain('postgres://secret@db/stead');
       expect(text).not.toContain('SENTRY_AUTH_TOKEN');
       expect(text).not.toContain('release-token');
       expect(text).not.toContain('SENTRY_DSN');
@@ -307,8 +307,8 @@ describe('the local Machine link (host-as-machine)', () => {
   it('lists and opens MCP bidirectionally, then stops the server when closed', async () => {
     const env: NodeJS.ProcessEnv = {
       ...process.env,
-      LLAME_MACHINE_CONFIG_DIR: configDir,
-      LLAME_MACHINE_STATE_DIR: stateDir,
+      STEAD_MACHINE_CONFIG_DIR: configDir,
+      STEAD_MACHINE_STATE_DIR: stateDir,
     };
 
     const factory = createLocalChildTransportFactory({

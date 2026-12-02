@@ -365,7 +365,7 @@ sources:
 - Package version `0.1.6` at this commit is behind the `0.1.7` nightly tag
   series. Uncertain how nightly version stamps relate to `package.json`.
 
-**Relevance to llame**
+**Relevance to Stead**
 
 [VISION.md](../../../VISION.md) treats a Surface (web, CLI, desktop, Android)
 as an interaction point. A personal Node is an independently operable
@@ -375,7 +375,7 @@ the directory where the CLI was started, and that start may grant native
 execution there. [ROADMAP.md](../../../ROADMAP.md) keeps the
 standalone Node and CLI in the backlog. That cut may execute natively in the
 advertised directory and excludes remote Workspace dispatch.
-llame's shipped API still owns Chat and Run identity and streams run events
+Stead's shipped API still owns Chat and Run identity and streams run events
 over SSE with cursor replay. The web client stays thin.
 
 T3 is a useful comparison for those control-plane mechanics. Its phone and
@@ -387,7 +387,7 @@ and the workspace.
   on retry; reject a command id reused on another aggregate; capability flags
   per adapter; a protocol version on the socket with a hard reject on skew;
   bound replay and replace an oversized gap with one snapshot. Those fit
-  llame's SSE cursor without an event-sourcing rewrite or a SQLite swap.
+  Stead's SSE cursor without an event-sourcing rewrite or a SQLite swap.
 - **Moderate:** server-owned PTY with a disposable client renderer; hidden
   Git refs for workspace checkpoints, only together with an explicit
   provider-history rollback capability. OpenCode's Go usage endpoint remains
@@ -396,17 +396,17 @@ and the workspace.
 - **Low:** T3's graphical clients and its `t3` CLI, which launches the server
   and a browser.
 - **Different placement:** T3 tools and the workspace cwd run on the
-  environment host. `path.resolve` keeps symlinks on that host. llame's Node
+  environment host. `path.resolve` keeps symlinks on that host. Stead's Node
   owns local execution, and a CLI Run advertises only its start directory.
   Peer links are a beta MCP forward between two environments the user already
-  runs. They are not a llame Node.
+  runs. They are not a Stead Node.
 - **Proposal, not a canonical contract:** a CLI sketch outside VISION and
   ROADMAP would execute tools on the client over a WebSocket JSON-RPC channel
   and take `realpath` of `PWD` as the workspace root. That sketch is not a
   reason to copy T3's server-side cwd, and it is not the Node direction.
 - **Avoid:** Full access as the default for new work; `filesystem:read`
   reaching outside the workspace; treating a T3 environment or provider
-  thread as llame Chat or Run authority; assuming provider-instance
+  thread as Stead Chat or Run authority; assuming provider-instance
   separation is tenant isolation. One SQLite file per environment has no RLS.
 
 **Caution:** Pairing's default grant includes `terminal:operate` (a shell as

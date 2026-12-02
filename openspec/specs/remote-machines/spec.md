@@ -46,7 +46,7 @@ The configuration can contain a `machines` section under the closed published sc
 
 ### Requirement: Machine configuration is validated at startup
 
-`machines.hosts` MUST map each Machine name to an entry. An entry can have a `destination`: an SSH host alias or `[user@]host[:port]`, without a leading `-`, whitespace, `%`, a shell metacharacter, or interpolation. `machines.local` and `machines.default` can each be a Machine name or one whole-value `{env:...}` token, and the token MUST resolve to a name. The optional `machines.ssh.knownHostsFile` (default the worker user's `~/.ssh/known_hosts`), `identityFile`, and `configFile` name the pinned host keys, a llame identity, and the SSH configuration to include. Names MUST match `[a-z0-9-]{1,63}`.
+`machines.hosts` MUST map each Machine name to an entry. An entry can have a `destination`: an SSH host alias or `[user@]host[:port]`, without a leading `-`, whitespace, `%`, a shell metacharacter, or interpolation. `machines.local` and `machines.default` can each be a Machine name or one whole-value `{env:...}` token, and the token MUST resolve to a name. The optional `machines.ssh.knownHostsFile` (default the worker user's `~/.ssh/known_hosts`), `identityFile`, and `configFile` name the pinned host keys, a Stead identity, and the SSH configuration to include. Names MUST match `[a-z0-9-]{1,63}`.
 
 Startup MUST fail and name the field in each of these cases:
 
@@ -83,7 +83,7 @@ Startup MUST fail and name the field in each of these cases:
 
 #### Scenario: The local Machine name comes from the environment
 
-- **WHEN** `machines.local` is `{env:LLAME_MACHINE}` and the worker environment sets `LLAME_MACHINE` to `gpu`
+- **WHEN** `machines.local` is `{env:STEAD_MACHINE}` and the worker environment sets `STEAD_MACHINE` to `gpu`
 - **THEN** that worker hosts the entry `gpu`
 
 #### Scenario: An unreachable default Machine fails startup
@@ -96,7 +96,7 @@ Startup MUST fail and name the field in each of these cases:
 - **WHEN** `read` is allowlisted and `machines.default` is absent
 - **THEN** startup fails naming `machines.default`
 
-### Requirement: llame's SSH safety options override the included SSH configuration
+### Requirement: Stead's SSH safety options override the included SSH configuration
 
 The hub SHALL connect with a generated SSH configuration that sets its safety options first and then includes the configured SSH configuration, defaulting to the worker user's. For every hop ssh itself opens the safety options SHALL win: host keys only from the pinned file with strict checking, no global known-hosts file, batch mode, no agent, no connection sharing, and connect and liveness timeouts. Aliases, jump hosts, users, ports, and identities SHALL come from the included configuration.
 
@@ -211,7 +211,7 @@ Every path that a Machine operation returns MUST be a canonical Machine locator.
 
 `edit`, `write`, and `bash` on a Machine SHALL record the durable native attempt before dispatch and its result after. A failure before dispatch SHALL return `machine_unavailable`; a file mutation whose session is lost after dispatch and before its result SHALL settle as `outcome_unknown`. A daemon-held bash job SHALL instead follow the binding and reconciliation rules of `background-jobs`.
 
-Each mutating RPC other than `McpService.OpenSession` SHALL carry an installation-drawn idempotency key. The field SHALL be `request_id`, except `JobService.CreateJob`, whose persisted `job_id` SHALL be its key. The tool call id SHALL travel as `x-llame-tool-call-id`, and trace context as `sentry-trace` and `baggage`. The deadline SHALL be the gRPC timeout. Run, attempt, and delivery sequence SHALL stay in the durable native attempt record and SHALL NOT be sent to the daemon.
+Each mutating RPC other than `McpService.OpenSession` SHALL carry an installation-drawn idempotency key. The field SHALL be `request_id`, except `JobService.CreateJob`, whose persisted `job_id` SHALL be its key. The tool call id SHALL travel as `x-stead-tool-call-id`, and trace context as `sentry-trace` and `baggage`. The deadline SHALL be the gRPC timeout. Run, attempt, and delivery sequence SHALL stay in the durable native attempt record and SHALL NOT be sent to the daemon.
 
 #### Scenario: Session lost mid-edit is unknown, not retried
 
@@ -621,9 +621,9 @@ Every path field of a git result shown to an owner or model MUST be a Machine lo
 #### Scenario: Standard error reports locators
 
 - **WHEN** `git.worktreeAdd` on `devl` fails because
-  `/home/me/.llame-worktrees/shop/x` already exists
+  `/home/me/.stead-worktrees/shop/x` already exists
 - **THEN** the typed failure reports that path as
-  `machine://devl/home/me/.llame-worktrees/shop/x`
+  `machine://devl/home/me/.stead-worktrees/shop/x`
 - **AND** the failure text carries no bare host path for a registered root
 
 ### Requirement: Machine git discovery stays inside the registered root
@@ -654,12 +654,12 @@ start no git process. This check does not cover git configuration files.
 
 ### Requirement: The host is a configured Machine
 
-The host MUST be an ordinary entry in `machines.hosts`. `machines.local` MUST name the entry of the computer that runs the process. The process MUST discover the host daemon with a child that runs `attach --print-socket` and connect to the reported Unix socket. Every other Machine MUST use SSH discovery and Unix-socket forwarding. The command MUST come from `LLAME_MACHINE_COMMAND`. When it is unset, the process MUST run the repository build at `apps/machine/dist/<target>/llame-machine`, where `LLAME_MACHINE_BIN_DIR` replaces `apps/machine/dist` when set. `attach` MUST exit with status 78 when the running daemon reports another instance id than the one its own configuration directory holds; the installation MUST report that exit as `machine_identity_mismatch`. A discovery command that fails otherwise, such as an SSH forced command that still runs a daemon without `attach --print-socket`, MUST make the Machine unavailable with reason `unreachable`.
+The host MUST be an ordinary entry in `machines.hosts`. `machines.local` MUST name the entry of the computer that runs the process. The process MUST discover the host daemon with a child that runs `attach --print-socket` and connect to the reported Unix socket. Every other Machine MUST use SSH discovery and Unix-socket forwarding. The command MUST come from `STEAD_MACHINE_COMMAND`. When it is unset, the process MUST run the repository build at `apps/machine/dist/<target>/stead-machine`, where `STEAD_MACHINE_BIN_DIR` replaces `apps/machine/dist` when set. `attach` MUST exit with status 78 when the running daemon reports another instance id than the one its own configuration directory holds; the installation MUST report that exit as `machine_identity_mismatch`. A discovery command that fails otherwise, such as an SSH forced command that still runs a daemon without `attach --print-socket`, MUST make the Machine unavailable with reason `unreachable`.
 
 #### Scenario: The host is reached through a child process
 
 - **WHEN** `machines.local` is `devl` and the model reads `machine://devl/etc/hostname`
-- **THEN** the process starts `llame-machine attach --print-socket` as a child and reads the file through the daemon socket
+- **THEN** the process starts `stead-machine attach --print-socket` as a child and reads the file through the daemon socket
 - **AND** no SSH process starts
 
 #### Scenario: Another worker reaches the host over SSH
@@ -703,7 +703,7 @@ The API MUST start when the host Machine daemon cannot start. Each operation on 
 
 #### Scenario: A missing daemon fails the call
 
-- **WHEN** `LLAME_MACHINE_COMMAND` names a program that does not exist and the model reads `/etc/hostname` on the host Machine
+- **WHEN** `STEAD_MACHINE_COMMAND` names a program that does not exist and the model reads `/etc/hostname` on the host Machine
 - **THEN** the read returns `machine_unavailable`
 - **AND** no file is read in process
 
@@ -714,9 +714,9 @@ The API MUST start when the host Machine daemon cannot start. Each operation on 
 
 ### Requirement: The host Machine daemon receives only a base environment
 
-The process MUST start the host Machine daemon child with only these variables when they are set: `PATH`, `LANG`, `TERM`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `LLAME_MACHINE_CONFIG_DIR`, `LLAME_MACHINE_STATE_DIR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, and `SENTRY_RELEASE`. It MUST NOT pass other variables of the worker environment. A command that `LLAME_MACHINE_COMMAND` names can set more variables for the daemon, under operator control.
+The process MUST start the host Machine daemon child with only these variables when they are set: `PATH`, `LANG`, `TERM`, `HOME`, `TMPDIR`, `USER`, `LOGNAME`, `STEAD_MACHINE_CONFIG_DIR`, `STEAD_MACHINE_STATE_DIR`, `XDG_CONFIG_HOME`, `XDG_STATE_HOME`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT`, and `SENTRY_RELEASE`. It MUST NOT pass other variables of the worker environment. A command that `STEAD_MACHINE_COMMAND` names can set more variables for the daemon, under operator control.
 
-This decision bounds the environment only. The daemon still runs as the OS user of the worker, with that user's file access. A stdio server that it starts can read the worker environment through `/proc/<pid>/environ`. An operator who must keep hub credentials out of host Workspaces names a wrapper in `LLAME_MACHINE_COMMAND` that starts the daemon as a separate OS user. The [base-environment decision](../../../docs/adr/2026-11-20-host-daemon-child-gets-a-base-environment.md) records this limitation.
+This decision bounds the environment only. The daemon still runs as the OS user of the worker, with that user's file access. A stdio server that it starts can read the worker environment through `/proc/<pid>/environ`. An operator who must keep hub credentials out of host Workspaces names a wrapper in `STEAD_MACHINE_COMMAND` that starts the daemon as a separate OS user. The [base-environment decision](../../../docs/adr/2026-11-20-host-daemon-child-gets-a-base-environment.md) records this limitation.
 
 #### Scenario: A database credential does not reach the daemon
 
@@ -857,10 +857,10 @@ A Machine connection MUST call `BootstrapService.GetInfo` first, check the
 reported protocol version, and bind the instance id to the Machine name.
 Only after those checks succeed may it call `MachineService.ListRoots`,
 `MachineService.GetLimits`, or another main-service method. Discovery MUST use
-`llame-machine attach --print-socket`; the installation MUST connect to the
+`stead-machine attach --print-socket`; the installation MUST connect to the
 reported Unix socket directly for the host or through an SSH socket forward.
 
 #### Scenario: The host is reached through attach
 
 - **WHEN** the API connects to the host Machine
-- **THEN** it starts `llame-machine attach --print-socket` as a child and calls `GetInfo` first
+- **THEN** it starts `stead-machine attach --print-socket` as a child and calls `GetInfo` first

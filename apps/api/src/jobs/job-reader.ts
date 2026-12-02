@@ -295,8 +295,8 @@ function sanitizeLiveOutput(
     { kind: 'code-units', limit: raw.length },
     credentials,
     {
-      stdout: { endedByLlame: true },
-      stderr: { endedByLlame: true },
+      stdout: { endedByStead: true },
+      stderr: { endedByStead: true },
     },
   ).stdout;
 }

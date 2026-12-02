@@ -176,7 +176,7 @@ const LOCAL_WORKSPACE_MACHINE = 'host-a';
 
 /** The SSH settings and hosts both harnesses name: `devl` is reachable. */
 const MACHINE_HOSTS = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { [WORKSPACE_MACHINE]: { destination: 'box' } },
 };
 

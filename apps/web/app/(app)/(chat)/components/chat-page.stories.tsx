@@ -381,7 +381,7 @@ function seedHistory(
     });
     // The Chat read: the composer shows its stored selection from here.
     queryClient.setQueryData(chatQueryKeys.detail(CHAT_ID), {
-      ...chatCard(LLAME_ROOT),
+      ...chatCard(STEAD_ROOT),
       modelSelection,
     });
   }
@@ -2624,12 +2624,12 @@ function chatRoutes() {
   return sentRoutes().filter((route) => !DETAILS_ROUTES.includes(route));
 }
 
-const LLAME_ROOT = "/home/operator/projects/llame";
+const STEAD_ROOT = "/home/operator/projects/stead";
 const NEXT_ROOT = "/home/operator/projects/next";
 const DOCS_ROOT = "/home/operator/projects/docs";
 
 // The Workspace the api reports the chat bound to, changed by the story.
-let boundRoot = LLAME_ROOT;
+let boundRoot = STEAD_ROOT;
 
 /** The chat's card, bound to `workspaceRoot`. */
 function chatCard(workspaceRoot: string): ChatListItemResponse {
@@ -2651,10 +2651,10 @@ function chatCard(workspaceRoot: string): ChatListItemResponse {
 }
 
 /** Serves the chat's card to the chat header, cached as a prior page left
- *  it (bound to LLAME_ROOT). The header finds a `listed` chat in the rail's
+ *  it (bound to STEAD_ROOT). The header finds a `listed` chat in the rail's
  *  list and an unlisted (archived) one only through GET /chats/:id. */
 function serveChatCard(listed: boolean) {
-  boundRoot = LLAME_ROOT;
+  boundRoot = STEAD_ROOT;
 
   const rail = (pinned: string | null) =>
     listed && pinned === "exclude" ? [chatCard(boundRoot)] : [];
@@ -2752,7 +2752,7 @@ export const GitStateShowsLiveBranch: Story = {
     serveGitState(() =>
       jsonResponse({
         status: "ok",
-        toplevel: LLAME_ROOT,
+        toplevel: STEAD_ROOT,
         rootRelative: "",
         branch: "feature/live-state",
         detached: false,
@@ -2858,7 +2858,7 @@ export const WorkspaceRefreshesEachRun: Story = {
 
     const refresh = [LIST_ROUTE, LIST_ROUTE, DETAIL_ROUTE];
     await settledChat(canvasElement);
-    await panelShows(canvasElement, LLAME_ROOT);
+    await panelShows(canvasElement, STEAD_ROOT);
 
     boundRoot = NEXT_ROOT;
     await sendFollowUp(canvasElement);
@@ -2944,7 +2944,7 @@ export const WorkspaceRefreshesOnEntry: Story = {
     // The reply's start refreshes the card before the entry rebinds the chat.
     const started = [...OPEN_CHAT_ROUTES, SEND_ROUTE, LIST_ROUTE, LIST_ROUTE];
     await waitFor(() => expect(chatRoutes()).toEqual(started));
-    await panelShows(canvasElement, LLAME_ROOT);
+    await panelShows(canvasElement, STEAD_ROOT);
 
     boundRoot = NEXT_ROOT;
     enterWorkspace();
@@ -2976,8 +2976,8 @@ export const PastWorkspaceEntryKeepsCard: Story = {
             type: "tool-enter_workspace",
             toolCallId: "enter-1",
             state: "output-available",
-            input: { path: LLAME_ROOT },
-            output: { status: "success", root: LLAME_ROOT },
+            input: { path: STEAD_ROOT },
+            output: { status: "success", root: STEAD_ROOT },
           },
           { type: "text", text: "Entered the project." },
         ],
@@ -2992,7 +2992,7 @@ export const PastWorkspaceEntryKeepsCard: Story = {
   },
   play: async ({ canvasElement }) => {
     await settledChat(canvasElement, OPEN_CHAT_ROUTES, "Entered the project.");
-    await panelShows(canvasElement, LLAME_ROOT);
+    await panelShows(canvasElement, STEAD_ROOT);
     await expect(chatRoutes()).toEqual(OPEN_CHAT_ROUTES);
   },
 };
@@ -5150,12 +5150,12 @@ function supersededReply(retry: Promise<void>, finished: Promise<void>) {
       { type: EventType.TEXT_MESSAGE_END, messageId: discardedTextId },
       {
         type: EventType.CUSTOM,
-        name: "llame.model-superseded",
+        name: "stead.model-superseded",
         value: { messageIds: [discardedReasoningId, discardedTextId] },
       },
       {
         type: EventType.CUSTOM,
-        name: "llame.model-retrying",
+        name: "stead.model-retrying",
         value: { code: "stream_broken", retry: 1, delayMs: 0 },
       },
       {

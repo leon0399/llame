@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "VectorChord"
-description: "PostgreSQL vector index extension with IVF/RaBitQ and disk graph indexes, prefiltering, and AGPL-3.0-only licensing in current releases, evaluated as an approximate-index option for llame chat search."
+description: "PostgreSQL vector index extension with IVF/RaBitQ and disk graph indexes, prefiltering, and AGPL-3.0-only licensing in current releases, evaluated as an approximate-index option for Stead chat search."
 resource: "https://github.com/pgsty/vchord"
 tags: [postgresql, vector-search, pgvector, ann-index, bm25, licensing]
 status: draft
@@ -52,7 +52,7 @@ sources:
 VectorChord is a PostgreSQL extension for vector similarity search and the
 successor to pgvecto.rs.[^vchord-pgxn-110] It depends on pgvector, including the
 `vector` representation and the distance operators, so adopting it adds an
-extension beside one llame already requires.[^vchord-pgxn-110] The original
+extension beside one Stead already requires.[^vchord-pgxn-110] The original
 project is TensorChord's, and the current PGSTY repository is a
 community-maintained fork of it.[^vchord-attribution] vchord 1.2.0 was the first
 release under that fork.[^vchord-release-index]
@@ -105,7 +105,7 @@ is an expression index over a cast to `vector(n)`, guarded by a partial
 predicate and with the same cast in the query.[^pgvector-readme] One index
 covers one dimension, so models that share a dimension can share that index,
 and the predicate can select on the dimension instead of on the model.
-llame stores its embedding column without a dimension, so indexing becomes one
+Stead stores its embedding column without a dimension, so indexing becomes one
 expression and partial index per dimension, or a migration to a dimensioned
 column. Both shapes hard-code a dimension that the operator currently declares
 in the configuration at runtime.
@@ -114,7 +114,7 @@ in the configuration at runtime.
 AGPLv3 and the Elastic License v2.[^vchord-pgxn-110] The PGSTY fork is
 AGPL-3.0-only.[^vchord-license] A self-hoster installs the extension into each
 PostgreSQL deployment, per major version and architecture, and 1.5.0 ships for
-PostgreSQL 15 through 19 on x86_64 and aarch64.[^vchord-release-150] llame's own
+PostgreSQL 15 through 19 on x86_64 and aarch64.[^vchord-release-150] Stead's own
 Postgres image provisions pgvector and `pg_trgm` only, so adoption adds an
 extension to every installation.
 
@@ -126,7 +126,7 @@ vendor measurements with the vendor's tuning, and this inspection did not
 reproduce them. The documentation also publishes benchmarks against pgvector,
 pgvectorscale, and Elasticsearch.[^vchord-benchmarks]
 
-**Applicability to llame.** The vector leg is an exact cosine scan over
+**Applicability to Stead.** The vector leg is an exact cosine scan over
 `search_chat_documents` inside one CTE, with predicates for the owner scope,
 `vector_dims` equality, the active model key, the embedded content hash, and the
 input version (`apps/api/src/search/core/fusion.ts`). Its results fuse with the
@@ -152,7 +152,7 @@ until enough rows match or the scan bound is reached. They return more matches
 without pruning the search space.[^pgvector-readme] pgvector also warns that a
 shared approximate index lets one tenant's vectors affect another tenant's
 recall and speed, and recommends list partitioning or separate tables for tenant
-isolation.[^pgvector-readme] llame keeps every owner's rows in one table, so an
+isolation.[^pgvector-readme] Stead keeps every owner's rows in one table, so an
 ANN index on `search_chat_documents` would need that partitioning before it could
 claim owner-scoped behavior. The escalation order stays inside one extension
 either way, and its second rung carries a partitioning requirement of its own.
@@ -172,7 +172,7 @@ change its shape.
 
 **Sibling extensions.** `vchord_bm25` provides an Okapi BM25 index with
 Block-WeakAnd top-k search, and `pg_tokenizer` provides analyzers, stemmers, and
-multilingual tokenization.[^vchord-bm25][^vchord-tokenizer] llame's FTS uses the
+multilingual tokenization.[^vchord-bm25][^vchord-tokenizer] Stead's FTS uses the
 language-neutral `simple` configuration and covers its gaps with trigram matching
 and embeddings. A stemmed BM25 index is the more interesting upgrade for a
 Russian, English, and Spanish corpus, and it carries the same licensing and
@@ -180,7 +180,7 @@ packaging objections. It deserves a separate decision and a retrieval-quality
 measurement, not a swap.
 
 **This inspection.** Documentation, release notes, the pgvector README, and the
-llame source paths named above were read for this note. Nothing was installed,
+Stead source paths named above were read for this note. Nothing was installed,
 built, benchmarked, or queried, and no recall or latency figure here is local.
 
 [^vchord-pgxn-110]: [vchord 1.1.0 README](https://pgxn.org/dist/vchord/1.1.0/)

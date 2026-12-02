@@ -56,7 +56,7 @@ sources:
 described open-source **meta-harness**: common orchestration over Claude Code,
 Codex, Cursor, OpenCode, Hermes, Pi and YAML-defined agents, with policies,
 sandboxes and multi-device session
-sync.[^readme-l1-l59] Closest naming and layering analogue to llame in this
+sync.[^readme-l1-l59] Closest naming and layering analogue to Stead in this
 bundle alongside [Zeron](./zeron.md). High confidence on the capability model
 and policy verdicts (code and docs agree); moderate confidence on cloud sandbox
 providers, which are listed in the README but not exercised here.
@@ -72,12 +72,12 @@ providers, which are listed in the README but not exercised here.
    strongest published peer-adapter checklist next to Zeron's `Harness` trait.
 2. **Policy engine with ASK.** Policies return ALLOW, DENY or ASK; DENY
    short-circuits; evaluation order is session, then agent spec, then
-   server-wide.[^policies-l1-l21] Maps to llame approval surfaces: keep ASK as
+   server-wide.[^policies-l1-l21] Maps to Stead approval surfaces: keep ASK as
    a suspended Run outcome, never as peer-minted authority.
 3. **Plugin harness registry.** Optional packages register via
    `omnigent.community.harness` entry points so `pip install omnigent-kimi`
    extends the same CLI/server without bloating core.[^plugin-l1-l33] Pattern
-   for llame ACP/A2A adapters as packages rather than core forks.
+   for Stead ACP/A2A adapters as packages rather than core forks.
 4. **Steer vs queue is harness-dependent.** The queue/steer design holds
    follow-ups client-side until flush or steer; mid-turn steer is deterministic
    only for live-queue SDKs and otherwise becomes next-turn
@@ -85,24 +85,24 @@ providers, which are listed in the README but not exercised here.
    shared timeout is not completion, and steer must be capability-gated.
 5. **Portable agent images.** An agent directory (`config.yaml`, optional
    `AGENTS.md`, skills, tools, nested `agents/`) is the unit of identity and
-   tool allowlisting.[^agentspec-l1-l72] Useful for future llame child-agent
+   tool allowlisting.[^agentspec-l1-l72] Useful for future Stead child-agent
    packages; not a substitute for Chat/Run identity.
 6. **Local data dir is machine-global.** Default `~/.omnigent/chat.db` is shared
    across worktrees unless `OMNIGENT_DATA_DIR` isolates
-   them.[^data-dir-l1-l41] Opposite of llame's owner-scoped Postgres RLS;
+   them.[^data-dir-l1-l41] Opposite of Stead's owner-scoped Postgres RLS;
    adopt the env isolation idea, not the default shared DB.
 7. **Cloud sandbox placement matrix.** Sessions can run in disposable Modal,
    Daytona, Blaxel, Boxlite, Islo, E2B, OpenShell, CoreWeave, Kubernetes,
    microsandbox or Databricks sandboxes without a laptop host.[^readme-l44-l53]
-   Multi-container / managed-host placement; still not llame RLS tenancy.
+   Multi-container / managed-host placement; still not Stead RLS tenancy.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1, 2 and 4 as the executor capability and approval checklist.
 - Moderate: items 3 and 7 for packaging peer adapters and cloud sandbox
   placement vocabulary.
-- Low: item 5 as product agent packaging; llame already owns Chat/Run.
-- Avoid: importing Omnigent's session DB or sharing mode as tenancy. llame keeps
+- Low: item 5 as product agent packaging; Stead already owns Chat/Run.
+- Avoid: importing Omnigent's session DB or sharing mode as tenancy. Stead keeps
   authenticated RLS isolation.
 
 **Caution:** Alpha software; Windows is degraded (no bwrap/seatbelt native

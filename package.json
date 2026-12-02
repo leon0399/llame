@@ -1,5 +1,5 @@
 {
-  "name": "llame",
+  "name": "stead",
   "version": "0.0.1",
   "private": true,
   "scripts": {
@@ -8,8 +8,8 @@
     "db:generate": "pnpm --filter api db:generate",
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "pnpm --filter api db:migrate",
-    "db:provision-rls": "docker compose exec -T -e PGPASSWORD=postgres postgres psql -U postgres -d llame -v ON_ERROR_STOP=1 < docker/postgres/rls-function-owner.sql",
-    "db:psql": "docker compose exec -e PGPASSWORD=app postgres psql -U app -d llame",
+    "db:provision-rls": "docker compose exec -T -e PGPASSWORD=postgres postgres psql -U postgres -d stead -v ON_ERROR_STOP=1 < docker/postgres/rls-function-owner.sql",
+    "db:psql": "docker compose exec -e PGPASSWORD=app postgres psql -U app -d stead",
     "db:reset": "docker compose down -v && docker compose up -d",
     "db:studio": "pnpm --filter api db:studio",
     "db:up": "docker compose up -d",

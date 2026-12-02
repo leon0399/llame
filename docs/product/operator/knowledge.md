@@ -31,7 +31,7 @@ and no attempt admits the deleted tool.
 
 ```jsonc
 {
-  "knowledge": { "root": "/srv/llame/knowledge" },
+  "knowledge": { "root": "/srv/stead/knowledge" },
   "tools": { "allowed": ["knowledge_search", "read"] },
 }
 ```
@@ -69,7 +69,7 @@ Trusted code creates `<root>/<stable-id>/` before committing its authority row.
 Callers cannot choose owner, ID, path, source, or directory. A DB failure may
 leave an unauthoritative directory; never reuse or delete it automatically.
 Trusted Machine users may edit these files through the generic file tools.
-Commit those changes with allowlisted host `bash` Git; llame has no Knowledge
+Commit those changes with allowlisted host `bash` Git; Stead has no Knowledge
 submit tool.
 
 ## Instruction files and host authority

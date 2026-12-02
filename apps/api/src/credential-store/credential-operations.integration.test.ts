@@ -9,7 +9,7 @@ import { z } from 'zod';
 
 import { storedCredentials } from '../db/schema';
 import { configuredCredentials } from '../instance-config/configured-credentials';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import {
   InstanceConfigService,
   type InstanceConfigReader,

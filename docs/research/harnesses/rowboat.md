@@ -70,7 +70,7 @@ whiteboard server whose agent face is an MCP endpoint Rowboat's own agent uses
 with "no privileged path"[^apps-harbor-packages-server-src-mcp-ts-l12-l20];
 every call authenticates to a member before any tool
 runs[^apps-harbor-packages-server-src-mcp-ts-l36-l46]. Runs are never owned by
-Harbor. That inverts llame's host-owned Run model, and it is the closest
+Harbor. That inverts Stead's host-owned Run model, and it is the closest
 shipped analogue to the Personal Realm framing.
 
 **Study**
@@ -91,7 +91,7 @@ shipped analogue to the Personal Realm framing.
    `agent_idle` presence lease renewed on a
    timer[^apps-x-packages-core-src-spaces-agent-activity-ts-l168-l186]. If the
    addressed machine is off, nothing else picks the mention up. High
-   confidence as a contrast case: llame's durable pg-boss Run exists
+   confidence as a contrast case: Stead's durable pg-boss Run exists
    precisely so identity outlives one device.
 3. **Agent-authored Markdown memory, indexed by scan.** A note-creation agent
    is instructed to "create or update notes in 'knowledge' directory" and merge
@@ -102,13 +102,13 @@ shipped analogue to the Personal Realm framing.
    `packages/core`[^apps-x-packages-core-src-knowledge-knowledge-index-ts-l190-l200].
    The write format is the read format. High confidence for #212: agent-written
    plain Markdown plus scan-time indexing is enough for personal knowledge;
-   llame adds Git recoverability on top.
+   Stead adds Git recoverability on top.
 4. **Peer coding agents over ACP.** Code Mode drives Claude Code and Codex
    through the published ACP adapter packages
    (`@agentclientprotocol/claude-agent-acp`,
    `@agentclientprotocol/codex-acp`)[^apps-x-packages-core-src-code-mode-acp-agents-ts-l10-l14]
    and stores those sessions in the same session store as chat. Moderate
-   confidence for #29: the executor-adapter boundary matches llame's; the
+   confidence for #29: the executor-adapter boundary matches Stead's; the
    client code is Electron-specific.
 5. **Two-tier approval with an explicit unattended fork.** A deterministic gate
    (command allowlists, path grants) runs first; in `auto` mode an LLM
@@ -130,7 +130,7 @@ shipped analogue to the Personal Realm framing.
   prompts[^apps-x-packages-core-src-spaces-topic-agent-ts-l196-l206], so the
   classifier's `allow` executes tools with a human nominally present and never
   consulted. Prompt injection against the classifier is in scope before this
-  can count as a permission gate; llame's #763 policy must be deterministic
+  can count as a permission gate; Stead's #763 policy must be deterministic
   first.
 - **The private-to-shared boundary is prompt text.** "Never paste emails,
   chats, or DM content into a shared space" lives in a skill
@@ -138,7 +138,7 @@ shipped analogue to the Personal Realm framing.
   no server-side filter or scope check enforces it.
 - **MCP secrets are a plain env map** edited in
   Settings[^apps-x-packages-shared-src-mcp-ts-l3-l16], with no redaction path
-  found in the MCP client. llame's declared-env and redaction rules are the
+  found in the MCP client. Stead's declared-env and redaction rules are the
   stronger bar.
 - **The hosted model gateway is a first-class path.** `getGatewayProvider` is
   an OpenRouter client pointed at Rowboat's backend, authenticated with the
@@ -151,7 +151,7 @@ shipped analogue to the Personal Realm framing.
   pool[^apps-harbor-packages-server-src-deployment-ts-l103-l105] with `orgId`
   as a constructor field consumed by hand-written
   queries[^apps-harbor-packages-server-src-pg-store-ts-l250-l253]; no RLS
-  policy was found in the migrations, the opposite of llame's fail-closed
+  policy was found in the migrations, the opposite of Stead's fail-closed
   posture.
 
 [^apps-harbor-packages-server-src-mcp-ts-l12-l20]: [agent face over MCP, no privileged path](https://github.com/rowboatlabs/rowboat/blob/649a5f1bd12b53455e4f22a0221a4d51e12f8261/apps/harbor/packages/server/src/mcp.ts#L12-L20)

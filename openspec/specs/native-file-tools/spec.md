@@ -247,9 +247,9 @@ It MUST NOT resolve through Knowledge, another Machine, or the worker process. A
 
 The resolver SHALL re-evaluate the current winning package on each call through the catalog port. It SHALL take the current turn's explicit selection set as a parameter: a manual-only package's body or resource read SHALL return a bounded structured refusal naming explicit selection unless that set contains the package, and the catalog listing SHALL omit manual-only packages not in that set. The Run supplies the set derived from its triggering user message to every skill read it performs, model-initiated reads included; a caller with no turn context supplies an empty set. Symbolic links beneath a source or inside a package follow ordinary operating-system semantics as `agent-skills` specifies; the resolver SHALL NOT resolve, verify, or contain them for access. Missing/invalid packages, unsupported operations, and invalid resource paths SHALL return bounded structured errors. The resolver SHALL NOT read special files.
 
-When a Workspace is entered, the resolver SHALL include live skill sources discovered beneath `<root>/.llame/skills`, `<root>/.agents/skills`, and `<root>/.claude/skills`. A missing, unreadable, non-directory, or over-limit Workspace skill directory SHALL contribute nothing and SHALL NOT make the operator catalog or discovery unavailable; Workspace sources SHALL NOT count toward the operator 32-source bound.
+When a Workspace is entered, the resolver SHALL include live skill sources discovered beneath `<root>/.stead/skills`, `<root>/.agents/skills`, and `<root>/.claude/skills`. A missing, unreadable, non-directory, or over-limit Workspace skill directory SHALL contribute nothing and SHALL NOT make the operator catalog or discovery unavailable; Workspace sources SHALL NOT count toward the operator 32-source bound.
 
-Results SHALL carry the logical locator, selected source, absolute `resolvedPath`, and absolute `skillDirectory`, both as discovered beneath the configured source rather than resolved real paths. A successful skill result SHALL carry an absolute real package directory in the field named `realSkillDirectory` when that directory differs from `skillDirectory`. The field SHALL be reserved before resource content exactly as the other envelope fields are; when the real directory cannot be resolved, the field SHALL be omitted and the read SHALL otherwise be unaffected. These discovered paths and, when present, `realSkillDirectory` SHALL be included in model-facing output and owner metadata. This rule applies to operator and Workspace skill sources. The `realSkillDirectory` field is disclosure-only: reads SHALL continue to open the discovered `resolvedPath`, package-relative references and script paths SHALL continue to resolve from the discovered `skillDirectory`, and the real directory SHALL neither replace those paths nor authorize access. The path instruction SHALL distinguish task-relative inputs and explicit `cwd` from package-relative paths; the tool SHALL NOT rewrite commands. The result bound SHALL reserve space for this envelope before truncating resource content; if the envelope cannot fit, the read SHALL fail with a bounded error. For Workspace sources, publication of `skillDirectory` and `resolvedPath` SHALL use the absolute paths discovered beneath `<root>/.llame/skills`, `<root>/.agents/skills`, or `<root>/.claude/skills`, rather than resolved real paths. Ordinary permission admission SHALL match a pure canonical projection of the submitted skill locator before any resource open: decode resource segments once, validate and re-encode through the shared locator grammar, and omit read selectors. It SHALL never substitute a physical path. Existing configured/default read rules SHALL apply to that projection, including credential-path rejects; no skill-specific permission bypass or duplicate deny list SHALL be introduced.
+Results SHALL carry the logical locator, selected source, absolute `resolvedPath`, and absolute `skillDirectory`, both as discovered beneath the configured source rather than resolved real paths. A successful skill result SHALL carry an absolute real package directory in the field named `realSkillDirectory` when that directory differs from `skillDirectory`. The field SHALL be reserved before resource content exactly as the other envelope fields are; when the real directory cannot be resolved, the field SHALL be omitted and the read SHALL otherwise be unaffected. These discovered paths and, when present, `realSkillDirectory` SHALL be included in model-facing output and owner metadata. This rule applies to operator and Workspace skill sources. The `realSkillDirectory` field is disclosure-only: reads SHALL continue to open the discovered `resolvedPath`, package-relative references and script paths SHALL continue to resolve from the discovered `skillDirectory`, and the real directory SHALL neither replace those paths nor authorize access. The path instruction SHALL distinguish task-relative inputs and explicit `cwd` from package-relative paths; the tool SHALL NOT rewrite commands. The result bound SHALL reserve space for this envelope before truncating resource content; if the envelope cannot fit, the read SHALL fail with a bounded error. For Workspace sources, publication of `skillDirectory` and `resolvedPath` SHALL use the absolute paths discovered beneath `<root>/.stead/skills`, `<root>/.agents/skills`, or `<root>/.claude/skills`, rather than resolved real paths. Ordinary permission admission SHALL match a pure canonical projection of the submitted skill locator before any resource open: decode resource segments once, validate and re-encode through the shared locator grammar, and omit read selectors. It SHALL never substitute a physical path. Existing configured/default read rules SHALL apply to that projection, including credential-path rejects; no skill-specific permission bypass or duplicate deny list SHALL be introduced.
 
 #### Scenario: Skill resource exposes the execution base
 
@@ -286,7 +286,7 @@ Results SHALL carry the logical locator, selected source, absolute `resolvedPath
 
 #### Scenario: Workspace skill source publishes discovered paths
 
-- **WHEN** the model reads `skill://pdf/scripts/extract.py` from a package discovered under `/work/project/.llame/skills/pdf` with a Workspace entered at `/work/project`, and the real package directory differs from the discovered `skillDirectory`
+- **WHEN** the model reads `skill://pdf/scripts/extract.py` from a package discovered under `/work/project/.stead/skills/pdf` with a Workspace entered at `/work/project`, and the real package directory differs from the discovered `skillDirectory`
 - **THEN** the result includes the script content, model-visible discovered `resolvedPath` and `skillDirectory`, and `realSkillDirectory` naming the real package directory
 - **AND** no script executes during the read
 
@@ -1258,7 +1258,7 @@ The tool MUST normalize path and query escapes in one pass that gives a fixed po
 - It MUST decode an escape of an unreserved character (`A-Z`, `a-z`, `0-9`, `-`, `.`, `_`, `~`).
 - It MUST keep every other escape encoded with uppercase hexadecimal digits, `%2F` included.
 
-A second normalization of the normalized text thus changes nothing, and llame forms no new escape. The tool MUST cut a fragment before any other step reads the locator, because the request drops it in any case. Only the GitHub line-anchor rule reads the cut fragment.
+A second normalization of the normalized text thus changes nothing, and Stead forms no new escape. The tool MUST cut a fragment before any other step reads the locator, because the request drops it in any case. Only the GitHub line-anchor rule reads the cut fragment.
 
 No normalization can repair these forms, so they MUST still fail before any request. They are a text that is not a URL, a scheme other than `http` and `https`, and userinfo. Userinfo MUST fail with `invalid_path`. Thus the tool never sends credentials that the model put in a URL, and the message MUST NOT repeat them. A suffix outside the selector grammar MUST fail with `invalid_selector` and name the forms that work. The locator before that suffix is a URL that this tool can request.
 
@@ -1322,7 +1322,7 @@ Each other refusal MUST name the spelling that works, not the rule that the loca
 - **WHEN** the `read` group rejects `path` matching `^https://example\.test/private` and the model reads `https://example.test/%70rivate`
 - **THEN** the call is rejected before any request, because the normalized text is `https://example.test/private`
 - **AND** `https://example.test/%%370rivate` is requested as `https://example.test/%2570rivate`, whose path, decoded once, is the literal `/%70rivate` that it named
-- **AND** llame's normalization thus forms no new escape
+- **AND** Stead's normalization thus forms no new escape
 - **AND** a server that decodes a path twice can still read it as `/private`, which a path-scoped rule cannot bound
 - **AND** `https://example.test/a%2fb` is requested as `https://example.test/a%2Fb`, still encoded
 
@@ -1385,7 +1385,7 @@ Each other refusal MUST name the spelling that works, not the rule that the loca
 
 ### Requirement: Web fetch bounds fail fast and are never retried
 
-Every web request SHALL carry `User-Agent: llame/<version>`, where the version
+Every web request SHALL carry `User-Agent: stead/<version>`, where the version
 is the boot-time value instance configuration resolves for the running
 process. The tool SHALL NOT rotate, randomize, or omit that value and SHALL
 NOT claim another product's client identity. A request whose response
@@ -1425,10 +1425,10 @@ call SHALL issue at most one alternate request, one suffix-probe request,
 and four `llms.txt` requests, and SHALL follow at most 20 redirects in total
 across all of its requests.
 
-#### Scenario: Every request identifies llame
+#### Scenario: Every request identifies Stead
 
 - **WHEN** any web request of an admitted read is inspected
-- **THEN** its `User-Agent` is `llame/<version>` with the boot-time version
+- **THEN** its `User-Agent` is `stead/<version>` with the boot-time version
 - **AND** the value does not vary between the call's requests
 
 #### Scenario: A redirect is followed, not failed, and a bare redirect fails closed
@@ -2253,7 +2253,7 @@ limits are not permission errors and SHALL not be retried.
 
 #### Scenario: An instance token has accepted cross-owner authority
 
-- **WHEN** an operator configures a token that can read private repositories and two different llame owners address repositories
+- **WHEN** an operator configures a token that can read private repositories and two different Stead owners address repositories
 - **THEN** both URLs are evaluated under the token's instance-wide authority
 - **AND** the runbook identifies this as operator attestation, not tenant isolation
 
@@ -4580,17 +4580,17 @@ number also reads as a line.
 - **WHEN** the model reads `https://example.test/guide:L100-200` and the render is 3 lines long
 - **THEN** the tool returns `invalid_selector` that names the `L` forms and the rendered range `L1-3`
 
-### Requirement: llame writes every selector in the canonical spelling
+### Requirement: Stead writes every selector in the canonical spelling
 
-Each selector that llame prints, stores in a new result, or writes as a read argument MUST use the
+Each selector that Stead prints, stores in a new result, or writes as a read argument MUST use the
 canonical spelling. A line member MUST carry an upper-case `L`, as in `L5`, `L5-10`, `L5+10`,
 `L5-`, and `-L5`. Each list member MUST carry its letter, as in `L5-16,L960-973`. A raw range MUST
-be `raw:L4-5`, and an outline scope MUST be `outline:L5-40`. llame MUST NOT rewrite text that the
+be `raw:L4-5`, and an outline scope MUST be `outline:L5-40`. Stead MUST NOT rewrite text that the
 owner wrote. A message that quotes a selector from the model MUST quote it as written.
 
-#### Scenario: A read argument that llame writes is canonical
+#### Scenario: A read argument that Stead writes is canonical
 
-- **WHEN** llame reads the first page of a Knowledge instruction file
+- **WHEN** Stead reads the first page of a Knowledge instruction file
 - **THEN** the read argument ends in `:raw:L1-2000`
 
 #### Scenario: A stored bare range stays valid

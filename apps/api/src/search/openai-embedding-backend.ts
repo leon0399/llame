@@ -20,7 +20,7 @@ import {
   type EmbeddingDocumentInput,
   type EmbeddingResult,
 } from './core';
-import { DEFAULT_EMBEDDING_BATCH_SIZE } from '../instance-config/llame-config';
+import { DEFAULT_EMBEDDING_BATCH_SIZE } from '../instance-config/stead-config';
 import {
   isNumber,
   isRecord,

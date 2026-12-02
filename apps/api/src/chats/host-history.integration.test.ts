@@ -11,7 +11,7 @@ import { configureApp } from '../app.setup';
 import { searchChatDocuments } from '../db/schema/search';
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { loadProductUserAgent } from '../instance-config/product-identity';
 import { ModelsService } from '../models/models.service';
 import { RunDispatchService } from '../runs/run-dispatch.service';
@@ -80,7 +80,7 @@ describe('seeded host history boundaries', () => {
   beforeAll(async () => {
     process.env['POSTGRES_URL'] = databaseUrl;
     process.env['PGBOSS_SCHEMA'] =
-      `${process.env['LLAME_TEST_SCHEMA_PREFIX'] ?? 'llame_t'}_host_${randomUUID().slice(0, 8)}`;
+      `${process.env['STEAD_TEST_SCHEMA_PREFIX'] ?? 'stead_t'}_host_${randomUUID().slice(0, 8)}`;
 
     const testingModule = await Test.createTestingModule({
       imports: [AppModule],

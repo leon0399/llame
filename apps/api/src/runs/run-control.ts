@@ -4,7 +4,7 @@ import { sql } from 'drizzle-orm';
 import { type Db } from '../db/tenant-db.service';
 
 /** The Postgres channel that carries Run control to the process executing a Run. */
-export const RUN_CONTROL_CHANNEL = 'llame_run_control';
+export const RUN_CONTROL_CHANNEL = 'stead_run_control';
 
 export const RUN_CONTROL_LISTENER = Symbol('RUN_CONTROL_LISTENER');
 

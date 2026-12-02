@@ -77,7 +77,7 @@ describe('classifySshPreludeFailure', () => {
   it('classifies a key-exchange or mid-connect drop as unreachable', () => {
     // A peer that hangs up before the handshake finishes reports a key-exchange
     // failure or a closed connection, not `connect ... closed by`, and it is
-    // still a connection failure rather than a host that ran no llame script.
+    // still a connection failure rather than a host that ran no Stead script.
     expect(
       classifySshPreludeFailure(
         ended(
@@ -111,7 +111,7 @@ describe('classifySshPreludeFailure', () => {
 
   it('does not take the debug handshake banner for a connection failure', () => {
     // An included configuration can raise LogLevel, and every handshake then
-    // prints this banner; the forced command that follows ran no llame script.
+    // prints this banner; the forced command that follows ran no Stead script.
     expect(
       classifySshPreludeFailure(
         ended(
@@ -139,7 +139,7 @@ describe('classifySshPreludeFailure', () => {
 
   it('needs the missing-shell exit status, not just the phrase', () => {
     // A remote command that merely prints the words is a host that ran no
-    // llame script, not one whose interpreter is missing.
+    // Stead script, not one whose interpreter is missing.
     expect(
       classifySshPreludeFailure(
         ended('bash: line 1: sh: command not found', 1),
@@ -180,7 +180,7 @@ describe('classifySshPreludeFailure', () => {
     ).toEqual({ kind: 'unsupported', cause: 'posix_shell' });
   });
 
-  it('reports a forced command or nologin as running no llame script', () => {
+  it('reports a forced command or nologin as running no stead script', () => {
     expect(classifySshPreludeFailure(ended('', 0))).toEqual({
       kind: 'unsupported',
       cause: 'no_script',

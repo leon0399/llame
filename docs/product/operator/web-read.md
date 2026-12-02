@@ -53,7 +53,7 @@ all cleartext HTTP; the shipped address-aware replacement is described below:
 }
 ```
 
-The shipped example (`apps/api/llame.config.jsonc.example`) keeps `read` open
+The shipped example (`apps/api/stead.config.jsonc.example`) keeps `read` open
 with a whole-tool allow plus the credential-locator rejects F1-F4, the
 grokipedia reject F6, six cleartext-address rejects F5a-F5f, and metadata
 reject F7. F5a-F5f reject `http://` address locators outside
@@ -79,7 +79,7 @@ permissions](tool-call-permissions.md) for the clause grammar, decision order,
 and pattern engine; its recommended policy table carries the same F5a-F5f, F6,
 and F7 rows verbatim.
 
-`User-Agent: llame/<version>` is taken from the boot-time instance-config
+`User-Agent: stead/<version>` is taken from the boot-time instance-config
 value; a process that resolved no version fails closed with
 `executor_unavailable` (see [errors](../reference/locators/web.md#errors)).
 
@@ -271,7 +271,7 @@ These address checks govern web `read`, not host `bash`.
 **Publisher signals are not permission.** An admitted read is not presented as
 the publisher's consent. An operator who wants a preference respected writes a
 `path` reject for the host — the shipped grokipedia clause is that pattern.
-llame does not rotate its `User-Agent`, impersonate a browser, or circumvent a
+Stead does not rotate its `User-Agent`, impersonate a browser, or circumvent a
 challenge; a challenge page is reported in a note instead.
 
 ## Troubleshooting
@@ -287,7 +287,7 @@ challenge; a challenge page is reported in a note instead.
 | `unsupported_media_type`                            | the declared image cannot be decoded, or the declared PDF lacks its signature, is encrypted, or cannot be opened                               |
 | `media_too_large`                                   | the image or PDF exceeds its [media bounds](../reference/locators/web.md#bounds)                                                               |
 | `invalid_selector` on an image or PDF               | remove the selector, `:raw` included                                                                                                           |
-| `http_status` 403, or `raw` with a challenge note   | the publisher blocked the client; llame does not rotate its user agent or solve challenges                                                     |
+| `http_status` 403, or `raw` with a challenge note   | the publisher blocked the client; Stead does not rotate its user agent or solve challenges                                                     |
 | `headers_timeout` or `body_too_large`               | that candidate exceeded a bound; a probe is disqualified and the pipeline continues, while the page's own response ends the call               |
 | `call_timeout`                                      | the call spent its 30-second budget across its requests; the read is not retried, so point the model at a smaller source                       |
 | More requests than expected                         | a page with no publisher Markdown costs an alternate, a suffix probe, a render, and sometimes an `llms.txt` walk; `method` names the winner    |

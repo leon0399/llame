@@ -63,9 +63,9 @@ const MESSAGES_PROVIDER_NAME = 'anthropic-messages';
 
 /**
  * Messages option paths an operator may not set (anthropic-provider D5):
- * server-side execution on another model (`fallbacks`), tools outside llame's
+ * server-side execution on another model (`fallbacks`), tools outside Stead's
  * gate (`mcpServers`), a provider-side container identifier every owner's
- * requests would share (`container`), and the thinking block binding llame
+ * requests would share (`container`), and the thinking block binding Stead
  * itself owns (`thinking.blockBinding` — an operator value would otherwise
  * reach the adapter as a type-less thinking object on an entry without
  * `reasoning`). Stripped from the operator's record before composition, so no
@@ -95,7 +95,7 @@ const MESSAGES_REASONING_DEFAULTS: ProviderOptionRecord = {
 
 /**
  * Client-owned options no operator value — `null` included — can remove or
- * replace (D5): the adapter's reasoning-replay switch stays on, and llame's
+ * replace (D5): the adapter's reasoning-replay switch stays on, and Stead's
  * drop-on-prefix-mismatch instruction (D10) rides the adaptive thinking shape
  * only, since that is the only shape the pinned adapter carries it on.
  */
@@ -146,7 +146,7 @@ export type AnthropicModelClientConfig = {
   providerType?: string;
   contextWindowTokens: number;
   /**
-   * llame's product token and version (`llame/<version>`), read once at boot
+   * Stead's product token and version (`stead/<version>`), read once at boot
    * under the instance-configuration contract (design D6) and sent as the
    * lowercase `user-agent` on the PER-CALL headers of every language-model
    * request this client issues — streaming and structured generation alike.
@@ -244,7 +244,7 @@ function dropEmptyThinking(
  * cannot remove an invariant; a value the adapter rejects fails the request
  * explicitly; unknown keys pass through for the adapter to drop or forward.
  *
- * `effort` is the run's resolved token, passed verbatim (no llame vocabulary
+ * `effort` is the run's resolved token, passed verbatim (no Stead vocabulary
  * and no translation); a structured-generation request carries none, so only
  * the operator's own effort key can reach the adapter there.
  */
@@ -287,7 +287,7 @@ function directHttpStatus(error: unknown): number | undefined {
  * an aborted request (`isAbortError`): the stream result's `text` and
  * `consumeStream` reject with the abort signal's own reason, so a consumer
  * that recognizes a rejection as an abort keeps doing so. The reason is
- * llame's own — a `DOMException`, `AbortSignal.timeout()`'s `TimeoutError`,
+ * Stead's own — a `DOMException`, `AbortSignal.timeout()`'s `TimeoutError`,
  * Next.js's `ResponseAborted` — never bytes from a provider, so the identity
  * discloses nothing upstream.
  */
@@ -298,7 +298,7 @@ const ABORT_ERROR_NAMES: ReadonlyArray<string> = [
 ];
 
 /**
- * Whether `error` is a failure llame, the adapter, or the AI SDK authored
+ * Whether `error` is a failure Stead, the adapter, or the AI SDK authored
  * locally, whose message cannot have come from an upstream payload — the only
  * status-less failures that may keep their own diagnostic:
  *
@@ -337,8 +337,8 @@ function isLocalFailure(error: ModelFailure): error is Error {
  * truncated) event arriving after the stream started, and a rejection nothing
  * recognizes all carry upstream or endpoint text in their message, their
  * cause, or their own payload — a transport `APICallError` even holds the
- * values of the request llame sent. Only the failures {@link isLocalFailure}
- * recognizes pass through unchanged, because llame, the adapter, or the AI
+ * values of the request Stead sent. Only the failures {@link isLocalFailure}
+ * recognizes pass through unchanged, because Stead, the adapter, or the AI
  * SDK authored their text.
  */
 function sanitizeAnthropicError(error: unknown): Error {
@@ -468,7 +468,7 @@ function buildStreamOptions({
     abortSignal: input.abortSignal,
     onError,
     maxRetries: NO_AUTOMATIC_RETRY,
-    // llame's identity rides every request (design D6), per call: the
+    // Stead's identity rides every request (design D6), per call: the
     // provider-level headers cannot carry it on structured requests.
     headers: mergeRequestHeaders(
       productUserAgentHeaders(config),
@@ -614,7 +614,7 @@ async function runAnthropicObject<OBJECT>(
  * authored. The wire is fixed by construction, never inferred from the entry's
  * id or host; dispatch follows `type` alone (anthropic-provider D1).
  *
- * `modelId` is the opaque llame id used for telemetry and API events.
+ * `modelId` is the opaque Stead id used for telemetry and API events.
  * `providerModelId` is the server-only model id sent to the provider.
  * @returns A model client that streams text using the configured model
  */

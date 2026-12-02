@@ -48,7 +48,7 @@ function eventPayloadNumber(payload: unknown, key: string): number | undefined {
 /**
  * The opaque provider metadata a `model.delta`, `reasoning.delta`, or
  * `tool.requested` event carries (design A7/D15). Only a record is accepted;
- * llame never reads inside it.
+ * Stead never reads inside it.
  */
 // eslint-disable-next-line anti-slop/no-unknown-parameters -- decodes the same unparsed `run_events.payload`; the `isRecord` guard below is its validation.
 function eventProviderMetadata(payload: unknown): ProviderMetadata | undefined {
@@ -257,7 +257,7 @@ export function toolResultFromPayload(
  * Re-read the SDK's own form of a refused call (design D3, proposal A8) from a
  * `tool.completed` payload. Stored jsonb is untrusted on the way back in, so a
  * record without a string error text, or without an input member at all,
- * yields none and the part keeps llame's own error text alone.
+ * yields none and the part keeps Stead's own error text alone.
  */
 export function sdkRefusalFromPayload(
   // eslint-disable-next-line anti-slop/no-unknown-parameters -- the raw `run_events.payload` JSONB value; the guards below are its validation.

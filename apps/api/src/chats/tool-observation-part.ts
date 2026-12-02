@@ -5,7 +5,7 @@
  * loop sent them (`turn-replay`): the call keeps the stored input and the
  * provider metadata of the live call, and the result is the one rendering that
  * `tool-result-rendering` makes — the live builder's output, or the SDK's own
- * error text for a call that the AI SDK refused before llame ran it (proposal
+ * error text for a call that the AI SDK refused before Stead ran it (proposal
  * A8). Replay clears no payload and drops no pair, because a checkpoint is the
  * only boundary (`tool-replay` D2).
  */
@@ -80,7 +80,7 @@ interface StoredToolPart {
   errorRejectedUrl?: unknown;
   /**
    * What the AI SDK itself put in the live step for a call it refused before
-   * llame ran it (design D3, proposal A8): its error text and its form of the
+   * Stead ran it (design D3, proposal A8): its error text and its form of the
    * input. Present only on a refused call, and the marker of one.
    */
   sdkRefusal?: unknown;
@@ -110,7 +110,7 @@ export interface ProjectedToolObservationPair {
    */
   providerMetadata: ProviderMetadata | undefined;
   /**
-   * Whether the AI SDK refused the call before llame ran it (proposal A8). A
+   * Whether the AI SDK refused the call before Stead ran it (proposal A8). A
    * refused call's result is the SDK's error text and carries no provider
    * metadata, because the result the SDK synthesized carried none.
    */
@@ -171,7 +171,7 @@ export function isCancelledMetadata(value: unknown): boolean {
 /**
  * The SDK's own account of a refused call, re-read from the untrusted part: a
  * record without a string error text, or without an input member at all, is
- * no refusal — the part then keeps llame's own error text alone.
+ * no refusal — the part then keeps Stead's own error text alone.
  */
 function storedRefusal(value: unknown): SdkRefusal | undefined {
   if (!isRecord(value)) return undefined;
@@ -184,7 +184,7 @@ function storedRefusal(value: unknown): SdkRefusal | undefined {
 
 /**
  * The live call's opaque provider metadata, re-read from the untrusted part.
- * Only a record is accepted; llame never reads inside it.
+ * Only a record is accepted; Stead never reads inside it.
  */
 function storedProviderMetadata(value: unknown): ProviderMetadata | undefined {
   if (!isRecord(value)) return undefined;

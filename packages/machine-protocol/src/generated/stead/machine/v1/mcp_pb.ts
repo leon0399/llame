@@ -307,7 +307,7 @@ export const McpFailureReasonSchema: GenEnum<McpFailureReason> = /*@__PURE__*/
 
 /**
  * McpService lists and runs the MCP servers a Workspace declares in `.mcp.json` and
- * `.llame/mcp.json` under a root, with `{env:...}` and `{path:...}` resolved against the
+ * `.stead/mcp.json` under a root, with `{env:...}` and `{path:...}` resolved against the
  * Machine's own environment. One OpenSession stream is one server session: closing the stream ends
  * the server.
  *

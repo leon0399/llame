@@ -132,7 +132,7 @@ describe('run control across processes', () => {
     await worker.db.execute(
       sql`select pg_terminate_backend(pid) from pg_stat_activity
           where pid <> pg_backend_pid() and datname = current_database()
-          and query ilike 'listen%llame_run_control%'`,
+          and query ilike 'listen%stead_run_control%'`,
     );
 
     const run = await settled(seed.runId);
@@ -193,7 +193,7 @@ describe('run control across processes', () => {
     const seed = await hangingRun();
     // The payload is a pointer; the listener acts only on a recorded state.
     await worker.db.execute(
-      sql`select pg_notify('llame_run_control', ${JSON.stringify({ runId: seed.runId, kind: 'cancel' })})`,
+      sql`select pg_notify('stead_run_control', ${JSON.stringify({ runId: seed.runId, kind: 'cancel' })})`,
     );
     await new Promise((resolve) => setTimeout(resolve, 500));
     expect(executingInWorker(seed.runId)).toBe(true);

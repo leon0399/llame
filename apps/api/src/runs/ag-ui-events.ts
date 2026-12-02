@@ -5,12 +5,12 @@
  * reasoning, tool calls, notices) as `UiChunk`s; this module writes each one
  * as the AG-UI 1.0 events a client reads. The Chat is the AG-UI thread and the
  * Run is the AG-UI run. AG-UI messages are flat, so every text part and every
- * reasoning part is a message of its own, and a client that wants llame's
+ * reasoning part is a message of its own, and a client that wants Stead's
  * reply reads the events of one run in order: its reply id is the Run id, as
  * it was for the stream this replaces, and reloads read real message ids from
  * history.
  *
- * What AG-UI has no event for travels as `CUSTOM` events under the `llame.`
+ * What AG-UI has no event for travels as `CUSTOM` events under the `stead.`
  * prefix, and a failed tool call is a `TOOL_CALL_RESULT` whose `metadata`
  * carries the failure, because the result event has no error field.
  */
@@ -20,19 +20,19 @@ import { EventType, type AGUIEvent } from '@ag-ui/core';
 import type { UiChunk } from './run-event-chunks';
 
 /** `CUSTOM` event names this stream emits. */
-export const LLAME_CUSTOM_EVENT = {
+export const STEAD_CUSTOM_EVENT = {
   /** Per-reply metadata (`{ usage }`), merged into the reply's metadata. */
-  messageMetadata: 'llame.message-metadata',
-  capNotice: 'llame.cap-notice',
-  compactionFailed: 'llame.compaction-failed',
-  compactionDisabled: 'llame.compaction-disabled',
-  modelRetrying: 'llame.model-retrying',
-  modelSuperseded: 'llame.model-superseded',
+  messageMetadata: 'stead.message-metadata',
+  capNotice: 'stead.cap-notice',
+  compactionFailed: 'stead.compaction-failed',
+  compactionDisabled: 'stead.compaction-disabled',
+  modelRetrying: 'stead.model-retrying',
+  modelSuperseded: 'stead.model-superseded',
   /** The segment ended at a delivered message; the Run goes on. */
-  runDelivered: 'llame.run-delivered',
+  runDelivered: 'stead.run-delivered',
 } as const;
 
-/** The failure a `TOOL_CALL_RESULT` carries under `metadata.llame`. */
+/** The failure a `TOOL_CALL_RESULT` carries under `metadata.stead`. */
 export type ToolResultFailure = {
   error: true;
   cancelled?: true;
@@ -50,14 +50,14 @@ type RunIdentity = {
 };
 
 const NOTICE_EVENT_NAME = {
-  'data-cap-notice': LLAME_CUSTOM_EVENT.capNotice,
-  'data-compaction-failed': LLAME_CUSTOM_EVENT.compactionFailed,
-  'data-compaction-disabled': LLAME_CUSTOM_EVENT.compactionDisabled,
-  'data-model-retrying': LLAME_CUSTOM_EVENT.modelRetrying,
-  'data-run-delivered': LLAME_CUSTOM_EVENT.runDelivered,
+  'data-cap-notice': STEAD_CUSTOM_EVENT.capNotice,
+  'data-compaction-failed': STEAD_CUSTOM_EVENT.compactionFailed,
+  'data-compaction-disabled': STEAD_CUSTOM_EVENT.compactionDisabled,
+  'data-model-retrying': STEAD_CUSTOM_EVENT.modelRetrying,
+  'data-run-delivered': STEAD_CUSTOM_EVENT.runDelivered,
 } as const;
 
-/** What AG-UI has no event for: a `CUSTOM` event under the `llame.` prefix. */
+/** What AG-UI has no event for: a `CUSTOM` event under the `stead.` prefix. */
 function encodeCustom(
   chunk: Extract<UiChunk, { type: 'message-metadata' | `data-${string}` }>,
   runId: string,
@@ -66,13 +66,13 @@ function encodeCustom(
     chunk.type === 'message-metadata'
       ? {
           type: EventType.CUSTOM,
-          name: LLAME_CUSTOM_EVENT.messageMetadata,
+          name: STEAD_CUSTOM_EVENT.messageMetadata,
           value: chunk.messageMetadata,
         }
       : chunk.type === 'data-superseded'
         ? {
             type: EventType.CUSTOM,
-            name: LLAME_CUSTOM_EVENT.modelSuperseded,
+            name: STEAD_CUSTOM_EVENT.modelSuperseded,
             value: {
               messageIds: chunk.data.partIds.map((partId) =>
                 partMessageId(runId, partId),
@@ -157,7 +157,7 @@ function encodeToolCall(
   return [
     {
       ...(chunk.intent !== undefined && {
-        metadata: { llame: { intent: chunk.intent } },
+        metadata: { stead: { intent: chunk.intent } },
       }),
       type: EventType.TOOL_CALL_START,
       toolCallId,
@@ -198,7 +198,7 @@ function encodeToolResult(
   };
 
   return [
-    { ...result, content: chunk.errorText, metadata: { llame: failure } },
+    { ...result, content: chunk.errorText, metadata: { stead: failure } },
   ];
 }
 

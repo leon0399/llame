@@ -9,7 +9,7 @@ import { stopTool } from './stop';
 import { admitPinnedTarget, workspacePinDenied } from './workspace-pin';
 
 const REMOTE_BACKGROUND_REFUSAL =
-  'async and unlimited are supported only for bash commands on the llame host.';
+  'async and unlimited are supported only for bash commands on the Stead host.';
 
 /**
  * The daemon owns process execution on both host and configured Machines.

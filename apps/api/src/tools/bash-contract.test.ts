@@ -29,7 +29,7 @@ function sanitizeGap(
     result(stdout),
     { kind: 'code-units', limit: 64 },
     protectedValues,
-    { stdout: { endedByLlame: true, gapAt } },
+    { stdout: { endedByStead: true, gapAt } },
   );
 }
 

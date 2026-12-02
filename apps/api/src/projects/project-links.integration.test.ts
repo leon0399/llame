@@ -25,7 +25,7 @@ import { z } from 'zod';
 
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
@@ -145,7 +145,7 @@ describe('project repository links over HTTP', () => {
     const project = await request(owner.http)
       .post('/api/v1/projects')
       .set('Cookie', owner.cookie)
-      .send({ name: 'llame development' })
+      .send({ name: 'stead development' })
       .expect(201);
 
     projectId = projectSchema.parse(project.body).id;
@@ -153,7 +153,7 @@ describe('project repository links over HTTP', () => {
     const repository = await request(owner.http)
       .post('/api/v1/repositories')
       .set('Cookie', owner.cookie)
-      .send({ displayName: 'llame-core' })
+      .send({ displayName: 'stead-core' })
       .expect(201);
 
     repositoryId = repositorySchema.parse(repository.body).id;
@@ -171,7 +171,7 @@ describe('project repository links over HTTP', () => {
       owner.userId,
       (tx) =>
         tx`INSERT INTO checkouts (id, owner_user_id, repository_id, executor_id, path, kind, branch, origin)
-         VALUES (${checkoutId}, ${owner.userId}, ${repositoryId}, 'host', '/srv/llame', 'main', 'master', 'registered')`,
+         VALUES (${checkoutId}, ${owner.userId}, ${repositoryId}, 'host', '/srv/stead', 'main', 'master', 'registered')`,
     );
   });
 
@@ -191,7 +191,7 @@ describe('project repository links over HTTP', () => {
     expect(linkSchema.parse(response.body)).toMatchObject({
       projectId,
       repositoryId,
-      alias: 'llame-core',
+      alias: 'stead-core',
       isPrimary: false,
       isolation: 'inherit',
     });
@@ -204,7 +204,7 @@ describe('project repository links over HTTP', () => {
     expect(links).toHaveLength(1);
     expect(links[0]).toMatchObject({
       repositoryId,
-      alias: 'llame-core',
+      alias: 'stead-core',
       isPrimary: false,
       isolation: 'inherit',
       defaults: [],

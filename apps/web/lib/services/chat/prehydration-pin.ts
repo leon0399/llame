@@ -11,13 +11,13 @@ export const CHAT_SCROLLER_SELECTOR = '[role="log"] > div';
 declare global {
   interface Window {
     /** Stops the SSR pre-hydration bottom pin (see PREHYDRATION_PIN_SCRIPT). */
-    __llameChatPinStop?: () => void;
+    __steadChatPinStop?: () => void;
     /**
      * Set when the reader escaped the pre-hydration pin via wheel / touch /
      * key before React hydrated. ChatLoadOlder reads (and clears) this so its
      * mount pin does not yank them back to newest.
      */
-    __llameChatPinEscaped?: boolean;
+    __steadChatPinEscaped?: boolean;
   }
 }
 
@@ -31,10 +31,10 @@ declare global {
  * re-pinning on every DOM mutation while the HTML streams in.
  *
  * Hand-off, whichever comes first:
- * - ChatLoadOlder's mount layout effect calls `window.__llameChatPinStop`
+ * - ChatLoadOlder's mount layout effect calls `window.__steadChatPinStop`
  *   once React owns scroll positioning;
  * - user scroll intent (wheel / touch / scroll keys outside a text field)
- *   stops the pinning and sets `window.__llameChatPinEscaped`, so React
+ *   stops the pinning and sets `window.__steadChatPinEscaped`, so React
  *   skips its initial bottom pin — typing in the autofocused composer does
  *   not count;
  * - a hard timeout, so a hydration failure can never leave a page that
@@ -63,7 +63,7 @@ export const PREHYDRATION_PIN_SCRIPT = `(() => {
     onUserEscape();
   }
   function onUserEscape() {
-    window.__llameChatPinEscaped = true;
+    window.__steadChatPinEscaped = true;
     stop();
   }
   function pin() {
@@ -82,7 +82,7 @@ export const PREHYDRATION_PIN_SCRIPT = `(() => {
   addEventListener("touchstart", onUserEscape, true);
   addEventListener("keydown", onKeyEscape, true);
   observer.observe(document.documentElement, { childList: true, subtree: true });
-  window.__llameChatPinStop = stop;
+  window.__steadChatPinStop = stop;
   setTimeout(stop, 10000);
   pin();
 })()`;

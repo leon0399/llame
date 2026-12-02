@@ -52,8 +52,8 @@ describe('SkillsController', () => {
 
     const workspace: SkillCatalogEntry = {
       ...entry('workspace-only'),
-      sourceDirectory: '/work/project/.llame/skills',
-      skillDirectory: '/work/project/.llame/skills/workspace-only',
+      sourceDirectory: '/work/project/.stead/skills',
+      skillDirectory: '/work/project/.stead/skills/workspace-only',
     };
 
     const catalog: SkillCatalogPort = {

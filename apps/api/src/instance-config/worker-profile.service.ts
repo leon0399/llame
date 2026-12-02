@@ -5,10 +5,10 @@ import {
   InstanceConfigService,
   type InstanceConfigReader,
 } from './instance-config.service';
-import { type WorkerGroup } from './llame-config';
+import { type WorkerGroup } from './stead-config';
 
 /** Env var selecting the active worker profile; default `all` (every group, concurrency 1 — today's co-located behavior). */
-const WORKER_PROFILE_ENV = 'LLAME_WORKER_PROFILE';
+const WORKER_PROFILE_ENV = 'STEAD_WORKER_PROFILE';
 const DEFAULT_PROFILE = 'all';
 
 /** The only capability a worker entrypoint needs (#268). */
@@ -26,7 +26,7 @@ export type WorkerConcurrencyResolver = Pick<
  * simply the default `all` profile applied to the api process.
  *
  * Fail-closed at boot (constructor throws, same pattern as
- * InstanceConfigService): `LLAME_WORKER_PROFILE` naming a profile absent from
+ * InstanceConfigService): `STEAD_WORKER_PROFILE` naming a profile absent from
  * the configured `workers` map is a misconfiguration that must never
  * silently run zero consumers for a group nobody else covers.
  */

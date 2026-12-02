@@ -52,7 +52,7 @@ once, save the output to a file and take every thread id from it.
 ## Reading the output
 
 ```text
-# leon0399/llame#1418 OPEN head 2a263184 — feat: project repository links
+# usestead/stead#1418 OPEN head 2a263184 — feat: project repository links
 ## threads 1/7
 - PRRT_kwDOO_C_IM6v710b apps/web/.../project-repository-draft-row.tsx:76 [unresolved]
   @coderabbitai 2026-10-24 21:28Z

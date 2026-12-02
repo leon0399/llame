@@ -1,4 +1,4 @@
-# llame documentation
+# Stead documentation
 
 The directory is the audience. [SPEC.md](../SPEC.md) and
 [OpenSpec](../openspec/specs) own behavior; these pages are its readable
@@ -12,7 +12,7 @@ projection, and the spec wins any disagreement.
 | [adr](adr/AGENTS.md)                            | contributor                  | why hard-to-reverse architecture decisions were made     |
 | [research](research/index.md)                   | contributor                  | noncanonical prior art and studies                       |
 
-`product/` is written to be served to the assistant through a `llame://docs/`
-locator ([#1063](https://github.com/leon0399/llame/issues/1063));
+`product/` is written to be served to the assistant through a `stead://docs/`
+locator ([#1063](https://github.com/usestead/stead/issues/1063));
 `development/` and `research/` are not. Authoring rules are in
 [AGENTS.md](AGENTS.md).

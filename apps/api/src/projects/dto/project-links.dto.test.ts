@@ -21,7 +21,7 @@ const link = {
   ownerUserId: 'owner-a',
   projectId: PROJECT_ID,
   repositoryId: REPOSITORY_ID,
-  alias: 'llame',
+  alias: 'stead',
   isPrimary: false,
   isolation: 'inherit' as const,
   createdAt: INSTANT,
@@ -47,7 +47,7 @@ describe('project link DTOs', () => {
     expect(response).toMatchObject({
       id: link.id,
       repositoryId: REPOSITORY_ID,
-      alias: 'llame',
+      alias: 'stead',
       isPrimary: false,
       isolation: 'inherit',
       defaults: [

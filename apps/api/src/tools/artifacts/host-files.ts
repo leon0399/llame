@@ -9,7 +9,7 @@
  * writes the file again.
  *
  * `$TMPDIR` is shared, so the root is created private to this worker and
- * verified before every use: a symlinked or foreign-owned `llame/`, `chats/`,
+ * verified before every use: a symlinked or foreign-owned `stead/`, `chats/`,
  * Chat, or artifact directory would let another local user steer the writes
  * and the sweep. When a check fails, no file is written, reconciled, or
  * swept, and one warning is logged without the path.
@@ -82,14 +82,14 @@ export function hostFilesEnabled(config: ArtifactHostFilesConfig): boolean {
   return config.tools.allowed.includes('bash') && local !== undefined;
 }
 
-/** The Chat's artifact directory on the llame host (D10). */
+/** The Chat's artifact directory on the Stead host (D10). */
 export function artifactDirectory(chatId: string): string {
   return confined(chatsRoot(), join(chatId, 'artifacts'));
 }
 
-/** `$TMPDIR/llame/chats`: the parent of every Chat directory on this host. */
+/** `$TMPDIR/stead/chats`: the parent of every Chat directory on this host. */
 function chatsRoot(): string {
-  return join(tmpdir(), 'llame', 'chats');
+  return join(tmpdir(), 'stead', 'chats');
 }
 
 /**
@@ -97,14 +97,14 @@ function chatsRoot(): string {
  * means host files are refused for this process.
  */
 async function verifiedChatsRoot(): Promise<string | undefined> {
-  const parent = join(tmpdir(), 'llame');
+  const parent = join(tmpdir(), 'stead');
   const root = chatsRoot();
 
   try {
     await mkdir(parent, { recursive: true, mode: PRIVATE_MODE });
 
     // Check the parent before creating anything below it: `mkdir` follows a
-    // symlinked component, so a hostile `llame/` would otherwise get a
+    // symlinked component, so a hostile `stead/` would otherwise get a
     // `chats/` child of its target.
     if (!(await isPrivateDirectory(parent))) return refuseRoot();
     await mkdir(root, { recursive: true, mode: PRIVATE_MODE });
@@ -191,7 +191,7 @@ async function existingArtifactPartsDirectory(
     const artifactParts = confined(directory, `bash-${seq}`);
 
     if (
-      !(await isPrivateDirectory(join(tmpdir(), 'llame'))) ||
+      !(await isPrivateDirectory(join(tmpdir(), 'stead'))) ||
       !(await isPrivateDirectory(root)) ||
       !(await isPrivateDirectory(chatDirectory)) ||
       !(await isPrivateDirectory(directory)) ||

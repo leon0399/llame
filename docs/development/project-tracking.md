@@ -1,6 +1,6 @@
 # Project tracking
 
-The [llame delivery Project](https://github.com/users/leon0399/projects/2) owns
+The [Stead delivery Project](https://github.com/users/leon0399/projects/2) owns
 live delivery status. Derive delivery transitions from the corresponding GitHub
 PR's published draft, review, approval, merge, or closure state. Local commits,
 local reviews, and unpublished branch activity do not change Project status or

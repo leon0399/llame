@@ -12,9 +12,9 @@ compaction, but runs outside Vitest and does not need Postgres.
 - The configured `longcat-2.5-preview-free` model is available to the OpenCode Go
   gateway. The eval declares that provider and model in
   `apps/api/evals/compaction/eval.config.json`; it does not use the operator's
-  `llame.config.jsonc`.
+  `stead.config.jsonc`.
 
-The runner forces `LLAME_CONFIG_PATH` to that eval config and resolves the key
+The runner forces `STEAD_CONFIG_PATH` to that eval config and resolves the key
 through the production `{env:OPENCODE_GO_API_KEY}` interpolation. Do not paste
 the key into the config or a fixture.
 

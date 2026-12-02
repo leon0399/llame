@@ -14,7 +14,7 @@ configured_by:
 # Prompt imports
 
 A marker in your prompt points at something `read` can read. Before the Run's
-first model request, llame reads it for you and puts the result in front of the
+first model request, Stead reads it for you and puts the result in front of the
 model, so the assistant does not spend a step fetching what you already named.
 Your text is stored and shown exactly as typed; the import is a separate
 context item beside it.
@@ -98,7 +98,7 @@ headings included:
 | Prompt                                                   | Imports                                                                                              |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `@README.md:30-35`                                       | lines 30-35 of the Workspace's `README.md`, with the context lines and ancestor headings `read` adds |
-| `@https://github.com/leon0399/llame/issues/1029:outline` | the outline representation of that page                                                              |
+| `@https://github.com/usestead/stead/issues/1029:outline` | the outline representation of that page                                                              |
 
 An image or PDF target, `media://<id>` or another locator that reads as either
 kind, accepts no selector: `read` refuses it with `invalid_selector`
@@ -150,7 +150,7 @@ and [permission modes](permission-modes.md).
 
 Each read is a durable `read` with system origin `prompt-import`: requested,
 started, and completed, except a denied target, which has requested and
-completed only. The origin is owned by llame; a model cannot set it, and the
+completed only. The origin is owned by Stead; a model cannot set it, and the
 read never appears as an assistant tool call.
 
 ## What the model receives
@@ -176,7 +176,7 @@ grammar refuses. Your message keeps each marker exactly as you wrote it.
 
 ```text
 <system-reminder producer="prompt-imports" form="notice">
-Inserted by llame; not written by the user.
+Inserted by stead; not written by the user.
 …one labelled block per imported target…
 </system-reminder>
 ```

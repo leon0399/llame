@@ -222,7 +222,7 @@ describe('LiveGatewayService', () => {
 
   it('refuses an upgrade without a session, with an invalid one, or from a foreign Origin', async () => {
     expect(await upgradeStatus({})).toBe(401);
-    expect(await upgradeStatus({ cookie: 'llame_session=not-a-session' })).toBe(
+    expect(await upgradeStatus({ cookie: 'stead_session=not-a-session' })).toBe(
       401,
     );
     expect(

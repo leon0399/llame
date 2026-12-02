@@ -1,5 +1,5 @@
 /**
- * `McpServerClient.connectTransport` — the client llame builds for a Workspace
+ * `McpServerClient.connectTransport` — the client Stead builds for a Workspace
  * server of a Machine (remote-machines design D6). The transport here is an
  * in-memory `@ai-sdk/mcp` transport the test answers, which is the only seam
  * the Machine channel has: the hub owns the relayed transport and nothing else.
@@ -282,7 +282,7 @@ describe('McpServerClient.connectTransport', () => {
     await client.close();
   });
 
-  it('refuses a revision the SDK accepts but llame does not', async () => {
+  it('refuses a revision the SDK accepts but Stead does not', async () => {
     const transport = createFakeTransport();
 
     const connecting = McpServerClient.connectTransport({

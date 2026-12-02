@@ -2,7 +2,7 @@
   "name": "machine",
   "version": "0.0.2",
   "private": true,
-  "description": "llame-machine Rust daemon.",
+  "description": "stead-machine Rust daemon.",
   "scripts": {
     "build": "node scripts/build-daemon.mjs",
     "lint": "cargo fmt --all --check && cargo clippy --locked --workspace --all-targets --all-features -- -D warnings",

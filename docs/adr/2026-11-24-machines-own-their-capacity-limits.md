@@ -24,10 +24,10 @@ artifact size, and the output a tool result shows.
 The default limit is 32 running jobs. It protects against a Run that starts
 commands in a loop and does not control load. Load control through cgroups
 belongs to
-[resource limits for host commands through cgroups](https://github.com/leon0399/llame/issues/1663).
+[resource limits for host commands through cgroups](https://github.com/usestead/stead/issues/1663).
 A resource limit on the box is not daemon-local call policy, which stays
 excluded until
-[local policy enforced by the Machine daemon](https://github.com/leon0399/llame/issues/1827)
+[local policy enforced by the Machine daemon](https://github.com/usestead/stead/issues/1827)
 decides it.
 
 The OpenSpec change [rust-machine-daemon](../../openspec/changes/archive/2026-11-26-rust-machine-daemon/proposal.md)

@@ -30,7 +30,7 @@ let fetchMock: Mock<typeof fetch>;
 
 const initial: Personalization = {
   preferredName: null,
-  about: "Builds llame",
+  about: "Builds stead",
   responsePreferences: null,
   enabled: true,
   shareAccountIdentity: false,
@@ -48,7 +48,7 @@ describe("personalization mutation transport", () => {
   it("PATCHes the caller's profile through the generated authenticated endpoint", async () => {
     const input = {
       preferredName: null,
-      about: "Builds llame",
+      about: "Builds stead",
       responsePreferences: null,
       enabled: false,
     };

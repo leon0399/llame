@@ -26,8 +26,8 @@ let configPath: string;
 let defaultPromptPath: string;
 
 beforeEach(() => {
-  tmpDir = mkdtempSync(path.join(tmpdir(), 'llame-prompt-loader-'));
-  configPath = path.join(tmpDir, 'config', 'llame.config.json');
+  tmpDir = mkdtempSync(path.join(tmpdir(), 'stead-prompt-loader-'));
+  configPath = path.join(tmpDir, 'config', 'stead.config.json');
   defaultPromptPath = path.join(tmpDir, 'packaged', 'chat-default.md');
   mkdirSync(path.dirname(configPath), { recursive: true });
   mkdirSync(path.dirname(defaultPromptPath), { recursive: true });
@@ -1427,7 +1427,7 @@ function renderPackagedReadDescription(
   }).text;
 }
 
-describe('llame-owned tool description templates', () => {
+describe('Stead-owned tool description templates', () => {
   const engineList = { engines: [BRAVE_ENGINE_ITEM] };
 
   it('renders the packaged web_search engine list from the collection', () => {
@@ -1773,12 +1773,12 @@ describe('llame-owned tool description templates', () => {
         '`ssh://[user@]host[:port]/<absolute path>` `cwd`',
       );
       expect(rendered).toContain('as the remote login user');
-      expect(rendered).toContain('no function isolates llame users');
+      expect(rendered).toContain('no function isolates Stead users');
     }
   });
 
   it('renders the web_search objective, limits, and portable operators', () => {
-    // The packaged description is the only place llame vouches for a search
+    // The packaged description is the only place Stead vouches for a search
     // operator: the three it names hold on every engine or are enforced after
     // the response, and every other operator is a plain word somewhere.
     const model = { id: 'model' };

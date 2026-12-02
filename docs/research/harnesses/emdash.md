@@ -60,7 +60,7 @@ sources:
   Clause, BSL, or dual-license rider on the inspected file.[^emdash-license-l1-l7][^emdash-readme-l93-l95]
 
 **Status:** Source and documentation inspection only; nothing was run. Desktop
-meta-harness in llame's sense: it owns tasks, worktrees, and conversation
+meta-harness in Stead's sense: it owns tasks, worktrees, and conversation
 lifecycle while Claude Code, Codex, Cursor, OpenCode and peers stay provider
 CLIs (ACP or PTY). Neighbours: [Orca](./orca.md), [Zeron](./zeron.md),
 [Shipyard](./shipyard.md). High confidence on ACP/plugin and host-registry
@@ -72,7 +72,7 @@ contracts from in-repo ADRs; moderate on runtime durability without execution.
    own Git worktree and branch; the desktop coordinates providers, ACP chat,
    terminals, issue/PR flows, and **local plus remote SSH project
    hosts**.[^emdash-readme-l21-l40][^emdash-agents-l1-l6] Multi-host placement is
-   first-class beside worktrees. llame maps this to Workspace/checkout isolation
+   first-class beside worktrees. Stead maps this to Workspace/checkout isolation
    around a peer executor, not a second Chat authority.
 2. **ACP versus PTY execution paths.** Structured chat uses ACP: plugins expose
    provider ACP behavior, `packages/core` owns protocol/session state, and the
@@ -83,7 +83,7 @@ contracts from in-repo ADRs; moderate on runtime durability without execution.
    API; `SessionManager` is the conversation directory; `ConversationHandle` is
    the aggregate root; connection identity includes provider, cwd, and an env
    fingerprint via `createResourceCache`.[^emdash-acp-runtime-l7-l44] Same
-   split llame needs between Chat identity and executor process identity.
+   split Stead needs between Chat identity and executor process identity.
 4. **Honest agent status.** Docs list 37 providers and 23 ACP-capable ones.
    Status comes from hooks/plugins or ACP session summaries; Emdash does not
    infer status from terminal output.[^emdash-providers-l10-l32] Hooks install
@@ -96,17 +96,17 @@ contracts from in-repo ADRs; moderate on runtime durability without execution.
 6. **Best-effort cancellation across planes.** Desktop cancel means "stopped
    asking," not "no host effects." Orphaned host work may finish and re-enter
    through observation/adoption.[^emdash-adr0004-l1-l16] Applicable to any
-   llame adapter that forwards cancel over an unreliable wire.
+   Stead adapter that forwards cancel over an unreliable wire.
 
-**llame fit**
+**Stead fit**
 
 - High: items 2 to 4 for ACP peer adapters and completion/status honesty.
 - Moderate: items 1 and 5 for worktree/Workspace isolation and host truth.
-- Low: item 6 alone; llame already owns Run cancel semantics in Postgres.
+- Low: item 6 alone; Stead already owns Run cancel semantics in Postgres.
 - Avoid: treating Emdash SQLite tasks or ACP conversation handles as Chat/Run
-  identity. Peers remain executors; RLS stays in llame.
+  identity. Peers remain executors; RLS stays in Stead.
 
-**Caution:** Local-first SQLite has no llame-style tenant RLS boundary; agent
+**Caution:** Local-first SQLite has no Stead-style tenant RLS boundary; agent
 CLIs still send code to their providers.[^emdash-readme-l72-l80] Global hook
 installs mutate the owner's user-level agent config on every machine that runs
 Emdash.[^emdash-providers-l44-l56] Product marketing also lives at

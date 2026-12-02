@@ -34,7 +34,7 @@ sources:
 High-confidence reference for deferred meta-harness orchestration. Codex and
 Claude execute nodes in a caller-authored graph: later work under
 [VISION.md](../../../VISION.md#runs-are-the-unit-of-execution), not a dependency
-of llame's current single-agent knowledge loop.
+of Stead's current single-agent knowledge loop.
 
 **Study**
 
@@ -46,18 +46,18 @@ of llame's current single-agent knowledge loop.
 2. **F8: Explicit reconnect behavior.** The local ledger[^zeroshot-src-v2-run-ledger-sqlite-rs]
    appends events and updates the projection transactionally. The watch contract[^docs-reference-cluster-watch-md-l57-l83]
    specifies at-least-once delivery, cursor-based deduplication, and slow-consumer
-   closure with a resumable cursor. Compare those guarantees with llame's Run
+   closure with a resumable cursor. Compare those guarantees with Stead's Run
    reconnect behavior; keep PostgreSQL and pg-boss as its current authority.
 3. **F9: Bind roles outside model output.** An immutable node role plan[^zeroshot-src-native-v2-runner-plan-rs-l3-l69]
    rejects changed worker/instruction/runtime bindings and assigns verifier
    read-only versus worker/delivery exclusive workspace access. Informs future
-   peer adapters whose scope is resolved by llame, not by an agent's claimed role.
+   peer adapters whose scope is resolved by Stead, not by an agent's claimed role.
 
 **Caution:** A read-only workspace role alone is not proof of OS confinement.
 The local target[^docs-concepts-targets-md]
 uses the caller's worktree and host-user authority; the direct target delegates
 authentication to its deployment boundary. Its graph and local ledger do not
-provide llame's RLS tenancy or authorize cross-node execution transfer.
+provide Stead's RLS tenancy or authorize cross-node execution transfer.
 
 [^crates-openengine-cluster-server-src-graph-verifier-rs-l20-l79]: [graph verifier](https://github.com/the-open-engine/zeroshot/blob/e1d66438ccfd91e3296deea5482204baeacc7cee/crates/openengine-cluster-server/src/graph_verifier.rs#L20-L79)
 

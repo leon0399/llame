@@ -16,7 +16,7 @@ export const MAX_SKILL_SOURCES = 32;
 export const MAX_SOURCE_CHILDREN = 10_000;
 
 const SKILL_DOCUMENT_FILENAME = 'SKILL.md';
-const LLAME_SIDECAR_PATH = path.join('agents', 'llame.yaml');
+const STEAD_SIDECAR_PATH = path.join('agents', 'stead.yaml');
 const OPENAI_SIDECAR_PATH = path.join('agents', 'openai.yaml');
 
 /** A scheme with its authority separator, at the start of a source path. */
@@ -419,11 +419,11 @@ export class SkillCatalog {
     packageDirectory: string,
     frontmatter: UnknownRecord,
   ): boolean | 'invalid' {
-    const llame = this.readSidecarControl(
-      joinCatalogPath(packageDirectory, LLAME_SIDECAR_PATH),
+    const stead = this.readSidecarControl(
+      joinCatalogPath(packageDirectory, STEAD_SIDECAR_PATH),
     );
 
-    if (llame !== 'absent') return llame;
+    if (stead !== 'absent') return stead;
 
     const declared = readFrontmatterInvocationControl(frontmatter);
 

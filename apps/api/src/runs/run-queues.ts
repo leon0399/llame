@@ -7,7 +7,7 @@
  * and the worker share lives here.
  */
 
-import { type LlameConfig } from '../instance-config/llame-config';
+import { type SteadConfig } from '../instance-config/stead-config';
 import { runsChannel, type RunJob } from '../queue/generated/queue-protocol';
 import { defineQueue, type QueueDefinition } from '../queue/queue';
 
@@ -34,7 +34,7 @@ export const RUNS_QUEUE = defineQueue<RunJob>({
  * value by calling this instead of referencing RUNS_QUEUE directly.
  */
 export function runsQueueDefinition(
-  config: LlameConfig,
+  config: SteadConfig,
 ): QueueDefinition<RunJob> {
   return {
     ...RUNS_QUEUE,
@@ -76,7 +76,7 @@ export const RUN_EXECUTION_CEILING_SECONDS = 86_100;
  * resolved once at boot by InstanceConfigService (openspec/changes/
  * instance-config) — this is a plain passthrough.
  */
-export function runTimeoutSeconds(config: LlameConfig): number | null {
+export function runTimeoutSeconds(config: SteadConfig): number | null {
   return config.runs.timeoutSeconds;
 }
 
@@ -88,6 +88,6 @@ export function runTimeoutSeconds(config: LlameConfig): number | null {
  * heartbeatSeconds/2 while the handler runs; there is no application
  * heartbeat code to schedule.
  */
-export function heartbeatSeconds(config: LlameConfig): number {
+export function heartbeatSeconds(config: SteadConfig): number {
   return config.runs.heartbeatSeconds;
 }

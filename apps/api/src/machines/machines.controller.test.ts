@@ -19,7 +19,7 @@ import { type MachineStatusView } from './machines-status';
 import { MachinesStatusRepository } from './machines-status.repository';
 
 const MACHINES: MachinesConfig = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { devl: { destination: 'box' } },
 };
 

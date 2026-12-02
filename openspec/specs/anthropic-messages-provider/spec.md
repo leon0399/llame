@@ -3,7 +3,7 @@
 ## Purpose
 
 Execute Claude models through Anthropic's Messages wire — at Anthropic or at
-any operator-supplied endpoint that speaks it — under llame's existing
+any operator-supplied endpoint that speaks it — under Stead's existing
 configuration, execution, telemetry, and failure contracts. Destination
 selection, the operator-owned configuration posture, credential handling, and
 the per-model provider-options channel are owned by `provider-api-selection`
@@ -27,7 +27,7 @@ contract, so the blocks of that prefix do not replay. The reasoning-replay switc
 the adapter MUST stay on as a client invariant, so the `providerOptions` of an
 operator cannot turn replay off.
 
-Apart from the model rule of `reasoning-output`, llame MUST NOT prune thinking
+Apart from the model rule of `reasoning-output`, Stead MUST NOT prune thinking
 blocks in the retained context. The Messages API filters them and keeps the
 blocks that the model needs. It bills input tokens only for the blocks that it
 shows to the model. Replayed blocks MUST be complete and unchanged. The consecutive
@@ -39,11 +39,11 @@ replay needs.
 
 A replay MUST be safe when the prefix above it changes. A thinking block stays
 valid only while the earlier messages stay the same. The top-level `system`
-prompt and the `tools` MUST also stay the same for it. llame rewrites that prefix on compaction and on
+prompt and the `tools` MUST also stay the same for it. Stead rewrites that prefix on compaction and on
 prompt-receipt changes. Thus each request that carries adaptive thinking MUST
 tell the provider explicitly to drop the blocks whose bound prefix no longer
 matches. It MUST NOT depend on the default enforcement of the account. The
-thinking block binding belongs to llame, not to the operator. It is a reserved key
+thinking block binding belongs to Stead, not to the operator. It is a reserved key
 under the rule of `provider-api-selection`. Thus the client strips any value that
 the `providerOptions` of an operator put at it, and sets it only on the adaptive
 shape. The provider documents the instruction with adaptive and manual-budget
@@ -104,7 +104,7 @@ A response with no thinking output MUST stay a successful run.
 
 - **WHEN** the `providerOptions` of a model entry put any value at the thinking block binding (error, drop, or `null`), with or without a thinking type
 - **THEN** the client strips that value before composition
-- **AND** a request that carries adaptive thinking still carries the drop instruction of llame
+- **AND** a request that carries adaptive thinking still carries the drop instruction of Stead
 - **AND** a request with no thinking configuration carries no thinking object that holds only the instruction
 
 #### Scenario: A request without adaptive thinking carries no drop instruction
@@ -118,18 +118,18 @@ A response with no thinking output MUST stay a successful run.
 
 - **WHEN** a later request returns to the model that produced a persisted thinking block, after a turn on another model
 - **THEN** the block of that model replays unchanged
-- **AND** llame does not change it to plain text or strip it
+- **AND** Stead does not change it to plain text or strip it
 
 #### Scenario: A model switch omits earlier blocks
 
 - **WHEN** a later request uses a different model than the model that produced a persisted thinking block
 - **THEN** the request does not carry that block
-- **AND** llame does not change it to plain text
+- **AND** Stead does not change it to plain text
 
-#### Scenario: llame does not prune prior thinking
+#### Scenario: Stead does not prune prior thinking
 
 - **WHEN** the retained model context of a chat holds signed thinking blocks from earlier completed turns on the model of the request
-- **THEN** llame replays them and removes none of them
+- **THEN** Stead replays them and removes none of them
 - **AND** the provider decides which blocks it keeps and bills
 
 #### Scenario: A compacted prefix's blocks are not replayed
@@ -142,7 +142,7 @@ A response with no thinking output MUST stay a successful run.
 
 - **WHEN** the model emits a redacted thinking block
 - **THEN** the block replays unchanged on the continuation
-- **AND** llame does not try to decode or show the redacted payload
+- **AND** Stead does not try to decode or show the redacted payload
 
 #### Scenario: Withheld thinking text is persisted with its signature
 
@@ -187,11 +187,11 @@ time under the existing failure contract rather than being detected at boot.
 - **THEN** the request carries the top-level ephemeral cache control with the
   provider's default lifetime
 
-#### Scenario: llame places no cache breakpoints
+#### Scenario: Stead places no cache breakpoints
 
-- **WHEN** llame renders a request
-- **THEN** no content block authored by llame carries a cache-control marker
-- **AND** the breakpoint count does not depend on llame logic
+- **WHEN** Stead renders a request
+- **THEN** no content block authored by Stead carries a cache-control marker
+- **AND** the breakpoint count does not depend on Stead logic
 
 #### Scenario: A cacheable stable prefix is re-served from cache
 
@@ -349,11 +349,11 @@ of its own.
 - **THEN** the existing unsupported-effort response applies
 - **AND** no Anthropic request is made
 
-#### Scenario: No llame-owned effort vocabulary is introduced
+#### Scenario: No Stead-owned effort vocabulary is introduced
 
 - **WHEN** an operator authors effort levels
 - **THEN** the declared values are the only ones the provider receives
-- **AND** no llame-defined level names are substituted
+- **AND** no Stead-defined level names are substituted
 
 ### Requirement: Structured output uses the adapter's structured-output path
 
@@ -361,7 +361,7 @@ Schema-constrained auxiliary generation through an `anthropic-messages` provider
 SHALL request a JSON response format from the adapter and let the adapter select
 the provider's mechanism: the native output format on models its capability
 table marks as supporting it, and the adapter's own JSON tool with a required
-tool choice otherwise. llame itself SHALL NOT author a named or required tool
+tool choice otherwise. Stead itself SHALL NOT author a named or required tool
 choice to obtain structured output, because the current flagship models (Claude
 Fable 5.1 and Mythos 5.1) reject forced tool use and every model rejects it
 under manual extended thinking, and SHALL NOT add a prompt-injected schema,
@@ -380,13 +380,13 @@ provider.
   forced tool choice
 - **AND** the returned object is validated against the schema
 
-#### Scenario: llame never authors a forced tool choice for structured output
+#### Scenario: Stead never authors a forced tool choice for structured output
 
 - **WHEN** a schema-constrained object is requested through an
   `anthropic-messages` provider
 - **THEN** any named or required tool choice on the request was placed by the
-  adapter's own JSON-tool path, never by llame
-- **AND** llame's request carries the JSON response format only
+  adapter's own JSON-tool path, never by Stead
+- **AND** Stead's request carries the JSON response format only
 
 #### Scenario: A rejected structured generation falls through to the caller
 
