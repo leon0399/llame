@@ -249,6 +249,9 @@ export const ForceConfirmation: Story = {
         dialog.getByText(/Detached commits can become unreachable/),
       ).toBeVisible();
       expect(dialog.getByText(/Symlinks are unlinked/)).toBeVisible();
+      expect(
+        dialog.getByText(/Commits stored only in submodules can be lost/),
+      ).toBeVisible();
     });
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(

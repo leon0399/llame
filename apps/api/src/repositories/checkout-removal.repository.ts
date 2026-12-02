@@ -46,6 +46,7 @@ export class CheckoutRemovalRepository {
         and(
           eq(checkouts.ownerUserId, ownerUserId),
           eq(checkouts.id, checkout.parentCheckoutId),
+          eq(checkouts.repositoryId, checkout.repositoryId),
           eq(checkouts.kind, 'main'),
           eq(checkouts.executorId, checkout.executorId),
         ),
@@ -78,6 +79,7 @@ export class CheckoutRemovalRepository {
           or(
             eq(chats.workspaceRoot, checkout.path),
             sql`starts_with(${chats.workspaceRoot}, ${checkout.path + '/'})`,
+            sql`starts_with(${checkout.path}, rtrim(${chats.workspaceRoot}, '/') || '/')`,
             inArray(chats.id, leaseChats),
           ),
         ),

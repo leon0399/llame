@@ -109,7 +109,7 @@ const ACTION_COPY = {
     title: "Force remove worktree?",
     label: "Force remove",
     warning:
-      "Staged, unstaged, untracked and submodule files can be discarded. Detached commits can become unreachable. Force does not bypass host policy, active Runs/jobs or locks.",
+      "Staged, unstaged, untracked and submodule files can be discarded. Commits stored only in submodules can be lost. Detached commits can become unreachable. Force does not bypass host policy, active Runs/jobs or locks.",
   },
   unregister: {
     title: "Unregister checkout?",
@@ -148,8 +148,8 @@ function ActionDescription({
       {action === "unregister" ? null : (
         <span className="block">
           Latest known ref: {ref}. {freshness} The worktree entry and its Git
-          registration are removed. Attached branches remain. Symlinks are
-          unlinked; their targets remain untouched.
+          registration are removed. Attached worktree branches remain. Symlinks
+          are unlinked; their targets remain untouched.
         </span>
       )}
       <span className="block">{ACTION_COPY[action].warning}</span>

@@ -27,7 +27,7 @@ service GitService {
   rpc ListWorktrees(ListWorktreesRequest) returns (ListWorktreesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  // DeleteWorktree removes a registered worktree without force.
+  // DeleteWorktree removes a registered worktree. Explicit force bypasses Git-state vetoes.
   rpc DeleteWorktree(DeleteWorktreeRequest) returns (DeleteWorktreeResponse) {}
 }
 

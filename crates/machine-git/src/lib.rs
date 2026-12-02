@@ -2253,6 +2253,179 @@ mod tests {
         assert!(!String::from_utf8_lossy(&listed.stdout).contains(target.to_str().unwrap()));
     }
 
+    fn run_fixture_git(directory: &Path, args: &[&str]) -> std::process::Output {
+        let output = fixture_git()
+            .arg("-C")
+            .arg(directory)
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        output
+    }
+
+    fn submodule_removal_fixture(temp: &tempfile::TempDir) -> (Arc<Git>, PathBuf, PathBuf) {
+        let (git, repository) = inventory_git_fixture(temp);
+        let source = temp.path().join("module-source");
+        fs::create_dir(&source).unwrap();
+        run_fixture_git(&source, &["init", "-q"]);
+        commit_fixture(&source);
+        commit_fixture(&repository);
+        run_fixture_git(
+            &repository,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                source.to_str().unwrap(),
+                "module",
+            ],
+        );
+        commit_fixture(&repository);
+        let target = repository.parent().unwrap().join("module-target");
+        run_fixture_git(
+            &repository,
+            &[
+                "worktree",
+                "add",
+                "-b",
+                "module-kept",
+                target.to_str().unwrap(),
+            ],
+        );
+        (git, repository, target)
+    }
+
+    #[tokio::test]
+    async fn worktree_removal_preserves_clean_submodule_local_history_until_force() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository, target) = submodule_removal_fixture(&temp);
+        run_fixture_git(
+            &target,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "update",
+                "--init",
+            ],
+        );
+        let module = target.join("module");
+        let original = run_fixture_git(&module, &["rev-parse", "HEAD"]);
+        let original = String::from_utf8(original.stdout).unwrap();
+        run_fixture_git(&module, &["config", "user.name", "Test"]);
+        run_fixture_git(&module, &["config", "user.email", "test@example.invalid"]);
+        run_fixture_git(&module, &["checkout", "-b", "unpublished"]);
+        fs::write(module.join("private.txt"), "unpublished history").unwrap();
+        run_fixture_git(&module, &["add", "private.txt"]);
+        run_fixture_git(&module, &["commit", "-qm", "Unpublished submodule commit"]);
+        let unpublished = run_fixture_git(&module, &["rev-parse", "unpublished"]).stdout;
+        run_fixture_git(&module, &["checkout", "--detach", original.trim()]);
+        assert!(
+            run_fixture_git(
+                &target,
+                &["status", "--porcelain", "--ignore-submodules=none"]
+            )
+            .stdout
+            .is_empty()
+        );
+        let native = fixture_git()
+            .arg("-C")
+            .arg(&repository)
+            .args(["worktree", "remove"])
+            .arg(&target)
+            .output()
+            .unwrap();
+        assert!(!native.status.success());
+        assert!(String::from_utf8_lossy(&native.stderr).contains("submodule"));
+        let ordinary = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                repository: repository.to_string_lossy().into_owned(),
+                request_id: "submodule-ordinary".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: false,
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(ordinary.result, Some(DeleteResult::Failure(_))));
+        assert_eq!(
+            run_fixture_git(&module, &["rev-parse", "unpublished"]).stdout,
+            unpublished
+        );
+        let forced = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                repository: repository.to_string_lossy().into_owned(),
+                request_id: "submodule-forced".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: true,
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(forced.result, Some(DeleteResult::Deleted(_))));
+        assert!(!target.exists());
+    }
+
+    #[tokio::test]
+    async fn worktree_removal_permits_uninitialized_submodules() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository, target) = submodule_removal_fixture(&temp);
+        let result = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                repository: repository.to_string_lossy().into_owned(),
+                request_id: "uninitialized-submodule".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: false,
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(result.result, Some(DeleteResult::Deleted(_))));
+        assert!(!target.exists());
+    }
+
+    #[tokio::test]
+    async fn worktree_removal_requires_force_to_clean_a_missing_directory() {
+        let _path_lock = PATH_LOCK.lock().await;
+        let temp = tempfile::tempdir().unwrap();
+        let (git, repository, target) = worktree_removal_fixture(&temp);
+        fs::remove_dir_all(&target).unwrap();
+        let ordinary = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                repository: repository.to_string_lossy().into_owned(),
+                request_id: "missing-ordinary".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: false,
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(ordinary.result, Some(DeleteResult::Failure(_))));
+        let listing = run_fixture_git(&repository, &["worktree", "list", "--porcelain"]);
+        assert!(String::from_utf8_lossy(&listing.stdout).contains(target.to_str().unwrap()));
+        let forced = git
+            .delete_worktree(Request::new(DeleteWorktreeRequest {
+                repository: repository.to_string_lossy().into_owned(),
+                request_id: "missing-forced".into(),
+                path: target.to_string_lossy().into_owned(),
+                force: true,
+            }))
+            .await
+            .unwrap()
+            .into_inner();
+        assert!(matches!(forced.result, Some(DeleteResult::Deleted(_))));
+        let listing = run_fixture_git(&repository, &["worktree", "list", "--porcelain"]);
+        assert!(!String::from_utf8_lossy(&listing.stdout).contains(target.to_str().unwrap()));
+    }
+
     #[tokio::test]
     async fn worktree_removal_force_respects_lock() {
         let _path_lock = PATH_LOCK.lock().await;

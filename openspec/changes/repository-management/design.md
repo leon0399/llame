@@ -103,7 +103,9 @@ Develop in the supplied isolated worktree. Use disposable Git repositories, isol
 Ship live reads independently first, then the small force-removal API, then
 management UI. The removal change needs no schema migration. Do not deploy or
 modify the live installation during development. Reuse the reserved unreleased
-protocol version across stack layers. Rollback restores the ordinary removal
+protocol version across stack layers. Release the Hub and Machine daemon together
+for protocol 11. Old released daemons fail closed as update-required.
+Rollback restores the ordinary removal
 API and does not require database repair.
 
 ## Revision history

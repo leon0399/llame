@@ -647,6 +647,35 @@ describe('WorktreeRemovalService', () => {
     expect(locate).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])(
+    'refuses a denied parent before any Git read or removal (force=%s)',
+    async (force) => {
+      const source = clone();
+      const { directory } = worktree(source, 'llame/x');
+      runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+      rowOf(checkoutRow(directory));
+      const executorsOf = executors();
+      const state = vi.spyOn(executorsOf, 'state');
+      const remove = vi.spyOn(executorsOf, 'removeWorktree');
+
+      const { removal, deleteCheckout } = service({
+        executors: executorsOf,
+        group: { allow: true, reject: [{ field: 'path', regex: '/llame$' }] },
+      });
+
+      await expect(
+        failureOf(removal.remove('owner-1', 'checkout-1', force)),
+      ).resolves.toMatchObject({
+        code: 'permission_denied',
+        status: 403,
+      });
+      expect(state).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      expect(deleteCheckout).not.toHaveBeenCalled();
+      expect(existsSync(directory)).toBe(true);
+    },
+  );
+
   it('removes a worktree the group allows by its canonical stored locator', async () => {
     const source = clone();
     const { directory } = worktree(source, 'llame/x');
@@ -698,18 +727,25 @@ describe('WorktreeRemovalService', () => {
     expect(locate).not.toHaveBeenCalled();
   });
 
-  it('answers a missing or foreign row as not found', async () => {
-    rowOf(undefined);
-    const { removal } = service();
+  it.each([false, true])(
+    'answers a missing or foreign row as not found (force=%s)',
+    async (force) => {
+      rowOf(undefined);
+      const executorsOf = executors();
+      const remove = vi.spyOn(executorsOf, 'removeWorktree');
+      const { removal, deleteCheckout } = service({ executors: executorsOf });
 
-    await expect(
-      failureOf(removal.remove('owner-1', 'checkout-1')),
-    ).resolves.toStrictEqual({
-      code: 'not_found',
-      status: 404,
-      message: 'Repository record not found',
-    });
-  });
+      await expect(
+        failureOf(removal.remove('owner-1', 'checkout-1', force)),
+      ).resolves.toStrictEqual({
+        code: 'not_found',
+        status: 404,
+        message: 'Repository record not found',
+      });
+      expect(remove).not.toHaveBeenCalled();
+      expect(deleteCheckout).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a main checkout through this route', async () => {
     const source = clone();

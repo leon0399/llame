@@ -173,6 +173,62 @@ it('hides another owner checkout and activity', async () => {
   });
 });
 
+it('protects an ancestor Workspace without matching sibling prefixes', async () => {
+  const f = await fixture();
+  await tenantDb.runAs(f.owner, async (tx) => {
+    await tx.insert(runs).values({
+      chatId: f.otherChatId,
+      userId: f.owner,
+      modelId: 'fixture',
+      selector: 'fixture',
+    });
+    const repository = new CheckoutRemovalRepository(tx);
+    const before = await repository.lockCheckoutChats(f.owner, f.checkout);
+    expect(before).not.toContain(f.otherChatId);
+    expect(await repository.hasActiveCheckoutWork(f.owner, before)).toBe(false);
+    await tx
+      .update(chats)
+      .set({ workspaceRoot: 'machine://fixture/' })
+      .where(eq(chats.id, f.otherChatId));
+    const after = await repository.lockCheckoutChats(f.owner, f.checkout);
+    expect(after).toContain(f.otherChatId);
+    expect(await repository.hasActiveCheckoutWork(f.owner, after)).toBe(true);
+  });
+});
+
+it('refuses a recorded parent from a different repository', async () => {
+  const f = await fixture();
+  await tenantDb.runAs(f.owner, async (tx) => {
+    const otherRepository = crypto.randomUUID();
+    const otherParent = crypto.randomUUID();
+    await tx.insert(repositories).values({
+      id: otherRepository,
+      ownerUserId: f.owner,
+      displayName: 'other',
+    });
+    await tx.insert(checkouts).values({
+      id: otherParent,
+      repositoryId: otherRepository,
+      ownerUserId: f.owner,
+      executorId: 'fixture',
+      path: 'machine://fixture/other',
+      kind: 'main',
+      origin: 'registered',
+    });
+
+    const [changed] = await tx
+      .update(checkouts)
+      .set({ parentCheckoutId: otherParent })
+      .where(eq(checkouts.id, f.checkout.id))
+      .returning();
+
+    if (changed === undefined) throw new Error('Checkout fixture disappeared.');
+    expect(
+      await new CheckoutRemovalRepository(tx).parentPath(f.owner, changed),
+    ).toBeUndefined();
+  });
+});
+
 it('holds the existing Chat fence against new Run insertion until removal finishes', async () => {
   const f = await fixture();
 
