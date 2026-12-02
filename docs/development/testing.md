@@ -18,6 +18,16 @@ configuration, so one `test:coverage` run measures a workspace's logic and its
 rendered components together. A browser is therefore required for their
 `test:coverage` but not for `test`, which runs the `unit` project alone.
 
+On Linux the `storybook` dev shell supplies that browser:
+`nix develop .#storybook --command pnpm --filter <ws> test:stories`. It points
+`PLAYWRIGHT_BROWSERS_PATH` at a Chromium build the flake patches for the Nix
+store, so a host without Chromium's system libraries runs the same suites as
+CI. The shell follows the `playwright` catalog pin, so bumping that entry means
+bumping the revision and archive hashes in `flake.nix`. `playwright install` is
+neither needed nor possible inside it. Both automated suites run headless, and
+a headed run still needs the full Chromium build, which the shell does not
+carry.
+
 The merged report keys each statement by its remapped source location, and the
 two projects remap through different transforms (Vite's SSR transform in Node,
 Next's SWC plus the browser transform in Chromium). A file both projects execute

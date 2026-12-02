@@ -82,3 +82,16 @@ jobs:
           fi
           exit "$status"
           EOF
+
+      # The storybook shell carries a Chromium build the flake patches for the
+      # store. Building it is the only automated check on the pinned Playwright
+      # revision and archive hashes, which a Playwright bump can otherwise
+      # leave stale until a browser test fails on a contributor's machine.
+      - name: Story-test browser launches
+        run: |
+          nix develop .#storybook --command bash -euo pipefail <<'EOF'
+          browser=$(echo "$PLAYWRIGHT_BROWSERS_PATH"/chromium_headless_shell-*/chrome-linux/headless_shell)
+          test -x "$browser"
+          "$browser" --no-sandbox --dump-dom about:blank | grep -qi '<html'
+          echo "launched $browser"
+          EOF
