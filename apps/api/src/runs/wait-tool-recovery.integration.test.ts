@@ -36,7 +36,7 @@ vi.setConfig({ testTimeout: 90_000 });
 
 describe('wait tool native-queue recovery', () => {
   let harness: WorkerHarness | undefined;
-  const queueSchema = `${process.env.LLAME_TEST_SCHEMA_PREFIX ?? 'llame_t'}_wait_recovery_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  const queueSchema = `${process.env.STEAD_TEST_SCHEMA_PREFIX ?? 'stead_t'}_wait_recovery_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   const daemons: Array<LocalDaemon> = [];
   const directories: Array<string> = [];
 

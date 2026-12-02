@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import type {
   HeaderPart,
   RenderedRequestHeaders,

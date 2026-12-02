@@ -1,4 +1,4 @@
-//! Drives the built `llame-machine` binary through `attach --stdio`, the way
+//! Drives the built `stead-machine` binary through `attach --stdio`, the way
 //! the installation does, with an isolated config and state directory.
 
 #![allow(
@@ -56,7 +56,7 @@ impl Machine {
 
     /// The conventional Machine instruction file beside `config.toml`.
     pub fn instruction_file(&self) -> PathBuf {
-        self.config_dir().canonicalize().unwrap().join("LLAME.md")
+        self.config_dir().canonicalize().unwrap().join("STEAD.md")
     }
 
     pub fn state_dir(&self) -> PathBuf {
@@ -64,14 +64,14 @@ impl Machine {
     }
 
     fn command(&self) -> std::process::Command {
-        self.command_with_binary(env!("CARGO_BIN_EXE_llame-machine"))
+        self.command_with_binary(env!("CARGO_BIN_EXE_stead-machine"))
     }
 
     fn command_with_binary(&self, binary: &str) -> std::process::Command {
         let mut command = std::process::Command::new(binary);
         command
-            .env("LLAME_MACHINE_CONFIG_DIR", self.config_dir())
-            .env("LLAME_MACHINE_STATE_DIR", self.state_dir());
+            .env("STEAD_MACHINE_CONFIG_DIR", self.config_dir())
+            .env("STEAD_MACHINE_STATE_DIR", self.state_dir());
         command
     }
 
@@ -114,7 +114,7 @@ impl Machine {
     /// One `attach --stdio` child whose `PATH` is replaced, so a test can put
     /// a shim program in front of the real one.
     pub async fn attach_with_path(&self, path: Option<&Path>) -> (Child, Channel) {
-        self.attach_with_binary_and_path(env!("CARGO_BIN_EXE_llame-machine"), path)
+        self.attach_with_binary_and_path(env!("CARGO_BIN_EXE_stead-machine"), path)
             .await
     }
 
@@ -128,7 +128,7 @@ impl Machine {
 
     /// One `attach --stdio` child that also receives the given environment variables.
     pub async fn attach_with_env(&self, env: &[(&str, &Path)]) -> (Child, Channel) {
-        self.attach_with_environment(env!("CARGO_BIN_EXE_llame-machine"), None, env)
+        self.attach_with_environment(env!("CARGO_BIN_EXE_stead-machine"), None, env)
             .await
     }
 
@@ -157,7 +157,7 @@ impl Machine {
 
     /// One `attach --stdio` child and a gRPC channel over its stdio.
     pub async fn attach(&self) -> (Child, Channel) {
-        self.attach_with_binary(env!("CARGO_BIN_EXE_llame-machine"))
+        self.attach_with_binary(env!("CARGO_BIN_EXE_stead-machine"))
             .await
     }
 

@@ -333,7 +333,7 @@ const strykerLogFile = "stryker.log";
 
 /** SQL fixtures copied into the API project so Stryker includes them. */
 const strykerSqlFixtureDirectoryPrefix = "stryker-sql-fixtures-";
-const strykerSqlFixtureEnv = "LLAME_STRYKER_SQL_FIXTURE_DIR";
+const strykerSqlFixtureEnv = "STEAD_STRYKER_SQL_FIXTURE_DIR";
 const strykerSqlFixtures = [
   ["docker/postgres/initdb/03-vector-extension.sql", "03-vector-extension.sql"],
   ["docker/postgres/rls-function-owner.sql", "rls-function-owner.sql"],

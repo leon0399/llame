@@ -8,7 +8,7 @@ import {
 } from '../db/schema';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type Db, type TenantDbService } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { asDouble } from '../testing/support';
 import { type RunDispatchService } from './run-dispatch.service';

@@ -10,7 +10,7 @@ import {
 } from './workspace-mcp-config';
 
 async function workspace(): Promise<string> {
-  return mkdtemp(path.join(tmpdir(), 'llame-workspace-mcp-'));
+  return mkdtemp(path.join(tmpdir(), 'stead-workspace-mcp-'));
 }
 
 async function writeJson(file: string, value: UnknownRecord): Promise<void> {
@@ -45,7 +45,7 @@ function unavailable(
 }
 
 describe('readWorkspaceMcpConfig', () => {
-  it('merges .llame over .mcp.json and resolves portable entries', async () => {
+  it('merges .stead over .mcp.json and resolves portable entries', async () => {
     const root = await workspace();
     await writeJson(path.join(root, '.mcp.json'), {
       mcpServers: {
@@ -53,7 +53,7 @@ describe('readWorkspaceMcpConfig', () => {
         base: { command: 'base-only', cwd: 'children' },
       },
     });
-    await writeJson(path.join(root, '.llame', 'mcp.json'), {
+    await writeJson(path.join(root, '.stead', 'mcp.json'), {
       mcpServers: {
         shared: { command: 'workspace-command', args: ['--literal'] },
         remote: { type: 'http', url: 'https://example.test/mcp' },
@@ -83,7 +83,7 @@ describe('readWorkspaceMcpConfig', () => {
     expect(Object.hasOwn(base.definition, 'env')).toBe(false);
     expect(Object.hasOwn(remote.definition, 'headers')).toBe(false);
     expect(
-      entries.find((entry) => entry.id === '.llame/mcp.json'),
+      entries.find((entry) => entry.id === '.stead/mcp.json'),
     ).toBeUndefined();
     expect(shared.protectedValues).toEqual([]);
     expect(base.protectedValues).toEqual([]);
@@ -128,7 +128,7 @@ describe('readWorkspaceMcpConfig', () => {
       CWD: 'cwd-secret',
       INNER: 'inner-value',
       OUTER: '${INNER}',
-      LLAME_AMBIENT_ONLY: 'ambient-secret',
+      STEAD_AMBIENT_ONLY: 'ambient-secret',
     });
 
     const local = configured(entries, 'local');
@@ -151,7 +151,7 @@ describe('readWorkspaceMcpConfig', () => {
       FALLBACK: 'literal-default',
       RESOLVED: 'env-secret-value',
     });
-    expect(local.definition.env).not.toHaveProperty('LLAME_AMBIENT_ONLY');
+    expect(local.definition.env).not.toHaveProperty('STEAD_AMBIENT_ONLY');
     expect(local.protectedValues).toEqual([
       'env-secret-value',
       token,
@@ -273,7 +273,7 @@ describe('readWorkspaceMcpConfig', () => {
   it('reports malformed files while retaining valid entries from the other source', async () => {
     const root = await workspace();
     await writeFile(path.join(root, '.mcp.json'), '{', 'utf8');
-    await writeJson(path.join(root, '.llame', 'mcp.json'), {
+    await writeJson(path.join(root, '.stead', 'mcp.json'), {
       mcpServers: { local: { command: 'server' } },
     });
 
@@ -303,7 +303,7 @@ describe('readWorkspaceMcpConfig', () => {
       'has an invalid mcpServers object',
     );
     expect(
-      badWrapper.find((entry) => entry.id === '.llame/mcp.json'),
+      badWrapper.find((entry) => entry.id === '.stead/mcp.json'),
     ).toBeUndefined();
   });
 

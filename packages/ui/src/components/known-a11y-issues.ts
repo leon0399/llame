@@ -20,7 +20,7 @@
  * pairings. The fix is a design-token change (app-wide blast radius), tracked
  * separately; spread this into the affected story's `parameters` until then.
  *
- * @see https://github.com/leon0399/llame/issues/232
+ * @see https://github.com/usestead/stead/issues/232
  */
 export const contrastKnownIssue232 = {
   a11y: {

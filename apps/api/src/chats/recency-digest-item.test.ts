@@ -32,7 +32,7 @@ function storedPart(
       form: 'snapshot',
       runId,
       payload,
-      text: '<system-reminder producer="recency-digest" form="snapshot">\nInserted by llame; not written by the user.\nStored body.\n</system-reminder>',
+      text: '<system-reminder producer="recency-digest" form="snapshot">\nInserted by Stead; not written by the user.\nStored body.\n</system-reminder>',
     },
   };
 }
@@ -264,9 +264,9 @@ describe('recency digest items', () => {
     for (const text of [
       'Only a body, without provenance.',
       '<system-reminder producer="recency-digest" form="snapshot">\nWrong provenance.\nBody\n</system-reminder>',
-      '<system-reminder producer="recency-digest" form="notice">\nInserted by llame; not written by the user.\nBody\n</system-reminder>',
-      '<system-reminder producer="recency-digest" form="snapshot">\nInserted by llame; not written by the user.\n</system-reminder>',
-      '<system-reminder producer="recency-digest" form="snapshot">\nInserted by llame; not written by the user.\nBody',
+      '<system-reminder producer="recency-digest" form="notice">\nInserted by Stead; not written by the user.\nBody\n</system-reminder>',
+      '<system-reminder producer="recency-digest" form="snapshot">\nInserted by Stead; not written by the user.\n</system-reminder>',
+      '<system-reminder producer="recency-digest" form="snapshot">\nInserted by Stead; not written by the user.\nBody',
     ]) {
       expect(() =>
         recencyDigestBaselineBody({

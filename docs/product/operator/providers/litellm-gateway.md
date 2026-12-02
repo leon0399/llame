@@ -15,7 +15,7 @@ forwards them.
 
 ## Session affinity
 
-llame sends `X-Session-Id` by default on an `openai-completions` provider: the
+Stead sends `X-Session-Id` by default on an `openai-completions` provider: the
 Chat id for main turns and compaction, and `title:<chatId>` for title
 generation. LiteLLM reads the header into its session id, which groups spend
 logs and traces by Chat. Pinning a Chat to one deployment for prompt-cache
@@ -29,7 +29,7 @@ provider with `"headers": { "X-Session-Id": null }`.
 
 ## Token usage
 
-llame asks for usage on every streaming Chat Completions request
+Stead asks for usage on every streaming Chat Completions request
 (`stream_options.include_usage`), and LiteLLM relays the server's usage chunk.
 If a message's usage card still shows no counts, first check whether the
 model's `additional_drop_params` list strips `stream_options` before the

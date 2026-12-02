@@ -17,7 +17,7 @@ import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { ChatsRepository } from './chats-repository';
 
 async function readSqlFixture(stagedName: string, sourcePath: string) {
-  const stagedDirectory = process.env.LLAME_STRYKER_SQL_FIXTURE_DIR;
+  const stagedDirectory = process.env.STEAD_STRYKER_SQL_FIXTURE_DIR;
 
   if (stagedDirectory)
     return readFile(path.resolve(stagedDirectory, stagedName), 'utf8');
@@ -45,13 +45,13 @@ describe('ChatDeliveriesRepository PostgreSQL query', () => {
       await clusterAdmin.unsafe(
         `CREATE ROLE app_rls WITH NOLOGIN NOSUPERUSER BYPASSRLS NOCREATEDB NOCREATEROLE`,
       );
-      await clusterAdmin.unsafe(`CREATE DATABASE llame_test OWNER app`);
+      await clusterAdmin.unsafe(`CREATE DATABASE stead_test OWNER app`);
     } finally {
       await clusterAdmin.end();
     }
 
     const databaseUri = new URL(containerUri);
-    databaseUri.pathname = '/llame_test';
+    databaseUri.pathname = '/stead_test';
     const superuser = postgres(databaseUri.href, { max: 1 });
 
     try {

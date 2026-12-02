@@ -9,7 +9,7 @@ Checkout, with explicit selection, copy authority, and failure boundaries.
 
 ### Requirement: The selected source Checkout supplies the manifest
 
-Each llame-created Worktree creation MUST read `.worktreeinclude` from the root
+Each Stead-created Worktree creation MUST read `.worktreeinclude` from the root
 of its selected source Checkout. The manifest need not be committed. The copy
 MUST NOT substitute the main Checkout for a linked source Checkout. A source
 subdirectory MUST resolve to its Checkout root. Git base-ref and parent rules

@@ -132,7 +132,7 @@ describe('migration ledger PostgreSQL safety boundaries', () => {
     vi.stubEnv('POSTGRES_URL', databaseUrl);
     // Load the CLI module only after its process-wide database locator is isolated.
     ({ runMigrate } = await import('./migrate.js'));
-    migrationFolder = mkdtempSync(path.join(tmpdir(), 'llame-ledger-'));
+    migrationFolder = mkdtempSync(path.join(tmpdir(), 'stead-ledger-'));
 
     for (const name of [...KNOWN_LEGACY_MIGRATION_NAMES, NEW_MIGRATION]) {
       const directory = path.join(migrationFolder, name);

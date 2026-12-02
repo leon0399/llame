@@ -47,9 +47,9 @@ export function sentryOptions(
     environment: env.SENTRY_ENVIRONMENT || 'local',
     // `SENTRY_RELEASE` is read by the SDK itself.
     tracesSampleRate: 1,
-    initialScope: { tags: { 'llame.process': process } },
+    initialScope: { tags: { 'stead.process': process } },
     // Outgoing requests reach model providers, MCP servers, and arbitrary web
-    // reads; none of them get trace headers. Hops llame owns (pg-boss jobs,
+    // reads; none of them get trace headers. Hops Stead owns (pg-boss jobs,
     // Machine requests) carry the trace explicitly instead.
     tracePropagationTargets: [],
     // `pg` serves only pg-boss, whose timers keep the boot trace's context:

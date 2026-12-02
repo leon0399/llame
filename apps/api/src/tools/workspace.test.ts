@@ -306,7 +306,7 @@ describe('Workspace host tools', () => {
   it('lists proactively eligible Workspace skills from the selected source', async () => {
     const operatorSource = join(root, 'operator-skills');
     const operatorPackage = join(operatorSource, 'shared');
-    const workspacePackage = join(root, '.llame', 'skills', 'shared');
+    const workspacePackage = join(root, '.stead', 'skills', 'shared');
 
     const workspaceOnlyPackage = join(
       root,
@@ -414,10 +414,10 @@ describe('Workspace host tools', () => {
                 name: 'unavailable-catalog-entry',
                 description: 'Should not leak',
                 proactive: true,
-                sourceDirectory: join(root, '.llame', 'skills'),
+                sourceDirectory: join(root, '.stead', 'skills'),
                 skillDirectory: join(
                   root,
-                  '.llame',
+                  '.stead',
                   'skills',
                   'unavailable-catalog-entry',
                 ),
@@ -444,7 +444,7 @@ describe('Workspace host tools', () => {
     const sources = [
       onLocal(join(root, '.claude', 'skills')),
       onLocal(join(root, '.agents', 'skills')),
-      onLocal(join(root, '.llame', 'skills')),
+      onLocal(join(root, '.stead', 'skills')),
     ];
 
     vi.spyOn(WorkspaceBindingRepository.prototype, 'enter').mockResolvedValue({
@@ -466,7 +466,7 @@ describe('Workspace host tools', () => {
       description: 'Workspace description',
       proactive: true,
       sourceDirectory: sources[2],
-      skillDirectory: onLocal(join(root, '.llame', 'skills', name)),
+      skillDirectory: onLocal(join(root, '.stead', 'skills', name)),
       available: true,
       diagnostics: [],
       ...overrides,
@@ -501,7 +501,7 @@ describe('Workspace host tools', () => {
   });
 
   it('bounds the Workspace skill list', async () => {
-    const source = onLocal(join(root, '.llame', 'skills'));
+    const source = onLocal(join(root, '.stead', 'skills'));
 
     const entries = Array.from({ length: 257 }, (_unused, index) => {
       const name = `workspace-${String(index).padStart(3, '0')}`;
@@ -511,7 +511,7 @@ describe('Workspace host tools', () => {
         description: `Workspace skill ${index}`,
         proactive: true,
         sourceDirectory: source,
-        skillDirectory: onLocal(join(root, '.llame', 'skills', name)),
+        skillDirectory: onLocal(join(root, '.stead', 'skills', name)),
         available: true,
         diagnostics: [],
       };
@@ -1704,7 +1704,7 @@ describe('Workspace host tools', () => {
 });
 
 const MACHINE_HOSTS = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { devl: { destination: 'box' } },
 };
 

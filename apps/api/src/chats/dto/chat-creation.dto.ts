@@ -42,7 +42,7 @@ export class CreateChatWorktreeDto {
   @ApiPropertyOptional({
     maxLength: EXECUTOR_ID_MAX,
     description:
-      'Worktree name; becomes the `llame/<name>` branch unless it carries a `/`.',
+      'Worktree name; becomes the `stead/<name>` branch unless it carries a `/`.',
   })
   @ValidateIf((o: CreateChatWorktreeDto) => o.name !== undefined)
   @IsString()

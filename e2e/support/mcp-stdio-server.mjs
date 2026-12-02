@@ -1,11 +1,11 @@
 // Deterministic local MCP server for the stdio browser acceptance case.
 //
-// Plain `.mjs` because llame spawns it with a bare `node`. It speaks
+// Plain `.mjs` because Stead spawns it with a bare `node`. It speaks
 // newline-framed JSON-RPC over stdin/stdout, exposes one read-only tool, and
 // writes a line to stderr on startup so the run also exercises the captured,
 // sanitized diagnostic path.
 //
-// If `E2E_STDIO_MCP_SECRET` is set (llame resolves it from an interpolated
+// If `E2E_STDIO_MCP_SECRET` is set (Stead resolves it from an interpolated
 // entry), the server echoes it to stderr and into its tool result — both must
 // come back redacted, never verbatim.
 

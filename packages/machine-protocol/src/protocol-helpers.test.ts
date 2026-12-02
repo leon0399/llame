@@ -64,8 +64,8 @@ describe("daemon binary selection", () => {
     )
       return;
 
-    expect(daemonBinary({ LLAME_MACHINE_BIN_DIR: "/opt/llame" })).toBe(
-      `/opt/llame/${hostTarget()}/llame-machine`,
+    expect(daemonBinary({ STEAD_MACHINE_BIN_DIR: "/opt/stead" })).toBe(
+      `/opt/stead/${hostTarget()}/stead-machine`,
     );
   });
 });

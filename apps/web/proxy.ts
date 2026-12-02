@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const SESSION_COOKIE_NAME = "llame_session";
+const SESSION_COOKIE_NAME = "stead_session";
 
 export function proxy(req: NextRequest) {
   const { nextUrl } = req;

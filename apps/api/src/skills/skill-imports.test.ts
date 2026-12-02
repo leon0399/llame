@@ -32,7 +32,7 @@ let temporaryDirectories: Array<string>;
 
 beforeEach(() => {
   temporaryDirectories = [];
-  source = mkdtempSync(path.join(tmpdir(), 'llame-skill-imports-'));
+  source = mkdtempSync(path.join(tmpdir(), 'stead-skill-imports-'));
   temporaryDirectories.push(source);
 });
 

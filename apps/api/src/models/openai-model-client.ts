@@ -60,7 +60,7 @@ import { createToolCallGate, type ToolCallGate } from './tool-call-gate';
 export const KEYLESS_PLACEHOLDER_API_KEY = 'keyless-no-credential-configured';
 
 /**
- * The per-call `headers` every language-model request carries: llame's product
+ * The per-call `headers` every language-model request carries: Stead's product
  * token as the lowercase `user-agent` (design D6). Every wire's client sends
  * these on each `streamText`/`generateText`/`generateObject` call rather than
  * on its provider-level headers, because the AI SDK replaces a provider-level
@@ -103,7 +103,7 @@ export type OpenAIModelClientConfig = {
   modelId: string;
   contextWindowTokens: number;
   /**
-   * llame's product token and version (`llame/<version>`), read once at boot
+   * Stead's product token and version (`stead/<version>`), read once at boot
    * under the instance-configuration contract (design D6) and sent as the
    * lowercase `user-agent` on the PER-CALL headers of every language-model
    * request this client issues — streaming and structured generation alike.
@@ -426,7 +426,7 @@ function createStructuredObjectGenerator(context: ResponsesClientContext) {
  * from the entry's id or host; the Codex subscription client builds on this
  * one for its fixed Responses transport.
  *
- * `modelId` is the opaque llame id used for telemetry and API events.
+ * `modelId` is the opaque Stead id used for telemetry and API events.
  * `providerModelId` is the server-only model id sent to the provider.
  * @returns A model client that streams text using the configured model
  */

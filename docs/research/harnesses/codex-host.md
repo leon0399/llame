@@ -61,7 +61,7 @@ incomplete).
    without merging session authorities — if the host still owns identity.
 2. **Native interface first, ACP fallback.** Each harness uses its strongest
    native wire where one exists (Pi RPC, Claude Agent SDK); otherwise
-   ACP.[^ch-readme-l252-l259] Matches llame's peer-adapter preference and
+   ACP.[^ch-readme-l252-l259] Matches Stead's peer-adapter preference and
    Zeron's ACP decision.
 3. **Plugin Host, not static adapter imports.** Sixteen preinstalled harnesses
    load through `manifest.json` and `createHarnessAdapter`; Host source must not
@@ -72,7 +72,7 @@ incomplete).
    output streams, turn execute/cancel, interaction respond, model/thinking/
    permission selects; adapters own inspect/open/close and optional import,
    usage and subagent surfaces.[^ch-adapter-l555-l659] Useful checklist for
-   llame ACP/A2A capability flags before claiming a Run is finished.
+   Stead ACP/A2A capability flags before claiming a Run is finished.
 5. **Capability table is not UI-parity.** Docs state the feature matrix describes
    what plugins can actually call, not everything visible in an upstream
    interactive terminal; harness-specific protocol stays inside the
@@ -82,12 +82,12 @@ incomplete).
    background.[^ch-readme-l191-l205][^ch-readme-l252-l259] Child correlation
    belongs to the host Thread list, not a merged transcript.
 
-**llame fit**
+**Stead fit**
 
 - High: items 2 to 5 as adapter contracts and fail-closed plugin trust.
 - Moderate: item 6 for child-Run delegation UX vocabulary.
-- Low: item 1 as product UI; llame already has a thin web client.
-- Avoid: depending on Codex Desktop internals as llame's Surface; LGPL coupling
+- Low: item 1 as product UI; Stead already has a thin web client.
+- Avoid: depending on Codex Desktop internals as Stead's Surface; LGPL coupling
   for any code reuse.
 
 **Caution:** Enabled plugins are trusted host-process code with full process

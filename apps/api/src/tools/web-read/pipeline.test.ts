@@ -18,7 +18,7 @@ const ARTICLE_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 <header><a href="/">Example Docs</a><nav><a href="/guides">Guides</a><a href="/reference">Reference</a></nav></header>
 <main><article><h1>Adapter pipelines for agent web reads</h1>
 <p class="byline">By <a href="/authors/dana">Dana Reyes</a></p>
-<p>A web read should prefer what a publisher already offers for agents before paying for a local conversion. This guide walks the ordered pipeline used by <a href="https://example.test/llame">llame</a>.</p>
+<p>A web read should prefer what a publisher already offers for agents before paying for a local conversion. This guide walks the ordered pipeline used by <a href="https://example.test/stead">stead</a>.</p>
 <h2 id="negotiation">Negotiation</h2>
 <p>The first request sends an <code>Accept</code> header that ranks <code>text/markdown</code> above <code>text/html</code>. See <a href="https://llmstxt.org/">llmstxt.org</a> for the format the walk expects to find.</p>
 <blockquote><p>Serving markdown is both higher fidelity and cheaper than any HTML conversion the tool could perform locally.</p></blockquote>

@@ -16,7 +16,7 @@ import postgres from 'postgres';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import {
   type ModelClient,
@@ -470,7 +470,7 @@ describe('operator-configured MCP production acceptance', () => {
           // An executable that cannot exist, so every spawn fails immediately.
           broken: {
             type: 'stdio',
-            command: '/nonexistent/llame-stdio-fixture-does-not-exist',
+            command: '/nonexistent/stead-stdio-fixture-does-not-exist',
           },
         },
       } as const;

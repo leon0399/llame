@@ -24,6 +24,6 @@ models for titles.
   to fix titles would also enable it for the Chats an owner drives.
 
 Decided in the spec grilling of
-[model roles with fallback chains](https://github.com/leon0399/llame/issues/1772#issuecomment-7101877446),
+[model roles with fallback chains](https://github.com/usestead/stead/issues/1772#issuecomment-7101877446),
 for the OpenSpec change
 [model-roles](../../openspec/changes/archive/2026-11-24-model-roles/proposal.md).

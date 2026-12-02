@@ -37,8 +37,8 @@ const messages = [
   { role: 'user', content: 'Use the configured transport.' },
 ] satisfies Array<ModelMessage>;
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 /**
  * The transport-only canaries one failure exchange carries: a value in the
@@ -303,7 +303,7 @@ const REQUEST_MESSAGES = [
 ] satisfies Array<ModelMessage>;
 
 describe('createOpenCodeGoModelClient — fixed transport (design D1/D2)', () => {
-  it("sends the request to the endpoint fixed in llame's code and reports the Go provider", async () => {
+  it("sends the request to the endpoint fixed in Stead's code and reports the Go provider", async () => {
     const stub = serveFetch(streamResponse);
 
     try {
@@ -313,7 +313,7 @@ describe('createOpenCodeGoModelClient — fixed transport (design D1/D2)', () =>
         client.streamText({ chat: MAIN_CHAT, messages }).text,
       ).resolves.toBe('done');
 
-      // The endpoint is llame's, not the entry's: the operator declares a key
+      // The endpoint is Stead's, not the entry's: the operator declares a key
       // and no destination, so no `id`, configuration value, or environment
       // variable can move this URL.
       expect(requestUrl(stub)).toBe(GO_CHAT_COMPLETIONS_URL);
@@ -554,7 +554,7 @@ describe('createOpenCodeGoModelClient — the Chat identity as the session heade
   });
 });
 
-describe('createOpenCodeGoModelClient — the headers and body llame sends (design D6/D8, task 3.3a)', () => {
+describe('createOpenCodeGoModelClient — the headers and body Stead sends (design D6/D8, task 3.3a)', () => {
   it('sends exactly the identity headers on a streaming request', async () => {
     const stub = serveFetch(streamResponse);
 
@@ -567,7 +567,7 @@ describe('createOpenCodeGoModelClient — the headers and body llame sends (desi
 
       const headers = requestHeaders(stub);
       // The full header set, in order: the SDK's own content type and
-      // credential header, llame's product token, Go's fixed client header,
+      // credential header, Stead's product token, Go's fixed client header,
       // the gateway session header, and the generic session identity. A header
       // added to this request fails this test.
       expect([...headers.keys()].sort()).toEqual([
@@ -578,8 +578,8 @@ describe('createOpenCodeGoModelClient — the headers and body llame sends (desi
         'x-opencode-session',
         'x-session-id',
       ]);
-      expect(headers.get('user-agent')).toMatch(/^llame\/0\.0\.0-test( |$)/);
-      expect(headers.get('x-opencode-client')).toBe('llame');
+      expect(headers.get('user-agent')).toMatch(/^stead\/0\.0\.0-test( |$)/);
+      expect(headers.get('x-opencode-client')).toBe('stead');
       expect(headers.get('x-opencode-session')).toBe(MAIN_CHAT.id);
       expect(headers.get('x-session-id')).toBe(MAIN_CHAT.id);
 
@@ -643,8 +643,8 @@ describe('createOpenCodeGoModelClient — the headers and body llame sends (desi
         'x-opencode-session',
         'x-session-id',
       ]);
-      expect(headers.get('user-agent')).toMatch(/^llame\/0\.0\.0-test ai\//);
-      expect(headers.get('x-opencode-client')).toBe('llame');
+      expect(headers.get('user-agent')).toMatch(/^stead\/0\.0\.0-test ai\//);
+      expect(headers.get('x-opencode-client')).toBe('stead');
       expect(headers.get('x-opencode-session')).toBe(MAIN_CHAT.id);
       expect(headers.get('x-session-id')).toBe(MAIN_CHAT.id);
       expect(await recordedRequest(stub).text()).not.toMatch(/cache/i);
@@ -732,7 +732,7 @@ describe('createOpenCodeGoModelClient — the failure surface (design D7, task 3
     }
   });
 
-  it('surfaces a usage rejection after llame-owned retries, against the same endpoint and model', async () => {
+  it('surfaces a usage rejection after Stead-owned retries, against the same endpoint and model', async () => {
     const parsedMessage = 'usage limit reached for this subscription';
 
     const stub = serveFetch(
@@ -756,7 +756,7 @@ describe('createOpenCodeGoModelClient — the failure surface (design D7, task 3
         messages: REQUEST_MESSAGES,
       });
 
-      // llame sends one initial request and owns ten retries. It keeps no quota
+      // Stead sends one initial request and owns ten retries. It keeps no quota
       // state, never replaces the message, and never tries another provider,
       // wire, or model — every attempt went to the same endpoint with the same
       // model.
@@ -771,7 +771,7 @@ describe('createOpenCodeGoModelClient — the failure surface (design D7, task 3
       expect(attemptedBodies.map((body) => body['model'])).toEqual(
         Array.from({ length: 11 }, () => 'glm-5.3-flash'),
       );
-      // The identity stays stable across llame-owned retries: no attempt mints
+      // The identity stays stable across Stead-owned retries: no attempt mints
       // a new identity.
       expect(
         stub.fetchMock.mock.calls.map((_, call) =>

@@ -4,12 +4,12 @@ import { vi } from 'vitest';
 import { defineQueue, QUEUE, type Queue } from './queue';
 
 vi.hoisted(() => {
-  process.env.LLAME_OPENAPI_GENERATION = '1';
+  process.env.STEAD_OPENAPI_GENERATION = '1';
 });
 
 import { QueueModule } from './queue.module';
 
-delete process.env.LLAME_OPENAPI_GENERATION;
+delete process.env.STEAD_OPENAPI_GENERATION;
 
 describe('QueueModule OpenAPI provider', () => {
   it('provides a no-op queue while generating OpenAPI', async () => {

@@ -281,7 +281,7 @@ afterEach(() => {
 
 function temporaryDirectory(label: string): string {
   const created = mkdtempSync(
-    path.join(tmpdir(), `llame-machine-skills-${label}-`),
+    path.join(tmpdir(), `stead-machine-skills-${label}-`),
   );
 
   temporaryDirectories.push(created);
@@ -343,8 +343,8 @@ describe('snapshotMachineSkillSources', () => {
         '.agents': directory({
           skills: directory({ deploy: packageNode('deploy', 'From agents.') }),
         }),
-        '.llame': directory({
-          skills: directory({ deploy: packageNode('deploy', 'From llame.') }),
+        '.stead': directory({
+          skills: directory({ deploy: packageNode('deploy', 'From stead.') }),
         }),
       }),
     );
@@ -357,8 +357,8 @@ describe('snapshotMachineSkillSources', () => {
 
     expect(namesIn(snapshot)).toEqual(['deploy']);
     expect(snapshot.entries[0]).toMatchObject({
-      description: 'From llame.',
-      skillDirectory: `${MACHINE_ROOT}/.llame/skills/deploy`,
+      description: 'From stead.',
+      skillDirectory: `${MACHINE_ROOT}/.stead/skills/deploy`,
     });
   });
 
@@ -424,7 +424,7 @@ describe('snapshotMachineSkillSources', () => {
         manual: directory({
           'SKILL.md': file(skillDocument('manual')),
           agents: directory({
-            'llame.yaml': file('policy:\n  allow_implicit_invocation: false\n'),
+            'stead.yaml': file('policy:\n  allow_implicit_invocation: false\n'),
           }),
         }),
         openai: directory({
@@ -839,7 +839,7 @@ describe('snapshotMachineSkillSources', () => {
     const raw = [
       'machine://devl/home/me/my shop/.agents/skills',
       'machine://devl/home/me/my shop/.claude/skills',
-      'machine://devl/home/me/my shop/.llame/skills',
+      'machine://devl/home/me/my shop/.stead/skills',
     ];
 
     for (const spellings of [collapsed, raw]) {
@@ -968,7 +968,7 @@ describe('snapshotMachineSkillSources', () => {
     ).toEqual([
       '/home/me/shop/.claude/skills',
       '/home/me/shop/.agents/skills',
-      '/home/me/shop/.llame/skills',
+      '/home/me/shop/.stead/skills',
     ]);
     expect(
       new SkillCatalog([], sources.fileSystem).getSnapshot(
@@ -1032,7 +1032,7 @@ describe('snapshotMachineSkillSources', () => {
         )
         .map((call) => call.path),
     ).toEqual([
-      '/home/me/shop/.agents/skills/plain/agents/llame.yaml',
+      '/home/me/shop/.agents/skills/plain/agents/stead.yaml',
       '/home/me/shop/.agents/skills/plain/agents/openai.yaml',
     ]);
     expect(
@@ -1117,7 +1117,7 @@ describe('snapshotMachineSkillSources', () => {
         deploy: directory({
           'SKILL.md': file(skillDocument('deploy')),
           agents: directory({
-            'llame.yaml': file('policy:\n  allow_implicit_invocation: false\n'),
+            'stead.yaml': file('policy:\n  allow_implicit_invocation: false\n'),
           }),
         }),
       }),

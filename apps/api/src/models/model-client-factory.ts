@@ -6,7 +6,7 @@ import type {
   OpenAICompletionsProviderConfig,
   OpenAIResponsesProviderConfig,
   ProviderConfig,
-} from '../instance-config/llame-config';
+} from '../instance-config/stead-config';
 import { requestCredentialOf } from '../credential-store/credential-request';
 import { type SystemModelCatalogEntry, toTokenPrice } from './model-catalog';
 import type { ModelClient } from './model-client';

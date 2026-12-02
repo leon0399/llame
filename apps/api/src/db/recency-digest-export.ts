@@ -3,6 +3,8 @@ import { canonicalJson, hashWithDomain } from '../canonical-json';
 
 export const RECENCY_DIGEST_EXPORT_VERSION = 1 as const;
 export const RECENCY_DIGEST_EXPORTER = 'recency-digest-export/1' as const;
+
+// Frozen pre-rename domain tag: stored hashes depend on it.
 export const RECENCY_DIGEST_EXPORT_DOMAIN = 'llame:recency-digest:export:v1';
 
 const proof = z

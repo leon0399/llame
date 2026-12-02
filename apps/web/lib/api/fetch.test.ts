@@ -198,7 +198,7 @@ describe("Fetch policies", () => {
     const controller = new AbortController();
 
     const response = await createServerFetch(fetchMock)("/api/v1/me", {
-      headers: { cookie: "llame_session=session-1" },
+      headers: { cookie: "stead_session=session-1" },
       cache: "no-store",
       signal: controller.signal,
     });
@@ -206,7 +206,7 @@ describe("Fetch policies", () => {
     const request = requestFromCall(fetchMock.mock.calls[0]!);
     expect(response.status).toBe(401);
     expect(request.url).toBe("https://api.example.com/api/v1/me");
-    expect(request.headers.get("cookie")).toBe("llame_session=session-1");
+    expect(request.headers.get("cookie")).toBe("stead_session=session-1");
     expect(request.cache).toBe("no-store");
     expect(request.signal.aborted).toBe(false);
     expect(clear).not.toHaveBeenCalled();

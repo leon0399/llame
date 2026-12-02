@@ -7,7 +7,7 @@ read_when:
 
 # Codex subscription provider
 
-`openai-codex` lets one trusted personal llame instance use an operator's
+`openai-codex` lets one trusted personal Stead instance use an operator's
 ChatGPT/Codex subscription for manually declared system models. It does not
 add per-user account linking, automatic model discovery, embeddings, or Claude
 subscription support.
@@ -64,7 +64,7 @@ Check the state, account label, and expiry without exposing tokens:
 pnpm --filter api credential:status personal-codex
 ```
 
-llame refreshes the login before its access token expires. If refresh cannot
+Stead refreshes the login before its access token expires. If refresh cannot
 complete safely, the Credential needs a new login. The owner sees:
 `Credential personal-codex needs a new login by the operator.`
 The operator log names `pnpm --filter api credential:login personal-codex`.
@@ -87,7 +87,7 @@ Existing Chats and Run history remain.
 Quota failures follow the bounded retry policy. A step request with an
 authoritative usage reset more than 60 seconds away waits durably, up to the
 operator's eight-day default cap. The worker is released and Stop cancels the
-wait. Authentication failures end the Run. llame does not select a paid
+wait. Authentication failures end the Run. Stead does not select a paid
 fallback, and disables the SDK's hidden retries. See
 [provider routing](routing.md#diagnosing-failed-model-requests) for the retry
 policy.

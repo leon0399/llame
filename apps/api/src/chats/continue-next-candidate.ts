@@ -14,7 +14,7 @@ import { isNumber, isRecord } from '@workspace/runtime-safety';
 
 import { type Chat, type Message, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
+import { type SteadConfig } from '../instance-config/stead-config';
 import { type SystemModelCatalogEntry } from '../models/model-catalog';
 import {
   effortAfterSwitch,
@@ -217,7 +217,7 @@ export async function openContinueNextCandidate(
     turn: { readonly chat: Chat; readonly userMessage: Message };
     decision: Extract<ContinueNextDecision, { latestRun: Run }>;
     permissionMode: PermissionMode;
-    config: LlameConfig;
+    config: SteadConfig;
   },
 ): Promise<ContinueNextOutcome> {
   const { request, turn, decision, config } = input;

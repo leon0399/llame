@@ -12,7 +12,7 @@ import {
   type InstanceConfigReader,
 } from '../instance-config/instance-config.service';
 import type { ProductIdentityReader } from '../instance-config/product-identity';
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import type { ModelRoleConfig } from '../instance-config/model-roles-config';
 import { type PermissionMode } from '../tools/permissions/permission-mode';
 import {

@@ -10,7 +10,7 @@ Provides operator-managed reusable skill packages with explicit and proactive ac
 
 The system SHALL discover immediate skill directories beneath configured operator sources, with later sources overriding earlier sources by package name. Each package SHALL contain valid Agent Skills frontmatter with a name matching its directory and a non-empty description. Invalid winning packages SHALL be unavailable with an operator diagnostic and SHALL NOT fall back to earlier packages of the same name. Unrelated valid packages SHALL remain available. System catalog discovery SHALL NOT implicitly include personal, Workspace, bundled, or remote sources. An unreadable or oversized operator source SHALL make operator discovery unavailable rather than resolve precedence from an incomplete scan.
 
-The system catalog SHALL remain limited to configured operator sources: `GET /api/v1/skills` SHALL continue to expose the operator catalog only and SHALL NOT include Workspace skills. For a Chat entered into a Workspace, the Chat's effective skill sources SHALL consist of configured operator sources followed, in increasing override precedence, by that Workspace's `.claude/skills`, `.agents/skills`, and `.llame/skills` sources. Every Workspace source SHALL rank above every operator source, and a missing Workspace directory SHALL contribute no source. A missing, unreadable, non-directory, or over-limit Workspace skill directory SHALL contribute no packages and SHALL NOT make the operator catalog or discovery unavailable. Workspace sources SHALL NOT count toward the operator 32-source bound. This extension SHALL apply only to the entered Chat; a Chat without an active Workspace binding SHALL use operator sources only. The Chat's catalog, `skill://` reads, and explicit `$skill` activation SHALL resolve against that Chat's effective sources. A Workspace skill SHALL be available to a `skill://` read in the same Run that enters the Workspace.
+The system catalog SHALL remain limited to configured operator sources: `GET /api/v1/skills` SHALL continue to expose the operator catalog only and SHALL NOT include Workspace skills. For a Chat entered into a Workspace, the Chat's effective skill sources SHALL consist of configured operator sources followed, in increasing override precedence, by that Workspace's `.claude/skills`, `.agents/skills`, and `.stead/skills` sources. Every Workspace source SHALL rank above every operator source, and a missing Workspace directory SHALL contribute no source. A missing, unreadable, non-directory, or over-limit Workspace skill directory SHALL contribute no packages and SHALL NOT make the operator catalog or discovery unavailable. Workspace sources SHALL NOT count toward the operator 32-source bound. This extension SHALL apply only to the entered Chat; a Chat without an active Workspace binding SHALL use operator sources only. The Chat's catalog, `skill://` reads, and explicit `$skill` activation SHALL resolve against that Chat's effective sources. A Workspace skill SHALL be available to a `skill://` read in the same Run that enters the Workspace.
 
 An operator source SHALL be trusted by being configured, and a Workspace source SHALL be trusted by successful Workspace entry for that Chat. Discovery and skill reads SHALL apply ordinary operating-system link semantics and SHALL NOT resolve, verify, or contain symbolic links: an immediate child of a source that is a symbolic link is a package when it resolves to a directory holding `SKILL.md`, wherever that directory lies; links inside a package are followed wherever they point; a child link that cannot be resolved SHALL be an unavailable entry with a diagnostic naming the unresolved link, and a child link that resolves to something other than a directory SHALL be an unavailable entry with a diagnostic naming the target kind where it is known. Package paths SHALL be published as discovered beneath their selected source, not as resolved real paths.
 
@@ -51,13 +51,13 @@ An operator source SHALL be trusted by being configured, and a Workspace source 
 #### Scenario: Workspace sources override operator skills by name
 
 - **WHEN** configured operator sources and all three Workspace skill directories contain valid packages named `review`
-- **THEN** the package from `.llame/skills` supplies `review` for that Chat, ahead of `.agents/skills`, `.claude/skills`, and every operator source
+- **THEN** the package from `.stead/skills` supplies `review` for that Chat, ahead of `.agents/skills`, `.claude/skills`, and every operator source
 - **AND** the system catalog continues to select only from operator sources
 
 #### Scenario: Missing Workspace directories contribute nothing
 
-- **WHEN** an entered Workspace has no `.claude/skills` directory and contains a package only under `.llame/skills`
-- **THEN** the missing directory contributes no packages and the `.llame/skills` package remains available
+- **WHEN** an entered Workspace has no `.claude/skills` directory and contains a package only under `.stead/skills`
+- **THEN** the missing directory contributes no packages and the `.stead/skills` package remains available
 - **AND** operator packages remain available beneath it in precedence
 
 #### Scenario: Workspace source failure does not poison operator discovery
@@ -80,7 +80,7 @@ An operator source SHALL be trusted by being configured, and a Workspace source 
 
 ### Requirement: Invocation controls distinguish explicit selection from proactive use
 
-The system SHALL resolve the first present invocation-control value in this order: `agents/llame.yaml` `policy.allow_implicit_invocation`, then `SKILL.md` frontmatter `disable-model-invocation` with inverted boolean meaning, then `agents/openai.yaml` `policy.allow_implicit_invocation`, then proactive loading enabled by default. A configured boolean SHALL end resolution even when it enables proactive loading. Lower-priority invocation settings SHALL NOT be parsed, validated, or allowed to override that value. A sidecar with no control SHALL fall through. A malformed consulted sidecar or wrong-typed consulted control SHALL invalidate the package without fallback. Required `SKILL.md` package metadata SHALL always be parsed and validated independently of invocation-control selection; an ignored lower-priority invocation field SHALL NOT invalidate otherwise valid frontmatter. Manual-only packages SHALL be absent from the proactive `skills` prompt projection, SHALL be filtered from `skill://` listings unless selected in the current user turn, and SHALL require that selection for skill-locator body/resource reads. Authenticated owner inspection SHALL include manual-only packages. These controls SHALL NOT change ordinary absolute-path permissions or grant tool authority.
+The system SHALL resolve the first present invocation-control value in this order: `agents/stead.yaml` `policy.allow_implicit_invocation`, then `SKILL.md` frontmatter `disable-model-invocation` with inverted boolean meaning, then `agents/openai.yaml` `policy.allow_implicit_invocation`, then proactive loading enabled by default. A configured boolean SHALL end resolution even when it enables proactive loading. Lower-priority invocation settings SHALL NOT be parsed, validated, or allowed to override that value. A sidecar with no control SHALL fall through. A malformed consulted sidecar or wrong-typed consulted control SHALL invalidate the package without fallback. Required `SKILL.md` package metadata SHALL always be parsed and validated independently of invocation-control selection; an ignored lower-priority invocation field SHALL NOT invalidate otherwise valid frontmatter. Manual-only packages SHALL be absent from the proactive `skills` prompt projection, SHALL be filtered from `skill://` listings unless selected in the current user turn, and SHALL require that selection for skill-locator body/resource reads. Authenticated owner inspection SHALL include manual-only packages. These controls SHALL NOT change ordinary absolute-path permissions or grant tool authority.
 
 #### Scenario: Model combines skills
 
@@ -88,30 +88,30 @@ The system SHALL resolve the first present invocation-control value in this orde
 - **THEN** the model can load both skills and neither activation replaces the other
 - **AND** their unused resources are not eagerly injected
 
-#### Scenario: llame policy takes precedence over disabling fallbacks
+#### Scenario: Stead policy takes precedence over disabling fallbacks
 
-- **WHEN** llame policy sets `allow_implicit_invocation: true`, frontmatter sets `disable-model-invocation: true`, and the OpenAI sidecar is malformed
+- **WHEN** Stead policy sets `allow_implicit_invocation: true`, frontmatter sets `disable-model-invocation: true`, and the OpenAI sidecar is malformed
 - **THEN** proactive invocation is enabled and the ignored fallback controls do not invalidate the package
 
 #### Scenario: Frontmatter takes precedence over the OpenAI sidecar
 
-- **WHEN** no llame control is present and frontmatter sets `disable-model-invocation: false`
+- **WHEN** no Stead control is present and frontmatter sets `disable-model-invocation: false`
 - **THEN** proactive invocation is enabled regardless of a lower OpenAI disabling control
 
 #### Scenario: Absent controls fall through
 
-- **WHEN** neither llame policy nor frontmatter configures an invocation control and OpenAI policy sets `allow_implicit_invocation: false`
+- **WHEN** neither Stead policy nor frontmatter configures an invocation control and OpenAI policy sets `allow_implicit_invocation: false`
 - **THEN** the skill is manual-only
 - **AND** if that final control is also absent proactive invocation is enabled
 
 #### Scenario: Malformed selected control does not fall through
 
-- **WHEN** a consulted llame sidecar is malformed or its invocation control is not boolean
+- **WHEN** a consulted Stead sidecar is malformed or its invocation control is not boolean
 - **THEN** the package is unavailable even if a lower control is valid
 
 #### Scenario: Required package metadata remains validated
 
-- **WHEN** llame invocation policy is valid but `SKILL.md` has malformed required metadata
+- **WHEN** Stead invocation policy is valid but `SKILL.md` has malformed required metadata
 - **THEN** the package remains unavailable
 
 ### Requirement: Explicit mentions load skills before the first model request
@@ -216,7 +216,7 @@ Skill loading SHALL publish the selected package's absolute directory as discove
 
 ### Requirement: Owners can inspect the current catalog
 
-Authenticated owners SHALL be able to inspect the same system catalog through `GET /api/v1/skills`, including source paths, invocation eligibility, unavailable entries, diagnostics, and pagination or explicit omission metadata. Unauthenticated requests SHALL fail. This surface SHALL NOT publish credentials or allow catalog mutation. Skill read listing at `skill://` SHALL be bounded and filter manual-only entries unless selected in the current user turn. Catalog bodies SHALL remain absent until selected. Prompt advertisement SHALL be limited to proactively eligible entries admitted to the chat's frozen baseline, and a description or content change of a still-advertised entry SHALL NOT be announced in this change (tracked as [#821](https://github.com/leon0399/llame/issues/821)).
+Authenticated owners SHALL be able to inspect the same system catalog through `GET /api/v1/skills`, including source paths, invocation eligibility, unavailable entries, diagnostics, and pagination or explicit omission metadata. Unauthenticated requests SHALL fail. This surface SHALL NOT publish credentials or allow catalog mutation. Skill read listing at `skill://` SHALL be bounded and filter manual-only entries unless selected in the current user turn. Catalog bodies SHALL remain absent until selected. Prompt advertisement SHALL be limited to proactively eligible entries admitted to the chat's frozen baseline, and a description or content change of a still-advertised entry SHALL NOT be announced in this change (tracked as [#821](https://github.com/usestead/stead/issues/821)).
 
 #### Scenario: Two owners inspect shared packages
 

@@ -26,9 +26,9 @@ describe('Git wire handlers against the real daemon', () => {
   let root: string;
   let repository: string;
   beforeAll(() => {
-    configDir = mkdtempSync(join(tmpdir(), 'llame-git-wire-config-'));
-    stateDir = mkdtempSync(join(tmpdir(), 'llame-git-wire-state-'));
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'llame-git-wire-root-')));
+    configDir = mkdtempSync(join(tmpdir(), 'stead-git-wire-config-'));
+    stateDir = mkdtempSync(join(tmpdir(), 'stead-git-wire-state-'));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'stead-git-wire-root-')));
     repository = join(root, 'repo');
     execFileSync('git', ['init', '-b', 'main', repository]);
     execFileSync('git', [
@@ -54,8 +54,8 @@ describe('Git wire handlers against the real daemon', () => {
     execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
       stdio: 'pipe',
     });
@@ -75,8 +75,8 @@ describe('Git wire handlers against the real daemon', () => {
       command: MACHINE_BINARY,
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
     });
 
@@ -191,8 +191,8 @@ describe('Git wire handlers against the real daemon', () => {
       command: MACHINE_BINARY,
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
     });
 

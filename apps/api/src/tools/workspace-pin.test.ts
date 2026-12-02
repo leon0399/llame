@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 import { type ChatWorkspace } from '../chats/workspace-binding';
 import { type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import {
@@ -57,7 +57,7 @@ function fixture(options: ProtocolPeerOptions = {}): Fixture {
 
   const connector = new MachineConnector({
     machines: {
-      ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
       hosts: {
         [MACHINE]: { destination: 'box' },
         other: { destination: 'other-box' },

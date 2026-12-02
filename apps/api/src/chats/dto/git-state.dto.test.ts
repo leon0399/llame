@@ -4,7 +4,7 @@ import { type GitStateView } from '../../git-state/git-state-view';
 import { toGitStateResponse } from './git-state.dto';
 
 const VIEW: GitStateView = {
-  toplevel: '/home/dev/src/llame',
+  toplevel: '/home/dev/src/stead',
   rootRelative: '',
   branch: 'main',
   detached: false,
@@ -22,7 +22,7 @@ const VIEW: GitStateView = {
   omitted: 0,
   submodules: ['vendor/lib'],
   commits: [{ short: 'abc1234', subject: 'fix' }],
-  remotes: [{ name: 'origin', value: 'github.com/leon0399/llame' }],
+  remotes: [{ name: 'origin', value: 'github.com/usestead/stead' }],
   remotesOmitted: 0,
 };
 

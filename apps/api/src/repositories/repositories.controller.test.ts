@@ -9,8 +9,8 @@ import { RepositoriesService } from './repositories.service';
 const repository: Repository = {
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',
   ownerUserId: 'owner-a',
-  displayName: 'llame',
-  canonicalRemote: 'github.com/leon0399/llame',
+  displayName: 'stead',
+  canonicalRemote: 'github.com/usestead/stead',
   createdAt: new Date('2026-10-24T00:00:00.000Z'),
   updatedAt: new Date('2026-10-24T00:00:00.000Z'),
 };

@@ -69,7 +69,7 @@ running tests.
 1. **Task-owned hierarchy.** Workspace → Project → Task → Turn, with a provider
    session and an Environment (checkout or isolated worktree). The task appears
    before Git preparation finishes; the provider session starts only after the
-   worktree is ready.[^synara-core-l1-l28][^synara-readme-l26-l33] llame's Chat/Run
+   worktree is ready.[^synara-core-l1-l28][^synara-readme-l26-l33] Stead's Chat/Run
    should stay similarly ahead of executor cwd readiness without inventing a
    second transcript authority.
 2. **Adapters own protocol differences.** Synara does not host models; it wraps
@@ -84,7 +84,7 @@ running tests.
 4. **Reconnect without replaying input.** Keepalives every 5 s; 180 s of complete
    silence starts reconnect. Recovery restores each thread from its last applied
    `afterSequence`, not by replaying the original
-   input.[^synara-recovery-l1-l44] Same shape as llame run-event replay-then-tail.
+   input.[^synara-recovery-l1-l44] Same shape as Stead run-event replay-then-tail.
 5. **Guarded crash continuation.** After unexpected server shutdown, ordinary
    running chats continue with a verify-before-repeat prompt. Chats waiting on
    approval, still starting, archived, native subagents, delegated tasks, goals,
@@ -94,13 +94,13 @@ running tests.
    worker pool after client cancel.[^synara-fifo-l1-l9] Applicable to any host
    that serves repo files into agent or UI paths.
 
-**llame fit**
+**Stead fit**
 
 - High: items 2 to 4 for peer-adapter capability honesty and Run event resume.
 - Moderate: items 1 and 5 for task/environment readiness and selective recovery.
 - Low: item 6 as a filesystem hygiene note for Workspace file tools.
 - Avoid: Synara task/thread IDs or SQLite journals as Chat/Run authority. Peers
-  remain executors; RLS stays in llame.
+  remain executors; RLS stays in Stead.
 
 **Caution:** Remote bind without `--auth-token` is explicitly unsafe; token auth
 is not tenant RLS.[^synara-remote-l21-l25] Early-stage APIs remain under active

@@ -9,18 +9,18 @@ import { loadInstanceConfig as loadInstanceConfigFromPath } from './config-loade
 let tmpDir: string;
 
 beforeEach(() => {
-  tmpDir = mkdtempSync(path.join(tmpdir(), 'llame-web-search-config-'));
+  tmpDir = mkdtempSync(path.join(tmpdir(), 'stead-web-search-config-'));
 });
 
 function writeConfig(content: string): void {
-  writeFileSync(path.join(tmpDir, 'llame.config.json'), content);
+  writeFileSync(path.join(tmpDir, 'stead.config.json'), content);
 }
 
 function loadInstanceConfig(overrides: NodeJS.ProcessEnv = {}) {
   return loadInstanceConfigFromPath({
     ...process.env,
     ...overrides,
-    LLAME_CONFIG_PATH: path.join(tmpDir, 'llame.config.json'),
+    STEAD_CONFIG_PATH: path.join(tmpDir, 'stead.config.json'),
   });
 }
 

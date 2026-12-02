@@ -8,8 +8,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
-import type { LlameConfig } from '../../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import type { SteadConfig } from '../../instance-config/stead-config';
 import { ModelsService } from '../../models/models.service';
 import { CredentialResolver } from '../credential-resolver';
 import { StoredCredentialRepository } from '../stored-credential.repository';
@@ -40,7 +40,7 @@ const SSE_BODY = [
   '',
 ].join('\n\n');
 
-function config(baseUrl: string): LlameConfig {
+function config(baseUrl: string): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     credentialStore: { keys: [encryptionKey] },
@@ -132,7 +132,7 @@ function importProviderKey(configPath: string, key: string): string {
       env: {
         ...process.env,
         POSTGRES_URL: databaseUrl,
-        LLAME_CONFIG_PATH: configPath,
+        STEAD_CONFIG_PATH: configPath,
       },
       input: `${key}\n`,
       encoding: 'utf8',
@@ -140,12 +140,12 @@ function importProviderKey(configPath: string, key: string): string {
   );
 }
 
-async function commandModule(configValue: LlameConfig): Promise<TestingModule> {
+async function commandModule(configValue: SteadConfig): Promise<TestingModule> {
   return Test.createTestingModule({ imports: [CredentialCommandModule] })
     .overrideProvider(CREDENTIAL_REFERENCES)
     .useValue(new Map([['gw', 'api-key']]))
     .overrideProvider(InstanceConfigService)
-    .useValue({ config: configValue, productUserAgent: 'llame/test' })
+    .useValue({ config: configValue, productUserAgent: 'stead/test' })
     .compile();
 }
 
@@ -172,7 +172,7 @@ describe('credential command and model request', () => {
       await moduleRef.init();
       expect(await repository.findInstallationByName('gw')).toBeUndefined();
       directory = mkdtempSync(path.join(tmpdir(), 'credential-import-'));
-      const configPath = path.join(directory, 'llame.config.json');
+      const configPath = path.join(directory, 'stead.config.json');
 
       writeFileSync(
         configPath,

@@ -5,11 +5,11 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import {
-  type LlameConfig,
+  type SteadConfig,
   type SystemOneProviderConfig,
-} from '../instance-config/llame-config';
+} from '../instance-config/stead-config';
 import { type CohereRerankProviderConfig } from '../instance-config/rerank-config';
 import { recordConfiguredCredentials } from '../instance-config/configured-credentials';
 
@@ -707,9 +707,9 @@ describe('judgeCandidatesWith', () => {
 });
 
 function configWith(
-  decisionModels: LlameConfig['decisionModels'],
+  decisionModels: SteadConfig['decisionModels'],
 ): Pick<InstanceConfigService, 'config'> {
-  const config: LlameConfig = {
+  const config: SteadConfig = {
     ...BUILT_IN_DEFAULTS,
     providers: [
       {
@@ -727,7 +727,7 @@ function configWith(
   return { config };
 }
 
-const CATALOGUE: LlameConfig['decisionModels'] = [
+const CATALOGUE: SteadConfig['decisionModels'] = [
   {
     id: 'jev',
     provider: 'opencode-decisions',
@@ -1485,7 +1485,7 @@ describe('DecisionsService rerank catalogue', () => {
   function rerankConfig(
     provider: CohereRerankProviderConfig = RERANK_PROVIDER,
   ): Pick<InstanceConfigService, 'config'> {
-    const config: LlameConfig = {
+    const config: SteadConfig = {
       ...BUILT_IN_DEFAULTS,
       providers: [provider],
       rerankModels: [

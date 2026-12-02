@@ -22,7 +22,7 @@ import { continuedMediaKey } from '../media/retained-media';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 const CHAT = { id: 'chat-test', lane: 'main' } as const;
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 const FIRST_TEXT = 'The first file says hello.';
 const SECOND_TEXT = 'The second file says goodbye.';
 const KEPT_REASONING = 'I should read both files before answering.';
@@ -192,7 +192,7 @@ describe('a Continue request on the Responses wire', () => {
       }),
     );
 
-    // llame keeps nothing on the provider's side (exact-turn-replay D12), so
+    // Stead keeps nothing on the provider's side (exact-turn-replay D12), so
     // the kept reasoning travels as its own encrypted item — exactly what the
     // request asks for here — and never as a reference to a stored one.
     expect(body['store']).toBe(false);

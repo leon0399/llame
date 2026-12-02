@@ -37,7 +37,7 @@ sources:
   ACP agent execution and shell/file-edit tools; this category check does not
   broaden the earlier security assessment.[^buzz-readme-agent-runtime]
 
-Buzz is a self-hosted Nostr workspace where humans and agents share a signed event log. Its useful material is the explicit security contract around tenant context and synchronization. Borrow those boundaries while keeping llame's durable pg-boss Run model.
+Buzz is a self-hosted Nostr workspace where humans and agents share a signed event log. Its useful material is the explicit security contract around tenant context and synchronization. Borrow those boundaries while keeping Stead's durable pg-boss Run model.
 
 **Study**
 

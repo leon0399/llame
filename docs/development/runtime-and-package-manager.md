@@ -1,6 +1,6 @@
 # Runtime and package manager
 
-llame uses Node >=22.19 and pnpm 12. Revisit Bun only when all hard triggers
+Stead uses Node >=22.19 and pnpm 12. Revisit Bun only when all hard triggers
 below change.
 
 ## Why Node remains
@@ -11,7 +11,7 @@ below change.
 - Nest lacks first-party Bun support and had decorator-metadata regressions.
 - Next/Turbopack and Playwright had runtime/multi-worker blockers.
 - Signal handling affects API shutdown and queue/pool drains.
-- llame is long-running and Postgres/LLM-bound; Bun's install/cold-start wins do
+- Stead is long-running and Postgres/LLM-bound; Bun's install/cold-start wins do
   not target current bottlenecks.
 
 Bun as package manager alone saves little while losing pnpm patch/deploy,

@@ -1089,7 +1089,7 @@ describe('ChatsController response plumbing', () => {
         status: 201,
         headers: {
           'content-type': 'text/event-stream',
-          'x-vendor': 'llame',
+          'x-vendor': 'stead',
         },
       }),
     );
@@ -1102,7 +1102,7 @@ describe('ChatsController response plumbing', () => {
       'content-type',
       'text/event-stream',
     );
-    expect(response.setHeader).toHaveBeenCalledWith('x-vendor', 'llame');
+    expect(response.setHeader).toHaveBeenCalledWith('x-vendor', 'stead');
     expect(response.chunks.join('')).toBe('replayed');
   });
 

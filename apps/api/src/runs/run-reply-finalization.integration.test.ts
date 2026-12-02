@@ -41,7 +41,7 @@ import { RunningReplyRepository } from '../chats/running-reply-repository';
 import { type CompactionCapability } from '../compaction/compaction.service';
 import { loadInstanceConfig } from '../instance-config/config-loader';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { MediaService } from '../media/media.service';
 import { MemoryService } from '../memory/memory.service';
 import { type ModelClient } from '../models/model-client';
@@ -107,7 +107,7 @@ const WIRE_MODEL_ID = {
   codex: 'system:codex:test-model',
 } as const;
 
-const WIRE_USER_AGENT = 'llame/0.0.0-test';
+const WIRE_USER_AGENT = 'stead/0.0.0-test';
 
 /**
  * The five provider entries and the models that dispatch to them, as the
@@ -408,12 +408,12 @@ describeIfDb(
       // keyed by the exact object `loadInstanceConfig` returns — so the loaded
       // value reaches `ModelsService` by reference and `createClient` stays the
       // real factory (no override, no hand-built config fixture).
-      wireConfigDir = mkdtempSync(path.join(tmpdir(), 'llame-five-wire-'));
-      const wireConfigPath = path.join(wireConfigDir, 'llame.config.json');
+      wireConfigDir = mkdtempSync(path.join(tmpdir(), 'stead-five-wire-'));
+      const wireConfigPath = path.join(wireConfigDir, 'stead.config.json');
       writeFileSync(wireConfigPath, fiveWireConfigJson());
 
       const wireConfig = loadInstanceConfig({
-        LLAME_CONFIG_PATH: wireConfigPath,
+        STEAD_CONFIG_PATH: wireConfigPath,
         RESPONSES_KEY: CREDENTIAL_CANARY.responses,
         COMPLETIONS_KEY: CREDENTIAL_CANARY.completions,
         HEADER_KEY: CREDENTIAL_CANARY.header,

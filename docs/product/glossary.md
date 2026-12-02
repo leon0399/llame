@@ -1,17 +1,17 @@
 ---
-summary: "The domain terms llame uses for Chats, Runs, tools, permissions, context, and models, with the words to avoid"
+summary: "The domain terms Stead uses for Chats, Runs, tools, permissions, context, and models, with the words to avoid"
 read_when:
-  - you need the precise meaning of a llame term such as Run, Segment, Selector, or Workspace
+  - you need the precise meaning of a Stead term such as Run, Segment, Selector, or Workspace
   - you are naming a new concept and need to check it does not collide with an existing term
 ---
 
-# llame glossary
+# Stead glossary
 
-The domain language of llame. Terms here are definitions, not behavior:
+The domain language of Stead. Terms here are definitions, not behavior:
 OpenSpec owns what each one does and wins any disagreement.
 
 Chat, Run, Project, Workspace, Machine, Sandbox, Knowledge Space, Continue, and
-Regenerate are llame's proper names: write them capitalized. Write every other
+Regenerate are Stead's proper names: write them capitalized. Write every other
 term in lowercase in running text, as the definitions here do.
 
 ## People and organization
@@ -21,7 +21,7 @@ The user who owns a Chat, Project, Knowledge Space, repository, or other item.
 _Avoid_: user (when ownership is meant), account
 
 **Operator**:
-The party who installs and configures a llame installation: its providers,
+The party who installs and configures a Stead installation: its providers,
 models, tools, permissions, and Machines.
 _Avoid_: admin
 
@@ -34,7 +34,7 @@ A user's role on one org unit, inherited down the tree. Its `owner` role is an
 organization role, not the owner of an item.
 
 **External identity**:
-The link from one account on an outside identity provider to exactly one llame
+The link from one account on an outside identity provider to exactly one Stead
 user.
 
 ## Conversation
@@ -58,7 +58,7 @@ A message's immutable position number within its Chat, used to address it.
 _Avoid_: message index
 
 **Host message**:
-A message in a Chat authored by llame itself rather than by the owner or the
+A message in a Chat authored by Stead itself rather than by the owner or the
 assistant.
 _Avoid_: system message
 
@@ -95,7 +95,7 @@ _Avoid_: public fork
 ## Execution
 
 **Installation**:
-One deployed llame: its web, API, and worker processes over one database.
+One deployed Stead: its web, API, and worker processes over one database.
 _Avoid_: instance, node
 
 **Worker**:
@@ -222,9 +222,9 @@ settled after it, so the change never runs twice.
 _Avoid_: lock, transaction
 
 **Outcome unknown**:
-The result when llame cannot prove the outcome of a native attempt or MCP
+The result when Stead cannot prove the outcome of a native attempt or MCP
 call. A live one is a tool observation the Run continues past; recovery from
-an unrecorded result fails the Run. llame never repeats the call.
+an unrecorded result fails the Run. Stead never repeats the call.
 
 ## Tools
 
@@ -362,7 +362,7 @@ Distinct from authorization, which a permission group decides per call.
 ## Location
 
 **Host**:
-The computer a llame process runs on. Its Machine is the host Machine.
+The computer a Stead process runs on. Its Machine is the host Machine.
 _Avoid_: local, server
 
 **Executor**:
@@ -383,7 +383,7 @@ the installation, including the host and recipe instances.
 _Avoid_: node, server
 
 **Machine daemon**:
-The llame program that runs on a Machine and serves its native tools. Each
+The Stead program that runs on a Machine and serves its native tools. Each
 Machine runs one.
 _Avoid_: agent, server, runner
 
@@ -393,11 +393,11 @@ handshake. The installation binds each Machine name to one instance id.
 _Avoid_: node id
 
 **Configured Machine**:
-A Machine declared by the operator rather than created by llame. The host
+A Machine declared by the operator rather than created by Stead. The host
 Machine is a configured Machine on the serving process's own computer.
 
 **Provisioned Machine**:
-A Machine llame creates and destroys. A recipe instance is a provisioned
+A Machine Stead creates and destroys. A recipe instance is a provisioned
 Machine placed on another Machine, with its own daemon.
 
 **Machine class**:
@@ -433,7 +433,7 @@ A remote computer reached directly through an `ssh://` locator. It is not a
 Machine.
 
 **Sandbox**:
-The confinement boundary llame enforces around an executor's processes: which
+The confinement boundary Stead enforces around an executor's processes: which
 files, network destinations, and system calls they can reach. Its strength
 ranges from confinement on the host's own kernel to a container, a microVM, or
 a separate computer. It names isolation only; how long the executor lives and
@@ -491,7 +491,7 @@ The Project, repository, checkout, and executor a new Chat begins in.
 ## Context
 
 **Context item**:
-A piece of context llame itself adds to a Chat's model input, stored with the
+A piece of context Stead itself adds to a Chat's model input, stored with the
 Chat and replayed until a compaction checkpoint absorbs it.
 _Avoid_: injection
 
@@ -502,12 +502,12 @@ _Avoid_: rail (unqualified; the web UI has a navigation rail)
 
 **System reminder**:
 The `<system-reminder>` envelope that holds exactly one context item inside a
-user-role message of the model input. It is how the model tells llame's own
+user-role message of the model input. It is how the model tells Stead's own
 context apart from what the owner wrote.
 _Avoid_: system message, injection
 
 **Producer**:
-The part of llame that authored a context item, such as compaction, jobs, or
+The part of Stead that authored a context item, such as compaction, jobs, or
 the Workspace.
 
 **Form**:
@@ -562,13 +562,13 @@ The durable record of an owner's Chats, Runs, and messages that recall
 searches.
 
 **Instruction file**:
-A file whose content llame adds to the model's context as scoped guidance.
-Directory instruction files use `LLAME.md`, `AGENTS.md`, `CLAUDE.md`, and their
+A file whose content Stead adds to the model's context as scoped guidance.
+Directory instruction files use `STEAD.md`, `AGENTS.md`, `CLAUDE.md`, and their
 override and local variants. A Machine instruction file describes a whole
 Machine. Both are distinct from owner-authored Project instructions.
 
 **Machine instruction file**:
-The Machine's shared `LLAME.md` with environment guidance for every owner who
+The Machine's shared `STEAD.md` with environment guidance for every owner who
 works on that Machine.
 _Avoid_: global instructions, system prompt, Machine persona
 
@@ -625,7 +625,7 @@ epoch.
 ## Models and usage
 
 **Credential**:
-A secret llame holds for one external service, such as a model provider, an
+A secret Stead holds for one external service, such as a model provider, an
 MCP server, or GitHub, belonging to the installation or to one owner, together
 with its login and refresh state.
 _Avoid_: vault, secret, token, account
@@ -637,7 +637,7 @@ _Avoid_: master key, encryption key (unqualified)
 
 **Credential recovery**:
 One attempt to use a newer stored Credential after an upstream request rejects
-the value that llame sent.
+the value that Stead sent.
 
 **Refresh lease**:
 A time-limited claim on the right to refresh a stored Credential. The lease
@@ -655,7 +655,7 @@ declared capabilities.
 _Avoid_: catalog model
 
 **Model id**:
-llame's own opaque name for a model entry, distinct from the provider's model
+Stead's own opaque name for a model entry, distinct from the provider's model
 name.
 
 **Wire**:

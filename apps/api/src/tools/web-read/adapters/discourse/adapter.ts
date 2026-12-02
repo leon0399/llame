@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { DiscourseWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { DiscourseWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebFetchFailure, WebRequestInit } from '../../http-client';
 import { convertToMarkdown } from '../../pipeline';
 import {

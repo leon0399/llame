@@ -119,7 +119,7 @@ function discoverSshSocket(
       '-T',
       '--',
       destination,
-      'llame-machine',
+      'stead-machine',
       'attach',
       '--print-socket',
     ]);
@@ -176,7 +176,7 @@ function createSshSocketTunnel(
   deps: SshTunnelDependencies,
   options: SshTunnelOptions,
 ): MachineTransport {
-  const socketDirectory = mkdtempSync(join(tmpdir(), 'llame-machine-ssh-'));
+  const socketDirectory = mkdtempSync(join(tmpdir(), 'stead-machine-ssh-'));
   chmodSync(socketDirectory, 0o700);
   const localSocket = join(socketDirectory, 'machine.sock');
 

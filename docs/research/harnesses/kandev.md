@@ -57,7 +57,7 @@ review workspace, multi-provider agents (mostly ACP), and pluggable
 executors.[^kandev-readme-l16-l22][^kandev-readme-l114] Neighbours:
 [Paperclip](./paperclip.md), [Baro](./baro.md), [Zeron](./zeron.md). High
 confidence peers are executors under a host task registry — closer to a company
-board than to llame's owner Chat. Keep Chat/Run + RLS in llame; study ACP
+board than to Stead's owner Chat. Keep Chat/Run + RLS in Stead; study ACP
 lifecycle and executor trust language.
 
 **Study**
@@ -66,7 +66,7 @@ lifecycle and executor trust language.
    launch; `agentctl` owns the agent subprocess and adapts ACP (and other
    protocols). The browser never drives the agent wire
    directly.[^kandev-arch-l6-l58][^kandev-public-arch-l67-l75] Clean peer-adapter
-   boundary for llame.
+   boundary for Stead.
 2. **ACP-default agent matrix.** Most structured integrations communicate via
    ACP; Codex app-server is a separate experimental native path; CLI passthrough
    keeps raw TUIs under task tracking.[^kandev-readme-l114] Same "ACP first,
@@ -75,12 +75,12 @@ lifecycle and executor trust language.
    remote Docker, Kubernetes, SSH, Sprites (and plugin remotes): the control
    plane can sit apart from the machine that runs the
    agent.[^kandev-arch-l87-l104] Useful for future Workspace/remote Run placement;
-   identity still must stay in llame.
+   identity still must stay in Stead.
 4. **Worktree ≠ isolation.** A worktree isolates concurrent Git state; it does
    not isolate processes, the host filesystem, or credentials. Containers/remote
    hosts add stronger runtime boundaries; credentials delivered to an environment
    remain available there.[^kandev-public-arch-l67-l75][^kandev-arch-l110-l120]
-   State this explicitly in any llame worktree story.
+   State this explicitly in any Stead worktree story.
 5. **Private executor ownership is application ACL.** With auth enabled, private
    profiles/executors filter catalogues and block start/resume/prompt/shell for
    non-owners; sharing a workspace does not grant private compute. Documented as
@@ -92,9 +92,9 @@ lifecycle and executor trust language.
    rely on frontend-only permission checks.[^kandev-public-arch-l95-l105]
 7. **Events are not the durability log.** In-memory or NATS bus for live fan-out;
    consumers recover durable state from SQLite/Postgres because the bus does not
-   replay.[^kandev-arch-l6-l58] Aligns with llame's persisted Run events + pg-boss.
+   replay.[^kandev-arch-l6-l58] Aligns with Stead's persisted Run events + pg-boss.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1, 2, 4 and 6 for adapter boundary, ACP default, isolation honesty,
   trust checklist.

@@ -3,7 +3,7 @@ import path from 'node:path';
 import Ajv2020, { type ValidateFunction } from 'ajv/dist/2020';
 
 import { InstanceConfigError } from '@workspace/config-interpolation';
-import type { RawInstanceConfig } from './llame-config';
+import type { RawInstanceConfig } from './stead-config';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 
 /**
@@ -18,7 +18,7 @@ import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
  * copies the schema there too (nest-cli.json `compilerOptions.assets`) — the
  * same relative layout either way, so no separate "dist mode" branch.
  */
-export const SCHEMA_PATH = path.resolve(__dirname, 'llame.config.schema.json');
+export const SCHEMA_PATH = path.resolve(__dirname, 'stead.config.schema.json');
 
 /**
  * Test seam (anti-slop/no-module-mocking): `node:fs`'s own exports object

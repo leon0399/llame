@@ -1,5 +1,5 @@
 ---
-summary: "Catalog of llame's tools: Machine need, accepted locators, permission group, and operator page"
+summary: "Catalog of Stead's tools: Machine need, accepted locators, permission group, and operator page"
 read_when:
   - you need to know which tool reaches a resource or what an operator must enable for it
   - you are choosing between read, knowledge_search, and conversation recall

@@ -39,7 +39,7 @@ describe('skills catalog e2e — real HTTP + Postgres', () => {
       );
     }
 
-    workingDirectory = mkdtempSync(path.join(tmpdir(), 'llame-skills-e2e-'));
+    workingDirectory = mkdtempSync(path.join(tmpdir(), 'stead-skills-e2e-'));
     source = path.join(workingDirectory, 'source');
 
     for (const name of ['pdf', 'review']) {
@@ -64,13 +64,13 @@ describe('skills catalog e2e — real HTTP + Postgres', () => {
       '---\nname: broken\n---\n# Missing description\n',
     );
 
-    const configPath = path.join(workingDirectory, 'llame.config.json');
+    const configPath = path.join(workingDirectory, 'stead.config.json');
     writeFileSync(
       configPath,
       JSON.stringify({ skills: { directories: [source] } }),
     );
-    previousConfigPath = process.env.LLAME_CONFIG_PATH;
-    process.env.LLAME_CONFIG_PATH = configPath;
+    previousConfigPath = process.env.STEAD_CONFIG_PATH;
+    process.env.STEAD_CONFIG_PATH = configPath;
 
     const mod = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(CanonicalSearchCoverageService)
@@ -97,8 +97,8 @@ describe('skills catalog e2e — real HTTP + Postgres', () => {
   afterAll(async () => {
     await app?.close();
 
-    if (previousConfigPath === undefined) delete process.env.LLAME_CONFIG_PATH;
-    else process.env.LLAME_CONFIG_PATH = previousConfigPath;
+    if (previousConfigPath === undefined) delete process.env.STEAD_CONFIG_PATH;
+    else process.env.STEAD_CONFIG_PATH = previousConfigPath;
     rmSync(workingDirectory, { recursive: true, force: true });
   });
 

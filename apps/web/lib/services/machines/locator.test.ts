@@ -17,7 +17,7 @@ describe("machineNameFromRoot", () => {
 
   it("leaves local roots and non-Machines alone", () => {
     expect(
-      machineNameFromRoot("/home/operator/projects/llame"),
+      machineNameFromRoot("/home/operator/projects/stead"),
     ).toBeUndefined();
     expect(
       machineNameFromRoot("file:///home/operator/projects"),

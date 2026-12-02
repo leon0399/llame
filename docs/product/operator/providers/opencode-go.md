@@ -7,8 +7,8 @@ read_when:
 
 # OpenCode Go provider
 
-`opencode-go` lets one llame instance use an OpenCode Go subscription: a
-key-only provider entry whose endpoint is fixed in llame's code. Models select
+`opencode-go` lets one Stead instance use an OpenCode Go subscription: a
+key-only provider entry whose endpoint is fixed in Stead's code. Models select
 Responses, Messages, or Chat Completions through exact model metadata or an explicit
 `wire`. It adds no per-user account linking, model discovery, or embeddings.
 
@@ -17,7 +17,7 @@ Responses, Messages, or Chat Completions through exact model metadata or an expl
 OpenCode Go is a monthly subscription sold in the OpenCode console, which is
 the only issuer of a Go credential; the console's catalogue and usage windows
 are visible once you are signed in. Create a subscription key there, then
-store it for llame like any other provider credential.
+store it for Stead like any other provider credential.
 
 Add one provider entry and one model entry per model to the instance
 configuration named in the [operator index](../index.md#operator):
@@ -51,13 +51,13 @@ configuration value moves or authenticates the request. Startup contacts no
 endpoint and validates no model's eligibility; an unreachable gateway or an
 invalid credential surfaces at request time, not at boot.
 
-`apps/api/llame.config.jsonc.example` ships the provider and two model entries,
+`apps/api/stead.config.jsonc.example` ships the provider and two model entries,
 `system:opencode-go:glm-5.3-flash` and
 `system:opencode-go:deepseek-v4.1-flash`, with `reasoning` declared where the
 model reasons. They ship commented out as a marked block, because a required
 key that is not yet configured cannot boot: uncomment the block, set
 `OPENCODE_GO_API_KEY`, and restart. A model entry is an ordinary `models[]`
-entry that names this provider; llame compiles in no Go model list, and the
+entry that names this provider; Stead compiles in no Go model list, and the
 gateway's own list is ids alone — `GET /zen/go/v1/models` returns each model's
 `{ id, object, created, owned_by }` with no context window and no pricing — so
 `contextWindowTokens` and any `pricingUsdPer1M` are values you declare. A
@@ -81,9 +81,9 @@ Do not point an `openai-completions` entry at the Go endpoint as a substitute.
 That client requests `stream_options.include_usage`, which Go answers with a
 broken stream, so Runs fail. Use `type: "opencode-go"` for this endpoint.
 
-## Requests llame sends
+## Requests Stead sends
 
-Every language-model request llame makes for a Chat carries the gateway's
+Every language-model request Stead makes for a Chat carries the gateway's
 session header, `x-opencode-session`, rendered from the Chat's identity: the
 Chat's own id verbatim for the main turn and the compaction summary request,
 and `title:<id>` for title generation, so a summarization request reuses the
@@ -92,27 +92,27 @@ is stable across retries, worker restarts, compaction, and model switches
 within the Chat. It is the Chat's own identifier, not a credential; it never
 reaches model context or persisted message parts and adds nothing to
 owner-visible output. Because the gateway reads it, treat a Chat id as visible
-to the provider: nothing in llame relies on its secrecy.
+to the provider: nothing in Stead relies on its secrecy.
 
-llame also sends `x-opencode-client: llame` and its own `User-Agent`
-(`llame/<version>`) on every provider request. By default it also sends
+Stead also sends `x-opencode-client: stead` and its own `User-Agent`
+(`stead/<version>`) on every provider request. By default it also sends
 `X-Session-Id`, rendered from the same Chat lane identity. The Go gateway does
 not read that generic header; it forwards it unchanged to the upstream model,
 as OpenCode's own client does. An operator `headers` value can replace
 `X-Session-Id`, `x-opencode-session`, `x-opencode-client`, `User-Agent`, or a
 credential header; `null` or an empty rendered value withdraws only the
 operator/default value. That override is the operator's responsibility, and
-secret header values should use `{env:...}` or `{path:...}`. llame does not send
+secret header values should use `{env:...}` or `{path:...}`. Stead does not send
 `x-opencode-request`, `x-opencode-project`, or `x-session-affinity` by default,
 and it never claims another product's client identity.
 
 Caching follows the selected wire's client defaults: Messages requests use
 ephemeral cache control, while Responses and Chat Completions retain their
-existing behavior. The gateway reports usage; llame does not promise cache
+existing behavior. The gateway reports usage; Stead does not promise cache
 reuse.
 
 The operator's
-[follow-up probes](https://github.com/leon0399/llame/issues/919#issuecomment-5769256168),
+[follow-up probes](https://github.com/usestead/stead/issues/919#issuecomment-5769256168),
 reported for 2026-09-22, demonstrated cache reuse under one session identity.
 A repeated prefix of about 200,000 tokens reported
 `prompt_cache_hit_tokens: 89984` and
@@ -125,7 +125,7 @@ context window, not a promise about the gateway's current limits.
 
 ## Accepted upstream failures
 
-Failures surface under the selected wire's existing failure contract. llame
+Failures surface under the selected wire's existing failure contract. Stead
 disables the SDK's internal retries and applies its own bounded request retries:
 after the initial send, up to 10 retries with full jitter (500 ms exponential
 base, capped at 8 s). Short delay hints and authoritative resets up to 60 s are
@@ -141,11 +141,11 @@ surfaces as the HTTP status text. Two failures surface as fixed texts that
 quote nothing from the response: a redirect, which is never followed, names
 only its status code, and a stream event the adapter cannot read is reported
 as unreadable without its content. The parsed message may echo request values
-the gateway chose to name, except a configured credential: a value llame knows
+the gateway chose to name, except a configured credential: a value Stead knows
 to be a credential, such as the entry's `key` or a resolved header
 substitution, is replaced with `[REDACTED]` before the failure reaches the
 Run's stored error, its terminal event, or its log line, and a caller that
-supplies no error handler logs only the redacted failure. llame adds no
+supplies no error handler logs only the redacted failure. Stead adds no
 Go-specific error type or sanitizer and keeps no quota ledger. It does not
 retry against or fall back to another provider, wire, or model.
 
@@ -161,7 +161,7 @@ gateway on 2026-09-22, except where noted:
   `Failed after 3 attempts. Last error: Upstream request failed: Endpoint is unavailable.`
   Its error class was `RetryError`, not part of the message to match.
   The three attempts were the initial request plus two SDK retries.
-  This count describes the historical client, not current llame behavior.
+  This count describes the historical client, not current Stead behavior.
   For that observed route rejection, match the observed message rather than
   the documented format-gate text. The probe did not disprove that separate
   format-gate rejection or establish a fixed message for future failures.
@@ -176,25 +176,25 @@ gateway on 2026-09-22, except where noted:
   `Upstream request failed: Model is unavailable.`, surfaced the same way, as
   the parsed message alone.
 - **An exhausted usage limit (the gateway's documented behavior, not observed
-  in llame's live proof).** Quota exhaustion is documented as HTTP 429 with
-  `retry-after` and body type `GoUsageLimitError`. llame uses its own bounded
+  in Stead's live proof).** Quota exhaustion is documented as HTTP 429 with
+  `retry-after` and body type `GoUsageLimitError`. Stead uses its own bounded
   retry policy rather than SDK status retries. A classified usage limit with
   `Retry-After` more than 60 seconds away makes an eligible step request wait
-  durably within `runs.quotaWaitMaxSeconds`; without a reset it fails. llame
+  durably within `runs.quotaWaitMaxSeconds`; without a reset it fails. Stead
   stores only the reported reset and wake instants, not inferred quota
   balances, and claims no cost. No paid fallback is attempted. No usage-limit
-  rejection occurred during llame's live proof on 2026-09-22, so this remains
-  the gateway's documented behavior rather than something llame has seen.
+  rejection occurred during Stead's live proof on 2026-09-22, so this remains
+  the gateway's documented behavior rather than something Stead has seen.
   Whether an exhausted monthly window returns that class or a 401
   `MonthlyLimitError` is unverified, and the body's `metadata`, which names
   the workspace and the limit, is stripped from the message before it reaches
   any surface; whether the message text itself names a workspace is unverified.
 - **A missing session header in a hand-made request.** The operator's
-  [follow-up probes](https://github.com/leon0399/llame/issues/919#issuecomment-5769256168),
+  [follow-up probes](https://github.com/usestead/stead/issues/919#issuecomment-5769256168),
   reported for 2026-09-22, verified HTTP 400 without `x-opencode-session`.
   The envelope was
   `{"type":"error","error":{"type":"MissingSessionID","message":"Request is missing x-opencode-session and cannot be routed efficiently. Please see https://opencode.ai/docs/go/#where-can-i-use-it"}}`.
-  Normal llame requests have a Chat identity required by the model-client
+  Normal Stead requests have a Chat identity required by the model-client
   input contract, so the client has a value for `x-opencode-session`.
   An operator can override or remove that header through `providers[].headers`.
   The separate `X-Session-Id` header does not replace it.
@@ -210,14 +210,14 @@ output. These are dated observations, not a new probe of current gateway behavio
 
 ## Model privacy terms differ
 
-Retention and training terms differ between this provider's models, and llame
+Retention and training terms differ between this provider's models, and Stead
 models neither: models are operator-declared, with no per-model privacy or
 consent field. Most Go models are 0-day retention, while `grok-4.6` and
 `gpt-5.6-luna` retain requests for 30 days for abuse monitoring, and the Muse
 Spark Contributor models train on prompts and are not zero-retention. The
 shipped example configuration declares `glm-5.3-flash` and
 `deepseek-v4.1-flash` and excludes the Muse Spark Contributor models: a
-warning is not a consent gate, and llame has no catalogue field to record
+warning is not a consent gate, and Stead has no catalogue field to record
 training consent. Check the current terms in the console before declaring a
 model whose prompts you would not send.
 
@@ -225,7 +225,7 @@ model whose prompts you would not send.
 
 The subscription meters per model across three windows: a five-hour window, a
 weekly window, and a monthly window. The gateway applies them per model and
-does not return window state in response headers. llame does not infer a quota
+does not return window state in response headers. Stead does not infer a quota
 balance: it can wait only when a classified usage-limit rejection supplies an
 authoritative reset, including the documented `Retry-After` shape above.
 Model caps are set upstream and change; a promotional
@@ -236,7 +236,7 @@ for the cap you are planning against rather than any published table.
 
 `pricingUsdPer1M` is optional here, and the shipped example declares none, so
 completed Runs record provider-reported usage and latency with `costUsd: null`.
-When declared, llame calculates cost from provider-reported usage at those
+When declared, Stead calculates cost from provider-reported usage at those
 rates. Each usage record stamps its resolved `billing` value at write time; a
 record stamped `billing: "subscription"` or `billing: "free"` marks the
 calculated cost as notional, not billed per token. Billing mode never changes
@@ -249,8 +249,8 @@ model first, then provider, then provider-type default.
 ## Upstream overage
 
 The console's "Use balance" toggle is what decides upstream overage — whether
-the gateway keeps serving past the subscription's windows. llame can neither
+the gateway keeps serving past the subscription's windows. Stead can neither
 observe its state nor set it: the gateway exposes the toggle nowhere in a
-request or response llame reads, llame sends no field for it, and a Run's
+request or response Stead reads, Stead sends no field for it, and a Run's
 failure surface carries only the gateway's message. Read and change it in the
 console if you need to.

@@ -13,7 +13,7 @@ import { toPromptReasoningPart } from '../chats/context-builder';
 import { createOpenAIModelClient } from './openai-model-client';
 
 const CHAT = { id: 'chat-test', lane: 'main' } as const;
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 const FIRST_TEXT = 'The first file says hello.';
 const KEPT_REASONING = 'I should read both files before answering.';
 

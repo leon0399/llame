@@ -47,11 +47,11 @@ lerna-debug.log*
 # Live operator config-as-code — per-deploy, like .env.local. Operators who
 # want their instance config version-controlled un-ignore it in their own
 # deploy repo. The committed *.example templates are unaffected.
-llame.config.json
-llame.config.jsonc
-llame.config.yaml
-llame.config.yml
-llame.config.toml
+stead.config.json
+stead.config.jsonc
+stead.config.yaml
+stead.config.yml
+stead.config.toml
 
 # temp directory
 .temp

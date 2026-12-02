@@ -1,10 +1,10 @@
-import type { LlameConfig } from './llame-config';
+import type { SteadConfig } from './stead-config';
 
 /**
  * Built-in defaults (used when the file does not set a
  * key) — the current documented defaults for the migrated run timers.
  */
-export const BUILT_IN_DEFAULTS: LlameConfig = {
+export const BUILT_IN_DEFAULTS: SteadConfig = {
   credentialStore: { keys: [] },
   credentialReferences: new Map(),
   defaults: {

@@ -257,7 +257,7 @@ function WorkspaceRow({
 /**
  * The repository the Workspace is a checkout of. On a known forge the row is
  * the link to its page, named the way the forge names it (`owner/name`) under
- * the forge's mark, with an outward arrow that says the link leaves llame.
+ * the forge's mark, with an outward arrow that says the link leaves Stead.
  * Elsewhere it states the remote, or the repository's name when it has none.
  */
 function RepositoryRow({ checkout }: { checkout: EnvironmentCheckout }) {

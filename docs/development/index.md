@@ -25,9 +25,9 @@ Contributor documentation. Not served to the assistant.
 
 ## Harness comparison
 
-How llame's tools compare with other agent harnesses, one page per tool.
+How Stead's tools compare with other agent harnesses, one page per tool.
 
-- [`read` for web URLs](harness-comparison/read.md): llame against omp,
+- [`read` for web URLs](harness-comparison/read.md): Stead against omp,
   Claude Code, OpenCode, OpenClaw, and Gemini CLI, with a per-site adapter
   table.
 - [`grep`](harness-comparison/grep.md): search deadlines, scan and response

@@ -60,7 +60,7 @@ code; actions are names that application handlers execute.
    returns a spec as an interactive UI resource[^json-render-mcp]; A2UI accepted
    as an input schema[^json-render-a2ui].
 
-**llame fit: watch.** llame's web chat renders stored `messages.parts` through
+**Stead fit: watch.** Stead's web chat renders stored `messages.parts` through
 fixed `@workspace/ui` elements. Inline mode matches that shape: a spec part
 rendered by a small catalog over existing shadcn components. It would be a new
 stored part type, which needs a spec under the repository's `messages.parts`
@@ -68,7 +68,7 @@ rule. The [System One/Jev study](../tool-harness/2026-09-23-system-one-jev/index
 records a json-render plus Jev demonstration and its limits.
 
 **Caution:** the catalog limits vocabulary, not effects. An action that reaches
-the server still needs llame's permission, tenancy and Run accounting.
+the server still needs Stead's permission, tenancy and Run accounting.
 Renderer parity is incomplete: the docs say only React scopes visibility inside
 `repeat` items. Pre-1.0 API churn is expected.
 

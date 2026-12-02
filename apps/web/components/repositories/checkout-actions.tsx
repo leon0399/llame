@@ -172,7 +172,7 @@ function UnregisterText({ checkout, worktrees }: DescriptionProps) {
     </>
   ) : (
     <>
-      llame forgets <Where checkout={checkout} />. Its files and Chat Workspaces
+      Stead forgets <Where checkout={checkout} />. Its files and Chat Workspaces
       stay.
     </>
   );

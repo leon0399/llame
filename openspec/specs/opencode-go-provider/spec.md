@@ -3,7 +3,7 @@
 ## Purpose
 
 Execute OpenCode Go's subscription models through each model's resolved
-wire under llame's existing configuration, execution, telemetry,
+wire under Stead's existing configuration, execution, telemetry,
 and failure contracts. Destination selection, the operator-owned configuration
 posture, credential non-disclosure, and the transport-neutral Chat identity are
 owned by `provider-api-selection` and `instance-config`; this capability
@@ -17,7 +17,7 @@ the operator declares pricing, and the operator runbook.
 
 ### Requirement: Fixed transport for a key-only entry
 
-An `opencode-go` provider entry MUST execute the model's resolved wire under `provider-api-selection`. It MUST send each request to the endpoint that llame's code fixes, with the entry's own credential. The entry MUST accept no destination from the operator. It declares a `key` or a `credential`, and no endpoint field. A configuration that supplies an endpoint field MUST fail at boot. A `key` MUST resolve once at startup through the interpolation contract. A `credential` MUST resolve at each request, as `credential-store` defines. The credential MUST NOT appear in a log, an error, a telemetry record, model context, or owner-visible output. A `key` that resolves empty with no `credential` MUST fail startup and name the entry and the field. The gateway authenticates every request, so a keyless Go entry is not a usable configuration. The client MUST reject redirects, so neither the credential nor the session header follows a redirect off the fixed endpoint. Startup MUST contact no endpoint and MUST NOT validate the eligibility of a model. An ambient environment variable MUST NOT move or authenticate a request.
+An `opencode-go` provider entry MUST execute the model's resolved wire under `provider-api-selection`. It MUST send each request to the endpoint that Stead's code fixes, with the entry's own credential. The entry MUST accept no destination from the operator. It declares a `key` or a `credential`, and no endpoint field. A configuration that supplies an endpoint field MUST fail at boot. A `key` MUST resolve once at startup through the interpolation contract. A `credential` MUST resolve at each request, as `credential-store` defines. The credential MUST NOT appear in a log, an error, a telemetry record, model context, or owner-visible output. A `key` that resolves empty with no `credential` MUST fail startup and name the entry and the field. The gateway authenticates every request, so a keyless Go entry is not a usable configuration. The client MUST reject redirects, so neither the credential nor the session header follows a redirect off the fixed endpoint. Startup MUST contact no endpoint and MUST NOT validate the eligibility of a model. An ambient environment variable MUST NOT move or authenticate a request.
 
 #### Scenario: An entry boots from its key alone
 
@@ -28,7 +28,7 @@ An `opencode-go` provider entry MUST execute the model's resolved wire under `pr
 #### Scenario: The fixed endpoint is used whatever the entry is named
 
 - **WHEN** a model resolves to an `opencode-go` provider whose `id` is any value that the operator chose
-- **THEN** the request goes to the endpoint that llame's code fixes
+- **THEN** the request goes to the endpoint that Stead's code fixes
 - **AND** no `id`, ambient environment variable, or configuration value moves it
 
 #### Scenario: A destination field fails at boot
@@ -46,13 +46,13 @@ An `opencode-go` provider entry MUST execute the model's resolved wire under `pr
 #### Scenario: No endpoint is contacted at startup
 
 - **WHEN** an installation with a valid `opencode-go` entry starts
-- **THEN** startup completes, and llame does not contact the gateway
+- **THEN** startup completes, and Stead does not contact the gateway
 - **AND** an unreachable endpoint or an invalid credential shows at request time, not at boot
 
 #### Scenario: A redirect is not followed
 
 - **WHEN** the fixed endpoint answers a request with a redirect
-- **THEN** the request fails, and llame sends neither the credential nor the session header to the redirect destination
+- **THEN** the request fails, and Stead sends neither the credential nor the session header to the redirect destination
 
 #### Scenario: An entry with a Credential uses the stored key
 
@@ -87,7 +87,7 @@ belongs to the same lane of the same Chat, and SHALL remain stable across
 retries, worker restarts, compaction, and model switches within that Chat.
 Because the identity is required on the model-client input contract, no
 fallback value exists and no request can be made without it. The identity SHALL
-NOT be treated as a secret; it is the Chat's own identifier, which llame already
+NOT be treated as a secret; it is the Chat's own identifier, which Stead already
 records, and it SHALL NOT reach model context or persisted message parts and
 SHALL add nothing to owner-visible output.
 An operator header map value for the session header replaces this value for
@@ -117,12 +117,12 @@ that entry's requests (`provider-request-headers`).
 - **THEN** each request carries the same session value for that lane
 - **AND** no request mints a new identity for an existing Chat
 
-### Requirement: Requests identify llame as the client
+### Requirement: Requests identify Stead as the client
 
-The client SHALL send llame's product `User-Agent` as `provider-api-selection`
+The client SHALL send Stead's product `User-Agent` as `provider-api-selection`
 requires of every provider, and SHALL additionally send the gateway's client
-header naming llame. It SHALL NOT send the gateway's request-identifier or
-project headers unless the entry's operator header map adds them, and llame's
+header naming Stead. It SHALL NOT send the gateway's request-identifier or
+project headers unless the entry's operator header map adds them, and Stead's
 own values SHALL NOT claim another product's client identity. An operator
 header map value replaces either identity header for that entry's requests.
 Neither default value is a credential and neither carries owner, Chat, tenant,
@@ -131,12 +131,12 @@ or credential data.
 #### Scenario: Both identity headers are sent
 
 - **WHEN** a language-model request is made through an `opencode-go` provider whose header map names neither identity header
-- **THEN** it carries llame's `User-Agent` and the gateway client header naming llame
-- **AND** the gateway can attribute the request to llame
+- **THEN** it carries Stead's `User-Agent` and the gateway client header naming Stead
+- **AND** the gateway can attribute the request to Stead
 
 #### Scenario: No other gateway header is invented
 
-- **WHEN** the request headers llame sends to the gateway for an entry that declares no `headers` map are inspected
+- **WHEN** the request headers Stead sends to the gateway for an entry that declares no `headers` map are inspected
 - **THEN** no request-identifier, project, or `x-session-affinity` header is present
 - **AND** the only Chat-derived headers are the gateway session header and the default `X-Session-Id`
 - **AND** no header value names a different product
@@ -153,7 +153,7 @@ a successful request.
 #### Scenario: A request carries no cache control
 
 - **WHEN** a language-model request is rendered for an `opencode-go` Chat Completions model without operator cache options
-- **THEN** it carries no cache-control field and no cache-breakpoint marker authored by llame
+- **THEN** it carries no cache-control field and no cache-breakpoint marker authored by Stead
 
 #### Scenario: Messages retains its cache default
 
@@ -165,7 +165,7 @@ a successful request.
 
 - **WHEN** a Chat repeats a stable prefix within the gateway's cache window under the same session identity
 - **THEN** the gateway reports the reuse in the usage it returns, where it exposes such a count
-- **AND** llame records the reported usage as it does for any other provider
+- **AND** Stead records the reported usage as it does for any other provider
 
 #### Scenario: No cache hit is not a failure
 
@@ -196,7 +196,7 @@ message. Those texts MUST NOT contain the redirect's `Location` value or the
 event's content.
 
 The parsed message can name request values that the gateway chose to echo,
-except a configured credential. llame MUST redact that credential
+except a configured credential. Stead MUST redact that credential
 (`provider-api-selection`, "Provider failures never carry a configured
 credential").
 
@@ -215,11 +215,11 @@ probe. It MUST date that observation and identify the observed message to
 match, without an error-class prefix. The observation does not disprove the
 documented format-gate rejection. A `GoUsageLimitError` with a `Retry-After`
 can make the Run wait, as `quota-wait` defines. The runbook MUST state this,
-and it MUST state that llame tracks no quota of its own.
+and it MUST state that Stead tracks no quota of its own.
 
 #### Scenario: A rejected model surfaces at request time
 
-- **WHEN** the gateway's format gate does not accept a configured model for the Chat Completions route llame uses
+- **WHEN** the gateway's format gate does not accept a configured model for the Chat Completions route Stead uses
 - **THEN** startup succeeded earlier and did not check eligibility
 - **AND** the request fails at request time with the gateway's own message as the failure
 - **AND** no other provider, wire, or model is tried in its place
@@ -228,7 +228,7 @@ and it MUST state that llame tracks no quota of its own.
 
 - **WHEN** the gateway rejects a Run request with HTTP 429, `GoUsageLimitError`, a `metadata.limitName`, and `Retry-After: 3600`
 - **THEN** the Run enters `awaiting_quota` with a reset time 3,600 seconds after receipt
-- **AND** llame reports no quota state of its own and claims no cost
+- **AND** Stead reports no quota state of its own and claims no cost
 - **AND** no paid fallback is attempted
 
 #### Scenario: A usage limit without Retry-After fails
@@ -253,7 +253,7 @@ and it MUST state that llame tracks no quota of its own.
 - **WHEN** the operator runbook for this provider is read
 - **THEN** it distinguishes the documented format-gate message from the observed route-rejection message and names the remedy
 - **AND** it dates the observation and identifies the observed message to match without an error-class prefix
-- **AND** it states that a usage-limit rejection with a `Retry-After` waits for that reset, and that llame tracks no quota of its own
+- **AND** it states that a usage-limit rejection with a `Retry-After` waits for that reset, and that Stead tracks no quota of its own
 
 ### Requirement: Cost is unknown unless the operator declares pricing
 
@@ -261,7 +261,7 @@ When a model entry for this provider declares no `pricingUsdPer1M`, the system
 SHALL record the usage and latency the provider reports with an unknown dollar
 cost under the existing `costUsd: null` contract. When an operator declares
 pricing, the system SHALL price the recorded usage at those declared rates,
-which are llame's own accounting of a subscription quota rather than money paid
+which are Stead's own accounting of a subscription quota rather than money paid
 per token. The system SHALL NOT invent quota consumption or estimate cost from a
 provider-side price table.
 
@@ -281,12 +281,12 @@ provider-side price table.
 
 An operator runbook SHALL document this provider: how to obtain and configure
 the subscription credential, the fixed endpoint and the route ceiling of this
-slice (the one model reachable only through a route llame does not yet use, and
+slice (the one model reachable only through a route Stead does not yet use, and
 the follow-up issue that owns it), the accepted upstream failure shapes, the
 per-model privacy divergence inside the provider (retention and training terms
 that differ between its models, with the models the example configuration
 excludes), the subscription's usage windows, and the upstream overage toggle
-llame can neither observe nor set.
+Stead can neither observe nor set.
 
 #### Scenario: The runbook names the route ceiling
 
@@ -303,4 +303,4 @@ llame can neither observe nor set.
 
 - **WHEN** the runbook is read
 - **THEN** it describes the subscription's usage windows
-- **AND** it states that the upstream overage toggle is outside llame's control
+- **AND** it states that the upstream overage toggle is outside Stead's control

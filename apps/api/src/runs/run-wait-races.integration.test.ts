@@ -15,7 +15,7 @@ import { ChatDeliveriesService } from '../chats/chat-deliveries.service';
 import { ChatsService } from '../chats/chats.service';
 import { ChatLoopService } from '../chats/chat-loop.service';
 import { chatJobs, runs, type ChatJob } from '../db/schema';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';

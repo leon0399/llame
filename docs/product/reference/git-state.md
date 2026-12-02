@@ -13,9 +13,9 @@ configured_by:
 # Git state
 
 A Chat that is bound to a Workspace gets the git state of the repository that
-holds the Workspace root as one `git` context item. The item states what llame
+holds the Workspace root as one `git` context item. The item states what Stead
 read when it built the request. It does not update after the assistant's own
-commands: after a `git commit`, the item still names the old HEAD until llame
+commands: after a `git commit`, the item still names the old HEAD until Stead
 reads the repository again. The assistant runs `git status` for current state.
 The map of every context surface is [context documents](context-documents.md).
 
@@ -56,7 +56,7 @@ The map of every context surface is [context documents](context-documents.md).
 | `Remotes`        | each remote's name and a normalized address; a remote without a host shows as `local`                                                                                                                                  |
 
 The item carries no time of observation, so an unchanged repository renders the
-same text twice. llame never fetches: ahead and behind are counted against the
+same text twice. Stead never fetches: ahead and behind are counted against the
 last local copy of the upstream.
 
 ## Bounds
@@ -94,7 +94,7 @@ A failed read never fails the turn or an entry; it tells one of these lines.
 
 ## Admission
 
-The `read` group decides whether llame reads the repository for the assistant:
+The `read` group decides whether Stead reads the repository for the assistant:
 `read` must be in `tools.allowed`, and the group must admit the git entry, the
 `.git` directory or file that the read starts from. The `bash` group plays no
 part, in either direction. The permission mode is never named: the one

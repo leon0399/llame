@@ -1,8 +1,8 @@
 # `grep` compared
 
-File-content search across llame and other agent harnesses. This comparison
+File-content search across Stead and other agent harnesses. This comparison
 covers dedicated grep tools, not shell-command timeouts, semantic search, or
-web fetch. llame's [grep reference](../../product/reference/tools/grep.md)
+web fetch. Stead's [grep reference](../../product/reference/tools/grep.md)
 owns its behavior.
 
 ## Evidence
@@ -14,7 +14,7 @@ not implementation source. Its documentation URL is mutable.
 
 | Harness     | Inspected revision and entry point                                                                                                                                        |
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| llame       | [`0e37f0c`](https://github.com/leon0399/llame/blob/0e37f0c078f05aab9eeff9668263ea1759424513/packages/native-file-tools/src/grep/limits.ts), plus the local grep reference |
+| Stead       | [`0e37f0c`](https://github.com/usestead/stead/blob/0e37f0c078f05aab9eeff9668263ea1759424513/packages/native-file-tools/src/grep/limits.ts), plus the local grep reference |
 | omp         | [`0b5c27a`](https://github.com/can1357/oh-my-pi/blob/0b5c27ab24719c86a5986b95ee55f4e75bc1aaa0/packages/coding-agent/src/tools/grep.ts)                                    |
 | OpenCode    | [`70a2469`](https://github.com/anomalyco/opencode/blob/70a24697ea0028e19f22712fd63059538cb4bee7/packages/core/src/tool/plugin/grep.ts)                                    |
 | Gemini CLI  | [`9b6e026`](https://github.com/google-gemini/gemini-cli/blob/9b6e0265d16bbd29ca51e33c9e0c01dc4cec5e83/packages/core/src/tools/ripGrep.ts), plus its fallback `grep.ts`    |
@@ -31,7 +31,7 @@ filesystem access, and backend constraints can still apply.
 A scan budget limits work or coverage. A response budget limits what the
 model receives. These are different contracts.
 
-| Capability              | llame                                                                              | omp                                                                                                           | OpenCode                                                       | Gemini CLI                                                                   | pi                                                             | OpenClaw                                                         | Claude Code                         |
+| Capability              | Stead                                                                              | omp                                                                                                           | OpenCode                                                       | Gemini CLI                                                                   | pi                                                             | OpenClaw                                                         | Claude Code                         |
 | ----------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- | ---------------------------------------------------------------- | ----------------------------------- |
 | Search backend          | RE2 patterns over bounded file reads                                               | Native Rust grep engine                                                                                       | ripgrep process                                                | ripgrep, plus fallback grep implementation                                   | ripgrep process                                                | ripgrep process in session tool                                  | ripgrep, per docs                   |
 | Dedicated deadline      | The tool call timeout less a margin: 108 s of the default 120 s                    | 30 s per native invocation, not necessarily the whole tool call                                               | 30 s around the grep operation                                 | At least 30 s, or a larger internal `fileFiltering.searchTimeout`            | No tool-local timer found                                      | No tool-local timer found in session grep                        | Not documented in inspected section |
@@ -46,8 +46,8 @@ model receives. These are different contracts.
 
 Sources for values outside the entry-point files:
 
-- llame: [limits](https://github.com/leon0399/llame/blob/0e37f0c078f05aab9eeff9668263ea1759424513/packages/native-file-tools/src/grep/limits.ts)
-  and [scan](https://github.com/leon0399/llame/blob/0e37f0c078f05aab9eeff9668263ea1759424513/packages/native-file-tools/src/grep/scan.ts).
+- Stead: [limits](https://github.com/usestead/stead/blob/0e37f0c078f05aab9eeff9668263ea1759424513/packages/native-file-tools/src/grep/limits.ts)
+  and [scan](https://github.com/usestead/stead/blob/0e37f0c078f05aab9eeff9668263ea1759424513/packages/native-file-tools/src/grep/scan.ts).
 - omp: [native grep](https://github.com/can1357/oh-my-pi/blob/0b5c27ab24719c86a5986b95ee55f4e75bc1aaa0/crates/pi-natives/src/grep.rs),
   [output constants](https://github.com/can1357/oh-my-pi/blob/0b5c27ab24719c86a5986b95ee55f4e75bc1aaa0/packages/tui/src/tools/streaming-output.ts),
   and [settings](https://github.com/can1357/oh-my-pi/blob/0b5c27ab24719c86a5986b95ee55f4e75bc1aaa0/packages/coding-agent/src/tools/settings.ts).
@@ -63,7 +63,7 @@ Sources for values outside the entry-point files:
 
 ## Search controls and incomplete results
 
-| Capability               | llame                                                                                                                                                     | omp                                                                                      | OpenCode                                                                   | Gemini CLI                                                                                                       | pi                                                       | OpenClaw                                                      | Claude Code                                                   |
+| Capability               | Stead                                                                                                                                                     | omp                                                                                      | OpenCode                                                                   | Gemini CLI                                                                                                       | pi                                                       | OpenClaw                                                      | Claude Code                                                   |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------- |
 | Scope controls           | Up to 16 file, directory, or glob scopes across supported locator types                                                                                   | Path expression, multiple targets, globs, line ranges, internal URLs and archive support | File/directory `path`, `include` glob                                      | Path or paths, include/exclude filters                                                                           | File/directory `path`, `glob`                            | File/directory `path`, `glob`                                 | `path`, `glob`, file `type`                                   |
 | Case/literal controls    | `ignoreCase`, `literal`                                                                                                                                   | `case`, regex pattern                                                                    | `caseSensitive`, `literal`                                                 | `case_sensitive`, `fixed_strings` on ripgrep path                                                                | `ignoreCase`, `literal`                                  | `ignoreCase`, `literal`                                       | Regex syntax documented                                       |
@@ -77,7 +77,7 @@ All cells derive from the entry points and supporting sources above. Arguments
 can differ between a primary tool and its fallback. In particular, Gemini
 CLI's ripgrep path exposes more controls than its fallback.
 
-## Interpretation for llame
+## Interpretation for Stead
 
 ### A 30-second deadline is not unusual
 
@@ -93,7 +93,7 @@ configuration field as a verified operator control.
 
 ### Execution strategy matters as much as the timeout
 
-llame can bound file count, directory entries, total bytes, and file size,
+Stead can bound file count, directory entries, total bytes, and file size,
 but only when the operator sets `tools.grep`: an unconfigured instance walks
 until its call deadline and returns the passages it reached with the warning
 that names the stop. The ripgrep wrappers
@@ -102,12 +102,12 @@ diversity and per-file results. These differences can affect coverage before
 the same wall-time limit. Source inspection alone does not measure their
 relative speed on a Windows-mounted filesystem.
 
-The motivating llame search over `/mnt/d/Projects` returned dependency-cache
+The motivating Stead search over `/mnt/d/Projects` returned dependency-cache
 matches and a deadline warning without results from the expected project directories.
 A directory name alone does not prove a content match. The reported partial
 result does prove that the tool did not complete its scan in one call.
 
-A useful evaluation for [issue #1397](https://github.com/leon0399/llame/issues/1397)
+A useful evaluation for [issue #1397](https://github.com/usestead/stead/issues/1397)
 compares these outcomes on the same tree:
 
 - Time to the first relevant project match, not only time to any match.
@@ -117,7 +117,7 @@ compares these outcomes on the same tree:
 - Behavior for dependency caches, generated files, and large files.
 
 These are proposed checks, not completed measurements. The two reported
-llame calls do not constitute a cross-harness benchmark.
+Stead calls do not constitute a cross-harness benchmark.
 
 ### Configuration and completeness are separate decisions
 
@@ -126,11 +126,11 @@ remove the other scan budgets. A larger result limit does not necessarily
 increase coverage either. Native caps, output truncation, and per-file limits
 can still hide matches.
 
-For llame, retain explicit partial-result signals and the guidance to narrow
+For Stead, retain explicit partial-result signals and the guidance to narrow
 the scope or pattern after a stop. A stored result now continues through
 `read` selectors on its artifact, so a full inline part is no longer a reason
 to repeat the walk, but the walk itself still cannot resume after a bound or
-the deadline ([#1527](https://github.com/leon0399/llame/issues/1527)).
+the deadline ([#1527](https://github.com/usestead/stead/issues/1527)).
 Evaluate the defaults against the actual workload before selecting a
 replacement value. The inspected references support that separation, not a
 specific new timeout.

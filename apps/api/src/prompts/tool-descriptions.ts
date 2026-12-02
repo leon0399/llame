@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-/** The complete set of packaged, llame-owned tool description templates. */
+/** The complete set of packaged, Stead-owned tool description templates. */
 export const TOOL_PROMPT_IDS = [
   'read',
   'edit',

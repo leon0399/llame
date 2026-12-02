@@ -46,7 +46,7 @@ control plane for peer coding-agent CLIs (Claude Code, Codex, Cursor CLI, OpenCo
 Pi, Amp, and others), with native structured protocols and session
 continuity.[^waku-readme-l1-l5][^waku-readme-l29-l51] Neighbours: [Zeron](./zeron.md),
 [Ghostex](./ghostex.md), [T3 Code](./t3-code.md). High confidence it is an
-executor host. Study mechanisms; do not vendor under llame's license without a
+executor host. Study mechanisms; do not vendor under Stead's license without a
 separate legal decision.
 
 **Study**
@@ -55,7 +55,7 @@ separate legal decision.
    client of `waku-daemon`. The daemon owns task SQLite, attachments,
    provider-native session forks, workspace filesystem and Git; paths always
    refer to the daemon host. Desktop keeps presentation and a disposable preview
-   cache.[^waku-readme-l53-l82] Matches llame's API-plus-thin-web split.
+   cache.[^waku-readme-l53-l82] Matches Stead's API-plus-thin-web split.
 2. **Versioned authenticated WebSocket contract.** Browser and Rust clients share
    handshake, request IDs, subscriptions, sequence dedupe and replay cursors;
    types are generated from Rust (`protocol:generate` /
@@ -64,7 +64,7 @@ separate legal decision.
 3. **Driver abstraction with per-transport sessions.** Seven transports behind
    eleven providers (Codex app-server, ACP for Cursor/Fx/Grok/Kimi, OpenCode HTTP+SSE,
    Pi NDJSON, Claude/Amp streaming, DeepSeek harness). Every transport holds a
-   conversation-spanning session.[^waku-providers-l11-l56] llame adapters need the
+   conversation-spanning session.[^waku-providers-l11-l56] Stead adapters need the
    same transport matrix honesty.
 4. **Steer capability flag + queue fallback.** `supports_steer` / `steer` inject
    into the running turn when the transport allows; otherwise the app queues a
@@ -76,13 +76,13 @@ separate legal decision.
    loopback-only.[^waku-readme-l53-l82] Personal-machine trust, not RLS.
 6. **Checkpoints and local-only product.** Queue/steer, Git-backed conversation-aware
    rewind, no Waku account or remote service.[^waku-readme-l29-l51] Useful recovery
-   UX; Chat authority stays in llame Postgres.
+   UX; Chat authority stays in Stead Postgres.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1, 3 and 4 for daemon/UI split and ACP/steer adapter flags.
 - Moderate: item 2 for generated wire types; item 6 for rewind UX ideas.
-- Low: item 5 as a security model; llame needs authenticated tenant identity.
+- Low: item 5 as a security model; Stead needs authenticated tenant identity.
 - Avoid: copying Waku source or linking its crates into a non-GPL product; treat
   as prior art only unless license posture changes.
 

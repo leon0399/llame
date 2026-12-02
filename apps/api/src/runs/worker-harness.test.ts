@@ -7,8 +7,8 @@ import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type Db } from '../db/tenant-db.service';
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { WorkerModule } from '../worker.module';
 import { QUEUE } from '../queue/queue';
@@ -77,7 +77,7 @@ const run: Run = {
 /** The three `useValue` payloads bootWorkerHarness overrides, in override order. */
 type OverrideValue =
   | ScriptedModelsService
-  | { config: LlameConfig }
+  | { config: SteadConfig }
   | { assertReady: () => Promise<void> };
 
 function installHarnessModule() {
@@ -88,7 +88,7 @@ function installHarnessModule() {
   const db = { $client: { end } };
   const queue = { enqueue: vi.fn() };
   const dispatch = { dispatch: vi.fn() };
-  const configs: Array<LlameConfig> = [];
+  const configs: Array<SteadConfig> = [];
 
   const get = vi.fn((token: InjectionToken, opts?: { strict?: boolean }) => {
     if (opts?.strict !== false) {
@@ -147,14 +147,14 @@ function installHarnessModule() {
   };
 }
 
-// CI exports TEST_DATABASE_URL and LLAME_TEST_SCHEMA_PREFIX for the integration
+// CI exports TEST_DATABASE_URL and STEAD_TEST_SCHEMA_PREFIX for the integration
 // suite, so each test must start from a known-empty environment rather than
 // inheriting whatever the runner set.
 function clearHarnessEnvironment() {
   delete process.env.TEST_DATABASE_URL;
   delete process.env.POSTGRES_URL;
   delete process.env.PGBOSS_SCHEMA;
-  delete process.env.LLAME_TEST_SCHEMA_PREFIX;
+  delete process.env.STEAD_TEST_SCHEMA_PREFIX;
 }
 
 beforeEach(clearHarnessEnvironment);
@@ -173,7 +173,7 @@ describe('bootWorkerHarness', () => {
     const harness = await bootWorkerHarness();
 
     expect(process.env.POSTGRES_URL).toBe('postgres://test-db');
-    expect(process.env.PGBOSS_SCHEMA).toMatch(/^llame_t_wh_[a-z0-9]{6}$/);
+    expect(process.env.PGBOSS_SCHEMA).toMatch(/^stead_t_wh_[a-z0-9]{6}$/);
     expect(init).toHaveBeenCalledOnce();
     expect(configs[0]?.tools.allowed).toEqual([]);
     expect(configs[0]?.workers.all.runs).toBe(
@@ -219,9 +219,9 @@ describe('bootWorkerHarness', () => {
     });
   });
 
-  it('uses LLAME_TEST_SCHEMA_PREFIX and leaves POSTGRES_URL alone when TEST_DATABASE_URL is absent', async () => {
+  it('uses STEAD_TEST_SCHEMA_PREFIX and leaves POSTGRES_URL alone when TEST_DATABASE_URL is absent', async () => {
     process.env.POSTGRES_URL = 'postgres://keep-me';
-    process.env.LLAME_TEST_SCHEMA_PREFIX = 'shard_a';
+    process.env.STEAD_TEST_SCHEMA_PREFIX = 'shard_a';
     installHarnessModule();
 
     await bootWorkerHarness();

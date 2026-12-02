@@ -10,8 +10,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { interpolateStringWithSubstitutions } from '@workspace/config-interpolation';
-import { type LlameConfig } from './llame-config';
-import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
+import { type SteadConfig } from './stead-config';
+import { BUILT_IN_DEFAULTS } from './stead-config-defaults';
 import {
   ConfiguredCredentialCollector,
   configuredCredentials,
@@ -19,7 +19,7 @@ import {
   recordConfiguredCredentials,
 } from './configured-credentials';
 
-function fixtureConfig(): LlameConfig {
+function fixtureConfig(): SteadConfig {
   return { ...BUILT_IN_DEFAULTS };
 }
 
@@ -58,7 +58,7 @@ function substitutionMembers(
 }
 
 function tempJson(serialized: string): string {
-  const dir = mkdtempSync(path.join(tmpdir(), 'llame-credentials-'));
+  const dir = mkdtempSync(path.join(tmpdir(), 'stead-credentials-'));
   const file = path.join(dir, 'secret.json');
   writeFileSync(file, serialized);
 
@@ -98,7 +98,7 @@ describe('ConfiguredCredentialCollector — G3 gate', () => {
 
 describe('ConfiguredCredentialCollector — POSTGRES_URL', () => {
   it('takes the password in both written and percent-decoded spellings, never the whole URL', () => {
-    const url = 'postgres://app:pw%2Fcanary-1065-long@db.example:5432/llame';
+    const url = 'postgres://app:pw%2Fcanary-1065-long@db.example:5432/stead';
     const members = membersOf(() => {}, { POSTGRES_URL: url });
 
     expect(members).toEqual(
@@ -109,14 +109,14 @@ describe('ConfiguredCredentialCollector — POSTGRES_URL', () => {
   });
 
   it.each([
-    ['multi-host', 'postgres://app:pw-canary-1065-long@h1:5432,h2:5432/llame'],
+    ['multi-host', 'postgres://app:pw-canary-1065-long@h1:5432,h2:5432/stead'],
     [
       'socket',
-      'postgres://app:pw-canary-1065-long@/llame?host=/var/run/postgresql',
+      'postgres://app:pw-canary-1065-long@/stead?host=/var/run/postgresql',
     ],
     [
       'an @ in the path',
-      'postgres://app:pw-canary-1065-long@db.example/llame@copy',
+      'postgres://app:pw-canary-1065-long@db.example/stead@copy',
     ],
   ])('reads the password from the %s form', (_title, url) => {
     const members = membersOf(() => {}, { POSTGRES_URL: url });
@@ -126,9 +126,9 @@ describe('ConfiguredCredentialCollector — POSTGRES_URL', () => {
   });
 
   it.each([
-    ['no userinfo', 'postgres://db.example:5432/llame'],
-    ['no password', 'postgres://app@db.example:5432/llame'],
-    ['no scheme separator', 'postgres:app:0123456789abcdef@db/llame'],
+    ['no userinfo', 'postgres://db.example:5432/stead'],
+    ['no password', 'postgres://app@db.example:5432/stead'],
+    ['no scheme separator', 'postgres:app:0123456789abcdef@db/stead'],
     ['a blank value', '   '],
   ])('adds nothing for %s', (_title, url) => {
     expect(membersOf(() => {}, { POSTGRES_URL: url })).toEqual([]);
@@ -158,7 +158,7 @@ describe('ConfiguredCredentialCollector — POSTGRES_URL', () => {
   it('adds nothing when no @ precedes the path', () => {
     expect(
       membersOf(() => {}, {
-        POSTGRES_URL: 'postgres://db.example:0123456789abcdefghij/llame',
+        POSTGRES_URL: 'postgres://db.example:0123456789abcdefghij/stead',
       }),
     ).toEqual([]);
   });
@@ -166,7 +166,7 @@ describe('ConfiguredCredentialCollector — POSTGRES_URL', () => {
   it('keeps the written password when it is not valid percent-encoding', () => {
     expect(
       membersOf(() => {}, {
-        POSTGRES_URL: 'postgres://app:pw-%E0%A4%A-canary-1065@db/llame',
+        POSTGRES_URL: 'postgres://app:pw-%E0%A4%A-canary-1065@db/stead',
       }),
     ).toEqual(['pw-%E0%A4%A-canary-1065']);
   });
@@ -174,13 +174,13 @@ describe('ConfiguredCredentialCollector — POSTGRES_URL', () => {
   it('applies the gate to the database password', () => {
     expect(
       membersOf(() => {}, {
-        POSTGRES_URL: 'postgres://app:short@db.example/llame',
+        POSTGRES_URL: 'postgres://app:short@db.example/stead',
       }),
     ).toEqual([]);
   });
 
   it('reads only the environment it was given', () => {
-    process.env.POSTGRES_URL = 'postgres://app:pw-canary-1065-long@db/llame';
+    process.env.POSTGRES_URL = 'postgres://app:pw-canary-1065-long@db/stead';
 
     try {
       expect(membersOf(() => {})).toEqual([]);

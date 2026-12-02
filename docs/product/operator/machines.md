@@ -1,5 +1,5 @@
 ---
-summary: "Configuring Machines: the host entry, SSH routes, the llame-machine daemon, registered paths, permissions, and threats"
+summary: "Configuring Machines: the host entry, SSH routes, the stead-machine daemon, registered paths, permissions, and threats"
 read_when:
   - you are moving the host from tools.nativeExecutorId to machines.local
   - you are adding a remote Machine that Runs reach over SSH
@@ -19,7 +19,7 @@ behavior:
 # Machines
 
 **Experimental.** A Machine is a computer a Run reaches through the
-`llame-machine` daemon. The host Machine is the entry named by `machines.local`,
+`stead-machine` daemon. The host Machine is the entry named by `machines.local`,
 and this process reaches it through a daemon child. Every other Machine is a
 remote box reached over SSH. A Machine's files, shell, Workspace instructions,
 skills, and Workspace MCP servers are addressed as
@@ -69,7 +69,7 @@ cases:
 - A regex clause on a path parameter begins with `^/`. The message names the
   group, the list, and the clause index.
 
-A `{env:...}` token lets two workers resolve different defaults. llame cannot
+A `{env:...}` token lets two workers resolve different defaults. Stead cannot
 detect that divergence, and each attempt's Workspace snapshot names the Machine
 it used. Configure one `machines.default` on every worker.
 
@@ -87,11 +87,11 @@ Override any of the three files:
   "machines": {
     "ssh": {
       // Default ~/.ssh/known_hosts. Every hop's host key must be here.
-      "knownHostsFile": "/etc/llame/machine_known_hosts",
-      // Optional dedicated llame key, offered before the included config's keys.
-      "identityFile": "/etc/llame/machine_ed25519",
+      "knownHostsFile": "/etc/stead/machine_known_hosts",
+      // Optional dedicated Stead key, offered before the included config's keys.
+      "identityFile": "/etc/stead/machine_ed25519",
       // Default ~/.ssh/config.
-      "configFile": "/etc/llame/ssh_config",
+      "configFile": "/etc/stead/ssh_config",
     },
     "hosts": { "devl": { "destination": "box" } },
   },
@@ -101,17 +101,17 @@ Override any of the three files:
 A name matches `[a-z0-9-]{1,63}`. A destination is an alias from the included
 SSH configuration or `[user@]host[:port]`; interpolation and option-shaped
 values fail startup. Relative files resolve from the config file, and `~/` from
-the llame process user's home. Every API and worker process needs an `ssh`
+the Stead process user's home. Every API and worker process needs an `ssh`
 client, the pinned file, and whatever the included configuration references.
 
 ## How the hub connects
 
 ### The host Machine
 
-The API starts a daemon child with `shell: false`. Set `LLAME_MACHINE_COMMAND`
+The API starts a daemon child with `shell: false`. Set `STEAD_MACHINE_COMMAND`
 to override its executable and arguments. Otherwise the API uses the Rust daemon
-binary for the current platform from `apps/machine/dist/<target>/llame-machine`;
-`LLAME_MACHINE_BIN_DIR` overrides that distribution directory. The API discovers
+binary for the current platform from `apps/machine/dist/<target>/stead-machine`;
+`STEAD_MACHINE_BIN_DIR` overrides that distribution directory. The API discovers
 the daemon socket with `attach --print-socket`, then connects to its Unix socket.
 Development uses the same static binary; build it with
 `pnpm --filter machine build`.
@@ -137,7 +137,7 @@ computer.
 
 Each worker writes a private SSH configuration, opens SSH, and forwards the
 remote daemon's Unix socket. The daemon is discovered remotely with
-`llame-machine attach --print-socket`; configure the forced command as described
+`stead-machine attach --print-socket`; configure the forced command as described
 below. The generated file sets a safety block first, then includes your SSH
 configuration, so your aliases, `ProxyJump` chains, users, ports, and
 identities apply while these options win for every hop:
@@ -164,12 +164,12 @@ Include <configFile>
 Two options cannot be neutralized from the block: `SendEnv` entries in your
 configuration still forward those variables, and a `ProxyCommand` in your
 configuration runs as written on the worker host. Keep both out of the hosts
-llame uses.
+Stead uses.
 
 ## Install the daemon
 
 Build the static Rust daemon with `pnpm --filter machine build` and install the
-target-specific `llame-machine` binary on each box. Configure it with
+target-specific `stead-machine` binary on each box. Configure it with
 `config.toml`; it writes diagnostics to `daemon.log` and does not send events to
 Sentry. See [observability](observability.md#machine-daemon).
 
@@ -177,7 +177,7 @@ Restrict the hub's key to daemon socket attachment in the box user's
 `~/.ssh/authorized_keys`:
 
 ```text
-restrict,port-forwarding,command="/usr/local/bin/llame-machine attach --print-socket" ssh-ed25519 AAAA... llame-hub
+restrict,port-forwarding,command="/usr/local/bin/stead-machine attach --print-socket" ssh-ed25519 AAAA... stead-hub
 ```
 
 `port-forwarding` is required because the hub forwards the daemon's Unix socket.
@@ -223,13 +223,13 @@ version. The hub still checks the daemon version during the handshake.
 ## Machine identity
 
 The daemon keeps an instance id in `instance.json` in its configuration
-directory. That directory is `LLAME_MACHINE_CONFIG_DIR` when it is set,
-`$XDG_CONFIG_HOME/llame-machine` when that variable is set, and
-`~/.config/llame-machine` otherwise. The Rust daemon reads the id the Node
+directory. That directory is `STEAD_MACHINE_CONFIG_DIR` when it is set,
+`$XDG_CONFIG_HOME/stead-machine` when that variable is set, and
+`~/.config/stead-machine` otherwise. The Rust daemon reads the id the Node
 daemon wrote, so existing bindings survive the upgrade.
 
 The daemon creates the id once and reports it from its bootstrap service at
-every connection. llame binds
+every connection. Stead binds
 each Machine name to the first id it sees. A daemon that answers with another
 id is refused with `machine_identity_mismatch`, and the Machine reads offline
 until an operator acts.
@@ -242,14 +242,14 @@ than impersonation.
 The local child and any SSH login for one Machine must use one configuration
 directory. A second directory creates a second instance id, and the second path
 to answer for the name gets `machine_identity_mismatch`. Set
-`LLAME_MACHINE_CONFIG_DIR` identically for both paths.
+`STEAD_MACHINE_CONFIG_DIR` identically for both paths.
 
 ## Upgrading
 
 The Machine daemon must report the protocol version in
 `packages/machine-protocol/proto/protocol.json` for the hub release you run.
 A daemon with another version shows as "update required" until you replace
-the binary. Run `llame-machine info` on each box to read the release, build,
+the binary. Run `stead-machine info` on each box to read the release, build,
 protocol version, and instance id. The Node daemon predates the gRPC handshake
 and shows as offline.
 
@@ -269,7 +269,7 @@ backup.
 4. Rewrite every `^/` path allow to `^machine://[^/]+/`. A `^/` regex fails
    startup and names the clause. Reject clauses in any spelling keep working,
    because a reject also sees the projected path.
-5. Register the host's paths with `llame-machine paths add`, as described
+5. Register the host's paths with `stead-machine paths add`, as described
    under [Register paths](#register-paths). A configuration that still has
    `roots` fails startup. Follow [Migrate from roots](#migrate-from-roots) to
    replace it manually.
@@ -304,10 +304,10 @@ through the host daemon under its registered paths.
 On the box, as the daemon's user:
 
 ```bash
-llame-machine paths add ~/work/shop --recursive
-llame-machine paths add ~/machine-notes.md
-llame-machine paths list
-llame-machine paths remove ~/work/shop --recursive
+stead-machine paths add ~/work/shop --recursive
+stead-machine paths add ~/machine-notes.md
+stead-machine paths list
+stead-machine paths remove ~/work/shop --recursive
 ```
 
 Paths and limits live in `config.toml` in the configuration directory. An entry
@@ -325,14 +325,14 @@ symbolic link at an exact path does not extend reach: the resolved target must
 also be an exact path or lie inside a directory root, and an admitted edit
 changes the target and keeps the link.
 
-The daemon also reports `LLAME.md` beside its `config.toml` as the Machine
+The daemon also reports `STEAD.md` beside its `config.toml` as the Machine
 instruction file, whether or not the file exists, and adds that address to its
 own path list. Do not add it to `paths`; the duplicate is harmless but
-unnecessary. The configuration directory is `LLAME_MACHINE_CONFIG_DIR`, then
-`$XDG_CONFIG_HOME/llame-machine`, then `~/.config/llame-machine`. No setting and
+unnecessary. The configuration directory is `STEAD_MACHINE_CONFIG_DIR`, then
+`$XDG_CONFIG_HOME/stead-machine`, then `~/.config/stead-machine`. No setting and
 no `paths` entry is needed for the file.
 
-To provide Machine guidance, create that `LLAME.md` as the daemon's OS user.
+To provide Machine guidance, create that `STEAD.md` as the daemon's OS user.
 Describe installed toolchains, local commands, and environment constraints.
 Keep owner-specific preferences in personalization or Project instructions.
 Every owner working on the Machine receives this guidance, so do not put secrets
@@ -352,13 +352,13 @@ Paths bound addressing only: anything running as that user, including Machine
 `bash` and Workspace MCP servers, can edit the file. The hub has no operation
 that changes paths.
 
-The host Machine needs paths too, registered on the host as the llame process
+The host Machine needs paths too, registered on the host as the Stead process
 user. A host Chat served by another worker over SSH is already bounded, so
 register the directories you work in before the upgrade. In development,
-`pnpm dev` sets `LLAME_MACHINE_COMMAND` and `LLAME_MACHINE_CONFIG_DIR` and runs
+`pnpm dev` sets `STEAD_MACHINE_COMMAND` and `STEAD_MACHINE_CONFIG_DIR` and runs
 `apps/api/scripts/dev-machine-host.mts`, which registers the repository's
 parent directory and the operating system's temporary directory. Those cover the
-default `.llame-worktrees` directory beside the clone.
+default `.stead-worktrees` directory beside the clone.
 
 Host Workspace context is bounded by the same directory roots. A Workspace must
 lie inside a root to be entered. A directory instruction chain or Workspace skill
@@ -369,9 +369,9 @@ file. An exact prompt-import target uses ordinary file admission.
 
 A git worktree on a Machine must lie inside a registered directory root, because
 the daemon decides the worktree directory before any git call. By default a new
-worktree sits in a sibling `.llame-worktrees` directory of the source clone, so
+worktree sits in a sibling `.stead-worktrees` directory of the source clone, so
 register the source clone's parent directory, not only the clone itself;
-`llame-machine paths add ~/work --recursive` covers both. If you would rather
+`stead-machine paths add ~/work --recursive` covers both. If you would rather
 keep the worktrees elsewhere, register that directory too and set `worktree_base`
 on the main checkout inside a root, for example
 `machine://devl/home/me/work/trees`. A directory no root contains answers
@@ -473,8 +473,8 @@ every eligible user. To scope access, allow per Machine:
 
 ## Local development Machine
 
-`pnpm db:up` also starts `llame-machine`, a container that serves the daemon
-over sshd on `127.0.0.1:2622` (`LLAME_MACHINE_SSH_PORT` moves it). Build the
+`pnpm db:up` also starts `stead-machine`, a container that serves the daemon
+over sshd on `127.0.0.1:2622` (`STEAD_MACHINE_SSH_PORT` moves it). Build the
 daemon first with `pnpm --filter machine build`: the container runs the bundle
 from the working tree, so a rebuild applies to the next session without
 rebuilding the image.
@@ -483,7 +483,7 @@ Its daemon reads `SENTRY_DSN` and `SENTRY_ENVIRONMENT` from
 editing it (`docker compose up -d machine`).
 
 On each start the container creates what is missing and writes it to
-`.llame-dev/machine/` at the repository root: a hub key pair (`id_ed25519`)
+`.stead-dev/machine/` at the repository root: a hub key pair (`id_ed25519`)
 authorized only for the daemon, and `known_hosts` pinning the box's host key.
 The example configuration registers the box as `docker` with those two files:
 
@@ -491,8 +491,8 @@ The example configuration registers the box as `docker` with those two files:
 {
   "machines": {
     "ssh": {
-      "knownHostsFile": "../../.llame-dev/machine/known_hosts",
-      "identityFile": "../../.llame-dev/machine/id_ed25519",
+      "knownHostsFile": "../../.stead-dev/machine/known_hosts",
+      "identityFile": "../../.stead-dev/machine/id_ed25519",
     },
     "hosts": { "docker": { "destination": "box@127.0.0.1:2622" } },
   },
@@ -501,14 +501,14 @@ The example configuration registers the box as `docker` with those two files:
 
 `knownHostsFile` applies to every Machine. To keep other hosts on
 `~/.ssh/known_hosts`, omit it and append the box's line instead:
-`cat .llame-dev/machine/known_hosts >> ~/.ssh/known_hosts`.
+`cat .stead-dev/machine/known_hosts >> ~/.ssh/known_hosts`.
 
 The box's one root is `/home/box/work`, addressed as
 `machine://docker/home/box/work`; clone repositories there. Its home directory
-and host key live in the `llame-machine-home` and `llame-machine-hostkeys`
+and host key live in the `stead-machine-home` and `stead-machine-hostkeys`
 volumes, so they survive `pnpm db:down`; `pnpm db:reset` deletes them with the
-database. The files are owned by uid and gid 1000; set `LLAME_HOST_UID` and
-`LLAME_HOST_GID` when yours differ, or the hub's ssh cannot read the key.
+database. The files are owned by uid and gid 1000; set `STEAD_HOST_UID` and
+`STEAD_HOST_GID` when yours differ, or the hub's ssh cannot read the key.
 
 ## Status
 

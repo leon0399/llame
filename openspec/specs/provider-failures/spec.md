@@ -16,7 +16,7 @@ other class MUST be `unknown`. Decision, rerank, and embedding requests are not 
 
 #### Scenario: An unknown failure has a class
 
-- **WHEN** an endpoint answers with HTTP 418 and a body that llame does not recognize
+- **WHEN** an endpoint answers with HTTP 418 and a body that Stead does not recognize
 - **THEN** the request fails with the failure class `unknown`
 
 #### Scenario: No other class value exists
@@ -47,7 +47,7 @@ decides it. Credential redaction MUST NOT change the class.
 - **WHEN** a Codex stream sends an error frame with the code `usage_not_included` before any output, and the adapter reports it as status 500
 - **THEN** the failure class is `billing`, and the request is not sent again
 
-### Requirement: The bounded errors of llame are unknown
+### Requirement: The bounded errors of Stead are unknown
 
 The fixed unreadable-event error and the fixed redirect error of `provider-api-selection` MUST be
 `unknown`. A request that fails with one of them MUST NOT get a request retry.
@@ -92,7 +92,7 @@ no body code that names a usage limit MUST be `rate_limited`.
 ### Requirement: A reset time comes only from the provider
 
 A `quota_exhausted` or `rate_limited` failure MUST carry a reset time only when the provider states
-one for the limit that failed. llame MUST NOT infer a reset time from a message or a calendar rule.
+one for the limit that failed. Stead MUST NOT infer a reset time from a message or a calendar rule.
 A `Retry-After` or `retry-after-ms` without a classified usage limit MUST be a hint, not a reset
 time.
 
@@ -181,7 +181,7 @@ MUST NOT send a request again after a failure.
 A send that fails as `overloaded`, `server_error`, `unreachable`, `rate_limited`,
 `first_token_timeout`, or `stream_broken` MUST get a request retry on the same model. A rule below
 can forbid it. Before retry
-`n`, from 1, llame MUST wait a random delay from 0 to `min(8000, 500 * 2^(n-1))` milliseconds. A
+`n`, from 1, Stead MUST wait a random delay from 0 to `min(8000, 500 * 2^(n-1))` milliseconds. A
 request MUST get at most 10 request retries, also across a restart of its step.
 
 #### Scenario: Ten overloaded answers fail the request
@@ -227,12 +227,12 @@ be at least that wait. That retry counts as one of the 10.
 #### Scenario: A 20-second bucket reset
 
 - **WHEN** Anthropic answers with HTTP 429 and an exhausted bucket that resets 20 seconds later
-- **THEN** llame sends the request again after at least 20 seconds, on the same worker
+- **THEN** Stead sends the request again after at least 20 seconds, on the same worker
 
 #### Scenario: A short Go usage limit
 
 - **WHEN** the gateway answers with `GoUsageLimitError` and `Retry-After: 30`
-- **THEN** llame sends the request again after at least 30 seconds, and the Run does not wait in `awaiting_quota`
+- **THEN** Stead sends the request again after at least 30 seconds, and the Run does not wait in `awaiting_quota`
 
 ### Requirement: A longer stated wait parks the request or ends it
 
@@ -300,12 +300,12 @@ MUST fail as `first_token_timeout`.
 
 ### Requirement: Parts before the first content part stay unseen until it arrives
 
-llame MUST hold back each part of a send that arrives before the end of its first window. For a
+Stead MUST hold back each part of a send that arrives before the end of its first window. For a
 caller with live text or reasoning deliveries, it MUST release the held parts in order before the
 part that ends the window. A send that fails before its first content part MUST store no part,
 and a request retry MUST drop its held parts.
 
-For a caller without live text or reasoning deliveries, llame MUST hold every part until the send
+For a caller without live text or reasoning deliveries, Stead MUST hold every part until the send
 succeeds. It MUST then release all parts in order. A retryable failure before a complete tool-call
 part MUST drop that buffer and retry the same request under the same retry limit, even after
 content. The first-content and stall windows MUST still apply while parts are held.
@@ -323,7 +323,7 @@ content. The first-content and stall windows MUST still apply while parts are he
 #### Scenario: A buffered summary breaks after content
 
 - **WHEN** a compaction summary send streams partial text without live deliveries and then breaks before a complete tool-call part
-- **THEN** llame drops that send's held parts and retries the same request
+- **THEN** Stead drops that send's held parts and retries the same request
 - **AND** the summary receives only the successful send's parts, with no supersession event for the unstored buffer
 
 ### Requirement: A stall after content is stream_broken

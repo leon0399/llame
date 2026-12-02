@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Loads per-directory project instruction files (`LLAME.md`, `AGENTS.md`, `CLAUDE.md` and their override and local variants) into a Chat's model-visible context when a Workspace is entered or a native file tool touches a path, once per compaction epoch, through the context rail.
+Loads per-directory project instruction files (`STEAD.md`, `AGENTS.md`, `CLAUDE.md` and their override and local variants) into a Chat's model-visible context when a Workspace is entered or a native file tool touches a path, once per compaction epoch, through the context rail.
 
 ## Requirements
 
@@ -27,12 +27,12 @@ A trigger on a Machine MUST load its Machine instruction file if the file passes
 
 ### Requirement: Each directory contributes at most one base file and one local file
 
-For a directory `D`, the base candidate SHALL be the first existing regular file among `LLAME.override.md`, `LLAME.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.override.md`, and `CLAUDE.md`, in that order, and the local candidate SHALL be the first existing regular file among `LLAME.local.md`, `AGENTS.local.md`, and `CLAUDE.local.md`, in that order. The two selections SHALL be independent: a directory MAY contribute a base file, a local file, both, or neither. A name earlier in a chain SHALL replace, not merge with, every later name in the same chain and directory. A candidate whose final path component is a symbolic link SHALL be followed and its target loaded; a name that resolves to a non-regular file SHALL NOT be selected and the chain continues; an empty regular file SHALL be selected and contribute nothing, so it suppresses later names. When two selected candidates in one walk resolve to the same canonical file, the first in walk order SHALL be loaded under its own selected path and the later one SHALL contribute nothing. Filename comparison SHALL be exact and case-sensitive.
+For a directory `D`, the base candidate SHALL be the first existing regular file among `STEAD.override.md`, `STEAD.md`, `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.override.md`, and `CLAUDE.md`, in that order, and the local candidate SHALL be the first existing regular file among `STEAD.local.md`, `AGENTS.local.md`, and `CLAUDE.local.md`, in that order. The two selections SHALL be independent: a directory MAY contribute a base file, a local file, both, or neither. A name earlier in a chain SHALL replace, not merge with, every later name in the same chain and directory. A candidate whose final path component is a symbolic link SHALL be followed and its target loaded; a name that resolves to a non-regular file SHALL NOT be selected and the chain continues; an empty regular file SHALL be selected and contribute nothing, so it suppresses later names. When two selected candidates in one walk resolve to the same canonical file, the first in walk order SHALL be loaded under its own selected path and the later one SHALL contribute nothing. Filename comparison SHALL be exact and case-sensitive.
 
-#### Scenario: LLAME.md replaces AGENTS.md
+#### Scenario: STEAD.md replaces AGENTS.md
 
-- **WHEN** a directory contains `LLAME.md` and `AGENTS.md`
-- **THEN** only `LLAME.md` is loaded from that directory's base chain
+- **WHEN** a directory contains `STEAD.md` and `AGENTS.md`
+- **THEN** only `STEAD.md` is loaded from that directory's base chain
 - **AND** `AGENTS.md` is neither loaded nor named to the model
 
 #### Scenario: Local file loads beside the base file
@@ -42,8 +42,8 @@ For a directory `D`, the base candidate SHALL be the first existing regular file
 
 #### Scenario: Override precedes its base name
 
-- **WHEN** a directory contains `AGENTS.override.md`, `AGENTS.md`, and `LLAME.md`
-- **THEN** only `LLAME.md` is loaded, because it precedes both `AGENTS` names in the chain
+- **WHEN** a directory contains `AGENTS.override.md`, `AGENTS.md`, and `STEAD.md`
+- **THEN** only `STEAD.md` is loaded, because it precedes both `AGENTS` names in the chain
 
 #### Scenario: Symlinked candidate collapses to its target
 
@@ -52,7 +52,7 @@ For a directory `D`, the base candidate SHALL be the first existing regular file
 
 #### Scenario: Empty placeholder suppresses later names
 
-- **WHEN** a directory contains an empty `LLAME.md` and a non-empty `AGENTS.md`
+- **WHEN** a directory contains an empty `STEAD.md` and a non-empty `AGENTS.md`
 - **THEN** neither is loaded from that directory's base chain
 
 ### Requirement: A Knowledge locator loads the chain within its Space
@@ -274,7 +274,7 @@ An instruction import MUST use the same identity rule in the `files` payload. If
 
 #### Scenario: Two Machines can have the same canonical file path
 
-- **WHEN** `devl` and `dev2` each supply a Machine instruction file at `/srv/machine/LLAME.md` in the same compaction epoch
+- **WHEN** `devl` and `dev2` each supply a Machine instruction file at `/srv/machine/STEAD.md` in the same compaction epoch
 - **THEN** each file loads once under its own canonical Machine locator
 
 ### Requirement: Each candidate is read with system origin under the read permission group

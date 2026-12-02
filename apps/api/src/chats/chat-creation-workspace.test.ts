@@ -11,8 +11,8 @@ import {
   type WorktreeLease,
 } from '../db/schema';
 import { type Db, TenantDbService } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ExecutorGitError } from '../machines/executor-git-error';
 import {
   type ExecutorGit,
@@ -54,9 +54,9 @@ const CHAT_ID = '3f9b2ab7-8ba1-4f34-9a4e-0f6e3f6a2b10';
 const HEAD = 'a'.repeat(40);
 const ADDED_HEAD = 'b'.repeat(40);
 const MACHINE = 'machine://host-a';
-const ROOT_PATH = '/srv/llame';
+const ROOT_PATH = '/srv/stead';
 const ROOT = `${MACHINE}${ROOT_PATH}`;
-const DIRECTORY_PATH = '/srv/.llame-worktrees/llame/clear-field-0192';
+const DIRECTORY_PATH = '/srv/.stead-worktrees/stead/clear-field-0192';
 const DIRECTORY = `${MACHINE}${DIRECTORY_PATH}`;
 
 /** The Machines this process knows: its own, and one it cannot reach. */
@@ -64,9 +64,9 @@ const MACHINES = {
   local: 'host-a',
   default: 'host-a',
   hosts: { 'host-a': {}, nas: {} },
-} satisfies NonNullable<LlameConfig['machines']>;
+} satisfies NonNullable<SteadConfig['machines']>;
 
-function configWith(tools: Partial<LlameConfig['tools']> = {}): LlameConfig {
+function configWith(tools: Partial<SteadConfig['tools']> = {}): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     machines: MACHINES,
@@ -109,8 +109,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: '22222222-2222-4222-8222-222222222222',
     ownerUserId: OWNER,
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     ...overrides,
@@ -171,7 +171,7 @@ function fakeGit(overrides: { readonly canonical?: string } = {}) {
       Promise.resolve({
         status: 'ok',
         path: DIRECTORY,
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         head: ADDED_HEAD,
       }),
     ),
@@ -187,7 +187,7 @@ function policy(group: PermissionGroup = { allow: true }): CompiledPolicy {
 function makeWorkspace(options: {
   readonly git: ExecutorGit;
   readonly policy?: CompiledPolicy;
-  readonly config?: LlameConfig;
+  readonly config?: SteadConfig;
   readonly connector?: MachineConnector;
 }) {
   const tx = asDouble<Db>(drizzle.mock());
@@ -261,7 +261,7 @@ const worktreeInput = {
   name: {
     name: 'clear-field-0192',
     slug: 'clear-field-0192',
-    branch: 'llame/clear-field-0192',
+    branch: 'stead/clear-field-0192',
   },
 };
 
@@ -299,7 +299,7 @@ describe('ChatCreationWorkspace gates', () => {
           target: {
             executorId: 'nas',
             machine: 'nas',
-            path: '/srv/llame',
+            path: '/srv/stead',
           },
         }),
       ),
@@ -321,7 +321,7 @@ describe('ChatCreationWorkspace gates', () => {
           target: {
             executorId: 'basement',
             machine: 'basement',
-            path: '/srv/llame',
+            path: '/srv/stead',
           },
         }),
       ),
@@ -363,7 +363,7 @@ describe('ChatCreationWorkspace ordered decisions', () => {
   });
 
   it('decides the canonical source clone before inspect', async () => {
-    const { git, calls } = fakeGit({ canonical: '/srv/real/llame' });
+    const { git, calls } = fakeGit({ canonical: '/srv/real/stead' });
 
     const { workspace, appendAttempt } = makeWorkspace({
       git,
@@ -378,7 +378,7 @@ describe('ChatCreationWorkspace ordered decisions', () => {
     const recorded = appendAttempt.mock.calls[0]?.[0];
     expect(recorded?.decisions.map((entry) => entry.path)).toEqual([
       ROOT,
-      `${MACHINE}/srv/real/llame`,
+      `${MACHINE}/srv/real/stead`,
     ]);
   });
 
@@ -389,7 +389,7 @@ describe('ChatCreationWorkspace ordered decisions', () => {
       toplevel: ROOT,
       commonDir: `${ROOT}/.git`,
       linked: true,
-      mainWorktree: `${MACHINE}/srv/main-llame`,
+      mainWorktree: `${MACHINE}/srv/main-stead`,
       remotes: [],
       branch: 'main',
       head: HEAD,
@@ -409,7 +409,7 @@ describe('ChatCreationWorkspace ordered decisions', () => {
     expect(calls.worktreeAdd).not.toHaveBeenCalled();
     expect(
       appendAttempt.mock.calls[0]?.[0]?.decisions.map((entry) => entry.path),
-    ).toEqual([ROOT, ROOT, `${MACHINE}/srv/main-llame`]);
+    ).toEqual([ROOT, ROOT, `${MACHINE}/srv/main-stead`]);
     expect(
       appendAttempt.mock.calls[0]?.[0]?.decisions[2]?.decision,
     ).toMatchObject({ decision: 'reject', reason: 'no_allow' });
@@ -773,7 +773,7 @@ describe('ChatCreationWorkspace binding', () => {
       executorId: 'host-a',
       worktree: {
         path: DIRECTORY,
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         baseCommit: ADDED_HEAD,
       },
     });
@@ -789,7 +789,7 @@ describe('ChatCreationWorkspace binding', () => {
         path: DIRECTORY,
         kind: 'worktree',
         parentCheckoutId: expect.any(String),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         origin: 'created',
       }),
     );
@@ -830,11 +830,11 @@ describe('ChatCreationWorkspace binding', () => {
     }
 
     expect(result.root).toMatch(
-      /^machine:\/\/host-a\/srv\/\.llame-worktrees\/llame\/[a-z]+-[a-z]+-[0-9a-f]{4}$/u,
+      /^machine:\/\/host-a\/srv\/\.stead-worktrees\/stead\/[a-z]+-[a-z]+-[0-9a-f]{4}$/u,
     );
     expect(result.worktree).toMatchObject({
       path: result.root,
-      branch: expect.stringMatching(/^llame\//u),
+      branch: expect.stringMatching(/^stead\//u),
       baseCommit: ADDED_HEAD,
     });
     expect(calls.worktreeAdd).toHaveBeenCalledTimes(1);

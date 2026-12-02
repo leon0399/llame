@@ -10,7 +10,7 @@ import { ConflictException } from '@nestjs/common';
 import { type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type JobState } from '../queue/queue';
 import { type RunDispatcher } from '../runs/run-dispatch.service';
 import { type RunWaitService } from '../runs/run-wait.service';

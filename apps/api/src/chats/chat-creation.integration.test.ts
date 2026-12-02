@@ -34,8 +34,8 @@ import { z } from 'zod';
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import { MachineBindingsRepository } from '../machines/machine-bindings.repository';
@@ -174,12 +174,12 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 }
 
 /** One commit-holding clone with its own origin, in a directory of its own. */
-function clone(remote = 'git@github.com:leon0399/llame.git'): string {
-  const directory = join(tempDirectory('chat-creation-clone-'), 'llame');
+function clone(remote = 'git@github.com:usestead/stead.git'): string {
+  const directory = join(tempDirectory('chat-creation-clone-'), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
@@ -201,7 +201,7 @@ function rootOf(path: string): string {
   return `machine://${HOST}${path}`;
 }
 
-function configFor(): LlameConfig {
+function configFor(): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     tools: {
@@ -237,7 +237,7 @@ function configFor(): LlameConfig {
  * which the operator sizing rule forbids (`scaling.md`).
  */
 async function boot(
-  config: LlameConfig = configFor(),
+  config: SteadConfig = configFor(),
   { workers = true }: { workers?: boolean } = {},
 ): Promise<Harness> {
   const models = new FakeModelsService();
@@ -254,7 +254,7 @@ async function boot(
     .overrideProvider(CanonicalSearchCoverageService)
     .useValue({ assertReady: () => Promise.resolve() })
     .overrideProvider(InstanceConfigService)
-    .useValue({ config, productUserAgent: 'llame/test' })
+    .useValue({ config, productUserAgent: 'stead/test' })
     .overrideProvider(MachineConnector)
     .useFactory({
       inject: [MachinesStatusRepository, MachineBindingsRepository],
@@ -264,7 +264,7 @@ async function boot(
       ) =>
         new MachineConnector({
           machines: config.machines,
-          hubVersion: 'llame/test',
+          hubVersion: 'stead/test',
           localTransportFactory: hostDaemon,
           onContact: (contact) => status.recordContact(contact),
           bindIdentity: (name, instanceId) =>
@@ -469,7 +469,7 @@ describe('chat creation over HTTP', () => {
     const project = await request(harness.http)
       .post('/api/v1/projects')
       .set('Cookie', owner.cookie)
-      .send({ name: 'llame development' })
+      .send({ name: 'stead development' })
       .expect(201);
 
     projectId = z.looseObject({ id: z.guid() }).parse(project.body).id;
@@ -499,8 +499,8 @@ describe('chat creation over HTTP', () => {
       .post('/api/v1/repositories')
       .set('Cookie', owner.cookie)
       .send({
-        displayName: 'llame',
-        remote: 'git@github.com:leon0399/llame.git',
+        displayName: 'stead',
+        remote: 'git@github.com:usestead/stead.git',
       })
       .expect(201);
 
@@ -581,14 +581,14 @@ describe('chat creation over HTTP', () => {
     });
     worktreeCheckoutId = await seedCheckout({
       repositoryId,
-      path: join(source, '..', '.llame-worktrees', 'llame', 'seeded'),
+      path: join(source, '..', '.stead-worktrees', 'stead', 'seeded'),
       kind: 'worktree',
       parentCheckoutId: mainCheckoutId,
     });
     machineCheckoutId = await seedCheckout({
       repositoryId,
       executorId: 'nas',
-      path: 'machine://nas/srv/nas-llame',
+      path: 'machine://nas/srv/nas-stead',
     });
   });
 
@@ -1008,8 +1008,8 @@ describe('chat creation over HTTP', () => {
       const directory = join(
         source,
         '..',
-        '.llame-worktrees',
-        'llame',
+        '.stead-worktrees',
+        'stead',
         'creation-one',
       );
 
@@ -1021,12 +1021,12 @@ describe('chat creation over HTTP', () => {
         executorId: HOST,
         worktree: {
           path: stored,
-          branch: 'llame/creation-one',
+          branch: 'stead/creation-one',
           baseCommit: base,
         },
       });
       expect(runGit(source, ['worktree', 'list', '--porcelain'])).toContain(
-        'branch refs/heads/llame/creation-one',
+        'branch refs/heads/stead/creation-one',
       );
       expect(await chatRow(chatId)).toMatchObject({
         workspace_root: stored,
@@ -1044,7 +1044,7 @@ describe('chat creation over HTTP', () => {
       expect(worktree).toMatchObject({
         kind: 'worktree',
         parent_checkout_id: mainCheckoutId,
-        branch: 'llame/creation-one',
+        branch: 'stead/creation-one',
         origin: 'created',
       });
 
@@ -1090,7 +1090,7 @@ describe('chat creation over HTTP', () => {
       expect(body.workspace).toMatchObject({
         status: 'bound',
         executorId: HOST,
-        worktree: { branch: 'llame/creation-read-only' },
+        worktree: { branch: 'stead/creation-read-only' },
       });
       expect(await chatRow(chatId)).toMatchObject({
         workspace_generation: 1,
@@ -1134,7 +1134,7 @@ describe('chat creation over HTTP', () => {
       expect(body.workspace).toMatchObject({
         status: 'bound',
         root,
-        worktree: { path: root, branch: 'llame/creation-two' },
+        worktree: { path: root, branch: 'stead/creation-two' },
       });
       expect(await countRows('messages', { chatId })).toBe(1);
       expect(await countRows('runs', { chatId })).toBe(1);
@@ -1266,7 +1266,7 @@ describe('chat creation over HTTP', () => {
       // The directory the plan would use already exists, so the add refuses
       // before any transaction.
       mkdirSync(
-        join(source, '..', '.llame-worktrees', 'llame', 'creation-taken'),
+        join(source, '..', '.stead-worktrees', 'stead', 'creation-taken'),
         { recursive: true },
       );
       const defaultsBefore = await defaultsOf(projectId, repositoryId);

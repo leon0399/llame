@@ -72,9 +72,9 @@ the full field list and the child daemon.
 
 A host `read`, `edit`, `write`, or `grep` runs through the host Machine's daemon
 child, so register the host directories you work in before you rely on a host
-path. Run `llame-machine paths add <dir> --recursive` as the daemon's user on
+path. Run `stead-machine paths add <dir> --recursive` as the daemon's user on
 the host. Directory roots admit file and tree operations within their paths.
-Register one file instead with `llame-machine paths add <file>`, which admits
+Register one file instead with `stead-machine paths add <file>`, which admits
 only its stat, read, edit, and write. A file outside every registered path
 fails with `path_not_registered`. A host daemon that cannot start or answer
 fails the call with `machine_unavailable`. Neither failure falls back to an
@@ -83,7 +83,7 @@ entry, instruction files, Workspace skills, and Workspace MCP declarations. A
 host prompt import outside every root stays prose. See
 [Machines](machines.md#register-paths) for the path file, the development
 paths, and the root rules on worktrees.
-`llame-machine paths add / --recursive` restores the reach of an earlier process
+`stead-machine paths add / --recursive` restores the reach of an earlier process
 that served every host path. The development API runs
 `apps/api/scripts/dev-machine-host.mts` when you run `pnpm dev`, and it
 registers the repository's parent directory and the operating system's
@@ -240,7 +240,7 @@ A path walk follows these rules:
 
 ### On a Machine
 
-A `machine://` scope runs on the Machine. The `llame-machine` daemon performs
+A `machine://` scope runs on the Machine. The `stead-machine` daemon performs
 the walk, the match, and the bounds, through the `fs.grep` method. It resolves
 the scope prefix through its registered roots first. Any other prefix returns
 `path_not_registered`, and the daemon opens no file. A host path scope is the
@@ -298,7 +298,7 @@ Treat `bypass` as a destructive operator choice. A fetched page can steer the
 model into any tool call in the admitted catalog, including calls that the
 normal `tools.permissions` policy rejects. Entering a Workspace whose path would
 normally be rejected also starts its Workspace MCP servers; they run unsandboxed
-as the `llame` user. Enabling `bypass` therefore exposes every authenticated
+as the `stead` user. Enabling `bypass` therefore exposes every authenticated
 user to prompt-injection and Workspace MCP risks; keep it off unless that
 instance-wide trust boundary is intended.
 
@@ -312,14 +312,14 @@ require `machines.default`, their own `tools.allowed` entry, and their own
 `tools.permissions` group. Startup fails when either is allowlisted without
 `machines.default`.
 
-The recommended policy in `apps/api/llame.config.jsonc.example` uses an
+The recommended policy in `apps/api/stead.config.jsonc.example` uses an
 operator-edited `enter_workspace.path` field allow such as
 `^machine://[^/]+/home/operator/projects/[^/]+/?$`, plus F1-F3 credential
 rejects and E1-E3
 rejects for `node_modules`, temporary roots, and `Downloads`. Every directory
 that this group admits is trusted to run code and read Machine secrets through
 its Workspace MCP configuration. W1 and W2 reject case-insensitive text paths to
-`.mcp.json` and `.llame`, `.agents`, or `.claude` trees for both `edit` and
+`.mcp.json` and `.stead`, `.agents`, or `.claude` trees for both `edit` and
 `write`. These are text-only policy rejects: an in-repository alias such as a
 symlink can bypass them, and there is no Machine-level guard.
 
@@ -404,7 +404,7 @@ and writes back what is absent or changed, and it does the same before every
 `bash` call. The files are a cache; Postgres holds every artifact, and a file
 that a command changed is rewritten from the store, not edited.
 
-Because `$TMPDIR` is shared, the worker creates `llame/` and `llame/chats/`
+Because `$TMPDIR` is shared, the worker creates `stead/` and `stead/chats/`
 with mode `0700` and checks them, the Chat directory, and the artifact
 directory on every use. A bad root (a symbolic link, another user's owner, or
 any group or other permission) disables host files for that process and logs
@@ -454,12 +454,12 @@ A member must have at least 16 characters and at least 64 bits of estimated
 entropy. The estimate is the value length multiplied by the Shannon entropy per
 character of the value's own character distribution. A value below either
 threshold is not a member. A command that prints such a value reveals it, and
-llame accepts that leak.
+Stead accepts that leak.
 
 For a configured file value, restart the API and Run workers after you rotate
 the file. A stored key joins the set when a process first reads it. A changed
 stored key needs no restart. The set is not written anywhere: it is not part of
-`LlameConfig`, no API response serializes it, and the loader reads a credential
+`SteadConfig`, no API response serializes it, and the loader reads a credential
 file only to redact it.
 
 These placements and forms are not members:
@@ -473,7 +473,7 @@ These placements and forms are not members:
 - The whole `POSTGRES_URL` string. Only its password is a member.
 - A JSON-escaped form of a leaf value.
 
-llame scans no key format. It does not detect a secret it was not configured
+Stead scans no key format. It does not detect a secret it was not configured
 with. What the model and the stored result show is in the
 [bash reference](../reference/tools/bash.md#credential-redaction).
 
@@ -490,7 +490,7 @@ A host chain is a Machine chain on the current Machine. Its walk starts at the
 most specific registered directory root of the host daemon that contains the
 target, and a target outside every registered directory root loads no
 instruction file. Register the directories that hold instruction files with
-`llame-machine paths add <dir> --recursive`. An exact path starts no chain.
+`stead-machine paths add <dir> --recursive`. An exact path starts no chain.
 
 Instruction imports on a Machine use the same `read` group and effective permission mode as
 ordinary path reads. A denied target is audited through `read` without a filesystem
@@ -512,7 +512,7 @@ configured there:
         "reject": [
           {
             "field": "path",
-            "regex": "^machine://[^/]+/home/operator/(LLAME|AGENTS|CLAUDE)(\\.override|\\.local)?\\.md($|:)"
+            "regex": "^machine://[^/]+/home/operator/(STEAD|AGENTS|CLAUDE)(\\.override|\\.local)?\\.md($|:)"
           }
         ]
       }

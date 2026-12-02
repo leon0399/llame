@@ -23,7 +23,7 @@ import { eq } from 'drizzle-orm';
 
 import { type Db } from '../db/tenant-db.service';
 import { embeddingModelBindings } from '../db/schema/search';
-import { type EmbeddingModelCatalogEntry } from '../instance-config/llame-config';
+import { type EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
 
 /**
  * Reads one ledger row by internal key. No tenant scoping —

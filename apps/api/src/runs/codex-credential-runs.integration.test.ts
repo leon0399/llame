@@ -30,8 +30,8 @@ import { sql } from 'drizzle-orm';
 
 import { WorkerModule } from '../worker.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
-import type { LlameConfig } from '../instance-config/llame-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
+import type { SteadConfig } from '../instance-config/stead-config';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { QUEUE, type Queue } from '../queue/queue';
@@ -107,7 +107,7 @@ const ID_TOKEN = fakeCodexJwt({
 
 const HOST = 'codex-credential-run-host';
 
-const CONFIG: LlameConfig = {
+const CONFIG: SteadConfig = {
   ...BUILT_IN_DEFAULTS,
   credentialStore: { keys: [KEY] },
   defaults: {
@@ -310,7 +310,7 @@ describe('Codex Credential Runs through the worker', () => {
 
     moduleRef = await Test.createTestingModule({ imports: [WorkerModule] })
       .overrideProvider(InstanceConfigService)
-      .useValue({ config: CONFIG, productUserAgent: 'llame/codex-integration' })
+      .useValue({ config: CONFIG, productUserAgent: 'stead/codex-integration' })
       .overrideProvider(CREDENTIAL_REFRESH_OPTIONS)
       .useValue({
         issuer: issuerUrl,

@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { type WebAdapterConfig } from '../../../instance-config/llame-config';
+import { type WebAdapterConfig } from '../../../instance-config/stead-config';
 import { REJECTED_ADDRESS_MESSAGE } from '../../permissions/messages';
 import type {
   WebFetchFailure,

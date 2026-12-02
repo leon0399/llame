@@ -20,7 +20,7 @@ wire with a frozen bootstrap service that every daemon version answers.
   and the job state would cross two processes on one box.
 - Newline JSON-RPC framing. We rejected it because gRPC brings generated
   clients on both sides, deadlines, streams, and a breaking-change check, which
-  llame would otherwise write and test itself.
+  Stead would otherwise write and test itself.
 
 ## Consequences
 
@@ -32,9 +32,9 @@ The OpenSpec change [rust-machine-daemon](../../openspec/changes/archive/2026-11
 specifies the contract.
 
 This was decided on the wayfinder map
-[the way to one executor contract with Sandboxes](https://github.com/leon0399/llame/issues/1778),
+[the way to one executor contract with Sandboxes](https://github.com/usestead/stead/issues/1778),
 in these tickets:
 
-- [Machine daemon implementation language and reusable tool engines](https://github.com/leon0399/llame/issues/1805)
-- [Machine wire contract: existing JSON-RPC framing or gRPC](https://github.com/leon0399/llame/issues/1806)
-- [gRPC over a child process stdio from Node and Rust](https://github.com/leon0399/llame/issues/1922)
+- [Machine daemon implementation language and reusable tool engines](https://github.com/usestead/stead/issues/1805)
+- [Machine wire contract: existing JSON-RPC framing or gRPC](https://github.com/usestead/stead/issues/1806)
+- [gRPC over a child process stdio from Node and Rust](https://github.com/usestead/stead/issues/1922)

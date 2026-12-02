@@ -4,10 +4,10 @@ status: accepted
 
 # Context narration has a floor and a ceiling
 
-llame states its own context changes in-band rather than applying them
+Stead states its own context changes in-band rather than applying them
 silently. We decided that the narration itself carries two bounds. The floor is
-a review test. llame narrates a change the model would misread its own history
-without. Where another harness narrates a change that llame applies silently,
+a review test. Stead narrates a change the model would misread its own history
+without. Where another harness narrates a change that Stead applies silently,
 the silent side writes its reason down. The ceiling is the cost of the
 narration. A notice is permanent history that every later request pays for until
 a compaction absorbs it. The Context rail narrates events and one named
@@ -23,7 +23,7 @@ already owns.
   its users filed [claude-code
   #4464](https://github.com/anthropics/claude-code/issues/4464) over the tokens
   that the reminders consume. State refresh fights context rot, but it charges
-  every later request. llame answers context rot with the frozen baseline and
+  every later request. Stead answers context rot with the frozen baseline and
   compaction, and the exception below keeps one door open.
 
 ## Consequences

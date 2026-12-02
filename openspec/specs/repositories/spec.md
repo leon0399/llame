@@ -18,14 +18,14 @@ declared alternate remote to one repository of that owner.
 
 #### Scenario: A display name cannot leave its segment
 
-- **WHEN** the owner submits the display name `team/llame`
+- **WHEN** the owner submits the display name `team/stead`
 - **THEN** the request fails with status 422 and stores no repository
 
 #### Scenario: Adoption derives the display name
 
 - **WHEN** adoption inspects a clone whose canonical remote is
-  `github.com/leon0399/llame`
-- **THEN** the repository display name is `llame`
+  `github.com/usestead/stead`
+- **THEN** the repository display name is `stead`
 
 #### Scenario: A declared alias selects one repository
 
@@ -51,10 +51,10 @@ without a remote, and MUST take its identity from its first checkout.
 #### Scenario: Equivalent origin URLs are one repository
 
 - **WHEN** the owner registers a checkout of
-  `git@github.com:leon0399/llame.git` and then a checkout of
-  `https://github.com/leon0399/llame`
+  `git@github.com:usestead/stead.git` and then a checkout of
+  `https://github.com/usestead/stead`
 - **THEN** both checkouts belong to one repository with the canonical remote
-  `github.com/leon0399/llame`
+  `github.com/usestead/stead`
 
 #### Scenario: A clone without an `origin` remote has no canonical remote
 
@@ -108,9 +108,9 @@ the same as the stored Workspace root of a chat.
 #### Scenario: A host checkout stores a Machine locator
 
 - **WHEN** `machines.default` is the host Machine `devl` and the owner registers
-  the path `/home/me/llame`
+  the path `/home/me/stead`
 - **THEN** the checkout records the executor identifier `devl` and the path
-  `machine://devl/home/me/llame`
+  `machine://devl/home/me/stead`
 
 ### Requirement: Worktree checkouts are children of a main checkout
 
@@ -118,7 +118,7 @@ Each checkout MUST have the kind `main` or `worktree`. A `worktree` checkout
 MUST store its parent `main` checkout and the branch that inspection reports.
 The parent MUST belong to the same repository and the same executor. A
 `worktree` checkout MUST NOT exist without a parent. A detached HEAD MUST store
-a null branch, and a worktree that llame creates MUST store its branch. A `main`
+a null branch, and a worktree that Stead creates MUST store its branch. A `main`
 checkout can store a worktree base directory.
 
 #### Scenario: Worktrees name one main parent
@@ -155,7 +155,7 @@ value on another Machine MUST fail with status 422. A `worktree` row MUST refuse
 
 #### Scenario: A relative worktree base is refused
 
-- **WHEN** the owner submits `worktreeBase` `trees/llame`
+- **WHEN** the owner submits `worktreeBase` `trees/stead`
 - **THEN** the request fails with status 422 and changes no row
 
 #### Scenario: A worktree base on another executor is refused
@@ -288,10 +288,10 @@ same way, as a `main_clone` decision.
 
 #### Scenario: A rejected main clone behind an allowed subdirectory is refused
 
-- **WHEN** the group allows `/home/dev/src/llame/apps/` and rejects
-  `/home/dev/src/llame`, and the owner registers
-  `/home/dev/src/llame/apps/web`
-- **THEN** the main-clone decision uses `/home/dev/src/llame` and returns reject
+- **WHEN** the group allows `/home/dev/src/stead/apps/` and rejects
+  `/home/dev/src/stead`, and the owner registers
+  `/home/dev/src/stead/apps/web`
+- **THEN** the main-clone decision uses `/home/dev/src/stead` and returns reject
 - **AND** the request fails with status 403 and `permission_denied` before any
   row is stored
 
@@ -387,7 +387,7 @@ standard error.
 
 #### Scenario: Host git runs through the host Machine daemon
 
-- **WHEN** the owner registers `/home/me/llame` on the host Machine `devl` and
+- **WHEN** the owner registers `/home/me/stead` on the host Machine `devl` and
   the `devl` Machine daemon cannot start
 - **THEN** the request fails with `machine_unavailable`
 - **AND** no git process starts in the worker or the API process
@@ -417,7 +417,7 @@ be absolute. A `name` MUST pass the git branch-name rules and MUST NOT hold a
 
 #### Scenario: A path with a separator is one absolute argument
 
-- **WHEN** the caller submits the path `/home/dev/src/llame;rm`
+- **WHEN** the caller submits the path `/home/dev/src/stead;rm`
 - **THEN** git receives that absolute path after the separator as one argument
 - **AND** no shell runs
 
@@ -766,7 +766,7 @@ It MUST return authorized branch, commit, locked, and prunable observations for 
 It MUST verify the registered main root and bound the read with a timeout.
 It MUST NOT fetch Git remotes or change records.
 
-#### Scenario: A branch changes outside llame
+#### Scenario: A branch changes outside Stead
 
 - **WHEN** another tool switches a branch and the owner refreshes after snapshot expiry
 - **THEN** the tree reports the daemon's observed branch and full commit identity

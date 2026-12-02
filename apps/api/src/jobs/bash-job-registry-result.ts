@@ -109,8 +109,8 @@ function modelResult(
     { kind: 'code-units', limit: BASH_BOUNDS.outputBound },
     credentials,
     {
-      stdout: { endedByLlame: streams.stdoutTruncated },
-      stderr: { endedByLlame: streams.stderrTruncated },
+      stdout: { endedByStead: streams.stdoutTruncated },
+      stderr: { endedByStead: streams.stderrTruncated },
     },
   );
 
@@ -138,8 +138,8 @@ function retainedArtifactOutput(input: {
     },
     credentials,
     {
-      stdout: { endedByLlame: stdoutTruncated },
-      stderr: { endedByLlame: stderrTruncated },
+      stdout: { endedByStead: stdoutTruncated },
+      stderr: { endedByStead: stderrTruncated },
     },
   );
 

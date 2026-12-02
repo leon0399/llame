@@ -15,7 +15,7 @@ Run. A Chat can have either, both, or neither. The composer's `+` menu adds each
 one, and each shows as a filled chip beside `+`:
 
 ```text
-[+] [project: llame development ×] [docker | llame | master ×]
+[+] [project: stead development ×] [docker | stead | master ×]
 ```
 
 A Chat with neither is an ordinary Chat. It shows no chip and no warning.

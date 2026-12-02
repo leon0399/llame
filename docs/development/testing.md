@@ -213,7 +213,7 @@ containers.
 - The Rust fuzz workflow uses a pinned nightly to exercise Machine configuration
   and gRPC request decoding. It starts with the fixtures in `fuzz/seeds/` and
   uploads failing inputs for replay.
-- Run `cargo bench --locked -p llame-machine --bench file_service` to measure
+- Run `cargo bench --locked -p stead-machine --bench file_service` to measure
   paged search and `ReplaceText` on repeated near-matches. The benchmark uses
   the file service over loopback and excludes fixture setup. The manual Rust
   benchmarks workflow uploads the Criterion report. Compare runs on the same

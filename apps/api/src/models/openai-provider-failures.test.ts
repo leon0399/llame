@@ -75,7 +75,7 @@ describe('OpenAI Responses provider failures', () => {
         providerModelId: 'gpt-test',
         modelId: 'usage-first-test',
         contextWindowTokens: 32_000,
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         requestHeaders: {},
       };
 
@@ -159,7 +159,7 @@ describe('OpenAI Responses provider failures', () => {
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
-      userAgent: 'llame/test',
+      userAgent: 'stead/test',
       requestHeaders: {},
       fetch: fetchMock,
     });
@@ -190,7 +190,7 @@ describe('OpenAI Responses provider failures', () => {
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
-      userAgent: 'llame/test',
+      userAgent: 'stead/test',
       requestHeaders: {},
       fetch: fetchMock,
     });
@@ -246,7 +246,7 @@ describe('OpenAI Responses provider failures', () => {
         providerModelId: 'gpt-test',
         modelId: 'codex-test',
         contextWindowTokens: 32_000,
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         requestHeaders: {},
       });
 
@@ -306,7 +306,7 @@ describe('OpenAI Responses provider failures', () => {
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
-      userAgent: 'llame/test',
+      userAgent: 'stead/test',
       requestHeaders: {},
       fetch: fetchMock,
     });
@@ -325,7 +325,7 @@ describe('OpenAI Responses provider failures', () => {
     expect(error.resetsAt).toBeLessThan(receivedAt + 10_000);
   });
 
-  it('recovers a transient Responses rejection through llame-owned retry', async () => {
+  it('recovers a transient Responses rejection through Stead-owned retry', async () => {
     let requestCount = 0;
 
     const fetchMock = vi.fn(
@@ -359,7 +359,7 @@ describe('OpenAI Responses provider failures', () => {
       providerModelId: 'gpt-test',
       modelId: 'test-model',
       contextWindowTokens: 32_000,
-      userAgent: 'llame/test',
+      userAgent: 'stead/test',
       requestHeaders: {},
       fetch: fetchMock,
     });

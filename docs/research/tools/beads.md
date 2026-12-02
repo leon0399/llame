@@ -35,7 +35,7 @@ sources:
 - **Stack:** Go + Dolt, MIT
 
 Distributed issue graph; high-confidence reference for deferred goals and work
-coordination. Keep llame's [episodic memory](../../../SPEC.md#20-memory-and-search)
+coordination. Keep Stead's [episodic memory](../../../SPEC.md#20-memory-and-search)
 in Chats/Runs and its Knowledge in files.
 
 **Study**
@@ -46,10 +46,10 @@ in Chats/Runs and its Knowledge in files.
    uses one transaction, which suits future goal scheduling without making the model responsible for concurrency.
 2. **F2: Liveness separate from history.** Clone-local leases avoid recording
    every heartbeat in Dolt history. The co-mutation invariant[^internal-storage-issueops-lease-go-l45-l87]
-   names which claim/status writers must serialize with reclaim; llame already
+   names which claim/status writers must serialize with reclaim; Stead already
    has PostgreSQL locking and pg-boss recovery.
 3. **F3: Explicit trace retention.** Wisps[^docs-workflows-wisps-md]
-   can be discarded or squashed into a durable digest[^cmd-bd-mol-squash-go-l268-l300]. A future llame digest
+   can be discarded or squashed into a durable digest[^cmd-bd-mol-squash-go-l268-l300]. A future Stead digest
    could summarize an outcome, but must not replace source messages or the
    event history required by its replay/provenance contract.
 

@@ -613,10 +613,10 @@ fn recursive_add_and_remove_accept_relative_paths() {
     let machine = common::Machine::new();
     let relative = machine.root().strip_prefix("/").unwrap();
     for operation in ["add", "remove"] {
-        let output = std::process::Command::new(env!("CARGO_BIN_EXE_llame-machine"))
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_stead-machine"))
             .current_dir("/")
-            .env("LLAME_MACHINE_CONFIG_DIR", machine.config_dir())
-            .env("LLAME_MACHINE_STATE_DIR", machine.state_dir())
+            .env("STEAD_MACHINE_CONFIG_DIR", machine.config_dir())
+            .env("STEAD_MACHINE_STATE_DIR", machine.state_dir())
             .args([
                 "paths",
                 operation,

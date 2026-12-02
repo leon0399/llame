@@ -1,6 +1,6 @@
 /**
- * One predicate for "does this href leave llame?", shared by every transcript
- * surface that renders through `ModelOutputStreamdown`. A future llame-owned
+ * One predicate for "does this href leave Stead?", shared by every transcript
+ * surface that renders through `ModelOutputStreamdown`. A future Stead-owned
  * link form opts out here.
  *
  * The rehype pass appends a marker inside the anchor. Streamdown's own `a`
@@ -29,10 +29,10 @@ const isHrefString = (
 
 /**
  * Base used only while the page origin is unknown, so relative hrefs still
- * parse. It is not llame's origin: absolute URLs are classified from their
+ * parse. It is not Stead's origin: absolute URLs are classified from their
  * own origin, and relative ones never count as outbound.
  */
-const UNKNOWN_ORIGIN_BASE = "https://llame.invalid";
+const UNKNOWN_ORIGIN_BASE = "https://stead.invalid";
 
 const readHref = (node: HastNode): string | undefined => {
   const href = node.properties?.href;
@@ -98,7 +98,7 @@ const decorateOutboundLinks = (node: HastNode, ownOrigin: string): void => {
   for (const child of node.children) decorateOutboundLinks(child, ownOrigin);
 };
 
-/** Append `<outbound-link>` to anchors that leave llame. Run after sanitize. */
+/** Append `<outbound-link>` to anchors that leave Stead. Run after sanitize. */
 export const rehypeOutboundLinks =
   (options: { ownOrigin: string }) => (tree: HastNode) => {
     decorateOutboundLinks(tree, options.ownOrigin);

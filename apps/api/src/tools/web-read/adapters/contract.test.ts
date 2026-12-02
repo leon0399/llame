@@ -764,7 +764,7 @@ describe('adapter secondary requests', () => {
     const fixture = await openPartialFixture();
 
     const session = createWebFetchSession(
-      { userAgent: 'llame/adapter-test', deadlineMs: 250 },
+      { userAgent: 'stead/adapter-test', deadlineMs: 250 },
       {
         fetch: undiciFetch,
         admit: () => ({

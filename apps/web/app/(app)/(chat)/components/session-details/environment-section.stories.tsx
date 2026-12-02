@@ -80,7 +80,7 @@ const meta = {
     machineName: "devbox",
     machine: onlineDevbox,
     machineLoading: false,
-    project: { id: "11111111-1111-4111-8111-111111111111", name: "llame" },
+    project: { id: "11111111-1111-4111-8111-111111111111", name: "stead" },
   },
 } satisfies Meta<typeof EnvironmentSection>;
 
@@ -127,7 +127,7 @@ export const MachineOnline: Story = {
   tags: ["ai-generated"],
   beforeEach: stubClipboard,
   play: async ({ canvas, userEvent }) => {
-    await expect(canvas.getByRole("link", { name: "llame" })).toHaveAttribute(
+    await expect(canvas.getByRole("link", { name: "stead" })).toHaveAttribute(
       "href",
       "/projects/11111111-1111-4111-8111-111111111111",
     );
@@ -174,7 +174,7 @@ export const RegisteredWorktree: Story = {
       remote: "github.com/acme/shop",
       kind: "worktree",
     },
-    gitState: { ...okState, branch: "llame/clear-field-0192" },
+    gitState: { ...okState, branch: "stead/clear-field-0192" },
   },
   play: async ({ canvas }) => {
     await expect(
@@ -182,7 +182,7 @@ export const RegisteredWorktree: Story = {
         name: "acme/shop on GitHub, opens in a new tab",
       }),
     ).toHaveAttribute("href", "https://github.com/acme/shop");
-    await expect(canvas.getByText("llame/clear-field-0192")).toBeVisible();
+    await expect(canvas.getByText("stead/clear-field-0192")).toBeVisible();
     await expect(canvas.getByText("Worktree")).toBeVisible();
   },
 };
@@ -455,7 +455,7 @@ export const MachineUnknown: Story = {
 export const LocalWorkspace: Story = {
   tags: ["ai-generated"],
   args: {
-    workspaceRoot: "/home/operator/projects/llame",
+    workspaceRoot: "/home/operator/projects/stead",
     machineName: undefined,
     machine: undefined,
     project: null,
@@ -467,7 +467,7 @@ export const LocalWorkspace: Story = {
 
     await userEvent.click(canvas.getByRole("button", { name: "Copy path" }));
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("/home/operator/projects/llame"),
+      expect(writeText).toHaveBeenCalledWith("/home/operator/projects/stead"),
     );
   },
 };

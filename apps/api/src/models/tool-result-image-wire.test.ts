@@ -32,7 +32,7 @@ import { staticCodexResolver } from '../testing/codex-test-resolver';
 const ID = '0192f3a4-5b6c-7d8e-9f01-00000000000a';
 const ID2 = '0192f3a4-5b6c-7d8e-9f01-00000000000b';
 const CHAT = { id: 'chat-test', lane: 'main' } as const;
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 const ENVELOPE = `{"status":"success","kind":"image","media":"media://${ID}"}`;
 const ENVELOPE2 = `{"status":"success","kind":"image","media":"media://${ID2}"}`;
 
@@ -461,7 +461,7 @@ describe('an unstored read image on each wire', () => {
           ],
         }),
       );
-      expect(JSON.stringify(body)).not.toContain('llameUnstoredMedia');
+      expect(JSON.stringify(body)).not.toContain('steadUnstoredMedia');
     },
   );
 
@@ -555,7 +555,7 @@ describe('an unstored read image on each wire', () => {
           ],
         },
       ]);
-      expect(JSON.stringify(body)).not.toContain('llameUnstoredMedia');
+      expect(JSON.stringify(body)).not.toContain('steadUnstoredMedia');
     });
 
     it('keeps the limit placeholder in the tool message and adds no image message', async () => {

@@ -112,7 +112,7 @@ export type ReadToolProps = {
   output: unknown;
   /** Error returned by the tool, if the invocation failed. */
   errorText: string | undefined;
-  /** Current lifecycle state, including llame's cancellation state. */
+  /** Current lifecycle state, including Stead's cancellation state. */
   state: ToolHeaderState;
   /** Markdown renderer supplied by the chat so web links use link safety. */
   Markdown: ComponentType<{ children?: string }>;

@@ -1,4 +1,4 @@
-import type { LinkedInWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { LinkedInWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebRequestInit } from '../../http-client';
 import {
   primaryFailure,

@@ -164,7 +164,7 @@ async fn replace_outdated_daemon(state_dir: &Path) -> anyhow::Result<bool> {
 fn tracing_warn(message: &str) {
     let _ = std::io::Write::write_all(
         &mut std::io::stderr(),
-        format!("llame-machine: {message}\n").as_bytes(),
+        format!("stead-machine: {message}\n").as_bytes(),
     );
 }
 

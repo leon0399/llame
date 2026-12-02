@@ -2,12 +2,12 @@
  * Model catalog TYPES.
  *
  * The catalog itself is config-as-code (providers-and-models-as-code, #167):
- * entries live in `llame.config.jsonc`'s `models[]`/`providers[]` arrays
- * (typed as `LlameConfig.models`/`LlameConfig.providers` in
- * `instance-config/llame-config.ts`) and are resolved by `ModelsService` at
+ * entries live in `stead.config.jsonc`'s `models[]`/`providers[]` arrays
+ * (typed as `SteadConfig.models`/`SteadConfig.providers` in
+ * `instance-config/stead-config.ts`) and are resolved by `ModelsService` at
  * boot — there is no compiled-in catalog array here anymore.
  *
- * Public ids are opaque llame ids. Provider execution ids are explicit
+ * Public ids are opaque Stead ids. Provider execution ids are explicit
  * server-only configuration and must never be derived by parsing the public id.
  */
 
@@ -44,10 +44,10 @@ export type EffortLevel = {
 /**
  * A model's reasoning-effort contract, as the operator declared it.
  *
- * `effortLevels[].value` are opaque PROVIDER-native tokens, never a llame
+ * `effortLevels[].value` are opaque PROVIDER-native tokens, never a Stead
  * vocabulary: OpenAI and Anthropic disagree on the value set and both change
  * it between releases, so constraining the strings here — by enum or by
- * pattern — would make every provider release a llame release. Nothing reads
+ * pattern — would make every provider release a Stead release. Nothing reads
  * meaning out of a value; the API matches it byte-exactly against this list
  * and forwards it. Optional `label` is display metadata only.
  *
@@ -62,7 +62,7 @@ export type ModelReasoning = {
    * cache — not whether effort does. Operator-declared: Anthropic documents a
    * model-specific blast radius, OpenAI documents nothing while behaving
    * differently per model, and neither is derivable from configuration.
-   * Published metadata only; llame's own execution never branches on it.
+   * Published metadata only; Stead's own execution never branches on it.
    */
   readonly cacheInvalidatedByEffortChange: boolean;
 };
@@ -189,7 +189,7 @@ export interface SystemModelCatalogEntry extends PublicModelCatalogEntry {
   referencesSkills: boolean;
   /**
    * This model's per-tool description file overrides, keyed by registered
-   * llame-owned tool id. Literal host paths are read and validated by the
+   * Stead-owned tool id. Literal host paths are read and validated by the
    * executing worker at boot; `null`/absent entries fall through to the
    * instance or packaged source. Never exposed in the public catalog.
    */

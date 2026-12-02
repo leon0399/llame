@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { createCredentialFetch } from './credential-request';
 import { sealPayload } from './credential-cipher';
 import type { PayloadBinding } from './credential-cipher';

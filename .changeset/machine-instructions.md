@@ -7,12 +7,12 @@
 - A Machine registers one `paths` list instead of `roots`. An entry ending in
   `/**` admits a directory and its descendants, and any other entry admits one
   exact file for stat, read, edit, and write, without allowing a directory
-  listing, search, Workspace entry, or git operation. `llame-machine paths add`,
+  listing, search, Workspace entry, or git operation. `stead-machine paths add`,
   `paths remove`, and `paths list` replace the `roots` commands. Operators must
   replace existing `roots` entries with recursive `paths` entries manually and
   preserve their limits. The daemon rejects `roots` as an unknown field, with no
   migration command or automatic repair. The daemon reports
-  `LLAME.md` beside its `config.toml` as the Machine instruction file, and the
+  `STEAD.md` beside its `config.toml` as the Machine instruction file, and the
   `ListPaths` response carries one ordered list with explicit scope and that path.
   `paths.list` replaces `roots.list` without a legacy payload fallback. Protocol
   version is 9, and the hub keeps exact entries out of Workspace anchors and

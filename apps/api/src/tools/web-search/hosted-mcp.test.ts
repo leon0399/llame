@@ -110,7 +110,7 @@ describe('createHostedMcp', () => {
     await expect(
       hosted.call(
         { q: 'read' },
-        { signal: controller.signal, userAgent: 'llame/test' },
+        { signal: controller.signal, userAgent: 'stead/test' },
         (result) => mcpTextParts(result).join(' '),
       ),
     ).resolves.toBe('hello');
@@ -164,7 +164,7 @@ describe('createHostedMcp', () => {
 
     const pending = hosted.call(
       { q: 'read' },
-      { signal: controller.signal, userAgent: 'llame/test' },
+      { signal: controller.signal, userAgent: 'stead/test' },
       (result) => mcpTextParts(result).join(' '),
     );
 
@@ -197,7 +197,7 @@ describe('createHostedMcp', () => {
     await expect(
       hosted.call(
         { q: 'read' },
-        { signal: new AbortController().signal, userAgent: 'llame/test' },
+        { signal: new AbortController().signal, userAgent: 'stead/test' },
         (result) => mcpTextParts(result).join(' '),
       ),
     ).resolves.toBe('second');
@@ -251,7 +251,7 @@ describe('createHostedMcp', () => {
 
     const pending = hosted.call(
       { q: 'read' },
-      { signal: controller.signal, userAgent: 'llame/test' },
+      { signal: controller.signal, userAgent: 'stead/test' },
       (result) => mcpTextParts(result).join(' '),
     );
 
@@ -277,7 +277,7 @@ describe('createHostedMcp', () => {
     await expect(
       hosted.call(
         { q: 'read' },
-        { signal: new AbortController().signal, userAgent: 'llame/test' },
+        { signal: new AbortController().signal, userAgent: 'stead/test' },
         (result) => mcpTextParts(result).join(' '),
       ),
     ).resolves.toBe('second');
@@ -325,7 +325,7 @@ describe('createHostedMcp', () => {
     await expect(
       hosted.call(
         { q: 'read' },
-        { signal, userAgent: 'llame/test' },
+        { signal, userAgent: 'stead/test' },
         interpret,
       ),
     ).rejects.toMatchObject({
@@ -343,7 +343,7 @@ describe('createHostedMcp', () => {
     await expect(
       hosted.call(
         { q: 'read' },
-        { signal, userAgent: 'llame/test' },
+        { signal, userAgent: 'stead/test' },
         interpret,
       ),
     ).resolves.toBe('reconnected');

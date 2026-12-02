@@ -4,7 +4,7 @@
 
 Per-model system prompts use operator-managed whole-file templates loaded by
 execution workers at boot. Each execution attempt renders its system prompt
-and llame-owned tool descriptions from one current safe context and admitted
+and Stead-owned tool descriptions from one current safe context and admitted
 runtime catalog. System-only attempt receipts preserve prepared prompt text;
 attempt-owned conversation context and minimal tool-availability comparison
 state persist when the request carrying them dispatches, whatever the Run's
@@ -25,7 +25,7 @@ Run's system-only receipt.
 Each queue-authorized attempt SHALL resolve those fixed model choices through
 its executing worker's configuration, reread the owner's safe variable
 projection, and admit its worker-local current tool inventory. It SHALL render
-the complete system prompt and admitted llame-owned descriptions together from
+the complete system prompt and admitted Stead-owned descriptions together from
 that one context. Existing digest and temporal lifecycles SHALL retain their
 meaning. A missing selected model SHALL fail explicitly without fallback.
 
@@ -143,7 +143,7 @@ tool-result form, in the form that the target provider expects after a model or 
 Each replayed call comes with its result. Reasoning parts are also not display-only for the Chat
 that stores them. `reasoning-output` selects them by the model of their reply, never by their
 content, and replays each selected part and its provider metadata unchanged. The selected adapter
-still omits a part that its wire cannot carry. This requirement forbids only one thing: llame MUST
+still omits a part that its wire cannot carry. This requirement forbids only one thing: Stead MUST
 NOT make, change, or bind again the provider metadata of an origin model for a different model.
 
 #### Scenario: User sends the next turn with a different model
@@ -300,21 +300,21 @@ persist the complete canonical model-facing reminder in `data.text`. The system 
 discard context parts that a client supplies.
 
 For cause `model`, the persisted text MUST state that the active model changed before this user message. It MUST name
-the prior model and the current model. Each name is the display name, then the public llame model
+the prior model and the current model. Each name is the display name, then the public Stead model
 id, then the provider model id when the system knows it. The text MUST tell the assistant to follow
 the current system instructions and to continue the current conversation. It MUST tell the
 assistant not to start again, not to introduce itself again, and not to mention the model change
 unless the user asks.
 
 The system MUST render each model from a descriptor that the producer derives. The descriptor holds
-the display name, the public llame model id, and the provider model id when known. Other catalog
+the display name, the public Stead model id, and the provider model id when known. Other catalog
 values MUST NOT reach the body. The system MUST resolve the display name and the provider model id from
 the configured model catalog when it authors the item. They MUST stay rendering values, not
-persisted metadata. When the catalog has no name for a model, the public llame model id of that
+persisted metadata. When the catalog has no name for a model, the public Stead model id of that
 model MUST fill its name slot. When the provider model id is unknown, the system MUST omit the
 provider clause of that model and MUST NOT render it empty. A display name and a provider model id
 are operator-authored text. The system MUST neutralize them under the reserved-delimiter rules of
-`instance-config`, as it neutralizes an operator-authored catalog description. The public llame
+`instance-config`, as it neutralizes an operator-authored catalog description. The public Stead
 model id MUST render raw.
 
 Later request assembly MUST use `data.text` at its stored author-time position with the triggering
@@ -393,13 +393,13 @@ change model replay.
 
 - **WHEN** the system authors a model-switch item, and the configured model catalog has a name and a provider model id for both models
 - **THEN** the persisted text names the prior model and the current model
-- **AND** each name is the display name, then the public llame model id, then the provider model id
+- **AND** each name is the display name, then the public Stead model id, then the provider model id
 - **AND** the metadata still carries only the cause, the two model ids, and the target Run id
 
 #### Scenario: The configured catalog carries no name for a model
 
 - **WHEN** the configured model catalog has no name for one of the two models when the system authors the item
-- **THEN** the public llame model id of that model fills its name slot
+- **THEN** the public Stead model id of that model fills its name slot
 - **AND** that id also renders in its own slot, so the text repeats it and does not omit the model
 
 #### Scenario: The provider model id is unknown
@@ -412,7 +412,7 @@ change model replay.
 
 - **WHEN** the display name or the provider model id of a model contains the reserved delimiter name of the rail as a tag
 - **THEN** the rendered body carries it neutralized as operator-authored text
-- **AND** the public llame model id renders raw
+- **AND** the public Stead model id renders raw
 - **AND** the rendered body contains one envelope
 
 #### Scenario: An item persisted before the rendering change

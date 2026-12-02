@@ -12,7 +12,7 @@ import {
 import { createWebFetchSession, type ResolveHost } from '../../http-client';
 import type { ToolContext } from '../../../types';
 import type { CompiledPolicy } from '../../../permissions/types';
-import type { GithubWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { GithubWebAdapterConfig } from '../../../../instance-config/stead-config';
 import {
   dispatchWebAdapters,
   type WebAdapterDispatch,
@@ -61,7 +61,7 @@ type PullRouteOptions = {
 };
 
 const ACCEPT = 'application/vnd.github+json';
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 const PULL_SOURCE = 'https://github.com/o/r/pull/12';
 const PULL_PRIMARY = '/repos/o/r/pulls/12';
 const PULL_ISSUE_COMMENTS = '/repos/o/r/issues/12/comments?per_page=100&page=1';

@@ -16,7 +16,7 @@ class OpenApiQueueService implements Queue {
   cancel: Queue['cancel'] = () => Promise.resolve();
 }
 
-const isOpenApiGeneration = process.env.LLAME_OPENAPI_GENERATION === '1';
+const isOpenApiGeneration = process.env.STEAD_OPENAPI_GENERATION === '1';
 
 const pgBossImports = isOpenApiGeneration
   ? []

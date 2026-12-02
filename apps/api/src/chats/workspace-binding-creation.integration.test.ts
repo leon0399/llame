@@ -111,12 +111,12 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
   it('binds an unbound Chat without a Run and increments the generation', async () => {
     const chat = await seedChat();
 
-    await expect(bind(chat.id, '/srv/llame')).resolves.toEqual({
+    await expect(bind(chat.id, '/srv/stead')).resolves.toEqual({
       status: 'bound',
       generation: 1,
     });
     expect(await readWorkspace(chat.id)).toEqual({
-      workspaceRoot: '/srv/llame',
+      workspaceRoot: '/srv/stead',
       workspaceExecutorId: 'creation-host',
       workspaceGeneration: 1,
       // Every binding names a Machine now, this process's own included; the
@@ -139,15 +139,15 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
 
   it('refuses a second bind of a root no creation lease of this Chat names', async () => {
     const chat = await seedChat();
-    await bind(chat.id, '/srv/llame');
+    await bind(chat.id, '/srv/stead');
 
     // Only an unbound Chat, or one bound to its own creation root, accepts a
     // bind; a checkout binding has no lease, so a resend reuses it instead.
-    await expect(bind(chat.id, '/srv/llame')).resolves.toEqual({
+    await expect(bind(chat.id, '/srv/stead')).resolves.toEqual({
       status: 'conflict',
     });
     expect(await readWorkspace(chat.id)).toMatchObject({
-      workspaceRoot: '/srv/llame',
+      workspaceRoot: '/srv/stead',
       workspaceGeneration: 1,
     });
   });
@@ -163,7 +163,7 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
       }),
     );
 
-    await expect(bind(chat.id, '/srv/llame')).resolves.toEqual({
+    await expect(bind(chat.id, '/srv/stead')).resolves.toEqual({
       status: 'conflict',
     });
     expect(await readWorkspace(chat.id)).toMatchObject({
@@ -197,7 +197,7 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
         .where(eq(schema.messages.id, message.id));
     });
 
-    await expect(bind(chat.id, '/srv/llame')).resolves.toEqual({
+    await expect(bind(chat.id, '/srv/stead')).resolves.toEqual({
       status: 'conflict',
     });
     expect(await readWorkspace(chat.id)).toMatchObject({
@@ -208,13 +208,13 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
 
   it('refuses another root and keeps the stored binding', async () => {
     const chat = await seedChat();
-    await bind(chat.id, '/srv/llame');
+    await bind(chat.id, '/srv/stead');
 
     await expect(bind(chat.id, '/srv/other')).resolves.toEqual({
       status: 'conflict',
     });
     expect(await readWorkspace(chat.id)).toMatchObject({
-      workspaceRoot: '/srv/llame',
+      workspaceRoot: '/srv/stead',
       workspaceGeneration: 1,
     });
   });
@@ -227,8 +227,8 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
 
       const repository = await repositories.createRepository({
         ownerUserId: owner,
-        displayName: 'llame',
-        canonicalRemote: 'github.com/leon0399/llame',
+        displayName: 'stead',
+        canonicalRemote: 'github.com/usestead/stead',
       });
 
       if (repository === undefined) throw new Error('No repository row');
@@ -237,7 +237,7 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
         ownerUserId: owner,
         repositoryId: repository.id,
         executorId: 'creation-host',
-        path: '/srv/llame',
+        path: '/srv/stead',
         kind: 'main',
         parentCheckoutId: null,
         branch: 'main',
@@ -248,10 +248,10 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
         ownerUserId: owner,
         repositoryId: repository.id,
         executorId: 'creation-host',
-        path: '/srv/.llame-worktrees/llame/one',
+        path: '/srv/.stead-worktrees/stead/one',
         kind: 'worktree',
         parentCheckoutId: main?.id ?? null,
-        branch: 'llame/one',
+        branch: 'stead/one',
         origin: 'created',
       });
 
@@ -283,7 +283,7 @@ describeIfDb('bindAtCreation — PostgreSQL', () => {
     const chat = await seedChat();
 
     await expect(
-      bind(chat.id, '/srv/llame', 'creation-host', otherOwner),
+      bind(chat.id, '/srv/stead', 'creation-host', otherOwner),
     ).resolves.toEqual({ status: 'not_found' });
     expect(await readWorkspace(chat.id)).toMatchObject({
       workspaceRoot: null,

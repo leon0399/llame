@@ -16,26 +16,26 @@ import { z } from "zod";
 type Part = UIMessage["parts"][number];
 
 /** `CUSTOM` event names of the stream, and the data part each notice becomes. */
-const MESSAGE_METADATA_EVENT = "llame.message-metadata";
+const MESSAGE_METADATA_EVENT = "stead.message-metadata";
 
 const NOTICE_PART_TYPE = new Map<string, `data-${string}`>([
-  ["llame.cap-notice", "data-cap-notice"],
-  ["llame.compaction-failed", "data-compaction-failed"],
-  ["llame.compaction-disabled", "data-compaction-disabled"],
-  ["llame.model-retrying", "data-model-retrying"],
-  ["llame.run-delivered", "data-run-delivered"],
+  ["stead.cap-notice", "data-cap-notice"],
+  ["stead.compaction-failed", "data-compaction-failed"],
+  ["stead.compaction-disabled", "data-compaction-disabled"],
+  ["stead.model-retrying", "data-model-retrying"],
+  ["stead.run-delivered", "data-run-delivered"],
 ]);
 
-/** The failure a `TOOL_CALL_RESULT` carries under `metadata.llame`. */
+/** The failure a `TOOL_CALL_RESULT` carries under `metadata.stead`. */
 const toolFailureSchema = z.object({
-  llame: z.object({
+  stead: z.object({
     error: z.literal(true),
     cancelled: z.literal(true).optional(),
     interrupted: z.literal(true).optional(),
   }),
 });
 
-const toolIntentSchema = z.object({ llame: z.object({ intent: z.string() }) });
+const toolIntentSchema = z.object({ stead: z.object({ intent: z.string() }) });
 const storedIntentSchema = z.object({ intent: z.string().optional() });
 
 /** Reply metadata is the api's own object; today it holds the turn's usage. */
@@ -85,7 +85,7 @@ function jsonOrText(text: string): JSONValue {
 function failedToolPart(
   held: DynamicToolUIPart,
   errorText: string,
-  failure: z.infer<typeof toolFailureSchema>["llame"],
+  failure: z.infer<typeof toolFailureSchema>["stead"],
 ): DynamicToolUIPart {
   const { cancelled, interrupted } = failure;
 
@@ -266,7 +266,7 @@ export class ReplyReducer {
   ): true {
     const { toolCallId, toolCallName: toolName } = event;
 
-    const intent = toolIntentSchema.safeParse(event.metadata).data?.llame
+    const intent = toolIntentSchema.safeParse(event.metadata).data?.stead
       .intent;
 
     this.toolArguments.set(toolCallId, "");
@@ -298,7 +298,7 @@ export class ReplyReducer {
     if (failure.success) {
       return this.replace(
         held.index,
-        failedToolPart(held.part, content, failure.data.llame),
+        failedToolPart(held.part, content, failure.data.stead),
       );
     }
 
@@ -356,7 +356,7 @@ export class ReplyReducer {
       );
     }
 
-    if (event.name === "llame.model-superseded") {
+    if (event.name === "stead.model-superseded") {
       const parsed = supersededSchema.safeParse(event.value);
 
       return parsed.success && this.supersede(parsed.data.messageIds);

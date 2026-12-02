@@ -22,7 +22,7 @@ Chat MUST get no `git` item and no git call.
 
 #### Scenario: A bound Chat gets git state
 
-- **WHEN** a Chat is bound to `machine://devl/home/dev/src/llame` and starts its first Run
+- **WHEN** a Chat is bound to `machine://devl/home/dev/src/stead` and starts its first Run
 - **THEN** the first model request carries one `git` item for that root
 
 ### Requirement: The git entry is found without a git process
@@ -314,13 +314,13 @@ normalized values MUST stop at 100 characters.
 
 #### Scenario: A token in a remote URL is removed
 
-- **WHEN** `origin` is `https://ghp_secret@github.com/leon0399/llame.git`
-- **THEN** the snapshot shows `origin` as `github.com/leon0399/llame`
+- **WHEN** `origin` is `https://ghp_secret@github.com/usestead/stead.git`
+- **THEN** the snapshot shows `origin` as `github.com/usestead/stead`
 - **AND** the text `ghp_secret` appears in no snapshot, item, or tool result
 
 #### Scenario: A local remote hides its path
 
-- **WHEN** `backup` is `/srv/mirrors/llame.git`
+- **WHEN** `backup` is `/srv/mirrors/stead.git`
 - **THEN** the snapshot shows `backup` as "local"
 
 #### Scenario: Remotes above the bound are counted
@@ -571,8 +571,8 @@ its reason code and the same fixed line as the snapshot.
 
 #### Scenario: The route hides remote credentials
 
-- **WHEN** `origin` is `https://ghp_secret@github.com/leon0399/llame.git` and the owner calls the route
-- **THEN** the response shows `origin` as `github.com/leon0399/llame` and holds no `ghp_secret`
+- **WHEN** `origin` is `https://ghp_secret@github.com/usestead/stead.git` and the owner calls the route
+- **THEN** the response shows `origin` as `github.com/usestead/stead` and holds no `ghp_secret`
 
 ### Requirement: Session details shows the live repository state
 

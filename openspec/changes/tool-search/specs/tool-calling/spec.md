@@ -105,7 +105,7 @@ context carries the result body of a `search_tools` observation that loaded it, 
 of the same Run loaded it. A checkpoint summary SHALL NOT count as a load. Every tool a request
 declares, whether declared by tier or loaded, SHALL use the current attempt's admitted
 declaration; a loaded id that is no longer admitted SHALL NOT be declared, referenced, or
-callable. llame's execute wrapper SHALL refuse a call to a discoverable tool that is not loaded for
+callable. Stead's execute wrapper SHALL refuse a call to a discoverable tool that is not loaded for
 the current request with the recorded `not_available` outcome before any executor runs, and the
 refusal SHALL state that the tool loads through `search_tools`.
 
@@ -261,7 +261,7 @@ Under `native` on `anthropic-messages`, every admitted tool that is not cut SHAL
 discoverable tools with the adapter's deferred-loading option and every other tool without it. A `search_tools` result
 SHALL reach the model, within its Run and on replay, as a tool result whose content is one text
 line summarizing the result followed by one tool reference per loaded id present in that
-request's tools. llame SHALL author no block-level cache marker.
+request's tools. Stead SHALL author no block-level cache marker.
 
 Under `native` on `openai-responses`, discoverable functions that are not cut SHALL be sent with
 the adapter's deferred-loading option, `search_tools` SHALL be bound as the provider's client-executed tool
@@ -388,9 +388,9 @@ the ordinary projection whenever the request does not carry that native tool set
 - **WHEN** a tool executes during a Run
 - **THEN** its result stays available in the tool loop of that same Run
 
-### Requirement: Framing llame authors inside tool results is a packaged template
+### Requirement: Framing Stead authors inside tool results is a packaged template
 
-The untrusted-output framing that wraps every tool result presented to a model, and each closed notice llame places inside a tool result (the prior-conversation notice of `conversation-reads`, the search-excerpt notice of `chat-search`, the Knowledge content notice of `knowledge-tools`, and the path instruction of `agent-skills`), SHALL be a packaged template file owned by the module that authors the text and shipped with the executing process, rendered under the producer-owned-values rule `context-injection` defines for item bodies. These templates SHALL NOT be operator configuration: no configuration key SHALL select, replace, or disable one. Rendered bytes SHALL be identical to the previous inline text, and the neutralization applied to a composed result today SHALL continue to apply to the rendered result.
+The untrusted-output framing that wraps every tool result presented to a model, and each closed notice Stead places inside a tool result (the prior-conversation notice of `conversation-reads`, the search-excerpt notice of `chat-search`, the Knowledge content notice of `knowledge-tools`, and the path instruction of `agent-skills`), SHALL be a packaged template file owned by the module that authors the text and shipped with the executing process, rendered under the producer-owned-values rule `context-injection` defines for item bodies. These templates SHALL NOT be operator configuration: no configuration key SHALL select, replace, or disable one. Rendered bytes SHALL be identical to the previous inline text, and the neutralization applied to a composed result today SHALL continue to apply to the rendered result.
 
 Result content composed by a tool implementation, the permission layer, or result truncation (error messages, permission rejections, settlement and truncation notices) is not framing and remains outside this requirement.
 

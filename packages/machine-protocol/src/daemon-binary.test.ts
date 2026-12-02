@@ -12,14 +12,14 @@ describe("daemonBinary", () => {
         repositoryRoot,
         "apps/machine/dist",
         hostTarget(),
-        "llame-machine",
+        "stead-machine",
       ),
     );
   });
 
   it("uses the configured binary directory", () => {
-    expect(daemonBinary({ LLAME_MACHINE_BIN_DIR: "/opt/llame/bin" })).toBe(
-      resolve("/opt/llame/bin", hostTarget(), "llame-machine"),
+    expect(daemonBinary({ STEAD_MACHINE_BIN_DIR: "/opt/stead/bin" })).toBe(
+      resolve("/opt/stead/bin", hostTarget(), "stead-machine"),
     );
   });
 });

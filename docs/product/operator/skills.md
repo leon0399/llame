@@ -10,13 +10,13 @@ behavior:
 
 # Operator skill catalog
 
-llame can publish an [Agent Skills](https://agentskills.io/specification) catalog
+Stead can publish an [Agent Skills](https://agentskills.io/specification) catalog
 from operator-owned directories. This runbook covers the catalog layer:
 configuration, package layout, invocation controls, and owner inspection.
 
 ## Configure sources
 
-Set `skills.directories` in `llame.config.jsonc` to an ordered list of collection
+Set `skills.directories` in `stead.config.jsonc` to an ordered list of collection
 directories:
 
 ```json
@@ -63,16 +63,16 @@ source, in this order:
 ```text
 <root>/.claude/skills
 <root>/.agents/skills
-<root>/.llame/skills
+<root>/.stead/skills
 ```
 
-The last source has the highest precedence, so a package in `.llame/skills`
+The last source has the highest precedence, so a package in `.stead/skills`
 overrides one with the same name in `.agents/skills`, `.claude/skills`, or any
 operator source.
 
-These sources live on the Workspace's Machine, so its `llame-machine` daemon
+These sources live on the Workspace's Machine, so its `stead-machine` daemon
 reads them, the host Machine included. A configured operator source stays in
-the llame process. The Machine's registered roots bound each Workspace read: a
+the Stead process. The Machine's registered roots bound each Workspace read: a
 source outside every root contributes no packages, as a missing source does.
 The `enter_workspace` result lists the bounded, proactively eligible Workspace
 packages by name and description. The instructions for an available package
@@ -149,7 +149,7 @@ A package is either proactively invocable (eligible for model-driven
 selection) or **manual-only** (explicitly selected by a user). The first present
 control wins, in this order:
 
-1. `agents/llame.yaml`: `policy.allow_implicit_invocation`
+1. `agents/stead.yaml`: `policy.allow_implicit_invocation`
 2. `SKILL.md` frontmatter: `disable-model-invocation` (inverted)
 3. `agents/openai.yaml`: `policy.allow_implicit_invocation`
 4. Default: proactively invocable

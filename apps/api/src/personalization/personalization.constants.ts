@@ -3,7 +3,7 @@
  *
  * Hosted products cap near 1,500–2,000 characters because they pay for the
  * tokens; self-hosting inverts that incentive, so these are deliberately
- * generous. Two llame-specific bounds are still real and are why a cap exists
+ * generous. Two Stead-specific bounds are still real and are why a cap exists
  * at all: snapshot rows store the full prompt text per distinct version, and
  * the system prompt consumes context window against a compaction threshold of
  * `contextWindowTokens × COMPACTION_WINDOW_RATIO`.

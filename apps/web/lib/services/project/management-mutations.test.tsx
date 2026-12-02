@@ -298,7 +298,7 @@ describe("useFileChat", () => {
  *  archive state, so every write that changes them must refresh it. */
 describe("repository catalog associations", () => {
   const project = { id: "p1", name: "Renamed" };
-  const link = { projectId: "p1", repositoryId: "r1", alias: "llame" };
+  const link = { projectId: "p1", repositoryId: "r1", alias: "stead" };
 
   const writes = [
     {

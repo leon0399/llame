@@ -4,7 +4,7 @@
 # the target host (ZAP_AUTH_HEADER_SITE).
 env:
   contexts:
-    - name: llame-api
+    - name: stead-api
       urls:
         - ${DAST_TARGET_URL}
       # Same exclusions as schemathesis.toml: endless SSE streams, and session
@@ -23,7 +23,7 @@ jobs:
     parameters:
       apiFile: /zap/wrk/openapi.json
       targetUrl: ${DAST_TARGET_URL}
-      context: llame-api
+      context: stead-api
 
   - type: passiveScan-wait
     parameters:
@@ -31,7 +31,7 @@ jobs:
 
   - type: activeScan
     parameters:
-      context: llame-api
+      context: stead-api
       maxRuleDurationInMins: 2
       maxScanDurationInMins: 20
 

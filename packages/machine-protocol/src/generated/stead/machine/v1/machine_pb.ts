@@ -37,7 +37,7 @@ export type ListPathsResponse = Message<"stead.machine.v1.ListPathsResponse"> & 
   paths: PathEntry[];
 
   /**
-   * Absolute path of `LLAME.md` beside `config.toml`; unset when the daemon cannot
+   * Absolute path of `STEAD.md` beside `config.toml`; unset when the daemon cannot
    * resolve one. It is also reported as an exact entry.
    *
    * @generated from field: optional string instruction_file = 2;
@@ -148,7 +148,7 @@ export const LimitsSchema: GenMessage<Limits> = /*@__PURE__*/
 
 /**
  * MachineService reports what this daemon serves: its registered paths and its limits. Both are
- * set on the Machine with `llame-machine paths` and `llame-machine limits`; the installation
+ * set on the Machine with `stead-machine paths` and `stead-machine limits`; the installation
  * never changes them.
  *
  * @generated from service stead.machine.v1.MachineService

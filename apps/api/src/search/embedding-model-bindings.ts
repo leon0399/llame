@@ -14,7 +14,7 @@
  * `embedding-binding-boot-check.service.ts`.
  */
 import { InstanceConfigError } from '@workspace/config-interpolation';
-import type { EmbeddingModelCatalogEntry } from '../instance-config/llame-config';
+import type { EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
 import type { EmbeddingModelBinding } from '../db/schema/search';
 
 /**

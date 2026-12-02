@@ -3,12 +3,12 @@
  *
  * Tool activity has always been model-origin: the model asked for a call, and
  * the resulting observation belongs to the assistant turn as a tool part. Skill
- * activation is the first SYSTEM-origin caller — llame itself reads a package
+ * activation is the first SYSTEM-origin caller — Stead itself reads a package
  * because the user wrote `$name` — and its reads must not masquerade as
  * assistant tool calls. A tool part for one would tell the model it had
  * requested a read it never requested, and would put a fabricated call into the
  * durable transcript the UI replays. The `instructions` producer is the second:
- * llame reads a candidate instruction file because the model touched a
+ * Stead reads a candidate instruction file because the model touched a
  * directory, and the model never asked for that read either.
  *
  * The discriminators below are read off the durable event payload, so recovery

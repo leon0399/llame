@@ -133,7 +133,7 @@ batch, studied below.
    unchanged (total bridge entry points[^tools-tool-gateway-bridge-py-l1-l66]).
    Remote execution runs only after core dispatch has applied scope, hook,
    approval, and middleware policy to the composed tool name. Moderate
-   confidence applicability to llame's remote MCP failure policy: an optional
+   confidence applicability to Stead's remote MCP failure policy: an optional
    remote source can never break the local catalog.
 3. **Bounded retry with a call-frame idempotency key.** At most one retry, on
    transport failure or 5xx only, reusing the same `x-idempotency-key` held in
@@ -142,7 +142,7 @@ batch, studied below.
    automatically (retry and idempotency
    policy[^tools-tool-gateway-client-py-l1-l27]). Auth headers are re-read per
    call because portal tokens expire within the hour. High confidence as a shape
-   for any llame remote tool transport that must not duplicate side effects.
+   for any Stead remote tool transport that must not duplicate side effects.
 4. **One budget gate, two attributes, checked per iteration.** Hermes stopped a
    background-review fork when its cumulative `session_input_tokens` crossed a
    ceiling; Loki generalizes that into `_aggregate_input_budget_exhausted`,
@@ -164,7 +164,7 @@ batch, studied below.
    60% of the prompt and occupancy is under 80% of the compression threshold;
    absent cache telemetry never defers[^agent-micro-compaction-py-l199-l216].
    Hermes main has no such guard and still documents every pass as breaking the
-   prompt cache. Low applicability today, because llame's explicit-prefix
+   prompt cache. Low applicability today, because Stead's explicit-prefix
    compaction does not rewrite unprotected history; moderate for #153 if a
    progressive trigger ever needs softening against cache economics.
 6. **Relay affinity is a bespoke module here, with no operator-facing header
@@ -199,7 +199,7 @@ batch, studied below.
    marker[^agent-prompt-caching-py-l92-l97][^agent-prompt-caching-py-l117-l125].
    Go's models endpoint is still skipped by the connectivity
    check[^loki-cli-doctor-connectivity-py-l79-l81]. Moderate confidence: the
-   family split and TTL carve-out are llame-shaped decisions, but the keyless
+   family split and TTL carve-out are Stead-shaped decisions, but the keyless
    tier is a vendor-specific concession that upstream Hermes has already
    removed.
 8. **Attribution headers and model-specific limits on the provider profile.**
@@ -229,7 +229,7 @@ batch, studied below.
   file before citing Loki as equivalent to Hermes.
 - The new cross-process lock is a `flock` on a tempdir file keyed by path hash
   under `loki-file-state-<uid>`[^tools-file-state-py-l34-l56]: one OS user, one
-  implicit tenant, path-scoped rather than identity-scoped. llame's mutation
+  implicit tenant, path-scoped rather than identity-scoped. Stead's mutation
   fencing coordinates through its own durable state and should stay that way.
 - Loki lags upstream in places. Its tool-output limit cache is a single
   process-global slot[^tools-tool-output-limits-py-l12-l37], while current
@@ -244,7 +244,7 @@ batch, studied below.
 - The connector gateway is a WunderCorp-hosted service. The remote execution leg
   is opaque to Loki's own approval surface once dispatched, and the connector
   catalog depends on a vendor account. It is prior art for the transport
-  contract, not for llame's ownership model.
+  contract, not for Stead's ownership model.
 
 [^readme-l27]: [Seven terminal backends: local, Docker, SSH, Singularity, Modal, Daytona, Vercel Sandbox](https://github.com/wundercorp/loki/blob/5f1aea7c786f5ea8c5f9b9f2db2b791ec326c535/README.md#L27)
 

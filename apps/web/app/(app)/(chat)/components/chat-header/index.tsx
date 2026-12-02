@@ -25,7 +25,7 @@ export interface ChatHeaderProps {
 const UNTITLED_CHAT_LABEL = "New chat";
 
 /** Tab title when no chat is open — root layout has no metadata title. */
-const DEFAULT_DOCUMENT_TITLE = "llame";
+const DEFAULT_DOCUMENT_TITLE = "Stead";
 
 /** null = not on a chat route; undefined = on a chat but title not resolved
  *  yet (do not fake "New chat"); string = known display title. */

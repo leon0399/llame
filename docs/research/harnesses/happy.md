@@ -56,12 +56,12 @@ Happy continues coding-agent sessions from a phone. The original CLI wraps Claud
 2. **Session bodies on the wire are encrypted containers.** `happy-wire` says both legacy and new formats travel inside encrypted session messages.[^happy-wire] A server test has the phone emit `message: 'ciphertext'`. The daemon is expected to see that string wrapped as `{ t: 'encrypted', c: 'ciphertext' }`.[^happy-forward] The same server decrypts stored vendor tokens with `decryptString` on a path under the user id.[^happy-vendor] Encryption of the session body and server-held vendor tokens are different stores.
 3. **Turning the CLI sandbox on forces Claude prompts off.** `SandboxConfigSchema.enabled` defaults to false.[^happy-sandbox-default] `applySandboxPermissionPolicy` returns `bypassPermissions` whenever the sandbox is enabled.[^happy-sandbox-bypass] `runClaude` then sets `dangerouslySkipPermissions` when that mode is bypass or yolo, when the sandbox is enabled, or when the argv already contains `--dangerously-skip-permissions`.[^happy-run-claude] The board's "sandboxed actions" line does not say this. The desktop harness in `slopus/happy-desktop` was not cloned.[^happy-split]
 
-**llame fit**
+**Stead fit**
 
-- Moderate: item 1, as a remote steering client. llame's Android horizon is a local-capable surface plus remote steering, and it is [later than the Node](../../../ROADMAP.md#after-personal-synchronization). Happy's CLI does not become that Node: it wraps a peer CLI.
+- Moderate: item 1, as a remote steering client. Stead's Android horizon is a local-capable surface plus remote steering, and it is [later than the Node](../../../ROADMAP.md#after-personal-synchronization). Happy's CLI does not become that Node: it wraps a peer CLI.
 - Moderate: item 2's choice to forward ciphertext session bodies. Vendor-token decryption on the server is the limit of that claim.
 - Low: the legacy CLI's `happy claude` / `happy codex` entrypoints, until the desktop tree is read.
-- Avoid: item 3 as a confinement pattern. A sandbox flag that also sets `bypassPermissions` drops the peer's own approval prompts. llame's [sandbox failure must not become native execution](../../../VISION.md#execution-follows-intent-and-capability), and a sandbox that disables the ask is a different hole.
+- Avoid: item 3 as a confinement pattern. A sandbox flag that also sets `bypassPermissions` drops the peer's own approval prompts. Stead's [sandbox failure must not become native execution](../../../VISION.md#execution-follows-intent-and-capability), and a sandbox that disables the ask is a different hole.
 
 **Caution:** `HANDY_MASTER_SECRET` is named in the server package notes as the master secret for auth and encryption. This pass did not trace which session fields that key can open. The original CLI is the terminal in this repo; the README treats the desktop app as where new multi-model work goes.[^happy-cli] The `@anthropic-ai/sandbox-runtime` package itself was not read.
 

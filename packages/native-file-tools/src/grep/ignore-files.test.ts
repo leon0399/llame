@@ -8,7 +8,7 @@ import { collectAncestorIgnoreFiles } from "./ignore-files";
 let base: string;
 
 beforeEach(async () => {
-  base = await mkdtemp(join(tmpdir(), "llame-ignore-files-"));
+  base = await mkdtemp(join(tmpdir(), "stead-ignore-files-"));
 });
 
 afterEach(async () => {

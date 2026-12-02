@@ -7,7 +7,7 @@ read_when:
 
 # Credential store
 
-A Credential is a secret that llame stores for an external service. A provider or
+A Credential is a secret that Stead stores for an external service. A provider or
 header can refer to a Credential by name. The name comes from that reference.
 The consumer sets its kind. An `openai-codex` provider uses `openai-codex`.
 Every other provider and every header use `api-key`. A name used with two kinds
@@ -23,7 +23,7 @@ encrypts new data. Every listed key can decrypt data encrypted with its key id.
 ```jsonc
 {
   "credentialStore": {
-    "keys": ["{env:LLAME_CREDENTIAL_KEY}"],
+    "keys": ["{env:STEAD_CREDENTIAL_KEY}"],
   },
 }
 ```
@@ -85,7 +85,7 @@ loopback address, paste the redirect address into the command. Use
 `--device` to use the device-code flow instead.
 
 Check the login state, account label, and expiry with `credential:status`.
-Status does not decrypt or show tokens. llame refreshes the Codex login before
+Status does not decrypt or show tokens. Stead refreshes the Codex login before
 the access token expires. If a refresh cannot complete safely, the owner sees
 that the Credential needs a new login by the operator. Run the login command
 again, then ask the owner to retry the failed request.

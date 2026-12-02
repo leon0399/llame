@@ -5,7 +5,7 @@ import {
 
 /**
  * The recommended portable operator policy, mirrored verbatim in
- * `apps/api/llame.config.jsonc.example`. This is a TEST FIXTURE, not a runtime
+ * `apps/api/stead.config.jsonc.example`. This is a TEST FIXTURE, not a runtime
  * default: an omitted `tools.permissions` rejects every call. Tests use this
  * map to exercise the documented matrix and to keep the shipped example honest
  * (see `tool-permissions-config.test.ts`).
@@ -32,7 +32,7 @@ const F5E_CLEARTEXT_PRIVATE_192 = String.raw`^http://192\.(?:\d|[1-9]\d|1[0-5]\d
 const F5F_CLEARTEXT_PUBLIC_IPV6 = String.raw`^http://\[(?:::(?:[02-9a-f]|1[^\]])|(?:[0-9a-f]{1,3}|[0-9a-e][0-9a-f]{3}|f[0-9abf][0-9a-f]{2}|fe[0-7c-f][0-9a-f]):)`;
 const F6_GROKIPEDIA_HOST = String.raw`^https?://([^/]*\.)?grokipedia\.com\.?([/:]|$)`;
 const W1_WORKSPACE_MCP_CONFIG = String.raw`(?i)(^|[/\\])\.mcp\.json$`;
-const W2_WORKSPACE_SUPPORTING_FILES = String.raw`(?i)(^|[/\\])\.(llame|agents|claude)[/\\]`;
+const W2_WORKSPACE_SUPPORTING_FILES = String.raw`(?i)(^|[/\\])\.(stead|agents|claude)[/\\]`;
 const F7_METADATA_ENDPOINTS = String.raw`^https?://(?:169\.254\.169\.254|169\.254\.170\.2|169\.254\.0\.23|100\.100\.100\.200|\[fd00:ec2::254\])[:/]`;
 
 function commandRegex(regex: string): PermissionClause {

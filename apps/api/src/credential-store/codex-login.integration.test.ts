@@ -20,7 +20,7 @@ import { z } from 'zod';
 import type { Sql } from 'postgres';
 
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { StoredCredentialRepository } from './stored-credential.repository';
 import { DEFAULT_ATTEMPT_MS, CodexLoginService } from './codex-login';
 import type { CodexLoginIo } from './codex-login';

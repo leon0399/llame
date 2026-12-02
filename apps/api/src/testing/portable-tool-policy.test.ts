@@ -182,7 +182,7 @@ function exampleReadRejects(): ExampleReadRejects {
   const document: ExampleConfig = exampleConfigSchema.parse(
     parseJsonc(
       readFileSync(
-        path.resolve(__dirname, '../../llame.config.jsonc.example'),
+        path.resolve(__dirname, '../../stead.config.jsonc.example'),
         'utf8',
       ),
     ),

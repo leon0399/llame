@@ -6,7 +6,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 
 import { loadInstanceConfig } from '../instance-config/config-loader';
 import { configuredCredentials } from '../instance-config/configured-credentials';
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import { ModelsController, type ModelsReader } from './models.controller';
 import { ModelConfigurationError, ModelsService } from './models.service';
 import { toAvailableModelResponse } from './dto/models.dto';
@@ -295,8 +295,8 @@ const canaries = {
 
 describe('GET /api/v1/models with a configured credential set', () => {
   it('serializes neither the provider key nor any other set member', () => {
-    const dir = mkdtempSync(path.join(tmpdir(), 'llame-models-canary-'));
-    const configFile = path.join(dir, 'llame.config.json');
+    const dir = mkdtempSync(path.join(tmpdir(), 'stead-models-canary-'));
+    const configFile = path.join(dir, 'stead.config.json');
     writeFileSync(
       configFile,
       JSON.stringify({
@@ -321,10 +321,10 @@ describe('GET /api/v1/models with a configured credential set', () => {
     );
 
     const config = loadInstanceConfig({
-      LLAME_CONFIG_PATH: configFile,
+      STEAD_CONFIG_PATH: configFile,
       CANARY_KEY: canaries.key,
       CANARY_HEADER: canaries.header,
-      POSTGRES_URL: `postgres://app:${canaries.database}@db:5432/llame`,
+      POSTGRES_URL: `postgres://app:${canaries.database}@db:5432/stead`,
       PGPASSWORD: canaries.password,
     });
 
@@ -339,7 +339,7 @@ describe('GET /api/v1/models with a configured credential set', () => {
     );
 
     const controller = new ModelsController(
-      new ModelsService({ config, productUserAgent: 'llame/0.0.0-test' }, null),
+      new ModelsService({ config, productUserAgent: 'stead/0.0.0-test' }, null),
     );
 
     const body = JSON.stringify(controller.listModels());

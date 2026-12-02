@@ -34,7 +34,7 @@ describe('SessionAuthGuard', () => {
     const request = {
       headers: {
         authorization: 'Bearer bearer-token',
-        cookie: 'llame_session=cookie-token',
+        cookie: 'stead_session=cookie-token',
       },
     };
 
@@ -75,7 +75,7 @@ describe('SessionAuthGuard', () => {
 
     const request = {
       headers: {
-        cookie: 'theme=dark; llame_session=cookie-token',
+        cookie: 'theme=dark; stead_session=cookie-token',
       },
     };
 
@@ -100,7 +100,7 @@ describe('SessionAuthGuard', () => {
     await expect(
       guard.canActivate(
         new ExecutionContextHost([
-          { headers: { cookie: 'llame_session=%E0%A4%A' } },
+          { headers: { cookie: 'stead_session=%E0%A4%A' } },
         ]),
       ),
     ).rejects.toBeInstanceOf(UnauthorizedException);

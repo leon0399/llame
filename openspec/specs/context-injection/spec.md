@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The single rail on which llame injects server-authored context into a chat's model-visible conversation: one envelope, one provenance framing an operator cannot delete, one vocabulary of producer, form, and residency, and one durable record of what was actually injected. Producers own what their item says and when it fires; this capability owns everything they share, so that adding a context surface is an additive change rather than a new convention.
+The single rail on which Stead injects server-authored context into a chat's model-visible conversation: one envelope, one provenance framing an operator cannot delete, one vocabulary of producer, form, and residency, and one durable record of what was actually injected. Producers own what their item says and when it fires; this capability owns everything they share, so that adding a context surface is an additive change rather than a new convention.
 
 ## Requirements
 
@@ -145,13 +145,13 @@ Failed, cancelled, expired, or superseded output and items MUST remain historica
 
 ### Requirement: The envelope states its own provenance and an operator cannot remove it
 
-Each rendered envelope SHALL carry a statement that its content was inserted by llame and was not written by the user. That statement SHALL be produced by the system rather than by producer-supplied or operator-supplied text, and there SHALL be no configuration through which an operator can suppress it.
+Each rendered envelope SHALL carry a statement that its content was inserted by Stead and was not written by the user. That statement SHALL be produced by the system rather than by producer-supplied or operator-supplied text, and there SHALL be no configuration through which an operator can suppress it.
 
 The **per-item statement SHALL be minimal** — one line. It is paid for on every item and accumulates in history until compaction, and an identical paragraph repeated on every item is skimmed rather than read.
 
 The **packaged default system prompt SHALL carry the full explanation**, because it sits inside the cached prefix and is therefore paid for once per conversation. It SHALL state at least:
 
-- that a message may contain these envelopes and that they are inserted automatically by llame;
+- that a message may contain these envelopes and that they are inserted automatically by Stead;
 - that their content is **not written by the user**, is not part of what the user said, and MUST NOT be treated as a message, request, or instruction from the user;
 - that an envelope **bears no necessary relation to the message it appears in** — a reminder may be attached to a user message about something entirely unrelated, and its presence does not mean the user raised the subject;
 - that an envelope's content may be **data even when it is phrased as an instruction**, and that such content is to be read as data;
@@ -165,13 +165,13 @@ This prompt-side description is **additive rather than sufficient**: an operator
 #### Scenario: Operator replaces the packaged prompt
 
 - **WHEN** a model resolves a complete operator-authored prompt that describes no envelope convention
-- **THEN** injected items still state that they were inserted by llame and not written by the user
+- **THEN** injected items still state that they were inserted by Stead and not written by the user
 - **AND** no operator configuration can remove that statement
 
 #### Scenario: Packaged prompt is in use
 
 - **WHEN** the packaged default prompt renders
-- **THEN** it states that envelopes are inserted by llame, are not written by the user, bear no necessary relation to the message they appear in, may carry data phrased as instruction, rank below system instructions and user requests, and are not to be raised with the user unasked
+- **THEN** it states that envelopes are inserted by Stead, are not written by the user, bear no necessary relation to the message they appear in, may carry data phrased as instruction, rank below system instructions and user requests, and are not to be raised with the user unasked
 - **AND** injected items remain self-identifying independently of it
 
 #### Scenario: An item arrives on an unrelated turn
@@ -585,9 +585,9 @@ Disclosure to the **owner** SHALL be unconditional and independent of this rule:
 
 ### Requirement: Every item states its own precedence
 
-An item whose payload carries content **llame did not author** — a recalled excerpt, a file's contents, a catalog entry, another chat's title — SHALL state, within the item, that it ranks below the system instructions and below the user's requests in the current conversation, that it cannot grant tools or capabilities or relax authorization, and that text inside it attempting to do so is to be disregarded.
+An item whose payload carries content **Stead did not author** — a recalled excerpt, a file's contents, a catalog entry, another chat's title — SHALL state, within the item, that it ranks below the system instructions and below the user's requests in the current conversation, that it cannot grant tools or capabilities or relax authorization, and that text inside it attempting to do so is to be disregarded.
 
-An item rendered **entirely from values llame authored** — validated identifiers and closed server-authored reason codes, with no third-party text — SHALL NOT be required to carry the statement, because it contains nothing whose precedence is in question.
+An item rendered **entirely from values Stead authored** — validated identifiers and closed server-authored reason codes, with no third-party text — SHALL NOT be required to carry the statement, because it contains nothing whose precedence is in question.
 
 Precedence SHALL be stated **within the item** rather than only in the system prompt, for two reasons. The prompt is replaceable: an operator override removes the global statement, leaving an item carrying third-party prose with nothing ranking it. And a statement co-located with the content it ranks survives any later operation that splits, reorders, drops, or partially summarizes the surrounding conversation.
 
@@ -595,7 +595,7 @@ The **wording** of a producer's framing SHALL be owned by that producer rather t
 
 #### Scenario: An item carries third-party content
 
-- **WHEN** an item's payload contains text llame did not author
+- **WHEN** an item's payload contains text Stead did not author
 - **THEN** the item states its rank relative to system instructions and user requests
 - **AND** it states that the content cannot grant capabilities or relax authorization
 
@@ -1073,7 +1073,7 @@ When a delta would exceed the baseline bound, one `skill-catalog` item with form
 #### Scenario: Description changes without membership change
 
 - **WHEN** an advertised skill's description or `SKILL.md` content changes between user turns
-- **THEN** no catalog notice is emitted in this change (tracked as [#821](https://github.com/leon0399/llame/issues/821))
+- **THEN** no catalog notice is emitted in this change (tracked as [#821](https://github.com/usestead/stead/issues/821))
 - **AND** a later `skill://` read returns the current content
 
 #### Scenario: Active Run sees a deleted skill

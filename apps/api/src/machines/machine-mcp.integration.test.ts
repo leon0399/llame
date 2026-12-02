@@ -18,9 +18,9 @@ const BUDGET_MS = 60_000;
 
 describe('MCP OpenSession on the local daemon', () => {
   it('connects the SDK through the bridge, initializes, and lists tools', async () => {
-    const configDir = mkdtempSync(join(tmpdir(), 'llame-mcp-config-'));
-    const stateDir = mkdtempSync(join(tmpdir(), 'llame-mcp-state-'));
-    const root = realpathSync(mkdtempSync(join(tmpdir(), 'llame-mcp-root-')));
+    const configDir = mkdtempSync(join(tmpdir(), 'stead-mcp-config-'));
+    const stateDir = mkdtempSync(join(tmpdir(), 'stead-mcp-state-'));
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'stead-mcp-root-')));
 
     const fixtureConfig = JSON.stringify({
       tools: [
@@ -47,8 +47,8 @@ describe('MCP OpenSession on the local daemon', () => {
 
     const daemonEnv = {
       ...process.env,
-      LLAME_MACHINE_CONFIG_DIR: configDir,
-      LLAME_MACHINE_STATE_DIR: stateDir,
+      STEAD_MACHINE_CONFIG_DIR: configDir,
+      STEAD_MACHINE_STATE_DIR: stateDir,
     };
 
     execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {

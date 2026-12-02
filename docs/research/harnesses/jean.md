@@ -66,22 +66,22 @@ background-agent durability (feature default off).
 1. **Worktree-scoped peer sessions.** Jean runs Claude, Codex, Cursor, OpenCode,
    Pi, Command Code, Grok, Kimi Code, and Antigravity each in its own worktree,
    with multiple sessions per worktree and Plan/Build/Yolo execution
-   modes.[^jean-readme-l5-l17][^jean-readme-l42-l50] llame keeps Chat/Run; Jean
+   modes.[^jean-readme-l5-l17][^jean-readme-l42-l50] Stead keeps Chat/Run; Jean
    is a checklist for executor cwd isolation and mode labels.
 2. **Shared core, thin runtimes.** `jean-core` owns runtime context, typed
    state, events, domains, dispatcher, and Axum; `src-server` bootstraps the
    headless process; `src-tauri` is the desktop adapter.[^jean-server-arch-l5-l18][^jean-headless-l1-l7]
-   Matches llame's transport-neutral execution behind HTTP/workers.
+   Matches Stead's transport-neutral execution behind HTTP/workers.
 3. **Multi-server resource identity.** The native client keeps independent
    connections to several Jean servers; client-wide identity is
    `(serverId, resourceId)` with reserved `local`. Browser Web Access stays
-   single-origin.[^jean-server-arch-l134-l150] Useful when llame later addresses
+   single-origin.[^jean-server-arch-l134-l150] Useful when Stead later addresses
    remote executor hosts without collapsing tenant scope into path strings.
 4. **Backend capability checklist.** New backends must classify transport
    (persistent server, streaming CLI, final-output CLI, helper), document
    streaming/resume/cancel/approvals/MCP flags, and refuse fake resume when the
    peer has no session id.[^jean-agents-backend-l420-l431] Directly reusable for
-   llame ACP/A2A adapter admission.
+   Stead ACP/A2A adapter admission.
 5. **Permission policies fail closed.** Wire values `plan` / `supervised` /
    `build` / `auto` / `yolo` map to workflow plus permission policy. Unsupported
    restricted policies must not become Full access; IPC/MCP sends
@@ -92,15 +92,15 @@ background-agent durability (feature default off).
 6. **Experimental background agents.** Opt-in agents use SQLite `delegations`
    (`active` / `waiting` / `done` / `failed` / `cancelled`) and keep working with
    no client open.[^jean-agents-feature-l1-l20] Study the correlation shape;
-   do not import a second agent identity next to llame Chat/Run.
+   do not import a second agent identity next to Stead Chat/Run.
 
-**llame fit**
+**Stead fit**
 
 - High: items 4 and 5 as adapter admission and approval-mapping checklists.
 - Moderate: items 2 and 3 for headless core versus thin desktop/server shells.
 - Low: item 1 alone; worktree UX is product, not Chat authority.
 - Avoid: Jean session/worktree IDs or experimental `agents.db` as tenant or Run
-  identity. Peers stay executors; RLS stays in llame.
+  identity. Peers stay executors; RLS stays in Stead.
 
 **Caution:** Full access is the default for new sessions; old sessions without
 `selected_execution_mode` load as Plan so defaults do not silently

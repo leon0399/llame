@@ -3,7 +3,7 @@ name: resolve-mutation-gate
 description: This skill should be used when the mutation gate fails, when a pull request reports survived or uncovered mutants, when asked to "kill mutants", "resolve mutation testing", "improve the mutation score", or when tests must be shown to detect changes on the lines a diff touched. Covers reading the changed-lines report and proving each new test detects its mutant without paying for repeated gate runs.
 metadata:
   version: "1.0.0"
-  scope: "llame-mutation-gate"
+  scope: "stead-mutation-gate"
 ---
 
 # Resolve the mutation gate

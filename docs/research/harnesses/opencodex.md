@@ -48,7 +48,7 @@ sources:
 **Status:** Source and maintainer `structure/` docs inspection only; nothing was
 run. This is a **provider proxy / wire translator**, not a Chat/Run host. Kept
 under harnesses because it changes how peer coding agents obtain models; as a
-llame research category it fits
+Stead research category it fits
 [tools](../tools/index.md) better than meta-harness peers. High confidence on
 product boundary from `structure/overview.md`; moderate on ToS and provider
 compatibility risk.
@@ -68,7 +68,7 @@ compatibility risk.
    usable; failure can move it, success does not. Transient holds use half-open
    probes with generation-scoped leases rather than opening all at
    once.[^ocx-catalog-l355-l392][^ocx-readme-l131-l139] Useful vocabulary for
-   credential rotation; not a substitute for llame Run identity.
+   credential rotation; not a substitute for Stead Run identity.
 4. **State roots are split.** Default `~/.opencodex/` (overridable by
    `OPENCODEX_HOME`) holds proxy config, auth and usage logs; `$CODEX_HOME` is a
    separate root that opencodex also edits. Deleting the opencodex root does not
@@ -78,13 +78,13 @@ compatibility risk.
    backends.[^ocx-readme-l83-l88] No session board, worktree isolation or PR
    lifecycle — those stay with the wrapped CLIs or a separate ADE.
 
-**llame fit**
+**Stead fit**
 
-- Moderate: items 2 and 3 only if llame ever needs multi-provider wire
+- Moderate: items 2 and 3 only if Stead ever needs multi-provider wire
   translation or credential-pool semantics for a peer that hard-codes one vendor
   API.
 - Low: as a meta-harness, Chat authority or Workspace host.
-- Avoid: recommending ToS-sensitive proxying as a first-class llame feature;
+- Avoid: recommending ToS-sensitive proxying as a first-class Stead feature;
   treating opencodex conversation affinity as Run identity.
 
 **Caution:** Auth tokens and account pools are the real risk surface. Prefer

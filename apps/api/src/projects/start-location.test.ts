@@ -45,7 +45,7 @@ function linkRow(
     ownerUserId: OWNER,
     projectId: PROJECT_ID,
     repositoryId: REPOSITORY_ID,
-    alias: 'llame',
+    alias: 'stead',
     isPrimary: false,
     isolation: 'inherit',
     createdAt: INSTANT,
@@ -58,8 +58,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: REPOSITORY_ID,
     ownerUserId: OWNER,
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: INSTANT,
     updatedAt: INSTANT,
     ...overrides,
@@ -72,7 +72,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: OWNER,
     repositoryId: REPOSITORY_ID,
     executorId: 'host',
-    path: '/srv/llame',
+    path: '/srv/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'master',
@@ -328,7 +328,7 @@ describe('resolveStartLocation executor and checkout steps', () => {
     const newer = checkoutRow({
       id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',
       executorId: 'nas',
-      path: 'machine://nas/srv/llame',
+      path: 'machine://nas/srv/stead',
     });
 
     const location = await resolveStartLocation(
@@ -471,7 +471,7 @@ describe('resolveStartLocation executor and checkout steps', () => {
     const worktree = checkoutRow({
       kind: 'worktree',
       parentCheckoutId: checkoutRow().id,
-      path: '/srv/llame/.llame-worktrees/llame/wt',
+      path: '/srv/stead/.stead-worktrees/stead/wt',
     });
 
     const resolution = resolveStartLocation(
@@ -760,7 +760,7 @@ describe('resolveStartLocation isolation default', () => {
       makeSource({
         links: [linkRow()],
         checkouts,
-        boundChats: { [`${OWNER}|/srv/llame|host`]: 2 },
+        boundChats: { [`${OWNER}|/srv/stead|host`]: 2 },
       }),
       OWNER,
       projectRow(),
@@ -780,7 +780,7 @@ describe('resolveStartLocation isolation default', () => {
         links: [linkRow()],
         checkouts,
         defaults: [defaultRow()],
-        boundChats: { [`${OWNER}|/srv/llame|host`]: 1 },
+        boundChats: { [`${OWNER}|/srv/stead|host`]: 1 },
       }),
       OWNER,
       projectRow(),

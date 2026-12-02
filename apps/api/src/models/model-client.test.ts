@@ -51,8 +51,8 @@ const messages = [
  */
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 /**
  * Minimal provider usage the AI SDK's `doGenerate` contract requires from a
@@ -528,7 +528,7 @@ describe('ModelClient', () => {
     }
 
     // One property, two data points: an ordinary level and a token carrying
-    // casing/separators llame never constrains. Both must reach the provider
+    // casing/separators Stead never constrains. Both must reach the provider
     // byte-for-byte on the Responses wire.
     it.each(['xhigh', 'Very-High_2'])(
       'sends %s through the Responses wire verbatim',
@@ -759,7 +759,7 @@ describe('ModelClient', () => {
     // `openai` namespace, and that namespace's schema validates them. A
     // recognized key carrying a value the adapter refuses therefore fails
     // THIS request explicitly, before any HTTP request is made — the
-    // documented no-boot-validation ceiling, where llame proves only the JSON
+    // documented no-boot-validation ceiling, where Stead proves only the JSON
     // shape at boot and the adapter owns its option vocabulary.
     it('fails the request at the real adapter when the operator sends a value it refuses', async () => {
       // A fetch that WOULD satisfy the request, so "never called" is a real
@@ -953,7 +953,7 @@ describe('ModelClient', () => {
         });
       });
 
-      it("lets an operator User-Agent replace llame's token on structured generation", async () => {
+      it("lets an operator User-Agent replace Stead's token on structured generation", async () => {
         const generateCall = await generateTitle({
           requestHeaders: {
             'User-Agent': [{ literal: 'acme-gateway-client/1' }],
@@ -1046,8 +1046,8 @@ function responsesStream(): Response {
 }
 
 /**
- * llame's product identity (design D6): every language-model request carries
- * `User-Agent: llame/<version>` on its PER-CALL headers — never only the
+ * Stead's product identity (design D6): every language-model request carries
+ * `User-Agent: stead/<version>` on its PER-CALL headers — never only the
  * provider-level ones, which the AI SDK replaces with its own token on
  * structured requests. The streaming test below runs the REAL
  * `@ai-sdk/openai` adapter and the real `streamText` with a stubbed
@@ -1055,12 +1055,12 @@ function responsesStream(): Response {
  * the structured one reads the headers the SDK's `generateText` handed the
  * provider layer.
  */
-describe("createOpenAIModelClient — llame's product identity (design D6)", () => {
+describe("createOpenAIModelClient — Stead's product identity (design D6)", () => {
   /**
    * A distinctive token, so the assertions prove the CONFIGURED value reaches
    * the request rather than a hardcoded product string.
    */
-  const PRODUCT_USER_AGENT = 'llame/9.9.9-canary';
+  const PRODUCT_USER_AGENT = 'stead/9.9.9-canary';
 
   function buildClient(requestHeaders: RequestHeaderTemplates = {}) {
     const fetchMock = vi
@@ -1090,12 +1090,12 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
 
     const [, init] = fetchMock.mock.calls[0] ?? [];
     const userAgent = new Headers(init?.headers).get('user-agent');
-    // llame's token leads; the SDK's own tokens follow it (design D6 leaves
-    // everything after llame's product token unconstrained).
-    expect(userAgent).toMatch(/^llame\/9\.9\.9-canary( |$)/);
+    // Stead's token leads; the SDK's own tokens follow it (design D6 leaves
+    // everything after Stead's product token unconstrained).
+    expect(userAgent).toMatch(/^stead\/9\.9\.9-canary( |$)/);
   });
 
-  it("keeps llame's token leading the value on a structured request the SDK would otherwise overwrite", async () => {
+  it("keeps Stead's token leading the value on a structured request the SDK would otherwise overwrite", async () => {
     const providerModel = new MockLanguageModelV3({
       provider: 'openai.responses',
       modelId: 'gpt-test',
@@ -1150,10 +1150,10 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
       }),
     ).resolves.toEqual({ title: 'A title' });
 
-    // The SDK appends its own token after llame's on this path instead of
-    // replacing the value: the header begins with llame's product token.
+    // The SDK appends its own token after Stead's on this path instead of
+    // replacing the value: the header begins with Stead's product token.
     expect(providerModel.doGenerateCalls[0]?.headers?.['user-agent']).toMatch(
-      /^llame\/9\.9\.9-canary ai\//,
+      /^stead\/9\.9\.9-canary ai\//,
     );
     expect(providerModel.doGenerateCalls[0]?.headers?.['x-session-id']).toBe(
       `title:${CHAT.id}`,
@@ -1188,7 +1188,7 @@ describe("createOpenAIModelClient — llame's product identity (design D6)", () 
     expect(new Headers(init?.headers).get('x-session-id')).toBe('search:c1');
   });
 
-  it("lets an operator User-Agent replace llame's token on the serialized request", async () => {
+  it("lets an operator User-Agent replace Stead's token on the serialized request", async () => {
     const { client, fetchMock } = buildClient({
       'User-Agent': [{ literal: 'acme-gateway-client/1' }],
     });

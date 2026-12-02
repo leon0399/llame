@@ -45,8 +45,8 @@ import { MachinesStatusRepository } from './machines-status.repository';
 
         return new MachineConnector({
           machines: instanceConfig.config.machines,
-          // The handshake's hub version is llame's own identity token
-          // (`llame/<version>`, read once at boot from the API manifest).
+          // The handshake's hub version is Stead's own identity token
+          // (`stead/<version>`, read once at boot from the API manifest).
           hubVersion: instanceConfig.productUserAgent,
           onContact: (contact) => status.recordContact(contact),
           bindIdentity: (name, instanceId) =>

@@ -26,7 +26,7 @@ const messages = [
 
 const KEY = 'CONFIGURED-KEY-CANARY-2f9d';
 const MARKER = '[REDACTED]';
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 
 function sse(...events: Array<string>): Response {
   return new Response(events.map((event) => `data: ${event}\n\n`).join(''), {
@@ -130,7 +130,7 @@ async function sentryEvent(error: UnknownRecord): Promise<string> {
   });
 
   Sentry.captureException(error, {
-    tags: { 'llame.run_id': 'run-1', 'llame.chat_id': CHAT.id },
+    tags: { 'stead.run_id': 'run-1', 'stead.chat_id': CHAT.id },
   });
 
   try {

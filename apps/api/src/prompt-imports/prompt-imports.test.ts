@@ -356,7 +356,7 @@ describe('resolvePromptImports resolution', () => {
     const { calls, run } = createHarness();
 
     const result = await run(
-      '@skill://review @https://github.com/leon0399/llame/issues/1029:outline',
+      '@skill://review @https://github.com/usestead/stead/issues/1029:outline',
     );
 
     expect(calls.admits).toEqual([]);
@@ -365,7 +365,7 @@ describe('resolvePromptImports resolution', () => {
     expect(calls.reads).toEqual([
       { path: 'skill://review', ordinal: 0 },
       {
-        path: 'https://github.com/leon0399/llame/issues/1029:outline',
+        path: 'https://github.com/usestead/stead/issues/1029:outline',
         ordinal: 1,
       },
     ]);

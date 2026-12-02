@@ -348,7 +348,7 @@ fn copy_file(
     let destination_directory = walk(destination_root, &components, true, relative)?;
     check_destination(&destination_directory, name, relative)?;
     let temporary_name = format!(
-        ".llame-seed-{}-{}",
+        ".stead-seed-{}-{}",
         std::process::id(),
         TEMPORARY.fetch_add(1, Ordering::Relaxed)
     );
@@ -562,7 +562,7 @@ mod tests {
         for entry in fs::read_dir(directory).unwrap() {
             let name = entry.unwrap().file_name();
             assert!(
-                !name.to_string_lossy().starts_with(".llame-seed-"),
+                !name.to_string_lossy().starts_with(".stead-seed-"),
                 "{name:?}"
             );
         }

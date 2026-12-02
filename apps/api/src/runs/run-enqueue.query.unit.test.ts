@@ -9,7 +9,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { QUEUE, type Queue } from '../queue/queue';
 import { QueueModule } from '../queue/queue.module';
 import { RunDispatchService } from './run-dispatch.service';
@@ -51,7 +51,7 @@ describe('transactional run enqueue with PostgreSQL', () => {
     boss = app.get(PgBossService);
     dispatch = new RunDispatchService(
       app.get<Queue>(QUEUE),
-      { config: BUILT_IN_DEFAULTS, productUserAgent: 'llame/test' },
+      { config: BUILT_IN_DEFAULTS, productUserAgent: 'stead/test' },
       new TenantDbService(db),
     );
   });

@@ -1,15 +1,15 @@
 import { protectExactValue } from '../instance-config/configured-credentials';
 import type {
-  LlameConfig,
+  SteadConfig,
   ProviderConfig,
-} from '../instance-config/llame-config';
+} from '../instance-config/stead-config';
 import { headerCredentialNames } from '../models/request-headers';
 import { requestCredentialOf } from '../credential-store/credential-request';
 import type { CredentialResolver } from '../credential-store/credential-resolver';
 import { CredentialUnusableError } from '../credential-store/credential-refresh-options';
 
 export function rankProtectionProviders(
-  config: LlameConfig,
+  config: SteadConfig,
 ): ReadonlyArray<ProviderConfig> {
   const providerIds = new Set([
     ...(config.decisionModels ?? []).map((entry) => entry.provider),
@@ -20,7 +20,7 @@ export function rankProtectionProviders(
 }
 
 export async function prepareRankProtection(
-  config: LlameConfig,
+  config: SteadConfig,
   resolver: CredentialResolver | null,
   providers: ReadonlyArray<ProviderConfig>,
 ): Promise<void> {
@@ -43,7 +43,7 @@ export async function prepareRankProtection(
 }
 
 async function protectResolvedCredential(
-  config: LlameConfig,
+  config: SteadConfig,
   resolver: CredentialResolver,
   name: string,
 ): Promise<void> {

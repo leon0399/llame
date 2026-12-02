@@ -22,8 +22,8 @@ import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import type {
   ModelClient,
@@ -113,7 +113,7 @@ const PROVIDER = {
   headers: {},
 };
 
-const CONFIG: LlameConfig = {
+const CONFIG: SteadConfig = {
   ...BUILT_IN_DEFAULTS,
   defaults: { selector: '@coding', titleGenerationSelector: null },
   providers: [PROVIDER],
@@ -204,7 +204,7 @@ d('a Chat with a fallback hold', () => {
     const nextStreamText: StreamText = (input) => client.streamText(input);
 
     const models = new ModelsService(
-      { config: CONFIG, productUserAgent: 'llame/model-hold-test' },
+      { config: CONFIG, productUserAgent: 'stead/model-hold-test' },
       null,
       (input) => ({
         model: input.model.id,
@@ -221,7 +221,7 @@ d('a Chat with a fallback hold', () => {
       .overrideProvider(CanonicalSearchCoverageService)
       .useValue({ assertReady: () => Promise.resolve() })
       .overrideProvider(InstanceConfigService)
-      .useValue({ config: CONFIG, productUserAgent: 'llame/model-hold-test' })
+      .useValue({ config: CONFIG, productUserAgent: 'stead/model-hold-test' })
       .overrideProvider(ModelsService)
       .useValue(models)
       .compile();

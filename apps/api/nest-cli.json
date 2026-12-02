@@ -8,7 +8,7 @@
   "compilerOptions": {
     "deleteOutDir": true,
     "assets": [
-      "instance-config/llame.config.schema.json",
+      "instance-config/stead.config.schema.json",
       "prompts/**/*.md",
       "**/prompts/**/*.md"
     ],

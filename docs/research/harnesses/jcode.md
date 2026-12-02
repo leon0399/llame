@@ -125,7 +125,7 @@ gateway-specific header injection and as a cautionary tool-gating model.
    get the DeepSeek-style top-level `reasoning_effort` on any OpenAI-compatible
    gateway, because the profile-id-only check rejected `opencode-go` serving
    DeepSeek V4 (issue #352)[^crates-jcode-provider-openrouter-runtime-src-lib-rs-l994-l1020].
-   Moderate confidence for #809 and for llame's per-model request tuning: the deciding fact was the model slug.
+   Moderate confidence for #809 and for Stead's per-model request tuning: the deciding fact was the model slug.
 5. **Failure handling is generic and string-based.** Retryability is decided
    from the parsed HTTP status, with 429 retryable and the 4xx set futile, before
    loose body-substring
@@ -138,11 +138,11 @@ gateway-specific header injection and as a cautionary tool-gating model.
 6. **Snapshot plus journal persistence.** Each session writes a JSON snapshot and
    an append-only journal, with a startup-stub load that skips the
    transcript[^crates-jcode-base-src-session-persistence-rs-l300-l396]. Low
-   applicability; llame's Runs are Postgres rows, but the cheap partial reload
+   applicability; Stead's Runs are Postgres rows, but the cheap partial reload
    is a pattern for list views.
 7. **Allocator tuning.** jemalloc or glibc `mallopt` settings return freed
    pages quickly for a long-running process[^src-main-rs-l1-l53]. Moderate
-   confidence that the same knobs apply to llame's long-lived API and worker
+   confidence that the same knobs apply to Stead's long-lived API and worker
    processes; the PSS-sharing effect across per-session processes does not.
 
 **Caution**

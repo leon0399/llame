@@ -1,4 +1,4 @@
-Git state of the repository that holds the Workspace root, as llame observed it here. It does not update after your own commands.
+Git state of the repository that holds the Workspace root, as Stead observed it here. It does not update after your own commands.
 Repository: `{{repository}}`{{#if hasRoot}} (root `{{root}}`){{/if}}
 {{#if detached}}Detached HEAD at `{{headShort}}`{{else}}Branch: `{{branch}}`{{#if hasUpstream}}{{#if upstreamGone}}, upstream `{{upstream}}` is gone{{else}} -> `{{upstream}}`, ahead {{ahead}}, behind {{behind}}{{#if hasUpdatedAt}} as of {{updatedAt}} UTC{{else}}, update time unknown{{/if}}{{/if}}{{else}}, no upstream{{/if}}{{/if}}
 HEAD: {{#if hasHead}}`{{headShort}}`{{else}}no commits yet{{/if}}

@@ -1,4 +1,4 @@
-# Local development database for llame.
+# Local development database for Stead.
 #
 # Provisions Postgres with a NON-superuser `app` role that OWNS the schema, so
 # Row-Level Security — including FORCE — is exercised in dev exactly as in a
@@ -20,23 +20,23 @@ services:
     # must be available for embeddings-backed search.
     # Refresh: docker pull pgvector/pgvector:pg17 && docker inspect --format '{{index .RepoDigests 0}}' pgvector/pgvector:pg17
     image: pgvector/pgvector:pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f
-    container_name: llame-postgres
+    container_name: stead-postgres
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      POSTGRES_DB: llame
+      POSTGRES_DB: stead
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
-      - llame-pgdata:/var/lib/postgresql/data
+      - stead-pgdata:/var/lib/postgresql/data
       # Runs ONCE on a fresh volume (as the postgres superuser) to create the app role.
       - ./docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d llame"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d stead"]
       interval: 5s
       timeout: 5s
       retries: 10
 
 volumes:
-  llame-pgdata:
+  stead-pgdata:

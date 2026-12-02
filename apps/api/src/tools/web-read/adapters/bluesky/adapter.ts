@@ -1,4 +1,4 @@
-import type { BlueskyWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { BlueskyWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebFetchFailure, WebResponse } from '../../http-client';
 import {
   isFatalAdapterFailure,

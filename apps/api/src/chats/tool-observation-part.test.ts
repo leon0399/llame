@@ -468,7 +468,7 @@ describe('live and replayed renderings agree', () => {
         {
           type: 'custom',
           providerOptions: {
-            llameUnstoredMedia: {
+            steadUnstoredMedia: {
               locator: 'app/[slug]/shot.png',
               width: 1600,
               height: 900,
@@ -557,7 +557,7 @@ describe('refused calls replay as the live step sent them', () => {
       state: 'output-error',
       input: 'not valid json{{{',
       output: undefined,
-      errorText: 'llame refusal message',
+      errorText: 'stead refusal message',
       outcome: 'not_available',
       sdkRefusal: {
         errorText:
@@ -582,7 +582,7 @@ describe('refused calls replay as the live step sent them', () => {
     });
     // The owner-facing message is not the model's result.
     expect(JSON.stringify(pair.toolResultPart)).not.toContain(
-      'llame refusal message',
+      'stead refusal message',
     );
   });
 

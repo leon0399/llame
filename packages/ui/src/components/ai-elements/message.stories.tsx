@@ -121,14 +121,14 @@ export const Markdown: Story = {
             "- Reconnect resumes an in-flight stream\n\n" +
             "Set `POSTGRES_URL` before running the worker:\n\n" +
             "```bash\n" +
-            "export POSTGRES_URL=postgres://localhost/llame\n" +
+            "export POSTGRES_URL=postgres://localhost/stead\n" +
             "```\n\n" +
             "The worker concurrency is $$n = 8$$.\n\n" +
             "```mermaid\n" +
             "flowchart LR\n" +
             "  API --> Worker\n" +
             "```\n\n" +
-            "See the [architecture spec](https://github.com/leon0399/llame/blob/master/SPEC.md) for details."}
+            "See the [architecture spec](https://github.com/usestead/stead/blob/master/SPEC.md) for details."}
         </MessageResponse>
       </MessageContent>
     ),

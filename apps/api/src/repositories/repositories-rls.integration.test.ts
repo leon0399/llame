@@ -53,7 +53,7 @@ describeIfDb('RLS integration — repository catalog isolation', () => {
       owner,
       (tx) =>
         tx`INSERT INTO repositories (id, owner_user_id, display_name, canonical_remote)
-           VALUES (${id}, ${owner}, 'llame', ${remote})`,
+           VALUES (${id}, ${owner}, 'stead', ${remote})`,
     );
 
     return id;
@@ -166,7 +166,7 @@ describeIfDb('RLS integration — repository catalog isolation', () => {
         tx`SELECT display_name FROM repositories WHERE id = ${repositoryId}`,
     );
 
-    expect(ownerRow?.display_name).toBe('llame');
+    expect(ownerRow?.display_name).toBe('stead');
 
     const [ownerCheckout] = await asUser(
       userA,

@@ -37,10 +37,10 @@ export const messages = [
 ] satisfies Array<ModelMessage>;
 
 /**
- * The product token llame's boot-read identity supplies to every client:
+ * The product token Stead's boot-read identity supplies to every client:
  * what the per-call `user-agent` header must carry (design D6).
  */
-export const USER_AGENT = 'llame/0.0.0-test';
+export const USER_AGENT = 'stead/0.0.0-test';
 
 /** A recorded request: where it went, with which headers, and its JSON body. */
 export type RecordedRequest = {
@@ -271,7 +271,7 @@ export function messageEnvelope(blocks: Array<string>): Array<string> {
 }
 
 /**
- * The request details an endpoint can echo back at llame: the prompt text it
+ * The request details an endpoint can echo back at Stead: the prompt text it
  * was sent, the credential it authenticated with, and the host it answered
  * on. Distinctive so a leak is unmistakable in an assertion.
  */

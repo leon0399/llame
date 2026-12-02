@@ -1,7 +1,7 @@
 /**
  * The `modelRoles` types: the operator's raw entries once the published schema
  * validated them, and what the boot loader resolves them to. They live apart
- * from `llame-config.ts` so that module describes the whole document without
+ * from `stead-config.ts` so that module describes the whole document without
  * carrying this block too.
  */
 

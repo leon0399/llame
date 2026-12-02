@@ -41,7 +41,7 @@ const searchDeclaration = {
 const WORKER_MACHINE = DEFAULT_LOCAL_MACHINE_NAME;
 
 /** The Machine context every Workspace entry below runs with: the real
- *  `llame-machine` child this test process hosts, so the daemon resolves each
+ *  `stead-machine` child this test process hosts, so the daemon resolves each
  *  declaration against its own environment (host-as-machine H18). */
 function machineContext(daemon: LocalDaemon) {
   return {
@@ -402,7 +402,7 @@ describe('Workspace MCP production integration', () => {
 
   it('leaves a host Workspace server that reads a worker-only variable unavailable', async () => {
     const root = await mkdtemp(join(tmpdir(), 'workspace-mcp-worker-env-'));
-    const variable = 'LLAME_WORKER_ONLY_MCP_SECRET';
+    const variable = 'STEAD_WORKER_ONLY_MCP_SECRET';
     const previous = process.env[variable];
     process.env[variable] = 'worker-only-sentinel';
     // Started after the variable exists: the daemon child gets only its base
@@ -461,8 +461,8 @@ describe('Workspace MCP production integration', () => {
     );
 
     const chatId = crypto.randomUUID();
-    const previous = process.env['LLAME_WORKSPACE_AMBIENT_ONLY'];
-    process.env['LLAME_WORKSPACE_AMBIENT_ONLY'] = 'must-not-leak';
+    const previous = process.env['STEAD_WORKSPACE_AMBIENT_ONLY'];
+    process.env['STEAD_WORKSPACE_AMBIENT_ONLY'] = 'must-not-leak';
     // Started after the variable exists: the daemon child and the stdio
     // server it starts must not inherit it (host-as-machine H18, D4).
 
@@ -498,7 +498,7 @@ describe('Workspace MCP production integration', () => {
       // SAFETY: JSON.parse returns any; asserting unknown forces the shape
       // checks below rather than silently inheriting any.
       const environment = JSON.parse(dumpText) as unknown;
-      expect(environment).not.toHaveProperty('LLAME_WORKSPACE_AMBIENT_ONLY');
+      expect(environment).not.toHaveProperty('STEAD_WORKSPACE_AMBIENT_ONLY');
 
       const resolution = clients
         .resolverFor(
@@ -510,8 +510,8 @@ describe('Workspace MCP production integration', () => {
       expect(resolution.state).toBe('available');
     } finally {
       if (previous === undefined)
-        delete process.env['LLAME_WORKSPACE_AMBIENT_ONLY'];
-      else process.env['LLAME_WORKSPACE_AMBIENT_ONLY'] = previous;
+        delete process.env['STEAD_WORKSPACE_AMBIENT_ONLY'];
+      else process.env['STEAD_WORKSPACE_AMBIENT_ONLY'] = previous;
       await clients.onModuleDestroy();
       daemon.dispose();
       await operator.stop();

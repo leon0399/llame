@@ -106,7 +106,7 @@ sources:
 
 Moderate-confidence reference for future Workspace and sandbox execution. AX is
 a declarative control plane over isolated Agent Substrate actors; it does not
-own an authenticated Chat/Run lifecycle and cannot replace llame's tenant or
+own an authenticated Chat/Run lifecycle and cannot replace Stead's tenant or
 provenance boundaries. The assessment inspected source and test code without
 executing upstream programs.
 
@@ -119,8 +119,8 @@ runtime inline,[^ax-server-go-l111-l198] and `SaveTask` atomically adds the
 reconcile event beside the stored value.[^ax-redis-store-go-l133-l179] The
 dependency graph stops there: saving a referenced Gateway or Workspace updates
 its own Redis indexes but does not requeue dependent Tasks.[^ax-redis-store-go-l346-l379][^ax-redis-store-go-l600-l636]
-The separation between API mutation and runtime work suits llame's future
-executor adapters; the missing invalidation means llame should bind immutable
+The separation between API mutation and runtime work suits Stead's future
+executor adapters; the missing invalidation means Stead should bind immutable
 resource revisions into a Run or explicitly reconcile dependants when
 referenced policy changes.
 
@@ -133,7 +133,7 @@ group, forwards shutdown, and keeps the sandbox alive after the command exits
 so it stays inspectable.[^ax-runner-go-l106-l200][^ax-runner-go-l203-l235]
 The exit callback has no path back to Task status, while the API watch contract
 recognizes a `Completed` phase the runner never writes.[^ax-server-go-l201-l237]
-Llame should keep this supervisor boundary but require a durable, correlated
+Stead should keep this supervisor boundary but require a durable, correlated
 completion receipt from child exit through the executor adapter to the owning
 Run.
 
@@ -145,7 +145,7 @@ the durable volume.[^ax-workspace-setup-go-l31-l64] A restored workspace in a
 fresh actor can therefore repeat marker-gated repository setup, including a
 forced checkout, over persisted work.[^ax-workspace-setup-go-l76-l127] The
 controller also treats a prior `WorkspaceReady` condition as sticky and skips a
-post-resume readiness probe.[^ax-reconciler-go-l234-l305] Llame should preserve
+post-resume readiness probe.[^ax-reconciler-go-l234-l305] Stead should preserve
 runner metadata with the workspace or make setup idempotent against restored
 state, then verify readiness after resume instead of trusting an old
 control-plane condition.
@@ -157,7 +157,7 @@ The controller nevertheless acknowledges every event after one processing
 attempt, including reconcile and delete failures, specifically to prevent a bad
 task from wedging the queue.[^ax-controller-worker-go-l64-l118] There is no
 periodic resync in the inspected controller, so a transient substrate failure
-needs a new mutation and failed deletion needs manual retry. Llame's durable
+needs a new mutation and failed deletion needs manual retry. Stead's durable
 Run worker should retain retry ownership with bounded backoff or periodic
 desired-state resync; queue liveness must not erase recovery.
 
@@ -170,7 +170,7 @@ failure is logged without failing reconciliation.[^ax-reconciler-go-l188-l205]
 Although `HostRule` declares a port, the Substrate translation consumes only
 host strings and turns `*` into allow-all.[^ax-api-proto-l175-l182][^ax-substrate-client-go-l449-l482]
 High confidence: AX is a trusted, single-boundary control plane at this
-revision, not a tenant isolation authority. A llame adapter must derive identity
+revision, not a tenant isolation authority. A Stead adapter must derive identity
 from the authenticated Run, attach restrictive egress as a required invariant,
 fail closed when it cannot apply policy, and never expose caller-selected
 `atespace` as authorization.

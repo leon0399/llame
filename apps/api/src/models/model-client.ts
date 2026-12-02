@@ -36,7 +36,7 @@ export type BillingMode = 'usage' | 'subscription' | 'free';
 
 /**
  * What the AI SDK itself put in the live step for a tool call it refused
- * before llame ran it (design D3, proposal A8): the error text the SDK
+ * before Stead ran it (design D3, proposal A8): the error text the SDK
  * renders and its own form of the input — the parsed value, or `{}` when that
  * value is not an object. A later request replays exactly these two values,
  * so a refused call replays as the live step sent it. Model-only: every
@@ -123,7 +123,7 @@ export interface ModelStreamInput {
   toolChoice?: ToolChoice<ToolSet>;
   /**
    * Reasoning effort for this request, as an opaque PROVIDER-native token —
-   * llame owns no effort vocabulary, so each client maps this string onto its
+   * Stead owns no effort vocabulary, so each client maps this string onto its
    * own provider option unchanged (add-reasoning-effort).
    *
    * Presence is what matters, never truthiness: a level denoting disabled
@@ -194,7 +194,7 @@ export interface ModelStreamInput {
     /**
      * The SDK's own model-facing error text and input form for this call
      * (design D3, proposal A8), stored on the tool part and its completion for
-     * replay only. The owner-facing error stays llame's own.
+     * replay only. The owner-facing error stays Stead's own.
      */
     sdkRefusal: SdkRefusal;
   }) => void;
@@ -229,7 +229,7 @@ export interface ModelStreamInput {
    * opaque value until the call settles, then stores it once on the call's
    * tool part and its `tool.requested` event, so a later request sends it back
    * unchanged. On the Responses wire that is the item's `itemId`; on Chat
-   * Completions it is the adapter's `thoughtSignature`. llame never reads
+   * Completions it is the adapter's `thoughtSignature`. Stead never reads
    * inside it. The same consumer that calls `gate.reach` reports it, so the
    * metadata is durable before the gate releases the call.
    */
@@ -267,7 +267,7 @@ export interface ModelStreamInput {
    * (design D15): on the Responses wire the item's `itemId` and its
    * `reasoningEncryptedContent`, on the Messages wire a thinking block's
    * `signature` or its redacted payload. It travels with the persisted part
-   * and is replayed with it on a request that continues the same Chat; llame
+   * and is replayed with it on a request that continues the same Chat; Stead
    * never reads inside it. A wire that supplies none (Chat Completions)
    * leaves it undefined.
    *

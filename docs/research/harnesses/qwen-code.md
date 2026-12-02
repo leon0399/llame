@@ -41,26 +41,26 @@ sources:
   `packages/acp-bridge`, managed-agent-server, IDE/desktop/channel
   packages).[^qwen-readme-l10-l29] **License:** Apache License 2.0; appendix
   copyrights list Google LLC and Qwen (Gemini CLI lineage).[^qwen-license-l190-l197]
-  Peer coding agent in the Gemini CLI / Codex CLI class — an executor llame can
+  Peer coding agent in the Gemini CLI / Codex CLI class — an executor Stead can
   drive, not a meta-harness that owns Chat/Run.
 
 **Status:** Source and documentation inspection only; nothing was run. Open-source
 agentic coding CLI with subagents, MCP, sandbox, multi-provider APIs, headless
 `-p`, SDKs, and experimental `qwen serve` HTTP+SSE (ACP) daemon.[^qwen-readme-l103-l107][^qwen-readme-l141-l156]
 Neighbours: [Gemini CLI](./gemini-cli.md), [Codex CLI](./codex-cli.md),
-[qwen-audio-agent](./qwen-audio-agent.md). High confidence llame should treat it
+[qwen-audio-agent](./qwen-audio-agent.md). High confidence Stead should treat it
 as a peer executor behind an ACP/CLI adapter.
 
 **Study**
 
 1. **Peer executor, not conversation authority.** The product is the agent loop
-   and tools; Chat identity, lifecycle and RLS stay in llame. Drive it headless,
+   and tools; Chat identity, lifecycle and RLS stay in Stead. Drive it headless,
    via SDK, or as an ACP child — same role as Codex/Gemini
    CLIs.[^qwen-readme-l103-l107]
 2. **ACP session bridge package.** `createAcpSessionBridge` builds an
    `AcpSessionBridge` from a session control plane and channel harness
-   (`packages/acp-bridge`).[^qwen-bridge-l1-l20] Primary wire for a llame ACP
-   adapter; keep Run correlation tokens on the llame side.
+   (`packages/acp-bridge`).[^qwen-bridge-l1-l20] Primary wire for a Stead ACP
+   adapter; keep Run correlation tokens on the Stead side.
 3. **`qwen serve` multi-client daemon (experimental).** Local HTTP daemon so IDE,
    web, CI and custom clients share one agent session over HTTP + SSE; reconnect
    via `Last-Event-ID`; first client to answer a permission prompt
@@ -69,20 +69,20 @@ as a peer executor behind an ACP/CLI adapter.
 4. **Trusted loopback vs bearer on non-loopback.** Default loopback needs no
    token and grants full API access including code execution as the daemon user;
    non-loopback binds require a bearer (generated or supplied) and fail closed on
-   empty token sources.[^qwen-serve-l37-l46] Opposite of llame RLS — never expose
+   empty token sources.[^qwen-serve-l37-l46] Opposite of Stead RLS — never expose
    this daemon as a tenant boundary.
 5. **Approval mode ladder includes YOLO.** `plan` / `default` / `auto-edit` /
    `auto` / `yolo`.[^qwen-approval-l7-l13] Adapter must surface and constrain
    approval mode; never inherit YOLO from ambient env without an owner decision.
 6. **Sandbox and worktrees advertised as product capabilities.** Capability table
    lists Auto Mode, Sandbox, Git Worktrees alongside SubAgents and Agent
-   Teams.[^qwen-readme-l141-l156] Treat as peer-owned confinement; llame still
+   Teams.[^qwen-readme-l141-l156] Treat as peer-owned confinement; Stead still
    enforces owner isolation independently.
 7. **Channel surfaces are out of band.** Telegram/DingTalk/WeChat/Feishu and
    desktop/web shells attach to the same agent.[^qwen-readme-l10-l29] Do not mirror
-   into llame Chat; optional future channel adapters stay outside Run identity.
+   into Stead Chat; optional future channel adapters stay outside Run identity.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1 to 3 and 5 for peer role, ACP bridge, daemon wire, approval
   modes.

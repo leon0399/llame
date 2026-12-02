@@ -190,7 +190,7 @@ reached a path decision, newest last:
       "createdAt": "2026-10-24T16:00:00.000Z",
       "decisions": [
         {
-          "path": "machine://host/home/me/src/llame",
+          "path": "machine://host/home/me/src/stead",
           "policyId": "…",
           "decision": "allow",
           "reason": "matched_allow",

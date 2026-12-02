@@ -22,7 +22,7 @@ MUST NOT keep a second builder for stored turns.
 ### Requirement: A later request starts with the previous request
 
 This rule applies when the previous reply completed on the model of the new turn,
-with one llame version. The first request of the turn MUST then start with the
+with one Stead version. The first request of the turn MUST then start with the
 messages of the last request of the previous turn. The messages of the response
 to that request MUST follow them. A new checkpoint, an edit, or a replaced reply
 changes the history, and the rule then applies to the new history.
@@ -41,7 +41,7 @@ changes the history, and the rule then applies to the new history.
 ### Requirement: A model switch keeps the previous request less the omitted parts
 
 This rule applies when the previous reply did not complete, or completed on
-another model, with one llame version. The first request of the turn MUST then
+another model, with one Stead version. The first request of the turn MUST then
 start with the messages of the last request of the previous turn and of the
 stored part of its response, with two differences. The parts and the provider metadata that the
 model rule of `reasoning-output` omits MUST be absent. Each image and PDF MUST
@@ -82,7 +82,7 @@ of its model, the compaction rules of `model-system-prompts` apply.
 
 ### Requirement: A refused call replays as the live step sent it
 
-When the AI SDK refused a call before llame ran it, the tool part MUST store the
+When the AI SDK refused a call before Stead ran it, the tool part MUST store the
 error text and the input of the live step, including the harness-owned `i`
 envelope that `tool-calling` defines. These fields are for the model only, and
 the owner-facing error stays as before. Replay MUST send that original error
@@ -96,7 +96,7 @@ MUST replay as `{}`.
 - **WHEN** the model called `fetch_page`, which no declaration names, and a later turn replays that call
 - **THEN** the replayed result is the error text that the SDK sent in the live step
 - **AND** the replayed result names the same available tools as the live step
-- **AND** the owner still sees the refusal message of llame
+- **AND** the owner still sees the refusal message of Stead
 
 #### Scenario: Unparsable input replays as an empty object
 

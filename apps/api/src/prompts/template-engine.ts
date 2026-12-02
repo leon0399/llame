@@ -18,7 +18,7 @@ export const DEFAULT_PROMPT_FILE_ACCESS: PromptFileAccess = {
 
 /**
  * The one normalization every prompt source gets, whether an operator wrote it
- * or llame ships it: CRLF and lone CR become LF, then whitespace after the last
+ * or Stead ships it: CRLF and lone CR become LF, then whitespace after the last
  * content is dropped. That makes a file-final newline harmless; interior blank
  * lines are render-relevant and survive.
  */
@@ -129,7 +129,7 @@ export function promptValue(
 
 /** Which escaping a source is compiled under. Operator files take handlebars'
  *  default HTML escaping (they still pass no options object); packaged files
- *  compile with `noEscape`, because llame's own prose is model-facing text in
+ *  compile with `noEscape`, because Stead's own prose is model-facing text in
  *  which an authored `<tag>` is intentional. */
 type PromptEscapeRegime = 'operator' | 'packaged';
 
@@ -203,7 +203,7 @@ export type PackagedTemplateRenderer<TValues extends object> = (
  * the first render. The parse is explicit because handlebars' `compile` defers
  * parsing into the delegate it returns, so compiling alone would leave a syntax
  * error to surface on the first render. It does not go through the strict
- * validator, take an override, or run a boot probe: llame authors both the file
+ * validator, take an override, or run a boot probe: Stead authors both the file
  * and the values it renders, and no configuration can replace it.
  */
 export function loadPackagedTemplate<TValues extends object>(

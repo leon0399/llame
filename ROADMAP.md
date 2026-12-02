@@ -1,4 +1,4 @@
-# llame roadmap
+# Stead roadmap
 
 This file contains sequenced work that has not shipped. GitHub milestones and
 issues own live status, scope, and implementation detail. Shipped work belongs in
@@ -15,8 +15,8 @@ No dates or effort estimates are implied.
 
 ## Current: personal subscription access through system models
 
-Tracking: [#751](https://github.com/leon0399/llame/issues/751). Start with
-[#752](https://github.com/leon0399/llame/issues/752): prove the personal operator's
+Tracking: [#751](https://github.com/usestead/stead/issues/751). Start with
+[#752](https://github.com/usestead/stead/issues/752): prove the personal operator's
 subscription authentication through the existing system-configured model catalog
 and a tool-capable Run. Deliver assessed paths through #753/#754. Per-user account
 linking and general credential-management UI follow later. Reuse #18 only if the
@@ -29,30 +29,30 @@ unproven until the selected personal-use path works.
 
 ## Next: basic personal agent capabilities
 
-Tracking: [#762](https://github.com/leon0399/llame/issues/762). Select these
+Tracking: [#762](https://github.com/usestead/stead/issues/762). Select these
 outcomes before Knowledge, recall improvements, and personalization:
 
-- B1: [#763](https://github.com/leon0399/llame/issues/763) tools and permissions:
+- B1: [#763](https://github.com/usestead/stead/issues/763) tools and permissions:
   audit shipped native/MCP execution; start with operator-configured system-wide
   allow/reject permissions only. These become defaults for later personal settings;
   define override limits separately from mandatory isolation and execution bounds.
-- B6: [#778](https://github.com/leon0399/llame/issues/778) the `ask` tool and
+- B6: [#778](https://github.com/usestead/stead/issues/778) the `ask` tool and
   interactive permission approvals, blocked by #763. This slice owns pending
   requests, owner decisions, cancellation, and safe resumption.
-- B4: [#771](https://github.com/leon0399/llame/issues/771) agentic Skills tracker:
-  manually provisioned operator-global skills [#770](https://github.com/leon0399/llame/issues/770),
-  then skills over MCP [#772](https://github.com/leon0399/llame/issues/772).
+- B4: [#771](https://github.com/usestead/stead/issues/771) agentic Skills tracker:
+  manually provisioned operator-global skills [#770](https://github.com/usestead/stead/issues/770),
+  then skills over MCP [#772](https://github.com/usestead/stead/issues/772).
   Both use a bounded catalog and on-demand loading with inspectable sources and
   unchanged owner/Run permissions. Use Codex's skill experience and OpenClaw's
   global discovery shape for local packages; define the MCP discovery/read
   contract in its proposal. Personal and workspace catalogs remain later scope.
-- B2: [#764](https://github.com/leon0399/llame/issues/764) sessions and owner forks:
+- B2: [#764](https://github.com/usestead/stead/issues/764) sessions and owner forks:
   reuse Chat/Run control and complete #154's context and compaction fidelity.
-- B5: [#769](https://github.com/leon0399/llame/issues/769) durable agentic todos:
+- B5: [#769](https://github.com/usestead/stead/issues/769) durable agentic todos:
   nested work and explicit Todo/In progress/Done/Blocked/Abandoned states, using
   OMP as prior art. Decide phase/task versus recursive nesting in the proposal;
   preserve Chat reopen, fork, and retry semantics. This is #38's first todo slice.
-- B3: [#765](https://github.com/leon0399/llame/issues/765) bounded subagents:
+- B3: [#765](https://github.com/usestead/stead/issues/765) bounded subagents:
   spawn, inspect, cancel, and collect results with inherited permissions and #91
   run limits. This requires B1 and B2's contracts.
 
@@ -75,8 +75,8 @@ the replacement.
 
 ### Personal Knowledge agent
 
-Tracking: [Personal Knowledge agent milestone](https://github.com/leon0399/llame/milestone/5) and
-[tracker #39](https://github.com/leon0399/llame/issues/39).
+Tracking: [Personal Knowledge agent milestone](https://github.com/usestead/stead/milestone/5) and
+[tracker #39](https://github.com/usestead/stead/issues/39).
 
 Outcome: the assistant builds on the shipped remote-MCP, live Knowledge
 retrieval, native `kb://` file writes, host bash, and deliberate prior-Chat
@@ -94,10 +94,10 @@ flowchart TD
     Gate --> P0
 ```
 
-- [#216](https://github.com/leon0399/llame/issues/216) proves natural-cue recall
+- [#216](https://github.com/usestead/stead/issues/216) proves natural-cue recall
   invocation separately from correctness after invocation. It remains owned by
-  [#194](https://github.com/leon0399/llame/issues/194).
-- [#39](https://github.com/leon0399/llame/issues/39) owns the combined MCP to
+  [#194](https://github.com/usestead/stead/issues/194).
+- [#39](https://github.com/usestead/stead/issues/39) owns the combined MCP to
   Knowledge commit to later-recall exit gate, blocked by #216 only. The
   recoverable commit in that proof uses the shipped native `kb://` `write` and
   `edit` tools plus allowlisted host `bash` Git on an operator-prepared
@@ -115,8 +115,8 @@ assume that a personal Sandbox or local Node already exists.
 
 ### Git-backed Profile Space
 
-Tracking: [#513](https://github.com/leon0399/llame/issues/513), within
-[#515](https://github.com/leon0399/llame/issues/515). Selected after #39's release
+Tracking: [#513](https://github.com/usestead/stead/issues/513), within
+[#515](https://github.com/usestead/stead/issues/515). Selected after #39's release
 proof.
 
 - Support one default Profile Space containing `USER.md`, `SOUL.md`, and
@@ -141,7 +141,7 @@ runtime.
 
 ### Retire database-authored personalization
 
-Tracking: [#514](https://github.com/leon0399/llame/issues/514), blocked by #513.
+Tracking: [#514](https://github.com/usestead/stead/issues/514), blocked by #513.
 
 After Profile Space context has executed successfully and its receipt is
 owner-visible:
@@ -162,14 +162,14 @@ Git-authored instruction files.
 
 ## Backlog: standalone personal Node and CLI
 
-Tracking: [#755](https://github.com/leon0399/llame/issues/755). Retained in the
+Tracking: [#755](https://github.com/usestead/stead/issues/755). Retained in the
 backlog; design and implementation work are not currently selected. Open
 experimental PRs #673 and #675-#684, plus older drafts #538/#539, may contain
 reusable code to assess during future implementation against the approved design.
 
-Ship a lightweight single-owner runtime and a first-party `llame` CLI using the
+Ship a lightweight single-owner runtime and a first-party `stead` CLI using the
 same Chat, Run, Profile Space, and Knowledge Space contracts. It operates without
-an account and uses inference providers configured by the user. llame does not
+an account and uses inference providers configured by the user. Stead does not
 bundle, download, update, or operate a local model runtime.
 
 When the user explicitly starts the CLI inside a directory, only that directory
@@ -184,7 +184,7 @@ coding-harness adapters, and child-agent orchestration.
 
 ## Then: local Sandbox execution
 
-Tracking: [#756](https://github.com/leon0399/llame/issues/756), after the Node
+Tracking: [#756](https://github.com/usestead/stead/issues/756), after the Node
 runtime. Legacy artifacts tracker #41 retains artifact ownership.
 
 Add an explicit local Sandbox mode before accepting remote Workspace placement:
@@ -211,7 +211,7 @@ container, process-confinement, or VM realization remains capability design.
 
 ## Then: Personal Realm synchronization
 
-Tracking: [#757](https://github.com/leon0399/llame/issues/757), requiring Node
+Tracking: [#757](https://github.com/usestead/stead/issues/757), requiring Node
 operation, portable Knowledge identity #547, and the retention/deletion
 semantics in #666. Sandbox precedes it in the selected roadmap; that order is not a claim
 that synchronization itself needs a Sandbox.
@@ -225,15 +225,15 @@ runtime state remain local.
 
 ## After personal synchronization
 
-1. [#758](https://github.com/leon0399/llame/issues/758): registered Workspaces, `EnterWorkspace`, sandbox-by-default model-inferred and
+1. [#758](https://github.com/usestead/stead/issues/758): registered Workspaces, `EnterWorkspace`, sandbox-by-default model-inferred and
    remote entry, sticky execution affinity, phone-visible remote control, and
    transparent `ask | wait | fallback | exit` recovery. Native placement remains
    available only through explicit policy and is never a silent fallback.
-2. [#759](https://github.com/leon0399/llame/issues/759): Android as a local-capable Chat and remote-steering surface, using a configured
-   platform inference provider when available but no llame-bundled model.
-3. [#760](https://github.com/leon0399/llame/issues/760): shared family, team, school, and organization Knowledge Spaces with explicit
+2. [#759](https://github.com/usestead/stead/issues/759): Android as a local-capable Chat and remote-steering surface, using a configured
+   platform inference provider when available but no Stead-bundled model.
+3. [#760](https://github.com/usestead/stead/issues/760): shared family, team, school, and organization Knowledge Spaces with explicit
    information-flow policy.
-4. [#761](https://github.com/leon0399/llame/issues/761): live foreign-authority mounts and policy-controlled shared replication.
+4. [#761](https://github.com/usestead/stead/issues/761): live foreign-authority mounts and policy-controlled shared replication.
 5. Multiple Agent Profiles, versioned skill distribution, per-owner/workspace
    skill catalogs, and agent-editable configuration,
    Apps and workflows, external harness adapters, and child-agent orchestration
@@ -243,11 +243,11 @@ runtime state remain local.
 
 Open work remains valid without being on the critical path:
 
-- [#91](https://github.com/leon0399/llame/issues/91),
-  [#118](https://github.com/leon0399/llame/issues/118), and
-  [#119](https://github.com/leon0399/llame/issues/119) cover remaining Run budget,
+- [#91](https://github.com/usestead/stead/issues/91),
+  [#118](https://github.com/usestead/stead/issues/118), and
+  [#119](https://github.com/usestead/stead/issues/119) cover remaining Run budget,
   event-delivery, and retention work.
-- [#153](https://github.com/leon0399/llame/issues/153) owns progressive bounded
+- [#153](https://github.com/usestead/stead/issues/153) owns progressive bounded
   compaction when no single available source model can fit portable history;
   current execution fails those cases explicitly instead of truncating.
 

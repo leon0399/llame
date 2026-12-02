@@ -34,11 +34,11 @@ function accepted(name: string): WorktreeName {
 }
 
 describe('worktree names', () => {
-  it('keeps a slashless name in the llame namespace', () => {
+  it('keeps a slashless name in the stead namespace', () => {
     expect(accepted('calm-otter-9f2c')).toStrictEqual({
       name: 'calm-otter-9f2c',
       slug: 'calm-otter-9f2c',
-      branch: 'llame/calm-otter-9f2c',
+      branch: 'stead/calm-otter-9f2c',
     });
   });
 
@@ -138,7 +138,7 @@ describe('worktree base refs', () => {
       name: {
         name: 'clear-field',
         slug: 'clear-field',
-        branch: 'llame/clear-field',
+        branch: 'stead/clear-field',
       },
     });
     expect(readWorktreeRequest({ name: '-x', baseRef: 'main' })).toStrictEqual({
@@ -158,7 +158,7 @@ describe('generated names', () => {
 
     expect(name.name).toBe('amber-cedar-abcd');
     expect(name.slug).toBe('amber-cedar-abcd');
-    expect(name.branch).toBe('llame/amber-cedar-abcd');
+    expect(name.branch).toBe('stead/amber-cedar-abcd');
   });
 
   it('draws each word within its own table and the suffix from two bytes', () => {
@@ -192,33 +192,33 @@ describe('generated names', () => {
 
 describe('worktree placement', () => {
   it('places the worktree beside the clone by default', () => {
-    const base = defaultWorktreeBase('/home/dev/src/llame');
+    const base = defaultWorktreeBase('/home/dev/src/stead');
 
     expect(base).toBe(`/home/dev/src/${WORKTREE_DIRECTORY}`);
-    expect(worktreeDirectory(base, 'llame', 'clear-field-0192')).toBe(
-      '/home/dev/src/.llame-worktrees/llame/clear-field-0192',
+    expect(worktreeDirectory(base, 'stead', 'clear-field-0192')).toBe(
+      '/home/dev/src/.stead-worktrees/stead/clear-field-0192',
     );
   });
 
   it('never places the worktree inside the clone', () => {
     const directory = worktreeDirectory(
-      defaultWorktreeBase('/home/dev/src/llame'),
-      'llame',
+      defaultWorktreeBase('/home/dev/src/stead'),
+      'stead',
       'clear-field-0192',
     );
 
-    expect(directory.startsWith('/home/dev/src/llame/')).toBe(false);
+    expect(directory.startsWith('/home/dev/src/stead/')).toBe(false);
   });
 
   it('lets a worktree base replace the default directory', () => {
-    expect(worktreeDirectory('/srv/trees', 'llame', 'clear-field-0192')).toBe(
-      '/srv/trees/llame/clear-field-0192',
+    expect(worktreeDirectory('/srv/trees', 'stead', 'clear-field-0192')).toBe(
+      '/srv/trees/stead/clear-field-0192',
     );
   });
 
   it('keeps the display name as one segment of the path', () => {
-    expect(worktreeDirectory('/srv/trees', 'llame-fork', 'feature-login')).toBe(
-      '/srv/trees/llame-fork/feature-login',
+    expect(worktreeDirectory('/srv/trees', 'stead-fork', 'feature-login')).toBe(
+      '/srv/trees/stead-fork/feature-login',
     );
   });
 });

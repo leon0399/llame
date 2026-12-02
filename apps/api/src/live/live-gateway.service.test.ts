@@ -43,7 +43,7 @@ describe('decideUpgrade', () => {
     expect(
       await decideUpgrade(
         request(`${LIVE_PATH}?v=1`, {
-          cookie: 'llame_session=good',
+          cookie: 'stead_session=good',
           origin: allowed,
         }),
         deps(),
@@ -62,7 +62,7 @@ describe('decideUpgrade', () => {
     expect(
       await decideUpgrade(
         request(LIVE_PATH, {
-          cookie: 'llame_session=good',
+          cookie: 'stead_session=good',
           origin: 'https://evil.example',
         }),
         d,
@@ -73,7 +73,7 @@ describe('decideUpgrade', () => {
 
   it.each([
     ['no session', {}],
-    ['an invalid session', { cookie: 'llame_session=bad' }],
+    ['an invalid session', { cookie: 'stead_session=bad' }],
   ])('refuses %s', async (_label, headers) => {
     expect(await decideUpgrade(request(LIVE_PATH, headers), deps())).toEqual({
       kind: 'reject',

@@ -44,7 +44,7 @@ import { isTextPart } from './context-builder';
 import { isRecord } from '@workspace/runtime-safety';
 import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from './recency-digest.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import type { TitleCapability } from '../titles/title.service';
@@ -72,7 +72,7 @@ type SqlClient = Sql;
 
 const MODEL_ID = 'system:openai:gpt-5.4-mini';
 
-/** The opaque values the adapter produced; llame must carry them untouched. */
+/** The opaque values the adapter produced; Stead must carry them untouched. */
 const REASONING_TEXT = 'reasoning before the tool call';
 
 const PROVIDER_METADATA = {

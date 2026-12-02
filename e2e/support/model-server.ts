@@ -150,7 +150,7 @@ const KNOWLEDGE_SEARCH_TOOL_ID = "knowledge_search";
 // locator in its `path` argument -- there is no separate Knowledge-only tool.
 const NATIVE_READ_TOOL_ID = "read";
 const BASH_PROMPT_MARKER = "host bash output fidelity e2e";
-const BASH_OUTPUT_PATH = "/tmp/llame-e2e-bash-output";
+const BASH_OUTPUT_PATH = "/tmp/stead-e2e-bash-output";
 
 const BACKGROUND_JOB_TOKEN_RE = /BACKGROUND_JOB_TOKEN:([A-Za-z0-9_-]+)/u;
 
@@ -1088,11 +1088,11 @@ function tryBackgroundJobFirstTurn(ctx: ChunkContext): boolean {
   const suffix = stopping ? "second-started" : "first-started";
 
   const release = stopping
-    ? `/tmp/llame-e2e-background-${token}-second-release`
-    : `/tmp/llame-e2e-background-${token}-release`;
+    ? `/tmp/stead-e2e-background-${token}-second-release`
+    : `/tmp/stead-e2e-background-${token}-release`;
 
   const command = [
-    `printf started > '/tmp/llame-e2e-background-${token}-${suffix}'`,
+    `printf started > '/tmp/stead-e2e-background-${token}-${suffix}'`,
     `while [ ! -e '${release}' ]; do sleep 0.05; done`,
     "printf completed",
   ].join("; ");

@@ -1,4 +1,4 @@
--- Runs ONCE, on a fresh data volume, as the `postgres` superuser, connected to `llame`.
+-- Runs ONCE, on a fresh data volume, as the `postgres` superuser, connected to `stead`.
 --
 -- `vector` (pgvector) is NOT a trusted extension (unlike `pg_trgm`, created
 -- directly by the chat-search-platform migration): its control file carries

@@ -234,8 +234,8 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
    reacting to the same idle edge duplicate work or
    loop[^roadmap-multi-harness]. High confidence for #29 and peer adapters: a
    narrow per-executor port with a capability probe and a published feature
-   matrix, and llame's Run mapped to `(executor, external session)`. The OpenCode
-   failure is the case for llame accepting work durably instead of injecting into
+   matrix, and Stead's Run mapped to `(executor, external session)`. The OpenCode
+   failure is the case for Stead accepting work durably instead of injecting into
    a peer's loop.
 2. **Memory is a local Git repository written one commit per operation.** A
    single `memory` tool carries seven commands[^memory-tool-commands]. Each runs
@@ -260,7 +260,7 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
    estimate[^memory-pressure-warning]. High confidence for #513 and #972: the
    frozen baseline plus deltas from the
    [recency digest study](../long-term-memory/2026-08-12-recency-digest-prior-art.md),
-   with a hard cap llame must add.
+   with a hard cap Stead must add.
 4. **Reflection is a detached child in a Git worktree, merged only after
    validation.** A pure state machine reserves a run on a successful settle after
    a compaction, a step threshold or a transcript-byte backlog, and keeps one
@@ -291,7 +291,7 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
    request in view, because the block arrived on the user
    channel[^changelog-kibitzer-reference]. Moderate confidence for #194 and #39
    as a design; high for the lesson that advisor text on the user channel
-   acquires user authority, so llame renders it as a typed, non-instructional
+   acquires user authority, so Stead renders it as a typed, non-instructional
    context part with delivery provenance on the Run.
 6. **Durable child tasks with one terminal writer and exactly-once
    completion.** Each Native child is a JSON record plus an event log, and the
@@ -338,7 +338,7 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
    untrusted[^monitor-envelope]. Moderate confidence for #769 and #1051: capped,
    deduplicated continuation over Run-owned todos, and background jobs whose
    output wakes the Run as untrusted observation. The cap bounds unattended
-   drift, not spend, so llame still needs a cost ceiling.
+   drift, not spend, so Stead still needs a cost ceiling.
 10. **Hashline edits and path-scoped instruction injection.** The opt-in
     `hashline_edit` tags each read line with an 8-bit xxHash32 code and rejects
     the whole edit when any referenced line's tag no longer
@@ -348,13 +348,13 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
     are capped at 12,000 characters each and 40,000 per
     result[^rules-budgets]. Moderate confidence: the reject-whole-call validation
     supports #706, but an 8-bit per-line tag is too weak for concurrent writers,
-    so llame's file-level tag stays; lazy per-path injection with budgets is
+    so Stead's file-level tag stays; lazy per-path injection with budgets is
     prior art for #1029.
 
 **Caution**
 
 - The Sustainable Use License limits use to internal business, personal or
-  non-commercial purposes[^license]. llame is MIT, so study mechanisms and copy
+  non-commercial purposes[^license]. Stead is MIT, so study mechanisms and copy
   no code.
 - Approval is bypassed by default. The Codex installer writes
   `approval_policy = "never"` and `sandbox_mode = "danger-full-access"` and hides
@@ -367,8 +367,8 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
   provider-owned execution path.
 - Skill stdio MCP children inherit `process.env` minus named variables and
   `_KEY`, `_TOKEN` and `_PASSWORD`-style suffixes, and declared env bypasses the
-  filter[^mcp-env-blocklist], so `PGPASSWORD` and llame's own `POSTGRES_URL`
-  would pass. llame's declared-environment rule is the right one.
+  filter[^mcp-env-blocklist], so `PGPASSWORD` and Stead's own `POSTGRES_URL`
+  would pass. Stead's declared-environment rule is the right one.
 - Memory is on by default and sends transcripts to background model children:
   the reflection payload carries user, assistant and plain-text reasoning,
   truncated but not redacted[^journal-entries], and secret handling is a prompt
@@ -383,7 +383,7 @@ the OpenCode and Codex editions import neither `memory-core` nor `senpi-task`.
   prefix and the hostname[^telemetry-machine-id], which is guessable.
 - `session_read` opens any session id without an ownership
   check[^session-read]. That is harmless for one local user and a cross-tenant
-  read in llame.
+  read in Stead.
 - The OpenCode plugin patches `Array.prototype.sort` process-wide to reorder
   agent lists[^agent-sort-shim], and the comment-checker binary is downloaded
   from GitHub with redirects followed and no digest check[^binary-download].

@@ -1008,33 +1008,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "47d9d19d1d6efa0109d2f65ff4c85cddd50bd572e5a00127ab10987290bcefae"
 
 [[package]]
-name = "llame-machine"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "criterion",
- "hex",
- "hyper-util",
- "machine-core",
- "machine-files",
- "machine-git",
- "machine-jobs",
- "machine-mcp",
- "machine-protocol",
- "rustix",
- "serde_json",
- "sha2",
- "tempfile",
- "tokio",
- "tokio-stream",
- "tonic",
- "tower",
- "tracing",
- "tracing-subscriber",
-]
-
-[[package]]
 name = "lock_api"
 version = "0.4.14"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1977,6 +1950,33 @@ name = "stable_deref_trait"
 version = "1.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
+
+[[package]]
+name = "stead-machine"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "criterion",
+ "hex",
+ "hyper-util",
+ "machine-core",
+ "machine-files",
+ "machine-git",
+ "machine-jobs",
+ "machine-mcp",
+ "machine-protocol",
+ "rustix",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-stream",
+ "tonic",
+ "tower",
+ "tracing",
+ "tracing-subscriber",
+]
 
 [[package]]
 name = "strsim"

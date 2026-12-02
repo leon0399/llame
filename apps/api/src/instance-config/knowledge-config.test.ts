@@ -10,25 +10,25 @@ describe('knowledge.root instance configuration', () => {
   let previousProfile: string | undefined;
 
   beforeEach(() => {
-    previousProfile = process.env.LLAME_WORKER_PROFILE;
-    cwd = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-config-'));
-    delete process.env.LLAME_WORKER_PROFILE;
+    previousProfile = process.env.STEAD_WORKER_PROFILE;
+    cwd = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-config-'));
+    delete process.env.STEAD_WORKER_PROFILE;
   });
 
   afterEach(() => {
-    if (previousProfile === undefined) delete process.env.LLAME_WORKER_PROFILE;
-    else process.env.LLAME_WORKER_PROFILE = previousProfile;
+    if (previousProfile === undefined) delete process.env.STEAD_WORKER_PROFILE;
+    else process.env.STEAD_WORKER_PROFILE = previousProfile;
   });
 
   function loadInstanceConfig(env: NodeJS.ProcessEnv = process.env) {
     return loadInstanceConfigFromPath({
       ...env,
-      LLAME_CONFIG_PATH: path.join(cwd, 'llame.config.json'),
+      STEAD_CONFIG_PATH: path.join(cwd, 'stead.config.json'),
     });
   }
 
   function writeConfig(value: string): void {
-    writeFileSync(path.join(cwd, 'llame.config.json'), value);
+    writeFileSync(path.join(cwd, 'stead.config.json'), value);
   }
 
   it('defaults the optional root to absent', () => {
@@ -63,7 +63,7 @@ describe('knowledge.root instance configuration', () => {
   });
 
   it('does not probe a missing root while loading an HTTP-only profile', () => {
-    process.env.LLAME_WORKER_PROFILE = 'web';
+    process.env.STEAD_WORKER_PROFILE = 'web';
     const missingRoot = path.join(cwd, 'not-mounted');
     writeConfig(`{ "knowledge": { "root": ${JSON.stringify(missingRoot)} } }`);
 

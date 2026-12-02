@@ -235,7 +235,7 @@ const unstoredRefSchema = z.union([
 ]);
 
 /** The provider-options key of an attempt-local media reference. */
-const UNSTORED_MEDIA_OPTION = 'llameUnstoredMedia';
+const UNSTORED_MEDIA_OPTION = 'steadUnstoredMedia';
 
 /**
  * The reference a model-message image part carries, or undefined: the
@@ -269,7 +269,7 @@ export function userImagePart(ref: MediaRef): ImagePart {
 
 /**
  * The retained media a tool output's `custom` reference part names, or
- * undefined. The part is llame's own: the step composer replaces it on every
+ * undefined. The part is Stead's own: the step composer replaces it on every
  * step, so it never reaches a provider adapter.
  */
 export function toolOutputUnstoredMedia(

@@ -119,7 +119,7 @@ function renderHeader(
 }
 
 beforeEach(() => {
-  document.title = "llame";
+  document.title = "Stead";
   reducedMotion = true;
   // jsdom doesn't implement matchMedia (SidebarProvider's useIsMobile and
   // useTypewriter's reduced-motion check both read it). Force reduced motion
@@ -161,7 +161,7 @@ describe("ChatHeader", () => {
     await waitFor(() => expect(screen.getByRole("banner")).toBeTruthy());
     // The title span (not the trigger button's own sr-only label) is absent.
     expect(container.querySelector(".truncate")).toBeNull();
-    expect(document.title).toBe("llame");
+    expect(document.title).toBe("Stead");
   });
 
   it("resolves the title from a warm sidebar list cache, without a detail fetch", async () => {
@@ -214,7 +214,7 @@ describe("ChatHeader", () => {
     await waitFor(() => expect(document.title).toBe("Existing chat"));
 
     unmount();
-    expect(document.title).toBe("llame");
+    expect(document.title).toBe("Stead");
   });
 
   it("snaps the title when switching chats instead of retyping", async () => {

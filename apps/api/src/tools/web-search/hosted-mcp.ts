@@ -45,7 +45,7 @@ export type HostedCallContext = {
   readonly userAgent: string | undefined;
 };
 
-/** One hosted MCP endpoint, called from llame code and never exposed to a model. */
+/** One hosted MCP endpoint, called from Stead code and never exposed to a model. */
 export type HostedMcp<TArguments> = {
   /**
    * Call the tool once and interpret its envelope here, so a throw is this

@@ -1,14 +1,14 @@
 // @ts-nocheck -- Vendored upstream source, kept as received.
 //
 // From stella/stella `.oxlint-plugins/no-unsafe-inner-html.ts`. The ONLY edits are the
-// plugin wrapper (upstream exports a one-rule plugin per file; llame
+// plugin wrapper (upstream exports a one-rule plugin per file; Stead
 // registers rules through a single index) and the utils import path.
 // Detection logic, options, messages, and documented boundaries are
-// upstream's, unreviewed by llame's own rules on purpose: applying them
+// upstream's, unreviewed by Stead's own rules on purpose: applying them
 // would mean rewriting the code, which is what vendoring avoids.
 //
 // `@ts-nocheck` marks that boundary. Upstream compiles under a looser
-// config than llame's `strict`, and `registry.check.mjs` imports the
+// config than Stead's `strict`, and `registry.check.mjs` imports the
 // plugin so a genuinely broken file still fails loudly.
 // See packages/oxlint-plugin-anti-slop/UPSTREAM.md.
 

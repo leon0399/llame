@@ -27,7 +27,7 @@ sources:
   older Laravel Artisan multi-command package, not this app.[^solo-org-collision]
 
 **Status:** Site and docs inspection only; no public desktop revision to pin.
-Closest marketing alignment to llame's "meta-harness" language among the closed
+Closest marketing alignment to Stead's "meta-harness" language among the closed
 desktop products here: owns the room (shared processes, todos,
 scratchpads, spawn/wait) and treats coding CLIs as executors. Mutable site/docs
 URLs are navigation only.
@@ -47,17 +47,17 @@ URLs are navigation only.
 4. **No remote-host session management.** WSL execution profiles exist on
    Windows; generic SSH/tmux remote hosting is left to the user.
 
-**llame fit**
+**Stead fit**
 
 - High: positioning map. Meta-harness owns workspace processes and executor
   spawning; peer CLIs stay adapters.
 - Moderate: mechanics. Shared-process manifests and MCP control surfaces are
-  worth comparing to llame tool/process placement work.
+  worth comparing to Stead tool/process placement work.
 - Low: identity and tenancy. Local Tauri workspace with no Chat/Run server
   authority and no RLS.
 
 **Caution:** Do not cite `soloterm/solo` Laravel as the desktop source.
-Meta-harness is product branding; map it explicitly to llame's Chat/Run
+Meta-harness is product branding; map it explicitly to Stead's Chat/Run
 definition before adopting language.[^solo-org-collision]
 
 [^solo-org-collision]: [Older Laravel Artisan package; not the desktop app](https://github.com/soloterm/solo/tree/969190f8bf8fd60483c424306f84a0fd2aacc7a6)

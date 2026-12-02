@@ -122,7 +122,7 @@ Stored Credentials MUST use one table with enabled and forced row-level security
 
 ### Requirement: A stored Credential is encrypted and bound to its row
 
-llame MUST encrypt the secret payload with AES-256-GCM and a new random 96-bit nonce before it writes a row. The row MUST keep the key id and the payload format version beside the ciphertext. The associated data MUST hold the row id, the owner, the name, the service, the kind, and the format version. A ciphertext copied to another row MUST NOT decrypt.
+Stead MUST encrypt the secret payload with AES-256-GCM and a new random 96-bit nonce before it writes a row. The row MUST keep the key id and the payload format version beside the ciphertext. The associated data MUST hold the row id, the owner, the name, the service, the kind, and the format version. A ciphertext copied to another row MUST NOT decrypt.
 
 #### Scenario: A database dump holds no secret
 
@@ -158,7 +158,7 @@ Each stored Credential MUST have a version. Each write of the payload, the state
 
 ### Requirement: Values read from the store are protected
 
-A value that llame reads from the store or receives from a token endpoint MUST join the configured credential set of the process. It MUST join before llame sends, logs, or stores it. The gate of `instance-config` applies. This rule covers API keys, access tokens, refresh tokens, id tokens, and provider account ids. A member MUST stay in the set until the process stops.
+A value that Stead reads from the store or receives from a token endpoint MUST join the configured credential set of the process. It MUST join before Stead sends, logs, or stores it. The gate of `instance-config` applies. This rule covers API keys, access tokens, refresh tokens, id tokens, and provider account ids. A member MUST stay in the set until the process stops.
 
 #### Scenario: A refreshed token is redacted from a tool result
 
@@ -177,7 +177,7 @@ A value that llame reads from the store or receives from a token endpoint MUST j
 
 ### Requirement: Every lane reads a stored key at each request
 
-A provider entry with `credential` MUST read its stored key at each request. This rule covers Run steps, compaction, title generation, hosted web search, decision, rerank, and embedding requests. A replaced key MUST apply to the next request without a restart. llame MUST NOT keep a stored key for a Run, a client, or a process.
+A provider entry with `credential` MUST read its stored key at each request. This rule covers Run steps, compaction, title generation, hosted web search, decision, rerank, and embedding requests. A replaced key MUST apply to the next request without a restart. Stead MUST NOT keep a stored key for a Run, a client, or a process.
 
 #### Scenario: A replaced key applies to the next step
 
@@ -227,7 +227,7 @@ The owner-visible message MUST name the Credential and say that the operator mus
 
 ### Requirement: Credential commands run inside the installation
 
-Credential commands MUST run on a host or container of the installation, with its config file, its database, and its Credential keys. A command MUST NOT start the HTTP server or a queue consumer. A command MUST NOT require a llame user session. llame MUST NOT offer a remote API for these commands.
+Credential commands MUST run on a host or container of the installation, with its config file, its database, and its Credential keys. A command MUST NOT start the HTTP server or a queue consumer. A command MUST NOT require a Stead user session. Stead MUST NOT offer a remote API for these commands.
 
 #### Scenario: A command starts no worker
 
@@ -271,7 +271,7 @@ The status command MUST list each Credential name that config references. Each l
 
 ### Requirement: The operator disconnects a Credential
 
-The disconnect command MUST delete the stored installation Credential of a referenced name under the row-version rule. After the delete, a new request MUST NOT use it. A request that llame already sent can finish under the Run rules. If the provider supports revocation, the command MUST report the revocation result apart from the local result.
+The disconnect command MUST delete the stored installation Credential of a referenced name under the row-version rule. After the delete, a new request MUST NOT use it. A request that Stead already sent can finish under the Run rules. If the provider supports revocation, the command MUST report the revocation result apart from the local result.
 
 #### Scenario: Disconnect during a refresh
 

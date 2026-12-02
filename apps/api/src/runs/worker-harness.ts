@@ -31,8 +31,8 @@ import { type Sql } from 'postgres';
 
 import { WorkerModule } from '../worker.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ModelsService } from '../models/models.service';
 import {
   RUN_MODEL_SWITCH_DECISION,
@@ -111,15 +111,15 @@ type HarnessOverrides = {
   /** The operator's step cap per segment; absent keeps the built-in (none). */
   maxStepsPerRun?: number;
   /** Automatic failover policy used by production decision-provider tests. */
-  failover?: LlameConfig['failover'];
+  failover?: SteadConfig['failover'];
   /** Role chain used by production decision-provider tests. */
-  modelRoles?: LlameConfig['modelRoles'];
+  modelRoles?: SteadConfig['modelRoles'];
   /** Candidate billing metadata used by production decision-provider tests. */
-  models?: LlameConfig['models'];
+  models?: SteadConfig['models'];
   /** Provider entries used by real ModelClient integration tests. */
-  providers?: LlameConfig['providers'];
+  providers?: SteadConfig['providers'];
   /** Encryption keys used by stored-Credential worker tests. */
-  credentialStore?: LlameConfig['credentialStore'];
+  credentialStore?: SteadConfig['credentialStore'];
   /** Maximum time a Run may wait for a provider quota reset. */
   quotaWaitMaxSeconds?: number;
   timeoutSeconds?: number;
@@ -142,7 +142,7 @@ type HarnessOverrides = {
 };
 
 /** Merges one boot's `bootWorkerHarness` overrides onto the built-in defaults. */
-function resolveHarnessConfig(overrides: HarnessOverrides = {}): LlameConfig {
+function resolveHarnessConfig(overrides: HarnessOverrides = {}): SteadConfig {
   // There is no runtime built-in policy, so the harness grants a permissive
   // allow-all group for every registered tool plus the seeded tool ids. These
   // acceptance suites prove execution/recovery, not permission decisions.
@@ -230,7 +230,7 @@ function resolveHarnessConfig(overrides: HarnessOverrides = {}): LlameConfig {
  * - ModelsService replaced by a ScriptedModelsService the test scripts per run
  * - InstanceConfigService replaced by a plain config object so the test can
  *   set `runs.timeoutSeconds`/`heartbeatSeconds` and the `all` profile's
- *   `runs` concurrency without an on-disk llame.config.json
+ *   `runs` concurrency without an on-disk stead.config.json
  *
  * A unique PGBOSS_SCHEMA per boot avoids cross-suite job-stealing on a shared
  * Postgres (same rationale as worker.module.integration.test.ts / queue.module.ts).
@@ -255,7 +255,7 @@ export async function bootWorkerHarness(
 
   process.env.PGBOSS_SCHEMA =
     overrides?.queueSchema ??
-    `${process.env.LLAME_TEST_SCHEMA_PREFIX ?? 'llame_t'}_wh_${Math.random().toString(36).slice(2, 8)}`;
+    `${process.env.STEAD_TEST_SCHEMA_PREFIX ?? 'stead_t'}_wh_${Math.random().toString(36).slice(2, 8)}`;
 
   const models = new ScriptedModelsService();
   const config = resolveHarnessConfig(overrides);
@@ -294,7 +294,7 @@ export async function bootWorkerHarness(
 
     connector = new MachineConnector({
       machines,
-      hubVersion: 'llame-harness',
+      hubVersion: 'stead-harness',
       bindIdentity: () => Promise.resolve('match'),
       transportFactory: overrides.machineTransportFactory,
       handshakeTimeoutMs: 2000,

@@ -75,12 +75,12 @@ function usePrePaintBottomPin(oldestMessageKey: string | null) {
     if (pinnedRef.current) return;
     // React owns scroll positioning from here — retire the SSR inline pin
     // (covers only the pre-hydration frames; see prehydration-pin.ts).
-    window.__llameChatPinStop?.();
+    window.__steadChatPinStop?.();
 
     // Reader already left the bottom during the pre-hydration window —
     // honor that escape instead of yanking them back to newest.
-    if (window.__llameChatPinEscaped) {
-      window.__llameChatPinEscaped = undefined;
+    if (window.__steadChatPinEscaped) {
+      window.__steadChatPinEscaped = undefined;
       pinnedRef.current = true;
 
       return;

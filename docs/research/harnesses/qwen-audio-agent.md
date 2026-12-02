@@ -34,11 +34,11 @@ flow; moderate for persistence, since it remains a single-user application.
 
 **Study**
 
-1. **Session ownership seam.** Stable backend session semantics[^docs-architecture-deep-dive-md-l191-l214], encoded session keys[^server-src-agent-acp-backend-session-utils-mjs-l10-l15], and registry state[^server-src-agent-acp-session-registry-mjs-l64-l75] provide a comparison to llame owning Chat/Run identity around executor adapters.
-2. **Secret and approval boundary.** Catalog-driven environment allowlisting[^shared-backend-environment-mjs-l3-l6] and owner-bound permission brokering[^server-src-agent-acp-permission-broker-mjs-l112-l214] inform llame's declared MCP environment and approval contracts.
+1. **Session ownership seam.** Stable backend session semantics[^docs-architecture-deep-dive-md-l191-l214], encoded session keys[^server-src-agent-acp-backend-session-utils-mjs-l10-l15], and registry state[^server-src-agent-acp-session-registry-mjs-l64-l75] provide a comparison to Stead owning Chat/Run identity around executor adapters.
+2. **Secret and approval boundary.** Catalog-driven environment allowlisting[^shared-backend-environment-mjs-l3-l6] and owner-bound permission brokering[^server-src-agent-acp-permission-broker-mjs-l112-l214] inform Stead's declared MCP environment and approval contracts.
 
 **Caution:** The architecture document labels behavior roadmap-provisional. Verify
-the cited implementation when defining an adapter contract, and keep llame's
+the cited implementation when defining an adapter contract, and keep Stead's
 tenant isolation independent of the host's owner/session routing keys.
 
 [^docs-architecture-deep-dive-md-l191-l214]: [Stable backend session semantics](https://github.com/QwenAudio/qwen-audio-agent/blob/94d6cd372379f9c889ea8d6f6190e4cd45122adb/docs/architecture/deep-dive.md#L191-L214)

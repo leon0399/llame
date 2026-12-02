@@ -6,7 +6,7 @@
 #
 #   jobs:
 #     workflows:
-#       uses: leon0399/llame/.github/workflows/_workflow-lint.yaml@master
+#       uses: usestead/stead/.github/workflows/_workflow-lint.yaml@master
 #       permissions:
 #         contents: read
 #         security-events: write   # only when advanced-security is true

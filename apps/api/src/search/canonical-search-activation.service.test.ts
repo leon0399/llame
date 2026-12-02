@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { TenantDbService } from '../db/tenant-db.service';
 import { SearchReindexDispatchService } from './search-reindex-dispatch.service';

@@ -32,7 +32,7 @@ d('CredentialKeyCheck', () => {
   function configFile(keys: ReadonlyArray<string>): string {
     const path = join(tempDir, `config-${randomUUID()}.jsonc`);
     writeFileSync(path, JSON.stringify({ credentialStore: { keys } }));
-    process.env.LLAME_CONFIG_PATH = path;
+    process.env.STEAD_CONFIG_PATH = path;
 
     return path;
   }
@@ -87,7 +87,7 @@ d('CredentialKeyCheck', () => {
   });
 
   beforeEach(async () => {
-    originalConfigPath = process.env.LLAME_CONFIG_PATH;
+    originalConfigPath = process.env.STEAD_CONFIG_PATH;
     tempDir = mkdtempSync(join(tmpdir(), 'credential-key-check-'));
     await sql.begin(async (transaction) => {
       await transaction`select set_config('app.credential_system', '1', true)`;
@@ -106,8 +106,8 @@ d('CredentialKeyCheck', () => {
         ),
     );
 
-    if (originalConfigPath === undefined) delete process.env.LLAME_CONFIG_PATH;
-    else process.env.LLAME_CONFIG_PATH = originalConfigPath;
+    if (originalConfigPath === undefined) delete process.env.STEAD_CONFIG_PATH;
+    else process.env.STEAD_CONFIG_PATH = originalConfigPath;
 
     rmSync(tempDir, { recursive: true, force: true });
   });
@@ -138,7 +138,7 @@ d('CredentialKeyCheck', () => {
 
   it('No config file skips the key check', async () => {
     await seed('no-config');
-    process.env.LLAME_CONFIG_PATH = join(tempDir, 'missing.jsonc');
+    process.env.STEAD_CONFIG_PATH = join(tempDir, 'missing.jsonc');
     const moduleRef = await startModule();
 
     try {

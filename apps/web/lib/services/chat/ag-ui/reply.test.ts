@@ -122,7 +122,7 @@ describe("ReplyReducer", () => {
         toolCallId: "c1",
         role: "tool",
         content: "exit 2",
-        metadata: { llame: { error: true } },
+        metadata: { stead: { error: true } },
       },
       ...toolCall("c2", {}),
       {
@@ -131,7 +131,7 @@ describe("ReplyReducer", () => {
         toolCallId: "c2",
         role: "tool",
         content: "Cancelled.",
-        metadata: { llame: { error: true, cancelled: true } },
+        metadata: { stead: { error: true, cancelled: true } },
       },
     ]);
 
@@ -156,7 +156,7 @@ describe("ReplyReducer", () => {
           event.type === EventType.TOOL_CALL_START
             ? {
                 ...event,
-                metadata: { llame: { intent: "Checking the directory" } },
+                metadata: { stead: { intent: "Checking the directory" } },
               }
             : event,
         );
@@ -173,7 +173,7 @@ describe("ReplyReducer", () => {
         toolCallId: "c1",
         role: "tool",
         content: failed ? "Stopped" : '{"stdout":"/work"}',
-        ...(failed && { metadata: { llame: { error: true } } }),
+        ...(failed && { metadata: { stead: { error: true } } }),
       });
       expect(reducer.reply().parts[0]).toMatchObject({
         intent: "Checking the directory",
@@ -187,17 +187,17 @@ describe("ReplyReducer", () => {
       ...text("run-1:text-1", "Working."),
       {
         type: EventType.CUSTOM,
-        name: "llame.cap-notice",
+        name: "stead.cap-notice",
         value: { stepsUsed: 3, maxSteps: 3 },
       },
       {
         type: EventType.CUSTOM,
-        name: "llame.model-retrying",
+        name: "stead.model-retrying",
         value: { code: "server_error", retry: 1, delayMs: 750 },
       },
       {
         type: EventType.CUSTOM,
-        name: "llame.run-delivered",
+        name: "stead.run-delivered",
         value: { messageId: "m1" },
       },
     ]);
@@ -227,12 +227,12 @@ describe("ReplyReducer", () => {
       },
       {
         type: EventType.CUSTOM,
-        name: "llame.model-retrying",
+        name: "stead.model-retrying",
         value: { retry: 1 },
       },
       {
         type: EventType.CUSTOM,
-        name: "llame.message-metadata",
+        name: "stead.message-metadata",
         value: { usage: { inputTokens: 3 } },
       },
     ] satisfies Array<AGUIEvent>)
@@ -242,7 +242,7 @@ describe("ReplyReducer", () => {
     expect(
       reducer.apply({
         type: EventType.CUSTOM,
-        name: "llame.model-superseded",
+        name: "stead.model-superseded",
         value: {
           messageIds: [
             "discarded-reasoning",
@@ -296,7 +296,7 @@ describe("ReplyReducer", () => {
       expect(
         reducer.apply({
           type: EventType.CUSTOM,
-          name: "llame.model-superseded",
+          name: "stead.model-superseded",
           value,
         }),
       ).toBe(false);
@@ -309,7 +309,7 @@ describe("ReplyReducer", () => {
 
     reducer.apply({
       type: EventType.CUSTOM,
-      name: "llame.message-metadata",
+      name: "stead.message-metadata",
       value: { usage: { runId: "run-1" } },
     });
 

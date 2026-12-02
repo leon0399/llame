@@ -306,7 +306,7 @@ function PersonalizationPreviewPanel({
         // the prompt file, and a replacement that omits these paths makes
         // the switches above do nothing, silently.
         <p className="text-xs text-muted-foreground">
-          Based on the prompt llame ships. If this instance uses a custom system
+          Based on the prompt Stead ships. If this instance uses a custom system
           prompt, what it sends may differ — or it may send none of this.
         </p>
       }

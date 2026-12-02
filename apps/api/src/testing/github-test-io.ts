@@ -3,7 +3,7 @@ import type {
   WebRequestInit,
   WebResponse,
 } from '../tools/web-read/http-client';
-import type { GithubWebAdapterConfig } from '../instance-config/llame-config';
+import type { GithubWebAdapterConfig } from '../instance-config/stead-config';
 import type { WebAdapterIo } from '../tools/web-read/adapters/contract';
 
 export type Reply = WebResponse | WebFetchFailure;

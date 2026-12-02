@@ -116,7 +116,7 @@ export class AgUiRunEvents {
   delivered(messageId: string): AGUIEvent {
     return {
       type: EventType.CUSTOM,
-      name: "llame.run-delivered",
+      name: "stead.run-delivered",
       value: { messageId },
     };
   }

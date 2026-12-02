@@ -1,7 +1,7 @@
-// llame operator configuration (JSONC by default; the parser also supports .json,
+// Stead operator configuration (JSONC by default; the parser also supports .json,
 // .yaml/.yml, and .toml when written in the respective format's syntax).
-// Copy this file to `llame.config.jsonc` (or point LLAME_CONFIG_PATH at it):
-//   cp apps/api/llame.config.jsonc.example apps/api/llame.config.jsonc
+// Copy this file to `stead.config.jsonc` (or point STEAD_CONFIG_PATH at it):
+//   cp apps/api/stead.config.jsonc.example apps/api/stead.config.jsonc
 //
 // File values override built-in defaults. Invalid configuration fails startup;
 // changes take effect after restart. Use {env:NAME}, {env:NAME:-default},
@@ -9,13 +9,13 @@
 // (RFC 6901; pointer must select a JSON string) for string interpolation.
 // Use {{ for a literal {.
 {
-  "$schema": "./src/instance-config/llame.config.schema.json",
+  "$schema": "./src/instance-config/stead.config.schema.json",
 
   // Optional MCP servers, remote or local. Inspect a server's tool names with
   // MCP Explorer: https://mcpplaygroundonline.com/mcp-test-server
   "mcpServers": {
     // "docs": { "type": "http", "url": "https://example.com/mcp" }
-    // A local server runs as a child process, unsandboxed, as the llame user.
+    // A local server runs as a child process, unsandboxed, as the Stead user.
     // Interpolating a value marks it secret; write non-secrets literally.
     // "github": {
     //   "type": "stdio",
@@ -31,7 +31,7 @@
   // `openssl rand -base64 32`; the first key encrypts new data and all listed
   // keys decrypt existing data.
   // "credentialStore": {
-  //   "keys": ["{env:LLAME_CREDENTIAL_KEY}"],
+  //   "keys": ["{env:STEAD_CREDENTIAL_KEY}"],
   // },
 
   // Each selector names either an id from models[] or a model role — `@`
@@ -126,7 +126,7 @@
     //   "billing": "subscription"
     // },
     // An OpenCode Go subscription is key-only: the endpoint is fixed in
-    // llame's code, so this entry accepts no baseUrl, and the key is required
+    // Stead's code, so this entry accepts no baseUrl, and the key is required
     // because the gateway authenticates every request. That is why the
     // provider AND its two models ship commented out — an unconfigured
     // required key cannot boot. Uncomment every line between the two
@@ -190,7 +190,7 @@
       "provider": "openai",
       "providerModelId": "gpt-5.6-sol",
       // "systemPromptFile": "./prompts/gpt-5.6-sol.md",
-      // Optional whole-file replacement for one llame-owned tool description
+      // Optional whole-file replacement for one Stead-owned tool description
       // on this model, keyed by tool id. Wins over tools.promptFiles below;
       // see docs/product/operator/tool-prompts.md.
       // "toolPromptFiles": { "bash": "./prompts/gpt-5.6-sol-bash.md" },
@@ -206,14 +206,14 @@
       // Must contain "text"; absent means ["text"]. Declare "image" only for a
       // vision model. "pdf" sends PDFs natively (Responses `input_file`, Chat
       // Completions `file`, Anthropic `document`); declare it only for a model
-      // whose provider accepts PDFs. llame does not check either against the
+      // whose provider accepts PDFs. Stead does not check either against the
       // provider, so a model that rejects the input fails the Run with the
       // provider's error.
       // "input": ["text", "image", "pdf"],
       // Reasoning effort (add-reasoning-effort). Presence declares that this
       // model accepts a per-request `effort`; absence means it accepts none.
       // The levels are the PROVIDER's own tokens, passed through untouched —
-      // llame never normalizes them, so a value the provider ships tomorrow
+      // Stead never normalizes them, so a value the provider ships tomorrow
       // needs only a config edit. Order is what a client presents as the scale.
       // `cacheInvalidatedByEffortChange` is advisory: set it when CHANGING
       // effort mid-conversation costs a full prompt-cache prefix re-read on
@@ -234,7 +234,7 @@
       // model's resolved wire selects, keyed as that adapter documents them
       // (`reasoningSummary` on the Responses wire, `reasoningEffort` on Chat
       // Completions, `thinking`/`effort`/`cacheControl` on the Messages
-      // wire); llame places them under the wire's provider-options namespace
+      // wire); Stead places them under the wire's provider-options namespace
       // itself (`openai`, `openaiCompletions` for Chat Completions, or
       // `anthropic` for Messages). Server-only and free-form: boot checks
       // only that the value is an object and rejects {env:...}/{path:...}
@@ -445,7 +445,7 @@
     // OpenCode Go's two shipped models — uncomment with the provider block in
     // `providers[]` above (both blocks carry the same markers). Both execute
     // Chat Completions at the fixed gateway endpoint. No `pricingUsdPer1M`:
-    // the subscription bills per-model usage windows, not per token, so llame
+    // the subscription bills per-model usage windows, not per token, so Stead
     // records `costUsd: null` unless an operator declares a rate. The
     // gateway's own model list reports no context window either, so the
     // `contextWindowTokens` below is an operator-declared estimate — check it
@@ -810,7 +810,7 @@
     // Workspace entry or exit, no edits, commands, or MCP). Omit this property
     // (default ["default"]) to keep both unavailable.
     // "permissionModes": ["default", "read-only", "bypass"],
-    // Optional whole-file replacements for llame-owned tool descriptions,
+    // Optional whole-file replacements for Stead-owned tool descriptions,
     // keyed by registered tool id (bash, edit, enter_workspace, exit_workspace,
     // grep, knowledge_search, read, search_conversations, stop, wait,
     // web_search, write); MCP ids are rejected.
@@ -954,7 +954,7 @@
           },
           {
             "field": "path",
-            "regex": "(?i)(^|[/\\\\])\\.(llame|agents|claude)[/\\\\]",
+            "regex": "(?i)(^|[/\\\\])\\.(stead|agents|claude)[/\\\\]",
           },
         ],
       },
@@ -979,7 +979,7 @@
           },
           {
             "field": "path",
-            "regex": "(?i)(^|[/\\\\])\\.(llame|agents|claude)[/\\\\]",
+            "regex": "(?i)(^|[/\\\\])\\.(stead|agents|claude)[/\\\\]",
           },
         ],
       },
@@ -1081,18 +1081,18 @@
   // Optional remote Machines (experimental). Declaring one makes
   // machine://<name>/<absolute path> locators addressable for every user whose
   // Run passes tool eligibility and permissions; roots are registered on the
-  // Machine itself. llame generates its own SSH configuration whose safety
+  // Machine itself. Stead generates its own SSH configuration whose safety
   // options win over the included file for every hop: host keys come only from
   // knownHostsFile with strict checking, no global known-hosts file, batch
   // mode, no agent, no connection sharing, and connect/liveness timeouts. The
-  // included configuration (configFile, defaulting to the llame user's
+  // included configuration (configFile, defaulting to the Stead user's
   // ~/.ssh/config) supplies aliases, jump hosts, users, ports, and identities.
-  // The whole ssh block is optional: knownHostsFile defaults to the llame
+  // The whole ssh block is optional: knownHostsFile defaults to the Stead
   // user's ~/.ssh/known_hosts and configFile to its ~/.ssh/config. Checking
   // stays strict, so every hop must already be in the known_hosts file. These
   // are literal paths: interpolation is
   // rejected, a relative path resolves against this file's directory, and "~/"
-  // against the llame user's home. A destination is an SSH host alias or
+  // against the Stead user's home. A destination is an SSH host alias or
   // [user@]host[:port], and rejects interpolation and option-shaped values.
   // "local" names the Machine this process hosts and must be a hosts key; its
   // entry needs no destination, because this process serves it in process.
@@ -1105,11 +1105,11 @@
   // resolved once at startup; configure the same "default" on every worker.
   // See docs/product/operator/machines.md.
   // "machines": {
-  //   "local": "{env:LLAME_MACHINE:-host}",
+  //   "local": "{env:STEAD_MACHINE:-host}",
   //   "default": "host",
   //   "ssh": {
   //     "knownHostsFile": "~/.ssh/known_hosts",
-  //     "identityFile": "/etc/llame/machine_ed25519",
+  //     "identityFile": "/etc/stead/machine_ed25519",
   //     "configFile": "~/.ssh/config"
   //   },
   //   "hosts": {

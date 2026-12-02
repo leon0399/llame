@@ -23,7 +23,7 @@ import type {
 } from '../db/schema';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { createModelPromptLoader } from '../instance-config/prompt-loader';
@@ -1820,7 +1820,7 @@ describeIfDb('snapshot-bound compaction continuity', () => {
       );
 
       const packagedTemplate = createModelPromptLoader({
-        configPath: path.resolve(__dirname, '../../llame.config.jsonc'),
+        configPath: path.resolve(__dirname, '../../stead.config.jsonc'),
       }).resolve({ id: TARGET_MODEL, name: 'Test Model' }).systemPromptTemplate;
 
       const packagedEntry: SystemModelCatalogEntry = {

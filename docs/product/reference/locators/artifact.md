@@ -89,7 +89,7 @@ stored.
 When `bash` is allowlisted and the process has a `machines.local` Machine, every
 part is
 also a file on that Machine under
-`$TMPDIR/llame/chats/<chatId>/artifacts/`: `<toolName>-<n>.<ext>` for a tool's
+`$TMPDIR/stead/chats/<chatId>/artifacts/`: `<toolName>-<n>.<ext>` for a tool's
 single part, and `bash-<n>/<stream>.<ext>` for a `bash` stream, with `.md`,
 `.json`, or `.txt` chosen from the content type so the ordinary readers apply.
 The notice names that directory as a canonical `machine://` locator. It says

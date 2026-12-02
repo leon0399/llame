@@ -3,7 +3,7 @@
  * machine design D8, D12; instruction-files "A Machine-path trigger loads the
  * chain from the containing registered root"): the accepted-turn and entry
  * chains, the file-touch ancestors, and the registered-root stop are walked
- * with `fs.stat`/`fs.list` answers from the built `llame-machine` child, and
+ * with `fs.stat`/`fs.list` answers from the built `stead-machine` child, and
  * every page is read through the daemon too. The root registered with the
  * daemon's own `paths add --recursive` bounds each chain.
  */

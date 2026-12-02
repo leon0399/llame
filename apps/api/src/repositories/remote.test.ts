@@ -2,32 +2,32 @@ import { canonicalOrigin, normalizeRemote } from './remote';
 
 describe('normalizeRemote', () => {
   it.each([
-    ['git@github.com:leon0399/llame.git', 'github.com/leon0399/llame'],
-    ['https://github.com/leon0399/llame', 'github.com/leon0399/llame'],
-    ['https://github.com/leon0399/llame.git', 'github.com/leon0399/llame'],
-    ['https://github.com/leon0399/llame/', 'github.com/leon0399/llame'],
-    ['https://github.com/leon0399/llame.git/', 'github.com/leon0399/llame'],
-    ['ssh://git@GitHub.com/leon0399/llame.git', 'github.com/leon0399/llame'],
-    ['  git://github.com/leon0399/Llame.git  ', 'github.com/leon0399/Llame'],
-    ['GitHub.com:Leon0399/Llame.git', 'github.com/Leon0399/Llame'],
+    ['git@github.com:usestead/stead.git', 'github.com/usestead/stead'],
+    ['https://github.com/usestead/stead', 'github.com/usestead/stead'],
+    ['https://github.com/usestead/stead.git', 'github.com/usestead/stead'],
+    ['https://github.com/usestead/stead/', 'github.com/usestead/stead'],
+    ['https://github.com/usestead/stead.git/', 'github.com/usestead/stead'],
+    ['ssh://git@GitHub.com/usestead/stead.git', 'github.com/usestead/stead'],
+    ['  git://github.com/usestead/Stead.git  ', 'github.com/usestead/Stead'],
+    ['GitHub.com:Usestead/Stead.git', 'github.com/Usestead/Stead'],
   ])('normalizes %s to %s', (input, expected) => {
     expect(normalizeRemote(input)).toBe(expected);
   });
 
   it('keeps the path case while lowercasing the host', () => {
-    expect(normalizeRemote('https://GitHub.COM/Leon0399/Llame')).toBe(
-      'github.com/Leon0399/Llame',
+    expect(normalizeRemote('https://GitHub.COM/Usestead/Stead')).toBe(
+      'github.com/Usestead/Stead',
     );
   });
 
   it('removes a token carried in the userinfo part', () => {
     for (const input of [
-      'https://ghp_secret@github.com/leon0399/llame',
-      'https://user:password@github.com/leon0399/llame',
-      'ssh://token@github.com/leon0399/llame',
+      'https://ghp_secret@github.com/usestead/stead',
+      'https://user:password@github.com/usestead/stead',
+      'ssh://token@github.com/usestead/stead',
     ]) {
       const normalized = normalizeRemote(input);
-      expect(normalized).toBe('github.com/leon0399/llame');
+      expect(normalized).toBe('github.com/usestead/stead');
       expect(normalized).not.toMatch(/secret|password|token/u);
     }
   });
@@ -39,14 +39,14 @@ describe('normalizeRemote', () => {
   });
 
   it('treats a bare host and path as a remote and lowercases only the host', () => {
-    expect(normalizeRemote('GitHub.com/Leon0399/Llame')).toBe(
-      'github.com/Leon0399/Llame',
+    expect(normalizeRemote('GitHub.com/Usestead/Stead')).toBe(
+      'github.com/Usestead/Stead',
     );
   });
 
   it('reads the user-less scp form as the same remote as its https form', () => {
-    expect(normalizeRemote('GitHub.com:Leon0399/Llame')).toBe(
-      normalizeRemote('https://github.com/Leon0399/Llame'),
+    expect(normalizeRemote('GitHub.com:Usestead/Stead')).toBe(
+      normalizeRemote('https://github.com/Usestead/Stead'),
     );
   });
 
@@ -68,8 +68,8 @@ describe('normalizeRemote', () => {
   // repository (or none).
   it('is idempotent over every form it accepts', () => {
     for (const input of [
-      'git@github.com:leon0399/llame.git',
-      'https://github.com/leon0399/llame',
+      'git@github.com:usestead/stead.git',
+      'https://github.com/usestead/stead',
       'ssh://git@example.com:2222/owner/repo.git',
       'example.com:2222/owner/repo',
       'ssh://example.com:2222',
@@ -120,9 +120,9 @@ describe('normalizeRemote', () => {
   // carry several, and every one of them has to go before the `.git` check so
   // `r.git//` and `r//` both collapse to the same identity.
   it.each([
-    ['https://github.com/leon0399/llame///', 'github.com/leon0399/llame'],
-    ['https://github.com/leon0399/llame.git//', 'github.com/leon0399/llame'],
-    ['github.com/leon0399/llame//', 'github.com/leon0399/llame'],
+    ['https://github.com/usestead/stead///', 'github.com/usestead/stead'],
+    ['https://github.com/usestead/stead.git//', 'github.com/usestead/stead'],
+    ['github.com/usestead/stead//', 'github.com/usestead/stead'],
     ['https://github.com///', 'github.com'],
     ['///', ''],
   ])('strips every trailing slash of %s', (input, expected) => {
@@ -130,17 +130,17 @@ describe('normalizeRemote', () => {
   });
 
   it('keeps a `.git` that is not the final suffix', () => {
-    expect(normalizeRemote('https://github.com/leon0399/llame.git/next')).toBe(
-      'github.com/leon0399/llame.git/next',
+    expect(normalizeRemote('https://github.com/usestead/stead.git/next')).toBe(
+      'github.com/usestead/stead.git/next',
     );
   });
 
   // `r/.git` is a real clone URL. Stripping the `.git` leaves the separator
   // that preceded it, so the suffix pass has to strip slashes again, not once.
   it.each([
-    ['https://github.com/leon0399/llame/.git', 'github.com/leon0399/llame'],
-    ['git@github.com:leon0399/llame/.git', 'github.com/leon0399/llame'],
-    ['https://github.com/leon0399/llame/.git/', 'github.com/leon0399/llame'],
+    ['https://github.com/usestead/stead/.git', 'github.com/usestead/stead'],
+    ['git@github.com:usestead/stead/.git', 'github.com/usestead/stead'],
+    ['https://github.com/usestead/stead/.git/', 'github.com/usestead/stead'],
   ])('strips a `.git` that sits after a separator in %s', (input, expected) => {
     expect(normalizeRemote(input)).toBe(expected);
   });
@@ -157,10 +157,10 @@ describe('canonicalOrigin', () => {
   it('reads only the remote named origin', () => {
     expect(
       canonicalOrigin([
-        { name: 'upstream', url: 'https://github.com/other/llame' },
-        { name: 'origin', url: 'git@github.com:leon0399/llame.git' },
+        { name: 'upstream', url: 'https://github.com/other/stead' },
+        { name: 'origin', url: 'git@github.com:usestead/stead.git' },
       ]),
-    ).toBe('github.com/leon0399/llame');
+    ).toBe('github.com/usestead/stead');
   });
 
   it('is null for a clone whose only remote is upstream', () => {

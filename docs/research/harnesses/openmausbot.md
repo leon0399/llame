@@ -66,7 +66,7 @@ Study selected boundaries rather than importing its bots/rooms/runtime model.
    retains unknown or failed drivers as unavailable shadow entries with reasons. The
    event bus[^server-harness-bus-ts-l80-l91]
    drops cross-driver events and stamps provider-instance identity: adapter
-   correlation and degradation behavior for future llame peer executors.
+   correlation and degradation behavior for future Stead peer executors.
 2. **F17: Small external control surface.** The MCP interface[^docs-mcp-server-md-l14-l15]
    excludes approval grants, permission memory, deletion, credentials, and computer/VM lifecycle. Its
    implementation[^scripts-mcp-server-ts-l1058-l1088]
@@ -88,7 +88,7 @@ Study selected boundaries rather than importing its bots/rooms/runtime model.
    runtime state do not cross the boundary. Routine enablement is the exception
    that strip does not remove: `enabledAfterInstall` is a declared field, and the
    v2 file import above can leave it `true`.
-   This directly informs future llame Profiles/Skills import: setup intent and
+   This directly informs future Stead Profiles/Skills import: setup intent and
    human-readable instructions cannot carry an execution grant.
 
 **Caution:** The event bus warns when it cannot write the canonical log and continues live
@@ -96,7 +96,7 @@ delivery.[^server-harness-bus-ts-l12-l13][^server-harness-bus-ts-l267-l273]
 Its redaction applies to the persisted line; the bus delivers the original
 event to live subscribers.[^server-harness-bus-ts-l152-l161]
 Local JSON state and pairing/session checks do not
-establish llame's PostgreSQL/RLS boundary. In persona import, the caller must also
+establish Stead's PostgreSQL/RLS boundary. In persona import, the caller must also
 force `composio: false`: omission alone enables that connector, as the import
 function's contract explicitly warns.[^server-team-manifest-ts-l208-l228]
 

@@ -517,7 +517,7 @@ describe("useChatQuery", () => {
       id: "c1",
       title: "Chat",
       visibility: "private",
-      workspace: { root: "/home/operator/projects/llame", pin: null },
+      workspace: { root: "/home/operator/projects/stead", pin: null },
     };
 
     fetchMock.mockResolvedValue(jsonResponse(chat));

@@ -1,5 +1,5 @@
 /**
- * A real `llame-machine` child for the host file and grep integration suites:
+ * A real `stead-machine` child for the host file and grep integration suites:
  * the static binary runs through the local child transport with a temporary
  * configuration directory whose roots this helper registers via `paths add --recursive`.
  * The ordinary hub connector gives each test the same session, identity bind,
@@ -83,8 +83,8 @@ function registerPaths(
       ['paths', 'add', realpathSync(root), '--recursive'],
       {
         env: {
-          LLAME_MACHINE_CONFIG_DIR: configDir,
-          LLAME_MACHINE_STATE_DIR: stateDir,
+          STEAD_MACHINE_CONFIG_DIR: configDir,
+          STEAD_MACHINE_STATE_DIR: stateDir,
         },
         stdio: 'pipe',
       },
@@ -151,8 +151,8 @@ export function stopLocalDaemon(stateDir: string): void {
 export function startLocalDaemon(options: LocalDaemonOptions): LocalDaemon {
   assertBuiltBinary(MACHINE_BINARY);
   const name = options.name ?? DEFAULT_LOCAL_MACHINE_NAME;
-  const configDir = mkdtempSync(join(tmpdir(), 'llame-machine-test-'));
-  const stateDir = mkdtempSync(join(tmpdir(), 'llame-machine-state-test-'));
+  const configDir = mkdtempSync(join(tmpdir(), 'stead-machine-test-'));
+  const stateDir = mkdtempSync(join(tmpdir(), 'stead-machine-state-test-'));
 
   registerPaths(options.roots, configDir, stateDir);
 
@@ -164,8 +164,8 @@ export function startLocalDaemon(options: LocalDaemonOptions): LocalDaemon {
       command: options.command ?? MACHINE_BINARY,
       env: {
         ...processEnvironment(),
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
     }),
     handshakeTimeoutMs: 30_000,

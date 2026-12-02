@@ -6,7 +6,7 @@ import { AuthPage } from "@/components/auth/auth-page";
 export default function Login() {
   return (
     <AuthPage
-      title="Sign in to llame"
+      title="Sign in to Stead"
       description="Use your account on this instance."
       footer={
         <>

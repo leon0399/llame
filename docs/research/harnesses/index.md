@@ -1,6 +1,6 @@
 # Agentic harness references
 
-Noncanonical research index for llame as a **meta-harness**: llame owns Chat/Run
+Noncanonical research index for Stead as a **meta-harness**: Stead owns Chat/Run
 identity, lifecycle, provenance, and isolation; peer coding agents and protocols
 (ACP, A2A, and similar) are executor adapters. See [VISION.md](../../../VISION.md).
 
@@ -21,15 +21,15 @@ upstream implementation reference for broader product behavior** outside that
 loop, such as channel routing, memory, and transcript search. Consult OMP first
 for agentic and tool decisions and OpenClaw first for other capability areas,
 then use the remaining references for targeted alternatives. Adapt their
-behavior to llame's ownership, lifecycle, provenance, and isolation contracts;
-llame's specs remain authoritative.
+behavior to Stead's ownership, lifecycle, provenance, and isolation contracts;
+Stead's specs remain authoritative.
 
 The assessments distinguish source inspection from explicitly recorded
 execution. Most inspect upstream source and test code without running the
 upstream program; individual studies may also record offline mechanics probes.
 Benchmark claims remain upstream reports unless an entry records independent
 reproduction.
-Adoption requires a separate llame decision and validation.
+Adoption requires a separate Stead decision and validation.
 
 The `observed` frontmatter extension records the source inspection `date` and
 upstream Git `revision`. It does not record document generation or verification.
@@ -46,7 +46,7 @@ capabilities own the current compaction contract.
 
 The [System One/Jev study](../tool-harness/2026-09-23-system-one-jev/index.md)
 connects [OMP's JUDGE role](./oh-my-pi.md#typed-judgments-and-jev) to bounded
-decision APIs, extractive compaction, and concrete llame applications: recall
+decision APIs, extractive compaction, and concrete Stead applications: recall
 relevance, main-Run effort, premature-stop detection, result usability, citation
 support and Knowledge write triage. It distinguishes source inspection and
 offline mechanics probes from unmeasured live-model quality. Read it alongside
@@ -58,11 +58,11 @@ compares Claude Code auto mode, Codex Guardian and eve's Jev approvals, then
 records live synthetic Jev experiments with reusable fixtures and raw responses.
 It separates delegated automatic review from mandatory human approval and
 examines bounded script inspection, intent spoofing and execution binding for
-[#778](https://github.com/leon0399/llame/issues/778). It approves no product change.
+[#778](https://github.com/usestead/stead/issues/778). It approves no product change.
 
 The [question-directed read follow-on](../tool-harness/2026-09-23-question-directed-read/index.md)
 compares Apple LensVLM with local Qwen/Gemma and cheap or promotional hosted
-readers for [#849](https://github.com/leon0399/llame/issues/849). It connects
+readers for [#849](https://github.com/usestead/stead/issues/849). It connects
 [OMP's image-question subcall](./oh-my-pi.md#question-directed-image-reads) and
 [Shunt's bulk-read delegation](../tools/spotify-shunt.md) to explicit source scope,
 verifiable evidence and total parent-plus-worker economics. LensVLM's
@@ -82,17 +82,17 @@ notes: [jevgrep](../tools/jevgrep.md), [jegrep](../tools/jegrep.md),
 The [prompt-cache boundaries study](../tool-harness/2026-09-26-prompt-cache-boundaries.md)
 compares how Anthropic, OpenAI, DeepSeek, Gemini and vLLM write and reuse
 prompt-cache entries, then traces which system-prompt items differ between
-llame chats. It sets [OMP's head breakpoints](https://github.com/can1357/oh-my-pi/blob/6ee309d18ba627291b8a099b6b276de071abb7ca/packages/ai/src/providers/anthropic.ts#L4054-L4126)
-and OpenClaw's stable/dynamic system-prompt split against llame's single
-automatic breakpoint for [#972](https://github.com/leon0399/llame/issues/972).
+Stead chats. It sets [OMP's head breakpoints](https://github.com/can1357/oh-my-pi/blob/6ee309d18ba627291b8a099b6b276de071abb7ca/packages/ai/src/providers/anthropic.ts#L4054-L4126)
+and OpenClaw's stable/dynamic system-prompt split against Stead's single
+automatic breakpoint for [#972](https://github.com/usestead/stead/issues/972).
 It measures no cache-hit rates.
 
 The [OpenClaw execution-placement study](../product-vision/2026-09-27-openclaw-sandboxes-and-cloud-workers.md)
 traces [OpenClaw's](./openclaw.md) tool sandboxes, Crabbox cloud workers and
 paired-device session hosting, then compares them with the
 [local-node research](../product-vision/2026-08-21-local-nodes-workspaces-and-distributed-execution.md)
-for [#756](https://github.com/leon0399/llame/issues/756) and
-[#758](https://github.com/leon0399/llame/issues/758). It records source and
+for [#756](https://github.com/usestead/stead/issues/756) and
+[#758](https://github.com/usestead/stead/issues/758). It records source and
 documentation reading only; nothing was run.
 
 The [OMP memory study](../long-term-memory/2026-09-28-omp-memory.md)
@@ -101,13 +101,13 @@ Mnemopi retrieval backend at `v18.2.10`, plus the Hindsight client and its serve
 the `local` pipeline on one live installation: extraction coverage, provider
 refusals, per-worktree scopes and lessons lost to the injection cap. Mnemopi and
 Hindsight are source-only. It maps the queue, frozen-snapshot, recall-scoring and
-observation ideas to llame's Knowledge and recall work.
+observation ideas to Stead's Knowledge and recall work.
 
 The [software-factory study](../product-vision/2026-11-18-software-factory-as-code.md)
 compares [openfabriq](./openfabriq.md), Warp Factories, GitHub Agentic Workflows and the
 Archon Dark Factory as event-to-agent pipelines defined in version-controlled files. It maps
 their applied rule snapshots, typed proposals, harness-run checks and origin-derived trust onto
-llame and lists the prerequisites before llame could run one. Nothing was run.
+Stead and lists the prerequisites before Stead could run one. Nothing was run.
 
 These references cover three integration boundaries:
 [bb](./bb.md) and [Orca](./orca.md) compare peer-executor and
@@ -116,14 +116,14 @@ tool/context composition and experimental semantic recovery; and
 [OpenDots](./opendots.md) demonstrates an application built around
 [AG-UI](../standards/ag-ui.md), the agent-to-Surface protocol. Moderate
 confidence: study these mechanisms independently rather than importing a
-second conversation authority into llame. Provider resume, event replay,
+second conversation authority into Stead. Provider resume, event replay,
 checkpoint recovery, and an approval UI provide different guarantees.
 
 Read the ranked index first, then open individual references as needed.
 
 ## Index
 
-Ordered by implementation relevance during llame's alpha: breadth of reusable
+Ordered by implementation relevance during Stead's alpha: breadth of reusable
 capability behavior and fit with the meta-harness architecture come first,
 followed by focused mechanisms and cautionary comparisons. OMP's and OpenClaw's
 priorities are project decisions; the remaining order is a moderate-confidence
@@ -284,4 +284,4 @@ providers; shipped profiles leave them unmounted),
 
 The [multi-device placement study](../product-vision/2026-10-18-multi-device-execution-placement.md)
 compares these mechanisms with OpenClaw nodes, Home Assistant voice satellites,
-Coder, and hosted cloud environments, and maps them to llame's Node direction.
+Coder, and hosted cloud environments, and maps them to Stead's Node direction.

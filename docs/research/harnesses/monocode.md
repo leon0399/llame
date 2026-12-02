@@ -67,19 +67,19 @@ remote lifetime claims, which come from docs rather than executed hosts.
    provider and disables missing ones; auth stays with the vendor
    login.[^providers-l1-l21] The TypeScript `HostProvider` surface is
    `send` / optional `compact` / `cancel` / `stop` / `bind` / `approve` /
-   `answer`, keyed by `RemoteProvider`.[^host-providers-l37-l74] llame's peer
+   `answer`, keyed by `RemoteProvider`.[^host-providers-l37-l74] Stead's peer
    adapters need the same capability split before claiming a Run is finished
    or interruptible.
 2. **Typed harness events.** `HarnessEvent` discriminates session start/end/error,
    provider binding, turn start/ready, usage limits, background tasks,
    message and tool deltas.[^harness-events-l13-l32] That is a useful checklist
-   for mapping peer streams into llame run events without inventing a second
+   for mapping peer streams into Stead run events without inventing a second
    transcript authority.
 3. **Host owns the saved transcript.** `HarnessSessionInput` states MonoCode owns
    the saved transcript while provider context may be ephemeral; optional
    `appAccess` and `controlsAgents` gate the local control CLI because sandboxes
    deny network by default.[^harness-session-l161-l189] Same ownership rule as
-   llame: Chat/Run persistence stays in the meta-harness, not in the peer.
+   Stead: Chat/Run persistence stays in the meta-harness, not in the peer.
 4. **SQLite session ledger.** Local sessions live in SQLite with `harness`,
    `model`, `runtime_mode`, optional `provider_session_id`, and
    `blocks_json`, opened with WAL and a query-only read
@@ -95,24 +95,24 @@ remote lifetime claims, which come from docs rather than executed hosts.
    connected host installs a host package that owns provider processes and the
    session database, so closing the desktop or losing the tunnel does not stop
    host sessions.[^remote-l1-l24] Multi-host placement, not a single fixed remote.
-   Matches llame's transport-neutral Run worker direction more than an
+   Matches Stead's transport-neutral Run worker direction more than an
    in-process PTY UI.
 7. **Stream coalesce.** Rust harness stdout is batched on a ~16 ms window with a
    500 ms post-exit drain so grandchild pipes cannot strand the last
-   lines.[^harness-coalesce-l63-l70] Applicable to any llame executor that
+   lines.[^harness-coalesce-l63-l70] Applicable to any Stead executor that
    multiplexes child stdout into persisted events.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1 to 3 as peer-adapter capability and transcript ownership.
 - Moderate: items 5 and 6 for child-session tools and headless host Runs.
-- Low: item 4 as storage; llame already uses Postgres with RLS.
+- Low: item 4 as storage; Stead already uses Postgres with RLS.
 - Avoid: treating MonoCode's session DB or Mono chats as a second conversation
   authority beside `messages.parts`.
 
 **Caution:** Device tokens for a paired host grant control as that OS user,
 including provider execution and workspace reads.[^remote-l1-l24] There is no
-llame-style authenticated tenant boundary. Product is early; mechanism details
+Stead-style authenticated tenant boundary. Product is early; mechanism details
 may change.
 
 [^readme-l15-l39]: [Subscription agents, tabs as sessions, worktrees and /operator](https://github.com/hardbeat920/monocode/blob/b653a397d180d98097a5f214e9bbdae68d837239/README.md#L15-L39)

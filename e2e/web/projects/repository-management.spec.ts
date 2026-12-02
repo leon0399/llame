@@ -41,15 +41,15 @@ function isHoldStatus(value: unknown): value is { arrived: boolean } {
 
 function createClone() {
   const directory = fs.mkdtempSync(
-    path.join(os.tmpdir(), "llame-e2e-catalog-"),
+    path.join(os.tmpdir(), "stead-e2e-catalog-"),
   );
 
   const git = (...args: Array<string>) =>
     execFileSync("git", args, { cwd: directory, stdio: "ignore" });
 
   git("init", "-b", "main");
-  git("config", "user.email", "e2e@llame.test");
-  git("config", "user.name", "llame e2e");
+  git("config", "user.email", "e2e@stead.test");
+  git("config", "user.name", "stead e2e");
   fs.writeFileSync(path.join(directory, "README.md"), "Catalog fixture\n");
   git("add", "README.md");
   git("commit", "-m", "Initial commit");

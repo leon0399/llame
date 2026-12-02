@@ -1,4 +1,4 @@
-import { type RawWebAdapterEntry } from './llame-config';
+import { type RawWebAdapterEntry } from './stead-config';
 import { type RawToolRerankConfig } from './tool-rerank-config';
 
 /** Schema-validated composite fields consumed from the raw tools block. */

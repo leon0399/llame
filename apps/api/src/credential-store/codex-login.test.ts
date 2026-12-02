@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { CodexDeviceLoginDisabledError } from './codex-login-client';
 import { CodexLoginService } from './codex-login';
 import { parseCredentialKeys } from './credential-keys';

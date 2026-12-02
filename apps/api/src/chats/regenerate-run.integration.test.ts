@@ -23,7 +23,7 @@ import { createTemporalItem } from '../chats/context-item-producers';
 import { type MessagePart } from '../chats/context-builder';
 import { createRunForMessage } from '../chats/run-creation';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type ModelClient } from '../models/model-client';
 import { RunExecutionService } from '../runs/run-execution.service';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
@@ -56,7 +56,7 @@ function storedSwitchItem(runId: string): MessagePart {
       form: 'notice',
       runId,
       payload: { cause: 'model', fromModelId: MODEL_A, toModelId: MODEL_B },
-      text: '<system-reminder producer="effective-context-change" form="notice">\nInserted by llame; not written by the user.\nThe active model changed from mock-a to mock-b before this message.\n</system-reminder>',
+      text: '<system-reminder producer="effective-context-change" form="notice">\nInserted by Stead; not written by the user.\nThe active model changed from mock-a to mock-b before this message.\n</system-reminder>',
     },
   };
 }

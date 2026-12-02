@@ -7,14 +7,14 @@ is roughly 100 tools and `@playwright/mcp` roughly 60, each declaration a few hu
 two or three such servers put tens of thousands of tokens of schemas in front of a model whose
 `contextWindowTokens` may be 128k. Nothing errors; compaction fires sooner and the conversation is
 crowded out by a fixed prefix the model mostly never calls
-([#338](https://github.com/leon0399/llame/issues/338)).
+([#338](https://github.com/usestead/stead/issues/338)).
 
 The approved revision of this change no longer matches the system it targets:
 
 - It bound an immutable accept-time snapshot with `toolHash`, `contentHash`, and a persisted
   availability manifest. Those were removed: the worker composes each attempt's catalog in
   memory and writes a system-only receipt (SPEC §9.7).
-- It assumed llame had no Anthropic provider. `anthropic-messages` now ships, and its installed
+- It assumed Stead had no Anthropic provider. `anthropic-messages` now ships, and its installed
   adapter already speaks deferred tools, `tool_reference` results, and mid-conversation tool
   changes.
 - It refused to pre-declare any MCP tool once the catalog crossed the budget, because every
@@ -22,7 +22,7 @@ The approved revision of this change no longer matches the system it targets:
   is a non-arbitrary ordering: the tools an owner keeps calling are the ones worth declaring.
 - Workspace MCP servers now start per Chat and can join a Run in the middle, and MCP
   eligibility accepts namespace rules such as `mcp__playwright__*`
-  ([#974](https://github.com/leon0399/llame/issues/974)). One allowlist line and one
+  ([#974](https://github.com/usestead/stead/issues/974)). One allowlist line and one
   `enter_workspace` call can now put a 60-tool server in front of the model mid-Run.
 - OpenAI and Anthropic now both let an application change which tools the model is offered
   without editing the `tools` array, so loading a tool mid-conversation no longer has to cost a
@@ -36,7 +36,7 @@ critical path.
 
 ## What Changes
 
-- Separate three tool sets that llame currently treats as one: **admitted** (the operator gate,
+- Separate three tool sets that Stead currently treats as one: **admitted** (the operator gate,
   unchanged), **declared** (schemas the model is offered), and **discoverable** (admitted MCP
   tools whose schemas are withheld until loaded). Admitted code-owned tools are always declared
   and never counted against any budget.
@@ -48,7 +48,7 @@ critical path.
   their chats by recency (14-day half-life), is resolved once per chat epoch under owner isolation, frozen
   on the chat like the skill-catalog baseline, and re-resolved at compaction. A tool the owner
   has never called successfully is never pre-declared.
-- Add `search_tools`, a read-only, llame-executed code-owned tool with exact-id `select` and a
+- Add `search_tools`, a read-only, Stead-executed code-owned tool with exact-id `select` and a
   small keyword query. Like every code-owned tool it needs its own `tools.allowed` entry and
   `tools.permissions` group, and once admitted it is declared on every request like other system
   tools. Allowlisting it is the operator's opt-in to deferral; without it every MCP tool stays
@@ -75,7 +75,7 @@ critical path.
 Not in scope: the per-message selector and any Jev integration; provider-executed search
 (Anthropic BM25/regex, OpenAI hosted search); OpenAI namespaces; embeddings or BM25 over the
 catalog; cache-preserving availability changes for unavailable tools
-([#972](https://github.com/leon0399/llame/issues/972)); adding Workspace tools by value through
+([#972](https://github.com/usestead/stead/issues/972)); adding Workspace tools by value through
 Anthropic's `inline-tools` beta; a user-facing tool picker; tool declarations in the owner
 receipt; and any change to authorization. A discoverable tool is admitted by `tools.allowed`,
 authorized per call by its own `tools.permissions` group, and executed under the same
@@ -122,4 +122,4 @@ None.
   identity; one closed unavailable reason `declaration_budget_exceeded`.
 - `apps/api/src/instance-config`: two optional model keys and their JSON Schema entries.
 - Docs: `docs/product/operator/mcp-tools.md`, `README.md`, `SPEC.md` §13, `CHANGELOG.md` on ship.
-- Closes [#338](https://github.com/leon0399/llame/issues/338).
+- Closes [#338](https://github.com/usestead/stead/issues/338).

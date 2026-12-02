@@ -36,13 +36,13 @@ const COPIED_ENVIRONMENT_NAMES = [
 ] as const;
 
 /**
- * Where the daemon keeps its own state. `LLAME_MACHINE_CONFIG_DIR` is the
+ * Where the daemon keeps its own state. `STEAD_MACHINE_CONFIG_DIR` is the
  * daemon's documented override; `XDG_CONFIG_HOME` is its documented default.
  */
 const MACHINE_CONFIGURATION_NAMES = [
-  'LLAME_MACHINE_CONFIG_DIR',
+  'STEAD_MACHINE_CONFIG_DIR',
   'XDG_CONFIG_HOME',
-  'LLAME_MACHINE_STATE_DIR',
+  'STEAD_MACHINE_STATE_DIR',
   'XDG_STATE_HOME',
 ] as const;
 
@@ -70,7 +70,7 @@ export type LocalMachineCommandRunner = (
 export type LocalMachineSocketConnector = (path: string) => Socket;
 
 export type LocalChildTransportFactoryOptions = {
-  /** The program and its arguments, defaulting to `LLAME_MACHINE_COMMAND`. */
+  /** The program and its arguments, defaulting to `STEAD_MACHINE_COMMAND`. */
   readonly command?: string;
   /** The environment the allowlist is copied FROM (defaults to the worker's). */
   readonly env?: NodeJS.ProcessEnv;
@@ -85,7 +85,7 @@ export type LocalChildTransportFactoryOptions = {
  * installation when no override is set.
  */
 export function localMachineCommand(
-  command: string = processEnvironment()['LLAME_MACHINE_COMMAND'] ??
+  command: string = processEnvironment()['STEAD_MACHINE_COMMAND'] ??
     daemonBinary(),
 ): ReadonlyArray<string> {
   return command
@@ -158,7 +158,7 @@ function discoverLocalSocket(
       name,
       'unreachable',
       false,
-      'LLAME_MACHINE_COMMAND names no program to run.',
+      'STEAD_MACHINE_COMMAND names no program to run.',
     );
 
   let output: string;

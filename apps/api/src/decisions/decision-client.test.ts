@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
-import { type SystemOneProviderConfig } from '../instance-config/llame-config';
+import { type SystemOneProviderConfig } from '../instance-config/stead-config';
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { createAttemptSlots } from './attempt-slots';
 import {

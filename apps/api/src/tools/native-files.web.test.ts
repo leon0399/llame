@@ -252,7 +252,7 @@ function webContext(overrides: Partial<ToolContext> = {}): ToolContext {
   return {
     userId: 'owner',
     chatId: 'chat',
-    productUserAgent: 'llame/0.0.0-test',
+    productUserAgent: 'stead/0.0.0-test',
     permissionPolicy: READ_POLICY,
     tenantDb: {
       runAs: () => Promise.reject(new Error('Database unavailable')),

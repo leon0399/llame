@@ -111,7 +111,7 @@ describe('provider request usage receipts', () => {
         providerModelId: 'gpt-test',
         modelId: 'system:openai:gpt-test',
         contextWindowTokens: 128_000,
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         requestHeaders: {},
       },
       { createOpenAI: () => provider, streamText },
@@ -224,7 +224,7 @@ describe('provider request usage receipts', () => {
           providerModelId: 'gpt-test',
           modelId: 'system:openai:gpt-test',
           contextWindowTokens: 128_000,
-          userAgent: 'llame/test',
+          userAgent: 'stead/test',
           requestHeaders: {},
         },
         { createOpenAI: () => provider, streamText },
@@ -260,7 +260,7 @@ describe('provider request usage receipts', () => {
       providerModelId: 'gpt-test',
       modelId: 'system:openai:gpt-test',
       contextWindowTokens: 128_000,
-      userAgent: 'llame/test',
+      userAgent: 'stead/test',
       requestHeaders: {},
     };
 

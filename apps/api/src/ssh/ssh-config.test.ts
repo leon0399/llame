@@ -16,15 +16,15 @@ vi.mock('node:fs', { spy: true });
 
 describe('renderSshConfig', () => {
   const base = {
-    knownHostsFile: '/etc/llame/machine_known_hosts',
-    includeFile: '/home/llame/.ssh/config',
+    knownHostsFile: '/etc/stead/machine_known_hosts',
+    includeFile: '/home/stead/.ssh/config',
   };
 
   it('puts the safety block before the include', () => {
     const text = renderSshConfig(base);
     const lines = text.split('\n');
     expect(lines.find((line) => !line.startsWith('#'))).toBe('Host *');
-    expect(lines.at(-2)).toBe('Include "/home/llame/.ssh/config"');
+    expect(lines.at(-2)).toBe('Include "/home/stead/.ssh/config"');
     expect(text.indexOf('Host *')).toBeLessThan(text.indexOf('Include'));
   });
 
@@ -32,7 +32,7 @@ describe('renderSshConfig', () => {
     const text = renderSshConfig(base);
 
     for (const expected of [
-      'UserKnownHostsFile "/etc/llame/machine_known_hosts"',
+      'UserKnownHostsFile "/etc/stead/machine_known_hosts"',
       'GlobalKnownHostsFile none',
       'StrictHostKeyChecking yes',
       'BatchMode yes',
@@ -63,37 +63,37 @@ describe('renderSshConfig', () => {
     expect(lines).not.toContain('  IdentityAgent none');
   });
 
-  it('adds the llame identity only when configured', () => {
+  it('adds the Stead identity only when configured', () => {
     expect(renderSshConfig(base)).not.toContain('IdentityFile');
     expect(
       renderSshConfig({
         ...base,
-        identityFile: '/etc/llame/machine_ed25519',
+        identityFile: '/etc/stead/machine_ed25519',
       }),
-    ).toContain('  IdentityFile "/etc/llame/machine_ed25519"');
+    ).toContain('  IdentityFile "/etc/stead/machine_ed25519"');
   });
 
   it('quotes and escapes an argument containing spaces or quotes', () => {
     const text = renderSshConfig({
-      knownHostsFile: '/srv/llame keys/pinned"x',
+      knownHostsFile: '/srv/stead keys/pinned"x',
       includeFile: '/home/me/my config',
     });
 
     expect(text).toContain(
-      String.raw`UserKnownHostsFile "/srv/llame keys/pinned\"x"`,
+      String.raw`UserKnownHostsFile "/srv/stead keys/pinned\"x"`,
     );
     expect(text).toContain('Include "/home/me/my config"');
   });
 
   it('states that the include supplies routes but not host-key checking', () => {
     const text = renderSshConfig(base);
-    expect(text).toContain('# llame SSH');
+    expect(text).toContain('# Stead SSH');
     expect(text).toContain('it cannot weaken these options');
   });
 
   it('ends with the include line and one final newline', () => {
     const text = renderSshConfig(base);
-    expect(text.endsWith('Include "/home/llame/.ssh/config"\n')).toBe(true);
+    expect(text.endsWith('Include "/home/stead/.ssh/config"\n')).toBe(true);
     expect(text.split('\n').at(-1)).toBe('');
   });
 });

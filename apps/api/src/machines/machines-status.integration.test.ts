@@ -20,8 +20,8 @@ import { CoreInfraModule } from '../core-infra.module';
 
 import { machinesStatus } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 
 import { MachinesController } from './machines.controller';
@@ -38,10 +38,10 @@ type SqlClient = ReturnType<typeof postgres>;
 
 /** The route details that must never reach a response. */
 const DESTINATION = 'box';
-const KNOWN_HOSTS_FILE = '/etc/llame/machine_known_hosts';
-const IDENTITY_FILE = '/etc/llame/machine_ed25519';
+const KNOWN_HOSTS_FILE = '/etc/stead/machine_known_hosts';
+const IDENTITY_FILE = '/etc/stead/machine_ed25519';
 
-function machineConfig(): LlameConfig {
+function machineConfig(): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     machines: {
@@ -81,7 +81,7 @@ d('machines_status RLS and GET /api/v1/machines', () => {
       imports: [CoreInfraModule, MachinesModule],
     })
       .overrideProvider(InstanceConfigService)
-      .useValue({ config: machineConfig(), productUserAgent: 'llame/test' })
+      .useValue({ config: machineConfig(), productUserAgent: 'stead/test' })
       .compile();
 
     closeModule = () => moduleRef.close();
@@ -267,7 +267,7 @@ d('machines_status RLS and GET /api/v1/machines', () => {
       DESTINATION,
       KNOWN_HOSTS_FILE,
       IDENTITY_FILE,
-      '/etc/llame',
+      '/etc/stead',
     ])
       expect(serialized).not.toContain(secret);
   });

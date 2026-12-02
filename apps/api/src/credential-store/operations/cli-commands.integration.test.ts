@@ -14,7 +14,7 @@ import { isString } from '@workspace/runtime-safety';
 import { z } from 'zod';
 
 import { CoreInfraModule } from '../../core-infra.module';
-import { BUILT_IN_DEFAULTS } from '../../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { PgBossQueueService } from '../../queue/pgboss-queue.service';
 import {
@@ -177,7 +177,7 @@ describe('credential CLI commands', () => {
         expectedVersion: row.version,
       });
     insertedIds.splice(0);
-    originalConfigPath = process.env.LLAME_CONFIG_PATH;
+    originalConfigPath = process.env.STEAD_CONFIG_PATH;
     tempDir = mkdtempSync(join(tmpdir(), 'credential-cli-'));
   });
 
@@ -192,8 +192,8 @@ describe('credential CLI commands', () => {
         ),
     );
 
-    if (originalConfigPath === undefined) delete process.env.LLAME_CONFIG_PATH;
-    else process.env.LLAME_CONFIG_PATH = originalConfigPath;
+    if (originalConfigPath === undefined) delete process.env.STEAD_CONFIG_PATH;
+    else process.env.STEAD_CONFIG_PATH = originalConfigPath;
     rmSync(tempDir, { recursive: true, force: true });
   });
 
@@ -431,7 +431,7 @@ describe('credential CLI commands', () => {
       path,
       JSON.stringify({ credentialStore: { keys: [alternateKey] } }),
     );
-    process.env.LLAME_CONFIG_PATH = path;
+    process.env.STEAD_CONFIG_PATH = path;
 
     const moduleRef = await Test.createTestingModule({
       imports: [CoreInfraModule, CredentialCommandModule],
@@ -453,7 +453,7 @@ describe('credential CLI commands', () => {
     await seed('missing-login-key', 'static');
     const path = join(tempDir, 'config-empty.jsonc');
     writeFileSync(path, JSON.stringify({ credentialStore: { keys: [] } }));
-    process.env.LLAME_CONFIG_PATH = path;
+    process.env.STEAD_CONFIG_PATH = path;
 
     const moduleRef = await Test.createTestingModule({
       imports: [CoreInfraModule, CredentialCommandModule],

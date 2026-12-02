@@ -50,7 +50,7 @@
     },
     {
       "key": "p09",
-      "text": "src/instance-config/llame.config.schema.json\n\"description\": \"Operator-owned instance configuration for llame (config-as-code, openspec/changes/in\n\"description\": \"Two or more distinct ids of configured engines; an entry that is itself an aggregate\n\"permissionClause\": {",
+      "text": "src/instance-config/stead.config.schema.json\n\"description\": \"Operator-owned instance configuration for stead (config-as-code, openspec/changes/in\n\"description\": \"Two or more distinct ids of configured engines; an entry that is itself an aggregate\n\"permissionClause\": {",
       "relevant": false
     },
     {

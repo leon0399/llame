@@ -173,7 +173,7 @@ and for how a harness separates provider identity from session correlation in it
    The operator contract exposes the same axis: a provider-level `package` with a per-model
    `package` override, a protocol-suffixed package list (`.../openai/chat`, `.../openai/responses`,
    `.../google-vertex/messages`, and others), and `anthropic-compatible` as a package distinct from
-   `anthropic`[^v2-docs-providers]. High confidence as the shape llame needs for #809;
+   `anthropic`[^v2-docs-providers]. High confidence as the shape Stead needs for #809;
    `anthropic-compatible` is also the documented way to say "Messages wire format at someone else's
    URL" (#339).
 3. **A hand-rolled provider layer.** `packages/llm` declares five dependencies and no `@ai-sdk/*`
@@ -201,7 +201,7 @@ and for how a harness separates provider identity from session correlation in it
    identity, beside the same affinity pair[^packages-core-src-session-model-request-ts-l237-l247].
    The legacy `x-opencode-project`/`-session`/`-request`/`-client` scheme also exists on `dev`, in
    the legacy request builder[^packages-opencode-src-session-llm-request-ts-l187-l201]. High
-   confidence that this is the separation llame's per-call headers want (#809): provider identity at
+   confidence that this is the separation Stead's per-call headers want (#809): provider identity at
    construction, session identity per request.
 5. **Cache identity derived from the session.** `promptCacheKey` is the session id minus its `ses_`
    prefix when it matches the `ses_<64 hex>` form (the raw id otherwise), passed through provider
@@ -227,7 +227,7 @@ and for how a harness separates provider identity from session correlation in it
    assigns it from the HTTP status alone (401/403, 429, 400/404/409/413/422, `>=500`) plus regexes
    over the truncated response body for content-policy and quota
    phrasings[^packages-llm-src-route-executor-ts-l225-l275][^packages-llm-src-route-executor-ts-l225-l266];
-   a structured provider `error.type` is never read. Moderate confidence as a comparison for llame's
+   a structured provider `error.type` is never read. Moderate confidence as a comparison for Stead's
    provider error mapping (#339).
 8. **A remote, auth-gated provider catalog.** The `opencode` provider fetches its catalog remotely
    behind device OAuth (`GET <server>/api/config` with the bearer token and an optional org
@@ -239,7 +239,7 @@ and for how a harness separates provider identity from session correlation in it
    into `provider.api` and `model.api`, applies per-model `provider.npm` overrides, copies per-model
    and per-variant headers and bodies into the request, maps `cost`, and disables a model when its
    catalog `status` is `deprecated` [^packages-core-src-plugin-provider-opencode-ts-l121-l171].
-   Moderate confidence as a boundary comparison: llame's provider configuration is local and static;
+   Moderate confidence as a boundary comparison: Stead's provider configuration is local and static;
    here routing arrives with the credential.
 9. **Go and Zen are catalog entries with a per-model wire, not client modes.** The two tiers differ
    only by base URL and package resolution: `opencode-go` is `@ai-sdk/openai-compatible` over

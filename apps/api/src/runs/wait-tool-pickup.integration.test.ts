@@ -36,7 +36,7 @@ type PickupCase =
 
 describe('wait settlement before cold wake pickup', () => {
   let harness: WorkerHarness | undefined;
-  const queueSchema = `${process.env.LLAME_TEST_SCHEMA_PREFIX ?? 'llame_t'}_wait_pickup_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  const queueSchema = `${process.env.STEAD_TEST_SCHEMA_PREFIX ?? 'stead_t'}_wait_pickup_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
 
   afterAll(async () => {
     await harness?.close();

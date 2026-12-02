@@ -82,7 +82,7 @@ describe('McpServerClient.connectStdio', () => {
   it('gives the child the declared env over the SDK base allowlist only', async () => {
     const envDumpPath = scratchFile('env.json');
     vi.stubEnv('SHELL', '/bin/from-parent');
-    vi.stubEnv('LLAME_STDIO_TEST_SECRET', 'must-not-leak');
+    vi.stubEnv('STEAD_STDIO_TEST_SECRET', 'must-not-leak');
     vi.stubEnv('TERM', undefined);
 
     {
@@ -107,8 +107,8 @@ describe('McpServerClient.connectStdio', () => {
       expect(childEnv.DECLARED_ONLY).toBe('declared-value');
       // Undefined allowlist variable is not fabricated.
       expect(childEnv.TERM).toBeUndefined();
-      // Anything else llame holds stays out of the child.
-      expect(childEnv.LLAME_STDIO_TEST_SECRET).toBeUndefined();
+      // Anything else Stead holds stays out of the child.
+      expect(childEnv.STEAD_STDIO_TEST_SECRET).toBeUndefined();
     }
   });
 
@@ -252,7 +252,7 @@ describe('McpServerClient.connectStdio', () => {
   });
 
   // Task 1.9 — protocol gate.
-  it('refuses a revision outside llame’s supported set and stops the child', async () => {
+  it('refuses a revision outside Stead’s supported set and stops the child', async () => {
     await expect(
       connect({ tools: [TOOL], protocolVersion: '2024-11-05' }),
     ).rejects.toMatchObject({ name: 'McpProtocolUnsupportedError' });
@@ -279,7 +279,7 @@ describe('McpServerClient.connectStdio', () => {
   // Task 1.11 — no shell interpretation.
   it('passes shell metacharacters through as literal arguments', async () => {
     const argvDumpPath = scratchFile('argv.json');
-    const hostile = '$(touch /tmp/llame-pwned); echo `whoami` && ls > /tmp/x';
+    const hostile = '$(touch /tmp/stead-pwned); echo `whoami` && ls > /tmp/x';
 
     const client = await connect(
       { tools: [TOOL], argvDumpPath },

@@ -18,7 +18,7 @@ import {
   type TenantRunner,
 } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import {
   EffortNotAvailableError,

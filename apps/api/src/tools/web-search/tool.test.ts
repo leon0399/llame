@@ -28,11 +28,11 @@ import {
 describe('web search tool declaration', () => {
   it('rejects an engine argument and defaults limit to ten', () => {
     expect(
-      webSearchInputSchema.safeParse({ query: 'llame', engine: 'brave' })
+      webSearchInputSchema.safeParse({ query: 'stead', engine: 'brave' })
         .success,
     ).toBe(false);
-    expect(webSearchInputSchema.parse({ query: 'llame' })).toEqual({
-      query: 'llame',
+    expect(webSearchInputSchema.parse({ query: 'stead' })).toEqual({
+      query: 'stead',
       limit: 10,
     });
   });
@@ -40,26 +40,26 @@ describe('web search tool declaration', () => {
   it('accepts a bounded objective and refuses an empty or over-long one', () => {
     expect(
       webSearchInputSchema.parse({
-        query: 'llame',
+        query: 'stead',
         objective: 'compare pgvector benchmarks',
       }),
     ).toEqual({
-      query: 'llame',
+      query: 'stead',
       objective: 'compare pgvector benchmarks',
       limit: 10,
     });
     expect(
-      webSearchInputSchema.safeParse({ query: 'llame', objective: '' }).success,
+      webSearchInputSchema.safeParse({ query: 'stead', objective: '' }).success,
     ).toBe(false);
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         objective: 'x'.repeat(2000),
       }).success,
     ).toBe(true);
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         objective: 'x'.repeat(2001),
       }).success,
     ).toBe(false);
@@ -67,32 +67,32 @@ describe('web search tool declaration', () => {
 
   it('accepts 1 to 20 unique engine ids and refuses duplicates', () => {
     expect(
-      webSearchInputSchema.parse({ query: 'llame', engines: ['brave', 'exa'] }),
-    ).toEqual({ query: 'llame', engines: ['brave', 'exa'], limit: 10 });
+      webSearchInputSchema.parse({ query: 'stead', engines: ['brave', 'exa'] }),
+    ).toEqual({ query: 'stead', engines: ['brave', 'exa'], limit: 10 });
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         engines: ['brave', 'brave'],
       }).success,
     ).toBe(false);
     expect(
-      webSearchInputSchema.safeParse({ query: 'llame', engines: [] }).success,
+      webSearchInputSchema.safeParse({ query: 'stead', engines: [] }).success,
     ).toBe(false);
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         engines: Array.from({ length: 21 }, (_unused, index) => `e${index}`),
       }).success,
     ).toBe(false);
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         engines: Array.from({ length: 20 }, (_unused, index) => `e${index}`),
       }).success,
     ).toBe(true);
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         engines: ['x'.repeat(65)],
       }).success,
     ).toBe(false);
@@ -103,13 +103,13 @@ describe('web search tool declaration', () => {
     // 64 astral characters is configured and must stay selectable.
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         engines: ['😀'.repeat(64)],
       }).success,
     ).toBe(true);
     expect(
       webSearchInputSchema.safeParse({
-        query: 'llame',
+        query: 'stead',
         engines: ['😀'.repeat(65)],
       }).success,
     ).toBe(false);
@@ -129,7 +129,7 @@ describe('web search tool declaration', () => {
     expect(webSearchTool.classification).toBe('read_only');
     expect(webSearchTool.timeoutSeconds).toBeUndefined();
     await expect(
-      webSearchTool.execute(context, { query: 'llame', limit: 10 }),
+      webSearchTool.execute(context, { query: 'stead', limit: 10 }),
     ).resolves.toEqual({
       status: 'error',
       type: 'web_search_failed',
@@ -248,7 +248,7 @@ it('forwards recency and the product user agent to the configured engine', async
       tenantDb: {
         runAs: () => Promise.reject(new Error('unused')),
       },
-      productUserAgent: 'llame/test',
+      productUserAgent: 'stead/test',
       webSearch: {
         engines: [
           {
@@ -264,7 +264,7 @@ it('forwards recency and the product user agent to the configured engine', async
 
     await expect(
       webSearchTool.execute(context, {
-        query: 'llame',
+        query: 'stead',
         recency: 'day',
         limit: 1,
       }),
@@ -279,7 +279,7 @@ it('forwards recency and the product user agent to the configured engine', async
       url instanceof Request ? url.url : url instanceof URL ? url.href : url;
 
     expect(new URL(requestUrl).searchParams.get('freshness')).toBe('pd');
-    expect(new Headers(init?.headers).get('User-Agent')).toBe('llame/test');
+    expect(new Headers(init?.headers).get('User-Agent')).toBe('stead/test');
   } finally {
     vi.unstubAllGlobals();
   }
@@ -317,7 +317,7 @@ it('forwards the objective to an engine that accepts one', async () => {
 
     await expect(
       webSearchTool.execute(context, {
-        query: 'llame',
+        query: 'stead',
         objective: 'compare pgvector benchmarks',
         limit: 5,
       }),
@@ -329,7 +329,7 @@ it('forwards the objective to an engine that accepts one', async () => {
 
     const body: unknown = JSON.parse(text);
     expect(body).toMatchObject({
-      query: 'llame',
+      query: 'stead',
       objective: 'compare pgvector benchmarks',
     });
   } finally {
@@ -394,12 +394,12 @@ it('wires aggregate children and merges their results', async () => {
     };
 
     await expect(
-      webSearchTool.execute(context, { query: 'llame', limit: 10 }),
+      webSearchTool.execute(context, { query: 'stead', limit: 10 }),
     ).resolves.toStrictEqual({
       status: 'success',
       kind: 'results',
       engine: 'mix',
-      query: 'llame',
+      query: 'stead',
       results: [
         { title: 'First', url: 'https://example.test/u1' },
         { title: 'Third', url: 'https://example.test/u3' },
@@ -493,7 +493,7 @@ it('refuses an unknown selected engine before any request', async () => {
 
     await expect(
       webSearchTool.execute(context, {
-        query: 'llame',
+        query: 'stead',
         engines: ['bing'],
         limit: 10,
       }),
@@ -559,7 +559,7 @@ it('runs only the engine the call selects, also an aggregate child', async () =>
 
     await expect(
       webSearchTool.execute(context, {
-        query: 'llame',
+        query: 'stead',
         engines: ['second'],
         limit: 10,
       }),
@@ -745,7 +745,7 @@ it('removes the results a read reject clause matches and counts them in the firs
     const policy = compileToolPermissionMap(REJECTING_READ, 'test-policy');
 
     const output = await webSearchTool.execute(searchContext(policy), {
-      query: 'llame',
+      query: 'stead',
       limit: 10,
     });
 
@@ -784,7 +784,7 @@ it('removes a result by the canonical URL the output shows', async () => {
     const policy = compileToolPermissionMap(REJECTING_READ, 'test-policy');
 
     const output = await webSearchTool.execute(searchContext(policy), {
-      query: 'llame',
+      query: 'stead',
       limit: 10,
     });
 
@@ -815,7 +815,7 @@ it.each(KEEPING_READ_GROUPS)(
       const policy = compileToolPermissionMap({ read }, 'test-policy');
 
       const output = await webSearchTool.execute(searchContext(policy), {
-        query: 'llame',
+        query: 'stead',
         limit: 10,
       });
 
@@ -844,7 +844,7 @@ it('keeps a rejected host in the bypass mode and discloses no note', async () =>
 
     const output = await webSearchTool.execute(
       searchContext(policy, { mode: 'bypass' }),
-      { query: 'llame', limit: 10 },
+      { query: 'stead', limit: 10 },
     );
 
     expect(output).toMatchObject({
@@ -1069,7 +1069,7 @@ it('asks each engine for the fetch size and clamps it to the vendor maximum', as
       },
     };
 
-    await webSearchTool.execute(context, { query: 'llame', limit: 10 });
+    await webSearchTool.execute(context, { query: 'stead', limit: 10 });
 
     const [url] = fetch.mock.calls[0] ?? [];
 
@@ -1118,7 +1118,7 @@ it('passes a fetch size below the vendor maximum through unchanged', async () =>
       },
     };
 
-    await webSearchTool.execute(context, { query: 'llame', limit: 5 });
+    await webSearchTool.execute(context, { query: 'stead', limit: 5 });
 
     const body: unknown = JSON.parse(
       await new Response(fetch.mock.calls[0]?.[1]?.body ?? null).text(),
@@ -1177,7 +1177,7 @@ it('cuts the aggregate merge to the fetch size', async () => {
     };
 
     const result = await webSearchTool.execute(context, {
-      query: 'llame',
+      query: 'stead',
       limit: 5,
     });
 

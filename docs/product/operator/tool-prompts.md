@@ -10,12 +10,12 @@ behavior:
 
 # Tool prompt templates
 
-llame ships a Markdown description for each of its own tools and renders it for
+Stead ships a Markdown description for each of its own tools and renders it for
 every execution attempt. An operator can replace any description with a template
 file, instance-wide or for a single model. The same template subset that renders
 `systemPromptFile` renders these, against the same variable projection.
 
-The llame-owned tool ids are `bash`, `edit`, `enter_workspace`,
+The Stead-owned tool ids are `bash`, `edit`, `enter_workspace`,
 `exit_workspace`, `grep`, `knowledge_search`, `read`,
 `search_conversations`, `stop`, `wait`, `web_search`, and `write`. MCP tool
 descriptions come from their server and are never templated. `chat://` uses the
@@ -50,7 +50,7 @@ description and never clears a lower-priority source. Only an advertised tool is
 rendered: a description for a tool the instance does not allow is validated but
 never sent.
 
-Keys must name a registered llame-owned tool id. An MCP id, a wildcard, a
+Keys must name a registered Stead-owned tool id. An MCP id, a wildcard, a
 typo, or the removed `conversation_read` id fails startup of the process that
 reads the files. Remove old `conversation_read` entries from both
 `tools.promptFiles` and `models[].toolPromptFiles` during the tool cutover.
@@ -171,7 +171,7 @@ empty.
 
 ## Validation
 
-Configuration shape is checked wherever `llame.config.jsonc` loads:
+Configuration shape is checked wherever `stead.config.jsonc` loads:
 `tools.promptFiles` and `models[].toolPromptFiles` must be objects whose keys
 are non-empty strings and whose values are non-empty strings or `null`.
 
@@ -180,7 +180,7 @@ starts — the API does this too while Run consumers are co-located, as does eac
 dedicated worker. Each of these fails that process's startup, with no fallback
 to the packaged text:
 
-- a key that is not a registered llame-owned tool id;
+- a key that is not a registered Stead-owned tool id;
 - a missing, unreadable, non-regular, or empty file;
 - an unsupported construct, named in the error with its configuration path;
 - a file that can render empty, named in the error with its configuration path.
@@ -267,7 +267,7 @@ checkpoint.
 
 | Symptom                                       | Check                                                                                                                         |
 | --------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Startup rejects a tool id                     | The key is not one of the llame-owned ids listed above; MCP ids are never valid                                               |
+| Startup rejects a tool id                     | The key is not one of the Stead-owned ids listed above; MCP ids are never valid                                               |
 | Startup rejects a path                        | Relative paths resolve against the config file's directory; the file exists, is readable, is a regular file, and is not empty |
 | Startup rejects a construct                   | The template uses a path, helper, or output form outside the subset above                                                     |
 | A Run fails with `description rendered empty` | The description's text is gated on a tool that is not advertised for that attempt                                             |

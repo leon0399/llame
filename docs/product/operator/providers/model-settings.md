@@ -20,14 +20,14 @@ from that adapter's documentation. Examples include `reasoningSummary` on the
 Responses wire, `reasoningEffort` on Chat Completions, and
 `thinking`/`effort`/`cacheControl` on the Messages wire.
 
-llame places the options under the wire's provider-options namespace. It uses
+Stead places the options under the wire's provider-options namespace. It uses
 `openai` on the Responses wire and `anthropic` on Messages. On Chat Completions,
-llame camel-cases the configured provider name. For example, it uses
+Stead camel-cases the configured provider name. For example, it uses
 `openaiCompletions` for `openai-completions` and `opencodeGo` for OpenCode Go.
 
 Boot validates only the shape. The value must be an object. Any string value at
 any depth that uses `{env:...}` or `{path:...}` syntax fails startup before
-token resolution. The object is not a credential channel. llame never redacts
+token resolution. The object is not a credential channel. Stead never redacts
 its contents.
 
 Every request composes four layers, in order of highest priority:
@@ -57,7 +57,7 @@ Per-request defaults include these settings:
 
 Objects merge recursively, key by key. Arrays and scalars replace the value
 beneath them. At any depth, `null` removes a default but never an invariant.
-Before composition, llame strips keys that would change the request rather than
+Before composition, Stead strips keys that would change the request rather than
 how the model answers.
 
 - Responses wire keys: `conversation`, `previousResponseId`, `instructions`,
@@ -99,9 +99,9 @@ requests no encrypted reasoning content.
 ## Output limit
 
 `models[].maxOutputTokens` accepts an optional positive integer or whole-value
-interpolation token, like `contextWindowTokens`. llame validates the resolved
+interpolation token, like `contextWindowTokens`. Stead validates the resolved
 value. A non-positive or non-integer value fails startup and names the model id
-and field. llame sends the value as each request's `maxOutputTokens` setting.
+and field. Stead sends the value as each request's `maxOutputTokens` setting.
 When the field is absent, the adapter's own default applies.
 
 The Responses adapter sends the setting as `max_output_tokens`. The Chat
@@ -140,7 +140,7 @@ thinking but drop its display. A budget-only model gets manual thinking through
 `{ "thinking": { "type": "enabled", "budgetTokens": N } }`. An operator can
 turn thinking off with `{ "thinking": { "type": "disabled" } }`.
 
-Two documented ceilings apply. First, llame's drop-on-prefix-mismatch
+Two documented ceilings apply. First, Stead's drop-on-prefix-mismatch
 instruction is carried only on the adaptive shape emitted by the pinned
 adapter. An entry that declares no `reasoning` sends no thinking configuration
 and no instruction. An operator override to a manual-budget or disabled shape
@@ -159,11 +159,11 @@ adapter forwards an operator `effort` unchanged when the entry declares no
 
 When thinking is disabled on a model that the adapter knows rejects that
 combination, the adapter may lower `xhigh` or `max` to `high` with a warning.
-The Run surfaces the warning. llame does not retry or rewrite the request.
+The Run surfaces the warning. Stead does not retry or rewrite the request.
 
 Prompt caching is the other default. Every request carries top-level ephemeral
 cache control with the provider's 5-minute lifetime. The provider places and
-moves the breakpoint. llame authors no block-level breakpoints. Replace the
+moves the breakpoint. Stead authors no block-level breakpoints. Replace the
 default with the provider's longer lifetime, or set `cacheControl: null` to
 remove it for a gateway that rejects the option. A gateway that ignores the
 option serves the request without caching.
@@ -182,7 +182,7 @@ field existed.
 
 The adapter uses provider-reported counts. It never infers or backfills them.
 A turn that reports no count records zero. If an endpoint reports cache-read
-plus cache-write counts above its input total, llame bounds the uncached term
+plus cache-write counts above its input total, Stead bounds the uncached term
 to zero rather than allowing a negative cost. A model entry without
 `pricingUsdPer1M` keeps its unknown-cost contract (`costUsd: null`).
 

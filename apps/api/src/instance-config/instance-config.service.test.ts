@@ -9,20 +9,20 @@ let tempDir: string;
 let originalConfigPath: string | undefined;
 
 beforeEach(() => {
-  originalConfigPath = process.env.LLAME_CONFIG_PATH;
-  tempDir = mkdtempSync(path.join(tmpdir(), 'llame-instance-config-service-'));
-  process.env.LLAME_CONFIG_PATH = path.join(tempDir, 'llame.config.json');
+  originalConfigPath = process.env.STEAD_CONFIG_PATH;
+  tempDir = mkdtempSync(path.join(tmpdir(), 'stead-instance-config-service-'));
+  process.env.STEAD_CONFIG_PATH = path.join(tempDir, 'stead.config.json');
 });
 
 afterEach(() => {
-  if (originalConfigPath === undefined) delete process.env.LLAME_CONFIG_PATH;
-  else process.env.LLAME_CONFIG_PATH = originalConfigPath;
+  if (originalConfigPath === undefined) delete process.env.STEAD_CONFIG_PATH;
+  else process.env.STEAD_CONFIG_PATH = originalConfigPath;
   rmSync(tempDir, { recursive: true, force: true });
 });
 
 describe('InstanceConfigService', () => {
   it('reports a resolved config file when it exists', () => {
-    const configPath = process.env.LLAME_CONFIG_PATH;
+    const configPath = process.env.STEAD_CONFIG_PATH;
 
     if (configPath === undefined) throw new Error('config path missing');
 
@@ -35,7 +35,7 @@ describe('InstanceConfigService', () => {
   });
 
   it('reports a resolved config file as absent when it does not exist', () => {
-    const configPath = process.env.LLAME_CONFIG_PATH;
+    const configPath = process.env.STEAD_CONFIG_PATH;
 
     if (configPath === undefined) throw new Error('config path missing');
 

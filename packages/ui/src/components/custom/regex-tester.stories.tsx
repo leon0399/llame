@@ -3,7 +3,7 @@ import { expect, userEvent, waitFor, within } from "storybook/test";
 
 import { ModelOutputStreamdown } from "./model-output-streamdown.js";
 
-// The regex tester has no docs example to transcribe — it is a llame
+// The regex tester has no docs example to transcribe — it is a Stead
 // feature (modeled on Linear's regex tester) woven through ModelOutputStreamdown:
 // a remark pass wraps prose/inline-code literals, the Shiki wrapper marks
 // code-block literals, and RegexTesterProvider hosts the shared menu/tester

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { DoiWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { DoiWebAdapterConfig } from '../../../../instance-config/stead-config';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';
 
 /** OpenAlex: keyless scholarly metadata, abstracts included, for Crossref

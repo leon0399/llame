@@ -12,7 +12,7 @@ import {
  * and that the built runtime can read, normalize, and render it.
  */
 const prompt = createModelPromptLoader({
-  configPath: path.resolve(process.cwd(), 'llame.config.jsonc'),
+  configPath: path.resolve(process.cwd(), 'stead.config.jsonc'),
 });
 
 const model = {
@@ -110,7 +110,7 @@ import '../git-state/git-state-render';
 // Importing the discovery renderer proves its packaged document is copied.
 import '../projects/project-document';
 
-// Verify the built runtime reads llame's version from the manifest beside
+// Verify the built runtime reads Stead's version from the manifest beside
 // dist/ (design D6 of openspec/changes/opencode-go-provider). The call makes
 // `product-identity` resolve `apps/api/package.json` from its own compiled
 // location — `dist/instance-config` here — so a deployment layout that drops

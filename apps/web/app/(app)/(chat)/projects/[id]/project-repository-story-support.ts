@@ -18,11 +18,11 @@ import {
 
 const AT = "2026-10-24T10:00:00.000Z";
 
-export const llame: RepositoryResponse = {
+export const stead: RepositoryResponse = {
   id: "r1",
   ownerUserId: "u1",
-  displayName: "llame",
-  canonicalRemote: "github.com/leon0399/llame",
+  displayName: "stead",
+  canonicalRemote: "github.com/usestead/stead",
   createdAt: AT,
   updatedAt: AT,
 };
@@ -43,7 +43,7 @@ export function link(
     id: `link-${overrides.repositoryId}`,
     ownerUserId: "u1",
     projectId: "p1",
-    alias: "llame",
+    alias: "stead",
     isPrimary: false,
     isolation: "inherit",
     defaults: [],
@@ -75,21 +75,21 @@ export function checkout(
 /** The host is a Machine like any other, so its clone is a locator too. */
 export const hostClone = checkout({
   id: "c1",
-  path: "machine://host/home/leo/src/llame",
+  path: "machine://host/home/leo/src/stead",
 });
 
 export const devboxClone = checkout({
   id: "c4",
   executorId: "devbox",
-  path: "machine://devbox/home/box/work/llame",
+  path: "machine://devbox/home/box/work/stead",
 });
 
 export const clearFieldWorktree = checkout({
   id: "c2",
   kind: "worktree",
   parentCheckoutId: "c1",
-  path: "machine://host/home/leo/src/.llame-worktrees/llame/clear-field-0192",
-  branch: "llame/clear-field-0192",
+  path: "machine://host/home/leo/src/.stead-worktrees/stead/clear-field-0192",
+  branch: "stead/clear-field-0192",
   origin: "created",
   chatIds: ["chat-1", "chat-2"],
   leaseChatId: "chat-1",

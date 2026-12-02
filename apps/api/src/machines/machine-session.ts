@@ -260,7 +260,7 @@ export class MachineSession {
     if (trace.baggage !== undefined) headers.set('baggage', trace.baggage);
 
     if (options.envelope?.toolCallId !== undefined)
-      headers.set('x-llame-tool-call-id', options.envelope.toolCallId);
+      headers.set('x-stead-tool-call-id', options.envelope.toolCallId);
 
     const callOptions: CallOptions = {
       headers,

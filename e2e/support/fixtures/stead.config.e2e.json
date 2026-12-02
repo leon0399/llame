@@ -1,6 +1,6 @@
 {
-  "$schema": "../../../apps/api/src/instance-config/llame.config.schema.json",
-  // E2E instance config (referenced via LLAME_CONFIG_PATH in
+  "$schema": "../../../apps/api/src/instance-config/stead.config.schema.json",
+  // E2E instance config (referenced via STEAD_CONFIG_PATH in
   // playwright.config.ts). Model selection is by opaque catalog id; the mock
   // model server answers any /chat/completions regardless of the provider
   // model id, so any valid catalog ids work here.
@@ -150,7 +150,7 @@
     }
   },
   "knowledge": {
-    "root": "{env:E2E_KNOWLEDGE_ROOT:-/tmp/llame-e2e-knowledge}"
+    "root": "{env:E2E_KNOWLEDGE_ROOT:-/tmp/stead-e2e-knowledge}"
   },
   // fullyParallel browser workers need real `runs` concurrency (the default
   // profile's 1 backs up past assertion timeouts); poolSize >= concurrency

@@ -9,7 +9,7 @@ import { CredentialResolver } from '../credential-store/credential-resolver';
 import { CredentialUnusableError } from '../credential-store/credential-refresh-options';
 import type { CredentialRefreshOptions } from '../credential-store/credential-refresh-options';
 import { StoredCredentialRepository } from '../credential-store/stored-credential.repository';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import { processEnvironment } from '../tools/env';
 

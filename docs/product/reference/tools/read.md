@@ -296,7 +296,7 @@ fails with `not_found`, and the target is not read.
 
 An `ssh://` read runs on an external host as its login user, over the operator's
 SSH configuration and the instance's SSH identity, with no sandbox and no
-isolation between llame users. It returns UTF-8 text up to 1 MiB with the same
+isolation between Stead users. It returns UTF-8 text up to 1 MiB with the same
 selectors and line numbers as a local read, or one level of the directory in the
 local listing form, capped at 1,000 entries with a line saying more exist; a
 larger file is `file_too_large`, and a FIFO, socket, or device is

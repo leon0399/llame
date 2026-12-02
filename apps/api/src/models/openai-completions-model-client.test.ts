@@ -54,8 +54,8 @@ const messages = [
  */
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 const PROVIDER_USAGE = {
   inputTokens: {
@@ -333,7 +333,7 @@ describe('createOpenAICompletionsModelClient — Chat Completions request shape 
       client.streamText({ chat: CHAT, messages }).text,
     ).resolves.toBe('answer');
 
-    // No allow-list: llame neither validates nor rewrites the key, so the
+    // No allow-list: Stead neither validates nor rewrites the key, so the
     // adapter drops or forwards it under its own ceiling (D5).
     expect(model.doStreamCalls[0]?.providerOptions).toEqual({
       openaiCompletions: { future_option: { nested: [1, 2, 3] } },
@@ -553,7 +553,7 @@ describe('createOpenAICompletionsModelClient — structured output (design D4)',
     });
 
     // The reserved wire seats never reach the composed object, so the request
-    // still runs llame's forced tool choice on the entry's own model.
+    // still runs Stead's forced tool choice on the entry's own model.
     expect(generateCall?.providerOptions).toEqual({
       openaiCompletions: { user: 'run-owner' },
     });
@@ -572,16 +572,16 @@ describe('createOpenAICompletionsModelClient — structured output (design D4)',
     expect(generateCall?.maxOutputTokens).toBe(2048);
   });
 
-  it("keeps llame's token leading the value on the forced-tool structured request (design D6)", async () => {
+  it("keeps Stead's token leading the value on the forced-tool structured request (design D6)", async () => {
     const { generateCall } = await generateTitle({
-      userAgent: 'llame/9.9.9-canary',
+      userAgent: 'stead/9.9.9-canary',
     });
 
     // The AI SDK gives this path its own `ai/<version>` User-Agent, which
-    // replaces a provider-level header: llame's per-call token leads the value
+    // replaces a provider-level header: Stead's per-call token leads the value
     // instead, with the SDK's token following it.
     expect(generateCall?.headers?.['user-agent']).toMatch(
-      /^llame\/9\.9\.9-canary ai\//,
+      /^stead\/9\.9\.9-canary ai\//,
     );
   });
 
@@ -595,17 +595,17 @@ describe('createOpenAICompletionsModelClient — structured output (design D4)',
 
     // The renderer names one header and reads the request's own Chat identity,
     // so the structured path — the one every title generation takes — carries
-    // the identity beside llame's token instead of dropping it.
+    // the identity beside Stead's token instead of dropping it.
     expect(generateCall?.headers).toMatchObject({
       'x-test-session': `main:${CHAT.id}`,
     });
     expect(generateCall?.headers?.['user-agent']).toMatch(
-      /^llame\/0\.0\.0-test( |$)/,
+      /^stead\/0\.0\.0-test( |$)/,
     );
   });
 });
 
-describe("createOpenAICompletionsModelClient — llame's product identity (design D6)", () => {
+describe("createOpenAICompletionsModelClient — Stead's product identity (design D6)", () => {
   it("carries the configured token on the streaming request's user-agent", async () => {
     const fetchMock = vi
       .fn<typeof globalThis.fetch>()
@@ -634,7 +634,7 @@ describe("createOpenAICompletionsModelClient — llame's product identity (desig
         modelId: 'system:deepseek:deepseek-chat',
         contextWindowTokens: 128_000,
         baseUrl: 'https://api.deepseek.com/v1',
-        userAgent: 'llame/9.9.9-canary',
+        userAgent: 'stead/9.9.9-canary',
         requestHeaders: {},
       });
 
@@ -647,7 +647,7 @@ describe("createOpenAICompletionsModelClient — llame's product identity (desig
       );
       const [, init] = fetchMock.mock.calls[0] ?? [];
       expect(new Headers(init?.headers).get('user-agent')).toMatch(
-        /^llame\/9\.9\.9-canary( |$)/,
+        /^stead\/9\.9\.9-canary( |$)/,
       );
     } finally {
       globalThis.fetch = previousFetch;
@@ -960,7 +960,7 @@ describe('createOpenAICompletionsModelClient — operator headers on both paths'
         baseUrl: 'https://api.deepseek.com/v1',
         userAgent: USER_AGENT,
         requestHeaders: {
-          'x-litellm-tags': [{ literal: 'llame' }],
+          'x-litellm-tags': [{ literal: 'stead' }],
           'User-Agent': [{ literal: 'acme-gateway-client/1' }],
           'X-Session-Id': [{ session: true }],
         },
@@ -979,7 +979,7 @@ describe('createOpenAICompletionsModelClient — operator headers on both paths'
         'x-session-id',
       ]);
       expect(new Headers(streamingInit?.headers).get('x-litellm-tags')).toBe(
-        'llame',
+        'stead',
       );
       expect(new Headers(streamingInit?.headers).get('x-session-id')).toBe(
         CHAT.id,
@@ -1038,7 +1038,7 @@ describe('createOpenAICompletionsModelClient — operator headers on both paths'
         'x-session-id',
       ]);
       expect(new Headers(structuredInit?.headers).get('x-litellm-tags')).toBe(
-        'llame',
+        'stead',
       );
       expect(new Headers(structuredInit?.headers).get('x-session-id')).toBe(
         `title:${CHAT.id}`,
@@ -1118,7 +1118,7 @@ describe('createOpenAICompletionsModelClient — reasoning deltas and the tool l
 
     // The follow-up request of the same turn carries the prior assistant
     // reasoning for the adapter to re-inject as `reasoning_content` (D5/D15);
-    // llame adds no request field of its own.
+    // Stead adds no request field of its own.
     const followUpAssistant = model.doStreamCalls[1]?.prompt.find(
       (message) => message.role === 'assistant',
     );

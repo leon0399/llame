@@ -1,4 +1,4 @@
-# llame current architecture
+# Stead current architecture
 
 **Status:** Current cross-cutting contract. Updated 2026-10-06.
 
@@ -8,7 +8,7 @@ This file records system boundaries and invariants that span capabilities. It is
 
 | Question                        | Source of truth                                               |
 | ------------------------------- | ------------------------------------------------------------- |
-| What llame is and what runs now | [README.md](README.md)                                        |
+| What Stead is and what runs now | [README.md](README.md)                                        |
 | Product direction and deferrals | [VISION.md](VISION.md)                                        |
 | Sequenced unshipped work        | [ROADMAP.md](ROADMAP.md) and linked GitHub issues             |
 | Shipped history                 | [CHANGELOG.md](CHANGELOG.md)                                  |
@@ -24,7 +24,7 @@ When prose conflicts with code or a capability spec, treat the prose as stale an
 
 ## 1. Product boundary
 
-llame currently provides authenticated multi-user Chats, durable agentic Runs, operator-configured models, owner-only Projects, hybrid Chat search, owner-scoped personal Markdown Knowledge reads, and a bounded tool loop over Chats, Knowledge, configured native file, and operator-configured remote MCP tools.
+Stead currently provides authenticated multi-user Chats, durable agentic Runs, operator-configured models, owner-only Projects, hybrid Chat search, owner-scoped personal Markdown Knowledge reads, and a bounded tool loop over Chats, Knowledge, configured native file, and operator-configured remote MCP tools.
 
 A Project currently groups one owner's Chats and supplies its literal
 owner-authored instructions to their Runs at execution time. It does not grant
@@ -70,7 +70,7 @@ Authorization fails closed. Tenant-owned tables use PostgreSQL RLS with `ENABLE`
 
 ### 7.1 External identities
 
-External identity mappings bind a provider subject to one llame user. They are an identity primitive, not a channel permission grant.
+External identity mappings bind a provider subject to one Stead user. They are an identity primitive, not a channel permission grant.
 
 ### 7.2 Organizational access
 
@@ -178,7 +178,7 @@ model request or a tool call is in flight, and only when the Run's
 for the step end or final answer, as a steer does. Each tool declares an
 interrupt fate: `cancel` for `read_only` tools, `bash`, and every MCP tool,
 `finish` for every other tool (`background` is reserved). The executor settles
-each open call once, marked `llame.interrupted`: a call that never started as
+each open call once, marked `stead.interrupted`: a call that never started as
 `cancelled`, a `read_only` call as `cancelled`, `bash` under its cancellation
 rules, and a sent MCP call as `outcome_unknown` with a recorded `native.result`.
 It waits for `finish` calls, and for `bash` within its grace. The delivery
@@ -203,7 +203,7 @@ with the same reply and no notice.
 
 Run progress is an append-only event stream. Clients subscribe, reconnect, and replay; they do not own execution state. Tool activity and outcomes persist for history reconstruction.
 
-The stream bridge writes a Run's events to the client as AG-UI events over SSE: the Chat is the thread and the Run is the run. It emits `RUN_STARTED` with the Run id when the stream subscribes, before any event poll, so Stop can cancel from acceptance; the stream ends at `RUN_FINISHED`, or at `RUN_ERROR` for a failed or expired Run. llame's notices, reply metadata, and a delivery travel as `llame.*` `CUSTOM` events. See [`run-cancellation`](openspec/specs/run-cancellation/spec.md), which still names the stream this replaces.
+The stream bridge writes a Run's events to the client as AG-UI events over SSE: the Chat is the thread and the Run is the run. It emits `RUN_STARTED` with the Run id when the stream subscribes, before any event poll, so Stop can cancel from acceptance; the stream ends at `RUN_FINISHED`, or at `RUN_ERROR` for a failed or expired Run. Stead's notices, reply metadata, and a delivery travel as `stead.*` `CUSTOM` events. See [`run-cancellation`](openspec/specs/run-cancellation/spec.md), which still names the stream this replaces.
 
 Persisted event families currently cover Run lifecycle (`run.created`, `run.started`, terminal `run.*`), model activity (`model.requested`, `model.delta`, `model.completed`), `reasoning.delta`, tool activity (`tool.requested`, `tool.started`, `tool.completed`), `run.step_cap_reached`, and `run.delivered`, which records that a delivery moved the Run to a new user message (`messageId`, `deliveryIds`, `cause`, `stoppedCalls`, and the `attemptId` of the new segment).
 
@@ -215,13 +215,13 @@ Persisted event families currently cover Run lifecycle (`run.created`, `run.star
 
 Every Chat message executes through pg-boss and `RunExecutionService`; there is no inline request-thread mode. A no-HTTP worker entrypoint ships, and worker profiles support co-located consumers. See [`durable-runs`](openspec/specs/durable-runs/spec.md), [`job-queue`](openspec/specs/job-queue/spec.md), and [docs/product/operator/scaling.md](docs/product/operator/scaling.md).
 
-All current workers coordinate through the same installation's queue and database authority. The experimental remote Machine path is a tool-execution transport: a worker attaches to the box's `llame-machine` daemon over SSH and keeps execution authority for the Run; commands run as daemon jobs that outlive the connection. No Node Protocol, Node enrollment, tunneled or dial-out executor API, Workspace mount handoff, or cross-node execution-authority transfer ships.
+All current workers coordinate through the same installation's queue and database authority. The experimental remote Machine path is a tool-execution transport: a worker attaches to the box's `stead-machine` daemon over SSH and keeps execution authority for the Run; commands run as daemon jobs that outlive the connection. No Node Protocol, Node enrollment, tunneled or dial-out executor API, Workspace mount handoff, or cross-node execution-authority transfer ships.
 
 `executeRun` returns one result whose `consumeStream()` drains every segment and resolves only when the Run is terminal. Each model client ORs the executor's `stopWhenExtra` condition into its own `stopWhen`; after a step's tool calls settle, the condition runs one owner-scoped query for a pending `steer` or `interrupt` item and for `cancel_requested_at`, so a cancellation that no signal delivered is found at the step end. A stop that this condition caused ends the model call, not the Run: the delivery transaction runs, and the delivered message starts a new attempt of the same Run in the same worker with no new claim. When the items are gone by then (the owner withdrew them), the executor sends another model request over the same reply. The step cap counts the steps of one segment, and the worker's wall-clock budget and execution ceiling count from the claim, so a delivery restarts neither. Every attempt, a crash retry included, reads the Run's current `message_id` from the Run row, not the message in the job. Recovery reads the current segment only: `hasMutation` and the reply finalizer's rebuild consider the events after the latest `run.delivered`, and the finalizer reaches the reply through the moved `message_id`, so an earlier segment's reply never changes. A cancellation recorded after a delivery and before the next segment's first request settles the Run `cancelled` and leaves the delivered message without a reply.
 
 ### 9.6 Queue delivery and recovery
 
-Infrastructure failures retry under bounded queue policy; exhausted jobs dead-letter. Native queue heartbeat recovers dead workers, terminal Run writes are first-writer-wins, and failed enqueue cannot leave a Chat permanently blocked. Every cancel path (the Run's cancel request, Chat deletion, and a superseded Run) records the cancellation and sends `{runId, kind}` on the Postgres `llame_run_control` channel in the same transaction, delivered on commit. Each process that consumes `runs` listens on that channel, confirms the recorded cancellation in the Run owner's tenant scope before it aborts the Run it executes, and on every reconnect re-reads the Runs it executes, so a cancellation reaches an in-flight model request or tool call in a dedicated worker as in a co-located process, and a lost notification is still caught. See [`job-queue`](openspec/specs/job-queue/spec.md) and [`durable-runs`](openspec/specs/durable-runs/spec.md).
+Infrastructure failures retry under bounded queue policy; exhausted jobs dead-letter. Native queue heartbeat recovers dead workers, terminal Run writes are first-writer-wins, and failed enqueue cannot leave a Chat permanently blocked. Every cancel path (the Run's cancel request, Chat deletion, and a superseded Run) records the cancellation and sends `{runId, kind}` on the Postgres `stead_run_control` channel in the same transaction, delivered on commit. Each process that consumes `runs` listens on that channel, confirms the recorded cancellation in the Run owner's tenant scope before it aborts the Run it executes, and on every reconnect re-reads the Runs it executes, so a cancellation reaches an in-flight model request or tool call in a dedicated worker as in a co-located process, and a lost notification is still caught. See [`job-queue`](openspec/specs/job-queue/spec.md) and [`durable-runs`](openspec/specs/durable-runs/spec.md).
 
 ### 9.7 Immutable model context
 
@@ -249,9 +249,9 @@ Reserved delimiters are neutralized on the user and tool rails so untrusted cont
 
 The current Run loop interleaves model output with tool calls within an operator step cap. The code-owned tools include `search_conversations` for keyword and timeline discovery, native `read` for `chat://` collection, index, and message resources, the personal Knowledge readers, `web_search`, and the opt-in native file tools. Operators may also configure instance-scoped Streamable HTTP MCP servers through the restart-applied top-level `mcpServers` map. A tool's input schema may be declared as either Zod (code-authored) or JSON Schema (external sources), with ajv-backed dialect-aware validation; malformed or unsupported declarations refuse only that tool before it enters the attempt's admitted tool catalog.
 
-Native `read` on an `http:` or `https:` locator and `web_search` are the only code-owned web tools; `model-hosted` search requests use only the referenced, operator-configured provider endpoint. Host `bash` retains the llame process's network access. Other external network operations stay on the operator-configured MCP path, through the restart-applied top-level `mcpServers` map.
+Native `read` on an `http:` or `https:` locator and `web_search` are the only code-owned web tools; `model-hosted` search requests use only the referenced, operator-configured provider endpoint. Host `bash` retains the Stead process's network access. Other external network operations stay on the operator-configured MCP path, through the restart-applied top-level `mcpServers` map.
 
-Remote ids are stable `mcp__<server>__<tool>` names. Only exact ids in `tools.allowed`, or exact ids matched by a validated MCP namespace wildcard, may be advertised or executed. An MCP allowlist entry selects eligibility; it is not an attestation about an operation's effects. MCP tools are classified `unverified`, and every call also requires an applicable `tools.permissions` group. Write, send, delete, execute, financial, and administrative MCP operations are permitted only when both gates accept them. Two transports ship: remote Streamable HTTP, and local stdio servers llame runs as child processes. Supported protocol revisions are the session-capable `2025-03-26`, `2025-06-18`, and `2025-11-25` on both; sessionless MCP `2026-07-28` and deprecated HTTP+SSE do not ship. A stdio child receives only its declared `env` over the MCP SDK's base allowlist — llame's own environment is not passed through — and executes unsandboxed as the llame user.
+Remote ids are stable `mcp__<server>__<tool>` names. Only exact ids in `tools.allowed`, or exact ids matched by a validated MCP namespace wildcard, may be advertised or executed. An MCP allowlist entry selects eligibility; it is not an attestation about an operation's effects. MCP tools are classified `unverified`, and every call also requires an applicable `tools.permissions` group. Write, send, delete, execute, financial, and administrative MCP operations are permitted only when both gates accept them. Two transports ship: remote Streamable HTTP, and local stdio servers Stead runs as child processes. Supported protocol revisions are the session-capable `2025-03-26`, `2025-06-18`, and `2025-11-25` on both; sessionless MCP `2026-07-28` and deprecated HTTP+SSE do not ship. A stdio child receives only its declared `env` over the MCP SDK's base allowlist — Stead's own environment is not passed through — and executes unsandboxed as the Stead user.
 
 Each API or worker process eagerly owns independent clients and sessions for
 each operator-configured server. Workspace MCP clients are separate per-Chat
@@ -315,7 +315,7 @@ Machine are serialized by its daemon, including symlink aliases; other processes
 external editors are outside that guarantee. A `file://` or minimal `file:` URL is decoded to its absolute path before native dispatch; the decoded path is the canonical identity for permissions, Machine binding, and the result `path`, which is reported as a `machine://` locator. A
 `kb://<space-id>/<path>[:selector]` locator instead resolves through the
 trusted Run owner's current Knowledge Space access on every call, under RLS,
-outside Machine authority. A `machine://<name><path>` locator resolves on a configured Machine through its `llame-machine` daemon, the host Machine included, and a bare path and `machine://<machines.local>/...` share one authority (see [docs/product/operator/machines.md](docs/product/operator/machines.md)). An `ssh://[user@]host[:port]/<path>[:selector]` locator reads a file or one directory level on a host the operator's SSH configuration reaches, without a Machine and with nothing installed on that host; it exists only when the instance configuration has a top-level `ssh` section, and without that section the scheme stays unknown. Its destination resolves locally through the SSH configuration before permission is evaluated, the group decides on the resolved locator `ssh://<user>@<hostname>:<port><path>`, and the connection uses exactly that user, hostname, and port under the generated safety block shared with Machines. A read transfers at most 1 MiB of UTF-8 text with the local selectors and result bound, or one level of a directory in the local listing form capped at 1,000 entries; a larger file, bytes outside UTF-8, and a FIFO, socket, or device are typed refusals, a missing path is `not_found`, and an unreadable one is the local `executor_unavailable` result. Missing prerequisites and refused connections are `ssh_unsupported_host` and `ssh_unavailable` with a reason. `edit` and `write` refuse an `ssh://` locator as `unsupported_operation`, `enter_workspace` refuses it, and no Workspace is ever bound to one. A `bash` call with an `ssh://` `cwd` runs its command with `bash -s` on that host as the login user, inside the directory the locator names, bounded like a local command; its `env` keys are identifiers and travel inside the script, an unenterable directory is refused before the command runs, and a session that ends after the command started is `outcome_unknown` and is never replayed (see [docs/product/operator/ssh.md](docs/product/operator/ssh.md)). A `projects://` locator reads the Run owner's Projects through the datastore with no executor or Workspace binding. The bare form lists active Projects, `archived` lists archived Projects, and `<uuid>` returns one Project with its literal instructions, linked repositories, and registered checkout locators. It is read-only, so `edit` and `write` refuse it as `unsupported_operation`. See [Project locators](docs/product/reference/locators/projects.md). The three tools are advertised
+outside Machine authority. A `machine://<name><path>` locator resolves on a configured Machine through its `stead-machine` daemon, the host Machine included, and a bare path and `machine://<machines.local>/...` share one authority (see [docs/product/operator/machines.md](docs/product/operator/machines.md)). An `ssh://[user@]host[:port]/<path>[:selector]` locator reads a file or one directory level on a host the operator's SSH configuration reaches, without a Machine and with nothing installed on that host; it exists only when the instance configuration has a top-level `ssh` section, and without that section the scheme stays unknown. Its destination resolves locally through the SSH configuration before permission is evaluated, the group decides on the resolved locator `ssh://<user>@<hostname>:<port><path>`, and the connection uses exactly that user, hostname, and port under the generated safety block shared with Machines. A read transfers at most 1 MiB of UTF-8 text with the local selectors and result bound, or one level of a directory in the local listing form capped at 1,000 entries; a larger file, bytes outside UTF-8, and a FIFO, socket, or device are typed refusals, a missing path is `not_found`, and an unreadable one is the local `executor_unavailable` result. Missing prerequisites and refused connections are `ssh_unsupported_host` and `ssh_unavailable` with a reason. `edit` and `write` refuse an `ssh://` locator as `unsupported_operation`, `enter_workspace` refuses it, and no Workspace is ever bound to one. A `bash` call with an `ssh://` `cwd` runs its command with `bash -s` on that host as the login user, inside the directory the locator names, bounded like a local command; its `env` keys are identifiers and travel inside the script, an unenterable directory is refused before the command runs, and a session that ends after the command started is `outcome_unknown` and is never replayed (see [docs/product/operator/ssh.md](docs/product/operator/ssh.md)). A `projects://` locator reads the Run owner's Projects through the datastore with no executor or Workspace binding. The bare form lists active Projects, `archived` lists archived Projects, and `<uuid>` returns one Project with its literal instructions, linked repositories, and registered checkout locators. It is read-only, so `edit` and `write` refuse it as `unsupported_operation`. See [Project locators](docs/product/reference/locators/projects.md). The three tools are advertised
 whenever they are allowlisted, because startup requires `machines.default` for
 every allowlisted native tool. An absolute path fails closed with
 `path_not_registered` when it lies outside the current Machine's registered
@@ -352,8 +352,8 @@ Relative native paths and Bash `cwd` values project lexically from the root,
 preserving trailing separators; `..` may leave it, and an omitted Bash `cwd`
 defaults to the root. With `worktree`, the call instead creates a git worktree of
 the source clone `path` names — the main tree git reports — at
-`<parent>/.llame-worktrees/<display name>/<slug>`, or under that main checkout's
-`worktree_base`, on branch `llame/<name>` (or `<name>` when it holds a `/`), and
+`<parent>/.stead-worktrees/<display name>/<slug>`, or under that main checkout's
+`worktree_base`, on branch `stead/<name>` (or `<name>` when it holds a `/`), and
 binds the new directory. The operator decides the submitted path, its canonical
 form, the inspected main clone, and the canonical worktree directory before any
 write; the Worktree checkout, its lease, any adopted repository and main checkout,
@@ -376,7 +376,7 @@ tree reads one bounded daemon inventory per main checkout
 (see [`repositories`](openspec/specs/repositories/spec.md)). This is host-user
 authority, not filesystem confinement.
 Native `read`, `edit`, and `write` calls also load the touched directory's
-`LLAME.md`/`AGENTS.md`/`CLAUDE.md` chain; each loaded instruction body can expand
+`STEAD.md`/`AGENTS.md`/`CLAUDE.md` chain; each loaded instruction body can expand
 same-store whole-file markers (`@path`, `@"…"`, `@'…'`, ``@`…` ``,
 `@[label](path)`, or `[label](path "import")`) outside code. A bound Chat loads
 its root's chain on
@@ -401,13 +401,13 @@ invalid winner masks that name rather than substituting an earlier body, and
 the operator catalog scans only that configured list — no personal, bundled,
 or remote source is discovered implicitly. Workspace sources are considered
 only for a Chat while it is entered into a Workspace. Invocation controls
-resolve first-present in `agents/llame.yaml`, `SKILL.md` frontmatter, then
+resolve first-present in `agents/stead.yaml`, `SKILL.md` frontmatter, then
 `agents/openai.yaml` order, so a package is either proactively eligible or
 manual-only.
 
 While a Chat is entered into a Workspace, its effective skill sources append
-`<root>/.claude/skills`, `<root>/.agents/skills`, and `<root>/.llame/skills`
-after the configured operator sources; `.llame/skills` therefore has the
+`<root>/.claude/skills`, `<root>/.agents/skills`, and `<root>/.stead/skills`
+after the configured operator sources; `.stead/skills` therefore has the
 highest precedence. Workspace sources are read on the Workspace's Machine
 through its daemon, the host Machine included, and that Machine's registered
 roots bound them. These sources are scoped to that Chat and are trusted by
@@ -541,7 +541,7 @@ access tokens before expiry, while status never decrypts tokens. See
 [`credential-store.md`](docs/product/operator/credential-store.md), and the
 [Codex subscription guide](docs/product/operator/providers/codex-subscription.md).
 
-Operators configure providers, models, defaults, secret references, and optional whole-file per-model system-prompt overrides in `llame.config.jsonc`. Omitted overrides use the packaged project default; invalid configured files fail startup rather than silently falling back. The optional `knowledge.root` is one absolute operator-owned process-local path; configuration loading validates its shape without probing the filesystem. The API exposes executable model metadata and routes opaque model ids without exposing host prompt paths. User BYOK does not ship. See [`instance-config`](openspec/specs/instance-config/spec.md), [`available-models`](openspec/specs/available-models/spec.md), and [`model-system-prompts`](openspec/specs/model-system-prompts/spec.md).
+Operators configure providers, models, defaults, secret references, and optional whole-file per-model system-prompt overrides in `stead.config.jsonc`. Omitted overrides use the packaged project default; invalid configured files fail startup rather than silently falling back. The optional `knowledge.root` is one absolute operator-owned process-local path; configuration loading validates its shape without probing the filesystem. The API exposes executable model metadata and routes opaque model ids without exposing host prompt paths. User BYOK does not ship. See [`instance-config`](openspec/specs/instance-config/spec.md), [`available-models`](openspec/specs/available-models/spec.md), and [`model-system-prompts`](openspec/specs/model-system-prompts/spec.md).
 
 ## 15. Knowledge
 
@@ -649,7 +649,7 @@ An opted-in Chat stores a bounded owner-scoped baseline and later changes as con
 
 `apps/web` is a thin Next.js client. It has no database, chat backend, or BFF-owned domain state; it consumes `apps/api` over HTTP and streaming contracts.
 
-The code-first OpenAPI document generated by `apps/api` owns the endpoint contract. `apps/web` commits portable, tag-split Orval Fetch bindings under `apps/web/lib/api/generated`; every generated endpoint requires an injected Fetch implementation so browser, optional-auth, and server policies remain explicit. All non-streaming web requests use these generated bindings. Feature services and TanStack Query keys, hooks, mutations, pagination, cache policy, and domain error mapping remain handwritten. Chat send, follow-up, and reconnect use AG-UI 1.0 events over SSE through handwritten Fetch transports and are excluded from the generated bindings. Their request bodies and replay-from-start reconnect are llame-specific: these routes do not accept a stock AG-UI `RunAgentInput` or implement cursor-based SSE resume.
+The code-first OpenAPI document generated by `apps/api` owns the endpoint contract. `apps/web` commits portable, tag-split Orval Fetch bindings under `apps/web/lib/api/generated`; every generated endpoint requires an injected Fetch implementation so browser, optional-auth, and server policies remain explicit. All non-streaming web requests use these generated bindings. Feature services and TanStack Query keys, hooks, mutations, pagination, cache policy, and domain error mapping remain handwritten. Chat send, follow-up, and reconnect use AG-UI 1.0 events over SSE through handwritten Fetch transports and are excluded from the generated bindings. Their request bodies and replay-from-start reconnect are Stead-specific: these routes do not accept a stock AG-UI `RunAgentInput` or implement cursor-based SSE resume.
 
 ## 23. Technology constraints
 

@@ -1124,7 +1124,7 @@ fn temporaries(path: &Path) -> Vec<String> {
             if entry
                 .file_name()
                 .to_string_lossy()
-                .starts_with(".llame-seed-")
+                .starts_with(".stead-seed-")
             {
                 found.push(entry.path().display().to_string());
             }

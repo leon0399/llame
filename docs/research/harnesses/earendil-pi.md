@@ -117,9 +117,9 @@ sources:
   - id: earendil-pi-durable-harness
     resource: "https://github.com/earendil-works/pi/blob/428a12bc775145afa342530a9eaa652efb3e4422/packages/durable/src/harness/harness.ts#L224-L240"
     title: "Per-conversation execution environment and scheduler"
-  - id: llame-spec-boundaries
+  - id: stead-spec-boundaries
     resource: "../../../SPEC.md#L75-L108"
-    title: "llame approvals and installation-local Run lifecycle"
+    title: "stead approvals and installation-local Run lifecycle"
 ---
 
 # earendil-pi
@@ -169,9 +169,9 @@ session headers and session-tree mechanics.
    system and runs with the launching user's permissions; stronger boundaries
    require containerization or sandboxing[^earendil-pi-readme-permissions].
 
-   **llame application — high confidence for tool-search/code-mode shape, low
-   confidence for direct security transfer ([#338](https://github.com/leon0399/llame/issues/338),
-   [#778](https://github.com/leon0399/llame/issues/778)).** A llame executor
+   **Stead application — high confidence for tool-search/code-mode shape, low
+   confidence for direct security transfer ([#338](https://github.com/usestead/stead/issues/338),
+   [#778](https://github.com/usestead/stead/issues/778)).** A Stead executor
    could offer one bounded script tool that batches or filters already-admitted
    tool calls, while the Chat/Run owner retains allowlist admission, per-call
    permission evaluation, tenant scoping, and receipts outside the script. The
@@ -198,11 +198,11 @@ session headers and session-tree mechanics.
    therefore does not stream directly; a failed route ends as an error rather
    than silently falling back to an unrelated model.
 
-   **llame application — moderate confidence for advisory routing ([#833](https://github.com/leon0399/llame/issues/833),
-   [#972](https://github.com/leon0399/llame/issues/972)).** A classifier or
+   **Stead application — moderate confidence for advisory routing ([#833](https://github.com/usestead/stead/issues/833),
+   [#972](https://github.com/usestead/stead/issues/972)).** A classifier or
    router could choose a bounded effort/model tier from explicit Run state and
    record the decision, model identity, and outcome as Run evidence. Keep
-   calibration, budget limits, cancellation, and terminal Run state in llame;
+   calibration, budget limits, cancellation, and terminal Run state in Stead;
    classifier probabilities and router state are observations, not permission
    decisions. Virtual routing also changes cache identity and provider semantics,
    so a cache policy should not assume the router repeats the same physical model.
@@ -226,18 +226,18 @@ session headers and session-tree mechanics.
    while the host still resolves the implementation and permission at execution
    time.
 
-   **llame application — high confidence for bounded discovery, moderate for
-   provider transport ([#338](https://github.com/leon0399/llame/issues/338),
-   [#821](https://github.com/leon0399/llame/issues/821),
-   [#972](https://github.com/leon0399/llame/issues/972)).** Keep a small stable
+   **Stead application — high confidence for bounded discovery, moderate for
+   provider transport ([#338](https://github.com/usestead/stead/issues/338),
+   [#821](https://github.com/usestead/stead/issues/821),
+   [#972](https://github.com/usestead/stead/issues/972)).** Keep a small stable
    `search_tools` surface, rank only tools already admitted to the Chat/Run, and
    persist the loaded declaration or declaration hash in the Run projection.
    Treat search relevance as context selection, never authorization. A later
-   llame prompt/instruction change should have an explicit context-item or
+   Stead prompt/instruction change should have an explicit context-item or
    declaration event rather than silently mutating a cached prefix; current
-   llame SPEC describes that installation-local Run/event boundary and does not
-   make Pi's provider-specific transport behavior a shipped llame contract
-   [^llame-spec-boundaries].
+   Stead SPEC describes that installation-local Run/event boundary and does not
+   make Pi's provider-specific transport behavior a shipped Stead contract
+   [^stead-spec-boundaries].
 
 4. **Cache warming is an economic, bounded replay loop.** Pi models carry
    per-model configured prompt-cache lifetimes. The warmer refuses unknown or
@@ -251,11 +251,11 @@ session headers and session-tree mechanics.
    original prefix; virtual or extension-rerouted requests are intentionally not
    warmed as if they were guaranteed to repeat[^earendil-pi-cache-sdk].
 
-   **llame application — moderate confidence for [#972](https://github.com/leon0399/llame/issues/972).**
+   **Stead application — moderate confidence for [#972](https://github.com/usestead/stead/issues/972).**
    Reuse the decision shape (`ttl`, prompt size, warm cost, miss cost, expected
    savings, action) as an advisory cache controller and persist the successful
    refresh usage as a cost receipt. Measure real provider behavior per model and
-   retention tier; do not turn Pi's expected-savings threshold into a llame
+   retention tier; do not turn Pi's expected-savings threshold into a Stead
    default or treat a warm request as proof that a future Run will reuse a cache.
 
 5. **Pi Durable separates durable state from the Pi 1.0 coding CLI.** The package
@@ -308,17 +308,17 @@ session headers and session-tree mechanics.
      passes it to tools; source does not make that environment a sandbox or
      supply tenant authorization[^earendil-pi-durable-harness].
 
-   **llame application — moderate confidence for [#765](https://github.com/leon0399/llame/issues/765),
-   [#782](https://github.com/leon0399/llame/issues/782),
-   [#758](https://github.com/leon0399/llame/issues/758), and
-   [#42](https://github.com/leon0399/llame/issues/42).** Durable submissions,
+   **Stead application — moderate confidence for [#765](https://github.com/usestead/stead/issues/765),
+   [#782](https://github.com/usestead/stead/issues/782),
+   [#758](https://github.com/usestead/stead/issues/758), and
+   [#42](https://github.com/usestead/stead/issues/42).** Durable submissions,
    task ownership, fork-visible history, and committed views are useful prior art
    for steering an active Run, child-agent work, channels, and reconnecting
-   clients. Adapt the mechanics under llame's Chat/Run, owner, Workspace, and
-   receipt contracts: a Pi Durable conversation is not a llame Chat, and its
+   clients. Adapt the mechanics under Stead's Chat/Run, owner, Workspace, and
+   receipt contracts: a Pi Durable conversation is not a Stead Chat, and its
    `owner`/execution environment fields are not an authorization boundary. The
    Durable post's remote-environment story is an adapter seam, not shipped remote
-   execution or sandbox isolation in llame.
+   execution or sandbox isolation in Stead.
 
 **Caution**
 
@@ -326,7 +326,7 @@ session headers and session-tree mechanics.
   capabilities, but injected tools, MCP stdio processes, and the launching user
   remain privileged according to host configuration. Pi's README explicitly
   recommends containerization for stronger boundaries[^earendil-pi-readme-permissions].
-  Do not present codemode as a substitute for llame's permission gate or a future
+  Do not present codemode as a substitute for Stead's permission gate or a future
   Sandbox.
 - **Durable replay is conditional.** A crash can occur after an external effect
   and before its task checkpoint. `replay: "safe"` may repeat it; `unsafe` avoids
@@ -341,7 +341,7 @@ session headers and session-tree mechanics.
   provider-side exactly-once completion.
 - **Provider behavior differs.** Some providers preserve system/tool deltas in
   place; others collapse them. Cache lifetimes and replayability are model and
-  transport properties, and virtual routing can change both. Reproduce llame
+  transport properties, and virtual routing can change both. Reproduce Stead
   decisions against the provider adapter in use instead of copying Pi defaults.
 
 No adoption is implied. Pi 1.0 is a stable coding-agent reference; Pi Durable is
@@ -413,4 +413,4 @@ an experimental prior-art study with a distinct lifecycle and storage boundary.
 
 [^earendil-pi-durable-harness]: [Per-conversation execution environment and scheduler](https://github.com/earendil-works/pi/blob/428a12bc775145afa342530a9eaa652efb3e4422/packages/durable/src/harness/harness.ts#L224-L240)
 
-[^llame-spec-boundaries]: [llame approvals and installation-local Run lifecycle](../../../SPEC.md#L75-L108)
+[^stead-spec-boundaries]: [Stead approvals and installation-local Run lifecycle](../../../SPEC.md#L75-L108)

@@ -73,7 +73,7 @@ function checkout(
     id,
     repositoryId: "repo-1",
     executorId: "nas",
-    path: "machine://nas/srv/src/llame",
+    path: "machine://nas/srv/src/stead",
     kind: "main",
     parentCheckoutId: null,
     branch: "master",
@@ -145,7 +145,7 @@ function routeFetch() {
     if (key === LINKS_ROUTE) return Promise.resolve(jsonResponse(links));
 
     if (key === REPOSITORIES_ROUTE) {
-      return Promise.resolve(jsonResponse([repository("repo-1", "llame")]));
+      return Promise.resolve(jsonResponse([repository("repo-1", "stead")]));
     }
 
     if (key === CHECKOUTS_ROUTE) {
@@ -214,7 +214,7 @@ const meta = {
   tags: ["autodocs"],
   parameters: { layout: "centered" },
   beforeEach: () => {
-    links = [link("repo-1", "llame", { isPrimary: true })];
+    links = [link("repo-1", "stead", { isPrimary: true })];
     checkouts = [checkout("checkout-1")];
     previewByQuery = new Map([["", preview()]]);
     registered = () => jsonResponse({ message: "unrouted" }, 500);
@@ -246,7 +246,7 @@ export const ProjectDefault: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
     await expect(await cell(canvasElement, /^Folder, /)).toHaveAccessibleName(
-      "Folder, llame",
+      "Folder, stead",
     );
     await expect(await cell(canvasElement, /^Mode, /)).toHaveAccessibleName(
       "Mode, checkout",
@@ -257,7 +257,7 @@ export const ProjectDefault: Story = {
     await expect(sentRoutes()).toContain(`GET ${PREVIEW_PATH}`);
     await userEvent.click(await cell(canvasElement, /^Folder, /));
     await userEvent.click(
-      await screen.findByRole("option", { name: /nas:.*llame/ }),
+      await screen.findByRole("option", { name: /nas:.*stead/ }),
     );
     await waitFor(() => {
       expect(screen.queryByRole("dialog", { name: "Folder" })).toBeNull();
@@ -315,7 +315,7 @@ export const OfflineMachine: Story = {
       checkout("checkout-1"),
       checkout("checkout-2", {
         executorId: "builder",
-        path: "machine://builder/srv/src/llame",
+        path: "machine://builder/srv/src/stead",
       }),
     ];
     setMachines([
@@ -346,20 +346,20 @@ export const OutdatedDaemon: Story = {
     failed: {
       status: "machine_update_required",
       executorId: "nas",
-      message: "Update the llame-machine daemon on nas.",
+      message: "Update the stead-machine daemon on nas.",
     },
   },
   play: async ({ canvasElement }) => {
     await expect(
       await cell(
         canvasElement,
-        /^Machine, nas, Update the llame-machine daemon/,
+        /^Machine, nas, Update the stead-machine daemon/,
       ),
     ).toBeVisible();
     await userEvent.click(await cell(canvasElement, /^Machine, /));
     await expect(
       await screen.findByRole("menuitemradio", {
-        name: /^nas: Update the llame-machine daemon on that Machine/,
+        name: /^nas: Update the stead-machine daemon on that Machine/,
       }),
     ).toHaveAttribute("aria-disabled", "true");
   },

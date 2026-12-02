@@ -162,7 +162,7 @@ export function managedEnvironmentCollision(
 }
 
 export type StreamCapture = {
-  readonly endedByLlame: boolean;
+  readonly endedByStead: boolean;
   readonly gapAt?: number;
 };
 
@@ -287,7 +287,7 @@ function keptCapture(
     return gapCapture(value, capture.gapAt, redaction);
 
   const drop =
-    capture?.endedByLlame === true
+    capture?.endedByStead === true
       ? trailingMemberPrefixLength(value, redaction)
       : 0;
 

@@ -1,6 +1,6 @@
-# llame API
+# Stead API
 
-The `api` workspace is llame's NestJS backend and sole database owner. It serves
+The `api` workspace is Stead's NestJS backend and sole database owner. It serves
 the authenticated HTTP API, enqueues durable runs through pg-boss, and hosts the
 co-located and dedicated worker entrypoints.
 

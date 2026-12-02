@@ -3,7 +3,7 @@
  * its share of the inline budget is stored as one artifact part, and the model
  * reads its head lines, one omitted-range line, and its tail lines; the
  * artifact notice ends the text. This shapes a success, a `command_failed`
- * message, and a `timed_out` message alike, on the llame host, an `ssh://`
+ * message, and a `timed_out` message alike, on the Stead host, an `ssh://`
  * host, and a Machine (whose part holds the capture its protocol bound
  * allowed).
  *

@@ -174,7 +174,7 @@ which values are members
 
 The bound is applied on raw positions. The host and an `ssh://` capture keep a
 lookahead of the longest member past the byte bound, so a member that starts
-before the bound is found whole and leaves a marker. When llame itself cut the
+before the bound is found whole and leaves a marker. When Stead itself cut the
 capture (a capture or transport limit, or a timeout), the incomplete member
 prefix at the cut is dropped rather than shown. A Machine keeps no lookahead, so
 a member its 32,000-unit bound cut is dropped without a marker. A command that
@@ -192,7 +192,7 @@ process isolation remain the controls for that.
 ## Bounds
 
 Each stream is bounded at the operator-configured byte bound
-([native files](../../operator/native-files.md)) on the llame host and for an
+([native files](../../operator/native-files.md)) on the Stead host and for an
 `ssh://` command, whose buffers take that byte count as it is. A Machine keeps
 the 32,000-unit stream bound of the Machine protocol. A cut stream is reported
 as `[output cut at the bound]`.

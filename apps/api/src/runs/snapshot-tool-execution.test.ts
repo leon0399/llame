@@ -260,7 +260,7 @@ describe('resolveBoundExecutableTools — dynamic tools', () => {
             chatId: 'chat-1',
             tenantDb: fakeTenantDb,
           },
-          { query: 'llame' },
+          { query: 'stead' },
         ),
       ).toEqual({
         status: 'error',
@@ -339,7 +339,7 @@ describe('resolveBoundExecutableTools — dynamic tools', () => {
             chatId: 'chat-1',
             tenantDb: fakeTenantDb,
           },
-          { query: 'llame' },
+          { query: 'stead' },
         ),
       ).toMatchObject({ status: 'error', type: 'not_available' });
     },

@@ -582,7 +582,7 @@ it('fetches the default size and shows ten of fifteen results inline', async () 
 
     const result = await webSearchTool.execute(
       { ...testContext(), webSearch: config },
-      { query: 'llame', limit: 10 },
+      { query: 'stead', limit: 10 },
     );
 
     const [url] = fetch.mock.calls[0] ?? [];
@@ -769,7 +769,7 @@ it('names the host-file directory when the files are written', async () => {
     );
 
     expect(spilled(result).truncationNotice).toContain(
-      `; host files in machine://host-a${join(root, 'llame', 'chats', 'chat', 'artifacts')}`,
+      `; host files in machine://host-a${join(root, 'stead', 'chats', 'chat', 'artifacts')}`,
     );
   } finally {
     vi.unstubAllEnvs();

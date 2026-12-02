@@ -34,12 +34,12 @@ sources:
   - id: context7-compare
     resource: "https://agentcache.run/compare/context7"
     title: "Vendor comparison with Context7 (live page; sha256:4e22f9e00ce63189 of the 2026-10-08 fetch)"
-  - id: llame-web-locator
+  - id: stead-web-locator
     resource: "../../product/reference/locators/web.md"
-    title: "llame web locator reference: read probes and derived-locator admission"
-  - id: llame-prompt-cache
+    title: "stead web locator reference: read probes and derived-locator admission"
+  - id: stead-prompt-cache
     resource: "../tool-harness/2026-09-26-prompt-cache-boundaries.md"
-    title: "Provider prompt caching, explicit cache boundaries, and llame's dynamic context"
+    title: "Provider prompt caching, explicit cache boundaries, and Stead's dynamic context"
 ---
 
 # Agent Cache
@@ -72,11 +72,11 @@ authoritative source rather than remembered APIs.[^home]
    cleaners, with paid extraction services reserved but stated as unused.[^ladder]
    The adoption percentages on that page (about 8%, 30%, 30%, 3%, 38%) are the
    vendor's samples and unverified. Moderate confidence the order is sound.
-   llame's native `read` already negotiates Markdown, follows announced
+   Stead's native `read` already negotiates Markdown, follows announced
    alternates, probes a `.md` suffix and `llms.txt` per locator, with admission
-   per derived request.[^llame-web-locator] `read` also serves GitHub repository and tree listings. The
+   per derived request.[^stead-web-locator] `read` also serves GitHub repository and tree listings. The
    new ideas are raw-CDN Markdown for GitHub-hosted docs and whole-site
-   fan-out, which llame's per-locator `read` lacks and
+   fan-out, which Stead's per-locator `read` lacks and
    which would need its own egress and quota admission. Study only; low
    confidence it is worth building.
 
@@ -85,16 +85,16 @@ authoritative source rather than remembered APIs.[^home]
    Unverified: live sites change, JS-rendered pages vary, and the vendor does
    not describe a content hash or version pin. `meta.yaml` records fetch time,
    not a digest, so reproducibility across fetches is a claim, not an
-   interface. For llame, any imported bundle needs a recorded source URL,
+   interface. For Stead, any imported bundle needs a recorded source URL,
    revision or digest and coverage (failed pages are "listed, not fatal"[^home])
    so a stale or partial bundle is visible to the model and the owner.
 
 3. **No cache keying or invalidation exists.** Jobs are keyed by an opaque
    `ac-xxxx` id derived from the submitted URL; refresh is a manual re-add.
    No TTL, ETag revalidation or staleness signal is documented.[^llms-txt][^home]
-   Provider prompt caching (llame already ships the Anthropic `cacheControl`
+   Provider prompt caching (Stead already ships the Anthropic `cacheControl`
    default) is unrelated: its key is the request prefix. Do not cite Agent Cache
-   in the [prompt-cache study](../tool-harness/2026-09-26-prompt-cache-boundaries.md).[^llame-prompt-cache]
+   in the [prompt-cache study](../tool-harness/2026-09-26-prompt-cache-boundaries.md).[^stead-prompt-cache]
 
 4. **Isolation: none for the hosted service.** The OpenAPI document declares
    no security schemes; `POST /api/jobs`, `GET /api/jobs` (list of completed
@@ -103,7 +103,7 @@ authoritative source rather than remembered APIs.[^home]
    Submitted URLs and their outputs are effectively public to anyone who can
    guess or list ids. High confidence from the spec; the crawler cannot
    authenticate to sites, so private docs are out of scope.[^llms-txt]
-   For llame this rules out the hosted service for any owner-scoped or
+   For Stead this rules out the hosted service for any owner-scoped or
    credentialed locator. A shared Knowledge or crawl cache would need the
    owner identity in its key and RLS-enforced storage; a global URL-keyed
    cache is only safe for anonymous public pages, and even then a fetch
@@ -119,7 +119,7 @@ authoritative source rather than remembered APIs.[^home]
    `npm i -g agentcache` from the snippet would not install this product.
    Treat any install path as unavailable.
 
-**llame fit.** Low. llame's web `read` and Knowledge Spaces already cover
+**Stead fit.** Low. Stead's web `read` and Knowledge Spaces already cover
 fetching and serving Markdown with admission, tenant scoping and bounded
 output, so a third-party crawler adds an unauthenticated egress path and
 unpinned content. If offline library documentation becomes a requirement,
@@ -150,6 +150,6 @@ maintainer, and cannot be pinned to a source revision from here.[^home][^about]
 
 [^context7-compare]: [Compare with Context7](https://agentcache.run/compare/context7)
 
-[^llame-web-locator]: [Web locator reference](../../product/reference/locators/web.md)
+[^stead-web-locator]: [Web locator reference](../../product/reference/locators/web.md)
 
-[^llame-prompt-cache]: [Prompt-cache study](../tool-harness/2026-09-26-prompt-cache-boundaries.md)
+[^stead-prompt-cache]: [Prompt-cache study](../tool-harness/2026-09-26-prompt-cache-boundaries.md)

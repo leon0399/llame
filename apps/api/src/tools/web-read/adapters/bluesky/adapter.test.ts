@@ -124,7 +124,7 @@ describe('Bluesky adapter claim', () => {
     'https://bsky.app/profile/alice.test/post/',
     'https://bsky.app/profile/alice.test/feed/whats-hot',
     'https://bsky.app/profile/alice.test/lists/abc',
-    'https://bsky.app/search?q=llame',
+    'https://bsky.app/search?q=stead',
     `https://bsky.app/profile/${Array.from({ length: 4 }, () => 'a'.repeat(63)).join('.')}.test`,
     `https://bsky.app/profile/did:plc:${'a'.repeat(2041)}`,
   ])('leaves %s to the generic ladder', (source) => {

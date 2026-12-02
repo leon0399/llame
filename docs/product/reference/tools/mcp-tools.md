@@ -25,7 +25,7 @@ declares. Rules that inspect individual arguments are operator policy; see
 
 ## Locators
 
-None. An MCP tool takes no llame locator; any path, query, or target it needs is
+None. An MCP tool takes no Stead locator; any path, query, or target it needs is
 an ordinary argument.
 
 ## Result

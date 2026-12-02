@@ -10,7 +10,7 @@ agent execution context and tool-use loop.
 LLM, exposing MCP tools or keeping a local session file does not by itself make
 a component an agentic harness.
 
-SPEC, OpenSpec and shipped code remain authoritative for llame. Each entry's
+SPEC, OpenSpec and shipped code remain authoritative for Stead. Each entry's
 `observed` date/revision describes its source inspection, not adoption or
 independently reproduced performance.
 
@@ -41,11 +41,11 @@ independently reproduced performance.
   cascade as an agent tool and `omp find` CLI, gated on a native System One
   judge.
 - [Code search](./code-search.md) — Compares four source-search tools and
-  lists mechanisms worth studying for a future llame semantic search tool,
+  lists mechanisms worth studying for a future Stead semantic search tool,
   without treating that tool as decided.
 - [VectorChord](./vectorchord.md) — PostgreSQL vector index extension:
   IVF/RaBitQ and disk graph indexes, prefiltering, and AGPL-3.0-only
-  licensing in current releases. Weighs it against llame's exact
+  licensing in current releases. Weighs it against Stead's exact
   owner-filtered scan.
 - [agent-memory](./agent-memory.md) — Derived memory indexes and federated
   retrieval.
@@ -63,7 +63,7 @@ independently reproduced performance.
 ## Related studies
 
 - [System One/Jev](../tool-harness/2026-09-23-system-one-jev/index.md) — Typed
-  decisions, cookbook applicability and llame use cases.
+  decisions, cookbook applicability and Stead use cases.
 - [Question-directed readers](../tool-harness/2026-09-23-question-directed-read/index.md) —
   Selected-source answers, scoped investigation and reader-model tradeoffs.
 - [Semantic find/JUDGE](../tool-harness/2026-09-24-semantic-find-judge/index.md) —

@@ -60,7 +60,7 @@ function requestHeaders(init: RequestInit): Headers {
 }
 
 describe('Codex OAuth login flows', () => {
-  it('Builds the authorize URL with exact parameters and originator=llame', () => {
+  it('Builds the authorize URL with exact parameters and originator=stead', () => {
     const url = new URL(
       codexAuthorizeUrl({
         issuer: 'https://issuer.example',
@@ -87,7 +87,7 @@ describe('Codex OAuth login flows', () => {
         ['id_token_add_organizations', 'true'],
         ['codex_cli_simplified_flow', 'true'],
         ['state', 'state value'],
-        ['originator', 'llame'],
+        ['originator', 'stead'],
       ]).toString(),
     );
     expect(CODEX_LOOPBACK_PORTS).toEqual([1455, 1457]);

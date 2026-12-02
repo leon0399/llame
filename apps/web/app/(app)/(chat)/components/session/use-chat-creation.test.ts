@@ -94,7 +94,7 @@ describe("createSubmitHandler", () => {
 
         return Promise.resolve({
           chat: { id: request.id },
-          workspace: { status: "bound", root: "/srv/llame" },
+          workspace: { status: "bound", root: "/srv/stead" },
         });
       },
     });

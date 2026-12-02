@@ -170,7 +170,7 @@ The imported body SHALL equal the model-facing output that native `read` returns
 
 #### Scenario: A web outline imports the outline representation
 
-- **WHEN** the prompt contains `@https://github.com/leon0399/llame/issues/1029:outline`
+- **WHEN** the prompt contains `@https://github.com/usestead/stead/issues/1029:outline`
 - **THEN** the imported body is the outline representation returned by native `read` for that locator
 - **AND** the URL selector is not discarded
 

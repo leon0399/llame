@@ -157,7 +157,7 @@ from `/original`. Stored PDF tiles open `/original` in a new tab. See
 in the `file` field:
 
 ```sh
-curl -b "$SESSION_COOKIE" -F file=@screenshot.png https://llame.example/api/v1/media
+curl -b "$SESSION_COOKIE" -F file=@screenshot.png https://stead.example/api/v1/media
 ```
 
 It returns `201` with the descriptor for a new object and `200` with the
@@ -276,7 +276,7 @@ file parts unchanged and reference the same objects.
 Items come from the closed set `text`, `image`, and `pdf`. The list must
 contain `text` and must not repeat an item; an absent `input` means
 `["text"]`. An item outside the set, a list without `text`, or a repeated item
-fails startup naming the model id and the field. llame does not check the
+fails startup naming the model id and the field. Stead does not check the
 declaration against the provider: a model declared with `image` that rejects
 images, or with `pdf` that rejects PDFs, fails the Run that sends it one with
 the provider's error. `GET /api/v1/models` publishes the resolved `input` on

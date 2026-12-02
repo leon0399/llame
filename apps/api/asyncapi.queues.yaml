@@ -1,13 +1,13 @@
 asyncapi: 3.1.0
 info:
-  title: llame job queues
+  title: Stead job queues
   version: '0.1'
   license:
     name: MIT
-    url: https://github.com/leon0399/llame/blob/master/LICENSE
+    url: https://github.com/usestead/stead/blob/master/LICENSE
   description: |
-    The background job queues llame's processes share through pg-boss. The
-    application is the llame API in every worker profile: the same codebase
+    The background job queues Stead's processes share through pg-boss. The
+    application is the Stead API in every worker profile: the same codebase
     enqueues (`send`) and consumes (`receive`) each queue, and a profile
     decides which consumers a process registers
     (`docs/product/operator/scaling.md`).
@@ -42,10 +42,10 @@ info:
 
     ## Queue options
 
-    `x-llame-queue` on a channel declares the queue's static options in
+    `x-stead-queue` on a channel declares the queue's static options in
     pg-boss terms: `policy` (admission and coalescing), `retryLimit`,
     `retryDelay`, `retryBackoff`, `deadLetter`. Generation rejects any other
-    key. Omitted options take llame's queue defaults (dead-lettering on).
+    key. Omitted options take Stead's queue defaults (dead-lettering on).
     Options that come from operator configuration are described on the
     channel instead.
 
@@ -62,9 +62,9 @@ servers:
     host: '{host}'
     protocol: postgres
     description: |
-      The llame PostgreSQL database (`POSTGRES_URL`). pg-boss keeps its
+      The Stead PostgreSQL database (`POSTGRES_URL`). pg-boss keeps its
       queues in the `pgboss` schema; no AsyncAPI binding exists for it, so
-      queue options are carried by the `x-llame-queue` extension.
+      queue options are carried by the `x-stead-queue` extension.
     variables:
       host:
         default: localhost:5432
@@ -91,7 +91,7 @@ channels:
       Rebuilds one chat's search documents. Enqueued with the chat id as its
       singleton key, so a burst of writes to one chat collapses into one
       queued and one running rebuild.
-    x-llame-queue:
+    x-stead-queue:
       policy: stately
     messages:
       searchChatJob:
@@ -104,7 +104,7 @@ channels:
       `search-reindex`; a job re-enqueues itself while bounded work remains.
       Five retries with exponential backoff absorb a provider outage before
       the job dead-letters.
-    x-llame-queue:
+    x-stead-queue:
       policy: stately
       retryLimit: 5
       retryBackoff: true
@@ -117,7 +117,7 @@ channels:
     description: |
       A pg-boss cron tick every five minutes that discovers chats whose
       search documents are missing or stale and enqueues their rebuilds.
-    x-llame-queue:
+    x-stead-queue:
       policy: stately
     messages:
       cronTick:
@@ -139,7 +139,7 @@ channels:
       keeps a current failure reason, and status rows for Machines no longer
       configured are pruned. A process whose worker profile has no `runs` group
       registers nothing for it, like every other group's queue.
-    x-llame-queue:
+    x-stead-queue:
       policy: stately
     messages:
       cronTick:
@@ -179,7 +179,7 @@ operations:
     action: send
     channel:
       $ref: '#/channels/searchSweep'
-    summary: pg-boss's scheduler sends the cron tick; llame code only registers the schedule.
+    summary: pg-boss's scheduler sends the cron tick; Stead code only registers the schedule.
   consumeSearchSweep:
     action: receive
     channel:
@@ -189,7 +189,7 @@ operations:
     action: send
     channel:
       $ref: '#/channels/sessionsCleanup'
-    summary: pg-boss's scheduler sends the cron tick; llame code only registers the schedule.
+    summary: pg-boss's scheduler sends the cron tick; Stead code only registers the schedule.
   consumeSessionsCleanup:
     action: receive
     channel:
@@ -199,7 +199,7 @@ operations:
     action: send
     channel:
       $ref: '#/channels/machinesProbe'
-    summary: pg-boss's scheduler sends the cron tick; llame code only registers the schedule.
+    summary: pg-boss's scheduler sends the cron tick; Stead code only registers the schedule.
   consumeMachinesProbe:
     action: receive
     channel:

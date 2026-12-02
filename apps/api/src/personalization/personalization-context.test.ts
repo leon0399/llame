@@ -23,13 +23,13 @@ describe('resolvePromptUserInput', () => {
       resolvePromptUserInput({
         personalization: profile({
           preferredName: 'Leo',
-          about: 'Builds llame',
+          about: 'Builds stead',
         }),
         account,
       }),
     ).toEqual({
       preferredName: 'Leo',
-      about: 'Builds llame',
+      about: 'Builds stead',
       // Normalized to undefined, not carried through as the stored null.
       responsePreferences: undefined,
     });

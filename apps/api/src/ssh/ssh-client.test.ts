@@ -90,13 +90,13 @@ function fakeSpawn(
   };
 }
 
-const SSH = { knownHostsFile: '/etc/llame/known_hosts' };
+const SSH = { knownHostsFile: '/etc/stead/known_hosts' };
 
 function fakeClient(stdinFactory?: () => Writable) {
   const harness = fakeSpawn(stdinFactory);
 
   const configFile = {
-    path: '/run/llame/ssh_config',
+    path: '/run/stead/ssh_config',
     text: 'Host *\n  BatchMode yes\n',
     dispose: vi.fn(),
   };
@@ -141,7 +141,7 @@ describe('createSshClient.resolve', () => {
       command: 'ssh',
       args: [
         '-F',
-        '/run/llame/ssh_config',
+        '/run/stead/ssh_config',
         '-G',
         '-l',
         'deploy',
@@ -385,7 +385,7 @@ describe('createSshClient.run', () => {
       command: 'ssh',
       args: [
         '-F',
-        '/run/llame/ssh_config',
+        '/run/stead/ssh_config',
         '-T',
         '-l',
         'deploy',
@@ -445,7 +445,7 @@ describe('createSshClient.run', () => {
 
     expect(harness.calls[0]?.args).toEqual([
       '-F',
-      '/run/llame/ssh_config',
+      '/run/stead/ssh_config',
       '-T',
       '-o',
       'HostName=10.0.0.5',
@@ -693,7 +693,7 @@ describe('createSshClient.run', () => {
     expect(process.stdinText()).toBe('');
     expect(harness.calls[0]?.args).toEqual([
       '-F',
-      '/run/llame/ssh_config',
+      '/run/stead/ssh_config',
       '-T',
       '--',
       'box',
@@ -748,7 +748,7 @@ describe('createSshClient generated configuration', () => {
     // before the runner's execution guard, so it must report the failure.
     process.env['TMPDIR'] = path.join(
       tmpdir(),
-      'llame-ssh-missing-parent',
+      'stead-ssh-missing-parent',
       String(process.pid),
     );
 
@@ -771,7 +771,7 @@ describe('createSshClient generated configuration', () => {
     const harness = fakeSpawn();
 
     const configFile = {
-      path: '/run/llame/ssh_config',
+      path: '/run/stead/ssh_config',
       text: 'Host *\n  BatchMode yes\n',
       dispose: vi.fn(),
     };
@@ -793,7 +793,7 @@ describe('createSshClient generated configuration', () => {
     const harness = fakeSpawn();
     const client = createSshClient({ ssh: SSH, spawn: harness.spawn });
     const previous = process.env['TMPDIR'];
-    const directory = mkdtempSync(path.join(tmpdir(), 'llame-ssh-disposed-'));
+    const directory = mkdtempSync(path.join(tmpdir(), 'stead-ssh-disposed-'));
     // A Run that reaches the client during shutdown would otherwise write a
     // fresh directory that no later disposal removes.
     process.env['TMPDIR'] = directory;
@@ -851,7 +851,7 @@ describe('real ssh -G resolution', () => {
   const clients: Array<SshClient> = [];
 
   beforeEach(() => {
-    directory = mkdtempSync(path.join(tmpdir(), 'llame-ssh-client-'));
+    directory = mkdtempSync(path.join(tmpdir(), 'stead-ssh-client-'));
   });
 
   afterEach(() => {

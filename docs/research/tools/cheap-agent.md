@@ -124,12 +124,12 @@ This is a harness extension, the same shelf as [parsec](./parsec.md). It does ca
 5. **The edit guard is a host hook, and it fails open.** `.cheapag/hook.json` is what turns it on. The file's comment says the guard ships off.[^cheap-guard-off] `check` returns immediately when `CHEAPAG_ALLOW_EDITS=1`, and returns before a deny when `.cheapag/hook.json` is absent.[^cheap-guard-check] A parse error or a throw in `guard` is swallowed, and the comment says that allows the edit.[^cheap-guard-open] The plugin hook runs `npx -y cheap-agent@1.3.2 hook guard` only when the flag file or a takeover marker exists, and the shell command ends with `exit 0`.[^cheap-hooks-json] The deny body, when the guard does run, is JSON on stdout with `permissionDecision: "deny"`. This note did not run Claude Code or Codex, so which of those two signals the host honors is unverified. `redact` replaces a substring matching `sk-` plus 16 or more token characters before text is written to job files or returned to the model.[^cheap-redact] That pattern is narrower than every credential shape.
 6. **Research is a second worker with edit denied.** `researchRuleset` allows read, glob, grep, and list, denies edit, and allows the same always-on and project test commands the comment describes for the implementer.[^cheap-research-rules] `research` runs that worker in its own throwaway worktree so a command that writes stays off the user's checkout.[^cheap-research] The answer is a fenced block in the worker's last message. The frontier model is told to verify low-confidence briefs. That instruction is in the MCP text, not a second checker.
 
-**llame fit**
+**Stead fit**
 
 - High: item 4's split, where the host runs the check and withholds the apply when the check fails. The sandbox around that check is [later roadmap work](../../../ROADMAP.md#then-local-sandbox-execution), and the child would be a Run.
 - Moderate: items 2 and 3. A consent record the model cannot write, and a worktree whose patch is applied by the host, match [the harness owns execution](../../../VISION.md#the-harness-owns-execution). The file-based consent is a single-user stand-in.
 - Low: item 1's MCP instructions, and item 6's read-only scout. Both are prompts plus a tool.
-- Avoid: item 5's fail-open hook, the shell check that inherits `process.env`, and treating the frontier CLI's session as a llame Chat.
+- Avoid: item 5's fail-open hook, the shell check that inherits `process.env`, and treating the frontier CLI's session as a Stead Chat.
 
 **Caution:** The ruleset comment is explicit that this is not a sandbox.[^cheap-not-sandbox] Verification and the worker both run as the user who launched the CLI.[^cheap-verify-spawn] The edit guard's default is off, and a broken guard allows the edit.[^cheap-guard-off][^cheap-guard-open] Job state is a directory under `.cheapag/` in the repository. There is no tenant boundary.
 

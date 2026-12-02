@@ -22,7 +22,7 @@
     "credential:login": "npx tsx src/credential-store/operations/cli.ts login",
     "credential:rotate-keys": "npx tsx src/credential-store/operations/cli.ts rotate-keys",
     "credential:status": "npx tsx src/credential-store/operations/cli.ts status",
-    "dev": "node scripts/dev-machine-host.mts && LLAME_MACHINE_CONFIG_DIR=\"$PWD/../../.llame-dev/machine-host\" nest start --watch",
+    "dev": "node scripts/dev-machine-host.mts && STEAD_MACHINE_CONFIG_DIR=\"$PWD/../../.stead-dev/machine-host\" nest start --watch",
     "dev:studio": "drizzle-kit studio",
     "format": "oxfmt src evals",
     "lint": "oxlint --deny-warnings --report-unused-disable-directives",

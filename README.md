@@ -1,10 +1,12 @@
-# llame
+# Stead
 
-llame is a self-hosted, personal-first **meta-harness**: durable chat and agent
+Stead is a self-hosted, personal-first **meta-harness**: durable chat and agent
 execution on your own infrastructure, with multi-user isolation for households,
 teams, or organizations. It owns Chat and Run identity and aims to drive peer
 coding agents over protocols such as ACP and A2A as executor adapters, not as a
 second session system.
+
+Stead was called llame until December 2026.
 
 ## What runs today
 
@@ -35,7 +37,7 @@ second session system.
 - **MCP tools** from operator-configured remote and stdio servers. See
   [MCP tools](docs/product/operator/mcp-tools.md).
 
-Not yet shipped: llame-owned Git history for Knowledge, user BYOK,
+Not yet shipped: Stead-owned Git history for Knowledge, user BYOK,
 interactive tool approvals, and subagents. See [ROADMAP.md](ROADMAP.md) and
 [VISION.md](VISION.md) for where it is going.
 
@@ -44,7 +46,7 @@ interactive tool approvals, and subagents. See [ROADMAP.md](ROADMAP.md) and
 ```bash
 pnpm install
 cp apps/api/.env.example apps/api/.env.local
-cp apps/api/llame.config.jsonc.example apps/api/llame.config.jsonc
+cp apps/api/stead.config.jsonc.example apps/api/stead.config.jsonc
 pnpm db:up
 pnpm db:migrate
 pnpm db:provision-rls
@@ -52,7 +54,7 @@ pnpm dev
 ```
 
 `apps/api` needs `POSTGRES_URL` and the provider credentials the configuration
-references. The configuration may be JSONC, YAML, or TOML; `LLAME_CONFIG_PATH`
+references. The configuration may be JSONC, YAML, or TOML; `STEAD_CONFIG_PATH`
 overrides its location ([operator guide](docs/product/operator/index.md)).
 `apps/web` is a thin client configured with `NEXT_PUBLIC_API_URL`.
 Running on your own Postgres: see

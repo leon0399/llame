@@ -1,9 +1,9 @@
 /**
- * LlameConfig — the single typed shape of operator/system settings (SPEC
+ * SteadConfig — the single typed shape of operator/system settings (SPEC
  * config-as-code, openspec/changes/instance-config). Produced once at boot by
  * `loadInstanceConfig` (config-loader.ts) and exposed read-only via
  * `InstanceConfigService`. Extend this type (and the published schema at
- * ./llame.config.schema.json, co-located here) together — they must never
+ * ./stead.config.schema.json, co-located here) together — they must never
  * drift.
  */
 
@@ -87,7 +87,7 @@ export type OpenAICodexProviderConfig = {
 
 /**
  * OpenCode Go subscription gateway (opencode-go-provider D1). The destination
- * is fixed in llame's code (`OPENCODE_GO_BASE_URL`,
+ * is fixed in Stead's code (`OPENCODE_GO_BASE_URL`,
  * models/opencode-go-model-client.ts), so there is no `baseUrl` field to
  * resolve or store and no ambient variable that can move a request. The
  * gateway authenticates every request, so either `key` or `credential` is
@@ -406,7 +406,7 @@ export type RawModelEntry = {
    */
   providerOptions?: unknown;
   systemPromptFile?: string;
-  /** Per-tool description file overrides for this model. Keys are registered llame-owned tool IDs; null falls through. */
+  /** Per-tool description file overrides for this model. Keys are registered Stead-owned tool IDs; null falls through. */
   toolPromptFiles?: Readonly<Record<string, string | null>>;
   pricingUsdPer1M?: SystemModelCatalogEntry['pricingUsdPer1M'];
   name?: string;
@@ -657,7 +657,7 @@ export type WebAdapterConfig =
   | LumaWebAdapterConfig
   | LinkedInWebAdapterConfig;
 
-export type LlameConfig = {
+export type SteadConfig = {
   credentialStore: { readonly keys: ReadonlyArray<string> };
   credentialReferences: ReadonlyMap<string, CredentialKind>;
   defaults: {
@@ -716,7 +716,7 @@ export type LlameConfig = {
     /**
      * Operator allow/reject rules keyed by exact tool identity. There is no
      * built-in policy: omitting `tools.permissions` from the file leaves the
-     * map empty, so every call is rejected; `llame.config.jsonc.example` ships
+     * map empty, so every call is rejected; `stead.config.jsonc.example` ships
      * a recommended portable map to copy. Availability is governed separately
      * by `allowed`; permission rules never change tool visibility.
      */
@@ -745,7 +745,7 @@ export type LlameConfig = {
     };
     /** Maximum command lifetime, measured from spawn (background-jobs D8). */
     jobs: { readonly maxSeconds: number; readonly allowUnlimited: boolean };
-    /** Instance-wide tool description file overrides. Keys are registered llame-owned tool IDs; null falls through to packaged defaults. */
+    /** Instance-wide tool description file overrides. Keys are registered Stead-owned tool IDs; null falls through to packaged defaults. */
     promptFiles?: Readonly<Record<string, string | null>>;
     /** Ordered operator-configured web adapters. Absent means no adapters. */
     webAdapters: ReadonlyArray<WebAdapterConfig>;
@@ -785,7 +785,7 @@ export type LlameConfig = {
   /**
    * Worker profiles (durable-run-workers D2/D4): profile name → the groups it
    * consumes and each one's concurrency. Selected at boot by
-   * `LLAME_WORKER_PROFILE` (default `all`) via WorkerProfileService. Built-in
+   * `STEAD_WORKER_PROFILE` (default `all`) via WorkerProfileService. Built-in
    * `all` (every group, concurrency 1 — today's co-located behavior) and
    * `web` (no groups — an HTTP-only process) are always available; a file
    * entry for a profile name MERGES over the built-in profile of the same

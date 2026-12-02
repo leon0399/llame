@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: "AG-UI (Agent–User Interaction Protocol)"
-description: "Event protocol connecting agent runs to user-facing applications; candidate durable llame Run stream adapter"
+description: "Event protocol connecting agent runs to user-facing applications; candidate durable Stead Run stream adapter"
 resource: "https://docs.ag-ui.com/spec/1.0"
 tags:
   - agent-user-interaction
@@ -153,7 +153,7 @@ MCP supplies agent access to tools and data, A2A coordinates independent agents,
 and AG-UI carries the observable run into a UI or channel.[^agui-readme] A2A or
 MCP can sit behind an AG-UI bridge; neither is replaced. ACP is a different
 client-to-coding-agent session protocol and is likewise complementary rather
-than another AG-UI event family ([llame's ACP note](./agent-client-protocol.md)).
+than another AG-UI event family ([Stead's ACP note](./agent-client-protocol.md)).
 OpenDots is a concrete AG-UI consumer; see [the OpenDots study](../harnesses/opendots.md).
 AG-UI does not define a task directory, an execution authority, a credential
 scheme or a durable queue.
@@ -169,7 +169,7 @@ scheme or a durable queue.
    later `RUN_STARTED` opens the next run only after the prior one closes.[^agui-spec-input][^agui-spec-lifecycle]
    `protocolVersion` is declared by the consumer on input and by the producer
    on `RUN_STARTED`, so a recorded exchange can expose a version downgrade.
-   **Moderate confidence for llame adapter design, not a resolved wire mapping:**
+   **Moderate confidence for Stead adapter design, not a resolved wire mapping:**
    correlate an authenticated Chat with `threadId` and the requested `runId` with
    the durable Run that this request actually starts or explicitly attaches to.
    Keep execution-attempt, external adapter and provider identifiers in metadata;
@@ -185,8 +185,8 @@ scheme or a durable queue.
    replaces on a snapshot, applies patches atomically, warns and keeps the old
    value when a patch cannot apply, and reconciles snapshot messages by id rather
    than blindly appending them.[^agui-client-reducer] **Moderate confidence for
-   llame:** a future AG-UI projection can expose a bounded UI state document
-   and persist its snapshots/deltas beside Run events, but current llame Run
+   Stead:** a future AG-UI projection can expose a bounded UI state document
+   and persist its snapshots/deltas beside Run events, but current Stead Run
    events are not an AG-UI state contract; define ownership, sequence and
    schema validation before making state durable.
 
@@ -204,8 +204,8 @@ scheme or a durable queue.
    interrupts only after subscribers accept the terminal event; its initializer
    rejects uncovered or expired answers for a real `runAgent()` call, while a
    history-only `connectAgent()` replay does not answer anything.[^agui-client-lifecycle-reducer][^agui-client-input]
-   **High confidence for llame's frontend-tool adapter; low confidence for
-   approval:** llame's current operator permission gate is not an interactive
+   **High confidence for Stead's frontend-tool adapter; low confidence for
+   approval:** Stead's current operator permission gate is not an interactive
    approval workflow ([`SPEC.md`](../../../SPEC.md) §7.5; #778), so an adapter
    MUST NOT claim that AG-UI interrupts can authorize a currently blocked tool.
 
@@ -223,7 +223,7 @@ scheme or a durable queue.
    TypeScript `HttpAgent` sends POST + `Accept: text/event-stream`; its parser
    selects Protobuf only for the AG-UI binary media type and otherwise parses
    SSE, with a bounded 10 MiB unterminated-frame buffer.[^agui-client-transport][^agui-client-sse]
-   **High confidence for a llame adapter:** serve AG-UI from the existing
+   **High confidence for a Stead adapter:** serve AG-UI from the existing
    durable event log as a fresh replay/live stream, not as a second worker or
    an SSE resume protocol.
 
@@ -237,9 +237,9 @@ scheme or a durable queue.
    invalid sequencing, owner changes or a run that closes with active entities.[^agui-client-verifier][^agui-client-verifier-closing]
    The reducer applies events into cloned messages/state, makes replayed tool
    starts idempotent, inserts tool results beside their owning assistant call,
-   and emits subscriber mutations. **High confidence for llame:** apply this
+   and emits subscriber mutations. **High confidence for Stead:** apply this
    same boundary to stored events during reconnect/replay; never let a replay
-   bypass enforcement just because its bytes came from llame storage.
+   bypass enforcement just because its bytes came from Stead storage.
 
 6. **Subagents and observability are attributed, not separate conversations.**
    `subagentRunId` identifies an invocation; events may interleave, nested
@@ -249,9 +249,9 @@ scheme or a durable queue.
    subagent model usage is included in the parent run's terminal usage.[^agui-spec-subagents]
    Metadata is the open extension channel for trace/model identifiers[^agui-spec-metadata],
    reasoning, activity and multimodal tool content are first-class event/message
-   families. **Moderate confidence for llame:** this could project future worker
+   families. **Moderate confidence for Stead:** this could project future worker
    or delegated-agent activity into one Run without inventing a second Run
-   store; it is not a current llame subagent contract (#765).
+   store; it is not a current Stead subagent contract (#765).
 
 7. **Generative UI specs ride on existing event families.** AG-UI states that it is
    not itself a generative UI specification: A2UI (Google), Open-JSON-UI (OpenAI)
@@ -272,23 +272,23 @@ scheme or a durable queue.
    snapshots with resource URIs.[^agui-mcp-apps-middleware] Activity messages are
    rendering material: `activityType` is an open string, consumers must tolerate
    unknown types, and a consumer strips activity messages from the `messages` it
-   sends back as run input.[^agui-spec-activity] **Moderate confidence for llame:**
+   sends back as run input.[^agui-spec-activity] **Moderate confidence for Stead:**
    a surface is replay-safe only if the adapter persists the validated payload as
    its own event or part; the activity wrapper is a UI projection, and the
    `a2uiAction` mapping is middleware behavior, not part of the 1.0 spec. See
    [A2UI](./a2ui.md) for the payload format and
    [json-render](./json-render.md) for a catalog-constrained alternative.
 
-**Durable llame applications**
+**Durable Stead applications**
 
 - **Run-to-stream projection (moderate confidence; adapter contract still
   required).** An authenticated POST can resolve a Chat and create or attach to
-  one queued/running llame Run. The adapter should emit `RUN_STARTED`, project
+  one queued/running Stead Run. The adapter should emit `RUN_STARTED`, project
   persisted model/tool/lifecycle events in sequence, then emit one terminal
   outcome. `threadId` and the requested `runId` are correlations after
   server-side ownership checks, never selectors supplied by an untrusted caller;
   only the execution actually started or explicitly attached may carry that
-  `runId`. This matches llame's durable Run and append-only `run_events` contract
+  `runId`. This matches Stead's durable Run and append-only `run_events` contract
   in [`SPEC.md`](../../../SPEC.md) §9.3–9.6.
 - **Reconnect and history restore (moderate confidence; compatibility design
   work).** A browser or channel reconnect should use an explicitly defined
@@ -296,38 +296,38 @@ scheme or a durable queue.
   replay complete prior runs, and attach the live tail. The TypeScript SDK's
   `connectAgent()` hook is such an extension point, not the normative HTTP/SSE
   POST binding.[^agui-client-connect] A normative POST rerun uses a new `runId`
-  and therefore cannot merely relabel an existing llame Run or retry its
+  and therefore cannot merely relabel an existing Stead Run or retry its
   native/MCP effect; a new
-  `runAgent()` request is a new execution unless llame specifies an authenticated
+  `runAgent()` request is a new execution unless Stead specifies an authenticated
   attach extension. Define that cursor, terminal/truncation, and authorization
-  contract before shipping. llame's existing `outcome_unknown` rule remains
+  contract before shipping. Stead's existing `outcome_unknown` rule remains
   authoritative when an attempt has no durable result. A UI cursor may optimize
   the read, but it is not SSE `Last-Event-ID`.
 - **Frontend effects and artifacts (moderate confidence).** A channel or web UI
   can advertise narrowly scoped frontend tools (navigation, selection, upload,
   rendering) and answer them through the next Run's tool message. Persist the
   request/result as observations and keep side effects outside model authority;
-  map large files to llame's artifact boundary rather than embedding unbounded
+  map large files to Stead's artifact boundary rather than embedding unbounded
   bytes in `state` or `TOOL_CALL_RESULT`. This complements the future artifact
-  work in [#41](https://github.com/leon0399/llame/issues/41) and channels work in
-  [#42](https://github.com/leon0399/llame/issues/42).
+  work in [#41](https://github.com/usestead/stead/issues/41) and channels work in
+  [#42](https://github.com/usestead/stead/issues/42).
 - **Approval and steering bridge (low confidence, explicitly deferred).**
   `Interrupt`/`resume` is a useful wire shape for a future approval UI or active
-  Run steering, but current llame permissions fail closed and return
+  Run steering, but current Stead permissions fail closed and return
   `permission_denied`; they do not pause a model loop for a user decision.
   Keep this behind a capability and a new Run contract, coordinated with
-  [#778](https://github.com/leon0399/llame/issues/778) and
-  [#782](https://github.com/leon0399/llame/issues/782), rather than treating an
+  [#778](https://github.com/usestead/stead/issues/778) and
+  [#782](https://github.com/usestead/stead/issues/782), rather than treating an
   AG-UI `resolved` payload as authorization.
-- **Delegated-worker view (low-to-moderate confidence).** If llame later exposes
+- **Delegated-worker view (low-to-moderate confidence).** If Stead later exposes
   subagents or remote execution, `subagentRunId` can attribute interleaved
   progress while the durable Run remains the system of record. It must not
   imply that AG-UI grants remote Workspace authority, cross-node placement or
-  resumption; those boundaries remain unshipped ([#758](https://github.com/leon0399/llame/issues/758),
-  [#765](https://github.com/leon0399/llame/issues/765)).
+  resumption; those boundaries remain unshipped ([#758](https://github.com/usestead/stead/issues/758),
+  [#765](https://github.com/usestead/stead/issues/765)).
 
-**llame fit: study.** These are adapter applications, not an adoption decision.
-Current llame identity, RLS, tool allowlists, permission policy, native effect
+**Stead fit: study.** These are adapter applications, not an adoption decision.
+Current Stead identity, RLS, tool allowlists, permission policy, native effect
 fencing and queue recovery remain authoritative; AG-UI supplies a user-facing
 projection and compatibility vocabulary only.
 
@@ -335,7 +335,7 @@ projection and compatibility vocabulary only.
 
 - **Authorization is outside the protocol.** AG-UI defines no credential and
   accepts client-supplied `threadId`, `runId`, `state`, `context`, `tools` and
-  opaque `forwardedProps`. Bind every request to the server-authenticated llame
+  opaque `forwardedProps`. Bind every request to the server-authenticated Stead
   owner and Chat, apply RLS and capability/permission gates, and never let a
   resume payload or tool declaration widen authority. The AG-UI application
   owning the user is not proof that the agent endpoint authorized the action.
@@ -349,7 +349,7 @@ projection and compatibility vocabulary only.
   may have followed an effect whose result was not observed. Persist an
   intent/attempt record before dispatch and the result after settlement, make
   replay idempotent, and surface unknown effects instead of retrying them. A
-  fresh AG-UI stream MUST not silently turn a truncated or cancelled llame Run
+  fresh AG-UI stream MUST not silently turn a truncated or cancelled Stead Run
   into success.
 - **Replay must preserve the enforcement boundary.** Apply compatibility,
   enforcement, verification and reducer logic to stored as well as live events.

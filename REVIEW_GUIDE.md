@@ -13,7 +13,7 @@ says how to weigh a change; the rules it is weighed against live elsewhere:
 
 ## Merge question
 
-> Does the change solve a real llame problem in the owning layer, expose a
+> Does the change solve a real Stead problem in the owning layer, expose a
 > contained contract, preserve tenant isolation and Run durability, and remain
 > the smallest correct version?
 

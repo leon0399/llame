@@ -50,10 +50,10 @@ Tucano is a desktop workspace of named agents on Claude Code, Codex, OpenCode, o
 2. **Sensitive calls are hashed, then checked again.** `approvalHash` is SHA-256 of `connectorId`, tool name, and canonical JSON of the arguments.[^tucano-hash] During a turn, a call returns "tool not allowed right now" when the live grant no longer allows it. The comment calls that a defense against grants changing since the turn started.[^tucano-recheck] `decide` says approving runs the stored call after checking the grant again.[^tucano-decide] The branch this pass read refuses the stored tool when `allowed` is false for the current grant.[^tucano-decide-check] `always` can add a tool to `autoApprove` except for a high-risk tool and the GitHub, browser, and apps connectors.[^tucano-always]
 3. **Channels and routines are product surface around that gateway.** The board says @mentions and a router choose who speaks, and that schedules need the app running. Those behaviors were not traced in this pass. Telegram is described on the board as the approvals path, not a full phone client.
 
-**llame fit**
+**Stead fit**
 
-- High: item 1, for any future peer-CLI adapter. llame's adapters are [north-star work](../../../VISION.md#runs-are-the-unit-of-execution). A per-turn allowlist the peer cannot widen is the boundary that keeps the harness as the executor.
-- High: item 2's recheck of the grant at execution time, on top of a hash of the arguments. llame's [tools.allowed gate](../../../VISION.md#the-harness-owns-execution) is static today; fine-grained approvals are later work.
+- High: item 1, for any future peer-CLI adapter. Stead's adapters are [north-star work](../../../VISION.md#runs-are-the-unit-of-execution). A per-turn allowlist the peer cannot widen is the boundary that keeps the harness as the executor.
+- High: item 2's recheck of the grant at execution time, on top of a hash of the arguments. Stead's [tools.allowed gate](../../../VISION.md#the-harness-owns-execution) is static today; fine-grained approvals are later work.
 - Low: the desktop team UI, until the router and routine scheduler are read.
 
 **Caution:** Name-based tool classification (`delete`, `send`, and a read-verb list) can mis-label a tool before the grant filter runs.[^tucano-hash] `decide` rechecks `allowed` and runs the stored arguments. This pass did not find a comparison of `approvalHash` at decision time. The security note's "runs exactly that call" matches the connector path that uses `ap.args`.[^tucano-decide-check] Docker as an optional Linux computer is a README and board claim; the container code was not opened. Prompts still go to the selected CLI's provider.

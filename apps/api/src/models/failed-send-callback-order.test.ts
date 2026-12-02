@@ -48,8 +48,8 @@ const MESSAGES = [
   { role: 'user', content: 'Use the slow tool, then answer.' },
 ] satisfies Array<ModelMessage>;
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 /** The text the broken send streamed after its complete call. */
 const TRAILING_TEXT = 'Trailing text after the call.';

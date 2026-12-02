@@ -7,7 +7,7 @@ import {
 import { type MediaReadHook } from '@workspace/native-file-tools';
 import { isRecord } from '@workspace/runtime-safety';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { type Db } from '../db/tenant-db.service';
@@ -38,7 +38,7 @@ import { type ToolMediaStore } from '../media/tool-media-store';
 import { createWorkspaceRootCell } from './workspace-path';
 
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: {
     devl: { destination: 'box' },
     gpu: { destination: 'me@gpu.lan:2222' },
@@ -555,9 +555,9 @@ describe('Machine listings', () => {
             paths: [
               { path: '/srv/notes.md', recursive: false },
               { path: '/srv/app/', recursive: true },
-              { path: '/srv/machine/LLAME.md', recursive: false },
+              { path: '/srv/machine/STEAD.md', recursive: false },
             ],
-            instructionFile: '/srv/machine/LLAME.md',
+            instructionFile: '/srv/machine/STEAD.md',
           },
         },
       },
@@ -576,7 +576,7 @@ describe('Machine listings', () => {
       content:
         '- machine://devl/srv/notes.md\n' +
         '- machine://devl/srv/app/\n' +
-        '- machine://devl/srv/machine/LLAME.md',
+        '- machine://devl/srv/machine/STEAD.md',
     });
     expect(parseMachineLocator('machine://devl/srv/notes.md')).toEqual({
       kind: 'path',
@@ -1873,7 +1873,7 @@ describe('Machine listing rendering', () => {
   it('says so when no Machine is configured', async () => {
     const connector = new MachineConnector({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
         hosts: {},
       },
       hubVersion: '9.9.9',

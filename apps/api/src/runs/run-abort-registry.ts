@@ -44,7 +44,7 @@ export type SegmentSnapshot = Readonly<{
  * The worker registers an AbortController per executing run, with the run's
  * owner so a later control message is confirmed in that owner's tenant scope.
  * Nothing aborts a controller directly from a request: every cancel path
- * records the cancellation and sends it on the `llame_run_control` channel, and
+ * records the cancellation and sends it on the `stead_run_control` channel, and
  * the control listener of the executing process calls abort() — one path for
  * every topology (design D6).
  *

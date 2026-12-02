@@ -1,4 +1,4 @@
-//! `llame-machine`: the Machine daemon and its command line.
+//! `stead-machine`: the Machine daemon and its command line.
 
 mod attach;
 mod cli;
@@ -18,7 +18,7 @@ fn main() -> ExitCode {
         Err(error) => {
             let _ = std::io::Write::write_all(
                 &mut std::io::stderr(),
-                format!("llame-machine: {error:#}\n").as_bytes(),
+                format!("stead-machine: {error:#}\n").as_bytes(),
             );
             ExitCode::from(1)
         }

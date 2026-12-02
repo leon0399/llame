@@ -38,7 +38,7 @@ describe("fetchRunContextReceipt", () => {
     const receipt = {
       modelId: "system:openai:gpt-5.4-mini",
       promptSource: "project_default",
-      systemPrompt: "You are llame.",
+      systemPrompt: "You are stead.",
       tools: [],
       contentHash: "sha256:receipt",
       createdAt: "2026-07-18T00:00:00.000Z",

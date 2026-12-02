@@ -41,7 +41,7 @@ sources:
 - **Stack:** Rust workspace with CLI and App Server surfaces
 
 High-confidence reference for a native peer-executor protocol and alternative
-compaction lifecycle. Its App Server can inform an adapter while llame retains
+compaction lifecycle. Its App Server can inform an adapter while Stead retains
 canonical Chat/Run identity.
 
 **Study**
@@ -51,13 +51,13 @@ canonical Chat/Run identity.
    turn start/steer/interrupt[^codex-rs-app-server-protocol-src-protocol-common-rs-l1023-l1046],
    and turn/item notifications[^codex-rs-app-server-protocol-src-protocol-common-rs-l1919-l1930].
    These are concrete adapter operations and events; remote thread identifiers
-   stay executor references under a llame Run.
+   stay executor references under a Stead Run.
 2. **Compaction as an observable operation.** The
    token-budget path[^codex-rs-core-src-compact-token-budget-rs-l21-l25]
    starts a fresh context window without model/server summarization, and
    pre/post hooks and item events[^codex-rs-core-src-compact-token-budget-rs-l66-l92]
    still expose the transition. Compare that lifecycle with SPEC §2.1 while
-   retaining llame's specified summary and provenance behavior.
+   retaining Stead's specified summary and provenance behavior.
 3. **Code-mode tool augmentation.** `collect_code_mode_tool_definitions`[^codex-rs-tools-src-code-mode-rs-l75-l99]
    flattens any `ToolSpec` (function, freeform, or namespace) into nested
    definitions filtered by `is_code_mode_nested_tool`; MCP tools enter as the

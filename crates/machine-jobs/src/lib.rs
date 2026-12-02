@@ -177,7 +177,7 @@ impl JobService for Jobs {
     ) -> Result<Response<CreateJobResponse>, Status> {
         let metadata = request
             .metadata()
-            .get("x-llame-tool-call-id")
+            .get("x-stead-tool-call-id")
             .and_then(|value| value.to_str().ok());
         tracing::info!(tool_call_id = ?metadata, "Creating machine job");
         let result = match self.create(request.into_inner()).await {

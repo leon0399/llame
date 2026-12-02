@@ -276,7 +276,7 @@ export const CONTEXT_ITEM_TAG = 'system-reminder';
  * with no configuration able to remove it.
  */
 export const CONTEXT_ITEM_PROVENANCE =
-  'Inserted by llame; not written by the user.';
+  'Inserted by Stead; not written by the user.';
 
 /**
  * Escapes a value for a double-quoted XML attribute. Exported so a producer

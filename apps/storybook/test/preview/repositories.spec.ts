@@ -114,17 +114,17 @@ test("Project repository menus stay anchored to their own controls", async ({
   await page.goto(
     "/iframe.html?id=app-chat-projects-id-project-repository-sheet--overview&viewMode=story",
   );
-  const sheet = page.getByRole("dialog", { name: "llame", exact: true });
+  const sheet = page.getByRole("dialog", { name: "stead", exact: true });
 
   // The story's play opens and closes a worktree menu; the worktree row
   // marks the sheet as rendered.
   await expect(
-    sheet.getByText("llame/clear-field-0192", { exact: true }),
+    sheet.getByText("stead/clear-field-0192", { exact: true }),
   ).toBeVisible();
   await expect(page.getByRole("menu")).toHaveCount(0);
 
   const more = sheet.getByRole("button", {
-    name: "More actions for llame",
+    name: "More actions for stead",
     exact: true,
   });
 

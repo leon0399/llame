@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { OsvWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { OsvWebAdapterConfig } from '../../../../instance-config/stead-config';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';
 
 /** OSV.dev: keyless advisories aggregated from GitHub, NVD, PyPA, RustSec,

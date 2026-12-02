@@ -648,7 +648,7 @@ describe('conversation message sequence database invariants', () => {
     try {
       await tenantDb.runAs(ownerUserId, async (tx) => {
         await tx.execute(
-          dsql`select set_config('llame.test_sequence_chat', ${chatId}, true)`,
+          dsql`select set_config('stead.test_sequence_chat', ${chatId}, true)`,
         );
         await tx.execute(dsql`
           CREATE SEQUENCE message_sequence_retry_probe
@@ -659,7 +659,7 @@ describe('conversation message sequence database invariants', () => {
           LANGUAGE plpgsql
           AS $$
           BEGIN
-            IF NEW.chat_id::text = current_setting('llame.test_sequence_chat', true) THEN
+            IF NEW.chat_id::text = current_setting('stead.test_sequence_chat', true) THEN
               PERFORM nextval('message_sequence_retry_probe');
               RAISE unique_violation
                 USING CONSTRAINT = 'messages_chat_seq_unique_idx';

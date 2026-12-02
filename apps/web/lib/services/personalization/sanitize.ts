@@ -32,7 +32,7 @@
  */
 
 /**
- * Tag names an authored value may never emit as a tag. This includes llame's
+ * Tag names an authored value may never emit as a tag. This includes Stead's
  * packaged personalization and chat-history fences plus the server-authored
  * structural labels used for context reminders, compaction history, and tool
  * observations.

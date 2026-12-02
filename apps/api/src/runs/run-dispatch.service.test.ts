@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { type Queue } from '../queue/queue';
 import { type Db, TenantDbService } from '../db/tenant-db.service';
@@ -17,7 +17,7 @@ const job: RunJob = {
 };
 
 function config(): InstanceConfigService {
-  return { config: BUILT_IN_DEFAULTS, productUserAgent: 'llame/test' };
+  return { config: BUILT_IN_DEFAULTS, productUserAgent: 'stead/test' };
 }
 
 function tenantDb(failure = new Error('unused transaction')): TenantDbService {

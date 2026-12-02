@@ -22,8 +22,8 @@ import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import type {
   ModelClient,
@@ -84,7 +84,7 @@ const PROVIDER = {
   headers: {},
 };
 
-function configFor(selector: string | null): LlameConfig {
+function configFor(selector: string | null): SteadConfig {
   return {
     ...BUILT_IN_DEFAULTS,
     defaults: { selector, titleGenerationSelector: null },
@@ -129,7 +129,7 @@ type StreamHold = {
 };
 
 async function boot(
-  config: LlameConfig,
+  config: SteadConfig,
   hold: StreamHold = { current: undefined },
 ): Promise<Harness> {
   const client = new FakeStreamingModelClient();
@@ -137,7 +137,7 @@ async function boot(
   const nextStreamText: StreamText = (input) => client.streamText(input);
 
   const models = new ModelsService(
-    { config, productUserAgent: 'llame/model-selection-test' },
+    { config, productUserAgent: 'stead/model-selection-test' },
     null,
     (input) => ({
       model: input.model.id,
@@ -154,7 +154,7 @@ async function boot(
     .overrideProvider(CanonicalSearchCoverageService)
     .useValue({ assertReady: () => Promise.resolve() })
     .overrideProvider(InstanceConfigService)
-    .useValue({ config, productUserAgent: 'llame/model-selection-test' })
+    .useValue({ config, productUserAgent: 'stead/model-selection-test' })
     .overrideProvider(ModelsService)
     .useValue(models)
     .compile();

@@ -26,12 +26,12 @@ export function escapeSqlLiteral(value: string): string {
  * database client dependency purely for seeding.
  */
 export function runSeedSql(sql: string, ownerUserId?: string): void {
-  const container = process.env.E2E_DB_CONTAINER ?? "llame-e2e-postgres";
+  const container = process.env.E2E_DB_CONTAINER ?? "stead-e2e-postgres";
   const dbPort = process.env.E2E_DB_PORT ?? "55433";
 
   const postgresUrl =
     process.env.POSTGRES_URL ??
-    `postgres://app:app@localhost:${dbPort}/llame_e2e`;
+    `postgres://app:app@localhost:${dbPort}/stead_e2e`;
 
   const databaseName = new URL(postgresUrl).pathname.replace(/^\//, "");
 

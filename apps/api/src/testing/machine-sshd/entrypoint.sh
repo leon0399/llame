@@ -8,11 +8,11 @@ set -eu
 # The suite copies this file in before the container starts. It is the whole
 # difference between the two containers: plain forwarding for the bastion, the
 # forced command for the box.
-if [ -f /tmp/llame-setup/authorized_keys ]; then
+if [ -f /tmp/stead-setup/authorized_keys ]; then
   install -d -m 0700 -o box -g box /home/box/.ssh
-  install -m 0600 -o box -g box /tmp/llame-setup/authorized_keys /home/box/.ssh/authorized_keys
+  install -m 0600 -o box -g box /tmp/stead-setup/authorized_keys /home/box/.ssh/authorized_keys
 else
-  echo "machine-sshd: /tmp/llame-setup/authorized_keys is missing" >&2
+  echo "machine-sshd: /tmp/stead-setup/authorized_keys is missing" >&2
   exit 1
 fi
 
@@ -22,7 +22,7 @@ mkdir -p /run/sshd
 # removed and the account's shell set to `/bin/sh`, so a `bash` call must be
 # refused while a read still works. The suite marks the container by copying
 # this file in before start; every other container keeps bash.
-if [ -f /tmp/llame-setup/sh-only ]; then
+if [ -f /tmp/stead-setup/sh-only ]; then
   usermod -s /bin/sh box
   rm -f /bin/bash /usr/bin/bash
 fi

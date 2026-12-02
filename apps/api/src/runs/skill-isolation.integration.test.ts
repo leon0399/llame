@@ -44,7 +44,7 @@ describe('skills cannot escalate authority through the Run boundary', () => {
 
   /**
    * The shipped credential rejects, verbatim from
-   * `llame.config.jsonc.example`'s recommended `read` group.
+   * `stead.config.jsonc.example`'s recommended `read` group.
    *
    * Segment-anchored on purpose, which is what makes them work on a skill
    * locator with no skill-specific deny list: the canonical projection turns

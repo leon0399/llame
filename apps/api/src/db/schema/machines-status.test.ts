@@ -59,7 +59,7 @@ describe('machines_status schema', () => {
     expect(columns.name).toMatchObject({ notNull: true, primary: true });
     expect(columns.hub_protocol_version.notNull).toBe(true);
     // A failure is not a contact: both contact stamps are nullable, and a row
-    // llame has only ever failed to reach carries neither.
+    // Stead has only ever failed to reach carries neither.
     expect(columns.first_contact_at.notNull).toBe(false);
     expect(columns.last_contact_at.notNull).toBe(false);
     expect(columns.last_failure_at.notNull).toBe(false);

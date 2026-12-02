@@ -1,32 +1,32 @@
 import type { InterpolationResult } from '@workspace/config-interpolation';
 import { normalizeProtectedValues } from '@workspace/runtime-safety';
 
-import type { LlameConfig } from './llame-config';
+import type { SteadConfig } from './stead-config';
 
 /**
  * The gate every member must pass. A value shorter than 16 characters, or
  * with a low estimated entropy, is accepted as a leak: redacting short or
- * common text would corrupt unrelated output, and llame cannot tell a weak
+ * common text would corrupt unrelated output, and Stead cannot tell a weak
  * configured secret from an ordinary word.
  */
 const MINIMUM_MEMBER_LENGTH = 16;
 const MINIMUM_MEMBER_BITS = 64;
 
 /**
- * The set is deliberately off `LlameConfig`: no serializer, spread, or deep
+ * The set is deliberately off `SteadConfig`: no serializer, spread, or deep
  * comparison can carry it, and a configuration the loader did not build (a
  * test fixture, an integration stub) reads as empty.
  */
-const CONFIGURED_CREDENTIALS = new WeakMap<LlameConfig, Array<string>>();
+const CONFIGURED_CREDENTIALS = new WeakMap<SteadConfig, Array<string>>();
 
 /** The protected set `loadInstanceConfig` derived for `config`, or empty. */
 export function configuredCredentials(
-  config: LlameConfig,
+  config: SteadConfig,
 ): ReadonlyArray<string> {
   return membersFor(config);
 }
 
-function membersFor(config: LlameConfig): Array<string> {
+function membersFor(config: SteadConfig): Array<string> {
   const existing = CONFIGURED_CREDENTIALS.get(config);
 
   if (existing !== undefined) return existing;
@@ -43,14 +43,14 @@ function membersFor(config: LlameConfig): Array<string> {
  * {@link configuredCredentials}.
  */
 export function recordConfiguredCredentials(
-  config: LlameConfig,
+  config: SteadConfig,
   members: ReadonlyArray<string>,
 ): void {
   CONFIGURED_CREDENTIALS.set(config, [...members]);
 }
 
 /** Adds a stored value to the protected set before the value is used. */
-export function protectStoredValue(config: LlameConfig, value: string): void {
+export function protectStoredValue(config: SteadConfig, value: string): void {
   const members = membersFor(config);
   const spellings = value === value.trim() ? [value] : [value, value.trim()];
 
@@ -65,7 +65,7 @@ export function protectStoredValue(config: LlameConfig, value: string): void {
 }
 
 /** Adds an exact provider key without applying the stored-value entropy gate. */
-export function protectExactValue(config: LlameConfig, value: string): void {
+export function protectExactValue(config: SteadConfig, value: string): void {
   const members = membersFor(config);
 
   if (value.length > 0 && !members.includes(value)) members.push(value);

@@ -9,7 +9,7 @@ use std::{
 use crate::guard::normalize;
 
 /// The Machine instruction file beside `config.toml`.
-pub const INSTRUCTION_FILE_NAME: &str = "LLAME.md";
+pub const INSTRUCTION_FILE_NAME: &str = "STEAD.md";
 
 /// One registered address. A recursive entry admits its directory and every
 /// descendant; an exact entry admits only its own path, whatever its kind.
@@ -53,7 +53,7 @@ impl PathEntry {
     }
 }
 
-/// The Machine instruction file beside `config.toml`: `LLAME.md` in the
+/// The Machine instruction file beside `config.toml`: `STEAD.md` in the
 /// selected configuration directory.
 ///
 /// A relative override becomes absolute against the working directory, because
@@ -80,15 +80,15 @@ fn non_empty(name: &str) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
-/// `LLAME_MACHINE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/llame-machine`, then
-/// `~/.config/llame-machine`. Holds `config.toml` and `instance.json`.
+/// `STEAD_MACHINE_CONFIG_DIR`, then `$XDG_CONFIG_HOME/stead-machine`, then
+/// `~/.config/stead-machine`. Holds `config.toml` and `instance.json`.
 pub fn config_dir() -> PathBuf {
-    non_empty("LLAME_MACHINE_CONFIG_DIR")
-        .or_else(|| non_empty("XDG_CONFIG_HOME").map(|dir| dir.join("llame-machine")))
-        .unwrap_or_else(|| home().join(".config").join("llame-machine"))
+    non_empty("STEAD_MACHINE_CONFIG_DIR")
+        .or_else(|| non_empty("XDG_CONFIG_HOME").map(|dir| dir.join("stead-machine")))
+        .unwrap_or_else(|| home().join(".config").join("stead-machine"))
 }
 
-/// `LLAME_MACHINE_STATE_DIR`, then `$XDG_STATE_HOME/llame-machine`, then the home default.
+/// `STEAD_MACHINE_STATE_DIR`, then `$XDG_STATE_HOME/stead-machine`, then the home default.
 ///
 /// Relative XDG values are ignored. A relative machine override is made absolute against cwd.
 /// Holds the socket, the lock, and `jobs/`.
@@ -96,7 +96,7 @@ pub fn state_dir() -> PathBuf {
     let home = home();
     let cwd = env::current_dir().unwrap_or_else(|_| PathBuf::from("/"));
     state_dir_from(
-        non_empty("LLAME_MACHINE_STATE_DIR"),
+        non_empty("STEAD_MACHINE_STATE_DIR"),
         non_empty("XDG_STATE_HOME"),
         &home,
         &cwd,
@@ -118,10 +118,10 @@ fn state_dir_from(
     }
 
     if let Some(xdg) = xdg_state_home.filter(|dir| dir.is_absolute()) {
-        return xdg.join("llame-machine");
+        return xdg.join("stead-machine");
     }
 
-    home.join(".local").join("state").join("llame-machine")
+    home.join(".local").join("state").join("stead-machine")
 }
 
 #[cfg(test)]
@@ -138,7 +138,7 @@ mod tests {
         std::os::unix::fs::symlink(real.join("child"), &link).unwrap();
         assert_eq!(
             super::instruction_file(&link.join("..")),
-            real.canonicalize().unwrap().join("LLAME.md")
+            real.canonicalize().unwrap().join("STEAD.md")
         );
     }
 
@@ -175,7 +175,7 @@ mod tests {
                 &PathBuf::from("/home/user"),
                 &PathBuf::from("/work/project"),
             ),
-            PathBuf::from("/home/user/.local/state/llame-machine")
+            PathBuf::from("/home/user/.local/state/stead-machine")
         );
     }
 }

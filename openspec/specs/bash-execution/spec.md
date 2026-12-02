@@ -76,7 +76,7 @@ Bounded output, input, duration, and process limits MUST still apply. This alpha
 
 - **WHEN** a command prints its environment
 - **THEN** the initial environment of the child holds exactly the declared base variables and the additions of the call
-- **AND** that initial environment holds no unlisted variable of the llame process and no llame credential
+- **AND** that initial environment holds no unlisted variable of the Stead process and no Stead credential
 - **AND** Bash, its launcher, or the runtime can add variables such as `PWD`, `SHLVL`, and `_` before the command prints its environment
 
 #### Scenario: Omitted working directory uses the Workspace root
@@ -347,23 +347,23 @@ the producer measured. It MUST omit that time when no command started.
 
 The executor MUST return output as the command produced it, cut at the bound.
 The executor MUST NOT rewrite, reorder, or delete lines, except to replace a
-member and to drop a required fragment. llame MUST replace
+member and to drop a required fragment. Stead MUST replace
 every member of the instance's configured credential set (`instance-config`)
-with `[REDACTED]`. The replacement MUST occur before llame records the result,
+with `[REDACTED]`. The replacement MUST occur before Stead records the result,
 stores it as an artifact, or sends it to the model.
 
-For every configured Machine and an `ssh://` command, the API redacts the output it received. llame never sends the
+For every configured Machine and an `ssh://` command, the API redacts the output it received. Stead never sends the
 configured credential set to the remote host or the Machine.
 
 The executor MUST apply the bound to the raw output's positions in the bound's
 own unit, and a stream MUST NOT exceed the bound. A cut, a drop, or a gap can
-clip a member. llame MUST replace a clipped fragment of 10 or more characters
-with `[REDACTED]` and MUST remove a shorter one. llame can cut a stream at a
+clip a member. Stead MUST replace a clipped fragment of 10 or more characters
+with `[REDACTED]` and MUST remove a shorter one. Stead can cut a stream at a
 capture or transport limit, or because the command timed out. In that case
-llame MUST drop the fragment at the end that is a proper prefix of a member.
+Stead MUST drop the fragment at the end that is a proper prefix of a member.
 
 When a transport dropped output between two kept parts of a stream, a member
-fragment can match on both sides of that gap. llame MUST drop both fragments.
+fragment can match on both sides of that gap. Stead MUST drop both fragments.
 A cut, a drop, or a gap MUST NOT expose any part of a member match.
 
 Secrets that a bound Workspace's own MCP configuration resolves are not
@@ -406,7 +406,7 @@ unsettled until promotion or recovery determines the authoritative result. The
 
 #### Scenario: Oversized output is bounded
 
-- **WHEN** a command on the llame host produces more output than `tools.artifacts.maxBytes`
+- **WHEN** a command on the Stead host produces more output than `tools.artifacts.maxBytes`
 - **THEN** the result contains a bounded prefix and explicit truncation metadata
 - **AND** the output after that bound reaches neither the model nor the artifact
 
@@ -435,12 +435,12 @@ unsettled until promotion or recovery determines the authoritative result. The
 
 #### Scenario: A host stream within the default bound is kept
 
-- **WHEN** `tools.artifacts.maxBytes` is its default 8 MiB and a command on the llame host prints 3 MB to stdout
+- **WHEN** `tools.artifacts.maxBytes` is its default 8 MiB and a command on the Stead host prints 3 MB to stdout
 - **THEN** the executor keeps all 3 MB, and the result is not marked truncated
 
 #### Scenario: A printed provider key is redacted
 
-- **WHEN** a provider `key` resolves to `sk-canary-7Qx2Lm9Vb4Rt8Wn3` and a file holds that key. A bash command on the llame host prints that file
+- **WHEN** a provider `key` resolves to `sk-canary-7Qx2Lm9Vb4Rt8Wn3` and a file holds that key. A bash command on the Stead host prints that file
 - **THEN** the result's stdout contains `[REDACTED]` where the key was
 - **AND** the recorded result, its artifact, and its replay contain no `sk-canary-7Qx2Lm9Vb4Rt8Wn3`
 
@@ -452,7 +452,7 @@ unsettled until promotion or recovery determines the authoritative result. The
 
 #### Scenario: A credential crossing the output bound is redacted whole
 
-- **WHEN** a command on the llame host prints output whose configured credential begins a few characters before the stdout bound
+- **WHEN** a command on the Stead host prints output whose configured credential begins a few characters before the stdout bound
 - **THEN** the result contains no prefix of the credential
 - **AND** the result is still bounded and marked truncated
 

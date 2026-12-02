@@ -2,7 +2,7 @@
  * Crypto-strong UUID v4 that also works in non-secure contexts.
  *
  * `crypto.randomUUID()` is only defined in secure contexts (HTTPS or localhost). A
- * self-hosted llame reached over plain HTTP on a LAN address (a supported deployment)
+ * self-hosted Stead reached over plain HTTP on a LAN address (a supported deployment)
  * has `crypto` but not `randomUUID`, so calling it directly crashes the page. Prefer
  * `randomUUID` when present; otherwise build a v4 UUID from `crypto.getRandomValues`
  * (available in non-secure contexts), falling back to `Math.random` only if `crypto`

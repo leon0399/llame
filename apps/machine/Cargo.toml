@@ -1,6 +1,6 @@
 [package]
-name = "llame-machine"
-description = "The llame Machine daemon"
+name = "stead-machine"
+description = "The Stead Machine daemon"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -10,7 +10,7 @@ publish.workspace = true
 workspace = true
 
 [[bin]]
-name = "llame-machine"
+name = "stead-machine"
 path = "src/main.rs"
 
 [dependencies]

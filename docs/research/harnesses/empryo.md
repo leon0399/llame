@@ -55,7 +55,7 @@ sources:
 SoulForge v2 core and engine, not the current Empryo v3 product, so this
 describes a superseded snapshot.[^readme-license-l85-l95] It is a single-user,
 single-process coding agent with no tenant model, no queue and no
-database-level isolation. Its value to llame is a handful of narrow mechanisms
+database-level isolation. Its value to Stead is a handful of narrow mechanisms
 in the `hearth` chat-surface daemon and the approval layer. Moderate confidence
 that none should be adopted as code: the license forbids commercial embedding,
 and the mechanisms are small enough to restate.
@@ -68,14 +68,14 @@ and the mechanisms are small enough to restate.
    Each external chat resolves to a `ChatBinding` carrying `cwd`, mode,
    `autoApprove`, `autoDeny`, an extra read denylist, a daily token budget and
    a tab cap, and each surface holds an `allowed` identity list.[^hearth-types-l21-l43]
-   The per-chat budget and tool-rule set are a concrete shape for llame's
-   future channel adapters. Identity there is a config file, where llame
+   The per-chat budget and tool-rule set are a concrete shape for Stead's
+   future channel adapters. Identity there is a config file, where Stead
    needs authenticated tenant identity.
 2. **Pairing.** A 6-character code from `randomBytes` over an alphabet without
    `0/O/I/1`, bound to a surface and external chat, single use, with a TTL and a
    5-failure, 10-minute lockout per surface and chat.[^hearth-pairing-l25-l88] The
    registry is an in-memory `Map`, so a restart drops outstanding codes and
-   lockouts; llame would need these rows in RLS-governed storage.
+   lockouts; Stead would need these rows in RLS-governed storage.
 3. **Approval policy.** Rules match `toolName(firstStringArg)` with whitespace
    collapsed, deny rules run before allow rules, and no match means ask.[^hearth-policy-l25-l66]
    The normalization exists because a doubled space would otherwise slip past
@@ -84,7 +84,7 @@ and the mechanisms are small enough to restate.
 4. **Approval backpressure.** Pending approvals are capped at 256 and overflow
    denies the new request instead of evicting older waiters; each approval
    resolves at most once.[^hearth-approvals-l13-l47] The map is process memory, so a
-   restart loses every pending approval, which llame's durable Runs must not.
+   restart loses every pending approval, which Stead's durable Runs must not.
 5. **Local-socket hardening.** The socket is `0600` and additionally checks the
    peer effective uid through `SO_PEERCRED` or `getpeereid`.[^hearth-peer-auth-l1-l18]
    The module fails open on some platform quirks and names socket permissions
@@ -92,16 +92,16 @@ and the mechanisms are small enough to restate.
 6. **Parallel-agent coordination.** An advisory per-path claim table releases
    claims 5 s after a tab goes idle and after 5 min regardless, and sweeps leaked
    agents at 15 min.[^coordinator-l11-l67] Advisory claims admit lost updates;
-   llame's native `write` uses durable mutation fencing instead.
+   Stead's native `write` uses durable mutation fencing instead.
 7. **Context shaping.** Compaction keeps a structured working state (task, plan,
    files, decisions, failures, discoveries, environment, user requirements)
    rather than a free-text summary.[^working-state-l13-l25] The field set is a
-   usable checklist for what llame's compaction prefix should preserve.
+   usable checklist for what Stead's compaction prefix should preserve.
 
-**llame fit**
+**Stead fit**
 
-- Moderate: items 2 and 4 as design input for channel adapters, once llame has them.
-- Low: item 6; llame has mutation fencing and permission groups already.
+- Moderate: items 2 and 4 as design input for channel adapters, once Stead has them.
+- Low: item 6; Stead has mutation fencing and permission groups already.
 - None: persistence and execution. Sessions are rewritten whole to
   `meta.json` and `messages.jsonl` through two renames under a per-session
   promise chain, added after a documented interleaving bug.[^session-save-l63-l131]

@@ -136,7 +136,7 @@ describe('recordJobSettlementNotice', () => {
       }),
     ).toEqual([
       [
-        'llame_run_control',
+        'stead_run_control',
         JSON.stringify({
           runId: '66666666-6666-4666-8666-666666666666',
           kind: 'steer',
@@ -174,7 +174,7 @@ describe('recordJobSettlementNotice', () => {
     const { sql, params } = new PgDialect().sqlToQuery(notification.getSQL());
     expect(sql).toBe('select pg_notify($1, $2)');
     expect(params).toEqual([
-      'llame_run_control',
+      'stead_run_control',
       JSON.stringify({
         runId: '88888888-8888-4888-8888-888888888888',
         kind: 'steer',

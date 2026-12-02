@@ -1,4 +1,4 @@
-import type { TelegramWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { TelegramWebAdapterConfig } from '../../../../instance-config/stead-config';
 import {
   primaryFailure,
   type WebAdapter,

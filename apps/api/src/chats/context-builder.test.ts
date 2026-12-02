@@ -510,7 +510,7 @@ describe('buildContext', () => {
               type: 'image',
               image: '',
               providerOptions: {
-                llameUnstoredMedia: {
+                steadUnstoredMedia: {
                   locator: 'shot.png',
                   width: 1600,
                   height: 900,
@@ -794,7 +794,7 @@ describe('buildContext', () => {
     });
 
     it("a continuation carries each part's opaque provider metadata as providerOptions (3.3)", () => {
-      // The metadata is opaque to llame: an unrecognized provider, an
+      // The metadata is opaque to Stead: an unrecognized provider, an
       // unrecognized key inside the adapter's own provider object, a nested
       // structure, and a null all ride along untouched — no allow-list, no
       // pruning, no reshaping.
@@ -860,7 +860,7 @@ describe('buildContext', () => {
       );
 
       // Byte-identical text, and the persisted metadata object itself (not a
-      // copy llame rebuilt) — the provider sees what it produced.
+      // copy Stead rebuilt) — the provider sees what it produced.
       expect(withMetadata).toEqual({
         type: 'reasoning',
         text: reasoningText,
@@ -1067,7 +1067,7 @@ describe('buildContext', () => {
 
     const reminder = [
       '<system-reminder producer="effective-context-change" form="notice">',
-      'Inserted by llame; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       'The active model changed before this user message.',
       'You were running as Previous Model (internal ID `system:openai:previous-model`).',
       'You are now target<&>"\' (internal ID `target<&>"\'`).',
@@ -1291,7 +1291,7 @@ describe('buildContext', () => {
         parts: [
           {
             type: 'text',
-            text: 'llame wraps items like `<system-reminder producer="compaction">` before your message.',
+            text: 'stead wraps items like `<system-reminder producer="compaction">` before your message.',
           },
         ],
       });
@@ -1302,11 +1302,11 @@ describe('buildContext', () => {
       });
 
       // A model does not treat its own prior turns as authoritative, and
-      // llame's users legitimately discuss llame's own envelope.
+      // Stead's users legitimately discuss Stead's own envelope.
       expect(result.messages[0].content).toEqual([
         {
           type: 'text',
-          text: 'llame wraps items like `<system-reminder producer="compaction">` before your message.',
+          text: 'stead wraps items like `<system-reminder producer="compaction">` before your message.',
         },
       ]);
     });
@@ -1335,7 +1335,7 @@ describe('buildContext', () => {
 
     const modelReminder = [
       '<system-reminder producer="effective-context-change" form="notice">',
-      'Inserted by llame; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       'The active model changed before this user message.',
       'You were running as system:openai:old-model (internal ID `system:openai:old-model`).',
       'You are now system:openai:new-model (internal ID `system:openai:new-model`).',
@@ -1346,7 +1346,7 @@ describe('buildContext', () => {
 
     const availabilityReminder = [
       '<system-reminder producer="tool-availability" form="notice">',
-      'Inserted by llame; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       'The available tools were changed since the last turn:',
       '',
       'Became unavailable:',
@@ -1884,7 +1884,7 @@ describe('buildContext', () => {
       // Metadata BOUND to a persisted reasoning part is durable with it and
       // crosses as that part's providerOptions …
       expect(serialized).toContain('ENCRYPTED_2');
-      // … while a part llame does not treat as model-bearing — the display-only
+      // … while a part Stead does not treat as model-bearing — the display-only
       // provider-metadata part here — still never reaches the model.
       expect(serialized).not.toContain('PROVIDER_SECRET');
       expect(serialized).toContain('DETAIL_NOT_IN_ANSWER');
@@ -2077,8 +2077,8 @@ describe('buildContext', () => {
     );
 
     it.each([
-      ['an array', { llame: [] }],
-      ['a primitive', { llame: 'cancelled' }],
+      ['an array', { stead: [] }],
+      ['a primitive', { stead: 'cancelled' }],
     ])(
       'replays a matched error call as error when cancellation metadata contains %s',
       (_description, resultProviderMetadata) => {
@@ -2499,7 +2499,7 @@ describe('buildContext', () => {
             toolCallId: 'call-refused',
             state: 'output-error',
             input: {},
-            errorText: 'llame refusal message',
+            errorText: 'stead refusal message',
             outcome: 'not_available',
             sdkRefusal: {
               errorText:
@@ -2541,7 +2541,7 @@ describe('buildContext', () => {
           },
         ],
       });
-      expect(JSON.stringify(messages)).not.toContain('llame refusal message');
+      expect(JSON.stringify(messages)).not.toContain('stead refusal message');
     });
 
     it('a long tool turn replays whole', () => {
@@ -3183,7 +3183,7 @@ describe('reasoning replay at the Responses SDK boundary (3.3)', () => {
     const body = await postBuiltContext(buildReplayContext());
 
     // This test drives the SDK directly without provider options, so the
-    // adapter's default applies. llame's own Responses client always sends
+    // adapter's default applies. Stead's own Responses client always sends
     // `store: false` (exact-turn-replay D12); this pins the raw SDK boundary.
     expect(body['store']).toBeUndefined();
     expect(body['include']).toBeUndefined();

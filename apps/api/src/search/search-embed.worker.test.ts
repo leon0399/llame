@@ -30,8 +30,8 @@ import {
 } from '../db/schema/search';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type EmbeddingModelCatalogEntry } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import {
   QUEUE,

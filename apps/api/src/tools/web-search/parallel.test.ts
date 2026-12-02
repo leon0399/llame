@@ -12,7 +12,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: undefined,
   limit: 4,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat-1',
   removal: removalFor(undefined),
   ...overrides,
@@ -78,7 +78,7 @@ describe('Parallel adapter', () => {
     const headers = new Headers(recorded.seen().init?.headers);
     expect(headers.get('accept')).toBe('application/json');
     expect(headers.get('content-type')).toBe('application/json');
-    expect(headers.get('user-agent')).toBe('llame/test');
+    expect(headers.get('user-agent')).toBe('stead/test');
     expect(headers.get('x-api-key')).toBe('secret');
     expect(await parseBody(recorded.seen().init)).toStrictEqual({
       search_queries: ['rerank'],

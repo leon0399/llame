@@ -35,7 +35,7 @@ const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   recency: undefined,
   limit: 2,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat-uuid',
   removal: removalFor(undefined),
   ...overrides,
@@ -190,7 +190,7 @@ describe('Parallel MCP engine', () => {
         ),
     ).toBe(false);
     expect(new Headers(seen[0]?.init?.headers).get('user-agent')).toContain(
-      'llame/test',
+      'stead/test',
     );
   });
 

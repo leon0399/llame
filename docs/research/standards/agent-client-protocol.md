@@ -80,16 +80,16 @@ newline-delimited JSON over stdio[^acp-v1-overview].
 retains the history `session/load` replays. The client owns prompts, approvals
 and the advertised environment.
 
-**llame fit: study as the local peer executor adapter.** llame acts as the
+**Stead fit: study as the local peer executor adapter.** Stead acts as the
 client: a Run maps to an ACP prompt turn, with the `sessionId` stored as
 adapter correlation and never promoted to a second session system.
-`request_permission` routes into llame's permission path, and llame's
+`request_permission` routes into Stead's permission path, and Stead's
 operator MCP servers can be passed through `session/new`. Prior art in
 [goose](../harnesses/goose.md), [Orca](../harnesses/orca.md) and
 [qwen-audio-agent](../harnesses/qwen-audio-agent.md).
 
 **Caution:** do not mix v1 and v2 schemas; target v1 until v2 is final. Remote
-workers need the unfinished HTTP transport or a llame-owned tunnel to a local
+workers need the unfinished HTTP transport or a Stead-owned tunnel to a local
 stdio process. Agent-side history retention limits what a resumed Run can
 replay.
 

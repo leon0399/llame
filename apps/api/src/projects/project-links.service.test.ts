@@ -44,7 +44,7 @@ function linkRow(
     ownerUserId: OWNER,
     projectId: projectRow().id,
     repositoryId: '22222222-2222-4222-8222-222222222222',
-    alias: 'llame',
+    alias: 'stead',
     isPrimary: false,
     isolation: 'inherit',
     createdAt: INSTANT,
@@ -57,8 +57,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: linkRow().repositoryId,
     ownerUserId: OWNER,
-    displayName: 'llame-core',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead-core',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: INSTANT,
     updatedAt: INSTANT,
     ...overrides,
@@ -71,7 +71,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: OWNER,
     repositoryId: linkRow().repositoryId,
     executorId: 'host',
-    path: '/srv/llame',
+    path: '/srv/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'master',
@@ -129,7 +129,7 @@ describe('ProjectsService project links', () => {
 
     const createLink = vi
       .spyOn(ProjectLinksRepository.prototype, 'createLink')
-      .mockResolvedValue(linkRow({ alias: 'llame-core' }));
+      .mockResolvedValue(linkRow({ alias: 'stead-core' }));
 
     const clearPrimary = vi.spyOn(
       ProjectLinksRepository.prototype,
@@ -140,14 +140,14 @@ describe('ProjectsService project links', () => {
       repositoryId: linkRow().repositoryId,
     });
 
-    expect(created.alias).toBe('llame-core');
+    expect(created.alias).toBe('stead-core');
     expect(findRepository).toHaveBeenCalledWith(OWNER, linkRow().repositoryId);
     expect(clearPrimary).not.toHaveBeenCalled();
     expect(createLink).toHaveBeenCalledWith({
       ownerUserId: OWNER,
       projectId: projectRow().id,
       repositoryId: linkRow().repositoryId,
-      alias: 'llame-core',
+      alias: 'stead-core',
       isPrimary: false,
       isolation: 'inherit',
     });

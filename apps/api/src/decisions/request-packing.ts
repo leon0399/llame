@@ -109,7 +109,7 @@ function serializedBytes(
 
 /**
  * The decision-models estimate: summed UTF-8 bytes of the serialized JSON,
- * divided by 3 and rounded up. No tokenizer for these models ships in llame,
+ * divided by 3 and rounded up. No tokenizer for these models ships in Stead,
  * so this is a heuristic; a server truncation report is the backstop.
  */
 export function estimatedTokens(bytes: number): number {

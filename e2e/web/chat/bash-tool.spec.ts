@@ -12,7 +12,7 @@ import { expect, test } from "../../support/fixtures";
 const BASH_PROMPT =
   "Please run the host bash output fidelity e2e fixture for this chat.";
 
-const BASH_OUTPUT_PATH = "/tmp/llame-e2e-bash-output";
+const BASH_OUTPUT_PATH = "/tmp/stead-e2e-bash-output";
 
 test("renders host bash output and a non-zero exit code", async ({ page }) => {
   await page.goto("/", { waitUntil: "domcontentloaded" });

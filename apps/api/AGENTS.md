@@ -31,7 +31,7 @@ or an `llms.txt` candidate — is admitted through the `read` permission group
 before its request. Every resolved address is also judged against the `read`
 group's rejects, and each request is pinned to an admitted address. Those
 decisions are recorded beside the call decision and never through the
-model-visible result. Requests carry `User-Agent: llame/<version>`, are never
+model-visible result. Requests carry `User-Agent: stead/<version>`, are never
 retried, and stay inside the 10 s header, 30 s call, 5 MiB body (20 MiB for a PDF page), and
 20-redirect bounds. Do not restore removed policy or env toggles.
 
@@ -65,11 +65,11 @@ Restricted sandboxes may need local-bind permission for Stryker.
 
 ## Instance configuration
 
-`llame.config.jsonc` is restart-applied and may be JSONC, YAML (anchors and
+`stead.config.jsonc` is restart-applied and may be JSONC, YAML (anchors and
 merge keys supported), or TOML — the format is chosen by the file extension
 (`.jsonc`/`.json`, `.yaml`/`.yml`, or `.toml`). It owns providers, models, run
 timers, trust proxy, tools, MCP, embeddings, and worker profiles. Without
-`LLAME_CONFIG_PATH`, the single `llame.config.<ext>` under `apps/api` loads;
+`STEAD_CONFIG_PATH`, the single `stead.config.<ext>` under `apps/api` loads;
 more than one fails boot. Bare env vars are not config;
 only `{env:...}` and `{path:...}` interpolation expose environment values and
 mark them secret.
@@ -108,7 +108,7 @@ vLLM, and llama.cpp serve `/v1/responses`, while DeepSeek, GLM, LM Studio,
 older Ollama, and most gateways serve Chat Completions.
 
 Reasoning renders in the chat's Thinking panel on both wires and exports to
-markdown with it, and it always comes from the adapter, never from llame
+markdown with it, and it always comes from the adapter, never from Stead
 parsing: `@ai-sdk/openai`'s Responses path supplies reasoning summaries and
 encrypted reasoning, and `@ai-sdk/openai-compatible` normalizes
 `reasoning_content ?? reasoning` inbound and re-injects `reasoning_content` on
@@ -130,7 +130,7 @@ setting turns that off: a server that rejects the field fails every streaming
 request on that entry. Forced tool choice with `strict` tool schemas, error schemas,
 and cache-read usage are not regressed.
 
-Every text llame sends to a model is built from a Handlebars template file:
+Every text Stead sends to a model is built from a Handlebars template file:
 system prompts, tool descriptions, context items, and compaction, title, and
 sub-request instructions. Code supplies only values (data, identifiers, and
 short derived facts) through the template context. Never write framing,
@@ -138,7 +138,7 @@ headings, instructions, or a list layout in TypeScript, and never concatenate
 text onto a rendered template; add a variable or a collection and let the
 template own the words.
 
-Packaged prompt templates are the model-facing bodies llame authors and ships,
+Packaged prompt templates are the model-facing bodies Stead authors and ships,
 and no operator can replace one. They live at
 `apps/api/src/<module>/prompts/<surface-name>.md`, one file per distinct body,
 named for the surface as the model sees it, and load through exactly one
@@ -260,7 +260,7 @@ items, read observations, and historical prompt receipts intact.
   source identities, and each call needs an applicable `tools.permissions`
   group. Remote metadata grants no authority.
 - Stdio children receive only the SDK base env plus declared `env`, run
-  unsandboxed as llame, and have bounded/sanitized stderr. Only interpolated
+  unsandboxed as Stead, and have bounded/sanitized stderr. Only interpolated
   segments are protected.
 - Declarations and execution bind exact IDs; config patterns never become
   durable/model identities.

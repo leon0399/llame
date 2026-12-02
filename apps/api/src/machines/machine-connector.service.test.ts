@@ -27,7 +27,7 @@ import type { MachineContact } from './machines-status';
 const ENVELOPE = { budgetMs: 30_000 };
 
 const MACHINES = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: {
     devl: { destination: 'box' },
     gpu: { destination: 'me@gpu.lan:2222' },
@@ -164,7 +164,7 @@ describe('MachineConnector configuration surface', () => {
     // operator loader's schema rejects that shape before a connector is built,
     // so this guard is the connector's own last line of defence.
     const machines: MachinesConfig = {
-      ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
       hosts: { devl: { destination: 'box' } },
     };
 
@@ -197,7 +197,7 @@ describe('MachineConnector configuration surface', () => {
 
   it('refuses a Machines section that carries no SSH settings', async () => {
     const machines: MachinesConfig = {
-      ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
       hosts: { devl: { destination: 'box' } },
     };
 

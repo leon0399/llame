@@ -848,6 +848,7 @@ export function compactionSummaryPrefixFingerprint(input: {
   toolDeclarations: ReadonlyArray<ModelToolDeclaration>;
 }): string {
   return hashWithDomain(
+    // Frozen pre-rename domain tag: stored hashes depend on it.
     'llame:compaction:summary-prefix:v1',
     canonicalJson({
       system: input.system,
@@ -1575,7 +1576,7 @@ export class RunExecutionService {
 
   /**
    * Remove the generated `ssh://` configuration directory this process wrote.
-   * The file holds the pinned host-key path and the llame identity, so it must
+   * The file holds the pinned host-key path and the Stead identity, so it must
    * not outlive the worker that created it (ssh-locator D1).
    */
   onModuleDestroy(): void {
@@ -6337,8 +6338,8 @@ export class RunExecutionService {
             if (status === 'failed') {
               Sentry.captureException(error, {
                 tags: {
-                  'llame.run_id': input.runId,
-                  'llame.chat_id': input.chatId,
+                  'stead.run_id': input.runId,
+                  'stead.chat_id': input.chatId,
                 },
               });
             }

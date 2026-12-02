@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { HackernewsWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { HackernewsWebAdapterConfig } from '../../../../instance-config/stead-config';
 import { convertToMarkdown } from '../../pipeline';
 import {
   parseJsonBody,

@@ -89,13 +89,13 @@ const NO_USAGE: Usage = {};
 // ponytail: per-browser only. Move both to the owner's profile in the API
 // once bindings should follow the owner across devices.
 const bindingsStore = createLocalStore<Bindings>(
-  "llame.shortcuts.bindings",
+  "stead.shortcuts.bindings",
   BindingsSchema,
   NO_BINDINGS,
 );
 
 const usageStore = createLocalStore<Usage>(
-  "llame.shortcuts.usage",
+  "stead.shortcuts.usage",
   StoredUsageSchema,
   NO_USAGE,
 );

@@ -62,13 +62,13 @@ describe("artifactNotice", () => {
     expect(
       artifactNotice([{ locator: "artifact://bash-5/stdout", lines: 5000 }], {
         hostFiles: {
-          locator: "machine://devl/tmp/llame/chats/c/artifacts/bash-5",
+          locator: "machine://devl/tmp/stead/chats/c/artifacts/bash-5",
           machine: "devl",
           elsewhere: false,
         },
       }),
     ).toBe(
-      "[full result: artifact://bash-5/stdout (5000 lines); host files in machine://devl/tmp/llame/chats/c/artifacts/bash-5]",
+      "[full result: artifact://bash-5/stdout (5000 lines); host files in machine://devl/tmp/stead/chats/c/artifacts/bash-5]",
     );
   });
 
@@ -77,7 +77,7 @@ describe("artifactNotice", () => {
       artifactNotice([{ locator: "artifact://grep-7", lines: 3 }], {
         continueWith: { locator: "artifact://grep-7", next: 2 },
         hostFiles: {
-          locator: "machine://devl/tmp/llame/chats/c/artifacts",
+          locator: "machine://devl/tmp/stead/chats/c/artifacts",
           machine: "devl",
           elsewhere: true,
         },

@@ -276,14 +276,14 @@ describe('toWorkspaceResponse', () => {
 
   it('names the root and executor of a bound checkout', () => {
     expect(
-      project({ status: 'bound', root: '/srv/llame', executorId: 'host' }),
-    ).toEqual({ status: 'bound', root: '/srv/llame', executorId: 'host' });
+      project({ status: 'bound', root: '/srv/stead', executorId: 'host' }),
+    ).toEqual({ status: 'bound', root: '/srv/stead', executorId: 'host' });
   });
 
   it('names the worktree of a bound worktree', () => {
     const worktree = {
-      path: '/srv/.llame-worktrees/llame/one',
-      branch: 'llame/one',
+      path: '/srv/.stead-worktrees/stead/one',
+      branch: 'stead/one',
       baseCommit: 'a'.repeat(40),
     };
 
@@ -358,8 +358,8 @@ describe('toWorkspaceResponse', () => {
 
   it('omits an executor and a worktree the binding did not name', () => {
     expect(
-      toWorkspaceResponse({ status: 'bound', root: '/srv/llame' }),
-    ).toStrictEqual({ status: 'bound', root: '/srv/llame' });
+      toWorkspaceResponse({ status: 'bound', root: '/srv/stead' }),
+    ).toStrictEqual({ status: 'bound', root: '/srv/stead' });
   });
 
   it('carries `message` and, when known, `leftDirectory` on every other failure', () => {
@@ -373,7 +373,7 @@ describe('toWorkspaceResponse', () => {
         status,
         message: 'the Machine went away',
         ...(status === 'outcome_unknown' && {
-          leftDirectory: '/srv/.llame-worktrees/llame/two',
+          leftDirectory: '/srv/.stead-worktrees/stead/two',
         }),
       });
 
@@ -383,7 +383,7 @@ describe('toWorkspaceResponse', () => {
         status,
         message: 'the Machine went away',
         ...(status === 'outcome_unknown' && {
-          leftDirectory: '/srv/.llame-worktrees/llame/two',
+          leftDirectory: '/srv/.stead-worktrees/stead/two',
         }),
       });
       expect(response).not.toHaveProperty('root');
@@ -393,12 +393,12 @@ describe('toWorkspaceResponse', () => {
       project({
         status: 'outcome_unknown',
         message: 'lost',
-        leftDirectory: '/srv/.llame-worktrees/llame/two',
+        leftDirectory: '/srv/.stead-worktrees/stead/two',
       }),
     ).toEqual({
       status: 'outcome_unknown',
       message: 'lost',
-      leftDirectory: '/srv/.llame-worktrees/llame/two',
+      leftDirectory: '/srv/.stead-worktrees/stead/two',
     });
   });
 });

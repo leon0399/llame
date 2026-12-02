@@ -40,7 +40,7 @@ The tool availability reminder reports the removed declarations as
 
 Egress is not contained: `read` of an `http(s)` locator, `web_search`, and
 `search_conversations` still reach the network under the operator policy, and a
-remote `ssh://` read still runs llame's bounded read script. `read-only` prevents
+remote `ssh://` read still runs Stead's bounded read script. `read-only` prevents
 mutation, not data leaving the process.
 
 Chat creation with a `worktree` under `read-only` still creates it: the owner,

@@ -131,7 +131,7 @@ describe("linkProjectRepository", () => {
     await linkProjectRepository({
       projectId: "p1",
       repositoryId: "r1",
-      alias: "llame",
+      alias: "stead",
       isPrimary: true,
       isolation: "always_worktree",
     });
@@ -143,7 +143,7 @@ describe("linkProjectRepository", () => {
     );
     await expect(request.clone().json()).resolves.toEqual({
       repositoryId: "r1",
-      alias: "llame",
+      alias: "stead",
       isPrimary: true,
       isolation: "always_worktree",
     });

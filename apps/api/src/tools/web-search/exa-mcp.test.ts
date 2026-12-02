@@ -30,12 +30,12 @@ const exaTool = {
 };
 
 const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
-  query: 'latest llame release',
+  query: 'latest stead release',
   objective: undefined,
   recency: undefined,
   limit: 4,
   signal: new AbortController().signal,
-  userAgent: 'llame/test',
+  userAgent: 'stead/test',
   chatId: 'chat',
   removal: removalFor(undefined),
   ...overrides,
@@ -107,9 +107,9 @@ function fixtureScripts(
 const SearchCallSchema = z.object({
   params: z.object({
     arguments: z.object({
-      query: z.literal('latest llame release'),
+      query: z.literal('latest stead release'),
       numResults: z.literal(4),
-      objective: z.literal('latest llame release'),
+      objective: z.literal('latest stead release'),
     }),
   }),
 });
@@ -172,7 +172,7 @@ describe('Exa MCP engine', () => {
     ).toBe(true);
     expect(seen[0]?.url).toBe(EXA_MCP_URL);
     expect(new Headers(seen[0]?.init?.headers).get('user-agent')).toContain(
-      'llame/test',
+      'stead/test',
     );
     expect(
       currentFixture().receivedHeaderMatching(
@@ -219,7 +219,7 @@ describe('Exa MCP engine', () => {
             .object({
               params: z.object({
                 arguments: z.object({
-                  query: z.literal('latest llame release'),
+                  query: z.literal('latest stead release'),
                   objective: z.literal('compare pgvector benchmarks'),
                 }),
               }),

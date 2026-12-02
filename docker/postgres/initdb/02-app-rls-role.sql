@@ -1,4 +1,4 @@
--- Runs ONCE, on a fresh data volume, as the `postgres` superuser, connected to `llame`.
+-- Runs ONCE, on a fresh data volume, as the `postgres` superuser, connected to `stead`.
 --
 -- Provisions the escape hatch for recursion-safe RLS on org_units/memberships
 -- (org-units change, D4): a dedicated `app_rls` role with BYPASSRLS, which

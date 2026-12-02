@@ -11,12 +11,12 @@ import {
   providerBaseUrl,
   resolveModelWire,
 } from './provider-routing';
-import type { ProviderConfig } from './llame-config';
+import type { ProviderConfig } from './stead-config';
 
 let directory: string;
 
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), 'llame-provider-routing-'));
+  directory = mkdtempSync(path.join(tmpdir(), 'stead-provider-routing-'));
 });
 
 afterEach(() => {
@@ -24,11 +24,11 @@ afterEach(() => {
 });
 
 function load(raw: UnknownRecord) {
-  const filename = path.join(directory, 'llame.config.json');
+  const filename = path.join(directory, 'stead.config.json');
   writeFileSync(filename, JSON.stringify(raw));
 
   return loadInstanceConfig({
-    LLAME_CONFIG_PATH: filename,
+    STEAD_CONFIG_PATH: filename,
     SHARED_PROVIDER_KEY: 'provider-secret-canary',
   });
 }

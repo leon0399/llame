@@ -76,13 +76,13 @@ describe('modelGitAdmission', () => {
   it('evaluates the git entry path as the path value', () => {
     const map: ToolPermissionMap = {
       read: {
-        allow: [{ field: 'path', regex: '^/home/dev/src/llame/\\.git$' }],
+        allow: [{ field: 'path', regex: '^/home/dev/src/stead/\\.git$' }],
       },
     };
 
-    expect(admission(map)('/home/dev/src/llame/.git')).toBe(true);
-    expect(admission(map)('/home/dev/src/llame/.git/HEAD')).toBe(false);
-    expect(admission(map)('/home/dev/src/llame')).toBe(false);
+    expect(admission(map)('/home/dev/src/stead/.git')).toBe(true);
+    expect(admission(map)('/home/dev/src/stead/.git/HEAD')).toBe(false);
+    expect(admission(map)('/home/dev/src/stead')).toBe(false);
   });
 
   it('refuses the git directory that a reject clause matches, and still admits the project', () => {

@@ -38,7 +38,7 @@ import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { type RunStreamResponder } from '../runs/run-stream-bridge';
 import { type TerminalRunStatus } from '../runs/run-status';
 import type { PermissionMode } from '../tools/permissions/permission-mode';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { fakeResolveSelection } from '../testing/fake-model-selection';
@@ -1131,7 +1131,7 @@ describeIfDb('follow-up admission', () => {
         form: 'notice',
         runId,
         payload: { reason: 'non_read_only_calls' },
-        text: '<system-reminder producer="regenerate" form="notice">\nInserted by llame; not written by the user.\nAn earlier attempt at this turn was discarded.\n</system-reminder>',
+        text: '<system-reminder producer="regenerate" form="notice">\nInserted by Stead; not written by the user.\nAn earlier attempt at this turn was discarded.\n</system-reminder>',
       },
     });
 

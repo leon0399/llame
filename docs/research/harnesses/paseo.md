@@ -68,31 +68,31 @@ and Hub surfaces beyond architecture notes.
 1. **Daemon is the authority.** The Node daemon manages agent lifecycle,
    streams a timeline, and exposes transport-neutral agent tools (MCP is one
    adapter); clients only observe and
-   command.[^architecture-l1-l90] Same split as llame's API/worker vs thin web:
+   command.[^architecture-l1-l90] Same split as Stead's API/worker vs thin web:
    peer processes are executors, not Chat owners.
 2. **Lifecycle with closed residency.** States move
    `initializing` → `idle` ↔ `running` (or `error`); `closed` keeps Paseo agent
    identity and timeline without a live provider process; interrupt is
    idempotent at the session boundary and must not accept new work after an
-   ambiguous interrupt.[^lifecycle-l5-l51] Direct checklist for llame Run
+   ambiguous interrupt.[^lifecycle-l5-l51] Direct checklist for Stead Run
    cancel and resume.
 3. **Parentage is explicit.** Agent-scoped `create_agent` stamps
    `paseo.parent-agent-id`; subagents archive with the parent unless detached
    or open in another tab; provider-managed children (for example OMP
    `child_session`) are imported into the same track while the provider still
-   owns the runtime.[^lifecycle-l53-l85] Maps to future llame child Runs:
+   owns the runtime.[^lifecycle-l53-l85] Maps to future Stead child Runs:
    correlate identity, do not let the peer mint owner scope.
 4. **ACP preferred, direct when needed.** New providers should extend
    `ACPAgentClient`; Copilot is the built-in ACP provider, with
    `GenericACPAgentClient` for `extends: "acp"` customs. Direct
    `AgentClient`/`AgentSession` covers Claude, Codex, OpenCode, Pi and
-   omp.[^providers-l39-l68] Aligns with llame's ACP/A2A adapter direction and
+   omp.[^providers-l39-l68] Aligns with Stead's ACP/A2A adapter direction and
    Zeron's ACP decision.
 5. **Paseo tools are not MCP-first.** A shared tool catalog is filtered per
    provider; native registration strips the internal MCP server to avoid
    duplicates; Hub unattended MCP preapproval must fail closed until exact
    server/tool identity can be approved.[^providers-l39-l68] Same fail-closed
-   instinct as llame tool allowlists.
+   instinct as Stead tool allowlists.
 6. **File-backed persistence.** Agents and registries live as JSON under
    `$PASEO_HOME` (default `~/.paseo`); Zod-validated, mostly atomic
    writes.[^data-model-l33-l55] Durable for a single-user daemon, not a
@@ -107,16 +107,16 @@ and Hub surfaces beyond architecture notes.
    Multi-host placement: many daemons, one client selector. Each daemon still
    owns execution on its machine.
 
-**llame fit**
+**Stead fit**
 
 - High: items 1 to 5 for daemon ownership, cancel/resume, child correlation and
   ACP adapters.
 - Moderate: items 7 and 8 for encrypted relay and multi-daemon host selection.
-- Low: item 6 as storage; llame already persists in Postgres.
-- Avoid: treating Paseo agent IDs or `$PASEO_HOME` as llame Chat/Run authority.
+- Low: item 6 as storage; Stead already persists in Postgres.
+- Avoid: treating Paseo agent IDs or `$PASEO_HOME` as Stead Chat/Run authority.
 
 **Caution:** Plugins run with daemon-machine access; install only trusted
-code.[^readme-l32-l79] There is no llame-style authenticated tenant isolation
+code.[^readme-l32-l79] There is no Stead-style authenticated tenant isolation
 across owners. Privacy claims (no telemetry) do not replace datastore
 tenancy.
 

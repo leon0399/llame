@@ -10,7 +10,7 @@ import { ChatCreationRecordRepository } from './chat-creation-record.repository'
 
 const OWNER = 'owner-1';
 const CHAT_ID = '3f9b2ab7-8ba1-4f34-9a4e-0f6e3f6a2b10';
-const ROOT = '/home/operator/projects/llame';
+const ROOT = '/home/operator/projects/stead';
 
 const DECISION = {
   path: ROOT,

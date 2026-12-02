@@ -88,7 +88,7 @@ const RAW_READ_SELECTOR = 'raw';
 
 /** The sidecars the catalog consults for invocation control, in its order. */
 const SIDECAR_PATHS: ReadonlyArray<string> = [
-  path.join('agents', 'llame.yaml'),
+  path.join('agents', 'stead.yaml'),
   path.join('agents', 'openai.yaml'),
 ];
 

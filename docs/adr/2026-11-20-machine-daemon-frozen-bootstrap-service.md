@@ -13,7 +13,7 @@ a time limit.
 A second service, the bootstrap service, never breaks. It carries the daemon's
 instance id, release version, build id, protocol version, and static facts. It
 also carries a control that stops new work. An out-of-date daemon on a
-configured Machine therefore stays identifiable and diagnosable, and llame can
+configured Machine therefore stays identifiable and diagnosable, and Stead can
 refuse it new work instead of losing contact with it.
 
 ## Considered options
@@ -28,8 +28,8 @@ refuse it new work instead of losing contact with it.
 ## Consequences
 
 Each deploy that changes the protocol puts configured Machines into "update
-required" until their operator upgrades them. llame replaces only the daemons
+required" until their operator upgrades them. Stead replaces only the daemons
 that it injected into provisioned Machines and recipe instances.
 
 This was decided in
-[Capability negotiation for every method family](https://github.com/leon0399/llame/issues/1781).
+[Capability negotiation for every method family](https://github.com/usestead/stead/issues/1781).

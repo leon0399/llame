@@ -273,7 +273,7 @@ describe('capHeadResult', () => {
 
   it('keeps the inline result when the host route has no file', async () => {
     const hostRoot = hostTmpdir();
-    writeFileSync(join(hostRoot, 'llame'), '');
+    writeFileSync(join(hostRoot, 'stead'), '');
     const storage = spyStorage(4);
 
     const result = await capHeadResult(

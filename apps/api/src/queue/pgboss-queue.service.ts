@@ -39,7 +39,7 @@ const pgBossSql = Object.assign(
 /**
  * pg-boss's own job states mapped onto the engine-neutral `JobState`. The
  * engine keeps a retrying job in `retry` and a not-yet-claimed one in
- * `created`; llame reads both as "the queue can still execute it".
+ * `created`; Stead reads both as "the queue can still execute it".
  */
 const PG_BOSS_JOB_STATES: Record<
   'created' | 'retry' | 'active' | 'completed' | 'failed' | 'cancelled',

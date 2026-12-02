@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://llame.dev/schema/llame.config.schema.json",
-  "title": "llame instance configuration",
-  "description": "Operator-owned instance configuration for llame (config-as-code, openspec/changes/instance-config + providers-and-models-as-code). Optional; a setting absent from this file takes its documented built-in default (there is no bare environment-variable fallback — the environment reaches settings only via {env:...} tokens written in this file). String values may contain {env:NAME}, {env:NAME:-default}, {path:LOCATION}, and {path:LOCATION|json:POINTER} interpolation tokens (RFC 6901; POINTER must select a JSON string), resolved once at boot, except models[].systemPromptFile, which is always a literal host path handled by the dedicated prompt loader, skills.directories, whose intentionally public source paths reject interpolation syntax outright, machines.ssh.* file paths and machines.hosts.*.destination, which are literal (no interpolation) by construction, and models[].providerOptions, whose string values reject interpolation syntax at any depth. This document is both the editor-facing schema (referenced via the top-level $schema key) and the boot-time validator — the same artifact, so they cannot drift.",
+  "$id": "https://stead.dev/schema/stead.config.schema.json",
+  "title": "stead instance configuration",
+  "description": "Operator-owned instance configuration for Stead (config-as-code, openspec/changes/instance-config + providers-and-models-as-code). Optional; a setting absent from this file takes its documented built-in default (there is no bare environment-variable fallback — the environment reaches settings only via {env:...} tokens written in this file). String values may contain {env:NAME}, {env:NAME:-default}, {path:LOCATION}, and {path:LOCATION|json:POINTER} interpolation tokens (RFC 6901; POINTER must select a JSON string), resolved once at boot, except models[].systemPromptFile, which is always a literal host path handled by the dedicated prompt loader, skills.directories, whose intentionally public source paths reject interpolation syntax outright, machines.ssh.* file paths and machines.hosts.*.destination, which are literal (no interpolation) by construction, and models[].providerOptions, whose string values reject interpolation syntax at any depth. This document is both the editor-facing schema (referenced via the top-level $schema key) and the boot-time validator — the same artifact, so they cannot drift.",
   "type": "object",
   "additionalProperties": false,
   "$defs": {
@@ -486,7 +486,7 @@
         "limits": {
           "type": "object",
           "additionalProperties": false,
-          "description": "Optional token ceilings of this model on this route, as its vendor documents them. Omitted fields default to 8,192 per question and 32,768 per request (or the per-question limit when larger). A small self-hosted model must declare them. llame estimates tokens as UTF-8 bytes of the serialized JSON divided by 3.",
+          "description": "Optional token ceilings of this model on this route, as its vendor documents them. Omitted fields default to 8,192 per question and 32,768 per request (or the per-question limit when larger). A small self-hosted model must declare them. Stead estimates tokens as UTF-8 bytes of the serialized JSON divided by 3.",
           "properties": {
             "perQuestionContextTokens": {
               "$ref": "#/$defs/numberOrToken",
@@ -572,7 +572,7 @@
     "mcpStdioServerEntry": {
       "type": "object",
       "additionalProperties": false,
-      "description": "One operator-managed local MCP server, run as a child process and spoken to over stdin/stdout. The child executes on the llame host as the llame user with llame's filesystem and network access and is not sandboxed: configuring one is a trust decision equivalent to installing software on that host.",
+      "description": "One operator-managed local MCP server, run as a child process and spoken to over stdin/stdout. The child executes on the Stead host as the Stead user with Stead's filesystem and network access and is not sandboxed: configuring one is a trust decision equivalent to installing software on that host.",
       "required": ["type", "command"],
       "properties": {
         "type": { "type": "string", "enum": ["stdio"] },
@@ -588,14 +588,14 @@
         },
         "env": {
           "type": "object",
-          "description": "Environment for the child, merged over the MCP SDK's small base allowlist (HOME, LOGNAME, PATH, SHELL, TERM, USER on POSIX). llame passes nothing else of its own, so a credential llame holds does not reach the child unless named here. Values may use {env:...}/{path:...} interpolation.",
+          "description": "Environment for the child, merged over the MCP SDK's small base allowlist (HOME, LOGNAME, PATH, SHELL, TERM, USER on POSIX). Stead passes nothing else of its own, so a credential Stead holds does not reach the child unless named here. Values may use {env:...}/{path:...} interpolation.",
           "propertyNames": { "type": "string", "minLength": 1 },
           "additionalProperties": { "type": "string" }
         },
         "cwd": {
           "type": "string",
           "minLength": 1,
-          "description": "Working directory for the child. Absent means it inherits llame's, which is deployment-dependent — set it if the server resolves relative paths."
+          "description": "Working directory for the child. Absent means it inherits Stead's, which is deployment-dependent — set it if the server resolves relative paths."
         }
       }
     },
@@ -773,7 +773,7 @@
         "id": {
           "type": "string",
           "minLength": 1,
-          "description": "Opaque llame model id, e.g. \"system:openai:gpt-5.4-mini\". Clients treat this as opaque; it is never parsed for routing. Must not start with `@`, which names a model role — such an id fails startup naming this model."
+          "description": "Opaque Stead model id, e.g. \"system:openai:gpt-5.4-mini\". Clients treat this as opaque; it is never parsed for routing. Must not start with `@`, which names a model role — such an id fails startup naming this model."
         },
         "provider": {
           "type": "string",
@@ -811,7 +811,7 @@
         },
         "toolPromptFiles": {
           "type": "object",
-          "description": "Optional per-model whole-file replacements for llame-owned tool descriptions, keyed by registered llame-owned tool id. Wins over the instance-wide tools.promptFiles entry for the same id, which wins over the packaged default. Relative paths resolve from the active configuration file's directory; absolute paths remain absolute. Keys naming an unregistered or MCP-authored tool are rejected at boot. Missing, unreadable, or empty files fail this execution worker's startup without falling back.",
+          "description": "Optional per-model whole-file replacements for Stead-owned tool descriptions, keyed by registered Stead-owned tool id. Wins over the instance-wide tools.promptFiles entry for the same id, which wins over the packaged default. Relative paths resolve from the active configuration file's directory; absolute paths remain absolute. Keys naming an unregistered or MCP-authored tool are rejected at boot. Missing, unreadable, or empty files fail this execution worker's startup without falling back.",
           "propertyNames": { "type": "string", "minLength": 1 },
           "additionalProperties": { "type": ["string", "null"], "minLength": 1 }
         },
@@ -1040,7 +1040,7 @@
     "machines": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Optional operator-declared Machines (remote-machines and host-as-machine, experimental). The computer that runs llame is an ordinary entry here, named by `local`. Absent means no Machine surface: no Machine tool argument, route, status read, or UI surface, a `machine://` locator is refused as an unknown scheme exactly as before, and a configuration that allowlists a native tool fails startup because `machines.default` is absent. Declared Machines are operator-wide — every authenticated user whose Run passes tool eligibility and permissions may address them, and one OS user on the Machine represents them all. `ssh` may be omitted: the worker user's ~/.ssh/known_hosts and ~/.ssh/config then apply. See docs/product/operator/machines.md.",
+      "description": "Optional operator-declared Machines (remote-machines and host-as-machine, experimental). The computer that runs Stead is an ordinary entry here, named by `local`. Absent means no Machine surface: no Machine tool argument, route, status read, or UI surface, a `machine://` locator is refused as an unknown scheme exactly as before, and a configuration that allowlists a native tool fails startup because `machines.default` is absent. Declared Machines are operator-wide — every authenticated user whose Run passes tool eligibility and permissions may address them, and one OS user on the Machine represents them all. `ssh` may be omitted: the worker user's ~/.ssh/known_hosts and ~/.ssh/config then apply. See docs/product/operator/machines.md.",
       "properties": {
         "local": {
           "$ref": "#/$defs/machineNameOrToken",
@@ -1053,7 +1053,7 @@
         "ssh": {
           "type": "object",
           "additionalProperties": false,
-          "description": "SSH transport for every declared Machine. llame generates its own SSH configuration: its safety options come first (host keys only from the pinned file with strict checking, no global known-hosts file, batch mode, no agent, no connection sharing, connect and liveness timeouts) and then the included configuration follows, so the included file can supply aliases, jump hosts, users, ports, and identities but can never weaken the pinned host-key check — for any hop, including jump hosts.",
+          "description": "SSH transport for every declared Machine. Stead generates its own SSH configuration: its safety options come first (host keys only from the pinned file with strict checking, no global known-hosts file, batch mode, no agent, no connection sharing, connect and liveness timeouts) and then the included configuration follows, so the included file can supply aliases, jump hosts, users, ports, and identities but can never weaken the pinned host-key check — for any hop, including jump hosts.",
           "properties": {
             "knownHostsFile": {
               "type": "string",
@@ -1063,12 +1063,12 @@
             "identityFile": {
               "type": "string",
               "minLength": 1,
-              "description": "Optional private key identifying the hub to every Machine (the dedicated llame key, restricted by a forced command on the Machine). A literal host path resolved like knownHostsFile. Omitted means the included SSH configuration's own identities apply."
+              "description": "Optional private key identifying the hub to every Machine (the dedicated Stead key, restricted by a forced command on the Machine). A literal host path resolved like knownHostsFile. Omitted means the included SSH configuration's own identities apply."
             },
             "configFile": {
               "type": "string",
               "minLength": 1,
-              "description": "Optional SSH configuration to include after llame's safety block. A literal host path resolved like knownHostsFile; omitted means the worker user's ~/.ssh/config. Aliases, jump hosts, users, ports, ProxyCommand, and SendEnv come from here, and it is included for every hop."
+              "description": "Optional SSH configuration to include after Stead's safety block. A literal host path resolved like knownHostsFile; omitted means the worker user's ~/.ssh/config. Aliases, jump hosts, users, ports, ProxyCommand, and SendEnv come from here, and it is included for every hop."
             }
           }
         },
@@ -1097,7 +1097,7 @@
         "configFile": {
           "type": "string",
           "minLength": 1,
-          "description": "Optional SSH configuration to include after llame's safety block. A literal host path resolved like knownHostsFile; omitted means the worker user's ~/.ssh/config. Aliases, jump hosts, users, ports, ProxyCommand, and SendEnv come from here, and it is included for every hop."
+          "description": "Optional SSH configuration to include after Stead's safety block. A literal host path resolved like knownHostsFile; omitted means the worker user's ~/.ssh/config. Aliases, jump hosts, users, ports, ProxyCommand, and SendEnv come from here, and it is included for every hop."
         },
         "identityAgent": {
           "type": "string",
@@ -1167,7 +1167,7 @@
         },
         "permissions": {
           "type": "object",
-          "description": "Operator-controlled allow/reject rules keyed by exact tool id, matched at call time. Unknown or no-longer-configured keys (for example after an MCP server change) are accepted and simply never match; they do not fail startup. There is no built-in policy: omitting this key rejects every call, and `llame.config.jsonc.example` ships a recommended portable map to copy. Matching rejects veto; otherwise a whole-tool or field allow grants; otherwise the call is rejected. Values follow the existing single-pass interpolation and doubled-opening-brace escaping (escape an interpolation-looking opening brace by doubling it). Clause shape and pattern syntax are validated before the process serves requests or claims jobs.",
+          "description": "Operator-controlled allow/reject rules keyed by exact tool id, matched at call time. Unknown or no-longer-configured keys (for example after an MCP server change) are accepted and simply never match; they do not fail startup. There is no built-in policy: omitting this key rejects every call, and `stead.config.jsonc.example` ships a recommended portable map to copy. Matching rejects veto; otherwise a whole-tool or field allow grants; otherwise the call is rejected. Values follow the existing single-pass interpolation and doubled-opening-brace escaping (escape an interpolation-looking opening brace by doubling it). Clause shape and pattern syntax are validated before the process serves requests or claims jobs.",
           "propertyNames": { "type": "string", "minLength": 1 },
           "additionalProperties": { "$ref": "#/$defs/permissionGroup" }
         },
@@ -1255,7 +1255,7 @@
         },
         "promptFiles": {
           "type": "object",
-          "description": "Optional instance-wide whole-file replacements for llame-owned tool descriptions, keyed by registered llame-owned tool id. Each file is a complete description rendered through the same template language and variable projection as system prompts. Relative paths resolve from the active configuration file's directory; absolute paths remain absolute. A model's models[].toolPromptFiles entry for the same id wins over this one, which wins over the packaged default. Keys naming an unregistered or MCP-authored tool are rejected at boot. Missing, unreadable, or empty files fail that execution worker's startup rather than falling back.",
+          "description": "Optional instance-wide whole-file replacements for Stead-owned tool descriptions, keyed by registered Stead-owned tool id. Each file is a complete description rendered through the same template language and variable projection as system prompts. Relative paths resolve from the active configuration file's directory; absolute paths remain absolute. A model's models[].toolPromptFiles entry for the same id wins over this one, which wins over the packaged default. Keys naming an unregistered or MCP-authored tool are rejected at boot. Missing, unreadable, or empty files fail that execution worker's startup rather than falling back.",
           "propertyNames": { "type": "string", "minLength": 1 },
           "additionalProperties": { "type": ["string", "null"], "minLength": 1 }
         },
@@ -1657,7 +1657,7 @@
     },
     "workers": {
       "type": "object",
-      "description": "Worker profiles (durable-run-workers D2/D4): profile name -> the fixed consumer groups it consumes and each one's main-queue concurrency, selected at boot by LLAME_WORKER_PROFILE (default 'all'). A profile referencing an unknown group name fails boot. Built-in 'all' (every group at concurrency 1) and 'web' (no groups) are always available; an entry here replaces that profile name wholesale.",
+      "description": "Worker profiles (durable-run-workers D2/D4): profile name -> the fixed consumer groups it consumes and each one's main-queue concurrency, selected at boot by STEAD_WORKER_PROFILE (default 'all'). A profile referencing an unknown group name fails boot. Built-in 'all' (every group at concurrency 1) and 'web' (no groups) are always available; an entry here replaces that profile name wholesale.",
       "additionalProperties": {
         "type": "object",
         "additionalProperties": false,

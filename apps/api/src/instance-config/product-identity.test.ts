@@ -1,6 +1,6 @@
 /**
  * Product-identity tests (openspec/changes/opencode-go-provider, design D6 and
- * task 2.4): llame's version is read from the API package manifest, and a
+ * task 2.4): Stead's version is read from the API package manifest, and a
  * manifest the boot read cannot use fails as an `InstanceConfigError` naming
  * the logical deployment requirement — never the resolved host path.
  */
@@ -21,7 +21,7 @@ function errorMessage(err: unknown): string {
 }
 
 /** A host path no deployment should ever disclose in a boot diagnostic. */
-const CANARY_HOST_PATH = '/canary-host-layout/llame/apps/api/package.json';
+const CANARY_HOST_PATH = '/canary-host-layout/stead/apps/api/package.json';
 
 /**
  * An absolute path anywhere in a message: at its start, or after whitespace or
@@ -65,13 +65,13 @@ describe('product identity — the version the manifest beside the module declar
       throw new Error('expected the API package manifest to declare a version');
     }
 
-    expect(loadProductUserAgent()).toBe(`llame/${version}`);
+    expect(loadProductUserAgent()).toBe(`stead/${version}`);
   });
 
   it('renders the product token and the manifest version as one unmodified token', () => {
     const userAgent = loadProductUserAgent(manifestText('{"version":"9.9.9"}'));
 
-    expect(userAgent).toBe('llame/9.9.9');
+    expect(userAgent).toBe('stead/9.9.9');
   });
 });
 

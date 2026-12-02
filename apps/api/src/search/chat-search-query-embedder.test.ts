@@ -1,21 +1,21 @@
 import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import {
   type EmbeddingModelCatalogEntry,
-  type LlameConfig,
-} from '../instance-config/llame-config';
+  type SteadConfig,
+} from '../instance-config/stead-config';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { ChatSearchQueryEmbedder } from './chat-search-query-embedder';
 import * as openaiBackend from './openai-embedding-backend';
 
 function configWith(
-  overrides: Partial<LlameConfig> = {},
+  overrides: Partial<SteadConfig> = {},
 ): InstanceConfigService {
   return {
     config: { ...BUILT_IN_DEFAULTS, ...overrides },
-    productUserAgent: 'llame/test',
+    productUserAgent: 'stead/test',
   };
 }
 

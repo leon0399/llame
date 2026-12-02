@@ -403,7 +403,7 @@ describe('model-change exact wording', () => {
   const notice = (...lines: ReadonlyArray<string>) =>
     [
       '<system-reminder producer="effective-context-change" form="notice">',
-      'Inserted by llame; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       ...lines,
       '</system-reminder>',
     ].join('\n');
@@ -616,7 +616,7 @@ describe('workspace producer', () => {
     expect(item.data.text).toBe(
       [
         '<system-reminder producer="workspace" form="snapshot">',
-        'Inserted by llame; not written by the user.',
+        'Inserted by Stead; not written by the user.',
         'No Workspace is entered. Tools resolve bare and relative paths and `file:` locators on the current Machine, `host-a`. Use `machine://<name>/...` to reach another Machine.',
         '',
         '</system-reminder>',
@@ -740,7 +740,7 @@ describe('workspace producer', () => {
     expect(item.data.text).toBe(
       [
         '<system-reminder producer="workspace" form="notice">',
-        'Inserted by llame; not written by the user.',
+        'Inserted by Stead; not written by the user.',
         'The Workspace was detached before this turn because Machine `build-1` is no longer configured on this instance.',
         'The Workspace is not active; enter a Workspace again to restore it.',
         '',

@@ -62,17 +62,17 @@ implementation-defined[^webmcp-spec].
    session[^cloudflare-webmcp]. Browser Run exposes page tools to agents over
    CDP with optional human confirmation[^cloudflare-browser-run-webmcp].
 
-**llame fit: study for future browser use.** llame has no browser automation;
+**Stead fit: study for future browser use.** Stead has no browser automation;
 the headless render inside web `read` is not WebMCP support. A future browser
 executor could prefer page-declared tools over DOM and screenshot actuation,
-while llame keeps browser session identity, provenance and approvals. Page tool
+while Stead keeps browser session identity, provenance and approvals. Page tool
 metadata and results are untrusted model input, like fetched web
 text[^chrome-webmcp-secure].
 
 **Caution:** `consequentialHint` is a page's claim, not user consent. An agent
 that both calls tools and drives the DOM can click a page's own approval
 control ([issue 288](https://github.com/webmachinelearning/webmcp/issues/288)[^webmcp-issue-288]),
-so approval must stay in llame's permission path. Authenticated page tools
+so approval must stay in Stead's permission path. Authenticated page tools
 inherit the page session's full authority. The draft changes weekly.
 
 [^webmcp-spec]: [WebMCP specification source](https://github.com/webmachinelearning/webmcp/blob/729ae01e68fc8aebfcd876cb05930b5bb0dd7e20/index.bs)

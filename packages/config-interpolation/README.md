@@ -1,6 +1,6 @@
 # @workspace/config-interpolation
 
-llame's operator-config primitives, extracted from `apps/api/src/
+Stead's operator-config primitives, extracted from `apps/api/src/
 instance-config` so every surface resolves secrets the same way.
 
 - `{env:NAME}`, `{env:NAME:-default}`, `{path:LOCATION}`, and
@@ -12,7 +12,7 @@ instance-config` so every surface resolves secrets the same way.
 - `InstanceConfigError`, the shared config-failure contract.
 
 Consumers: `apps/api` (instance config boot) and `apps/cli`
-(`llame.cli.json` provider credentials). Build before consuming:
+(`stead.cli.json` provider credentials). Build before consuming:
 
 ```bash
 pnpm --filter @workspace/config-interpolation build

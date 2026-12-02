@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { CredentialResolver } from '../credential-store/credential-resolver';
 import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from '../credential-store/credential-refresh-options';
 import { sealPayload } from '../credential-store/credential-cipher';

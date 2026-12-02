@@ -30,16 +30,16 @@ describe('wire files against the real Machine daemon', () => {
   let session: MachineSession;
 
   beforeAll(() => {
-    configDir = mkdtempSync(join(tmpdir(), 'llame-wire-files-config-'));
-    stateDir = mkdtempSync(join(tmpdir(), 'llame-wire-files-state-'));
-    root = realpathSync(mkdtempSync(join(tmpdir(), 'llame-wire-files-root-')));
+    configDir = mkdtempSync(join(tmpdir(), 'stead-wire-files-config-'));
+    stateDir = mkdtempSync(join(tmpdir(), 'stead-wire-files-state-'));
+    root = realpathSync(mkdtempSync(join(tmpdir(), 'stead-wire-files-root-')));
     writeFileSync(join(root, 'notes.txt'), 'alpha\nbeta\n');
     writeFileSync(join(root, 'image.png'), PNG);
     execFileSync(MACHINE_BINARY, ['paths', 'add', root, '--recursive'], {
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
       stdio: 'pipe',
     });
@@ -48,8 +48,8 @@ describe('wire files against the real Machine daemon', () => {
       command: MACHINE_BINARY,
       env: {
         ...process.env,
-        LLAME_MACHINE_CONFIG_DIR: configDir,
-        LLAME_MACHINE_STATE_DIR: stateDir,
+        STEAD_MACHINE_CONFIG_DIR: configDir,
+        STEAD_MACHINE_STATE_DIR: stateDir,
       },
     });
 

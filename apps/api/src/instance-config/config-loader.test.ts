@@ -32,8 +32,8 @@ import {
   resolveConfigPath,
   resolvePermissionModes,
 } from './config-loader';
-import { DEFAULT_EMBEDDING_BATCH_SIZE } from './llame-config';
-import { BUILT_IN_DEFAULTS } from './llame-config-defaults';
+import { DEFAULT_EMBEDDING_BATCH_SIZE } from './stead-config';
+import { BUILT_IN_DEFAULTS } from './stead-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';
 
 /** Narrows a `catch`-clause `unknown` to its message without a cast; fails the test loudly if the caught value is not an `Error`. */
@@ -50,7 +50,7 @@ function errorMessage(err: unknown): string {
 // cleared before and restored after every test, so an ambient value on the host
 // or in CI cannot decide the outcome.
 const ENV_KEYS = [
-  'LLAME_CONFIG_PATH',
+  'STEAD_CONFIG_PATH',
   'DEFAULT_MODEL_ID',
   'TITLE_GENERATION_MODEL_ID',
   'RUN_MAX_OUTPUT_TOKENS',
@@ -89,8 +89,8 @@ let tmpDir: string;
 function loadInstanceConfig(env: NodeJS.ProcessEnv = process.env) {
   return loadInstanceConfigFromPath({
     ...env,
-    LLAME_CONFIG_PATH:
-      env.LLAME_CONFIG_PATH ?? path.join(tmpDir, 'llame.config.json'),
+    STEAD_CONFIG_PATH:
+      env.STEAD_CONFIG_PATH ?? path.join(tmpDir, 'stead.config.json'),
   });
 }
 
@@ -99,8 +99,8 @@ beforeEach(() => {
 
   for (const k of ENV_KEYS) delete process.env[k];
 
-  tmpDir = mkdtempSync(path.join(tmpdir(), 'llame-instance-config-'));
-  process.env.LLAME_CONFIG_PATH = path.join(tmpDir, 'llame.config.json');
+  tmpDir = mkdtempSync(path.join(tmpdir(), 'stead-instance-config-'));
+  process.env.STEAD_CONFIG_PATH = path.join(tmpDir, 'stead.config.json');
 });
 
 afterEach(() => {
@@ -110,7 +110,7 @@ afterEach(() => {
   }
 });
 
-function writeConfig(content: string, filename = 'llame.config.json'): string {
+function writeConfig(content: string, filename = 'stead.config.json'): string {
   const file = path.join(tmpDir, filename);
   writeFileSync(file, content);
 
@@ -153,14 +153,14 @@ function renderFirstModel(): string {
 }
 
 describe('resolveConfigPath', () => {
-  it('LLAME_CONFIG_PATH overrides the default location', () => {
-    expect(resolveConfigPath({ LLAME_CONFIG_PATH: 'custom.json' })).toBe(
+  it('STEAD_CONFIG_PATH overrides the default location', () => {
+    expect(resolveConfigPath({ STEAD_CONFIG_PATH: 'custom.json' })).toBe(
       path.join(process.cwd(), 'custom.json'),
     );
   });
 
-  it('discovers a lone llame.config.json and parses it as JSONC', () => {
-    const jsonPath = path.join(tmpDir, 'llame.config.json');
+  it('discovers a lone stead.config.json and parses it as JSONC', () => {
+    const jsonPath = path.join(tmpDir, 'stead.config.json');
     writeFileSync(
       jsonPath,
       `{
@@ -173,25 +173,25 @@ describe('resolveConfigPath', () => {
   });
 
   it.each(['jsonc', 'json', 'yaml', 'yml', 'toml'])(
-    'discovers a lone llame.config.%s (no override)',
+    'discovers a lone stead.config.%s (no override)',
     (ext) => {
-      const file = path.join(tmpDir, `llame.config.${ext}`);
+      const file = path.join(tmpDir, `stead.config.${ext}`);
       writeFileSync(file, '');
       expect(resolveConfigPath({}, tmpDir)).toBe(file);
     },
   );
 
-  it('fails boot when more than one llame.config.* exists (no override)', () => {
-    writeFileSync(path.join(tmpDir, 'llame.config.json'), '{}');
-    writeFileSync(path.join(tmpDir, 'llame.config.jsonc'), '{}');
+  it('fails boot when more than one stead.config.* exists (no override)', () => {
+    writeFileSync(path.join(tmpDir, 'stead.config.json'), '{}');
+    writeFileSync(path.join(tmpDir, 'stead.config.jsonc'), '{}');
     expect(() => resolveConfigPath({}, tmpDir)).toThrow(
-      /multiple config files: .*llame\.config\.jsonc, .*llame\.config\.json;/u,
+      /multiple config files: .*stead\.config\.jsonc, .*stead\.config\.json;/u,
     );
   });
 
   it('returns the absent .jsonc default when no config exists (no override)', () => {
     expect(resolveConfigPath({}, tmpDir)).toBe(
-      path.join(tmpDir, 'llame.config.jsonc'),
+      path.join(tmpDir, 'stead.config.jsonc'),
     );
   });
 });
@@ -298,7 +298,7 @@ describe('loadInstanceConfig — file presence', () => {
     expect(config.runs.heartbeatSeconds).toBe(15);
   });
 
-  it('the committed llame.config.jsonc.example loads clean (cp example = working instance)', () => {
+  it('the committed stead.config.jsonc.example loads clean (cp example = working instance)', () => {
     // The example is the documented quickstart (`cp` it and boot) — pin that
     // it stays loader-valid as it evolves, and that tool calling + search are
     // enabled by default per the operator posture it recommends. The example
@@ -306,12 +306,12 @@ describe('loadInstanceConfig — file presence', () => {
     // so this loads a `.jsonc` copy exactly as an operator's `cp` would.
     const examplePath = path.resolve(
       __dirname,
-      '../../llame.config.jsonc.example',
+      '../../stead.config.jsonc.example',
     );
 
-    const copy = path.join(tmpDir, 'llame.config.jsonc');
+    const copy = path.join(tmpDir, 'stead.config.jsonc');
     writeFileSync(copy, readFileSync(examplePath, 'utf8'));
-    process.env.LLAME_CONFIG_PATH = copy;
+    process.env.STEAD_CONFIG_PATH = copy;
     const config = loadInstanceConfig();
     expect(config.defaults.selector).toBe('system:openai:gpt-5.4-mini');
     expect(config.tools.allowed).toContain('search_conversations');
@@ -349,18 +349,18 @@ describe('loadInstanceConfig — file presence', () => {
     }
   });
 
-  it('LLAME_CONFIG_PATH loads that file instead of the default location', () => {
+  it('STEAD_CONFIG_PATH loads that file instead of the default location', () => {
     writeConfig(
       `{ "defaults": { "selector": "from-override" }, ${modelFixtureJson('from-override')} }`,
       'somewhere-else.json',
     );
-    process.env.LLAME_CONFIG_PATH = path.join(tmpDir, 'somewhere-else.json');
+    process.env.STEAD_CONFIG_PATH = path.join(tmpDir, 'somewhere-else.json');
     expect(loadInstanceConfig().defaults.selector).toBe('from-override');
   });
 
   it('a top-level $schema key is exempt and ignored', () => {
     writeConfig(`{
-      "$schema": "./llame.config.schema.json",
+      "$schema": "./stead.config.schema.json",
       "defaults": { "selector": "system:openai:gpt-5.4-mini" },
       ${modelFixtureJson('system:openai:gpt-5.4-mini')}
     }`);
@@ -379,7 +379,7 @@ describe('loadInstanceConfig — file presence', () => {
   });
 
   it('maps a non-ENOENT config read failure to a path-scoped error', () => {
-    process.env.LLAME_CONFIG_PATH = tmpDir;
+    process.env.STEAD_CONFIG_PATH = tmpDir;
 
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
     expect(() => loadInstanceConfig()).toThrow(tmpDir);
@@ -424,8 +424,8 @@ timeoutSeconds = 120
 `;
 
   it('loads a .yaml config, resolving anchors and merge keys', () => {
-    writeConfig(YAML, 'llame.config.yaml');
-    process.env.LLAME_CONFIG_PATH = path.join(tmpDir, 'llame.config.yaml');
+    writeConfig(YAML, 'stead.config.yaml');
+    process.env.STEAD_CONFIG_PATH = path.join(tmpDir, 'stead.config.yaml');
 
     const config = loadInstanceConfig();
     expect(config.defaults.selector).toBe('system:openai:gpt-5.4-mini');
@@ -436,8 +436,8 @@ timeoutSeconds = 120
   });
 
   it('loads a .yml config identically to .yaml', () => {
-    writeConfig(YAML, 'llame.config.yml');
-    process.env.LLAME_CONFIG_PATH = path.join(tmpDir, 'llame.config.yml');
+    writeConfig(YAML, 'stead.config.yml');
+    process.env.STEAD_CONFIG_PATH = path.join(tmpDir, 'stead.config.yml');
 
     expect(loadInstanceConfig().defaults.selector).toBe(
       'system:openai:gpt-5.4-mini',
@@ -445,8 +445,8 @@ timeoutSeconds = 120
   });
 
   it('loads a .toml config', () => {
-    writeConfig(TOML, 'llame.config.toml');
-    process.env.LLAME_CONFIG_PATH = path.join(tmpDir, 'llame.config.toml');
+    writeConfig(TOML, 'stead.config.toml');
+    process.env.STEAD_CONFIG_PATH = path.join(tmpDir, 'stead.config.toml');
 
     const config = loadInstanceConfig();
     expect(config.defaults.selector).toBe('system:openai:gpt-5.4-mini');
@@ -469,7 +469,7 @@ timeoutSeconds = 120
         'tagged.yaml',
       );
 
-      process.env.LLAME_CONFIG_PATH = file;
+      process.env.STEAD_CONFIG_PATH = file;
       const config = loadInstanceConfig();
 
       expect(config.providers[0]).toMatchObject({ key: credential });
@@ -482,7 +482,7 @@ timeoutSeconds = 120
   it('fails loudly, naming the file, on malformed YAML', () => {
     const credential = 'SYNTHETIC_EXPORT_SECRET_MARKER';
     const file = writeConfig(`providers: [${credential}`, 'bad.yaml');
-    process.env.LLAME_CONFIG_PATH = file;
+    process.env.STEAD_CONFIG_PATH = file;
 
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
 
@@ -498,7 +498,7 @@ timeoutSeconds = 120
 
   it('fails loudly, naming the file, on malformed TOML', () => {
     const file = writeConfig('defaults = [unclosed', 'bad.toml');
-    process.env.LLAME_CONFIG_PATH = file;
+    process.env.STEAD_CONFIG_PATH = file;
 
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
 
@@ -512,8 +512,8 @@ timeoutSeconds = 120
   });
 
   it('rejects an unsupported config extension', () => {
-    const file = writeConfig('{}', 'llame.config.txt');
-    process.env.LLAME_CONFIG_PATH = file;
+    const file = writeConfig('{}', 'stead.config.txt');
+    process.env.STEAD_CONFIG_PATH = file;
 
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
     expect(() => loadInstanceConfig()).toThrow(/Unsupported config format/);
@@ -880,11 +880,11 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
 
   it('resolves tools.promptFiles into an id -> path map', () => {
     writeConfig(
-      '{ "tools": { "promptFiles": { "bash": "prompts/bash.md", "read": "/etc/llame/read.md" } } }',
+      '{ "tools": { "promptFiles": { "bash": "prompts/bash.md", "read": "/etc/stead/read.md" } } }',
     );
     expect(loadInstanceConfig().tools.promptFiles).toEqual({
       bash: 'prompts/bash.md',
-      read: '/etc/llame/read.md',
+      read: '/etc/stead/read.md',
     });
   });
 
@@ -1753,7 +1753,7 @@ describe('loadInstanceConfig — mcpServers (add-streamable-http-mcp-tools 4.1�
             "--vault", "/srv/data"
           ],
           "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GH_PAT}" },
-          "cwd": "/opt/llame"
+          "cwd": "/opt/stead"
         }
       }
     }`);
@@ -1768,7 +1768,7 @@ describe('loadInstanceConfig — mcpServers (add-streamable-http-mcp-tools 4.1�
     expect(local.command).toBe('docker');
     expect(local.args).toContain('--read-only');
     expect(local.env?.GITHUB_PERSONAL_ACCESS_TOKEN).toBe('ghp_secret_value');
-    expect(local.cwd).toBe('/opt/llame');
+    expect(local.cwd).toBe('/opt/stead');
 
     // Only the interpolated value is protected. Literal args — including a
     // low-entropy path — must not be, or every tool call naming that path
@@ -3654,7 +3654,7 @@ describe('loadInstanceConfig — models[].reasoning (add-reasoning-effort)', () 
     expect(loadInstanceConfig().models[0]).not.toHaveProperty('reasoning');
   });
 
-  // Levels are opaque PROVIDER tokens: llame constrains nothing about their
+  // Levels are opaque PROVIDER tokens: Stead constrains nothing about their
   // text, because every provider disagrees on the vocabulary and changes it
   // between releases. Casing, separators, and order all survive verbatim.
   it('accepts arbitrary level text and preserves authored order', () => {
@@ -4334,7 +4334,7 @@ describe('loadInstanceConfig — opencode-go providers (opencode-go-provider, ta
         loadInstanceConfig();
         expect.unreachable(`expected a forbidden ${field} to fail`);
       } catch (error) {
-        // The destination is fixed in llame's code, so the entry is rejected
+        // The destination is fixed in Stead's code, so the entry is rejected
         // rather than loaded with the field ignored.
         expect(errorMessage(error)).toContain(
           `/providers[opencode-go]/${field}`,
@@ -4439,10 +4439,10 @@ describe('loadInstanceConfig — opencode-go providers (opencode-go-provider, ta
   });
 });
 
-describe('loadInstanceConfig — llame.config.jsonc.example opencode-go entries (opencode-go-provider, task 3.5)', () => {
+describe('loadInstanceConfig — stead.config.jsonc.example opencode-go entries (opencode-go-provider, task 3.5)', () => {
   const EXAMPLE_PATH = path.resolve(
     __dirname,
-    '../../llame.config.jsonc.example',
+    '../../stead.config.jsonc.example',
   );
 
   /**
@@ -4475,9 +4475,9 @@ describe('loadInstanceConfig — llame.config.jsonc.example opencode-go entries 
   }
 
   it('ships both Go blocks commented out, so the example still boots unconfigured', () => {
-    const copy = path.join(tmpDir, 'llame.config.jsonc');
+    const copy = path.join(tmpDir, 'stead.config.jsonc');
     writeFileSync(copy, readFileSync(EXAMPLE_PATH, 'utf8'));
-    process.env.LLAME_CONFIG_PATH = copy;
+    process.env.STEAD_CONFIG_PATH = copy;
     const config = loadInstanceConfig();
 
     expect(config.providers.map((p) => p.type)).not.toContain('opencode-go');
@@ -4585,12 +4585,12 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
       "providers": [{
         "id": "responses",
         "type": "openai-responses",
-        "headers": { "x-session-id": "llame-{session:id}" }
+        "headers": { "x-session-id": "stead-{session:id}" }
       }]
     }`);
 
     expect(loadInstanceConfig().providers[0]?.headers).toEqual({
-      'x-session-id': [{ literal: 'llame-' }, { session: true }],
+      'x-session-id': [{ literal: 'stead-' }, { session: true }],
     });
   });
 
@@ -4752,7 +4752,7 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
           {
             id: 'p',
             type: 'openai-responses',
-            headers: { 'X-Test': '{"_user":"llame"}' },
+            headers: { 'X-Test': '{"_user":"stead"}' },
           },
         ],
       }),
@@ -4760,7 +4760,7 @@ describe('loadInstanceConfig — provider request headers (provider-request-head
 
     expect(loadInstanceConfig().providers[0]?.headers).toEqual({
       'X-Session-Id': [{ session: true }],
-      'X-Test': [{ literal: '{"_user":"llame"}' }],
+      'X-Test': [{ literal: '{"_user":"stead"}' }],
     });
   });
 
@@ -5235,7 +5235,7 @@ describe('loadInstanceConfig — file diagnostics name the exact location', () =
     writeConfig('{\n  "runs": {\n    "timeoutSeconds": ,\n  }\n}');
 
     expect(failureMessage()).toMatch(
-      /^Malformed JSONC in .*llame\.config\.json at line 3, column 23: /u,
+      /^Malformed JSONC in .*stead\.config\.json at line 3, column 23: /u,
     );
   });
 
@@ -5243,7 +5243,7 @@ describe('loadInstanceConfig — file diagnostics name the exact location', () =
     writeConfig('[]');
 
     expect(failureMessage()).toMatch(
-      /^Invalid .*llame\.config\.json: top-level value must be a mapping$/u,
+      /^Invalid .*stead\.config\.json: top-level value must be a mapping$/u,
     );
   });
 
@@ -5254,7 +5254,7 @@ describe('loadInstanceConfig — file diagnostics name the exact location', () =
     }`);
 
     expect(failureMessage()).toMatch(
-      /^Invalid .*llame\.config\.json: duplicate property at providers\[0\]\.id$/u,
+      /^Invalid .*stead\.config\.json: duplicate property at providers\[0\]\.id$/u,
     );
   });
 
@@ -5275,10 +5275,10 @@ describe('loadInstanceConfig — file diagnostics name the exact location', () =
   it('fails loudly when the config path exists but cannot be read as a file', () => {
     // A directory at the configured path is not "absent" — reporting it as a
     // missing file would silently boot on built-in defaults.
-    mkdirSync(path.join(tmpDir, 'llame.config.json'), { recursive: true });
+    mkdirSync(path.join(tmpDir, 'stead.config.json'), { recursive: true });
 
     expect(failureMessage()).toMatch(
-      /^Failed to read .*llame\.config\.json: /u,
+      /^Failed to read .*stead\.config\.json: /u,
     );
   });
 
@@ -5529,7 +5529,7 @@ describe('loadInstanceConfig — tools.allowed entry validation', () => {
 
 describe('resolveConfigPath override hygiene', () => {
   it('trims an explicit override', () => {
-    expect(resolveConfigPath({ LLAME_CONFIG_PATH: '  custom.json  ' })).toBe(
+    expect(resolveConfigPath({ STEAD_CONFIG_PATH: '  custom.json  ' })).toBe(
       path.join(process.cwd(), 'custom.json'),
     );
   });
@@ -5814,7 +5814,7 @@ describe('loadInstanceConfig — configured credential set', () => {
   });
 
   it('takes the POSTGRES_URL password and PGPASSWORD, never the whole URL', () => {
-    const url = 'postgres://app:pw%2Fcanary-1065-long@db.example:5432/llame';
+    const url = 'postgres://app:pw%2Fcanary-1065-long@db.example:5432/stead';
 
     const members = credentialsOf('{}', {
       POSTGRES_URL: url,
@@ -5833,10 +5833,10 @@ describe('loadInstanceConfig — configured credential set', () => {
   });
 
   it.each([
-    ['multi-host', 'postgres://app:pw-canary-1065-long@h1:5432,h2:5432/llame'],
+    ['multi-host', 'postgres://app:pw-canary-1065-long@h1:5432,h2:5432/stead'],
     [
       'socket',
-      'postgres://app:pw-canary-1065-long@/llame?host=/var/run/postgresql',
+      'postgres://app:pw-canary-1065-long@/stead?host=/var/run/postgresql',
     ],
   ])('takes the %s POSTGRES_URL password from the raw string', (_form, url) => {
     const members = credentialsOf('{}', { POSTGRES_URL: url });
@@ -5845,7 +5845,7 @@ describe('loadInstanceConfig — configured credential set', () => {
   });
 
   it('does not read POSTGRES_URL from process.env, only from the env given', () => {
-    process.env.POSTGRES_URL = 'postgres://app:ambient-password@db/llame';
+    process.env.POSTGRES_URL = 'postgres://app:ambient-password@db/stead';
 
     try {
       expect(credentialsOf('{}', {})).toEqual([]);
@@ -5921,7 +5921,7 @@ describe('loadInstanceConfig — credentialStore.keys', () => {
   it('A short key fails startup', () => {
     const shortKey = Buffer.alloc(16, 23).toString('base64');
     writeConfig('{ "credentialStore": { "keys": ["{env:K}"] } }');
-    const configPath = process.env.LLAME_CONFIG_PATH;
+    const configPath = process.env.STEAD_CONFIG_PATH;
 
     if (configPath === undefined) throw new Error('config path missing');
 

@@ -9,6 +9,7 @@ import type {
   DigestExportRecord,
 } from './recency-digest-export';
 
+// Frozen pre-rename domain tag: stored hashes depend on it.
 const SYSTEM_PROMPT_RECEIPT_DOMAIN = 'llame:model-context:prompt:v1';
 
 type OwnedRun = { ownerId: string; chatId: string };

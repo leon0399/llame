@@ -2,7 +2,7 @@
   "name": "@workspace/machine-protocol",
   "version": "0.0.1",
   "private": true,
-  "description": "Wire protocol shared by the llame hub and the llame-machine daemon.",
+  "description": "Wire protocol shared by the Stead hub and the stead-machine daemon.",
   "exports": {
     ".": "./dist/index.js"
   },

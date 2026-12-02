@@ -20,7 +20,7 @@ const summary: CheckoutSummary = {
   ownerUserId: 'owner-a',
   repositoryId: '1b6f5499-dde4-43cf-89fe-037998a0fe64',
   executorId: 'local-exec',
-  path: '/home/me/llame',
+  path: '/home/me/stead',
   kind: 'main',
   parentCheckoutId: null,
   branch: 'main',
@@ -143,11 +143,11 @@ describe('CheckoutsController', () => {
     const { controller, register } = makeController();
 
     await expect(
-      controller.registerCheckout('owner-a', { path: '/home/me/llame' }),
+      controller.registerCheckout('owner-a', { path: '/home/me/stead' }),
     ).resolves.toEqual(response);
 
     expect(register).toHaveBeenCalledWith('owner-a', {
-      path: '/home/me/llame',
+      path: '/home/me/stead',
     });
   });
 

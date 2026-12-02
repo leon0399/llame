@@ -32,7 +32,7 @@ import {
 import { type ResolvedAddress, type ResolveHost } from './web-read/http-client';
 
 /** The instance identity a web read sends, asserted on the fixture's side. */
-const USER_AGENT = 'llame/0.0.0-test';
+const USER_AGENT = 'stead/0.0.0-test';
 
 const MARKDOWN_BODY =
   '# Adapter pipelines\n\nServed by the publisher for agents.\n';
@@ -891,7 +891,7 @@ describe('web read over a fixture server', () => {
       '/redirect',
       '/moved-target',
     ]);
-    // Every hop identifies llame and negotiates exactly as the first request
+    // Every hop identifies Stead and negotiates exactly as the first request
     // did, and the result enumerates no hop chain.
     expect(fixture.requests[1].accept).toBe(fixture.requests[0].accept);
     expect(fixture.requests[1].userAgent).toBe(USER_AGENT);

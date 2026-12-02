@@ -40,18 +40,18 @@ durability. Mutable vendor URLs are navigation only, not `sources`.
 3. **Manager Agents.** Long-horizon managers turn a metric or spec into
    verifiable objectives and steer worker agents for days or weeks, including
    unattended tool auto-approve for the manager brain. That auto-approve posture
-   conflicts with llame's approval and provenance instincts.
+   conflicts with Stead's approval and provenance instincts.
 4. **Remote and mobile.** SSH hosts plus Modal/Fly/Vercel; iPhone pairs over LAN
    or Tailscale with optional vendor relay. Optional hosted services break the
    "nothing leaves your Mac" story when enabled.
 
-**llame fit**
+**Stead fit**
 
 - Moderate: feature vocabulary (manager vs worker, ACP chat, worktree hooks,
   mobile steer).
 - Low: runtime design. Closed Swift monolith; manager auto-approve; optional
   relay.
-- Avoid: importing Manager Agent unattended approval as a default for llame Runs.
+- Avoid: importing Manager Agent unattended approval as a default for Stead Runs.
 
 **Caution:** Public GitHub can look open at a glance; it is not the product.
 Treat auth and cloud-routing details as moving vendor docs.

@@ -5,19 +5,19 @@ import { NestFactory } from '@nestjs/core';
 import { configureApp, createOpenApiDocument } from './app.setup';
 
 async function generateOpenApi() {
-  process.env.LLAME_OPENAPI_GENERATION = '1';
+  process.env.STEAD_OPENAPI_GENERATION = '1';
   process.env.POSTGRES_URL ??= 'postgres://openapi:openapi@127.0.0.1:1/openapi';
   // OpenAPI generation boots the full AppModule (incl. InstanceConfigService,
   // @Global) purely as a side effect of producing openapi.json — it has no
-  // business depending on whatever llame.config.jsonc happens to be sitting
-  // in the build cwd. Point LLAME_CONFIG_PATH at a path that's guaranteed
+  // business depending on whatever stead.config.jsonc happens to be sitting
+  // in the build cwd. Point STEAD_CONFIG_PATH at a path that's guaranteed
   // absent so the loader always resolves to built-in defaults here,
   // regardless of local/leftover operator config (verified: a missing
-  // LLAME_CONFIG_PATH target is treated the same as "file absent", not an
+  // STEAD_CONFIG_PATH target is treated the same as "file absent", not an
   // error — see config-loader.ts's readRawConfig ENOENT handling).
-  process.env.LLAME_CONFIG_PATH = join(
+  process.env.STEAD_CONFIG_PATH = join(
     tmpdir(),
-    'llame-openapi-generation-no-such-config.json',
+    'stead-openapi-generation-no-such-config.json',
   );
 
   try {

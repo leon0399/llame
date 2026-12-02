@@ -11,14 +11,14 @@ export const MACHINE_SSHD_NOTES_FILE = `${MACHINE_SSHD_ROOT}/notes.txt`;
 
 /** The box's Machine instruction file: the exact entry its daemon reports. */
 export const MACHINE_SSHD_INSTRUCTION_FILE =
-  '/home/box/.config/llame-machine/LLAME.md';
+  '/home/box/.config/stead-machine/STEAD.md';
 
 /** The root-only read fixtures the image creates (ssh-locator task 4.1). */
 export const MACHINE_SSHD_FIXTURE_ROOT = `${MACHINE_SSHD_ROOT}/fixture`;
 
 /** The text the login shell writes before every `ssh://` script runs. */
 export const MACHINE_SSHD_LOGIN_NOISE =
-  'llame fixture: login shell startup noise';
+  'stead fixture: login shell startup noise';
 
 /** The `sh`-only container's alias: `/bin/sh` and no `bash`. */
 export const MACHINE_SSHD_SH_ALIAS = 'shbox';

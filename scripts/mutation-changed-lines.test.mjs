@@ -97,7 +97,7 @@ const scriptPath = fileURLToPath(
   new URL("./mutation-changed-lines.mjs", import.meta.url),
 );
 const fixtureDirectoryPrefix = "stryker-sql-fixtures-";
-const fixtureEnvironment = "LLAME_STRYKER_SQL_FIXTURE_DIR";
+const fixtureEnvironment = "STEAD_STRYKER_SQL_FIXTURE_DIR";
 
 function stagedFixtureDirectories() {
   return readdirSync(path.join(path.dirname(scriptPath), "..", "apps/api"))
@@ -344,7 +344,7 @@ test("a failed run with mutants, another failure, or only a stale log still fail
 });
 
 test("canonical Stryker exclusions apply to the changed-lines scope", () => {
-  const directory = mkdtempSync(path.join(tmpdir(), "llame-mutation-source-"));
+  const directory = mkdtempSync(path.join(tmpdir(), "stead-mutation-source-"));
   try {
     mkdirSync(path.join(directory, "src/testing"), { recursive: true });
     mkdirSync(path.join(directory, "src/mcp"), { recursive: true });

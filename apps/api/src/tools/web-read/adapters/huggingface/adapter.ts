@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { HuggingfaceWebAdapterConfig } from '../../../../instance-config/llame-config';
+import type { HuggingfaceWebAdapterConfig } from '../../../../instance-config/stead-config';
 import type { WebRequestInit } from '../../http-client';
 import {
   loadSection,

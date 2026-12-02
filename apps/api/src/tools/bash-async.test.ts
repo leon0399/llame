@@ -61,7 +61,7 @@ describe('host-only background fields', () => {
 
     expect(result).toMatchObject({ status: 'error', type: 'invalid_input' });
     expect(result.status === 'error' ? result.message : '').toContain(
-      'llame host',
+      'Stead host',
     );
     expect(
       await bashTool.execute(context, {

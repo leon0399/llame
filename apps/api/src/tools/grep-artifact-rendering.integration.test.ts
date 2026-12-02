@@ -1,7 +1,7 @@
 /**
  * The artifact producer over a real host walk (host-as-machine design D8,
  * D12): every scope on the current Machine is a Machine scope, so the suite
- * starts the built `llame-machine` bundle as a child and registers its root.
+ * starts the built `stead-machine` bundle as a child and registers its root.
  */
 
 /**
@@ -53,7 +53,7 @@ import {
   type DecisionJudge,
   type JudgeCandidatesInput,
 } from '../decisions/decisions.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
 import { finishGrepCall } from './grep-artifact';
@@ -264,7 +264,7 @@ function remainderOf(result: ToolResult):
 beforeEach(async () => {
   vi.restoreAllMocks();
   root = await realpath(
-    await mkdtemp(path.join(tmpdir(), 'llame-grep-artifact-')),
+    await mkdtemp(path.join(tmpdir(), 'stead-grep-artifact-')),
   );
   // A repository at the root seals the walk: nothing above it can change which
   // ignore files apply.

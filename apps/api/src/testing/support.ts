@@ -94,14 +94,14 @@ export function asDouble<T>(value: object): T {
   return value as T;
 }
 
-/** Extracts the llame session cookie pair from a response, or '' when absent. */
+/** Extracts the Stead session cookie pair from a response, or '' when absent. */
 export const cookieOf = (res: request.Response): string => {
   const set = res.get('Set-Cookie') ?? [];
 
   for (const c of set) {
-    const m = /llame_session=([^;]+)/.exec(c);
+    const m = /stead_session=([^;]+)/.exec(c);
 
-    if (m) return `llame_session=${m[1]}`;
+    if (m) return `stead_session=${m[1]}`;
   }
 
   return '';

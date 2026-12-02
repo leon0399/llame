@@ -38,7 +38,7 @@ export const machinesStatus = pgTable(
     name: text('name').primaryKey(),
     /**
      * The first and last SUCCESSFUL contact; both are null together, for a
-     * Machine llame has only ever failed to reach. A failure is not a contact,
+     * Machine Stead has only ever failed to reach. A failure is not a contact,
      * so recording one must not make the Machine look seen.
      */
     firstContactAt: timestamptz('first_contact_at'),

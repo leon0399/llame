@@ -52,7 +52,7 @@ describe('readGitInspectResult', () => {
     commonDir: 'machine://devl/srv/app/.git',
     linked: false,
     mainWorktree: null,
-    remotes: [{ name: 'origin', url: 'github.com/leon0399/llame' }],
+    remotes: [{ name: 'origin', url: 'github.com/usestead/stead' }],
     branch: 'main',
     head: '0'.repeat(40),
   };
@@ -355,7 +355,7 @@ describe('readGitWorktreeAddResult', () => {
         {
           status: 'ok',
           path: 'machine://devl/srv/trees/shop',
-          branch: 'llame/shop',
+          branch: 'stead/shop',
           head: 'b'.repeat(40),
         },
         MACHINE,
@@ -363,7 +363,7 @@ describe('readGitWorktreeAddResult', () => {
     ).toEqual({
       status: 'ok',
       path: 'machine://devl/srv/trees/shop',
-      branch: 'llame/shop',
+      branch: 'stead/shop',
       head: 'b'.repeat(40),
     });
     expect(
@@ -388,7 +388,7 @@ describe('readGitWorktreeAddResult', () => {
         {
           status: 'ok',
           path: 'machine://devl/srv/trees/100%25',
-          branch: 'llame/shop',
+          branch: 'stead/shop',
           head: 'b'.repeat(40),
         },
         MACHINE,
@@ -399,7 +399,7 @@ describe('readGitWorktreeAddResult', () => {
         {
           status: 'ok',
           path: 'machine://host/srv/trees/shop',
-          branch: 'llame/shop',
+          branch: 'stead/shop',
           head: 'b'.repeat(40),
         },
         MACHINE,

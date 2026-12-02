@@ -1,5 +1,5 @@
 import type { ModelMessage } from 'ai';
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import type { SystemModelCatalogEntry } from './model-catalog';
 import { createModelClient } from './model-client-factory';
 import { vi } from 'vitest';
@@ -79,7 +79,7 @@ async function request(
   const client = createModelClient({
     provider,
     model: { ...model, ...overrides },
-    userAgent: 'llame/test',
+    userAgent: 'stead/test',
     credentials: [KEY],
     resolver,
   });
@@ -231,7 +231,7 @@ describe('account routing through real SDK clients', () => {
         credentialHeader === 'authorization' ? `Bearer ${KEY}` : KEY,
       );
       expect(sent?.body).toMatchObject({ model: 'claude-haiku-5-5' });
-      expect(sent?.headers.get('user-agent')).toContain('llame/test');
+      expect(sent?.headers.get('user-agent')).toContain('stead/test');
     },
   );
 
@@ -269,7 +269,7 @@ describe('account routing through real SDK clients', () => {
         credentialHeader === 'authorization' ? `Bearer ${KEY}` : KEY,
       );
       expect(sent?.headers.get('x-opencode-session')).toBe('chat-identity');
-      expect(sent?.headers.get('x-opencode-client')).toBe('llame');
+      expect(sent?.headers.get('x-opencode-client')).toBe('stead');
       expect(sent?.redirect).toBe('manual');
     },
   );
@@ -331,7 +331,7 @@ describe('account routing through real SDK clients', () => {
       );
 
       expect(sent?.headers.get('x-opencode-session')).toBe('chat-identity');
-      expect(sent?.headers.get('x-opencode-client')).toBe('llame');
+      expect(sent?.headers.get('x-opencode-client')).toBe('stead');
     },
   );
 
@@ -375,7 +375,7 @@ describe('account routing through real SDK clients', () => {
           headers: {},
         },
         model: { ...model, providerModelId: 'unknown-family' },
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         credentials: [KEY],
       }),
     ).toThrow('models[chat].wire');

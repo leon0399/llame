@@ -102,7 +102,7 @@ describe('createRegenerateNoticeItem', () => {
     expect(item.data.text).toBe(
       [
         '<system-reminder producer="regenerate" form="notice">',
-        'Inserted by llame; not written by the user.',
+        'Inserted by Stead; not written by the user.',
         'An earlier attempt at this turn was discarded after it ran tools that can change files or other state. Check the current state before you act on it.',
         '</system-reminder>',
       ].join('\n'),

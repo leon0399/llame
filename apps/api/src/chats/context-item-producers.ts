@@ -435,7 +435,7 @@ const renderModelFailoverTemplate = loadPackagedTemplate<{
 /**
  * A model name and a provider model id are operator-authored catalog text, so
  * each is neutralized exactly as the skill catalog neutralizes an
- * operator-authored description. The llame-internal id is llame's own opaque
+ * operator-authored description. The Stead-internal id is Stead's own opaque
  * identifier and passes through raw, as it always has.
  *
  * A model the catalog does not carry, or carries without a usable name, keeps
@@ -645,7 +645,7 @@ const renderCompactionCheckpointTemplate = loadPackagedTemplate<{
 export function renderCompactionCheckpoint(summary: string): string {
   // The summary is written by the summarizing model over conversation
   // content, so it can carry a reserved delimiter copied out of a turn that
-  // legitimately discussed one — llame's own users do exactly that. Without
+  // legitimately discussed one — Stead's own users do exactly that. Without
   // this it would close the checkpoint envelope early.
   return renderCompactionCheckpointTemplate({
     summary: sanitizeAuthoredText(summary),

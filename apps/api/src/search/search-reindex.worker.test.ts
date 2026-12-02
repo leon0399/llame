@@ -29,7 +29,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 
 import { TenantDbService } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { WorkerProfileService } from '../instance-config/worker-profile.service';
 import { QUEUE } from '../queue/queue';
 import {

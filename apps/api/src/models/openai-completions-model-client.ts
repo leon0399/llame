@@ -94,7 +94,7 @@ export type OpenAICompletionsModelClientConfig = {
   modelId: string;
   contextWindowTokens: number;
   /**
-   * llame's product token and version (`llame/<version>`), read once at boot
+   * Stead's product token and version (`stead/<version>`), read once at boot
    * under the instance-configuration contract (design D6) and sent as the
    * lowercase `user-agent` on the PER-CALL headers of every language-model
    * request this client issues — streaming and structured generation alike.

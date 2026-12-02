@@ -544,7 +544,7 @@ describe('image read result replay', () => {
           {
             type: 'custom',
             providerOptions: {
-              llameUnstoredMedia: {
+              steadUnstoredMedia: {
                 locator: 'app/[slug]/shot.png',
                 width: 1600,
                 height: 900,

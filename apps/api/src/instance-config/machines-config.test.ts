@@ -16,17 +16,17 @@ import { loadInstanceConfig } from './config-loader';
 let cwd: string;
 
 beforeEach(() => {
-  cwd = mkdtempSync(path.join(tmpdir(), 'llame-machines-config-'));
+  cwd = mkdtempSync(path.join(tmpdir(), 'stead-machines-config-'));
 });
 
 function writeConfig(config: UnknownRecord): void {
-  writeFileSync(path.join(cwd, 'llame.config.json'), JSON.stringify(config));
+  writeFileSync(path.join(cwd, 'stead.config.json'), JSON.stringify(config));
 }
 
 function load(env: NodeJS.ProcessEnv = {}) {
   return loadInstanceConfig({
     ...env,
-    LLAME_CONFIG_PATH: path.join(cwd, 'llame.config.json'),
+    STEAD_CONFIG_PATH: path.join(cwd, 'stead.config.json'),
   });
 }
 
@@ -54,7 +54,7 @@ describe('machines configuration', () => {
       machines: {
         ssh: {
           knownHostsFile: 'ssh/machine_known_hosts',
-          identityFile: '/etc/llame/machine_ed25519',
+          identityFile: '/etc/stead/machine_ed25519',
           configFile: '~/.ssh/config',
         },
         hosts: {
@@ -67,7 +67,7 @@ describe('machines configuration', () => {
     expect(load().machines).toEqual({
       ssh: {
         knownHostsFile: path.join(cwd, 'ssh/machine_known_hosts'),
-        identityFile: '/etc/llame/machine_ed25519',
+        identityFile: '/etc/stead/machine_ed25519',
         configFile: path.join(homedir(), '.ssh/config'),
       },
       hosts: {
@@ -93,12 +93,12 @@ describe('machines configuration', () => {
   it('leaves an absent identityFile/configFile absent rather than materializing a default', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
       },
     });
 
     expect(load().machines).toEqual({
-      ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+      ssh: { knownHostsFile: '/etc/stead/known_hosts' },
       hosts: {},
     });
   });
@@ -153,7 +153,7 @@ describe('machines configuration', () => {
   it('rejects a NUL character in a pinned path', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known\u0000hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known\u0000hosts' },
       },
     });
 
@@ -167,7 +167,7 @@ describe('machines configuration', () => {
     writeConfig({
       machines: {
         ssh: {
-          knownHostsFile: '/etc/llame/known_hosts',
+          knownHostsFile: '/etc/stead/known_hosts',
           identityFile: '{env:MACHINE_IDENTITY_FILE}',
         },
       },
@@ -186,8 +186,8 @@ describe('machines configuration', () => {
     writeConfig({
       machines: {
         ssh: {
-          knownHostsFile: '/etc/llame/known_hosts',
-          configFile: '/etc/llame/ssh\u0000config',
+          knownHostsFile: '/etc/stead/known_hosts',
+          configFile: '/etc/stead/ssh\u0000config',
         },
       },
     });
@@ -201,7 +201,7 @@ describe('machines configuration', () => {
   it('fails startup naming the offending key for an invalid Machine name', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         hosts: { Dev_L: { destination: 'box' } },
       },
     });
@@ -215,7 +215,7 @@ describe('machines configuration', () => {
   it('fails startup naming the destination for an option-shaped destination', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         hosts: { devl: { destination: '-oProxyCommand=sh' } },
       },
     });
@@ -229,7 +229,7 @@ describe('machines configuration', () => {
   it('rejects an interpolated destination without printing the resolved value', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         hosts: { devl: { destination: '{env:MACHINE_DESTINATION}' } },
       },
     });
@@ -253,7 +253,7 @@ describe('machines configuration', () => {
   ])('fails startup naming the destination for %s', (_label, destination) => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         hosts: { devl: { destination } },
       },
     });
@@ -264,7 +264,7 @@ describe('machines configuration', () => {
   it('rejects a destination that is not a string', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         hosts: { devl: { destination: 7 } },
       },
     });
@@ -275,7 +275,7 @@ describe('machines configuration', () => {
   it('rejects an unknown key inside the machines section', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         transports: [],
       },
     });
@@ -286,7 +286,7 @@ describe('machines configuration', () => {
   it('rejects an unknown key inside an ssh block', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts', port: 2222 },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts', port: 2222 },
       },
     });
 
@@ -325,13 +325,13 @@ describe('machines.local and machines.default (host-as-machine D3)', () => {
   it('resolves a whole-value {env:...} token once, at startup', () => {
     writeConfig({
       machines: {
-        local: '{env:LLAME_MACHINE}',
-        default: '{env:LLAME_MACHINE:-host}',
+        local: '{env:STEAD_MACHINE}',
+        default: '{env:STEAD_MACHINE:-host}',
         hosts: { gpu: {} },
       },
     });
 
-    expect(load({ LLAME_MACHINE: 'gpu' }).machines).toMatchObject({
+    expect(load({ STEAD_MACHINE: 'gpu' }).machines).toMatchObject({
       local: 'gpu',
       default: 'gpu',
     });
@@ -340,12 +340,12 @@ describe('machines.local and machines.default (host-as-machine D3)', () => {
   it.each([
     [
       'local',
-      { local: '{env:LLAME_MACHINE}', hosts: { host: {} } },
+      { local: '{env:STEAD_MACHINE}', hosts: { host: {} } },
       'machines.local',
     ],
     [
       'default',
-      { default: '{env:LLAME_MACHINE}', hosts: { host: {} } },
+      { default: '{env:STEAD_MACHINE}', hosts: { host: {} } },
       'machines.default',
     ],
   ])(
@@ -353,7 +353,7 @@ describe('machines.local and machines.default (host-as-machine D3)', () => {
     (_field, machines, configPath) => {
       writeConfig({ machines });
 
-      const message = loadError({ LLAME_MACHINE: 'GPU_1' });
+      const message = loadError({ STEAD_MACHINE: 'GPU_1' });
 
       expect(message).toContain(configPath);
       expect(message).toContain('[a-z0-9-]{1,63}');
@@ -452,7 +452,7 @@ describe('machines configuration errors', () => {
   it('throws InstanceConfigError, never a raw parse error', () => {
     writeConfig({
       machines: {
-        ssh: { knownHostsFile: '/etc/llame/known_hosts' },
+        ssh: { knownHostsFile: '/etc/stead/known_hosts' },
         hosts: { Dev_L: { destination: 'box' } },
       },
     });

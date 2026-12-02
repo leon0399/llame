@@ -31,6 +31,6 @@ continued presence of an earlier epoch's item in active model context.
 
 The [Project discovery design](../../openspec/changes/archive/2026-11-21-project-discovery/design.md)
 applies the
-[runtime-plugin decision](https://github.com/leon0399/llame/issues/1489#issuecomment-6715360525)
+[runtime-plugin decision](https://github.com/usestead/stead/issues/1489#issuecomment-6715360525)
 to this producer. It does not introduce the plugin framework or migrate other
 producers. This avoids a second, column-based convention before that refactor.

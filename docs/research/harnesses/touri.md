@@ -40,11 +40,11 @@ Touri runs persistent bots on Codex, Claude Code, or OpenCode CLIs that the pers
 
 **Study**
 
-1. **Delegation limits are code, and the prompt repeats them.** `getTargetError` returns `DELEGATION_DEPTH` when `frame.depth >= 2`, and `DELEGATION_LOOP` when the target is already on the stack.[^touri-depth] `askAll` returns `DELEGATION_LIMIT` when `frame.turn.calls + targets.length > 6`, and it adds the whole batch to `calls` before any approval yields.[^touri-calls] The group instruction text tells the model the same ceiling.[^touri-prompt] A limit that exists only in the prompt would be advisory. Here the tool path rejects the call. Child agents in llame are [the same Run architecture, still unplanned](../../../VISION.md#runs-are-the-unit-of-execution); a hard depth and a reserved call budget are the shape to copy if that work starts.
+1. **Delegation limits are code, and the prompt repeats them.** `getTargetError` returns `DELEGATION_DEPTH` when `frame.depth >= 2`, and `DELEGATION_LOOP` when the target is already on the stack.[^touri-depth] `askAll` returns `DELEGATION_LIMIT` when `frame.turn.calls + targets.length > 6`, and it adds the whole batch to `calls` before any approval yields.[^touri-calls] The group instruction text tells the model the same ceiling.[^touri-prompt] A limit that exists only in the prompt would be advisory. Here the tool path rejects the call. Child agents in Stead are [the same Run architecture, still unplanned](../../../VISION.md#runs-are-the-unit-of-execution); a hard depth and a reserved call budget are the shape to copy if that work starts.
 2. **Each member keeps a provider session.** The runtime comment says each native session keeps its own history, and the shared context is explicit input bounded to 16k.[^touri-session] A group is not one merged transcript.
 3. **The README's machine split is the placement claim.** Local bots are the default. Isolated machines are optional and host-specific.[^touri-readme] The board says a closed app does not run local routines, and that full-access Codex runs without the CLI sandbox while Touri's own tool policies still apply. Those two sentences were not re-checked in the scheduler or the Codex adapter in this pass. [Sandbox failure must not become native execution](../../../VISION.md#execution-follows-intent-and-capability) is the question those adapters have to answer.
 
-**llame fit**
+**Stead fit**
 
 - High: item 1's enforced depth, cycle rejection, and reserved call count.
 - Moderate: item 2. Separate peer sessions with an explicit shared packet match a meta-harness that does not merge executor histories.

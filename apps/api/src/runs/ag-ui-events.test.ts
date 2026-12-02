@@ -101,14 +101,14 @@ describe('createAgUiEncoder', () => {
     const superseded = events.findIndex(
       (event) =>
         event.type === EventType.CUSTOM &&
-        event.name === 'llame.model-superseded',
+        event.name === 'stead.model-superseded',
     );
 
     expect(events.slice(superseded - 1, superseded + 2)).toEqual([
       { type: EventType.TEXT_MESSAGE_END, messageId: 'run-1:text-2' },
       {
         type: EventType.CUSTOM,
-        name: 'llame.model-superseded',
+        name: 'stead.model-superseded',
         value: { messageIds: ['run-1:reasoning-1', 'run-1:text-2'] },
       },
       {
@@ -150,7 +150,7 @@ describe('createAgUiEncoder', () => {
         type: 'TOOL_CALL_START',
         toolCallId: 'intent-call',
         toolCallName: 'read',
-        metadata: { llame: { intent: 'Reading the source file' } },
+        metadata: { stead: { intent: 'Reading the source file' } },
       },
       {
         type: 'TOOL_CALL_ARGS',
@@ -255,13 +255,13 @@ describe('createAgUiEncoder', () => {
     expect(failed).toMatchObject({
       type: 'TOOL_CALL_RESULT',
       content: 'exit 2',
-      metadata: { llame: { error: true } },
+      metadata: { stead: { error: true } },
     });
     expect(cancelled).toMatchObject({
-      metadata: { llame: { error: true, cancelled: true } },
+      metadata: { stead: { error: true, cancelled: true } },
     });
     expect(interrupted).toMatchObject({
-      metadata: { llame: { error: true, interrupted: true } },
+      metadata: { stead: { error: true, interrupted: true } },
     });
   });
 
@@ -289,12 +289,12 @@ describe('createAgUiEncoder', () => {
     ]);
     expect(events[4]).toEqual({
       type: EventType.CUSTOM,
-      name: 'llame.model-retrying',
+      name: 'stead.model-retrying',
       value: { code: 'server_error', retry: 1, delayMs: 750 },
     });
   });
 
-  it('carries notices, reply metadata, and a delivery as llame custom events', () => {
+  it('carries notices, reply metadata, and a delivery as Stead custom events', () => {
     expect(
       encodeAll([
         { type: 'message-metadata', messageMetadata: { usage: { cost: 2 } } },
@@ -306,19 +306,19 @@ describe('createAgUiEncoder', () => {
     ).toEqual([
       {
         type: 'CUSTOM',
-        name: 'llame.message-metadata',
+        name: 'stead.message-metadata',
         value: { usage: { cost: 2 } },
       },
       {
         type: 'CUSTOM',
-        name: 'llame.cap-notice',
+        name: 'stead.cap-notice',
         value: { stepsUsed: 3, maxSteps: 3 },
       },
-      { type: 'CUSTOM', name: 'llame.compaction-failed', value: {} },
-      { type: 'CUSTOM', name: 'llame.compaction-disabled', value: {} },
+      { type: 'CUSTOM', name: 'stead.compaction-failed', value: {} },
+      { type: 'CUSTOM', name: 'stead.compaction-disabled', value: {} },
       {
         type: 'CUSTOM',
-        name: 'llame.run-delivered',
+        name: 'stead.run-delivered',
         value: { messageId: 'm1' },
       },
     ]);

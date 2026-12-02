@@ -28,7 +28,7 @@ const mcpPort = readPort("E2E_MCP_PORT", "4304");
 // each Playwright worker gets an isolated stable-ID child beneath it.
 const knowledgeRoot =
   process.env.E2E_KNOWLEDGE_ROOT ??
-  path.join(tmpdir(), `llame-e2e-knowledge-${process.pid}`);
+  path.join(tmpdir(), `stead-e2e-knowledge-${process.pid}`);
 
 process.env.E2E_KNOWLEDGE_ROOT = knowledgeRoot;
 
@@ -39,7 +39,7 @@ const startDatabase = !process.env.POSTGRES_URL;
 
 const postgresUrl =
   process.env.POSTGRES_URL ??
-  `postgres://app:app@localhost:${dbPort}/llame_e2e`;
+  `postgres://app:app@localhost:${dbPort}/stead_e2e`;
 
 const processEnv: Record<string, string> = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -110,7 +110,7 @@ export default defineConfig({
               E2E_DB_PORT: dbPort,
               E2E_DB_READY_PORT: dbReadyPort,
               E2E_DB_CONTAINER:
-                process.env.E2E_DB_CONTAINER ?? "llame-e2e-postgres",
+                process.env.E2E_DB_CONTAINER ?? "stead-e2e-postgres",
               E2E_DB_PG_IMAGE:
                 process.env.E2E_DB_PG_IMAGE ??
                 "pgvector/pgvector:pg17@sha256:cf134a767f474095eeba57e0117be8e568e011a63f33fbf252f14c9b760f8e6f",
@@ -161,7 +161,7 @@ export default defineConfig({
         WEB_ORIGIN: webUrl,
         SESSION_COOKIE_DOMAIN: "",
         // Chat flows run against the mock model server through the real
-        // pg-boss queue; its e2e concurrency lives in llame.config.e2e.json.
+        // pg-boss queue; its e2e concurrency lives in stead.config.e2e.json.
         OPENAI_API_KEY: "e2e-mock-key",
         // Many parallel browser workers register + log in from one IP; the
         // production-strict per-IP throttles would starve the fixtures. The
@@ -178,18 +178,18 @@ export default defineConfig({
         E2E_MCP_URL: `http://localhost:${mcpPort}/mcp`,
         // Operator settings (model ids) come from the instance config file —
         // bare env vars are not a config source (instance-config, #166).
-        LLAME_CONFIG_PATH: path.resolve(
+        STEAD_CONFIG_PATH: path.resolve(
           __dirname,
-          "e2e/support/fixtures/llame.config.e2e.json",
+          "e2e/support/fixtures/stead.config.e2e.json",
         ),
         // `pnpm --filter api dev` prepares its own Machine (dev-machine-host)
-        // and replaces LLAME_MACHINE_COMMAND/CONFIG_DIR on its command line,
+        // and replaces STEAD_MACHINE_COMMAND/CONFIG_DIR on its command line,
         // but it reads this list from the environment. The fixture host paths
         // (`permission-gate.spec.ts` reads E2E_HOST_READ_PATH) lie outside the
         // checkout and the temp directory, so the Machine must register them
         // or every such read fails `path_not_registered`.
-        LLAME_MACHINE_COMMAND: daemonBinary(),
-        LLAME_MACHINE_EXTRA_ROOTS: E2E_HOST_ROOTS.join(path.delimiter),
+        STEAD_MACHINE_COMMAND: daemonBinary(),
+        STEAD_MACHINE_EXTRA_ROOTS: E2E_HOST_ROOTS.join(path.delimiter),
       }),
       url: apiUrl,
       timeout: 120_000,

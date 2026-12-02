@@ -2,7 +2,7 @@
  * The `grep` tool over host paths, through the host Machine's real daemon
  * (host-as-machine design D8, D12): every scope on the current Machine is a
  * Machine scope, so the walk, its ignore policy, its bounds, and its locators
- * are what `llame-machine` answers over `fs.grep`. The suite starts the built
+ * are what `stead-machine` answers over `fs.grep`. The suite starts the built
  * bundle as a child and registers each test root with its own `paths add --recursive`.
  */
 
@@ -23,7 +23,7 @@ import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 
 import { type Db } from '../db/tenant-db.service';
-import { type GrepBoundsConfig } from '../instance-config/llame-config';
+import { type GrepBoundsConfig } from '../instance-config/stead-config';
 import { type SkillCatalogPort } from '../skills/skill-catalog';
 import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
 import {
@@ -178,7 +178,7 @@ function contextOf(options: ContextOptions = {}): ToolContext {
 }
 
 async function temporaryRoot(): Promise<string> {
-  return realpath(await mkdtemp(path.join(tmpdir(), 'llame-grep-host-')));
+  return realpath(await mkdtemp(path.join(tmpdir(), 'stead-grep-host-')));
 }
 
 async function withRoot<T>(callback: (root: string) => Promise<T>): Promise<T> {
@@ -1444,7 +1444,7 @@ describe("this process's own Machine", () => {
       // The program never starts, so the roots it would serve are moot.
       const unreachable = startLocalDaemon({
         roots: [],
-        command: '/nonexistent/llame-machine',
+        command: '/nonexistent/stead-machine',
       });
 
       try {

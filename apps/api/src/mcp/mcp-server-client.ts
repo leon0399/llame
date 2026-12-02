@@ -771,7 +771,7 @@ type ConnectionState = {
   readonly initializationSignal: AbortSignal;
   readonly notifyDisconnect: () => void;
   /** A transport's own verdict that it is gone for good; absent for the two
-   *  transports llame dials itself, whose failures already say so. */
+   *  transports Stead dials itself, whose failures already say so. */
   readonly unavailable?: () => boolean;
 };
 
@@ -1125,8 +1125,8 @@ async function createStdioMcpClientOrThrow(
 }
 
 /**
- * The pinned client accepts a broader revision set than llame does, so the
- * gate is llame's own. `BoundedStdioTransport` declares `protocolVersion`
+ * The pinned client accepts a broader revision set tha Stead does, so the
+ * gate is Stead's own. `BoundedStdioTransport` declares `protocolVersion`
  * directly, and the AI SDK client assigns it after the handshake completes,
  * so it's genuinely present by the time a caller reaches this check.
  */
@@ -1183,8 +1183,8 @@ async function createTransportMcpClientOrThrow(
 }
 
 /**
- * The pinned client accepts a broader revision set than llame does, so the
- * gate is llame's own. `MCPTransport` declares `protocolVersion`, and the AI
+ * The pinned client accepts a broader revision set tha Stead does, so the
+ * gate is Stead's own. `MCPTransport` declares `protocolVersion`, and the AI
  * SDK client assigns it after the handshake completes, so it's genuinely
  * present by the time a caller reaches this check.
  */

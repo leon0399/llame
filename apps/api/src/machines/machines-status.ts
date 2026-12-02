@@ -62,7 +62,7 @@ export type MachineContact = {
 
 /**
  * One `machines_status` row, as both readers and writers see it. The contact
- * timestamps are null together for a Machine llame has only ever failed to
+ * timestamps are null together for a Machine Stead has only ever failed to
  * reach: a failure is not a contact.
  */
 export type MachineStatusRow = {
@@ -158,7 +158,7 @@ export type MachineStatusView = {
 };
 
 /**
- * One Machine's view. A configured Machine llame has never contacted is
+ * One Machine's view. A configured Machine Stead has never contacted is
  * offline with no versions, not absent: the list is the configured Machines,
  * and status is their contact history. The hub protocol version the hub speaks
  * is reported even before a first contact, because it is the hub's own.

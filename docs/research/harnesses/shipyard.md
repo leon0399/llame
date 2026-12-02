@@ -92,7 +92,7 @@ licensed, Go for the daemon and CLI, Tauri and React for the app[^shipyard-readm
 ## Classification
 
 It belongs under harnesses: it starts, tracks, steers and stops tool-enabled agent processes. It does not
-implement an agent loop, model client or tool set. Moderate-high confidence that the closest llame analogue
+implement an agent loop, model client or tool set. Moderate-high confidence that the closest Stead analogue
 is a peer-executor adapter plus its operator UI, not a second Run system. Neighbours are
 [Orca](./orca.md) and [bb](./bb.md).
 
@@ -122,7 +122,7 @@ read in full.
 None beyond the OS user. The trust table states that anything running as the box user has the same powers as
 a paired laptop, and that plugins are not sandboxed[^shipyard-security]. Isolation is per git worktree with
 its own ports and environment, and trust gates on repository config, kits and plugins by content hash. One
-person per box. Contrast with llame's RLS-enforced tenancy: Shipyard is a single-owner remote-control plane.
+person per box. Contrast with Stead's RLS-enforced tenancy: Shipyard is a single-owner remote-control plane.
 
 ## Dashboard and home pages
 
@@ -184,26 +184,26 @@ nothing shifts as data loads, and its own skeleton and empty component[^shipyard
 declare a data source and refresh interval in a registry. The Boxes widget shows CPU, memory and disk as three
 thin bars with an amber and red threshold at 80 and 90 percent.
 
-## Mapping to llame
+## Mapping to Stead
 
 DESIGN.md makes red the only standing chromatic colour and sets a 256 px rail with a content stage, so
 Shipyard's blue, amber and green state colours do not transfer. The shape-first state glyph does.
 
-- **Sidebar rows.** llame's `ChatActivityIndicator` already has `processing` and `unread` and reserves
+- **Sidebar rows.** Stead's `ChatActivityIndicator` already has `processing` and `unread` and reserves
   `needs-input` until approvals exist (#45). Shipyard confirms the target taxonomy: one word and one glyph per
   state, reused everywhere. Transfer: a shared state vocabulary module. Colour: not transferable, use
   shape, weight and tooltip.
 - **Runs.** A state-sorted view of active Runs (needs input, running, finished) ordered by time-in-state fits
-  llame's pg-boss Runs and replay model once an approval state exists. Transfer: moderate confidence.
+  Stead's pg-boss Runs and replay model once an approval state exists. Transfer: moderate confidence.
 - **Projects.** Shipyard has no Project-level page to copy. Its box filter is the nearest analogue, persisted
   per browser.
-- **Does not transfer.** Screen-scraping tmux for options (llame has structured events), stop and
+- **Does not transfer.** Screen-scraping tmux for options (Stead has structured events), stop and
   cleanup of processes, and the single-user trust model.
 
 ## Fit and open questions
 
 - Adapter candidate: low-moderate confidence. It controls CLIs through tmux and hooks, not a protocol, so
-  llame would drive vendor hooks rather than ACP. Reading it is more useful for UX than for transport.
+  Stead would drive vendor hooks rather than ACP. Reading it is more useful for UX than for transport.
 - Unverified: docs not read (`runs.mdx`, `automations.mdx`, `boxes.mdx`); the shipped binary behaviour; the
   demo's rendering; whether the dashboard flashes its empty state; the clone of the repo timed out, so all
   files were read through the pinned GitHub contents API.

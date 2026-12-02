@@ -97,15 +97,15 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 
 /**
  * One commit-holding clone, with `origin` only when a remote is named. It sits
- * in a directory of its own, so each fixture's `.llame-worktrees` is private to
+ * in a directory of its own, so each fixture's `.stead-worktrees` is private to
  * it and two tests can never collide on a placement path.
  */
 function clone(options: { readonly remote?: string } = {}): string {
-  const directory = join(tempDirectory(), 'llame');
+  const directory = join(tempDirectory(), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
@@ -290,8 +290,8 @@ function repositoryRow(overrides: Partial<Repository> = {}): Repository {
   return {
     id: 'repo-1',
     ownerUserId: 'owner-1',
-    displayName: 'llame',
-    canonicalRemote: 'github.com/leon0399/llame',
+    displayName: 'stead',
+    canonicalRemote: 'github.com/usestead/stead',
     createdAt: CREATED_AT,
     updatedAt: CREATED_AT,
     ...overrides,
@@ -306,7 +306,7 @@ function checkoutRow(overrides: Partial<Checkout> = {}): Checkout {
     ownerUserId: 'owner-1',
     repositoryId: 'repo-1',
     executorId: 'worktree-host',
-    path: '/home/me/src/llame',
+    path: '/home/me/src/stead',
     kind: 'main',
     parentCheckoutId: null,
     branch: 'main',
@@ -401,7 +401,7 @@ function enterWorktreeCall(
 describe('enter_workspace with a worktree', () => {
   it('creates the worktree beside the clone, records it, and binds it', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const base = headOf(source);
     const parent = join(source, '..');
 
@@ -411,8 +411,8 @@ describe('enter_workspace with a worktree', () => {
 
     const directory = join(
       parent,
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -422,19 +422,19 @@ describe('enter_workspace with a worktree', () => {
       state: 'bound',
       worktree: {
         path: onHost(directory),
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         baseCommit: base,
       },
     });
     // The directory is a real worktree of the clone, on the branch the rule set.
     expect(runGit(source, ['worktree', 'list', '--porcelain'])).toContain(
-      `branch refs/heads/llame/clear-field-0192`,
+      `branch refs/heads/stead/clear-field-0192`,
     );
 
     expect(database.createRepository).toHaveBeenCalledWith(
       expect.objectContaining({
-        canonicalRemote: 'github.com/leon0399/llame',
-        displayName: 'llame',
+        canonicalRemote: 'github.com/usestead/stead',
+        displayName: 'stead',
       }),
     );
     const main = database.createCheckout.mock.calls[0]?.[0];
@@ -449,7 +449,7 @@ describe('enter_workspace with a worktree', () => {
       path: onHost(directory),
       kind: 'worktree',
       origin: 'created',
-      branch: 'llame/clear-field-0192',
+      branch: 'stead/clear-field-0192',
       parentCheckoutId: expect.any(String),
     });
     expect(database.createLease).toHaveBeenCalledWith({
@@ -487,7 +487,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('creates a worktree without starting the clone monitor or hook', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const marker = hostile(source);
 
     const result = await enterWorktreeCall(context(), source, {
@@ -500,7 +500,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('keeps a slash in the name as the branch and flattens the directory', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const result = await enterWorktreeCall(context(), source, {
       name: 'feature/login',
@@ -510,7 +510,7 @@ describe('enter_workspace with a worktree', () => {
       status: 'success',
       worktree: {
         path: onHost(
-          join(source, '..', '.llame-worktrees', 'llame', 'feature-login'),
+          join(source, '..', '.stead-worktrees', 'stead', 'feature-login'),
         ),
         branch: 'feature/login',
       },
@@ -522,7 +522,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('starts an omitted base at the linked HEAD, not the clone HEAD', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'side');
     runGit(linked, ['commit', '--quiet', '--allow-empty', '--message', 'side']);
     const linkedHead = headOf(linked);
@@ -540,8 +540,8 @@ describe('enter_workspace with a worktree', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -557,7 +557,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('keeps an explicit base ref over the source HEAD', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'side');
     runGit(linked, ['commit', '--quiet', '--allow-empty', '--message', 'side']);
     const sourceHead = headOf(source);
@@ -575,7 +575,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('starts the branch at a supplied base ref', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const first = headOf(source);
     writeFileSync(join(source, 'second.txt'), 'second\n');
     runGit(source, ['add', 'second.txt']);
@@ -598,7 +598,7 @@ describe('enter_workspace with a worktree', () => {
     database.findCheckoutByPath.mockResolvedValue(
       checkoutRow({ path: '/placeholder', worktreeBase: base }),
     );
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.findCheckoutByPath.mockImplementation(
       (_owner: string, _executor: string, path: string) =>
         Promise.resolve(
@@ -618,14 +618,14 @@ describe('enter_workspace with a worktree', () => {
 
     expect(result).toMatchObject({
       status: 'success',
-      root: onHost(join(base, 'llame', 'clear-field-0192')),
+      root: onHost(join(base, 'stead', 'clear-field-0192')),
     });
-    expect(existsSync(join(source, '..', '.llame-worktrees'))).toBe(false);
+    expect(existsSync(join(source, '..', '.stead-worktrees'))).toBe(false);
   });
 
   it('binds a worktree of a subdirectory source beside the clone', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const subdirectory = join(source, 'apps');
     mkdirSync(subdirectory, { recursive: true });
 
@@ -636,14 +636,14 @@ describe('enter_workspace with a worktree', () => {
     expect(result).toMatchObject({
       status: 'success',
       root: onHost(
-        join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+        join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
       ),
     });
   });
 
   it('uses the main clone of a linked-worktree source', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'feature');
     database.createCheckout.mockImplementation((input: Partial<Checkout>) =>
       Promise.resolve(checkoutRow(input)),
@@ -656,8 +656,8 @@ describe('enter_workspace with a worktree', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -685,7 +685,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('reuses the recorded main checkout and its repository', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.findCheckoutByPath.mockResolvedValue(
       checkoutRow({ id: 'main-recorded', path: source, kind: 'main' }),
     );
@@ -700,7 +700,7 @@ describe('enter_workspace with a worktree', () => {
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
+      '.stead-worktrees',
       'renamed',
       'clear-field-0192',
     );
@@ -720,10 +720,10 @@ describe('enter_workspace with a worktree', () => {
     const database = stubbedDatabase();
     database.enter.mockResolvedValue({
       status: 'switched',
-      previousRoot: '/home/me/src/llame',
+      previousRoot: '/home/me/src/stead',
       generation: 2,
     });
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const result = await enterWorktreeCall(context(), source, {
       name: 'clear-field-0192',
@@ -752,7 +752,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('reuses the rows a concurrent adopter committed first', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.createRepository.mockResolvedValue(undefined);
     database.findRepositoryByRemote.mockResolvedValue(repositoryRow());
     database.findCheckoutByPath.mockResolvedValue(undefined);
@@ -801,7 +801,7 @@ describe('enter_workspace with a worktree', () => {
         repositoryRow({
           id,
           canonicalRemote:
-            id === 'repo-orphan' ? null : 'github.com/leon0399/llame',
+            id === 'repo-orphan' ? null : 'github.com/usestead/stead',
         }),
       ),
     );
@@ -828,7 +828,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('records a generated name when none is supplied', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const result = await enterWorktreeCall(context(), source, {});
 
@@ -837,14 +837,14 @@ describe('enter_workspace with a worktree', () => {
     }
 
     expect(result.worktree).toMatchObject({
-      branch: expect.stringMatching(/^llame\/[a-z]+-[a-z]+-[0-9a-f]{4}$/u),
+      branch: expect.stringMatching(/^stead\/[a-z]+-[a-z]+-[0-9a-f]{4}$/u),
     });
   });
 
   it('fails a supplied name whose directory already exists', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
-    mkdirSync(join(source, '..', '.llame-worktrees', 'llame', 'taken'), {
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
+    mkdirSync(join(source, '..', '.stead-worktrees', 'stead', 'taken'), {
       recursive: true,
     });
 
@@ -862,8 +862,8 @@ describe('enter_workspace with a worktree', () => {
 
   it('fails a branch another checkout already uses', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
-    runGit(source, ['branch', 'llame/taken']);
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
+    runGit(source, ['branch', 'stead/taken']);
 
     const result = await enterWorktreeCall(context(), source, {
       name: 'taken',
@@ -892,12 +892,12 @@ describe('enter_workspace with a worktree', () => {
 
   it('removes the worktree a policy never decided on', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
 
     const canonical = vi
       .spyOn(executorsOf, 'canonical')
-      .mockResolvedValue('/tmp/elsewhere/llame/taken');
+      .mockResolvedValue('/tmp/elsewhere/stead/taken');
 
     const remove = vi
       .spyOn(executorsOf, 'removeWorktree')
@@ -916,7 +916,7 @@ describe('enter_workspace with a worktree', () => {
     expect(result).not.toHaveProperty('leftDirectory');
     expect(canonical).toHaveBeenCalledWith(
       expect.anything(),
-      onHost(join(source, '..', '.llame-worktrees', 'llame', 'taken')),
+      onHost(join(source, '..', '.stead-worktrees', 'stead', 'taken')),
     );
     expect(remove).toHaveBeenCalledOnce();
     expect(database.createCheckout).not.toHaveBeenCalled();
@@ -924,19 +924,19 @@ describe('enter_workspace with a worktree', () => {
 
   it('names the directory a failed removal leaves behind', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'canonical').mockResolvedValue(
-      '/tmp/elsewhere/llame/taken',
+      '/tmp/elsewhere/stead/taken',
     );
     vi.spyOn(executorsOf, 'removeWorktree').mockResolvedValue({
       status: 'error',
@@ -959,7 +959,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('answers a refused real-path check with the executor code it raised', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'canonical').mockRejectedValue(
       new ExecutorGitError('machine_unavailable', 'refused', true),
@@ -978,13 +978,13 @@ describe('enter_workspace with a worktree', () => {
   it('reports a fence lost after the add with the directory it left', async () => {
     const database = stubbedDatabase();
     database.enter.mockResolvedValue({ status: 'fence_lost' });
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -1004,7 +1004,7 @@ describe('enter_workspace with a worktree', () => {
 
   it('fails when this process serves no git', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const result = await enterWorktreeCall(
       context({ executorGit: undefined }),
@@ -1022,7 +1022,7 @@ describe('enter_workspace with a worktree', () => {
 describe('the decisions of a worktree entry', () => {
   it('refuses a rejected submitted path before any probe', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     const inspect = vi.spyOn(executorsOf, 'inspect');
 
@@ -1045,7 +1045,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('refuses a rejected canonical path before any git call', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const alias = join(tempDirectory('worktree-alias-'), 'alias');
     symlinkSync(source, alias, 'dir');
     const executorsOf = executors();
@@ -1069,7 +1069,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('refuses a rejected main clone behind an allowed subdirectory', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const subdirectory = join(source, 'apps', 'web');
     mkdirSync(subdirectory, { recursive: true });
     const executorsOf = executors();
@@ -1095,7 +1095,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('refuses a rejected linked-worktree main clone', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'feature');
     const executorsOf = executors();
     const add = vi.spyOn(executorsOf, 'worktreeAdd');
@@ -1118,7 +1118,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('refuses a rejected worktree directory before the add', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     const add = vi.spyOn(executorsOf, 'worktreeAdd');
 
@@ -1126,7 +1126,7 @@ describe('the decisions of a worktree entry', () => {
       executorGit: executorsOf,
       permissionPolicy: policy({
         allow: [{ field: 'path', regex: '^machine://[^/]+/' }],
-        reject: [{ field: 'path', regex: '\\.llame-worktrees/' }],
+        reject: [{ field: 'path', regex: '\\.stead-worktrees/' }],
       }),
     });
 
@@ -1141,9 +1141,9 @@ describe('the decisions of a worktree entry', () => {
 
   it('decides a symlinked worktree parent on its canonical form', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const elsewhere = tempDirectory('worktree-elsewhere-');
-    symlinkSync(elsewhere, join(source, '..', '.llame-worktrees'), 'dir');
+    symlinkSync(elsewhere, join(source, '..', '.stead-worktrees'), 'dir');
 
     const result = await enterWorktreeCall(context(), source, {
       name: 'clear-field-0192',
@@ -1151,16 +1151,16 @@ describe('the decisions of a worktree entry', () => {
 
     expect(result).toMatchObject({
       status: 'success',
-      root: onHost(join(elsewhere, 'llame', 'clear-field-0192')),
+      root: onHost(join(elsewhere, 'stead', 'clear-field-0192')),
     });
     expect(
-      existsSync(join(elsewhere, 'llame', 'clear-field-0192', 'README.md')),
+      existsSync(join(elsewhere, 'stead', 'clear-field-0192', 'README.md')),
     ).toBe(true);
   });
 
   it('records the three derived decisions with their kinds', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const subdirectory = join(source, 'apps');
     mkdirSync(subdirectory, { recursive: true });
     const decisions: Array<{ kind: string; url: string }> = [];
@@ -1179,7 +1179,7 @@ describe('the decisions of a worktree entry', () => {
       [
         'worktree_directory',
         onHost(
-          join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+          join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
         ),
       ],
     ]);
@@ -1187,7 +1187,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('decides the root of a linked worktree behind a subdirectory as copy_source', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'feature');
     const subdirectory = join(linked, 'apps');
     mkdirSync(subdirectory, { recursive: true });
@@ -1218,7 +1218,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('records no copy_source decision when the root equals the main clone', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const subdirectory = join(source, 'apps');
     mkdirSync(subdirectory, { recursive: true });
     const executorsOf = executors();
@@ -1245,7 +1245,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('refuses a rejected linked root behind an allowed subdirectory before the add', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'feature');
     const subdirectory = join(linked, 'apps');
     mkdirSync(subdirectory, { recursive: true });
@@ -1270,7 +1270,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('records the copy_source decision as a bypass allow', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'feature');
     const subdirectory = join(linked, 'apps');
     mkdirSync(subdirectory, { recursive: true });
@@ -1292,7 +1292,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('binds a plain entry without any worktree add or manifest access', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     writeFileSync(join(source, '.worktreeinclude'), '.env\n');
     const executorsOf = executors();
     const add = vi.spyOn(executorsOf, 'worktreeAdd');
@@ -1309,7 +1309,7 @@ describe('the decisions of a worktree entry', () => {
 
   it('records every decision as a bypass allow in bypass mode', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const decisions: Array<{ kind: string; decision: { reason: string } }> = [];
 
     const result = await enterWorktreeCall(
@@ -1352,7 +1352,7 @@ describe('worktree failures that come from the executor', () => {
     'answers a read refused as %s with sent=%s as %s',
     async (code, sent, expected) => {
       stubbedDatabase();
-      const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+      const source = clone({ remote: 'git@github.com:usestead/stead.git' });
       const executorsOf = executors();
       vi.spyOn(executorsOf, 'inspect').mockRejectedValue(
         new ExecutorGitError(code, 'refused', sent),
@@ -1381,13 +1381,13 @@ describe('worktree failures that come from the executor', () => {
 
   it('reports a Link lost after the add as unknown with the decided directory', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
 
     const directory = join(
       source,
       '..',
-      '.llame-worktrees',
-      'llame',
+      '.stead-worktrees',
+      'stead',
       'clear-field-0192',
     );
 
@@ -1419,7 +1419,7 @@ describe('worktree failures that come from the executor', () => {
 
   it('answers a link lost before the add as unavailable, with no directory', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'worktreeAdd').mockRejectedValue(
       new ExecutorGitError('machine_unavailable', 'refused', false),
@@ -1437,7 +1437,7 @@ describe('worktree failures that come from the executor', () => {
 
   it('answers an invalid input with the worktree failure the git surface names', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'worktreeAdd').mockResolvedValue({
       status: 'error',
@@ -1459,7 +1459,7 @@ describe('worktree failures that come from the executor', () => {
 
   it('answers a timeout with a fixed message when git wrote nothing', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'worktreeAdd').mockResolvedValue({
       status: 'error',
@@ -1494,7 +1494,7 @@ describe('worktree failures that come from the executor', () => {
     'keeps the plan directory in the result and the durable settlement after %s',
     async (_name, failure, message) => {
       const database = stubbedDatabase();
-      const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+      const source = clone({ remote: 'git@github.com:usestead/stead.git' });
       const executorsOf = executors();
       vi.spyOn(executorsOf, 'worktreeAdd').mockResolvedValue(failure);
 
@@ -1505,7 +1505,7 @@ describe('worktree failures that come from the executor', () => {
       );
 
       const directory = onHost(
-        join(source, '..', '.llame-worktrees', 'llame', 'clear-field-0192'),
+        join(source, '..', '.stead-worktrees', 'stead', 'clear-field-0192'),
       );
 
       expect(result).toMatchObject({
@@ -1531,7 +1531,7 @@ describe('worktree failures that come from the executor', () => {
 
   it('answers the redacted standard error a git failure carries', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     vi.spyOn(executorsOf, 'worktreeAdd').mockResolvedValue({
       status: 'error',
@@ -1563,7 +1563,7 @@ describe('worktree failures that come from the executor', () => {
 
   it('fails when the worktree path is already recorded', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.createCheckout
       .mockImplementationOnce((input: Partial<Checkout>) =>
         Promise.resolve(checkoutRow(input)),
@@ -1582,7 +1582,7 @@ describe('worktree failures that come from the executor', () => {
 
   it('fails when the source clone cannot be recorded', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.createRepository.mockResolvedValue(undefined);
     database.findRepositoryByRemote.mockResolvedValue(undefined);
 
@@ -1603,7 +1603,7 @@ describe('worktree failures that come from the executor', () => {
     // A durable result settles the call before the tool runs, so a replay that
     // still finds this call settled must report it without a second add.
     database.begin.mockResolvedValue({ status: 'success' });
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     const add = vi.spyOn(executorsOf, 'worktreeAdd');
 
@@ -1629,7 +1629,7 @@ describe('worktree failures that come from the executor', () => {
       type: 'outcome_unknown',
       message: 'A previous host command may have executed.',
     });
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     const add = vi.spyOn(executorsOf, 'worktreeAdd');
 
@@ -1648,7 +1648,7 @@ describe('worktree failures that come from the executor', () => {
 describe('worktree names the entry generates', () => {
   it('retries a generated name whose directory exists', async () => {
     stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
 
     const exists = vi
@@ -1659,7 +1659,7 @@ describe('worktree names the entry generates', () => {
     const add = vi.spyOn(executorsOf, 'worktreeAdd').mockResolvedValue({
       status: 'ok',
       path: '/x',
-      branch: 'llame/x',
+      branch: 'stead/x',
       head: 'a',
     });
 
@@ -1693,7 +1693,7 @@ describe('worktree names the entry generates', () => {
 
   it('gives up after one generated name per attempt', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const executorsOf = executors();
     const exists = vi.spyOn(executorsOf, 'exists').mockResolvedValue(true);
 
@@ -1716,7 +1716,7 @@ describe('the source clone a worktree entry reads', () => {
   it('keeps the recorded worktree base of a worktree row among its choices', async () => {
     const database = stubbedDatabase();
     const base = tempDirectory('worktree-parent-base-');
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     const linked = linkedWorktree(source, 'feature');
     database.findCheckoutByPath.mockImplementation(
       (_owner: string, _executor: string, path: string) =>
@@ -1753,7 +1753,7 @@ describe('the source clone a worktree entry reads', () => {
 
     expect(result).toMatchObject({
       status: 'success',
-      root: onHost(join(base, 'llame', 'clear-field-0192')),
+      root: onHost(join(base, 'stead', 'clear-field-0192')),
     });
 
     // The main clone row exists, so only the entered linked source and the new
@@ -1764,13 +1764,13 @@ describe('the source clone a worktree entry reads', () => {
 
     expect(paths).toStrictEqual([
       onHost(linked),
-      onHost(join(base, 'llame', 'clear-field-0192')),
+      onHost(join(base, 'stead', 'clear-field-0192')),
     ]);
   });
 
   it('adopts a main clone whose row exists as a worktree row without a parent', async () => {
     const database = stubbedDatabase();
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.findCheckoutByPath.mockResolvedValue(
       checkoutRow({ path: source, kind: 'worktree', parentCheckoutId: null }),
     );
@@ -1786,14 +1786,14 @@ describe('the source clone a worktree entry reads', () => {
   it('lists no directory when the parent row is already the main clone', async () => {
     const database = stubbedDatabase();
     const base = tempDirectory('worktree-main-base-');
-    const source = clone({ remote: 'git@github.com:leon0399/llame.git' });
+    const source = clone({ remote: 'git@github.com:usestead/stead.git' });
     database.findCheckoutByPath.mockResolvedValue(
       checkoutRow({ path: source, kind: 'main', worktreeBase: base }),
     );
 
     await enterWorktreeCall(context(), source, { name: 'clear-field-0192' });
 
-    expect(readdirSync(join(base, 'llame')).includes('clear-field-0192')).toBe(
+    expect(readdirSync(join(base, 'stead')).includes('clear-field-0192')).toBe(
       true,
     );
     expect(database.createCheckout.mock.calls[0]?.[0]).toMatchObject({
@@ -1809,15 +1809,15 @@ describe('a worktree entry on a Machine', () => {
     const machine = machineFixture({
       answer: (call) => {
         if (call.method === 'git.inspect')
-          return machineInspect('machine://nas/srv/llame');
+          return machineInspect('machine://nas/srv/stead');
 
         if (call.method !== 'fs.stat') return undefined;
         const path = statPath(call);
 
-        if (path === '/srv/.llame-worktrees')
+        if (path === '/srv/.stead-worktrees')
           return { error: 'path_not_registered' };
 
-        if (path === '/srv' || path === '/srv/llame')
+        if (path === '/srv' || path === '/srv/stead')
           return {
             value: { kind: 'directory', isLink: false, realPath: path },
           };
@@ -1828,7 +1828,7 @@ describe('a worktree entry on a Machine', () => {
 
     const result = await enterWorktreeCall(
       context({ executorGit: machine.executors, machines: machine.connector }),
-      'machine://nas/srv/llame',
+      'machine://nas/srv/stead',
       { name: 'clear-field-0192' },
     );
 
@@ -1842,7 +1842,7 @@ describe('a worktree entry on a Machine', () => {
     const database = stubbedDatabase();
     database.findCheckoutByPath.mockResolvedValue(
       checkoutRow({
-        path: 'machine://nas/srv/llame',
+        path: 'machine://nas/srv/stead',
         kind: 'main',
         worktreeBase: 'machine://nas/srv/trees',
       }),
@@ -1851,14 +1851,14 @@ describe('a worktree entry on a Machine', () => {
     const machine = machineFixture({
       answer: (call) => {
         if (call.method === 'git.inspect')
-          return machineInspect('machine://nas/srv/llame');
+          return machineInspect('machine://nas/srv/stead');
 
         if (call.method !== 'fs.stat') return undefined;
         const path = statPath(call);
 
         if (path === '/srv/trees') return { error: 'path_not_registered' };
 
-        if (path === '/srv' || path === '/srv/llame')
+        if (path === '/srv' || path === '/srv/stead')
           return {
             value: { kind: 'directory', isLink: false, realPath: path },
           };
@@ -1869,7 +1869,7 @@ describe('a worktree entry on a Machine', () => {
 
     const result = await enterWorktreeCall(
       context({ executorGit: machine.executors, machines: machine.connector }),
-      'machine://nas/srv/llame',
+      'machine://nas/srv/stead',
       { name: 'clear-field-0192' },
     );
 
@@ -1883,14 +1883,14 @@ describe('a worktree entry on a Machine', () => {
       session.calls
         .filter((call) => call.method === 'fs.stat')
         .map((call) => statPath(call)),
-    ).toContain('/srv/trees/llame');
+    ).toContain('/srv/trees/stead');
   });
 
   it('creates the worktree through the daemon and binds its locator', async () => {
     const database = stubbedDatabase();
 
     const directory =
-      'machine://nas/srv/.llame-worktrees/llame/clear-field-0192';
+      'machine://nas/srv/.stead-worktrees/stead/clear-field-0192';
 
     const head = 'b'.repeat(40);
     let added = false;
@@ -1898,7 +1898,7 @@ describe('a worktree entry on a Machine', () => {
     const machine = machineFixture({
       answer: (call) => {
         if (call.method === 'git.inspect')
-          return machineInspect('machine://nas/srv/llame');
+          return machineInspect('machine://nas/srv/stead');
 
         if (call.method === 'git.worktreeAdd') {
           added = true;
@@ -1907,7 +1907,7 @@ describe('a worktree entry on a Machine', () => {
             value: {
               status: 'ok',
               path: directory,
-              branch: 'llame/clear-field-0192',
+              branch: 'stead/clear-field-0192',
               head,
             },
           };
@@ -1916,12 +1916,12 @@ describe('a worktree entry on a Machine', () => {
         if (call.method !== 'fs.stat') return undefined;
         const path = statPath(call);
 
-        if (path === '/srv' || path === '/srv/llame')
+        if (path === '/srv' || path === '/srv/stead')
           return {
             value: { kind: 'directory', isLink: false, realPath: path },
           };
 
-        if (added && path === '/srv/.llame-worktrees/llame/clear-field-0192')
+        if (added && path === '/srv/.stead-worktrees/stead/clear-field-0192')
           return {
             value: { kind: 'directory', isLink: false, realPath: path },
           };
@@ -1932,7 +1932,7 @@ describe('a worktree entry on a Machine', () => {
 
     const result = await enterWorktreeCall(
       context({ executorGit: machine.executors, machines: machine.connector }),
-      'machine://nas/srv/llame',
+      'machine://nas/srv/stead',
       { name: 'clear-field-0192' },
     );
 
@@ -1942,7 +1942,7 @@ describe('a worktree entry on a Machine', () => {
       state: 'bound',
       worktree: {
         path: directory,
-        branch: 'llame/clear-field-0192',
+        branch: 'stead/clear-field-0192',
         baseCommit: head,
       },
     });
@@ -1950,8 +1950,8 @@ describe('a worktree entry on a Machine', () => {
     expect(
       session.calls.find((call) => call.method === 'git.worktreeAdd')?.params,
     ).toMatchObject({
-      source: '/srv/llame',
-      directory: '/srv/.llame-worktrees/llame/clear-field-0192',
+      source: '/srv/stead',
+      directory: '/srv/.stead-worktrees/stead/clear-field-0192',
     });
     expect(database.createCheckout.mock.calls[1]?.[0]).toMatchObject({
       path: directory,

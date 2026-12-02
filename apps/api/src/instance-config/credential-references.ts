@@ -1,7 +1,7 @@
 import { InstanceConfigError } from '@workspace/config-interpolation';
 
 import { headerCredentialNames } from '../models/request-headers';
-import type { ProviderConfig } from './llame-config';
+import type { ProviderConfig } from './stead-config';
 import type { CredentialKind } from '../credential-store/credential-resolver';
 
 type Reference = { readonly kind: CredentialKind; readonly path: string };

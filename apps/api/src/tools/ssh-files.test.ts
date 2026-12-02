@@ -385,7 +385,7 @@ describe('ssh read refusals', () => {
     expect(result.status === 'error' && result.message).toContain('POSIX sh');
   });
 
-  it('classifies a forced command as a host that ran no llame script', async () => {
+  it('classifies a forced command as a host that ran no Stead script', async () => {
     const { result } = await read('ssh://box/x', () => ended('', '', 0));
 
     expect(result).toMatchObject({
@@ -393,7 +393,7 @@ describe('ssh read refusals', () => {
       type: 'ssh_unsupported_host',
     });
     expect(result.status === 'error' && result.message).toContain(
-      'ran no llame script',
+      'ran no Stead script',
     );
   });
 

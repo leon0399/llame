@@ -6,8 +6,8 @@ import { resolveEvalEmbedBackend } from './resolve-eval-backend';
 let directory: string;
 
 beforeEach(() => {
-  directory = mkdtempSync(path.join(tmpdir(), 'llame-eval-provider-'));
-  vi.stubEnv('LLAME_CONFIG_PATH', path.join(directory, 'llame.config.json'));
+  directory = mkdtempSync(path.join(tmpdir(), 'stead-eval-provider-'));
+  vi.stubEnv('STEAD_CONFIG_PATH', path.join(directory, 'stead.config.json'));
   vi.stubEnv('EVAL_PROVIDER_KEY', 'evaluation-provider-key');
 });
 
@@ -19,7 +19,7 @@ afterEach(() => {
 
 it('embeds through the shared OpenRouter account instead of the OpenAI default', async () => {
   writeFileSync(
-    path.join(directory, 'llame.config.json'),
+    path.join(directory, 'stead.config.json'),
     JSON.stringify({
       providers: [
         {
@@ -78,7 +78,7 @@ it('embeds through the shared OpenRouter account instead of the OpenAI default',
 
 it('does not construct a backend when its provider-kind combination is invalid', () => {
   writeFileSync(
-    path.join(directory, 'llame.config.json'),
+    path.join(directory, 'stead.config.json'),
     JSON.stringify({
       providers: [
         { id: 'account', type: 'anthropic', key: '{env:EVAL_PROVIDER_KEY}' },

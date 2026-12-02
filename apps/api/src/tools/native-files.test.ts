@@ -1950,18 +1950,18 @@ describe('skill locator resolution', () => {
     const root = `machine://host-a${workspace}`;
     const sources = workspaceSkillSources(root);
 
-    const [, , llame] = ['.claude', '.agents', '.llame'].map((segment) =>
+    const [, , stead] = ['.claude', '.agents', '.stead'].map((segment) =>
       join(workspace, segment, 'skills'),
     );
 
-    for (const segment of ['.claude', '.agents', '.llame']) {
+    for (const segment of ['.claude', '.agents', '.stead']) {
       await mkdir(join(workspace, segment, 'skills'), { recursive: true });
     }
 
     for (const [segment, description] of [
       ['.claude', 'Claude pdf'],
       ['.agents', 'Agents pdf'],
-      ['.llame', 'Llame pdf'],
+      ['.stead', 'Stead pdf'],
     ] as const) {
       const directory = join(workspace, segment, 'skills', 'pdf');
 
@@ -1972,9 +1972,9 @@ describe('skill locator resolution', () => {
       );
     }
 
-    await mkdir(join(llame, 'workspace-only'), { recursive: true });
+    await mkdir(join(stead, 'workspace-only'), { recursive: true });
     await writeFile(
-      join(llame, 'workspace-only', 'SKILL.md'),
+      join(stead, 'workspace-only', 'SKILL.md'),
       '---\nname: workspace-only\ndescription: Workspace only\n---\n# Workspace only\n',
     );
 
@@ -1999,7 +1999,7 @@ describe('skill locator resolution', () => {
 
     expect(workspaceResult).toMatchObject({
       status: 'success',
-      skillDirectory: `machine://host-a${join(llame, 'pdf')}`,
+      skillDirectory: `machine://host-a${join(stead, 'pdf')}`,
       sourceDirectory: sources[2],
     });
 
@@ -2843,10 +2843,10 @@ describe('native tool descriptions', () => {
   });
 });
 
-const MACHINE_SKILL_DIRECTORY = 'machine://devl/srv/app/.llame/skills/pdf';
+const MACHINE_SKILL_DIRECTORY = 'machine://devl/srv/app/.stead/skills/pdf';
 
 const MACHINE_HOSTS = {
-  ssh: { knownHostsFile: '/etc/llame/machine_known_hosts' },
+  ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
   hosts: { devl: { destination: 'box' } },
 };
 
@@ -2910,7 +2910,7 @@ describe('Machine Workspace skill reads', () => {
           value: {
             status: 'success',
             kind: 'file',
-            path: 'machine://devl/srv/app/.llame/skills/pdf/SKILL.md',
+            path: 'machine://devl/srv/app/.stead/skills/pdf/SKILL.md',
             content: '# pdf instructions',
             truncated: false,
           },
@@ -2928,10 +2928,10 @@ describe('Machine Workspace skill reads', () => {
     ).resolves.toMatchObject({
       status: 'success',
       kind: 'file',
-      path: 'machine://devl/srv/app/.llame/skills/pdf/SKILL.md',
+      path: 'machine://devl/srv/app/.stead/skills/pdf/SKILL.md',
       content: '# pdf instructions',
       locator: 'skill://pdf',
-      resolvedPath: 'machine://devl/srv/app/.llame/skills/pdf/SKILL.md',
+      resolvedPath: 'machine://devl/srv/app/.stead/skills/pdf/SKILL.md',
       skillDirectory: MACHINE_SKILL_DIRECTORY,
       sourceDirectory: MACHINE_SKILL_DIRECTORY,
       skillPathInstruction: SKILL_PATH_INSTRUCTION,

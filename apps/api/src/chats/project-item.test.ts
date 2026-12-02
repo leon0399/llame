@@ -42,7 +42,7 @@ const bound = (
   v: 1,
   project: {
     id: PROJECT_ID,
-    name: 'llame development',
+    name: 'stead development',
     description: 'The assistant this Chat belongs to.',
     instructions: 'Prefer metric units.',
     locator: LOCATOR,
@@ -95,7 +95,7 @@ describe('bound Project snapshot', () => {
 
     expect(text).toContain(PROJECT_ID);
     expect(text).toContain(LOCATOR);
-    expect(text).toContain('llame development');
+    expect(text).toContain('stead development');
     expect(text).toContain('The assistant this Chat belongs to.');
     expect(text).toContain('Prefer metric units.');
 
@@ -148,7 +148,7 @@ describe('bound Project snapshot', () => {
 
     expect(text).not.toContain(PROJECT_ID);
     expect(text).not.toContain(LOCATOR);
-    expect(text).not.toContain('llame development');
+    expect(text).not.toContain('stead development');
     expect([...text.matchAll(/<\/system-reminder>/gu)]).toHaveLength(1);
   });
 

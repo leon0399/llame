@@ -25,8 +25,8 @@ const messages = [
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 const SEARCH_CHAT: ChatIdentity = { id: 'c1', lane: 'search' };
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 it('Redirect response', async () => {
   const fetchMock = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
@@ -229,7 +229,7 @@ describe('createOpenAICodexModelClient', () => {
         providerModelId: 'gpt-test',
         modelId: 'system:codex:gpt-test',
         contextWindowTokens: 128_000,
-        userAgent: 'llame/9.9.9-canary',
+        userAgent: 'stead/9.9.9-canary',
         requestHeaders: {},
       });
 
@@ -239,10 +239,10 @@ describe('createOpenAICodexModelClient', () => {
 
       const [, init] = fetchMock.mock.calls[0] ?? [];
       const headers = new Headers(init?.headers);
-      // The per-call header on the serialized request: llame's token leads,
+      // The per-call header on the serialized request: Stead's token leads,
       // while the transport's own fixed provider-level headers survive beside
       // it.
-      expect(headers.get('user-agent')).toMatch(/^llame\/9\.9\.9-canary( |$)/);
+      expect(headers.get('user-agent')).toMatch(/^stead\/9\.9\.9-canary( |$)/);
       expect(headers.get('chatgpt-account-id')).toBe('account-id');
     } finally {
       globalThis.fetch = previousFetch;
@@ -533,7 +533,7 @@ describe('createOpenAICodexModelClient', () => {
           headers: {
             Accept: 'text/event-stream',
             'OpenAI-Beta': 'responses=experimental',
-            Originator: 'llame',
+            Originator: 'stead',
           },
         }),
       );

@@ -9,7 +9,7 @@ import { join } from "node:path";
 const here = import.meta.dirname;
 const source = readFileSync(join(here, "index.ts"), "utf8");
 
-// Two trees: `rules/` is llame-authored, `vendor/` is upstream code kept as
+// Two trees: `rules/` is Stead-authored, `vendor/` is upstream code kept as
 // received. Both must be registered, so both are scanned. `stella-utils` is a
 // shared helper module, not a rule.
 const ruleFiles = ["rules", "vendor"]

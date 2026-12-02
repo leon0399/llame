@@ -10,7 +10,7 @@
  *
  * Example (the test:integration globalSetup provisions exactly this — it picks a free port
  * in 55440–55490 per invocation, or honors RLS_TEST_PORT, and prints it):
- *   TEST_DATABASE_URL="postgres://app:app@localhost:<port>/llame_test" pnpm --filter api test
+ *   TEST_DATABASE_URL="postgres://app:app@localhost:<port>/stead_test" pnpm --filter api test
  *
  * If TEST_DATABASE_URL is not set, all tests in this file are skipped.
  *

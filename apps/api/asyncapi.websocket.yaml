@@ -1,10 +1,10 @@
 asyncapi: 3.1.0
 info:
-  title: llame live updates
+  title: Stead live updates
   version: '0.4'
   license:
     name: MIT
-    url: https://github.com/leon0399/llame/blob/master/LICENSE
+    url: https://github.com/usestead/stead/blob/master/LICENSE
   description: |
     Record updates pushed from the API to signed-in clients over one
     WebSocket, so clients keep their caches current without refetching.
@@ -30,7 +30,7 @@ servers:
     host: '{host}'
     protocol: ws
     description: |
-      The llame API origin, the same host and port the HTTP API serves. Use
+      The Stead API origin, the same host and port the HTTP API serves. Use
       `wss` behind TLS.
     variables:
       host:
@@ -147,7 +147,7 @@ components:
     sessionCookie:
       type: httpApiKey
       in: cookie
-      name: llame_session
+      name: stead_session
       description: The browser session cookie, sent with the upgrade request.
     bearerToken:
       type: http

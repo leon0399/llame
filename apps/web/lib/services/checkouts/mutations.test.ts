@@ -34,28 +34,28 @@ describe("registerCheckout", () => {
   it("POSTs one path and the selectors it was given", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: "c1" }, 201));
     await registerCheckout({
-      path: "machine://nas/home/leo/src/llame",
+      path: "machine://nas/home/leo/src/stead",
       repositoryId: "r1",
-      remote: "git@github.com:leon0399/llame.git",
+      remote: "git@github.com:usestead/stead.git",
     });
 
     const request = requestFromCall(fetchMock);
     expect(request.method).toBe("POST");
     expect(new URL(request.url).pathname).toBe("/api/v1/checkouts");
     await expect(request.clone().json()).resolves.toEqual({
-      path: "machine://nas/home/leo/src/llame",
+      path: "machine://nas/home/leo/src/stead",
       repositoryId: "r1",
-      remote: "git@github.com:leon0399/llame.git",
+      remote: "git@github.com:usestead/stead.git",
     });
   });
 
   it("omits a selector the caller did not choose", async () => {
     fetchMock.mockResolvedValue(jsonResponse({ id: "c1" }, 201));
-    await registerCheckout({ path: "/home/leo/src/llame" });
+    await registerCheckout({ path: "/home/leo/src/stead" });
 
     // No selector key at all, rather than a key holding undefined.
     await expect(requestFromCall(fetchMock).clone().json()).resolves.toEqual({
-      path: "/home/leo/src/llame",
+      path: "/home/leo/src/stead",
     });
   });
 });

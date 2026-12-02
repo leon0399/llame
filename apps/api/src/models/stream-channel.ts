@@ -40,7 +40,7 @@ export interface DeferredTerminals {
   wait: () => Promise<void>;
 }
 
-// Strict provider schemas reject constructs in llame's generated tool schemas.
+// Strict provider schemas reject constructs in Stead's generated tool schemas.
 function disableStrictToolSchemas(tools: ToolSet): ToolSet {
   return Object.fromEntries(
     Object.entries(tools).map(([name, definition]) => [

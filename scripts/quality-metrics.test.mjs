@@ -7,7 +7,7 @@ import test from "node:test";
 import { analyzeHalsteadFile, evaluateRows } from "./quality-metrics.mjs";
 
 test("Halstead analysis returns callable-level rows", async () => {
-  const directory = await mkdtemp(path.join(tmpdir(), "llame-quality-"));
+  const directory = await mkdtemp(path.join(tmpdir(), "stead-quality-"));
   const file = path.join(directory, "nested.ts");
   await writeFile(
     file,

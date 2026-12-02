@@ -12,7 +12,7 @@ import type { PromptUserInput } from '../models/model-catalog';
 /**
  * The packaged default prompt is the surface that makes personalization work
  * out of the box, so its block is pinned here rather than left to review. If an
- * operator replaces this file they own the consequences — but what llame SHIPS
+ * operator replaces this file they own the consequences — but what Stead SHIPS
  * has to be right.
  */
 const MODEL = { id: 'system:openai:test', name: 'Test Model' };
@@ -24,7 +24,7 @@ const TEST_ANCHOR: TemporalAnchor = {
 
 const template = () =>
   createModelPromptLoader({
-    configPath: path.resolve(__dirname, '../../llame.config.jsonc.example'),
+    configPath: path.resolve(__dirname, '../../stead.config.jsonc.example'),
   }).resolve(MODEL).systemPromptTemplate;
 
 const render = (
@@ -96,14 +96,14 @@ describe('packaged default prompt — per-user block', () => {
     expect(rendered).not.toContain('user_personalization');
     expect(rendered).not.toContain('About the user');
     // Still a complete, usable prompt.
-    expect(rendered).toContain('llame system instructions');
+    expect(rendered).toContain('Stead system instructions');
     expect(rendered.trim().length).toBeGreaterThan(0);
   });
 
   it('renders authored fields inside the delimited block', () => {
     const rendered = render({
       preferredName: 'Leo',
-      about: 'Builds llame',
+      about: 'Builds stead',
       responsePreferences: 'Be terse',
     });
 
@@ -112,7 +112,7 @@ describe('packaged default prompt — per-user block', () => {
     expect(rendered).toContain('Preferred name: Leo');
     // Multi-line fields are their own subsections, not `Label: value` lines —
     // a colon-label reads wrongly once the value spans paragraphs.
-    expect(rendered).toContain('### About them\n\nBuilds llame');
+    expect(rendered).toContain('### About them\n\nBuilds stead');
     expect(rendered).toContain('### Response preferences\n\nBe terse');
   });
 
@@ -132,19 +132,19 @@ describe('packaged default prompt — per-user block', () => {
       );
     };
 
-    expect(inner({ about: 'Builds llame' })).toBe(
-      '\n### About them\n\nBuilds llame\n',
+    expect(inner({ about: 'Builds stead' })).toBe(
+      '\n### About them\n\nBuilds stead\n',
     );
 
     expect(
       inner({
         preferredName: 'Leo',
-        about: 'Builds llame',
+        about: 'Builds stead',
         responsePreferences: 'Be terse',
       }),
     ).toBe(
       'Preferred name: Leo\n' +
-        '\n### About them\n\nBuilds llame\n' +
+        '\n### About them\n\nBuilds stead\n' +
         '\n### Response preferences\n\nBe terse\n',
     );
   });
@@ -190,7 +190,7 @@ describe('packaged default prompt — per-user block', () => {
     expect(withIdentity).toContain('Account email: leo@example.com');
 
     // …and withheld identity renders neither label.
-    const withoutIdentity = render({ about: 'Builds llame' });
+    const withoutIdentity = render({ about: 'Builds stead' });
     expect(withoutIdentity).not.toContain('Account name:');
     expect(withoutIdentity).not.toContain('Account email:');
   });
@@ -280,8 +280,8 @@ describe('system-reminder convention', () => {
     return rendered.slice(start, rendered.indexOf('## ', start + 3));
   };
 
-  it('states that reminders are inserted by llame', () => {
-    expect(section()).toMatch(/inserted automatically by llame/i);
+  it('states that reminders are inserted by stead', () => {
+    expect(section()).toMatch(/inserted automatically by stead/i);
   });
 
   it('states that their content is not written by the user', () => {

@@ -23,8 +23,8 @@ import request from 'supertest';
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
@@ -48,7 +48,7 @@ vi.setConfig({ testTimeout: 120_000 });
 const EXECUTOR = DEFAULT_LOCAL_MACHINE_NAME;
 
 const SECRET_REMOTE =
-  'https://x-access-token:ghp_secret@github.com/leon0399/llame.git';
+  'https://x-access-token:ghp_secret@github.com/usestead/stead.git';
 
 type HttpServer = Server<typeof IncomingMessage, typeof ServerResponse>;
 
@@ -67,11 +67,11 @@ function runGit(cwd: string, args: ReadonlyArray<string>): string {
 function clone(): string {
   const base = mkdtempSync(join(tmpdir(), 'chat-git-state-'));
   created.push(base);
-  const directory = join(realpathSync(base), 'llame');
+  const directory = join(realpathSync(base), 'stead');
   mkdirSync(directory);
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
   runGit(directory, ['commit', '--quiet', '--message', 'first']);
@@ -80,7 +80,7 @@ function clone(): string {
   return directory;
 }
 
-const config: LlameConfig = {
+const config: SteadConfig = {
   ...BUILT_IN_DEFAULTS,
   machines: {
     local: EXECUTOR,
@@ -177,7 +177,7 @@ describe('the git state route over HTTP', () => {
     expect(response.body).toMatchObject({
       status: 'ok',
       branch: 'main',
-      remotes: [{ name: 'origin', value: 'github.com/leon0399/llame' }],
+      remotes: [{ name: 'origin', value: 'github.com/usestead/stead' }],
     });
     expect(response.text).not.toContain('ghp_secret');
   });

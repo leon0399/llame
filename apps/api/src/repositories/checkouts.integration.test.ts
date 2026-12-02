@@ -39,8 +39,8 @@ import { z } from 'zod';
 
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { formatMachineLocator } from '../machines/machine-locator';
@@ -90,8 +90,8 @@ function repository(options: { readonly remote?: string } = {}): string {
   const directory = tempDirectory();
   mkdirSync(directory, { recursive: true });
   runGit(directory, ['init', '--quiet', '--initial-branch=main', '.']);
-  runGit(directory, ['config', 'user.name', 'llame tests']);
-  runGit(directory, ['config', 'user.email', 'llame@test.invalid']);
+  runGit(directory, ['config', 'user.name', 'stead tests']);
+  runGit(directory, ['config', 'user.email', 'stead@test.invalid']);
   runGit(directory, ['config', 'core.autocrlf', 'false']);
   writeFileSync(join(directory, 'README.md'), 'readme\n');
   runGit(directory, ['add', 'README.md']);
@@ -111,14 +111,14 @@ function linkedWorktree(main: string, branch: string): string {
   return target;
 }
 
-function tools(overrides: Partial<LlameConfig['tools']>): LlameConfig['tools'] {
+function tools(overrides: Partial<SteadConfig['tools']>): SteadConfig['tools'] {
   return { ...BUILT_IN_DEFAULTS.tools, ...overrides };
 }
 
 /** The host Machine these fixtures configure: `machines.local` and default. */
 const HOST = DEFAULT_LOCAL_MACHINE_NAME;
 
-const MACHINES: NonNullable<LlameConfig['machines']> = {
+const MACHINES: NonNullable<SteadConfig['machines']> = {
   local: HOST,
   default: HOST,
   hosts: { [HOST]: {} },
@@ -177,8 +177,8 @@ type Harness = {
 };
 
 type BootOptions = {
-  readonly tools: LlameConfig['tools'];
-  readonly machines?: LlameConfig['machines'];
+  readonly tools: SteadConfig['tools'];
+  readonly machines?: SteadConfig['machines'];
   /** Replaces the real daemon with a scripted `git.inspect` answer. */
   readonly inspect?: (path: string) => Promise<GitInspectResult>;
   /** The registered roots a real daemon serves; `tmpdir()` by default. */
@@ -206,7 +206,7 @@ function pathOf(call: PeerCall): string {
  * outcome through the real wire without a child.
  */
 function scriptedConnector(
-  machines: NonNullable<LlameConfig['machines']>,
+  machines: NonNullable<SteadConfig['machines']>,
   inspect: (path: string) => Promise<GitInspectResult>,
 ): MachineConnector {
   const peer = createProtocolPeer({
@@ -232,7 +232,7 @@ function scriptedConnector(
 
   return new MachineConnector({
     machines,
-    hubVersion: 'llame/test',
+    hubVersion: 'stead/test',
     bindIdentity: () => Promise.resolve('match'),
     transportFactory: peer.factory,
     idleCloseMs: 1000,
@@ -259,7 +259,7 @@ async function boot(options: BootOptions): Promise<Harness> {
     .overrideProvider(InstanceConfigService)
     .useValue({
       config: { ...BUILT_IN_DEFAULTS, machines, tools: options.tools },
-      productUserAgent: 'llame/test',
+      productUserAgent: 'stead/test',
     })
     .overrideProvider(MachineConnector)
     .useValue(connector);
@@ -331,7 +331,7 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
       }),
     });
     sql = postgres(process.env.POSTGRES_URL!, { max: 2 });
-    clone = repository({ remote: 'git@github.com:leon0399/llame.git' });
+    clone = repository({ remote: 'git@github.com:usestead/stead.git' });
     worktreePath = linkedWorktree(clone, 'feature');
   });
 
@@ -369,8 +369,8 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
     const catalog = z.array(repositorySchema).parse(repositories.body);
     expect(catalog).toHaveLength(1);
     expect(catalog[0]).toMatchObject({
-      displayName: 'llame',
-      canonicalRemote: 'github.com/leon0399/llame',
+      displayName: 'stead',
+      canonicalRemote: 'github.com/usestead/stead',
     });
     repositoryId = registered.repositoryId;
     mainCheckoutId = registered.id;
@@ -492,7 +492,7 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
     const declared = idSchema.parse(other.body);
 
     const mismatch = await post({
-      path: repository({ remote: 'git@github.com:leon0399/llame.git' }),
+      path: repository({ remote: 'git@github.com:usestead/stead.git' }),
       repositoryId: declared.id,
     }).expect(422);
 
@@ -526,7 +526,7 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
       .set('Cookie', harness.cookie)
       .send({
         displayName: 'aliased',
-        remote: 'https://github.com/leon0399/llame-alias-new',
+        remote: 'https://github.com/usestead/stead-alias-new',
       })
       .expect(201);
 
@@ -534,12 +534,12 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
     await request(harness.http)
       .post(`/api/v1/repositories/${aliased.id}/aliases`)
       .set('Cookie', harness.cookie)
-      .send({ remote: 'https://github.com/leon0399/llame-alias-old' })
+      .send({ remote: 'https://github.com/usestead/stead-alias-old' })
       .expect(201);
 
     const response = await post({
       path: repository({
-        remote: 'git@github.com:leon0399/llame-alias-old.git',
+        remote: 'git@github.com:usestead/stead-alias-old.git',
       }),
     }).expect(201);
 
@@ -550,7 +550,7 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
     const response = await post({
       path: repository(),
       repositoryId,
-      remote: 'github.com/leon0399/llame',
+      remote: 'github.com/usestead/stead',
     }).expect(422);
 
     expect(failureSchema.parse(response.body).code).toBe('invalid_selector');
@@ -587,18 +587,18 @@ describe('/api/v1/checkouts with a permissive local executor', () => {
     const updated = await request(harness.http)
       .patch(`/api/v1/checkouts/${mainCheckoutId}`)
       .set('Cookie', harness.cookie)
-      .send({ worktreeBase: '/tmp/llame-trees' })
+      .send({ worktreeBase: '/tmp/stead-trees' })
       .expect(200);
 
     // The stored value is the canonical locator of the row's Machine.
     expect(updated.body).toMatchObject({
-      worktreeBase: rootOf('/tmp/llame-trees'),
+      worktreeBase: rootOf('/tmp/stead-trees'),
     });
 
     const relative = await request(harness.http)
       .patch(`/api/v1/checkouts/${mainCheckoutId}`)
       .set('Cookie', harness.cookie)
-      .send({ worktreeBase: 'trees/llame' })
+      .send({ worktreeBase: 'trees/stead' })
       .expect(422);
 
     expect(relative.body).toMatchObject({ code: 'invalid_worktree_base' });
@@ -1239,7 +1239,7 @@ describe('checkout registration gates', () => {
         allowed: ['enter_workspace'],
         permissions: { enter_workspace: ALLOW_TMP },
       }),
-      command: '/nonexistent/llame-machine',
+      command: '/nonexistent/stead-machine',
     });
 
     try {

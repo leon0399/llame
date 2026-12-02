@@ -70,18 +70,18 @@ export type {
 const FIXTURES = __dirname;
 
 /** Where the daemon lives inside the box, as the forced command names it. */
-const DAEMON_TARGET = '/usr/local/bin/llame-machine';
+const DAEMON_TARGET = '/usr/local/bin/stead-machine';
 
 /** Where the suite puts the key this container's `box` user may log in with. */
-const SETUP_KEYS_TARGET = '/tmp/llame-setup/authorized_keys';
+const SETUP_KEYS_TARGET = '/tmp/stead-setup/authorized_keys';
 
 /** Where the suite tells the entrypoint to start the `sh`-only variant. */
-const SH_ONLY_TARGET = '/tmp/llame-setup/sh-only';
+const SH_ONLY_TARGET = '/tmp/stead-setup/sh-only';
 
 const BASTION_ALIAS = 'bastion';
-const HUB_KEY_COMMENT = 'llame-machine-sshd-test';
-const PLAIN_KEY_COMMENT = 'llame-ssh-locator-sshd-test';
-const REJECTED_KEY_COMMENT = 'llame-ssh-locator-rejected-key';
+const HUB_KEY_COMMENT = 'stead-machine-sshd-test';
+const PLAIN_KEY_COMMENT = 'stead-ssh-locator-sshd-test';
+const REJECTED_KEY_COMMENT = 'stead-ssh-locator-rejected-key';
 const SSHD_HOST_KEY = '/etc/ssh/ssh_host_ed25519_key.pub';
 
 /** sshd's readiness line: it runs with `-e`, so its log is the container's. */
@@ -590,7 +590,7 @@ async function startContainers(
 
   const box = await startBox(
     network,
-    `restrict,port-forwarding,command="/usr/local/bin/llame-machine-forced-command" ${keys.hubPublic}\n` +
+    `restrict,port-forwarding,command="/usr/local/bin/stead-machine-forced-command" ${keys.hubPublic}\n` +
       `restrict,environment="BASH_ENV=/home/box/.bashrc" ${keys.plainPublic}\n`,
     daemon,
   );
@@ -639,7 +639,7 @@ async function provision(directory: string): Promise<MachineSshd> {
  */
 export async function startMachineSshd(): Promise<MachineSshd> {
   assertFixtureTools();
-  const directory = mkdtempSync(join(tmpdir(), 'llame-machine-sshd-'));
+  const directory = mkdtempSync(join(tmpdir(), 'stead-machine-sshd-'));
 
   try {
     mkdirSync(join(directory, 'control'), { mode: 0o700 });

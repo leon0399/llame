@@ -28,7 +28,7 @@ import {
   type RequestHeaders,
 } from '../models/request-headers';
 
-import type { ProviderConfig } from '../instance-config/llame-config';
+import type { ProviderConfig } from '../instance-config/stead-config';
 import {
   nonChatHeaders,
   providerBaseUrl,

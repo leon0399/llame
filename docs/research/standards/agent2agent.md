@@ -61,7 +61,7 @@ Communication Protocol, also abbreviated ACP, merged into A2A in August
 and may mint, use and expire `contextId`, so the peer owns executor-side state
 and history.
 
-**llame fit: study as a remote executor adapter.** llame's Chat and Run stay
+**Stead fit: study as a remote executor adapter.** Stead's Chat and Run stay
 the system of record; Task and `contextId` are opaque external correlation.
 The terminal states map onto Run outcomes, and `input-required` and
 `auth-required` map onto approval and credential prompts. Prior art in

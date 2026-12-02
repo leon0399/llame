@@ -25,7 +25,7 @@ describe('readPathsListResult', () => {
         { path: '/a', recursive: true },
         { path: '/notes.md', recursive: false },
       ],
-      instructionFile: '/LLAME.md',
+      instructionFile: '/STEAD.md',
     };
 
     const result = readPathsListResult(value);

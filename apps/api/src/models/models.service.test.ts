@@ -4,8 +4,8 @@ import type { InstanceConfigReader } from '../instance-config/instance-config.se
 import type { ProductIdentityReader } from '../instance-config/product-identity';
 import { loadInstanceConfig } from '../instance-config/config-loader';
 import { type DecisionModelConfig } from '../instance-config/decision-catalog';
-import { type ProviderConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type ProviderConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { ModelRoleConfig } from '../instance-config/model-roles-config';
 import type { RerankModelConfig } from '../instance-config/rerank-config';
 import type { ModelReasoning, SystemModelCatalogEntry } from './model-catalog';
@@ -66,11 +66,11 @@ const DEFAULT_PROVIDER: ProviderConfig = {
   headers: {},
 };
 
-/** The product token llame's boot-read identity supplies to every client. */
-const USER_AGENT = 'llame/0.0.0-test';
+/** The product token Stead's boot-read identity supplies to every client. */
+const USER_AGENT = 'stead/0.0.0-test';
 
 // Reproduces the formerly-hardcoded ACTIVE_SYSTEM_MODEL_IDS catalog exactly,
-// as config entries — the shipped llame.config.jsonc.example carries the same
+// as config entries — the shipped stead.config.jsonc.example carries the same
 // data (providers-and-models-as-code, #167).
 const CATALOG: Array<SystemModelCatalogEntry> = [
   {
@@ -1088,15 +1088,15 @@ describe('ModelsService — GET /api/v1/models contract stability (#161, provide
 
     const { tmpdir } = await import('node:os');
     const dir = mkdtempSync(path.join(tmpdir(), 'models-config-'));
-    const copy = path.join(dir, 'llame.config.jsonc');
+    const copy = path.join(dir, 'stead.config.jsonc');
     writeFileSync(
       copy,
       readFileSync(
-        path.resolve(__dirname, '../../llame.config.jsonc.example'),
+        path.resolve(__dirname, '../../stead.config.jsonc.example'),
         'utf8',
       ),
     );
-    const config = loadInstanceConfig({ LLAME_CONFIG_PATH: copy });
+    const config = loadInstanceConfig({ STEAD_CONFIG_PATH: copy });
     rmSync(dir, { recursive: true, force: true });
 
     const service = new ModelsService(

@@ -14,7 +14,7 @@ import {
   type TenantRunner,
 } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import {
   EffortNotAvailableError,
   type ModelSelectionValidator,
@@ -1138,7 +1138,7 @@ describe('ChatLoopService.createDeliveryMessage', () => {
       expect(made.insertPending.mock.calls[0]?.[0].mode).toBe('queue');
       expect(
         made.execute.mock.calls.filter((call) =>
-          JSON.stringify(call).includes('llame_run_control'),
+          JSON.stringify(call).includes('stead_run_control'),
         ),
       ).toHaveLength(0);
       expect(made.runWait.wakeForChatInTransaction).not.toHaveBeenCalled();
@@ -1233,7 +1233,7 @@ describe('ChatLoopService.createDeliveryMessage', () => {
 
     expect(
       execute.mock.calls.filter((call) =>
-        JSON.stringify(call).includes('llame_run_control'),
+        JSON.stringify(call).includes('stead_run_control'),
       ),
     ).toHaveLength(0);
   });

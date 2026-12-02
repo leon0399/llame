@@ -68,7 +68,7 @@ const modelOutputRehypePlugins = [
 ];
 
 /**
- * Trailing mark for a link that leaves llame, appended inside Streamdown's
+ * Trailing mark for a link that leaves Stead, appended inside Streamdown's
  * link control so the confirmation modal stays that renderer's. The icon is
  * decorative. The accessible-name algorithm joins child text with spaces, so
  * the suffix is its own element and the name reads as "<label> opens in a

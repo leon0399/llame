@@ -291,7 +291,7 @@ describe('recency digest data upgrade', () => {
     const connection = postgres(databaseUrl.href, { max: 1 });
 
     const directory = await mkdtemp(
-      path.join(tmpdir(), 'llame-digest-upgrade-'),
+      path.join(tmpdir(), 'stead-digest-upgrade-'),
     );
 
     const exportPath = path.join(directory, 'export.json');

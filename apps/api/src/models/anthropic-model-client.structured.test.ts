@@ -164,7 +164,7 @@ describe('createAnthropicModelClient — structured output (3.8)', () => {
     expect(object).toEqual({ title: 'Fallback title' });
     const { body } = firstRequest(harness);
     expect(body['output_config']).toBeUndefined();
-    // llame authors no tool choice: the required choice below is the adapter's
+    // Stead authors no tool choice: the required choice below is the adapter's
     // own JSON-tool mechanism, next to its `json` tool.
     expect(toolNames(body)).toEqual(['json']);
     expect(body['tool_choice']).toEqual({
@@ -173,16 +173,16 @@ describe('createAnthropicModelClient — structured output (3.8)', () => {
     });
   });
 
-  it("keeps llame's token leading the value on a structured request the SDK would otherwise overwrite", async () => {
+  it("keeps Stead's token leading the value on a structured request the SDK would otherwise overwrite", async () => {
     const { harness } = await generateTitle({
-      userAgent: 'llame/9.9.9-canary',
+      userAgent: 'stead/9.9.9-canary',
     });
 
     // `generateObject` is the path the SDK gives its own `ai/<version>`
-    // `User-Agent` to; llame's per-call token leads it instead of being
+    // `User-Agent` to; Stead's per-call token leads it instead of being
     // replaced, on the request the real adapter serialized.
     expect(firstRequest(harness).headers.get('user-agent')).toMatch(
-      /^llame\/9\.9\.9-canary ai\//,
+      /^stead\/9\.9\.9-canary ai\//,
     );
   });
 
@@ -208,7 +208,7 @@ describe('createAnthropicModelClient — structured output (3.8)', () => {
     );
   });
 
-  it('lets an operator User-Agent replace llame’s token on structured requests', async () => {
+  it('lets an operator User-Agent replace Stead’s token on structured requests', async () => {
     const { harness } = await generateTitle({
       requestHeaders: {
         'User-Agent': [{ literal: 'acme-gateway-client/1' }],
@@ -510,7 +510,7 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
     });
     expect(delivered(errors)).not.toContain(MESSAGES_CANARIES.endpoint);
     // The SDK's status-less transport error also carries the values of the
-    // request llame sent; the delivered diagnostic must not hold them.
+    // request Stead sent; the delivered diagnostic must not hold them.
     expect(JSON.stringify(errors)).not.toContain(MESSAGES_CANARIES.credential);
     expect(
       harness.requests.every(
@@ -598,7 +598,7 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
         providerModelId: 'claude-sonnet-4-6',
         modelId: 'cancellation-test',
         contextWindowTokens: 100_000,
-        userAgent: 'llame/test',
+        userAgent: 'stead/test',
         requestHeaders: {},
         baseUrl: 'https://api.anthropic.com/v1',
         reasoningDeclared: false,
@@ -646,7 +646,7 @@ describe('createAnthropicModelClient — failure boundaries (3.10)', () => {
       );
 
     // The stream result rejects with the signal's own reason (a DOMException
-    // llame authored), so a caller that classifies a rejection as an abort
+    // Stead authored), so a caller that classifies a rejection as an abort
     // still can — the sanitizer bounds upstream text, not the abort contract.
     expect(rejection).toBeInstanceOf(DOMException);
 

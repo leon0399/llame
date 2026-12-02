@@ -89,7 +89,7 @@ describe('repositoryFailure', () => {
   );
 
   it('keeps the caller message verbatim', () => {
-    const message = 'The remote github.com/leon0399/llame is taken.';
+    const message = 'The remote github.com/usestead/stead is taken.';
 
     expect(
       repositoryFailure('remote_taken', message).getResponse(),

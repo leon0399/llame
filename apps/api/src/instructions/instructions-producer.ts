@@ -206,7 +206,7 @@ function worldTrigger(
  * names anything. A Space id that is not already canonical is not a trigger at
  * all — the model's own read of it still runs, it just loads no instructions —
  * so every other step of one Space resolves under the single spelling that can
- * reach this point. Only the canonical lower-case id — the form llame itself
+ * reach this point. Only the canonical lower-case id — the form Stead itself
  * formats and shows — forms a trigger, so one Space is one group, one set of
  * item labels, one seen key, and one read spelling, and a `read` rule is
  * evaluated for every candidate under exactly the locator the model wrote.

@@ -28,7 +28,7 @@ anything unset reports as `local`.
 - Unhandled API errors (HTTP 5xx). `HttpException` responses such as 400 and
   404 are control flow and are not reported.
 - Failed Runs: a provider or tool-loop failure that ends a Run as `failed`,
-  tagged with `llame.run_id` and `llame.chat_id`. A cancelled or superseded
+  tagged with `stead.run_id` and `stead.chat_id`. A cancelled or superseded
   Run is not reported.
 - Each failed pg-boss job attempt. pg-boss retries the job, so one failing job
   can produce one event per attempt.
@@ -36,7 +36,7 @@ anything unset reports as `local`.
   (invalid params, outside a root, budget exhausted) is not reported.
 
 API events carry the opaque id of the signed-in user or the Run's owner, and
-the process tag `llame.process` (`api`, `worker`, or `machine`).
+the process tag `stead.process` (`api`, `worker`, or `machine`).
 
 ## Traces
 
@@ -48,7 +48,7 @@ flowchart LR
   B[Browser] -->|sentry-trace, baggage headers| A[API http.server]
   A -->|queue.publish, payload _trace| Q[(pg-boss)]
   Q -->|queue.process| W[Worker]
-  W -->|rpc, envelope.trace| M[llame-machine rpc]
+  W -->|rpc, envelope.trace| M[stead-machine rpc]
 ```
 
 - The browser adds trace headers only to requests for `NEXT_PUBLIC_API_URL`.
@@ -58,7 +58,7 @@ flowchart LR
   message id, body size, retry count, and receive latency. Sentry's Queues
   view shows each queue's throughput, latency, and retries. The sender's trace
   travels in the job payload's `_trace` field.
-- Machine calls are `rpc` spans named `llame-machine/<method>` on both ends,
+- Machine calls are `rpc` spans named `stead-machine/<method>` on both ends,
   with `rpc.*` and `jsonrpc.*` attributes. The trace travels in the request
   envelope; a daemon without Sentry ignores it.
 - The API also traces HTTP routes, Nest handlers, and Postgres queries.
@@ -79,7 +79,7 @@ opaque id as the user, so a Chat's turns appear as one conversation.
 
 Model traffic is sent in full: system prompts, messages, model output, and
 tool arguments and results, because agent tracing and conversation
-transcripts are built from them. Model context never contains a secret llame
+transcripts are built from them. Model context never contains a secret Stead
 resolved, but tool output contains whatever a tool returned, including what
 a host command printed. To keep transcripts out of Sentry, set
 `genAI: { inputs: false, outputs: false }` in
@@ -89,7 +89,7 @@ keep the model, usage, and timing.
 Nothing else leaves a process beyond structure: request and response bodies
 and headers, cookies, query strings, database query parameters and results,
 queue payloads, and stack-frame variables are not collected. Error messages
-and stack traces are sent as written; llame does not put secrets in errors or
+and stack traces are sent as written; Stead does not put secrets in errors or
 logs.
 
 The web app keeps its own SDK defaults, including Session Replay with text
@@ -98,9 +98,9 @@ masked.
 ## Machine daemon
 
 The daemon does not send events or traces to Sentry. It writes diagnostics to
-`daemon.log` under `$XDG_STATE_HOME/llame-machine`, or
-`~/.local/state/llame-machine` when `XDG_STATE_HOME` is unset. Set
-`LLAME_MACHINE_LOG` to choose the daemon log level. The daemon reads `config.toml`
+`daemon.log` under `$XDG_STATE_HOME/stead-machine`, or
+`~/.local/state/stead-machine` when `XDG_STATE_HOME` is unset. Set
+`STEAD_MACHINE_LOG` to choose the daemon log level. The daemon reads `config.toml`
 from its configured configuration directory. SSH socket forwarding carries the
 hub connection. See [Machines](machines.md#install-the-daemon) for the
 forced-command migration.

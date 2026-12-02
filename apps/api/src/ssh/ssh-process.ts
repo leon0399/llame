@@ -1,5 +1,5 @@
 /**
- * The process seam every SSH client llame spawns goes through (remote-machines
+ * The process seam every SSH client Stead spawns goes through (remote-machines
  * design D1, ssh-locator design D1): the smallest child-process surface a
  * caller needs, the default `ssh` spawn, the bounded stderr head kept for
  * classification and the operator, and the classification of ssh's own refusal

@@ -20,7 +20,7 @@ import { BashJobRegistry } from '../jobs/bash-job-registry';
 
 /**
  * The run-control listener (run-steering D6): one LISTEN connection per
- * process that consumes `runs`, on `llame_run_control`. postgres.js keeps the
+ * process that consumes `runs`, on `stead_run_control`. postgres.js keeps the
  * connection outside the pool, reconnects with backoff, and calls `onlisten`
  * on every (re)connect.
  *

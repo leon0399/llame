@@ -16,7 +16,7 @@ import {
   type KnowledgeFilesystemBinding,
 } from '../knowledge/knowledge-filesystem';
 import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
-import { type GrepBoundsConfig } from '../instance-config/llame-config';
+import { type GrepBoundsConfig } from '../instance-config/stead-config';
 import { MachineConnector } from '../machines/machine-connector.service';
 import {
   TOOL_PROMPT_IDS,
@@ -59,7 +59,7 @@ type SpaceFixture = {
 };
 
 async function temporaryRoot(): Promise<string> {
-  return realpath(await mkdtemp(path.join(tmpdir(), 'llame-grep-')));
+  return realpath(await mkdtemp(path.join(tmpdir(), 'stead-grep-')));
 }
 
 async function spaceFixture(

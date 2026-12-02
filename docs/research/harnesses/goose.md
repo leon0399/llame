@@ -54,7 +54,7 @@ sources:
 
 Local agent with desktop, CLI, API, MCP, and ACP surfaces, a high-confidence
 reference for typed inspection outcomes and selective context reduction. Its
-execution model stays distinct from llame's durable Runs.
+execution model stays distinct from Stead's durable Runs.
 
 **Study**
 
@@ -63,12 +63,12 @@ execution model stays distinct from llame's durable Runs.
    reason, confidence, inspector name, and finding id. Inspectors run in order,
    and restrictive composition preserves deny and approval
    decisions[^crates-goose-src-tool-inspection-rs-l168-l257], a concrete shape for
-   llame approval policy, except the manager logs an inspector error and
+   Stead approval policy, except the manager logs an inspector error and
    continues, so the pipeline is fail-open.
 2. **Selective context reduction.** Context management summarizes old
    tool-call/result pairs before whole-conversation summarization: it computes a
    cutoff, preserves active calls, and processes bounded
-   batches[^crates-goose-src-context-mgmt-mod-rs-l367-l505]. llame would keep its
+   batches[^crates-goose-src-context-mgmt-mod-rs-l367-l505]. Stead would keep its
    canonical Chat/Run history alongside any executor-context reduction.
 3. **Go and Zen are declarative provider rows.** Both are JSON entries on one
    `openai` engine. Go sets `base_url: https://opencode.ai/zen/go/v1`,
@@ -85,7 +85,7 @@ execution model stays distinct from llame's durable Runs.
    answer[^crates-goose-providers-src-openai-rs-l737-l757]. High confidence for
    #809: "a `baseUrl`, not a second type" also covers a vendor whose header name
    differs, because the header name is configuration. Moderate confidence for
-   llame's catalogue layer: live discovery with a documented fallback path, no
+   Stead's catalogue layer: live discovery with a documented fallback path, no
    pricing in the live call.
 4. **A generic session header named in per-provider data.** The default
    correlation header is `agent-session-id`[^crates-goose-src-session-context-rs-l3-l55];
@@ -105,12 +105,12 @@ execution model stays distinct from llame's durable Runs.
 
 Goose is a single-user local application with SQLite and local configuration; no
 tenant or RLS model was found in its own Rust/documentation tree. Copy the typed
-result shape and restrictive merge rule only behind llame's fail-closed,
+result shape and restrictive merge rule only behind Stead's fail-closed,
 owner-scoped authorization boundary.
 
 Go's OpenAI-engine requests carry no client-identification header: the shared
 client builder sets timeouts only[^crates-goose-providers-src-api-client-rs-l314-l318],
-so a gateway requiring a product User-Agent rejects them and llame must set its
+so a gateway requiring a product User-Agent rejects them and Stead must set its
 own. Error handling is not Go-aware either: 402 maps to `CreditsExhausted` and
 429 to `RateLimitExceeded` for every OpenAI-compatible vendor, so "missing
 session id" arrives as a generic 400 with no dedicated

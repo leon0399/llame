@@ -292,7 +292,7 @@ describe('ssh bash over a real sshd', () => {
   });
 
   it('refuses a missing cwd without running the command', async () => {
-    const marker = `/tmp/llame-ssh-bash-cwd-${String(Date.now())}`;
+    const marker = `/tmp/stead-ssh-bash-cwd-${String(Date.now())}`;
 
     const result = await bash(
       { command: `printf ran > ${marker}`, cwd: 'ssh://box/no/such/dir' },
@@ -311,7 +311,7 @@ describe('ssh bash over a real sshd', () => {
   });
 
   it('keeps env values out of every argv on the hub and the host', async () => {
-    const token = 'llameTOKEN9f3a';
+    const token = 'steadTOKEN9f3a';
     const argv: Array<ReadonlyArray<string>> = [];
 
     const spawn: SshSpawn = (command, args) => {

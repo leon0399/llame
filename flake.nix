@@ -1,7 +1,7 @@
 # Dev-only shell: reproducible Node/pnpm and Rust toolchains for local development.
-# Not a build/packaging flake — llame ships no Nix package output.
+# Not a build/packaging flake — Stead ships no Nix package output.
 {
-  description = "llame dev shell";
+  description = "stead dev shell";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 

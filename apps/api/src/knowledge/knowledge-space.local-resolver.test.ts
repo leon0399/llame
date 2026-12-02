@@ -19,7 +19,7 @@ const SPACE_ID = '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e';
 
 describe('KnowledgeSpaceLocalResolver', () => {
   it('creates the trusted stable-ID child beneath the canonical root', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-root-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-root-'));
     const resolver = new KnowledgeSpaceLocalResolver(root);
 
     const child = resolver.ensureChild(resolver.resolveRoot(), SPACE_ID);
@@ -29,7 +29,7 @@ describe('KnowledgeSpaceLocalResolver', () => {
   });
 
   it('accepts an existing real directory on an idempotent retry', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-root-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-root-'));
     mkdirSync(path.join(root, SPACE_ID));
     const resolver = new KnowledgeSpaceLocalResolver(root);
 
@@ -39,7 +39,7 @@ describe('KnowledgeSpaceLocalResolver', () => {
   });
 
   it('refuses a missing child during read-only binding resolution without creating it', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-root-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-root-'));
     const child = path.join(root, SPACE_ID);
     const resolver = new KnowledgeSpaceLocalResolver(root);
 
@@ -50,7 +50,7 @@ describe('KnowledgeSpaceLocalResolver', () => {
   });
 
   it('accepts a real directory created by a concurrent mkdir race', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-root-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-root-'));
     const child = path.join(root, SPACE_ID);
     let childLookedUp = false;
 
@@ -78,12 +78,12 @@ describe('KnowledgeSpaceLocalResolver', () => {
   it.each(['symlink', 'file'])(
     'refuses a derived %s child without following or replacing it',
     (kind) => {
-      const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-root-'));
+      const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-root-'));
       const child = path.join(root, SPACE_ID);
 
       if (kind === 'symlink') {
         const target = mkdtempSync(
-          path.join(tmpdir(), 'llame-knowledge-target-'),
+          path.join(tmpdir(), 'stead-knowledge-target-'),
         );
 
         symlinkSync(target, child, 'dir');
@@ -103,7 +103,7 @@ describe('KnowledgeSpaceLocalResolver', () => {
   );
 
   it('fails closed without exposing the configured root when it is unavailable', () => {
-    const root = path.join(tmpdir(), 'llame-knowledge-root-does-not-exist');
+    const root = path.join(tmpdir(), 'stead-knowledge-root-does-not-exist');
     const resolver = new KnowledgeSpaceLocalResolver(root);
 
     try {
@@ -119,7 +119,7 @@ describe('KnowledgeSpaceLocalResolver', () => {
   });
 
   it('does not permit a path-shaped trusted identifier to escape the root', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'llame-knowledge-root-'));
+    const root = mkdtempSync(path.join(tmpdir(), 'stead-knowledge-root-'));
     const resolver = new KnowledgeSpaceLocalResolver(root);
 
     expect(() =>

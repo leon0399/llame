@@ -13,6 +13,6 @@ export type PathEntry = {
 export type PathsListResult = {
   /** Every registered address, in configuration order. */
   readonly paths: ReadonlyArray<PathEntry>;
-  /** `LLAME.md` beside the daemon's `config.toml`, or null when unreported. */
+  /** `STEAD.md` beside the daemon's `config.toml`, or null when unreported. */
   readonly instructionFile: string | null;
 };

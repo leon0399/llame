@@ -4,8 +4,8 @@
  * A repository's identity is its normalized remote: the scheme and any
  * userinfo are removed, the host is lowercased while the path keeps its case,
  * and one trailing `.git` and one trailing slash are dropped. The function is
- * pure and total, so `git@github.com:leon0399/llame.git` and
- * `https://github.com/leon0399/llame` are one repository, and nothing a clone
+ * pure and total, so `git@github.com:usestead/stead.git` and
+ * `https://github.com/usestead/stead` are one repository, and nothing a clone
  * URL carries in its userinfo part — a token above all — survives into storage.
  */
 

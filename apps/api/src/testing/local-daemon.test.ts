@@ -8,7 +8,7 @@ import { assertBuiltBinary } from './local-daemon';
 
 describe('Machine daemon fixtures', () => {
   it('names the build command when the daemon binary is missing', () => {
-    const missing = join(tmpdir(), 'llame-no-such-machine-binary');
+    const missing = join(tmpdir(), 'stead-no-such-machine-binary');
 
     expect(() => assertBuiltBinary(missing)).toThrow(
       `The Machine integration suites need the daemon binary at ${missing}: run \`pnpm --filter machine build\`.`,
@@ -16,8 +16,8 @@ describe('Machine daemon fixtures', () => {
   });
 
   it('accepts a binary that exists', async () => {
-    const directory = await mkdtemp(join(tmpdir(), 'llame-machine-'));
-    const binary = join(directory, 'llame-machine');
+    const directory = await mkdtemp(join(tmpdir(), 'stead-machine-'));
+    const binary = join(directory, 'stead-machine');
 
     try {
       await writeFile(binary, '');

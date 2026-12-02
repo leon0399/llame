@@ -34,7 +34,7 @@ NOT store the content after the inline part.
 Except for the durable settled-job copies specified below, the system MUST store an artifact only when the Run can read it. The Run can
 read it through `read` when `read` is in `tools.allowed` and the `read` group
 admits its `artifact://` locator. The Run can also read it when its `bash`
-runs on the llame host and gets host files. Otherwise the
+runs on the Stead host and gets host files. Otherwise the
 tool MUST return its bounded inline result. The result MUST then state how
 many lines, files, or results it left out. Retaining a settled-job copy MUST
 NOT itself grant permission to read its artifact or disclose its backing path.
@@ -352,7 +352,7 @@ open call MUST keep its locator.
 
 When `bash` is in `tools.allowed` and the process has a `machines.local`
 Machine, each artifact part MUST also be a file on that Machine. The directory
-is `$TMPDIR/llame/chats/<chatId>/artifacts/` of the worker process. A part
+is `$TMPDIR/stead/chats/<chatId>/artifacts/` of the worker process. A part
 file is `<toolName>-<n>` with the extension of its content type. A `bash` part
 is the stream name with that extension, in a `bash-<n>` directory.
 

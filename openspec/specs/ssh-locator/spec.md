@@ -36,9 +36,9 @@ The `ssh` section MUST accept only `knownHostsFile`, `identityFile`, `configFile
 - **THEN** the hub does a strict check of host keys against `~/.ssh/known_hosts` of the worker user
 - **AND** the hub includes `~/.ssh/config` of the worker user
 
-### Requirement: ssh connections use the llame SSH safety options
+### Requirement: ssh connections use the Stead SSH safety options
 
-Each SSH process for an `ssh://` operation, also for the resolution of the destination, MUST use the generated configuration of remote Machines. The llame safety options come first, and the configured SSH configuration follows them. For each hop that ssh opens, host keys MUST come only from the pinned file, with strict checks. Batch mode, connect timeouts, and liveness timeouts MUST apply. The agent MUST NOT go to the remote host. Each operation MUST use a different connection.
+Each SSH process for an `ssh://` operation, also for the resolution of the destination, MUST use the generated configuration of remote Machines. The Stead safety options come first, and the configured SSH configuration follows them. For each hop that ssh opens, host keys MUST come only from the pinned file, with strict checks. Batch mode, connect timeouts, and liveness timeouts MUST apply. The agent MUST NOT go to the remote host. Each operation MUST use a different connection.
 
 #### Scenario: Unpinned host is refused
 
@@ -452,7 +452,7 @@ The hub MUST check the time bound and the cancellation again after it records th
 The tool MUST return `ssh_unsupported_host` in these conditions:
 
 - The host has no POSIX `sh`. The message names this requirement.
-- The account runs no llame script, for example a forced command or no login shell. The message tells this.
+- The account runs no Stead script, for example a forced command or no login shell. The message tells this.
 - The host has no `bash`, for a `bash` call. The message names `bash`, and `read` continues to work.
 
 #### Scenario: Host without bash can do reads
@@ -499,20 +499,20 @@ For an `ssh://` locator, `edit` and `write` MUST return `unsupported_operation`,
 The `read` description and the `bash` description MUST tell these facts:
 
 - An `ssh://` operation runs on the remote host as its login user, with the SSH identity of the instance.
-- Each llame user with an applicable allow has the same authority.
+- Each Stead user with an applicable allow has the same authority.
 - No function isolates the users on the remote host.
 
 #### Scenario: Read description tells the remote authority
 
 - **WHEN** `read` is available to the model
 - **THEN** its description names the `ssh://` form and its bounds
-- **AND** it tells that the read runs as the remote login user, with the SSH identity of the instance and no isolation between llame users
+- **AND** it tells that the read runs as the remote login user, with the SSH identity of the instance and no isolation between Stead users
 
 #### Scenario: Bash description tells the remote authority
 
 - **WHEN** the configuration has the `ssh` section and `bash` is available to the model
 - **THEN** its description tells that an `ssh://` `cwd` runs as the remote login user
-- **AND** it tells that the command uses the SSH identity of the instance, with no isolation between llame users
+- **AND** it tells that the command uses the SSH identity of the instance, with no isolation between Stead users
 
 ### Requirement: Hub state for ssh operations stays isolated for each owner
 

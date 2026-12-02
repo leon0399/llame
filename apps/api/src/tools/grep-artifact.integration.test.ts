@@ -66,14 +66,14 @@ d('grep artifact producer', () => {
       )
       .then((chat) => chat.id);
     root = await realpath(
-      await mkdtemp(path.join(tmpdir(), 'llame-grep-artifact-it-')),
+      await mkdtemp(path.join(tmpdir(), 'stead-grep-artifact-it-')),
     );
     await mkdir(path.join(root, '.git'), { recursive: true });
     daemon = startLocalDaemon({ roots: [root] });
     // Host files land under the test's own `$TMPDIR`.
     previousTmpdir = process.env['TMPDIR'];
     process.env['TMPDIR'] = await mkdtemp(
-      path.join(tmpdir(), 'llame-grep-artifact-host-'),
+      path.join(tmpdir(), 'stead-grep-artifact-host-'),
     );
     await writeFixtures(root);
   });
@@ -281,7 +281,7 @@ d('grep artifact producer', () => {
     // The host file the writer made holds the finding as it was admitted.
     const hostFile = path.join(
       tmpdir(),
-      'llame',
+      'stead',
       'chats',
       chatId,
       'artifacts',

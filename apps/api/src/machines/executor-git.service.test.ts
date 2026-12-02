@@ -4,7 +4,7 @@ import {
   type GitWorktreeListResult,
 } from '@workspace/machine-protocol';
 
-import { type LlameConfig } from '../instance-config/llame-config';
+import { type SteadConfig } from '../instance-config/stead-config';
 import {
   createProtocolPeer,
   type ProtocolPeerOptions,
@@ -48,7 +48,7 @@ const opened: Array<MachineConnector> = [];
  */
 function hub(
   options: ProtocolPeerOptions = {},
-  machines: LlameConfig['machines'] = MACHINES,
+  machines: SteadConfig['machines'] = MACHINES,
 ) {
   const peer = createProtocolPeer({
     roots: ['/srv'],
@@ -102,7 +102,7 @@ const IMPORTED: GitInspectSuccess = {
   commonDir: '/srv/app/.git',
   linked: false,
   mainWorktree: null,
-  remotes: [{ name: 'origin', url: 'github.com/leon0399/llame' }],
+  remotes: [{ name: 'origin', url: 'github.com/usestead/stead' }],
   branch: 'main',
   head: 'a'.repeat(40),
 };
@@ -673,9 +673,9 @@ describe('ExecutorGit.inspect', () => {
 
     const add = added.executors.worktreeAdd(target, {
       source: LOCATOR,
-      branch: 'llame/probe',
+      branch: 'stead/probe',
       copySource: LOCATOR,
-      directory: `${LOCATOR}/.llame-worktrees/probe/probe`,
+      directory: `${LOCATOR}/.stead-worktrees/probe/probe`,
     });
 
     const addSession = await added.peer.session(0);
@@ -696,7 +696,7 @@ describe('ExecutorGit.inspect', () => {
 
     const removal = removed.executors.removeWorktree(
       removed.executors.locate(LOCATOR),
-      `${LOCATOR}/.llame-worktrees/probe/probe`,
+      `${LOCATOR}/.stead-worktrees/probe/probe`,
       { repository: LOCATOR },
     );
 
@@ -1002,7 +1002,7 @@ describe('ExecutorGit.worktreeAdd', () => {
           value: {
             status: 'ok',
             path: `machine://${NAS}/srv/trees/shop`,
-            branch: 'llame/shop',
+            branch: 'stead/shop',
             head: 'b'.repeat(40),
           },
         },
@@ -1014,18 +1014,18 @@ describe('ExecutorGit.worktreeAdd', () => {
     await expect(
       executors.worktreeAdd(target, {
         source: LOCATOR,
-        branch: 'llame/shop',
+        branch: 'stead/shop',
         baseRef: 'HEAD',
         copySource: LOCATOR,
         directory: `machine://${NAS}/srv/trees/shop`,
       }),
-    ).resolves.toMatchObject({ status: 'ok', branch: 'llame/shop' });
+    ).resolves.toMatchObject({ status: 'ok', branch: 'stead/shop' });
     const machine = await peer.session(0);
     expect(
       machine.calls.find((call) => call.method === 'git.worktreeAdd')?.params,
     ).toMatchObject({
       source: MACHINE_PATH,
-      branch: 'llame/shop',
+      branch: 'stead/shop',
       baseRef: 'HEAD',
       copySource: MACHINE_PATH,
       directory: '/srv/trees/shop',

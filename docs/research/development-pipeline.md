@@ -16,7 +16,7 @@ status: stable
 
 # Development pipeline measurements
 
-2026-09-08. [Issue #730](https://github.com/leon0399/llame/issues/730).
+2026-09-08. [Issue #730](https://github.com/usestead/stead/issues/730).
 
 Changed-file mutation testing applies here. Stryker already supports incremental
 results, but every API shard also paid for the complete initial test suite. This
@@ -40,9 +40,9 @@ These are recent September 6-8 samples, not population percentiles. Medians use
 the midpoint of the two middle observations for even sample sizes. Failed and
 cancelled runs are counted but excluded from successful-duration summaries.
 
-The [cold master run](https://github.com/leon0399/llame/actions/runs/34160230903)
+The [cold master run](https://github.com/usestead/stead/actions/runs/34160230903)
 used 26,445 summed job-seconds; the
-[subsequent warm run](https://github.com/leon0399/llame/actions/runs/34213677394)
+[subsequent warm run](https://github.com/usestead/stead/actions/runs/34213677394)
 used 2,519. Logs confirm a missing mutation baseline in the former and a
 compatible restored baseline in the latter.
 
@@ -140,8 +140,8 @@ refresh remain necessary.
 Read exact job timing records with:
 
 ```bash
-gh api 'repos/leon0399/llame/actions/runs/34160230903/jobs?per_page=100'
-gh api 'repos/leon0399/llame/actions/runs/34213677394/jobs?per_page=100'
+gh api 'repos/usestead/stead/actions/runs/34160230903/jobs?per_page=100'
+gh api 'repos/usestead/stead/actions/runs/34213677394/jobs?per_page=100'
 ```
 
 For local comparisons, finish installation/build prerequisites first, serialize

@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Enable a personal operator's ChatGPT/Codex subscription as a system model provider while llame retains durable execution and owner isolation.
+Enable a personal operator's ChatGPT/Codex subscription as a system model provider while Stead retains durable execution and owner isolation.
 
 ## Requirements
 
@@ -21,9 +21,9 @@ The system MUST execute `openai-codex` models against `https://chatgpt.com/backe
 - **WHEN** the endpoint returns a redirect
 - **THEN** the request fails, and the system sends no credential to the redirect destination
 
-### Requirement: Preserve llame execution semantics
+### Requirement: Preserve Stead execution semantics
 
-The provider MUST keep the effective instructions of llame, its authorized tools,
+The provider MUST keep the effective instructions of Stead, its authorized tools,
 and the ordered tool calls and results. It MUST keep the condensed reasoning
 summaries that the provider returns. It MUST also keep the persisted effort, cancellation, and the
 execution bounds. It MUST persist the SDK `reasoningSummary: "auto"` display text
@@ -45,7 +45,7 @@ fail explicitly, and the system MUST NOT discard it silently.
 #### Scenario: Authorized multi-step Run
 
 - **WHEN** a model requests an available tool and continues after its result
-- **THEN** llame authorizes and executes the tool under the bound owner and Run
+- **THEN** Stead authorizes and executes the tool under the bound owner and Run
 - **AND** the continuation uses the ordered result and the prompt and history contract
 
 #### Scenario: Cancel inference
@@ -117,8 +117,8 @@ An `openai-codex` provider entry MUST take its access token and account id from 
 
 #### Scenario: The Codex CLI file is untouched
 
-- **WHEN** the operator logs in, and llame later refreshes the Credential and serves Runs
-- **THEN** llame opens no file of the Codex CLI
+- **WHEN** the operator logs in, and Stead later refreshes the Credential and serves Runs
+- **THEN** Stead opens no file of the Codex CLI
 
 #### Scenario: A tool-capable Codex Run spans expiry
 
@@ -219,7 +219,7 @@ Disconnect of an `openai-codex` Credential MUST delete it, then send its refresh
 
 ### Requirement: Login material stays in the interactive command
 
-llame MUST show the authorization address and the user code only in the output of the interactive login command. llame MUST NOT write an authorization code, a state, a verifier, a token, or an address that holds a token to a log. The store MUST keep tokens only in the encrypted payload.
+Stead MUST show the authorization address and the user code only in the output of the interactive login command. Stead MUST NOT write an authorization code, a state, a verifier, a token, or an address that holds a token to a log. The store MUST keep tokens only in the encrypted payload.
 
 #### Scenario: A failed exchange logs no login material
 

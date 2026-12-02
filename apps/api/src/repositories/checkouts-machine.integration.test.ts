@@ -21,8 +21,8 @@ import { z } from 'zod';
 
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
-import { type LlameConfig } from '../instance-config/llame-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
+import { type SteadConfig } from '../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import type { MachinesConfig } from '../instance-config/machines-config';
 import { MachineConnector } from '../machines/machine-connector.service';
@@ -59,7 +59,7 @@ const INSPECTED = {
   commonDir: `${LOCATOR}/.git`,
   linked: false,
   mainWorktree: null,
-  remotes: [{ name: 'origin', url: 'github.com/leon0399/llame' }],
+  remotes: [{ name: 'origin', url: 'github.com/usestead/stead' }],
   branch: 'main',
   head: HEAD,
 };
@@ -84,7 +84,7 @@ const ALLOW_MACHINE: PermissionGroup = {
   allow: [{ field: 'path', regex: `^machine://${MACHINE}/` }],
 };
 
-function tools(overrides: Partial<LlameConfig['tools']>): LlameConfig['tools'] {
+function tools(overrides: Partial<SteadConfig['tools']>): SteadConfig['tools'] {
   return { ...BUILT_IN_DEFAULTS.tools, ...overrides };
 }
 
@@ -117,7 +117,7 @@ type Harness = {
 };
 
 type BootOptions = {
-  readonly tools: LlameConfig['tools'];
+  readonly tools: SteadConfig['tools'];
   readonly peer?: ProtocolPeerOptions;
 };
 
@@ -134,13 +134,13 @@ async function boot(options: BootOptions): Promise<Harness> {
         machines: MACHINES,
         tools: options.tools,
       },
-      productUserAgent: 'llame/test',
+      productUserAgent: 'stead/test',
     })
     .overrideProvider(MachineConnector)
     .useValue(
       new MachineConnector({
         machines: MACHINES,
-        hubVersion: 'llame/test',
+        hubVersion: 'stead/test',
         bindIdentity: () => Promise.resolve('match'),
         transportFactory: peer.factory,
         idleCloseMs: 1000,
@@ -225,7 +225,7 @@ describe('/api/v1/checkouts on a Machine', () => {
         .expect(200);
 
       expect(catalog.body).toMatchObject([
-        { canonicalRemote: 'github.com/leon0399/llame' },
+        { canonicalRemote: 'github.com/usestead/stead' },
       ]);
 
       // A bound root of the same Chat is the same text, so the list names it.

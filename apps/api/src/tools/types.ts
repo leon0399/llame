@@ -19,7 +19,7 @@ import {
 import {
   type GrepBoundsConfig,
   type WebAdapterConfig,
-} from '../instance-config/llame-config';
+} from '../instance-config/stead-config';
 import { type WebSearchConfig } from '../instance-config/web-search-config';
 import { type CompiledPolicy } from './permissions/types';
 import { type PermissionMode } from './permissions/permission-mode';
@@ -132,7 +132,7 @@ export interface ToolContext {
   readonly canonicalReadPath?: string;
   /** Trusted per-call sink for a web read's derived-locator decisions; never model-visible. */
   readonly onDerivedDecision?: (decision: DerivedDecision) => void;
-  /** Boot-time instance-config identity (`llame/<version>`) every web request sends. */
+  /** Boot-time instance-config identity (`stead/<version>`) every web request sends. */
   readonly productUserAgent?: string;
   readonly userId: string;
   readonly chatId: string;
@@ -223,7 +223,7 @@ export interface ToolContext {
   /**
    * `bash` is in `tools.allowed` and this process has a native executor, so a
    * Run's artifacts are also copied as files under
-   * `$TMPDIR/llame/chats/<chatId>/` when the host directories verify
+   * `$TMPDIR/stead/chats/<chatId>/` when the host directories verify
    * (tool-result-artifacts D10). Postgres stays authoritative: a copy can be
    * missing or stale, and the reconcile rewrites it. Absent means no host
    * file is written.
@@ -328,7 +328,7 @@ export interface ToolContext {
 }
 
 /** SPEC §13.5 classification. Code-owned non-read-only execution requires an
- * exact host capability; MCP executors use `unverified` because llame makes no
+ * exact host capability; MCP executors use `unverified` because Stead makes no
  * claim about their effects. */
 export const TOOL_CLASSIFICATIONS = [
   'read_only',

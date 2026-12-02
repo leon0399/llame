@@ -25,7 +25,7 @@ const request = (
   signal: AbortSignal = new AbortController().signal,
   overrides: Partial<EngineRequest> = {},
 ): EngineRequest => ({
-  query: 'llame',
+  query: 'stead',
   objective: undefined,
   limit: 10,
   signal,
@@ -451,7 +451,7 @@ it('removes the canonicalized empty note when a later engine fails', async () =>
   expect(output).toEqual({
     kind: 'results',
     engine: 'invalid',
-    query: 'llame',
+    query: 'stead',
     results: [],
     notes: ['backup: auth'],
   });
@@ -475,7 +475,7 @@ it('removes only the answering empty engine note at any chain position', async (
   expect(output).toEqual({
     kind: 'results',
     engine: 'invalid',
-    query: 'llame',
+    query: 'stead',
     results: [],
     notes: ['first: upstream_error', 'last: upstream_error'],
   });
@@ -512,7 +512,7 @@ it('keeps failures after an earlier empty engine', async () => {
   expect(output).toEqual({
     kind: 'results',
     engine: 'brave',
-    query: 'llame',
+    query: 'stead',
     results: [],
     notes: ['backup: auth'],
   });
@@ -528,7 +528,7 @@ it('omits the note when the only engine is empty', async () => {
   expect(output).toEqual({
     kind: 'results',
     engine: 'backup',
-    query: 'llame',
+    query: 'stead',
     results: [],
   });
 });
@@ -607,7 +607,7 @@ it('keeps notes from a final empty engine', async () => {
   expect(output).toEqual({
     kind: 'results',
     engine: 'backup',
-    query: 'llame',
+    query: 'stead',
     results: [],
     notes: ['recency unsupported'],
   });
@@ -718,7 +718,7 @@ it('returns a grounded answer with a canonical citation', async () => {
   expect(output).toEqual({
     kind: 'answer',
     engine: 'answer',
-    query: 'llame',
+    query: 'stead',
     answer: 'grounded',
     citations: [{ url: 'https://example.test/a' }],
   });
@@ -830,7 +830,7 @@ it('lets an aggregate merge a fast child past equal child deadlines', async () =
   expect(output).toEqual({
     kind: 'results',
     engine: 'all',
-    query: 'llame',
+    query: 'stead',
     results: [{ title: 'Result', url: 'https://example.test/a' }],
     notes: ['slow: timeout'],
   });

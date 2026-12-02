@@ -4,7 +4,7 @@ status: accepted
 
 # One Credential store holds API keys and logins at both scopes
 
-llame keeps every secret it holds for an external service as a Credential in
+Stead keeps every secret it holds for an external service as a Credential in
 one store: a static API key, a subscription login with refresh state, and an
 MCP server's OAuth grant. A Credential belongs either to the installation or to
 one owner. A static key is a Credential that never refreshes.
@@ -52,10 +52,10 @@ not make owner configuration a prerequisite for operator login.
   Users cannot read the stored secrets through that access.
 
 This was decided while charting
-[the way to llame-managed credentials](https://github.com/leon0399/llame/issues/1845#issuecomment-7052477684)
+[the way to Stead-managed credentials](https://github.com/usestead/stead/issues/1845#issuecomment-7052477684)
 and in
-[Where credentials are stored](https://github.com/leon0399/llame/issues/1846#issuecomment-7233226214),
+[Where credentials are stored](https://github.com/usestead/stead/issues/1846#issuecomment-7233226214),
 for
-[llame-managed credentials: login, storage, and refresh](https://github.com/leon0399/llame/issues/1825)
+[Stead-managed credentials: login, storage, and refresh](https://github.com/usestead/stead/issues/1825)
 and
-[provider accounts and encrypted credential vault](https://github.com/leon0399/llame/issues/18).
+[provider accounts and encrypted credential vault](https://github.com/usestead/stead/issues/18).

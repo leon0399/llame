@@ -1,6 +1,6 @@
-# llame vision
+# Stead vision
 
-llame is a self-hosted context-and-action system. It builds an inspectable model
+Stead is a self-hosted context-and-action system. It builds an inspectable model
 of a user's world, then uses agents to answer and act across approved tools,
 services, channels, and machines.
 
@@ -11,7 +11,7 @@ noncanonical until a decision is promoted here.
 
 ## Who it is for
 
-llame is personal-first, not personal-only.
+Stead is personal-first, not personal-only.
 
 A person's knowledge and history should be useful across their own projects
 without requiring constant filing. Projects organize context and work; they are
@@ -28,7 +28,7 @@ part of the current release sequence.
 The product converges on one loop:
 
 1. The user asks from an ordinary Chat.
-2. llame retrieves relevant knowledge and prior episodes that the Run may access.
+2. Stead retrieves relevant knowledge and prior episodes that the Run may access.
 3. The agent uses tools to fill gaps and verify volatile claims.
 4. It works through a durable, inspectable Run.
 5. It answers with sources and records what happened.
@@ -42,7 +42,7 @@ useful, runnable part of the loop.
 
 ### Useful capability before platform machinery
 
-External tools are the first missing reason to use llame daily. The runtime is
+External tools are the first missing reason to use Stead daily. The runtime is
 protocol-neutral; MCP is the first integration adapter, not the internal domain
 model. Web search is an end-to-end evaluation, not a special-case product limit.
 
@@ -60,7 +60,7 @@ task should be able to improve the relevant notes instead of ending as a
 disposable answer.
 
 Freshness stays empirical. Notes may carry lightweight source and verification
-metadata, but llame should verify material volatile claims before relying on
+metadata, but Stead should verify material volatile claims before relying on
 them. File age alone does not prove that a claim is stale or current.
 
 ### Memory has distinct stores
@@ -77,7 +77,7 @@ override their sources. Automatic extraction and injection remain deferred.
 
 ### The harness owns execution
 
-The model proposes tool calls. llame resolves the available tool set, validates
+The model proposes tool calls. Stead resolves the available tool set, validates
 arguments, executes through the trusted runtime, records results, and enforces
 limits. Identity, credentials, authorization, approvals, and audit do not live in
 prompts or model-controlled sandboxes.
@@ -141,7 +141,7 @@ open until this slice is planned. Child-agent orchestration is deliberately
 behind the single-agent personal context and knowledge loop; it is not a
 prerequisite for that loop or for a first-party local Node.
 
-As a meta-harness, llame keeps ownership of Chat and Run identity, lifecycle,
+As a meta-harness, Stead keeps ownership of Chat and Run identity, lifecycle,
 provenance, cancellation, and published results. External coding agents and
 protocols such as ACP, A2A, Codex App Server, or OpenCode remain executor
 adapters — peer harnesses to dispatch, not a second session system. Those
@@ -162,14 +162,14 @@ and collaboration justify it.
 
 ### Local capability is not a thin client
 
-llame should eventually present one coherent personal system through first-party
+Stead should eventually present one coherent personal system through first-party
 web, CLI, desktop, and Android surfaces. A Surface is only an interaction point. A Node is an
 independently operable installation with local identity, durable state,
 configuration, and available executors; several surfaces may share one Node.
 
 A personal Node is single-owner and remains useful without an account or network
 connection. It may store personal context, use locally configured inference
-providers and tools, and originate Chats and Runs while unlinked. llame defines
+providers and tools, and originate Chats and Runs while unlinked. Stead defines
 the provider boundary but does not bundle, download, update, or operate a local
 model runtime. Offline inference is available only when the user or platform has
 configured a provider that works offline. An optional multi-user hub adds
@@ -215,7 +215,7 @@ model never chooses native execution. Native execution must be disclosed as host
 user authority rather than misrepresented as confinement to the working
 directory. Sandbox failure never silently downgrades to native execution.
 
-llame does not clone repositories or copy Workspace contents onto a user's
+Stead does not clone repositories or copy Workspace contents onto a user's
 machine merely because a Run wants them. Git worktrees or other copy-on-write
 checkouts are derived Workspace views, not synchronized replicas.
 
@@ -228,7 +228,7 @@ does not grant another replica permission to execute it.
 
 Android follows the same local-node contract with fewer capabilities: configured
 platform or local-provider inference when available, synchronized personal
-context, bounded device integrations, and remote Run steering. llame does not
+context, bounded device integrations, and remote Run steering. Stead does not
 ship an Android model runtime. Android does not pretend to provide a generic
 project filesystem, container Sandbox, shell, or Git worktree.
 Workspace-dependent work transfers to an eligible executor or waits honestly.
@@ -277,7 +277,7 @@ existing hosted Run loop bounded reads over its live files. The next layer adds
 recoverable Git-backed agent writes and proves cross-Chat recall. That Git change
 path then backs one Profile Space containing `USER.md`, `SOUL.md`, and
 `AGENTS.md`, whose exact revision is bound into inspectable Run context. Only
-after that replacement works does llame retire the duplicated database-authored
+after that replacement works does Stead retire the duplicated database-authored
 personalization surface.
 
 Profile files are edited as files by the user or an authorized agent. The
@@ -291,7 +291,7 @@ control-plane state outside those files.
 ### Next: standalone personal operation
 
 A first-party CLI and lightweight single-owner personal Node reuse the same Chat,
-Run, Profile Space, and Knowledge Space contracts. They work without a llame
+Run, Profile Space, and Knowledge Space contracts. They work without a Stead
 account using user-configured inference providers. The first useful CLI cut may
 execute natively in its explicitly advertised current directory, retaining that
 placement across follow-up Runs and disclosing its host authority. It does not yet
@@ -347,7 +347,7 @@ The current release sequence does not include:
 - automatic knowledge routing across projects or shared knowledge domains;
 - semantic fact extraction, automatic memory injection, or a knowledge graph;
 - model-directed shell execution or a production sandbox fabric;
-- bundled, downloaded, or llame-managed local inference runtimes;
+- bundled, downloaded, or Stead-managed local inference runtimes;
 - a first-party CLI, standalone personal Nodes, Personal Realm synchronization,
   remote Workspace dispatch, or cross-node execution handoff in the immediate
   file-native cut;

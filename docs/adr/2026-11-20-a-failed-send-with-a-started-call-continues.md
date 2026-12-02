@@ -4,7 +4,7 @@ status: accepted
 
 # A failed send with a started tool call continues and is never sent again
 
-llame starts a tool call as soon as its complete tool-call part streams, while
+Stead starts a tool call as soon as its complete tool-call part streams, while
 the send that emitted it is still open. When that send then fails, the Run
 waits until each started call settles. It keeps the send's parts through the
 last settled tool part and asks the model for the next step. It never sends
@@ -24,7 +24,7 @@ owner Continue resumes from what actually happened.
 
 - Re-send when every started call provably did not run, as oh-my-pi does with
   its `executed: false` results. oh-my-pi starts tools only after a message
-  ends, so a broken send there never has a running call. In llame such a send
+  ends, so a broken send there never has a running call. In Stead such a send
   is almost always one whose calls the permission policy rejected, and the
   model should see that rejection. One path is simpler to keep correct.
 - Cancel the running calls and continue at once. A cancelled `bash` or MCP
@@ -39,13 +39,13 @@ owner Continue resumes from what actually happened.
   step uses the request-retry budget of the failed request.
 - A worker restart during the wait follows the shipped redelivery rules, and
   the retry count starts again.
-- [Model roles with fallback chains](https://github.com/leon0399/llame/issues/1772)
+- [Model roles with fallback chains](https://github.com/usestead/stead/issues/1772)
   must keep this rule when a role moves a Run to its next candidate: it
   continues from the kept parts and never sends the failed request again.
 
 This was decided in
-[Failing over a request whose stream broke mid-output](https://github.com/leon0399/llame/issues/1777)
+[Failing over a request whose stream broke mid-output](https://github.com/usestead/stead/issues/1777)
 and in the grilling for
-[continue a Run after a send that broke with started tool calls](https://github.com/leon0399/llame/issues/1828).
+[continue a Run after a send that broke with started tool calls](https://github.com/usestead/stead/issues/1828).
 It shaped the started-call rules of
 [`provider-failures`](../../openspec/specs/provider-failures/spec.md).

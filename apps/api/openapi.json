@@ -5139,8 +5139,8 @@
     }
   },
   "info": {
-    "title": "llame API",
-    "description": "llame auth and domain API",
+    "title": "Stead API",
+    "description": "Stead auth and domain API",
     "version": "0.1",
     "contact": {}
   },
@@ -5156,7 +5156,7 @@
       "cookie": {
         "type": "apiKey",
         "in": "cookie",
-        "name": "llame_session"
+        "name": "stead_session"
       }
     },
     "schemas": {
@@ -6402,7 +6402,7 @@
           "name": {
             "type": "string",
             "maxLength": 200,
-            "description": "Worktree name; becomes the `llame/<name>` branch unless it carries a `/`."
+            "description": "Worktree name; becomes the `stead/<name>` branch unless it carries a `/`."
           },
           "baseRef": {
             "type": "string",
@@ -7907,7 +7907,7 @@
           },
           "modelId": {
             "type": "string",
-            "description": "Public llame model id this attempt requested, read from its `model.requested` event. A switch between attempts shows here even though the Run row only names its current segment's model. An attempt without that event falls back to the Run's current model."
+            "description": "Public Stead model id this attempt requested, read from its `model.requested` event. A switch between attempts shows here even though the Run row only names its current segment's model. An attempt without that event falls back to the Run's current model."
           },
           "effort": {
             "type": "string",
@@ -7944,7 +7944,7 @@
         "properties": {
           "modelId": {
             "type": "string",
-            "description": "Public llame model id of the Run's current segment. Each attempt receipt names the model that attempt requested."
+            "description": "Public Stead model id of the Run's current segment. Each attempt receipt names the model that attempt requested."
           },
           "effort": {
             "type": "string",

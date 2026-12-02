@@ -1,11 +1,11 @@
 ---
-summary: "Entry point to llame's product documentation: tool and locator behavior, and operator runbooks"
+summary: "Entry point to Stead's product documentation: tool and locator behavior, and operator runbooks"
 read_when:
-  - you need to know how a llame tool, locator, or selector behaves
-  - you need to know how an operator configures or deploys llame
+  - you need to know how a Stead tool, locator, or selector behaves
+  - you need to know how an operator configures or deploys Stead
 ---
 
-# llame product documentation
+# Stead product documentation
 
 Two subtrees, split by who acts on them.
 

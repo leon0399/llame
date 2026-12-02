@@ -28,7 +28,7 @@ type OpenAICodexModelClientConfig = {
   modelId: string;
   contextWindowTokens: number;
   /**
-   * llame's product token and version (`llame/<version>`), forwarded to the
+   * Stead's product token and version (`stead/<version>`), forwarded to the
    * Responses client, which sends it on the per-call headers of every
    * request (design D6). The transport's own fixed provider-level headers are
    * untouched by it.
@@ -119,7 +119,7 @@ export function createOpenAICodexModelClient(
       headers: {
         Accept: 'text/event-stream',
         'OpenAI-Beta': 'responses=experimental',
-        Originator: 'llame',
+        Originator: 'stead',
       },
       fetch: rejectRedirects(globalThis.fetch),
       // Client invariant (design D5): the displayable reasoning summary stays

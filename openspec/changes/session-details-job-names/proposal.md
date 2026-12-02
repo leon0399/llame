@@ -8,7 +8,7 @@ jobs apart, and cannot see what a settled job ran or printed. The model has the
 reverse gap: after compaction it cannot map a job that the owner names, such as
 "the job that waits for reviews", to a locator, because the `job://` listing,
 the record, and the notice hold no name. Tracked in
-[#1954](https://github.com/leon0399/llame/issues/1954).
+[#1954](https://github.com/usestead/stead/issues/1954).
 
 ## What Changes
 
