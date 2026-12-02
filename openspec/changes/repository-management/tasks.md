@@ -8,11 +8,11 @@ Use `$gh-stack` for each branch transition and `$openspec-apply-change` for each
 | ----- | ------------------------------------ | ------------------------------------ | ------------------------------------------------------------------------------ | ----------------- | ---------------------------------------------------------- |
 | L0    | `repository-management/proposal`     | `master`                             | Proposal, design, delta, and task plan                                         | 650-850 lines     | Strict validation and independent review                   |
 | L1    | `repository-management/live-refs`    | `repository-management/proposal`     | Authorized daemon-backed trees, bounded listing, and Project association reads | 1,200-1,900 lines | API and protocol tests, foreign-owner refusal, load bounds |
-| L2    | `repository-management/safe-removal` | `repository-management/live-refs`    | Durable execution exclusion and explicit force operation                       | 1,800-2,800 lines | Concurrent-use, crash, RLS, and Rust Git tests             |
+| L2    | `repository-management/safe-removal` | `repository-management/live-refs`    | Existing lifecycle guards and explicit force operation                         | 1,800-2,800 lines | Concurrent admission, owner isolation, and Rust Git tests  |
 | L3    | `repository-management/catalog-ui`   | `repository-management/safe-removal` | Catalog, live ref display, unregister, unlink, and confirmation dialogs        | 1,300-2,000 lines | Stories and focused browser tests                          |
 | L4    | `repository-management/finalize`     | `repository-management/catalog-ui`   | Canonical spec sync and archive readiness                                      | 300-500 lines     | Full strict spec validation                                |
 
-Each implementation layer can merge after its parent. L2 must keep reservations, all admission participants, and force removal together. Do not split that safety invariant to meet the review-size target. Generated protocol bindings, OpenAPI, clients, and migration snapshots count separately from authored estimates. No parallel implementation branch is planned.
+Each implementation layer can merge after its parent. L2 keeps the existing-row busy guard and force removal together. No execution-path reservation system or new migration is required. Generated protocol bindings, OpenAPI, clients, and migration snapshots count separately from authored estimates. No parallel implementation branch is planned.
 
 Leo explicitly approved specification revision `450a24720` and authorized implementation, publication, and review handling in the active implementation session. The approval is recorded on [proposal PR #2039](https://github.com/leon0399/llame/pull/2039#issuecomment-7292989821).
 
@@ -30,12 +30,12 @@ Feature [#2042](https://github.com/leon0399/llame/issues/2042) owns the change. 
 ## 2. Safe removal: L2
 
 - [x] 2.1 Remove the discarded execution-path schema and migrations. Reuse existing lifecycle records; verify no new tables or SQL migrations remain. Record the one-migration-per-PR rule.
-- [ ] 2.2 Guard removal with existing checkout and Chat row locks, nonterminal Runs, and running jobs. Verify known bound and lease Chat use, owner isolation, and concurrent admission against the locked Chat.
-- [ ] 2.3 Retain checkout metadata on Git failure or timeout. Verify no automatic mutation retry or force escalation.
-- [ ] 2.4 Validate the force query, forward it through the existing Git RPC, and retain the parent repository separately from the target. Verify ordinary behavior, malformed/repeated input, body input, policy, and foreign IDs.
+- [x] 2.2 Guard removal with existing checkout and Chat row locks, nonterminal Runs, and running jobs. Verify known bound and lease Chat use, owner isolation, and concurrent admission against the locked Chat.
+- [x] 2.3 Retain checkout metadata on Git failure or timeout. Verify no automatic mutation retry or force escalation.
+- [x] 2.4 Validate the force query, forward it through the existing Git RPC, and retain the parent repository separately from the target. Verify ordinary behavior, malformed/repeated input, body input, policy, and foreign IDs.
 - [x] 2.5 Verify temporary Git repositories: dirty refusal, explicit force removal, locked refusal, branch retention, registration cleanup, and top-level/nested/dangling symlinks without target deletion.
-- [ ] 2.6 Generate protocol and API/client contracts. Run focused local checks; delegate heavy build, test, coverage, and mutation jobs to CI.
-- [ ] 2.7 Update operator documentation and the changeset. Keep the live daemon, database, and processes unchanged.
+- [x] 2.6 Generate protocol and API/client contracts. Run focused local checks; delegate heavy build, test, coverage, and mutation jobs to CI.
+- [x] 2.7 Update operator documentation and the changeset. Keep the live daemon, database, and processes unchanged.
 
 ## 3. Management UI: L3
 
