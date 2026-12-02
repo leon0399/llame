@@ -658,8 +658,9 @@
   // Run limits — every one is OPT-IN. Interpolated numbers must be
   // whole-value quoted tokens.
   "runs": {
-    // Reserved from the context window when checking request fit.
-    "maxOutputTokens": null,
+    // Output tokens reserved from the context window when checking request
+    // fit. Unset (as here) reserves none.
+    // "maxOutputTokens": 16000,
     // pg-boss worker-liveness window (minimum 10 seconds).
     "heartbeatSeconds": "{env:RUN_HEARTBEAT_SECONDS:-15}",
     // Optional wall-clock budget for an active run, in seconds (must stay
@@ -967,8 +968,9 @@
     // Maximum tool-requesting steps per run. Unset (as here) or null means NO
     // cap: the loop runs as many steps as the model requests. Set it to force
     // the model to answer from accumulated context after that many steps.
-    // Per-tool-call timeout in seconds.
-    "callTimeoutSeconds": 120,
+    // "maxStepsPerRun": 50,
+    // Per-tool-call timeout in seconds. Unset (as here) means 120.
+    // "callTimeoutSeconds": 120,
     // Optional bound on what one `grep` call searches. Unset (as here) means
     // no file, entry, byte, or file-size bound: a large tree runs until the
     // timeout-derived grep deadline. Each field is a positive
