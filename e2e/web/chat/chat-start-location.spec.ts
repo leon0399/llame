@@ -232,6 +232,12 @@ test.describe("chat start location (browser, full stack)", () => {
     await expect(
       page.getByRole("button", { name: "Unpin Workspace", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
+    await page
+      .getByRole("button", { name: "Unpin Workspace", exact: true })
+      .hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
+      "The pin does not inspect commands or confine processes.",
+    );
 
     const composer = await readyComposer(page);
     await composer.fill("Continue in the pinned Workspace");

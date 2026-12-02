@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn } from "storybook/test";
+import { expect, fn, waitFor, within } from "storybook/test";
 
 import {
   Sidebar,
@@ -66,6 +66,7 @@ const meta = {
   args: {
     workspace: { root: "machine://devbox/home/box/work/shop", pin: null },
     pending: false,
+    disabled: false,
     onToggle: fn(),
   },
 } satisfies Meta<typeof WorkspacePinControl>;
@@ -105,6 +106,7 @@ export const PinAndUnpin: Story = {
   argTypes: {
     workspace: { control: false },
     pending: { control: false },
+    disabled: { control: false },
   },
   render: (args) => (
     <StatefulPinControl
@@ -158,16 +160,64 @@ export const Unavailable: Story = {
 };
 
 /**
- * Use this state while a pin update is pending or the Chat is archived.
- * @summary Disabled pin control cannot submit another update.
+ * Use this state while a pin update is pending.
+ * @summary Loading pin control shows progress and blocks another update.
  */
 export const Pending: Story = {
   tags: ["ai-generated"],
   args: { pending: true },
   play: async ({ canvas, args }) => {
-    await expect(
-      canvas.getByRole("button", { name: "Pin Workspace" }),
-    ).toBeDisabled();
+    const button = canvas.getByRole("button", { name: "Pin Workspace" });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(canvas.getByRole("status", { name: "Loading" })).toBeVisible();
+    button.click();
+    await expect(args.onToggle).not.toHaveBeenCalled();
+  },
+};
+
+/**
+ * Use this state to inspect the persistent visual emphasis of a pinned Workspace.
+ * @summary Closed lock with a filled button marks the pinned state.
+ */
+export const Pinned: Story = {
+  tags: ["ai-generated"],
+  args: {
+    workspace: {
+      root: "machine://devbox/home/box/work/shop",
+      pin: "workspace-write",
+    },
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const button = canvas.getByRole("button", { name: "Unpin Workspace" });
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    await expect(button).toHaveAttribute("data-variant", "secondary");
+    await expect(button).toBeEnabled();
+    await userEvent.hover(button);
+    await waitFor(() =>
+      expect(
+        within(canvasElement.ownerDocument.body).getByText(
+          /The pin does not inspect commands or confine processes/,
+        ),
+      ).toBeVisible(),
+    );
+    await userEvent.unhover(button);
+  },
+};
+
+/**
+ * Use this state when the Chat is archived, rather than saving a pin change.
+ * @summary Archived Chats disable the action without showing a loading spinner.
+ */
+export const Archived: Story = {
+  tags: ["ai-generated"],
+  args: { disabled: true },
+  play: async ({ canvas, args }) => {
+    const button = canvas.getByRole("button", { name: "Pin Workspace" });
+    await expect(button).toBeDisabled();
+    await expect(button).toHaveAttribute("aria-busy", "false");
+    await expect(within(button).queryByRole("status")).not.toBeInTheDocument();
+    button.click();
     await expect(args.onToggle).not.toHaveBeenCalled();
   },
 };

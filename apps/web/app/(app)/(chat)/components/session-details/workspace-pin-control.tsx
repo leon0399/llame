@@ -1,8 +1,9 @@
 "use client";
 
-import { PinIcon, PinOffIcon } from "lucide-react";
+import { LockIcon, LockOpenIcon } from "lucide-react";
 
 import { Button } from "@workspace/ui/components/button";
+import { Spinner } from "@workspace/ui/components/spinner";
 import {
   Tooltip,
   TooltipContent,
@@ -17,33 +18,44 @@ import type { ChatWorkspace } from "@/lib/services/chat/queries";
 export function WorkspacePinControl({
   workspace: { root, pin },
   pending,
+  disabled = false,
   onToggle,
 }: {
   /** Current binding and pin, including a retained pin with an unavailable root. */
   workspace: ChatWorkspace;
-  /** Disable updates while saving or when the Chat is archived. */
+  /** Show a spinner and disable updates while saving. */
   pending: boolean;
+  /** Disable updates without showing progress, such as for an archived Chat. */
+  disabled?: boolean;
   /** Request the opposite pin state using the current binding generation. */
   onToggle: () => void;
 }) {
   const label = pin === null ? "Pin Workspace" : "Unpin Workspace";
+  const Icon = pending ? Spinner : pin === null ? LockOpenIcon : LockIcon;
 
   return (
     <Tooltip>
       <TooltipTrigger
-        render={<Button variant="ghost" size="icon-sm" />}
+        render={
+          <Button
+            variant={pin === null ? "ghost" : "secondary"}
+            size="icon-sm"
+            disabled={pending || disabled}
+            onClick={onToggle}
+          />
+        }
         aria-label={label}
         aria-pressed={pin !== null}
-        disabled={pending}
-        onClick={onToggle}
+        aria-busy={pending}
       >
-        {pin === null ? <PinIcon /> : <PinOffIcon />}
+        <Icon aria-hidden={!pending} />
       </TooltipTrigger>
       <TooltipContent>
         {label}
         {pin !== null && root === null
           ? ": Workspace unavailable; covered tools are blocked."
-          : ": restrict Workspace changes and write locations, not Bash commands."}
+          : ": restrict Workspace changes, Machine edits/writes, and Bash working directories."}
+        {" The pin does not inspect commands or confine processes."}
       </TooltipContent>
     </Tooltip>
   );
@@ -62,7 +74,8 @@ export function ChatWorkspacePinControl({ chatId }: { chatId: string }) {
   return (
     <WorkspacePinControl
       workspace={chat.workspace}
-      pending={mutation.isPending || chat.archivedAt !== null}
+      pending={mutation.isPending}
+      disabled={chat.archivedAt !== null}
       onToggle={() =>
         mutation.mutate({
           id: chatId,
