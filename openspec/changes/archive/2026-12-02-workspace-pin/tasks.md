@@ -22,8 +22,26 @@ The proposal can merge on its own. Do not expose the owner control without enfor
 
 ## 2. Finalize
 
-- [ ] 2.1 Enter `workspace-pin/finalize` with `$gh-stack` before running `$openspec-sync-specs`. Check that the canonical scope composes with the Workspace detach, permissions, native-file, and Bash contracts. Run `pnpm exec openspec validate --specs --strict` and `pnpm exec openspec validate --all --strict`.
-- [ ] 2.2 Verify archive readiness from GitHub: proposal approval, implementation head CI, required bot reviews, and unresolved threads. Record the evidence in the finalize commit before archive movement.
+- [x] 2.1 Enter `workspace-pin/finalize` with `$gh-stack` before running `$openspec-sync-specs`. Check that the canonical scope composes with the Workspace detach, permissions, native-file, and Bash contracts. Run `pnpm exec openspec validate --specs --strict` and `pnpm exec openspec validate --all --strict`.
+- [x] 2.2 Verify archive readiness from GitHub: proposal approval, implementation head CI, required bot reviews, and unresolved threads. Record the evidence in the finalize commit before archive movement.
+
+## Finalize evidence
+
+`workspace-pin/finalize` starts at implementation head `d4abcb91d4a6dd278933457f0a4d8eef6099ccb5`. Freshly fetched `origin/master` is an ancestor. The layer changes only canonical specs, this task record, and archive location.
+
+The original proposal [#2050](https://github.com/leon0399/llame/pull/2050) merged as `0af96e2f86f521c768a4efedac49949d1f80f8a4`. The approved Chat-owned amendment [#2055](https://github.com/leon0399/llame/pull/2055) merged as `44319032be2b09187b97f04bb93b1c5f3a801601`. The amendment supersedes the original Run snapshot model.
+
+Implementation [#2054](https://github.com/leon0399/llame/pull/2054) remains open and ready at `d4abcb91d4a6dd278933457f0a4d8eef6099ccb5`. GitHub reports 76 successful checks and one skip on that head. Its [CI workflow](https://github.com/leon0399/llame/actions/runs/46859044233) includes 1,608 web tests and 55 product E2E tests. Current-head Pullfrog, Cubic, and Codex reviews report no new issues. Greptile approves the head. All 42 review threads have dispositions and replies, and none is unresolved. CodeRabbit skips its free-tier file-count limit. Indent has no credits. The watcher reports `# settled` after the ready-push floor.
+
+The canonical sync adds all ten approved `workspace-pin` requirements and updates the complete owner-fork requirement. A block comparison confirms exact delta parity, unchanged unrelated requirements, and retention of every prior scenario and the owner-fork Purpose. The pin adds an admission ceiling to the existing contracts. Workspace projection and detach still follow `workspace-entry`; detach retains the pin and blocks covered fallback calls. Permission modes and existing grants do not bypass the pin. Native-file effect fences and the original dispatch target remain unchanged. Bash checks Machine and working directory, not command text or process effects.
+
+Before archive movement, `pnpm exec openspec validate --specs --strict` passes all 74 specs. `pnpm exec openspec validate --all --strict` passes all 78 items. All planning artifacts are complete and all eight pre-archive tasks are checked. No deployment, database migration, merge, or rollout occurred. Archive movement and finalize publication do not authorize a merge.
+
+## Finalize review clarifications
+
+After the exact initial sync, review identified six places where canonical wording could state existing behavior more explicitly. The canonical specs now name the visitor-fork pin exclusion, private notices and tool parts, and the warning for an unavailable root. The detached-fork scenario explicitly covers an unpinned Chat. The existing unavailable-pin scenario still covers a pinned null root. A temporary-outage scenario permits an otherwise authorized edit only after verification of the unchanged root. It does not permit Workspace transitions or out-of-scope calls. The Machine mutation and Bash requirements now state their preflight-only boundary and retain the original dispatch target despite concurrent path changes.
+
+These clarifications follow the approved design and existing implementation. Evidence includes `remote-machines` recovery scenarios, `admitPinnedTarget`, the detached owner-fork integration test, the shared pin-denial projection test, and the Workspace pin tooltip. They add no application behavior. The archived proposal and deltas retain their approved text; this review record identifies the canonical clarifications after synchronization.
 
 ## Workflow follow-up
 
