@@ -230,11 +230,8 @@ test.describe("chat start location (browser, full stack)", () => {
       .getByRole("button", { name: "Pin Workspace", exact: true })
       .click();
     await expect(
-      page.getByText("Workspace pinned", { exact: true }),
-    ).toBeVisible();
-    await expect(
-      page.getByText(/Bash retains its native authority/),
-    ).toBeVisible();
+      page.getByRole("button", { name: "Unpin Workspace", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
 
     const composer = await readyComposer(page);
     await composer.fill("Continue in the pinned Workspace");
@@ -261,8 +258,8 @@ test.describe("chat start location (browser, full stack)", () => {
 
     await page.reload();
     await expect(
-      page.getByText("Workspace pinned", { exact: true }),
-    ).toBeVisible();
+      page.getByRole("button", { name: "Unpin Workspace", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
     await page
       .getByRole("button", { name: "Unpin Workspace", exact: true })
       .click();

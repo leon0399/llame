@@ -2,58 +2,50 @@
 
 import { PinIcon, PinOffIcon } from "lucide-react";
 
+import { Button } from "@workspace/ui/components/button";
 import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from "@workspace/ui/components/alert";
-import {
-  SidebarMenu,
-  SidebarMenuButton,
-  SidebarMenuItem,
-} from "@workspace/ui/components/sidebar";
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@workspace/ui/components/tooltip";
 
 import { useSetChatWorkspacePin } from "@/lib/services/chat/management";
 import { useOpenChat } from "@/lib/services/chat/queries";
 import type { ChatWorkspace } from "@/lib/services/chat/queries";
 
+/** Compact owner pin action on the Workspace path row. Scope help stays in its tooltip. */
 export function WorkspacePinControl({
   workspace: { root, pin },
   pending,
   onToggle,
 }: {
+  /** Current binding and pin, including a retained pin with an unavailable root. */
   workspace: ChatWorkspace;
+  /** Disable updates while saving or when the Chat is archived. */
   pending: boolean;
+  /** Request the opposite pin state using the current binding generation. */
   onToggle: () => void;
 }) {
+  const label = pin === null ? "Pin Workspace" : "Unpin Workspace";
+
   return (
-    <div className="flex flex-col gap-2 px-2 pb-2">
-      <SidebarMenu>
-        <SidebarMenuItem>
-          <SidebarMenuButton disabled={pending} onClick={onToggle}>
-            {pin === null ? <PinIcon /> : <PinOffIcon />}
-            <span>{pin === null ? "Pin Workspace" : "Unpin Workspace"}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      </SidebarMenu>
-      <Alert>
-        <AlertTitle>
-          {pin === null
-            ? "Workspace unpinned"
-            : root !== null
-              ? "Workspace pinned"
-              : "Workspace pin unavailable"}
-        </AlertTitle>
-        <AlertDescription>
-          {pin !== null && root === null
-            ? "Covered tools are blocked until you remove the pin. "
-            : "Pinning restricts Workspace transitions, Machine edits, writes, and Bash working directories. "}
-          Bash retains its native authority. The pin does not inspect commands
-          or confine processes. Reads, Knowledge, and connectors keep their
-          existing permissions. Pin changes require an idle Session.
-        </AlertDescription>
-      </Alert>
-    </div>
+    <Tooltip>
+      <TooltipTrigger
+        render={<Button variant="ghost" size="icon-sm" />}
+        aria-label={label}
+        aria-pressed={pin !== null}
+        disabled={pending}
+        onClick={onToggle}
+      >
+        {pin === null ? <PinIcon /> : <PinOffIcon />}
+      </TooltipTrigger>
+      <TooltipContent>
+        {label}
+        {pin !== null && root === null
+          ? ": Workspace unavailable; covered tools are blocked."
+          : ": restrict Workspace changes and write locations, not Bash commands."}
+      </TooltipContent>
+    </Tooltip>
   );
 }
 

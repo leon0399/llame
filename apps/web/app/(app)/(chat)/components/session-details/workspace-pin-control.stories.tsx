@@ -11,6 +11,7 @@ import {
 import type { ChatWorkspace } from "@/lib/services/chat/queries";
 
 import { WorkspacePinControl } from "./workspace-pin-control";
+import { EnvironmentSection } from "./environment-section";
 
 function StatefulPinControl({
   initialPin,
@@ -42,11 +43,21 @@ const meta = {
   component: WorkspacePinControl,
   parameters: { layout: "fullscreen" },
   decorators: [
-    (Story) => (
+    (Story, { args }) => (
       <SidebarProvider keyboardShortcut={null}>
         <Sidebar collapsible="none">
           <SidebarContent>
-            <Story />
+            <EnvironmentSection
+              chatLoaded
+              workspaceRoot={args.workspace.root}
+              workspaceAction={<Story />}
+              checkout={null}
+              gitState={{ status: "unbound" }}
+              machineName={undefined}
+              machine={undefined}
+              machineLoading={false}
+              project={null}
+            />
           </SidebarContent>
         </Sidebar>
       </SidebarProvider>
@@ -69,6 +80,20 @@ type Story = StoryObj<typeof meta>;
  */
 export const Basic: Story = {
   tags: ["ai-generated"],
+  play: async ({ canvas }) => {
+    const path = canvas.getByText("/home/box/work/shop");
+    const copy = canvas.getByRole("button", { name: "Copy path or locator" });
+    const pin = canvas.getByRole("button", { name: "Pin Workspace" });
+    await expect(path).toBeVisible();
+    await expect(pin).toHaveAttribute("aria-pressed", "false");
+    await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+    const copyBox = copy.getBoundingClientRect();
+    const pinBox = pin.getBoundingClientRect();
+    await expect(copy.closest("li")).toBe(path.closest("li"));
+    await expect(pin.closest("li")).toBe(path.closest("li"));
+    await expect(pinBox.left).toBeGreaterThanOrEqual(copyBox.right);
+    await expect(pinBox.top).toBe(copyBox.top);
+  },
 };
 
 /**
@@ -97,7 +122,9 @@ export const PinAndUnpin: Story = {
     await expect(
       canvas.getByRole("button", { name: "Unpin Workspace" }),
     ).toBeVisible();
-    await expect(canvas.getByText("Workspace pinned")).toBeVisible();
+    await expect(
+      canvas.getByRole("button", { name: "Unpin Workspace" }),
+    ).toHaveAttribute("aria-pressed", "true");
     await userEvent.click(
       canvas.getByRole("button", { name: "Unpin Workspace" }),
     );
@@ -117,13 +144,30 @@ export const Unavailable: Story = {
   args: {
     workspace: { root: null, pin: "workspace-write" },
   },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Workspace pin unavailable")).toBeVisible();
+  play: async ({ canvas, userEvent, args }) => {
+    const unpin = canvas.getByRole("button", { name: "Unpin Workspace" });
+    await expect(canvas.getByText("No Workspace")).toBeVisible();
     await expect(
-      canvas.getByText(/Bash retains its native authority/),
-    ).toBeVisible();
+      canvas.queryByRole("button", { name: "Copy path or locator" }),
+    ).not.toBeInTheDocument();
+    await expect(unpin).toBeVisible();
+    await expect(unpin).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(unpin);
+    await expect(args.onToggle).toHaveBeenCalledOnce();
+  },
+};
+
+/**
+ * Use this state while a pin update is pending or the Chat is archived.
+ * @summary Disabled pin control cannot submit another update.
+ */
+export const Pending: Story = {
+  tags: ["ai-generated"],
+  args: { pending: true },
+  play: async ({ canvas, args }) => {
     await expect(
-      canvas.getByRole("button", { name: "Unpin Workspace" }),
-    ).toBeVisible();
+      canvas.getByRole("button", { name: "Pin Workspace" }),
+    ).toBeDisabled();
+    await expect(args.onToggle).not.toHaveBeenCalled();
   },
 };

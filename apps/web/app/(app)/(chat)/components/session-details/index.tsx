@@ -201,10 +201,10 @@ function useEnvironmentSection(chatId: string) {
     title: "Environment",
     summary: environmentSummary(environment),
     content: (
-      <>
-        <EnvironmentSection {...environment} />
-        <ChatWorkspacePinControl chatId={chatId} />
-      </>
+      <EnvironmentSection
+        {...environment}
+        workspaceAction={<ChatWorkspacePinControl chatId={chatId} />}
+      />
     ),
   };
 }
