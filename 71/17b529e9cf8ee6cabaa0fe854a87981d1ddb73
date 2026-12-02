@@ -1,0 +1,24 @@
+apps/api/src/db/migrations/20261202212427_rename_context_provenance/migration.sql
+  1eca7593aeb7a2e1 1-17
+apps/api/src/db/rename-context-provenance-migration.integration.test.ts
+  1eca7593aeb7a2e1 1-59,61-70,72-98,100-102,104-132,144-145,148-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "7117b529e9cf8ee6cabaa0fe854a87981d1ddb73",
+  "prompts": {
+    "1eca7593aeb7a2e1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1cc49361-9c9f-4153-8159-30f1e502822b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 159,
+      "total_deletions": 1,
+      "accepted_lines": 149,
+      "overriden_lines": 3
+    }
+  }
+}
