@@ -656,6 +656,7 @@ describe('WorktreeRemovalService', () => {
       rowOf(checkoutRow(directory));
       const executorsOf = executors();
       const state = vi.spyOn(executorsOf, 'state');
+      const locate = vi.spyOn(executorsOf, 'locateEntry');
       const remove = vi.spyOn(executorsOf, 'removeWorktree');
 
       const { removal, deleteCheckout } = service({
@@ -670,6 +671,7 @@ describe('WorktreeRemovalService', () => {
         status: 403,
       });
       expect(state).not.toHaveBeenCalled();
+      expect(locate).not.toHaveBeenCalled();
       expect(remove).not.toHaveBeenCalled();
       expect(deleteCheckout).not.toHaveBeenCalled();
       expect(existsSync(directory)).toBe(true);
