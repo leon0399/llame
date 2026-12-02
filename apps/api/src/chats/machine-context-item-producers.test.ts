@@ -12,7 +12,7 @@ const RUN_ID = '11111111-2222-4333-8444-555555555555';
 function envelope(attributes: string, body: string): string {
   return [
     `<system-reminder ${attributes}>`,
-    'Inserted by stead; not written by the user.',
+    'Inserted by Stead; not written by the user.',
     body,
     '</system-reminder>',
   ].join('\n');

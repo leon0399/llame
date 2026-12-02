@@ -2790,7 +2790,7 @@ describe('McpRuntimeService Machine definitions', () => {
     await runtime.onModuleDestroy();
   });
 
-  it('wires a diagnostic sink onto a local child but not a server stead dials', async () => {
+  it('wires a diagnostic sink onto a local child but not a server Stead dials', async () => {
     let remote: McpServerClientConfig | undefined;
     let child: McpStdioServerClientConfig | undefined;
 

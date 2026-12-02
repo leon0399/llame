@@ -172,7 +172,7 @@ configuration that does not evaluate, `client_missing` for a worker without an
 `ssh` client, and `session_lost` for a read that stopped after its marker and
 before its end trailer.
 
-`ssh_unsupported_host` means the host cannot run an Stead script: it has no
+`ssh_unsupported_host` means the host cannot run a Stead script: it has no
 POSIX `sh` (the message names that requirement, and a Windows login shell is
 this case) or no `bash` for a command, or its account ran something else
 instead — a forced command or `nologin`. A malformed locator is `invalid_path`,

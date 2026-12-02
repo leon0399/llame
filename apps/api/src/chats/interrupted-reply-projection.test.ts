@@ -311,7 +311,7 @@ describe('the edges of the interrupted-reply rule', () => {
     ).toEqual(['tool-call']);
   });
 
-  it('replays the reasoning of an unmarked part whose metadata carries another stead key', () => {
+  it('replays the reasoning of an unmarked part whose metadata carries another llame key', () => {
     const replayed = project(
       stored({
         role: 'assistant',

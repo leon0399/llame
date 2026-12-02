@@ -1131,7 +1131,7 @@ describeIfDb('follow-up admission', () => {
         form: 'notice',
         runId,
         payload: { reason: 'non_read_only_calls' },
-        text: '<system-reminder producer="regenerate" form="notice">\nInserted by stead; not written by the user.\nAn earlier attempt at this turn was discarded.\n</system-reminder>',
+        text: '<system-reminder producer="regenerate" form="notice">\nInserted by Stead; not written by the user.\nAn earlier attempt at this turn was discarded.\n</system-reminder>',
       },
     });
 

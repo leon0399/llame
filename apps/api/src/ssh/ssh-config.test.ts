@@ -63,7 +63,7 @@ describe('renderSshConfig', () => {
     expect(lines).not.toContain('  IdentityAgent none');
   });
 
-  it('adds the stead identity only when configured', () => {
+  it('adds the Stead identity only when configured', () => {
     expect(renderSshConfig(base)).not.toContain('IdentityFile');
     expect(
       renderSshConfig({
@@ -87,7 +87,7 @@ describe('renderSshConfig', () => {
 
   it('states that the include supplies routes but not host-key checking', () => {
     const text = renderSshConfig(base);
-    expect(text).toContain('# stead SSH');
+    expect(text).toContain('# Stead SSH');
     expect(text).toContain('it cannot weaken these options');
   });
 

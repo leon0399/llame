@@ -32,7 +32,7 @@ const PRECEDENCE_LINE =
 const reminder = (...lines: ReadonlyArray<string>) =>
   [
     '<system-reminder producer="instructions" form="notice">',
-    'Inserted by stead; not written by the user.',
+    'Inserted by Stead; not written by the user.',
     ...lines,
     '</system-reminder>',
   ].join('\n');

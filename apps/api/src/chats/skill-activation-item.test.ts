@@ -32,7 +32,7 @@ const PATH_GUIDANCE =
 const reminder = (...lines: ReadonlyArray<string>) =>
   [
     '<system-reminder producer="skill-activation" form="notice">',
-    'Inserted by stead; not written by the user.',
+    'Inserted by Stead; not written by the user.',
     ...lines,
     '</system-reminder>',
   ].join('\n');

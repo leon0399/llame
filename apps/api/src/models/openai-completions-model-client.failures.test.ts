@@ -449,7 +449,7 @@ describe('createOpenAICompletionsModelClient — bounded stream failures', () =>
     expect(error.cause).toBeUndefined();
   });
 
-  it('reports a redirect after stead retries a transient provider failure', async () => {
+  it('reports a redirect after Stead retries a transient provider failure', async () => {
     const fetch = serve(
       () =>
         new Response('', {

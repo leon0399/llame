@@ -1067,7 +1067,7 @@ describe('buildContext', () => {
 
     const reminder = [
       '<system-reminder producer="effective-context-change" form="notice">',
-      'Inserted by stead; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       'The active model changed before this user message.',
       'You were running as Previous Model (internal ID `system:openai:previous-model`).',
       'You are now target<&>"\' (internal ID `target<&>"\'`).',
@@ -1335,7 +1335,7 @@ describe('buildContext', () => {
 
     const modelReminder = [
       '<system-reminder producer="effective-context-change" form="notice">',
-      'Inserted by stead; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       'The active model changed before this user message.',
       'You were running as system:openai:old-model (internal ID `system:openai:old-model`).',
       'You are now system:openai:new-model (internal ID `system:openai:new-model`).',
@@ -1346,7 +1346,7 @@ describe('buildContext', () => {
 
     const availabilityReminder = [
       '<system-reminder producer="tool-availability" form="notice">',
-      'Inserted by stead; not written by the user.',
+      'Inserted by Stead; not written by the user.',
       'The available tools were changed since the last turn:',
       '',
       'Became unavailable:',

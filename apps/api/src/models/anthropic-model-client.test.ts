@@ -200,7 +200,7 @@ describe('createAnthropicModelClient — construction (anthropic-provider 3.2, 3
     expect(firstRequest(harness).headers.get('x-session-id')).toBeNull();
   });
 
-  it('lets an operator User-Agent replace stead’s token on streaming requests', async () => {
+  it('lets an operator User-Agent replace Stead’s token on streaming requests', async () => {
     const harness = buildHarness({ streamEvents: hello });
 
     const client = buildClient(harness, {

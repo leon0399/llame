@@ -96,7 +96,7 @@ curl -X POST localhost:3001/api/v1/repositories/<id>/aliases -b "session=…" \
   -H 'content-type: application/json' \
   -d '{"remote":"https://github.com/usestead/stead-old"}'
 
-# Register a checkout: stead inspects the path and records what git reports.
+# Register a checkout: Stead inspects the path and records what git reports.
 curl -X POST localhost:3001/api/v1/checkouts -b "session=…" \
   -H 'content-type: application/json' -d '{"path":"/home/me/src/stead"}'
 

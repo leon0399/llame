@@ -994,7 +994,7 @@ describe('toChatMessageResponse — owner egress preserves stored parts', () => 
     expect(parts[1]).toHaveProperty('providerMetadata');
   });
 
-  it('omits a refused call’s SDK-only fields, keeping stead’s error', () => {
+  it('omits a refused call’s SDK-only fields, keeping Stead’s error', () => {
     const refused = {
       type: 'tool-ghost_tool',
       toolCallId: 'call-9',

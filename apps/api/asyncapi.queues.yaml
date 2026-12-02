@@ -7,7 +7,7 @@ info:
     url: https://github.com/usestead/stead/blob/master/LICENSE
   description: |
     The background job queues Stead's processes share through pg-boss. The
-    application is the stead API in every worker profile: the same codebase
+    application is the Stead API in every worker profile: the same codebase
     enqueues (`send`) and consumes (`receive`) each queue, and a profile
     decides which consumers a process registers
     (`docs/product/operator/scaling.md`).
@@ -62,7 +62,7 @@ servers:
     host: '{host}'
     protocol: postgres
     description: |
-      The stead PostgreSQL database (`POSTGRES_URL`). pg-boss keeps its
+      The Stead PostgreSQL database (`POSTGRES_URL`). pg-boss keeps its
       queues in the `pgboss` schema; no AsyncAPI binding exists for it, so
       queue options are carried by the `x-stead-queue` extension.
     variables:
@@ -179,7 +179,7 @@ operations:
     action: send
     channel:
       $ref: '#/channels/searchSweep'
-    summary: pg-boss's scheduler sends the cron tick; stead code only registers the schedule.
+    summary: pg-boss's scheduler sends the cron tick; Stead code only registers the schedule.
   consumeSearchSweep:
     action: receive
     channel:
@@ -189,7 +189,7 @@ operations:
     action: send
     channel:
       $ref: '#/channels/sessionsCleanup'
-    summary: pg-boss's scheduler sends the cron tick; stead code only registers the schedule.
+    summary: pg-boss's scheduler sends the cron tick; Stead code only registers the schedule.
   consumeSessionsCleanup:
     action: receive
     channel:
@@ -199,7 +199,7 @@ operations:
     action: send
     channel:
       $ref: '#/channels/machinesProbe'
-    summary: pg-boss's scheduler sends the cron tick; stead code only registers the schedule.
+    summary: pg-boss's scheduler sends the cron tick; Stead code only registers the schedule.
   consumeMachinesProbe:
     action: receive
     channel:

@@ -435,7 +435,7 @@ const renderModelFailoverTemplate = loadPackagedTemplate<{
 /**
  * A model name and a provider model id are operator-authored catalog text, so
  * each is neutralized exactly as the skill catalog neutralizes an
- * operator-authored description. The stead-internal id is Stead's own opaque
+ * operator-authored description. The Stead-internal id is Stead's own opaque
  * identifier and passes through raw, as it always has.
  *
  * A model the catalog does not carry, or carries without a usable name, keeps

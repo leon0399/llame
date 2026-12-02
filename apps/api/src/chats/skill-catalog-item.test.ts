@@ -26,7 +26,7 @@ const READ_LINE =
 const notice = (...lines: ReadonlyArray<string>) =>
   [
     '<system-reminder producer="skill-catalog" form="notice">',
-    'Inserted by stead; not written by the user.',
+    'Inserted by Stead; not written by the user.',
     'The available skills changed since the last turn:',
     ...lines,
     '</system-reminder>',
@@ -35,7 +35,7 @@ const notice = (...lines: ReadonlyArray<string>) =>
 const snapshot = (...lines: ReadonlyArray<string>) =>
   [
     '<system-reminder producer="skill-catalog" form="snapshot">',
-    'Inserted by stead; not written by the user.',
+    'Inserted by Stead; not written by the user.',
     'The skill catalog was refreshed. Earlier skill catalog updates in this conversation are superseded.',
     ...lines,
     '</system-reminder>',

@@ -338,7 +338,7 @@ describe('web fetch client', () => {
     vi.useRealTimers();
   });
 
-  it('sends one GET that identifies stead, negotiates Markdown, and carries no credential', async () => {
+  it('sends one GET that identifies Stead, negotiates Markdown, and carries no credential', async () => {
     let requested: RequestInfo | URL | undefined;
     let seen: RequestInit | undefined;
 

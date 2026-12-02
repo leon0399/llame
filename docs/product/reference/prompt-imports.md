@@ -176,7 +176,7 @@ grammar refuses. Your message keeps each marker exactly as you wrote it.
 
 ```text
 <system-reminder producer="prompt-imports" form="notice">
-Inserted by stead; not written by the user.
+Inserted by Stead; not written by the user.
 …one labelled block per imported target…
 </system-reminder>
 ```

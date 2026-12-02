@@ -252,7 +252,7 @@ describe('McpServerClient.connectStdio', () => {
   });
 
   // Task 1.9 — protocol gate.
-  it('refuses a revision outside stead’s supported set and stops the child', async () => {
+  it('refuses a revision outside Stead’s supported set and stops the child', async () => {
     await expect(
       connect({ tools: [TOOL], protocolVersion: '2024-11-05' }),
     ).rejects.toMatchObject({ name: 'McpProtocolUnsupportedError' });

@@ -56,7 +56,7 @@ function storedSwitchItem(runId: string): MessagePart {
       form: 'notice',
       runId,
       payload: { cause: 'model', fromModelId: MODEL_A, toModelId: MODEL_B },
-      text: '<system-reminder producer="effective-context-change" form="notice">\nInserted by stead; not written by the user.\nThe active model changed from mock-a to mock-b before this message.\n</system-reminder>',
+      text: '<system-reminder producer="effective-context-change" form="notice">\nInserted by Stead; not written by the user.\nThe active model changed from mock-a to mock-b before this message.\n</system-reminder>',
     },
   };
 }

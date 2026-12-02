@@ -208,7 +208,7 @@ describe('createAnthropicModelClient — structured output (3.8)', () => {
     );
   });
 
-  it('lets an operator User-Agent replace stead’s token on structured requests', async () => {
+  it('lets an operator User-Agent replace Stead’s token on structured requests', async () => {
     const { harness } = await generateTitle({
       requestHeaders: {
         'User-Agent': [{ literal: 'acme-gateway-client/1' }],

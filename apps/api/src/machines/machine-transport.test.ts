@@ -75,7 +75,7 @@ describe('createProcessTransport', () => {
     });
   });
 
-  it('marks an end stead caused and kills the link once', async () => {
+  it('marks an end Stead caused and kills the link once', async () => {
     const link = fakeLink();
     const transport = createProcessTransport(link.process);
     transport.close();

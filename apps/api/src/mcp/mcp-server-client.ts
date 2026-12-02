@@ -1125,7 +1125,7 @@ async function createStdioMcpClientOrThrow(
 }
 
 /**
- * The pinned client accepts a broader revision set than Stead does, so the
+ * The pinned client accepts a broader revision set tha Stead does, so the
  * gate is Stead's own. `BoundedStdioTransport` declares `protocolVersion`
  * directly, and the AI SDK client assigns it after the handshake completes,
  * so it's genuinely present by the time a caller reaches this check.
@@ -1183,7 +1183,7 @@ async function createTransportMcpClientOrThrow(
 }
 
 /**
- * The pinned client accepts a broader revision set than Stead does, so the
+ * The pinned client accepts a broader revision set tha Stead does, so the
  * gate is Stead's own. `MCPTransport` declares `protocolVersion`, and the AI
  * SDK client assigns it after the handshake completes, so it's genuinely
  * present by the time a caller reaches this check.

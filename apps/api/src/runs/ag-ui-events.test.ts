@@ -294,7 +294,7 @@ describe('createAgUiEncoder', () => {
     });
   });
 
-  it('carries notices, reply metadata, and a delivery as stead custom events', () => {
+  it('carries notices, reply metadata, and a delivery as Stead custom events', () => {
     expect(
       encodeAll([
         { type: 'message-metadata', messageMetadata: { usage: { cost: 2 } } },

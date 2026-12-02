@@ -26,7 +26,7 @@ describe('inherited Chat Workspace pin', () => {
     expect(notice.data.text).toBe(
       [
         '<system-reminder producer="workspace" form="notice">',
-        'Inserted by stead; not written by the user.',
+        'Inserted by Stead; not written by the user.',
         'Workspace pin is active for this Run. Workspace transitions are refused. Machine edits, writes, and Bash working directories must stay on the accepted Machine within the pinned Workspace.',
         'The pin leaves reads, Knowledge, and connector permissions unchanged. Bash retains its native authority: the pin does not inspect commands or confine processes. Scripts and previously started jobs can still affect other paths.',
         '</system-reminder>',

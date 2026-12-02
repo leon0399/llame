@@ -39,7 +39,7 @@ const SSH_MISSING_BASH =
 const WINDOWS_SHELL =
   /is not recognized as an internal or external command|is not recognized as the name of a cmdlet|The system cannot find the (?:file|path) specified/iu;
 
-/** Why the host cannot run an Stead script at all. */
+/** Why the host cannot run a Stead script at all. */
 export type SshUnsupportedHostCause = 'posix_shell' | 'no_script' | 'bash';
 
 /** What one completed process's streams mean before the marker. */

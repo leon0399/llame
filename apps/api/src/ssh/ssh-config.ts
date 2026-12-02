@@ -44,7 +44,7 @@ export type SshConfigFile = {
 };
 
 const HEADER = [
-  '# stead SSH (remote-machines D1, ssh-locator D1): the safety block below wins for every',
+  '# Stead SSH (remote-machines D1, ssh-locator D1): the safety block below wins for every',
   '# hop ssh itself opens, including jump hosts, because ssh keeps the first',
   '# value it obtains. A ProxyCommand runs as written and is outside it. The',
   '# included configuration supplies aliases, jump hosts, users, ports, and',

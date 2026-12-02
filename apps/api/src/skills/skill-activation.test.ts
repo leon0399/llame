@@ -478,7 +478,7 @@ describe('activateSkills', () => {
 
     const text = texts(outcome.items);
     expect(text).toContain(`<${CONTEXT_ITEM_TAG} producer="skill-activation"`);
-    expect(text).toContain('Inserted by stead; not written by the user.');
+    expect(text).toContain('Inserted by Stead; not written by the user.');
     expect(outcome.items[0].data.form).toBe('notice');
   });
 

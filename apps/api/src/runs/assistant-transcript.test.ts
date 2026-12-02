@@ -2244,7 +2244,7 @@ describe('reconstructDurableAssistant', () => {
     ]);
   });
 
-  it('rebuilds a refused call’s SDK text and input beside stead’s error', () => {
+  it('rebuilds a refused call’s SDK text and input beside Stead’s error', () => {
     const sdkErrorText =
       "Model tried to call unavailable tool 'fetch_page'. Available tools: read.";
 

@@ -30,7 +30,7 @@ servers:
     host: '{host}'
     protocol: ws
     description: |
-      The stead API origin, the same host and port the HTTP API serves. Use
+      The Stead API origin, the same host and port the HTTP API serves. Use
       `wss` behind TLS.
     variables:
       host:

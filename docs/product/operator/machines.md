@@ -88,7 +88,7 @@ Override any of the three files:
     "ssh": {
       // Default ~/.ssh/known_hosts. Every hop's host key must be here.
       "knownHostsFile": "/etc/stead/machine_known_hosts",
-      // Optional dedicated stead key, offered before the included config's keys.
+      // Optional dedicated Stead key, offered before the included config's keys.
       "identityFile": "/etc/stead/machine_ed25519",
       // Default ~/.ssh/config.
       "configFile": "/etc/stead/ssh_config",

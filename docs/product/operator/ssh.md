@@ -47,7 +47,7 @@ Each field overrides one file:
   "ssh": {
     // Default ~/.ssh/known_hosts. Every hop's host key must be in this file.
     "knownHostsFile": "/etc/stead/ssh_known_hosts",
-    // Optional dedicated stead key, offered for the connections stead makes.
+    // Optional dedicated Stead key, offered for the connections Stead makes.
     "identityFile": "/etc/stead/ssh_ed25519",
     // Default ~/.ssh/config. Its aliases, jump hosts, and users apply.
     "configFile": "/etc/stead/ssh_config",
