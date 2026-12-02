@@ -28,10 +28,15 @@ import {
   type CheckoutInventoryRead,
 } from "@/lib/services/checkouts/inventory";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
+import { ForceRefusalScope } from "./checkout-actions";
 import { IconButtonTooltip } from "@/components/icon-button-tooltip";
 import { RelativeTime } from "@/components/relative-time";
 import { CheckoutRowLayout, RegisteredCheckoutRow } from "./checkout-row";
-import { CheckoutRef, StatusWord } from "./checkout-observation";
+import {
+  CheckoutRef,
+  CheckoutStateWords,
+  StatusWord,
+} from "./checkout-observation";
 
 type Metadata = CheckoutWorktreeOwnerMetadataResponse;
 
@@ -78,7 +83,12 @@ function DiscoveredRow({ entry, repositoryId }: DiscoveryProps) {
           aria-hidden="true"
         />
       }
-      words={<StatusWord icon={EyeIcon}>Discovered</StatusWord>}
+      words={
+        <>
+          <StatusWord icon={EyeIcon}>Discovered</StatusWord>
+          <CheckoutStateWords observation={entry.observation} />
+        </>
+      }
       meta={<CheckoutRef observation={entry.observation} />}
       failure={registration.failure}
       controls={
@@ -179,7 +189,12 @@ function inventoryState(query: InventoryQuery) {
 
   if (offline) notes.push("Offline, showing registered checkouts");
   else if (query.data !== undefined && query.data.state !== "observed")
-    notes.push(query.data.message);
+    notes.push(
+      // With nothing observed yet, say first that the list below is only
+      // the stored registrations.
+      ...(snapshot === null ? ["Current worktrees unavailable"] : []),
+      query.data.message,
+    );
 
   if (snapshot !== null && !snapshot.complete)
     notes.push("Some worktrees unavailable");
@@ -341,7 +356,7 @@ type ToggleProps = {
   controls: string;
 };
 
-function TreeToggle({ open, onToggle, count, path, controls }: ToggleProps) {
+function TreeToggle({ open, onToggle, path, controls }: ToggleProps) {
   return (
     <Button
       variant="disclosure"
@@ -356,7 +371,6 @@ function TreeToggle({ open, onToggle, count, path, controls }: ToggleProps) {
       ) : (
         <ChevronRightIcon data-icon="inline-start" />
       )}
-      <span className="sr-only">{count} registered worktrees</span>
     </Button>
   );
 }
@@ -375,28 +389,30 @@ export function CheckoutTree({
 
   return (
     <li className="@container flex min-w-0 flex-col">
-      {open ? (
-        <ExpandedCheckout
-          main={main}
-          rows={rows}
-          collapse={() => setOpen(false)}
-          childrenId={childrenId}
-        />
-      ) : (
-        <MainCheckoutRow
-          main={main}
-          observation={null}
-          observedAt={null}
-          blocked={false}
-          disclosure={{
-            open: false,
-            onToggle: () => setOpen(true),
-            count: rows.length,
-            path: main.path,
-            controls: childrenId,
-          }}
-        />
-      )}
+      <ForceRefusalScope>
+        {open ? (
+          <ExpandedCheckout
+            main={main}
+            rows={rows}
+            collapse={() => setOpen(false)}
+            childrenId={childrenId}
+          />
+        ) : (
+          <MainCheckoutRow
+            main={main}
+            observation={null}
+            observedAt={null}
+            blocked={false}
+            disclosure={{
+              open: false,
+              onToggle: () => setOpen(true),
+              count: rows.length,
+              path: main.path,
+              controls: childrenId,
+            }}
+          />
+        )}
+      </ForceRefusalScope>
     </li>
   );
 }

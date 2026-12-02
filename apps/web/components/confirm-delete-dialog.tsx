@@ -28,9 +28,13 @@ type ConfirmDeleteDialogProps = {
   description: ReactNode;
   confirmLabel?: string;
   onConfirm: () => void;
+  /** Disables only the confirm action, for a condition that now forbids it. */
+  confirmDisabled?: boolean;
   isPending?: boolean;
 };
 
+/** Escape and the backdrop follow the disabled Cancel: a pending mutation
+ *  keeps the dialog open until it settles. */
 export function ConfirmDeleteDialog({
   open,
   onOpenChange,
@@ -38,12 +42,16 @@ export function ConfirmDeleteDialog({
   description,
   confirmLabel = "Delete",
   onConfirm,
+  confirmDisabled = false,
   isPending = false,
 }: ConfirmDeleteDialogProps) {
   const cancel = useRef<HTMLButtonElement>(null);
 
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => (next || !isPending) && onOpenChange(next)}
+    >
       <AlertDialogContent initialFocus={cancel}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -63,7 +71,7 @@ export function ConfirmDeleteDialog({
               event.preventDefault();
               onConfirm();
             }}
-            disabled={isPending}
+            disabled={isPending || confirmDisabled}
             variant="destructive"
           >
             {confirmLabel}

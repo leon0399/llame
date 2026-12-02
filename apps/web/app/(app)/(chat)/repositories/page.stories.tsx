@@ -86,7 +86,7 @@ export const CheckoutReadFailure: Story = {
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
     await expect(
-      await view.findByText(/Could not refresh checkouts/),
+      await view.findByText("Could not load checkouts."),
     ).toBeVisible();
     await expect(
       view.getByRole("heading", { name: "Unlinked repository" }),

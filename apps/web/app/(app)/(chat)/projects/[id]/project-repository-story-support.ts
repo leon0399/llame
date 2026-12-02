@@ -185,7 +185,8 @@ function worktreeSnapshot(id: string) {
     ),
     mainRoot: main.path,
     observedAt: AT,
-    expiresAt: AT,
+    // A snapshot expires after it was observed, never at the same instant.
+    expiresAt: "2026-10-24T10:00:05.000Z",
     complete: true,
   };
 }

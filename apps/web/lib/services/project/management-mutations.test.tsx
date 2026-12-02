@@ -24,12 +24,15 @@ import {
   useCreateProject,
   useDeleteProject,
   useFileChat,
+  useLinkProjectRepository,
   useSetProjectArchive,
   useUpdateProject,
+  useUpdateProjectRepositoryLink,
 } from "./mutations";
 import { projectQueryKeys } from "./queries";
 import { chatQueryKeys } from "../chat/queries";
 import { pinQueryKeys } from "../pins/queries";
+import { repositoryQueryKeys } from "../repositories/queries";
 import {
   emptyResponse,
   jsonResponse,
@@ -287,6 +290,98 @@ describe("useFileChat", () => {
     const request = requestFromCall(fetchMock);
     await expect(request.clone().json()).resolves.toEqual({
       projectId: null,
+    });
+  });
+});
+
+/** The repository catalog shows each repository's Project names, aliases and
+ *  archive state, so every write that changes them must refresh it. */
+describe("repository catalog associations", () => {
+  const project = { id: "p1", name: "Renamed" };
+  const link = { projectId: "p1", repositoryId: "r1", alias: "llame" };
+
+  const writes = [
+    {
+      name: "link",
+      run: () => {
+        const { result } = renderHook(() => useLinkProjectRepository(), {
+          wrapper: wrapperWithClient(client),
+        });
+
+        result.current.mutate({ projectId: "p1", repositoryId: "r1" });
+
+        return () => result.current.isSuccess;
+      },
+      response: () => jsonResponse(link, 201),
+    },
+    {
+      name: "alias change",
+      run: () => {
+        const { result } = renderHook(() => useUpdateProjectRepositoryLink(), {
+          wrapper: wrapperWithClient(client),
+        });
+
+        result.current.mutate({ ...link, alias: "core" });
+
+        return () => result.current.isSuccess;
+      },
+      response: () => jsonResponse(link),
+    },
+    {
+      name: "rename",
+      run: () => {
+        const { result } = renderHook(() => useUpdateProject(), {
+          wrapper: wrapperWithClient(client),
+        });
+
+        result.current.mutate({ id: "p1", name: "Renamed" });
+
+        return () => result.current.isSuccess;
+      },
+      response: () => jsonResponse(project),
+    },
+    {
+      name: "archive",
+      run: () => {
+        const { result } = renderHook(() => useSetProjectArchive(), {
+          wrapper: wrapperWithClient(client),
+        });
+
+        result.current.mutate({ id: "p1", archived: true });
+
+        return () => result.current.isSuccess;
+      },
+      response: () => jsonResponse(project),
+    },
+    {
+      name: "delete",
+      run: () => {
+        const { result } = renderHook(() => useDeleteProject(), {
+          wrapper: wrapperWithClient(client),
+        });
+
+        result.current.mutate("p1");
+
+        return () => result.current.isSuccess;
+      },
+      response: () => emptyResponse(),
+    },
+  ];
+
+  let client: QueryClient;
+
+  beforeEach(() => {
+    client = newTestQueryClient();
+  });
+
+  it.each(writes)("refreshes the catalog after a $name", async (write) => {
+    fetchMock.mockImplementation(async () => write.response());
+    const invalidateSpy = vi.spyOn(client, "invalidateQueries");
+    const done = write.run();
+
+    await waitFor(() => expect(done()).toBe(true));
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: repositoryQueryKeys.list(),
     });
   });
 });

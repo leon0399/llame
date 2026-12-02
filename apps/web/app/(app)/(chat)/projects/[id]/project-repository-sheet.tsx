@@ -345,9 +345,12 @@ function RowList({
   );
 }
 
-/** A section heading's count, once there is one to show. */
+/** The section heading's count of clones, once read; worktrees are counted
+ *  under their clone, not as checkouts of their own. */
 function countOf(read: CheckoutsRead) {
-  return read.status === "loaded" ? read.rows.length : undefined;
+  return read.status === "loaded"
+    ? read.rows.filter((row) => row.kind === "main").length
+    : undefined;
 }
 
 const NO_CHECKOUT =

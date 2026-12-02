@@ -39,7 +39,9 @@ Tooling guards may live in the owning workspace's test directory.
 ## Rules
 
 1. `*.test.ts(x)` is Vitest everywhere. Only root `e2e/` uses Playwright
-   `*.spec.ts`; Nest does not scaffold tests.
+   `*.spec.ts`, with one exception: `apps/storybook/test/preview/` loads the
+   built static Storybook, whose production transforms the Vitest story runner
+   never exercises. Nest does not scaffold tests.
 2. `.integration` means real Postgres. Plain tests have no external dependency.
 3. Integration global setup provisions a non-superuser, schema-owning Postgres
    through Testcontainers, migrates, provisions RLS, and clones the result into

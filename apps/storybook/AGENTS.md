@@ -13,6 +13,7 @@ pnpm --filter storybook dev
 pnpm --filter storybook build
 pnpm --filter storybook test           # node-only tooling guards
 pnpm --filter storybook test:coverage
+pnpm --filter storybook test:preview   # Playwright over the built static preview
 pnpm --filter @workspace/ui test:stories # Playwright Chromium required
 pnpm --filter storybook lint
 pnpm --filter storybook typecheck

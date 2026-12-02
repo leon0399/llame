@@ -181,7 +181,11 @@ test("the catalog refuses force removal during a live Run and hides foreign chec
     );
 
     await dialog.getByRole("button", { name: "Force remove" }).click();
-    expect((await refused).status()).toBe(409);
+    const response = await refused;
+    // An ordinary removal is refused with 409 too; only the selector proves
+    // that Force sent a force request.
+    expect(new URL(response.url()).searchParams.get("force")).toBe("true");
+    expect(response.status()).toBe(409);
     await expect(
       page.getByText("The worktree is in use by an active Run or job."),
     ).toBeVisible();

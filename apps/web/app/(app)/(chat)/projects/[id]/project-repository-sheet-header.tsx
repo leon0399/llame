@@ -34,8 +34,15 @@ import {
 } from "./project-repository-dialogs";
 
 /** Unlink, which is rare enough to sit behind a menu rather than earn a
- *  button of its own. */
-export function RepositoryLinkMenu({ onUnlink }: { onUnlink: () => void }) {
+ *  button of its own. Its name carries the repository, since a Project
+ *  lists one such menu per row. */
+export function RepositoryLinkMenu({
+  alias,
+  onUnlink,
+}: {
+  alias: string;
+  onUnlink: () => void;
+}) {
   return (
     <DropdownMenu>
       <Tooltip>
@@ -45,7 +52,7 @@ export function RepositoryLinkMenu({ onUnlink }: { onUnlink: () => void }) {
           }
         >
           <MoreHorizontalIcon />
-          <span className="sr-only">More actions</span>
+          <span className="sr-only">More actions for {alias}</span>
         </DropdownMenuTrigger>
         <TooltipContent side="bottom">More actions</TooltipContent>
       </Tooltip>
@@ -93,16 +100,18 @@ function ForgeLink({ remote }: { remote: string | null }) {
 /** The header's toolbar, every action in one cluster at the edge the close
  *  button anchors: the forge page, the menu, then close. */
 function HeaderActions({
+  alias,
   remote,
   onUnlink,
 }: {
+  alias: string;
   remote: string | null;
   onUnlink: () => void;
 }) {
   return (
     <div className="flex shrink-0 items-center">
       <ForgeLink remote={remote} />
-      <RepositoryLinkMenu onUnlink={onUnlink} />
+      <RepositoryLinkMenu alias={alias} onUnlink={onUnlink} />
       <Tooltip>
         <TooltipTrigger
           render={
@@ -158,7 +167,11 @@ export function RepositoryHeader({
           <SheetTitle>{link.alias}</SheetTitle>
           <RemoteDescription repository={repository} />
         </div>
-        <HeaderActions remote={remote} onUnlink={() => setUnlinkOpen(true)} />
+        <HeaderActions
+          alias={link.alias}
+          remote={remote}
+          onUnlink={() => setUnlinkOpen(true)}
+        />
       </div>
       <Refusal message={failure} />
       <UnlinkRepositoryLinkDialog

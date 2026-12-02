@@ -411,11 +411,15 @@ Project associations and registered main checkouts. Expand a main checkout to
 inspect its worktrees. The Project repository sheet uses the same tree.
 
 An expanded tree reads one live daemon snapshot. It shows branch and commit,
-detached HEAD, locks, pruning state, and observation time. **Refresh** requests
-another observation. Collapsed trees make no inventory requests. Partial or
+detached HEAD, Git locks, and observation time. **Refresh** requests another
+observation. Collapsed trees make no inventory requests. Partial or
 unavailable reads keep registered rows visible. An unavailable read can show
-the last authorized observation, labelled **Last observed**. A policy denial
-clears live refs and discovered entries.
+the last authorized observation, labelled **Last observed**.
+
+A policy denial of one worktree's path clears only that worktree's live refs.
+A denial of the main checkout root, or of the inventory tool, clears the live
+refs of the whole tree and its discovered entries. Both keep the registered
+rows.
 
 **Register** beside a discovered entry adopts it only after the owner clicks it.
 It rechecks registration permissions. Each registered row's actions menu offers
@@ -424,9 +428,10 @@ a main checkout with registered worktrees is refused.
 
 Worktree rows have separate **Remove worktree** and **Force remove** actions.
 Both require confirmation. Force identifies the path, Machine, latest known
-ref, and potential loss of uncommitted files or detached commits. Cancel gets
-initial focus. A policy or active-use refusal disables Force. Ordinary removal
-can recheck the condition. Force never bypasses host policy, active Runs/jobs,
+ref, and potential loss of uncommitted files, submodule files, commits stored
+only in submodules, and detached commits. Cancel gets initial focus. A policy
+or active-use refusal disables Force. Ordinary removal can recheck the
+condition. Force never bypasses host policy, active Runs or background jobs,
 or locks. Failed requests stay visible and are not retried automatically.
 Removal unlinks symlinks and preserves their targets.
 

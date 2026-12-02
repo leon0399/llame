@@ -90,9 +90,13 @@ function RepositoryHeading({
 
 function RepositoryCheckouts({
   rows,
+  pending,
 }: {
   rows: ReadonlyArray<CheckoutResponse> | undefined;
+  pending: boolean;
 }) {
+  if (rows === undefined && pending) return <Skeleton className="h-10" />;
+
   if (rows === undefined)
     return (
       <p className="py-1 text-sm text-muted-foreground">
@@ -118,7 +122,11 @@ function RepositoryCheckouts({
   );
 }
 
-function CatalogRepository({ repository, checkouts }: RepositoryRowProps) {
+function CatalogRepository({
+  repository,
+  checkouts,
+  pending,
+}: RepositoryRowProps & { pending: boolean }) {
   const rows = checkouts?.filter((row) => row.repositoryId === repository.id);
 
   return (
@@ -126,21 +134,61 @@ function CatalogRepository({ repository, checkouts }: RepositoryRowProps) {
       <Card>
         <RepositoryHeading repository={repository} />
         <CardContent>
-          <RepositoryCheckouts rows={rows} />
+          <RepositoryCheckouts rows={rows} pending={pending} />
         </CardContent>
       </Card>
     </li>
   );
 }
 
-function CatalogFailure({ retry }: { retry: () => void }) {
+/** A failed read. With stored rows it is a refresh failure above them;
+ *  without, it replaces the catalog. */
+function CatalogFailure({
+  title,
+  retry,
+  destructive = false,
+}: {
+  title: string;
+  retry: () => void;
+  destructive?: boolean;
+}) {
   return (
-    <Alert variant="destructive">
-      <AlertTitle>Could not load repositories.</AlertTitle>
+    <Alert variant={destructive ? "destructive" : "default"}>
+      <AlertTitle>{title}</AlertTitle>
       <Button variant="outline" size="sm" onClick={retry}>
         Try again
       </Button>
     </Alert>
+  );
+}
+
+/** Failed reads above rows that are still shown, or that never loaded. */
+function RefreshFailures({
+  repositories,
+  checkouts,
+}: {
+  repositories: ReturnType<typeof useRepositoriesQuery>;
+  checkouts: ReturnType<typeof useCheckoutsQuery>;
+}) {
+  return (
+    <>
+      {repositories.isError ? (
+        <CatalogFailure
+          title="Could not refresh repositories. Stored rows remain visible."
+          retry={() => void repositories.refetch()}
+        />
+      ) : null}
+      {checkouts.isError ? (
+        <CatalogFailure
+          title={
+            checkouts.data === undefined
+              ? "Could not load checkouts."
+              : "Could not refresh checkouts. Stored rows remain visible."
+          }
+          retry={() => void checkouts.refetch()}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -150,25 +198,18 @@ function RepositoryCatalog() {
 
   if (repositories.isPending) return <Skeleton className="h-24" />;
 
-  if (repositories.isError)
-    return <CatalogFailure retry={() => void repositories.refetch()} />;
+  if (repositories.data === undefined)
+    return (
+      <CatalogFailure
+        destructive
+        title="Could not load repositories."
+        retry={() => void repositories.refetch()}
+      />
+    );
 
   return (
     <>
-      {checkouts.isError ? (
-        <Alert>
-          <AlertTitle>
-            Could not refresh checkouts. Stored rows remain visible.
-          </AlertTitle>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => void checkouts.refetch()}
-          >
-            Try again
-          </Button>
-        </Alert>
-      ) : null}
+      <RefreshFailures repositories={repositories} checkouts={checkouts} />
       {repositories.data.length === 0 ? (
         <p className="py-8 text-center text-sm text-muted-foreground">
           No repositories yet. Register a checkout to add one.
@@ -180,6 +221,7 @@ function RepositoryCatalog() {
               key={repository.id}
               repository={repository}
               checkouts={checkouts.data}
+              pending={checkouts.isPending}
             />
           ))}
         </ul>
@@ -197,6 +239,8 @@ export default function RepositoriesPage() {
       <PageHeader title="Repositories" />
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-6 sm:px-6">
+          {/* The header shows the title; the page still needs its heading. */}
+          <h1 className="sr-only">Repositories</h1>
           <div className="flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
               Every repository you registered, with its checkouts and worktrees

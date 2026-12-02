@@ -64,10 +64,13 @@ for (const view of [
     const copy = row.getByRole("button", { name: "Copy path or locator" });
 
     await expect(copy).toHaveCount(1);
-    await expect(row.getByText("bbbbbbb", { exact: true })).toBeVisible();
-    await expect(
-      row.getByRole("button", { name: "Copy full commit", exact: true }),
-    ).toHaveCount(0);
+    // Copy, Chats and Actions: no other control joins the row.
+    await expect(row.getByRole("button")).toHaveCount(3);
+    // A narrow row drops the short hash; the copy menu below still gives it.
+    const hash = row.getByText("bbbbbbb", { exact: true });
+
+    if (view.width >= 1280) await expect(hash).toBeVisible();
+    else await expect(hash).toBeHidden();
     await expect(row.getByText("Prunable", { exact: true })).toHaveCount(0);
 
     const primary = page.getByRole("button", {
@@ -125,7 +128,12 @@ test("Project repository menus stay anchored to their own controls", async ({
   );
   const sheet = page.getByRole("dialog", { name: "llame", exact: true });
   await expect(sheet.getByText("Lease", { exact: true })).toBeVisible();
-  const more = sheet.getByRole("button", { name: "More actions", exact: true });
+
+  const more = sheet.getByRole("button", {
+    name: "More actions for llame",
+    exact: true,
+  });
+
   await more.click();
   await expectAnchored(page.getByRole("menu"), more);
   await page.keyboard.press("Escape");

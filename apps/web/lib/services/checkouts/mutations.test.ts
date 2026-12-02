@@ -68,6 +68,8 @@ describe("removeCheckoutWorktree", () => {
     const request = requestFromCall(fetchMock);
     expect(request.method).toBe("DELETE");
     expect(new URL(request.url).pathname).toBe("/api/v1/checkouts/c2/worktree");
+    // Ordinary removal carries no force selector at all.
+    expect(new URL(request.url).searchParams.has("force")).toBe(false);
   });
 });
 

@@ -29,8 +29,10 @@ const failure = z.object({
 const availabilityCodes = new Set([
   "executor_unavailable",
   "machine_unavailable",
+  "machine_identity_mismatch",
   "machine_update_required",
   "worktree_inventory_busy",
+  "worktree_inventory_limit",
   "git_failed",
 ]);
 
@@ -131,12 +133,15 @@ export function checkoutInventoryOptions(id: string) {
     staleTime: (query) => {
       const snapshot = inventorySnapshot(query.state.data);
 
-      return snapshot === null
-        ? 0
-        : Math.max(
-            0,
-            Date.parse(snapshot.expiresAt) - query.state.dataUpdatedAt,
-          );
+      if (snapshot === null)
+        // A failure with nothing observed stays until Refresh: a window
+        // focus is not a reason to ask an offline or denied Machine again.
+        return query.state.data === undefined ? 0 : Infinity;
+
+      return Math.max(
+        0,
+        Date.parse(snapshot.expiresAt) - query.state.dataUpdatedAt,
+      );
     },
     refetchOnWindowFocus: (query) => {
       const snapshot = inventorySnapshot(query.state.data);

@@ -85,7 +85,7 @@ function RowMeta({
     <div className="flex min-h-6 min-w-0 items-center gap-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
       {meta}
       <code
-        className="hidden min-w-0 flex-1 truncate @lg:block"
+        className="sr-only min-w-0 flex-1 truncate @lg:not-sr-only"
         title={location}
       >
         {path}
@@ -133,7 +133,7 @@ export function CheckoutRowLayout(props: RowLayoutProps) {
       aria-label={props.label}
       className="flex min-w-0 items-center gap-2 py-1.5"
     >
-      <div className="flex size-8 shrink-0 items-center justify-center self-start">
+      <div className="flex size-8 shrink-0 items-center justify-center">
         {props.leading ?? (
           <FolderGit2Icon
             className="size-4 text-muted-foreground"

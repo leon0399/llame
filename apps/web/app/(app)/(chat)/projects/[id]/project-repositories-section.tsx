@@ -118,7 +118,10 @@ function RepositoryRow(props: RepositoryRowProps) {
     <li className="-mx-2">
       <div className="flex min-w-0 items-center">
         <RepositoryOpenButton {...props} onOpen={() => setOpen(true)} />
-        <RepositoryLinkMenu onUnlink={() => setUnlinking(true)} />
+        <RepositoryLinkMenu
+          alias={props.link.alias}
+          onUnlink={() => setUnlinking(true)}
+        />
       </div>
       <Refusal message={failure} />
       <RepositorySheet {...props} open={open} onOpenChange={setOpen} />

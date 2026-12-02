@@ -27,18 +27,13 @@ const STATES: Record<
 /** A small Slate word for a row's state: text, never a colored badge. */
 export function StatusWord({
   icon: Icon,
-  title,
   children,
 }: {
   icon: LucideIcon;
-  title?: string;
   children: ReactNode;
 }) {
   return (
-    <span
-      className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
-      title={title}
-    >
+    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
       <Icon className="size-3" aria-hidden="true" />
       {children}
     </span>
@@ -102,11 +97,7 @@ export function CheckoutStateWords({
       {state === null ? null : (
         <StatusWord icon={state.icon}>{state.label}</StatusWord>
       )}
-      {locked ? (
-        <StatusWord icon={LockIcon} title="Protected by a Git worktree lock">
-          Locked
-        </StatusWord>
-      ) : null}
+      {locked ? <StatusWord icon={LockIcon}>Locked by Git</StatusWord> : null}
     </>
   );
 }

@@ -63,7 +63,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it("uses one cancellable authenticated subtree request and no retries", async () => {
+it("uses one cancellable authenticated subtree request", async () => {
   fetchMock.mockResolvedValue(jsonResponse(tree));
   const options = checkoutInventoryOptions("main");
   const result = await client().fetchQuery(options);
@@ -73,8 +73,69 @@ it("uses one cancellable authenticated subtree request and no retries", async ()
     "/api/v1/checkouts/main/worktrees",
   );
   expect(request.credentials).toBe("include");
-  expect(options.retry).toBe(false);
   expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it("does not retry a rejected read on its own", async () => {
+  vi.useFakeTimers();
+
+  try {
+    // A 401 is the read that rejects. The client retries three times, as
+    // the library does in a browser (it skips retries on a server), so only
+    // the options' own `retry: false` keeps this to one request.
+    fetchMock.mockResolvedValue(
+      jsonResponse({ code: "unauthorized", message: "Signed out" }, 401),
+    );
+
+    const cache = new QueryClient({
+      defaultOptions: { queries: { retry: 3 } },
+    });
+
+    clients.push(cache);
+    const observer = new QueryObserver(cache, checkoutInventoryOptions("main"));
+    const stop = observer.subscribe(() => undefined);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(observer.getCurrentResult().status).toBe("error");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    stop();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each(["worktree_inventory_limit", "machine_identity_mismatch"])(
+  "keeps the last observation when the read fails with %s",
+  async (code) => {
+    const cache = client();
+    const options = checkoutInventoryOptions("main");
+    fetchMock.mockResolvedValueOnce(jsonResponse(tree));
+    await cache.fetchQuery(options);
+    fetchMock.mockResolvedValueOnce(
+      jsonResponse({ code, message: "Unavailable" }, 503),
+    );
+    await cache.invalidateQueries({ queryKey: options.queryKey });
+    expect(await cache.fetchQuery(options)).toEqual({
+      state: "unavailable",
+      snapshot: tree,
+      blocked: false,
+      message: "Unavailable",
+    });
+  },
+);
+
+it("keeps a failure with no observation until an explicit refresh", async () => {
+  const cache = client();
+  const options = checkoutInventoryOptions("main");
+  fetchMock.mockResolvedValue(
+    jsonResponse({ code: "permission_denied", message: "Denied" }, 403),
+  );
+  await cache.fetchQuery(options);
+  // A focus or remount reads through freshness; only invalidation refetches.
+  await cache.fetchQuery(options);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  await cache.invalidateQueries({ queryKey: options.queryKey });
+  await cache.fetchQuery(options);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 it("does not resurrect a denied snapshot after a later availability failure", async () => {
@@ -188,24 +249,34 @@ it("keeps a shared read until its last expanded consumer collapses", async () =>
   finish(jsonResponse(tree));
 });
 
-it("uses server expiry rather than the provider's default freshness window", async () => {
-  vi.useFakeTimers();
+it.each([
+  { expiresAt: "2026-12-01T12:00:05Z", fresh: 4, stale: 5 },
+  { expiresAt: "2026-12-01T12:00:21Z", fresh: 19, stale: 20 },
+])(
+  "stays fresh until the snapshot's own expiry at $expiresAt",
+  async ({ expiresAt, fresh, stale }) => {
+    vi.useFakeTimers();
 
-  try {
-    vi.setSystemTime(new Date("2026-12-01T12:00:01Z"));
-    fetchMock.mockResolvedValue(jsonResponse(tree));
-    const cache = client();
-    const options = checkoutInventoryOptions("main");
-    await cache.fetchQuery(options);
-    await cache.fetchQuery(options);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    vi.setSystemTime(new Date("2026-12-01T12:00:06Z"));
-    await cache.fetchQuery(options);
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  } finally {
-    vi.useRealTimers();
-  }
-});
+    try {
+      const read = new Date("2026-12-01T12:00:01Z").getTime();
+      vi.setSystemTime(read);
+      fetchMock.mockImplementation(async () =>
+        jsonResponse({ ...tree, expiresAt }),
+      );
+      const cache = client();
+      const options = checkoutInventoryOptions("main");
+      await cache.fetchQuery(options);
+      vi.setSystemTime(read + fresh * 1000 - 1);
+      await cache.fetchQuery(options);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      vi.setSystemTime(read + stale * 1000);
+      await cache.fetchQuery(options);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);
 
 it("uses fresh owner registrations instead of stale catalog rows after refresh", () => {
   const old = {

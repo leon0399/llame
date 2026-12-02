@@ -113,10 +113,9 @@ async function sheet() {
 
 /**
  * The sheet's three bands: settings, the clones, and the worktrees. Every
- * checkout is on a Machine — the host included — so each names its Machine
- * and whether llame can reach it, and shows the path a terminal there takes;
- * the worktree names the chat that made it, as a link to that chat, and how
- * many others share it.
+ * clone names its Machine, the host included, and gives the path a terminal
+ * there takes; the worktree opens the Chats bound to it as links, and marks
+ * the one that created it.
  *
  * @summary settings, Machine clones, and a worktree with its chats
  */
@@ -127,9 +126,11 @@ export const Overview: Story = {
 
     await expect(view.getByLabelText("Name")).toHaveValue("llame");
     await expect(view.getByRole("switch", { name: "Primary" })).toBeChecked();
-    // The sheet is narrow, so each clone's path is its name's tooltip.
+    // The sheet is too narrow to show each clone's path, so it stays in the
+    // accessibility tree and in the name's tooltip.
+    await expect(view.getByText("/home/leo/src/llame")).toBeInTheDocument();
     await expect(view.getByTitle("/home/leo/src/llame")).toBeVisible();
-    await expect(view.getByTitle("/home/box/work/llame")).toBeVisible();
+    await expect(view.getByText("/home/box/work/llame")).toBeInTheDocument();
     await userEvent.click(
       view.getByRole("button", {
         name: `Expand worktrees for ${hostClone.path}`,
@@ -364,7 +365,9 @@ export const Unlink: Story = {
   play: async () => {
     const view = await sheet();
 
-    await userEvent.click(view.getByRole("button", { name: "More actions" }));
+    await userEvent.click(
+      view.getByRole("button", { name: "More actions for llame" }),
+    );
     await userEvent.click(
       await screen.findByRole("menuitem", { name: "Unlink from project" }),
     );

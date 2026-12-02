@@ -91,6 +91,27 @@ let mode:
   | "policy" = "online";
 
 let routes: Array<string> = [];
+let registrations: Array<unknown> = [];
+let onRegister: () => void = () => undefined;
+
+const discovered: CheckoutResponse = {
+  ...child,
+  id: "tree-discovered",
+  path: "machine://host/worktrees/discovered",
+  chatIds: [],
+  leaseChatId: null,
+};
+
+const discoveredObservation = {
+  state: "observed",
+  path: discovered.path,
+  branch: "discovered-live",
+  head: "c".repeat(40),
+  locked: false,
+  prunable: false,
+  pathState: "present",
+} as const;
+
 let finishDeletion: (() => void) | undefined;
 let liveTree = snapshot;
 
@@ -116,6 +137,8 @@ const meta = {
   beforeEach: () => {
     mode = "online";
     routes = [];
+    registrations = [];
+    onRegister = () => undefined;
     finishDeletion = undefined;
     liveTree = snapshot;
     const originalFetch = globalThis.fetch;
@@ -139,7 +162,12 @@ const meta = {
         return jsonResponse(liveTree);
       }
 
-      if (route === "POST /api/v1/checkouts") return jsonResponse(child, 201);
+      if (route === "POST /api/v1/checkouts") {
+        registrations.push(await input.clone().json());
+        onRegister();
+
+        return jsonResponse(child, 201);
+      }
 
       if (route === "DELETE /api/v1/checkouts/tree-main")
         return emptyResponse();
@@ -231,10 +259,7 @@ export const PartialLockedTree: Story = {
     const view = await expand(canvasElement);
     await expect(view.getByText("Some worktrees unavailable")).toBeVisible();
     await expect(view.getByText("No commits yet")).toBeVisible();
-    await expect(view.getByText("Locked")).toHaveAttribute(
-      "title",
-      "Protected by a Git worktree lock",
-    );
+    await expect(view.getByText("Locked by Git")).toBeVisible();
     await expect(view.queryByText("Prunable")).not.toBeInTheDocument();
     await userEvent.click(
       view.getByRole("button", { name: `Actions for ${child.path}` }),
@@ -265,6 +290,12 @@ export const ForceConfirmation: Story = {
 
     await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
     await waitFor(() => {
+      // The dialog names what it deletes, where, and at which known ref.
+      expect(dialog.getByText(child.path)).toBeVisible();
+      expect(dialog.getByText("Machine: host.")).toBeVisible();
+      expect(
+        dialog.getByText(/Latest known ref: feature-live @ bbbbbbb\./),
+      ).toBeVisible();
       expect(
         dialog.getByText(/Detached commits can become unreachable/),
       ).toBeVisible();
@@ -385,19 +416,21 @@ export const RegisterDiscovery: Story = {
       ...snapshot,
       entries: [
         ...snapshot.entries,
-        {
-          kind: "discovered",
-          observation: {
-            state: "observed",
-            path: "machine://host/worktrees/discovered",
-            branch: "discovered-live",
-            head: "c".repeat(40),
-            locked: false,
-            prunable: false,
-            pathState: "present",
-          },
-        },
+        { kind: "discovered", observation: discoveredObservation },
       ],
+    };
+    onRegister = () => {
+      liveTree = {
+        ...snapshot,
+        entries: [
+          ...snapshot.entries,
+          {
+            kind: "registered",
+            checkout: discovered,
+            observation: discoveredObservation,
+          },
+        ],
+      };
     };
   },
   play: async ({ canvasElement }) => {
@@ -409,7 +442,12 @@ export const RegisterDiscovery: Story = {
         name: "Register checkout machine://host/worktrees/discovered",
       }),
     );
-    await waitFor(() => expect(routes).toContain("POST /api/v1/checkouts"));
+    await waitFor(() =>
+      expect(registrations).toEqual([
+        { path: discovered.path, repositoryId: main.repositoryId },
+      ]),
+    );
+    // The refreshed tree now lists the discovery as a registration.
     await waitFor(() =>
       expect(
         routes.filter(
@@ -417,6 +455,16 @@ export const RegisterDiscovery: Story = {
         ),
       ).toHaveLength(2),
     );
+    await expect(
+      await view.findByRole("button", {
+        name: `Actions for ${discovered.path}`,
+      }),
+    ).toBeVisible();
+    await expect(
+      view.queryByRole("button", {
+        name: `Register checkout ${discovered.path}`,
+      }),
+    ).not.toBeInTheDocument();
     await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(
       false,
     );
@@ -625,6 +673,13 @@ export const CompactLongBranch: Story = {
       "menu",
     );
     const status = view.getByText("Some worktrees unavailable").parentElement;
-    await expect(status?.getClientRects().length).toBe(1);
+
+    if (status === null) throw new Error("The status line did not render.");
+    // One text line: a wrapped or broken status would be at least two
+    // line heights tall.
+    const lineHeight = Number.parseFloat(getComputedStyle(status).lineHeight);
+    await expect(status.getBoundingClientRect().height).toBeLessThan(
+      lineHeight * 1.5,
+    );
   },
 };

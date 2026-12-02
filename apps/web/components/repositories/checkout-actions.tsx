@@ -1,6 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { MoreHorizontalIcon } from "lucide-react";
 import { z } from "zod";
 import { Button } from "@workspace/ui/components/button";
@@ -25,6 +31,53 @@ import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
 import { getApiErrorInfo, getApiErrorStatus } from "@/lib/api/errors";
 
 type Action = "remove" | "force" | "unregister";
+
+type ForceRefusalState = {
+  blocked: ReadonlySet<string>;
+  set: (id: string, blocked: boolean) => void;
+};
+
+const ForceRefusals = createContext<ForceRefusalState | null>(null);
+
+/** Force refusals by checkout id, held above the expandable rows: collapsing
+ *  a main checkout unmounts its rows, and a refusal must not disappear with
+ *  them before an ordinary removal rechecks the condition. */
+export function ForceRefusalScope({ children }: { children: ReactNode }) {
+  const [blocked, setBlocked] = useState<ReadonlySet<string>>(() => new Set());
+
+  const value = useMemo<ForceRefusalState>(
+    () => ({
+      blocked,
+      set: (id, next) =>
+        setBlocked((current) => {
+          if (current.has(id) === next) return current;
+          const copy = new Set(current);
+
+          if (next) copy.add(id);
+          else copy.delete(id);
+
+          return copy;
+        }),
+    }),
+    [blocked],
+  );
+
+  return (
+    <ForceRefusals.Provider value={value}>{children}</ForceRefusals.Provider>
+  );
+}
+
+function useForceRefusal(id: string) {
+  const scope = useContext(ForceRefusals);
+
+  if (scope === null)
+    throw new Error("CheckoutActions must render inside ForceRefusalScope.");
+
+  return {
+    blocked: scope.blocked.has(id),
+    set: (next: boolean) => scope.set(id, next),
+  };
+}
 
 type Props = {
   checkout: CheckoutWorktreeOwnerMetadataResponse;
@@ -160,15 +213,18 @@ function ActionDescription({
 function useCheckoutAction(
   checkout: Props["checkout"],
   onFailure: Props["onFailure"],
+  vetoed: (action: Action) => boolean,
 ) {
   const [action, setAction] = useState<Action | null>(null);
-  const [forceBlocked, setForceBlocked] = useState(false);
+  const refusal = useForceRefusal(checkout.id);
   const remove = useRemoveCheckoutWorktree();
   const unregister = useUnregisterCheckout();
   const pending = remove.isPending || unregister.isPending;
 
   const confirm = () => {
-    if (pending || action === null) return;
+    // The veto is read again here: inventory can deny or lock the worktree
+    // while its confirmation is already open.
+    if (pending || action === null || vetoed(action)) return;
     onFailure(null);
 
     const callbacks = {
@@ -177,7 +233,7 @@ function useCheckoutAction(
         if (action !== "unregister") {
           const blocked = forceRefusal(error);
 
-          if (blocked !== null) setForceBlocked(blocked);
+          if (blocked !== null) refusal.set(blocked);
         }
 
         setAction(null);
@@ -192,7 +248,14 @@ function useCheckoutAction(
       remove.mutate({ id: checkout.id, force: action === "force" }, callbacks);
   };
 
-  return { action, setAction, pending, confirm, forceBlocked };
+  return {
+    action,
+    setAction,
+    pending,
+    confirm,
+    forceBlocked: refusal.blocked,
+    vetoed,
+  };
 }
 
 const refusalCode = z.object({
@@ -236,6 +299,7 @@ function CheckoutActionConfirmation({ action, ...props }: ConfirmationProps) {
       }
       confirmLabel={copy.label}
       onConfirm={action.confirm}
+      confirmDisabled={action.vetoed(action.action)}
       isPending={action.pending}
     />
   );
@@ -243,21 +307,29 @@ function CheckoutActionConfirmation({ action, ...props }: ConfirmationProps) {
 
 /** Separate owner actions; ordinary failures never escalate into force. */
 export function CheckoutActions(props: Props) {
-  const action = useCheckoutAction(props.checkout, props.onFailure);
+  const refusal = useForceRefusal(props.checkout.id);
 
   const locked =
     props.observation !== null &&
     "locked" in props.observation &&
     props.observation.locked === true;
 
+  const blocked = {
+    remove: props.blocked || locked,
+    force: props.blocked || locked || refusal.blocked,
+  };
+
+  const action = useCheckoutAction(
+    props.checkout,
+    props.onFailure,
+    (next) => next !== "unregister" && blocked[next],
+  );
+
   return (
     <>
       <CheckoutMenu
         checkout={props.checkout}
-        blocked={{
-          remove: props.blocked || locked,
-          force: props.blocked || locked || action.forceBlocked,
-        }}
+        blocked={blocked}
         pending={action.pending}
         onAction={action.setAction}
       />

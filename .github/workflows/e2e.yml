@@ -54,8 +54,21 @@ jobs:
       # Postgres through the Docker CLI, which a container job cannot reach.
       - run: pnpm exec playwright install --with-deps chromium
 
-      # Exercise the built preview without Vitest's runtime transforms.
+      # Boots db + api + worker + the mock model server, builds and starts the
+      # production web app, then drives Chromium against the real stack.
+      - run: pnpm test:e2e
+
+      - if: ${{ !cancelled() && hashFiles('test-results/junit.xml') != '' }}
+        uses: ./.github/actions/upload-test-results
+        with:
+          junit: test-results/junit.xml
+          flag: e2e
+
+      # Exercise the built preview without Vitest's runtime transforms. It runs
+      # after the product suite, so its build neither shortens that suite's
+      # budget nor hides its result when the preview fails.
       - name: Static Storybook preview
+        if: ${{ !cancelled() }}
         run: |
           pnpm exec turbo run build --filter=storybook --concurrency=1
           pnpm --filter storybook test:preview
@@ -67,16 +80,6 @@ jobs:
           path: apps/storybook/test-results/preview/
           if-no-files-found: ignore
           retention-days: 7
-
-      # Boots db + api + worker + the mock model server, builds and starts the
-      # production web app, then drives Chromium against the real stack.
-      - run: pnpm test:e2e
-
-      - if: ${{ !cancelled() && hashFiles('test-results/junit.xml') != '' }}
-        uses: ./.github/actions/upload-test-results
-        with:
-          junit: test-results/junit.xml
-          flag: e2e
 
       # failure() || cancelled(), NOT !cancelled(): a timed-out or cancelled
       # run is exactly when the trace is worth keeping. Playwright's CI config

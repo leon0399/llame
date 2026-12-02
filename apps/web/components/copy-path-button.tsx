@@ -142,8 +142,9 @@ function MachineCopyMenu({
 /**
  * The copy control for a filesystem location, beside the text that already
  * shows it — so neither its tooltip nor its name repeats the path. A host
- * path copies at once. A `machine://` locator opens a two-item menu: the path
- * a terminal on that Machine takes, or the locator the tools take.
+ * path copies at once. A `machine://` locator opens a menu: the path a
+ * terminal on that Machine takes, the locator the tools take, and, when a
+ * `commit` is given, its full hash.
  *
  * `trigger` is the button element to render the control as (a ghost icon
  * button in a list, a `SidebarMenuAction` in the sidebar); it receives the
