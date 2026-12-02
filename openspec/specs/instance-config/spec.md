@@ -970,10 +970,8 @@ system fails closed. `tools.permissions` has the default explicit portable code-
 does not change availability. `tools.maxStepsPerRun` has the default `null`, which means no step cap.
 Another value MUST be a positive integer. `tools.callTimeoutSeconds` has the default 120.
 
-An absent `tools.webAdapters` MUST mean `[]`, and no adapter is enabled. A present value MUST be an
-explicit replacement. It MUST hold only `github`, `bluesky`, `npm`, `huggingface`, `arxiv`,
-`stackexchange`, `crates`, `hackernews`, `doi`, `discourse`, `devto`, `substack`, `osv`, `wikipedia`,
-`telegram`, `lobsters`, `luma`, and `rewrite` entries.
+An absent `tools.webAdapters` MUST enable every built-in web adapter. The value `false` MUST enable no adapter. An
+object MUST hold only `disabled`, `github`, `discourse`, and `rewrites`.
 
 The `mcpServers` object has the default empty object, which means no MCP servers. Its entries have a
 `type` discriminator, and each is a remote Streamable HTTP server or a local stdio server. An absent
@@ -1046,11 +1044,11 @@ instance setting.
 - **WHEN** the file configures `mcpServers` and omits `tools.allowed`
 - **THEN** the servers can connect or start, and the system advertises and executes no discovered tool
 
-#### Scenario: Absent web adapter setting enables no adapter
+#### Scenario: Absent web adapter setting enables every built-in adapter
 
 - **WHEN** the file omits `tools.webAdapters`, and it configures other `tools` settings
-- **THEN** no adapter is enabled, and the URL uses only the generic ladder
-- **AND** the system contacts no adapter origin
+- **THEN** all 18 built-in adapters are enabled, in code order
+- **AND** the `discourse` adapter uses its default forum list
 
 #### Scenario: The old default keys fail startup
 
@@ -1343,123 +1341,136 @@ start as before. `run-usage-accounting` owns the resolution order of the billing
 - **WHEN** a model entry declares `"billing": "free"` and `pricingUsdPer1M`
 - **THEN** startup succeeds
 
-### Requirement: Web adapter configuration is a closed operator replacement
+### Requirement: Web adapter configuration enables built-ins by default
 
-The optional `tools.webAdapters` setting SHALL be an ordered array of unique
-entries. Each entry SHALL have the shape `{ id, use, ... }`, where `id` is a
-non-empty operator-chosen identifier and `use` is exactly `github`, `bluesky`,
-`npm`, `huggingface`, `arxiv`, `stackexchange`, `crates`, `hackernews`, `doi`, `discourse`, `devto`, `substack`, `osv`, `wikipedia`, `telegram`, `lobsters`, `luma`, `linkedin`, or `rewrite`. The array SHALL be an explicit replacement: absent SHALL mean
-`[]`, while present SHALL enable exactly the listed entries. A `github` entry
-SHALL have the shape `{ id, use: "github", token? }`; `token`, when present,
-SHALL be an `{env:...}` or `{path:...}` interpolation token. A `bluesky` entry
-SHALL have the shape `{ id, use: "bluesky" }` and accepts no credential; an
-`npm` entry SHALL have the shape `{ id, use: "npm" }`, a `huggingface`
-entry `{ id, use: "huggingface" }`, an `arxiv` entry
-`{ id, use: "arxiv" }`, a `stackexchange` entry
-`{ id, use: "stackexchange" }`, a `crates` entry `{ id, use: "crates" }`, a
-`hackernews` entry `{ id, use: "hackernews" }`, a `doi` entry
-`{ id, use: "doi" }`, a `devto` entry `{ id, use: "devto" }`, a `substack`
-entry `{ id, use: "substack" }`, an `osv` entry `{ id, use: "osv" }`, a
-`wikipedia` entry `{ id, use: "wikipedia" }`, a `telegram` entry
-`{ id, use: "telegram" }`, a `lobsters` entry `{ id, use: "lobsters" }`, a
-`luma` entry `{ id, use: "luma" }`, and a `linkedin` entry
-`{ id, use: "linkedin" }`;
-none accepts a credential. A `discourse` entry SHALL have
-the shape `{ id, use: "discourse", hosts }`, where `hosts` is a non-empty
-array of canonical lowercase hostnames without a port, validated like a
-rewrite entry's `hosts`; it accepts no credential. A
-`rewrite` entry SHALL
-have the shape `{ id, use: "rewrite", hosts, pathPattern?, target }`, where
-`hosts` is an array of exact canonical host matches,
-`pathPattern` is an optional RE2-compatible regular expression compiled by
-the same bounded matcher `tools.permissions` uses, searched unanchored
-against the canonical path, and `target` is a literal `http` or `https`
-origin followed by a path/query template. The target SHALL contain no
-userinfo or fragment. `{path}` SHALL appear only in the path portion and
-expands to the canonical path as-is; `{query}` SHALL appear only in the path
-or query portion and expands to
-`encodeURIComponent` of the canonical query without `?`. No other placeholder
-is permitted.
-Unknown fields, unknown uses, duplicate ids, invalid targets, malformed
-templates, and invalid, oversized, or unsupported `pathPattern` values SHALL
-fail startup before serving requests.
-An `{env:...}` or `{path:...}` token in any non-secret field SHALL fail startup
-naming the entry and field. A GitHub `token` SHALL be absent or use an
-interpolation token; a literal token SHALL fail boot rather than be treated as
-redacted. The loader SHALL reuse the existing single-pass interpolation and
-redaction behavior for secret fields.
+The built-in web adapters are `github`, `bluesky`, `npm`, `huggingface`, `arxiv`, `stackexchange`,
+`crates`, `hackernews`, `doi`, `discourse`, `devto`, `substack`, `osv`, `wikipedia`, `telegram`,
+`lobsters`, `luma`, and `linkedin`. The id of a built-in adapter MUST equal its name. The `rewrite`
+adapter MUST NOT be built in.
 
-#### Scenario: An explicit empty list enables no adapter
+The optional `tools.webAdapters` setting MUST be `false` or an object. An absent setting, or an
+object with no key, MUST enable every built-in adapter. The value `false` MUST enable no adapter,
+built-in or declared. The object MUST accept only `disabled`, `github`, `discourse`, and `rewrites`.
+An unknown key, or an array, MUST fail startup before the system serves requests.
 
-- **WHEN** the file sets `tools.webAdapters: []`
-- **THEN** no adapter is enabled
-- **AND** a matching URL uses only the generic ladder, with no adapter origin
-  contacted
+The `disabled` key MUST be an array of unique built-in names. A disabled adapter MUST NOT be enabled.
+A setting for a disabled adapter MUST have no effect.
 
-#### Scenario: Declared rewrite is the only third-party contact
+The `github` key MUST have the shape `{ token? }`. A `token` MUST be a whole-value `{env:...}` or
+`{path:...}` interpolation token. A literal `token` MUST fail startup, because a literal cannot receive redaction.
+The loader MUST reuse the single-pass interpolation and redaction behavior for secret fields.
 
-- **WHEN** the file declares one rewrite entry matching a URL
-- **THEN** only that declared rewrite origin may be contacted for adapter
-  fetching
-- **AND** an unclaimed URL uses the generic ladder with no adapter request and
-  no adapter note
+The `discourse` key MUST have the shape `{ hosts }`. The `hosts` value MUST be a non-empty array of
+canonical lowercase hostnames without a port. It MUST replace the default forum list.
+
+The `rewrites` key MUST be an object that maps an adapter id to `{ hosts, pathPattern?, target }`.
+The id MUST have 1 to 56 characters and MUST NOT contain interpolation syntax. The id MUST NOT equal
+a built-in name. A rewrite entry MUST NOT carry `id` or `use`. The `hosts` value MUST be an array of
+exact canonical host matches. The `pathPattern` value is an optional RE2-compatible regular
+expression. The loader MUST compile it with the bounded matcher that `tools.permissions` uses. The
+adapter MUST search it unanchored against the canonical path. The `target` value MUST be a literal
+`http` or `https` origin followed by a path/query template. The target MUST contain no userinfo or
+fragment. `{path}` MUST appear only in the path portion and expands to the canonical path as-is.
+`{query}` MUST appear only in the path or query portion. It expands to `encodeURIComponent` of the
+canonical query without `?`. No other placeholder is permitted.
+
+The resolved order MUST list declared rewrites first, in file order. The enabled built-in adapters
+MUST follow, in code order. An operator route therefore wins over a built-in adapter that claims the
+same URL.
+
+An invalid target, a malformed template, and an invalid, oversized, or unsupported `pathPattern`
+MUST fail startup before the system serves requests. An `{env:...}` or `{path:...}` token in a
+non-secret field MUST fail startup and name the field.
+
+#### Scenario: Absent setting enables every built-in adapter
+
+- **WHEN** the file omits `tools.webAdapters`
+- **THEN** all 18 built-in adapters are enabled, in code order
+- **AND** each adapter id equals its name
+
+#### Scenario: False enables no adapter
+
+- **WHEN** the file sets `tools.webAdapters: false`
+- **THEN** no adapter is enabled, and a matching URL uses only the generic ladder
+- **AND** the system contacts no adapter origin
+
+#### Scenario: Disabled names turn built-ins off
+
+- **WHEN** the file sets `tools.webAdapters.disabled` to `["linkedin"]`
+- **THEN** every built-in adapter except `linkedin` is enabled
+- **AND** a LinkedIn URL uses the generic ladder
+
+#### Scenario: Unknown disabled name fails boot
+
+- **WHEN** `tools.webAdapters.disabled` holds `"nitter"` or the same name twice
+- **THEN** startup fails naming `tools.webAdapters`
+- **AND** no partial adapter list is applied
+
+#### Scenario: The old array shape fails boot
+
+- **WHEN** the file sets `tools.webAdapters` to an array
+- **THEN** startup fails naming `tools.webAdapters`
+
+#### Scenario: Unknown key fails boot
+
+- **WHEN** the file sets an unknown key under `tools.webAdapters`, such as `npm`
+- **THEN** startup fails naming that key
+- **AND** no adapter request is issued
+
+#### Scenario: Declared rewrite wins over a built-in adapter
+
+- **WHEN** the file declares a rewrite that matches a URL that a built-in adapter also claims
+- **THEN** the declared rewrite claims the URL first
+- **AND** only the declared target origin and the claiming built-in origins can be contacted
+
+#### Scenario: Rewrite key names a built-in adapter
+
+- **WHEN** a `rewrites` key equals a built-in name such as `npm`
+- **THEN** startup fails naming `tools.webAdapters.rewrites.npm`
 
 #### Scenario: GitHub token uses existing secret interpolation
 
-- **WHEN** a GitHub entry sets `token` to `{env:GITHUB_READ_TOKEN}` or
-  `{path:/run/secrets/github-token}`
-- **THEN** startup resolves the token through the existing interpolation
-  resolver
-- **AND** the resolved value is not written to logs, errors, diagnostics, or
-  model-visible adapter notes
+- **WHEN** `tools.webAdapters.github.token` is `{env:GITHUB_READ_TOKEN}` or `{path:/run/secrets/github-token}`
+- **THEN** startup resolves the token through the existing interpolation resolver
+- **AND** the resolved value is not written to logs, errors, diagnostics, or model-visible adapter notes
 
-#### Scenario: Unknown adapter use fails closed
+#### Scenario: Literal GitHub token is rejected
 
-- **WHEN** an entry sets `use: "nitter"`
-- **THEN** startup fails naming `tools.webAdapters` and that entry
-- **AND** no partial adapter list is applied
+- **WHEN** `tools.webAdapters.github.token` is a literal rather than an `{env:...}` or `{path:...}` token
+- **THEN** startup fails naming the token field, because the literal cannot receive secret redaction
+- **AND** no GitHub request is issued
 
-#### Scenario: Duplicate adapter ids fail boot
+#### Scenario: Discourse hosts replace the default list
 
-- **WHEN** two entries use the same `id`
-- **THEN** startup fails before serving requests
-- **AND** neither entry is silently replaced
+- **WHEN** `tools.webAdapters.discourse.hosts` is `["meta.discourse.org"]`
+- **THEN** the `discourse` adapter claims only that host
+- **AND** a non-canonical host fails startup naming `tools.webAdapters.discourse.hosts[0]`
 
 #### Scenario: Invalid rewrite target fails boot
 
-- **WHEN** a rewrite target is non-http(s) such as `file:///tmp/x`, contains
-  userinfo such as `https://user:secret@example.test/x`, has a fragment,
-  places `{path}` in its scheme, host, port, or query, uses an unknown
-  placeholder
-  such as `{source}`, or has a malformed template
-- **THEN** startup fails naming the entry and `target`
+- **WHEN** a rewrite target is non-http(s) such as `file:///tmp/x`, contains userinfo such as
+  `https://user:secret@example.test/x`, has a fragment, places `{path}` in its scheme, host, port, or
+  query, uses an unknown placeholder such as `{source}`, or has a malformed template
+- **THEN** startup fails naming the rewrite key and `target`
 - **AND** the instance does not start with that rewrite enabled
 
 #### Scenario: Invalid rewrite path pattern fails boot
 
-- **WHEN** a rewrite entry supplies an invalid, oversized, or unsupported (for
-  example a backreference or lookbehind) `pathPattern`
-- **THEN** startup fails naming the entry and `pathPattern`
+- **WHEN** a rewrite entry supplies an invalid, oversized, or unsupported (for example a backreference
+  or lookbehind) `pathPattern`
+- **THEN** startup fails naming the rewrite key and `pathPattern`
 - **AND** no partial adapter configuration is applied
 
 #### Scenario: Non-secret interpolation fails boot
 
-- **WHEN** `{env:HOST}` or `{path:/run/secrets/value}` appears in
-  `hosts`, `target`, `pathPattern`, or another non-secret field
-- **THEN** startup fails naming the entry and field before resolving the token
+- **WHEN** `{env:HOST}` or `{path:/run/secrets/value}` appears in `hosts`, `target`, `pathPattern`, or
+  a rewrite key
+- **THEN** startup fails naming the field before resolving the token
 - **AND** no partial adapter configuration is applied
-
-#### Scenario: Literal GitHub token is rejected
-
-- **WHEN** a GitHub entry supplies a literal token rather than an
-  `{env:...}` or `{path:...}` interpolation
-- **THEN** startup fails naming the token field because the literal cannot
-  receive secret redaction
-- **AND** no GitHub request is issued
 
 #### Scenario: Adapter headers field fails boot
 
-- **WHEN** any entry declares a `headers` field
+- **WHEN** a rewrite entry declares a `headers` field
 - **THEN** startup fails naming the entry and unknown field
 - **AND** no adapter request is issued
 

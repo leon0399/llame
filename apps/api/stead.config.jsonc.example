@@ -715,96 +715,25 @@
     // To enable Workspace entry/exit on the current Machine, also add
     // "enter_workspace" and "exit_workspace" to this allowlist.
     "allowed": ["search_conversations"],
-    // Ordered web adapters; absent means none, and a present array is the
-    // exact enabled list. Every adapter is enabled here. Without a token the
+    // Every built-in web adapter is on with no setting here. Without a token the
     // GitHub adapter is limited to 60 requests/hour per egress IP and cannot
     // read private repositories, job logs, or discussions; an uncommented
-    // token whose variable is unset fails boot. The Discourse hosts are public
-    // forums verified to serve topic JSON keylessly. The x rewrite sends x.com
-    // status URLs to the third-party origin x.pcstyle.dev; remove it to keep
-    // those reads on x.com. See docs/product/operator/web-adapters.md.
-    "webAdapters": [
-      {
-        "id": "github",
-        "use": "github",
-        // "token": "{env:GITHUB_READ_TOKEN}",
-      },
-      { "id": "bluesky", "use": "bluesky" },
-      { "id": "npm", "use": "npm" },
-      { "id": "huggingface", "use": "huggingface" },
-      { "id": "arxiv", "use": "arxiv" },
-      { "id": "stackexchange", "use": "stackexchange" },
-      { "id": "crates", "use": "crates" },
-      { "id": "hackernews", "use": "hackernews" },
-      { "id": "doi", "use": "doi" },
-      {
-        "id": "forums",
-        "use": "discourse",
-        "hosts": [
-          "meta.discourse.org",
-          "community.openai.com",
-          "forum.cursor.com",
-          "community.vercel.com",
-          "community.n8n.io",
-          "forum.langchain.com",
-          "discuss.huggingface.co",
-          "discuss.pytorch.org",
-          "discuss.ray.io",
-          "discuss.streamlit.io",
-          "forums.developer.nvidia.com",
-          "users.rust-lang.org",
-          "internals.rust-lang.org",
-          "discuss.python.org",
-          "forums.swift.org",
-          "discuss.kotlinlang.org",
-          "discourse.julialang.org",
-          "discuss.ocaml.org",
-          "discourse.haskell.org",
-          "forum.golangbridge.org",
-          "discourse.llvm.org",
-          "forum.djangoproject.com",
-          "discuss.gradle.org",
-          "forum.godotengine.org",
-          "forum.babylonjs.com",
-          "forum.sublimetext.com",
-          "forum.obsidian.md",
-          "discourse.nixos.org",
-          "discussion.fedoraproject.org",
-          "discourse.ubuntu.com",
-          "discourse.gnome.org",
-          "discuss.kde.org",
-          "forum.manjaro.org",
-          "discuss.linuxcontainers.org",
-          "discourse.mozilla.org",
-          "community.fly.io",
-          "community.grafana.com",
-          "discuss.elastic.co",
-          "discuss.circleci.com",
-          "discuss.dgraph.io",
-          "community.letsencrypt.org",
-          "community.home-assistant.io",
-          "community.bitwarden.com",
-          "discuss.privacyguides.net",
-          "forum.syncthing.net",
-          "forum.restic.net",
-        ],
-      },
-      { "id": "devto", "use": "devto" },
-      { "id": "substack", "use": "substack" },
-      { "id": "advisories", "use": "osv" },
-      { "id": "wikipedia", "use": "wikipedia" },
-      { "id": "telegram", "use": "telegram" },
-      { "id": "lobsters", "use": "lobsters" },
-      { "id": "luma", "use": "luma" },
-      { "id": "linkedin", "use": "linkedin" },
-      {
-        "id": "x",
-        "use": "rewrite",
-        "hosts": ["x.com", "twitter.com"],
-        "pathPattern": "^/[^/]+/status/\\d+$",
-        "target": "https://x.pcstyle.dev{path}",
-      },
-    ],
+    // token whose variable is unset fails boot. Declared rewrites are tried
+    // before the built-ins. The x rewrite sends x.com status URLs to the
+    // third-party origin x.pcstyle.dev. See docs/product/operator/web-adapters.md.
+    // "webAdapters": {
+    //   "disabled": ["linkedin"],
+    //   "github": { "token": "{env:GITHUB_READ_TOKEN}" },
+    //   "discourse": { "hosts": ["meta.discourse.org"] },
+    //   "rewrites": {
+    //     "x": {
+    //       "hosts": ["x.com", "twitter.com"],
+    //       "pathPattern": "^/[^/]+/status/\\d+$",
+    //       "target": "https://x.pcstyle.dev{path}"
+    //     }
+    //   }
+    // },
+    // "webAdapters": false, // no adapter at all, built-in or declared
     // Enabling "bypass" makes per-Run permission bypass available instance-wide;
     // "read-only" caps the operator policy for one send (reads and plain
     // Workspace entry or exit, no edits, commands, or MCP). Omit this property

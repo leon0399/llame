@@ -33,10 +33,13 @@ import {
   type RawInstanceConfig,
   type RawMcpServerEntry,
   type RawModelEntry,
-  type RawWebAdapterEntry,
+  BUILT_IN_WEB_ADAPTER_NAMES,
   type WebAdapterConfig,
 } from './stead-config';
-import { BUILT_IN_DEFAULTS } from './stead-config-defaults';
+import {
+  BUILT_IN_DEFAULTS,
+  resolveBuiltInWebAdapters,
+} from './stead-config-defaults';
 import type {
   ModelRoleCandidate,
   ModelRoleConfig,
@@ -531,62 +534,47 @@ function resolveWebAdaptersConfig(
 
   if (value === undefined) return BUILT_IN_DEFAULTS.tools.webAdapters;
 
-  const resolved = new Array<WebAdapterConfig>();
-  const seenIds = new Set<string>();
+  if (value === false) return [];
 
-  for (const entry of value) {
-    resolved.push(resolveWebAdapterEntry(entry, seenIds, { env, credentials }));
-  }
+  const rewrites = Object.entries(value.rewrites ?? {}).map(([id, entry]) =>
+    resolveRewriteEntry(id, entry),
+  );
 
-  return resolved;
-}
+  const githubToken = resolveGithubToken(
+    value.github?.token,
+    'tools.webAdapters.github.token',
+    { env, credentials },
+  );
 
-function resolveWebAdapterEntry(
-  value: RawWebAdapterEntry,
-  seenIds: Set<string>,
-  { env, credentials }: LoaderContext,
-): WebAdapterConfig {
-  const { id } = value;
-  const entryPath = `tools.webAdapters[${id}]`;
-  assertAdapterFieldLiteral(id, `${entryPath}.id`);
+  const discourseHosts =
+    value.discourse === undefined
+      ? undefined
+      : resolveWebAdapterHosts(
+          value.discourse.hosts,
+          'tools.webAdapters.discourse',
+        );
 
-  if (seenIds.has(id)) {
-    throw new InstanceConfigError(`${entryPath}.id: duplicate adapter id`);
-  }
-
-  seenIds.add(id);
-
-  switch (value.use) {
-    case 'github': {
-      const token = resolveGithubToken(value.token, `${entryPath}.token`, {
-        env,
-        credentials,
-      });
-
-      return token === undefined
-        ? { id, use: 'github' }
-        : { id, use: 'github', token };
-    }
-
-    case 'discourse':
-      return {
-        id,
-        use: 'discourse',
-        hosts: resolveWebAdapterHosts(value.hosts, entryPath),
-      };
-    case 'rewrite':
-      return resolveRewriteEntry(value, id, entryPath);
-    default:
-      // Every other native adapter takes no field beyond its id.
-      return { id, use: value.use };
-  }
+  return [
+    ...rewrites,
+    ...resolveBuiltInWebAdapters({
+      disabled: value.disabled,
+      githubToken,
+      discourseHosts,
+    }),
+  ];
 }
 
 function resolveRewriteEntry(
-  value: Extract<RawWebAdapterEntry, { use: 'rewrite' }>,
   id: string,
-  entryPath: string,
+  value: { hosts: Array<string>; pathPattern?: string; target: string },
 ): WebAdapterConfig {
+  const entryPath = `tools.webAdapters.rewrites.${id}`;
+  assertAdapterFieldLiteral(id, entryPath);
+
+  if (BUILT_IN_WEB_ADAPTER_NAMES.some((name) => name === id)) {
+    throw new InstanceConfigError(`${entryPath}: key names a built-in adapter`);
+  }
+
   const hosts = resolveWebAdapterHosts(value.hosts, entryPath);
 
   const pathPattern = resolveWebAdapterPathPattern(

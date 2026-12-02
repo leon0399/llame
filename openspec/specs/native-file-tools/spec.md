@@ -2041,7 +2041,7 @@ promise that two reads of the same URL return the same text.
 ### Requirement: Web adapter contract is ordered, admitted, and fallible
 
 The web adapter plane SHALL be a static, code-owned ordered list selected by
-`tools.webAdapters`; an absent setting SHALL enable no adapter. Every entry
+`tools.webAdapters`; an absent setting MUST enable every built-in adapter. Every entry
 SHALL provide a pure synchronous `match` over the canonical source URL, a
 stable `id`, and one route kind, `native` or `rewrite`. A native route SHALL
 contact only fixed first-party origins; a rewrite route SHALL contact only its
@@ -4724,7 +4724,7 @@ the anchor and the selector as written.
 
 #### Scenario: Without the adapter the suffix wins
 
-- **WHEN** `tools.webAdapters` enables no GitHub adapter and the model reads `https://github.com/o/r/blob/main/f.ts:5-9#L10-L20`
+- **WHEN** `tools.webAdapters` disables the GitHub adapter and the model reads `https://github.com/o/r/blob/main/f.ts:5-9#L10-L20`
 - **THEN** the read applies `:5-9` to the generic render and drops the fragment
 
 ### Requirement: Chat locators route to the owner datastore before Machine resolution

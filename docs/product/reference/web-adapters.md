@@ -1,5 +1,5 @@
 ---
-summary: "What each configured web adapter claims and the document it renders"
+summary: "What each web adapter claims and the document it renders"
 read_when:
   - a web read reported method adapter and you need the shape of its content
   - you need to know whether a URL is read through an adapter

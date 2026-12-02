@@ -318,8 +318,8 @@ _Avoid_: plugin, connector
 An MCP server a Workspace declares, owned by the Chat bound to that Workspace.
 
 **Web adapter**:
-An operator-configured reader that renders a known site through that site's
-own interface instead of its web page.
+A reader that renders a known site through that site's own interface instead
+of its web page.
 
 **Derived locator**:
 A locator a web read reaches without the model naming it, such as a redirect
