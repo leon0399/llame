@@ -161,7 +161,10 @@ function readState(query: InventoryQuery) {
 /** The read's state on the main checkout's own line: it truncates there,
  *  with the whole phrase as its tooltip, instead of adding a line. */
 function ReadStatus({ query }: { query: InventoryQuery }) {
-  if (query.isPending) return <Spinner className="size-3 shrink-0" />;
+  // A first read that is paused offline is pending too, but it will not
+  // settle on its own; it says so instead of spinning.
+  if (query.isPending && query.fetchStatus !== "paused")
+    return <Spinner className="size-3 shrink-0" />;
 
   const state = readState(query);
 

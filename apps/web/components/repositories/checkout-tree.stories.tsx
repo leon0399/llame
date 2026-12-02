@@ -1,5 +1,14 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, screen, userEvent, waitFor, within } from "storybook/test";
+import { onlineManager } from "@tanstack/react-query";
+import {
+  expect,
+  fn,
+  screen,
+  spyOn,
+  userEvent,
+  waitFor,
+  within,
+} from "storybook/test";
 import type {
   CheckoutResponse,
   CheckoutWorktreeTreeResponse,
@@ -709,6 +718,11 @@ export const RefreshRegistrations: Story = {
 /** @summary the menu opens bound Chats by name in a new tab, with the lease Chat marked */
 export const ChatLinks: Story = {
   tags: ["ai-generated"],
+  beforeEach: () => {
+    const warn = spyOn(console, "warn");
+
+    return () => warn.mockRestore();
+  },
   play: async ({ canvasElement }) => {
     const view = await loaded(canvasElement);
     const menu = await openMenu(view, child.path);
@@ -716,6 +730,28 @@ export const ChatLinks: Story = {
     await expect(link).toHaveAttribute("href", "/chat/chat-1");
     await expect(link).toHaveAttribute("target", "_blank");
     await expect(within(link).getByText("Lease")).toBeVisible();
+    // The title measures inside its own menu-item row, not a sidebar's.
+    await expect(console.warn).not.toHaveBeenCalledWith(
+      expect.stringContaining("SidebarRowTitle must render inside"),
+    );
+  },
+};
+
+/** @summary a first read paused offline says so on the main checkout's line instead of spinning */
+export const FirstLoadOffline: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    onlineManager.setOnline(false);
+
+    return () => onlineManager.setOnline(true);
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await expect(
+      await view.findByText("Offline, showing registered checkouts"),
+    ).toBeVisible();
+    await expect(view.queryByRole("status")).not.toBeInTheDocument();
+    await expect(view.getByTitle("/worktrees/feature")).toBeVisible();
   },
 };
 
