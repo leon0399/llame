@@ -105,11 +105,16 @@ fn make_entry(
     })
 }
 
-fn failure_response(reason: FileFailureReason, message: impl Into<String>) -> GetEntryResponse {
+fn failure_response(
+    reason: FileFailureReason,
+    message: impl Into<String>,
+    canonical_path: Option<String>,
+) -> GetEntryResponse {
     GetEntryResponse {
         result: Some(get_entry_response::Result::Failure(failure(
             reason, message,
         ))),
+        canonical_path,
     }
 }
 
@@ -119,15 +124,18 @@ pub fn get_entry(context: &Context, path: &str) -> Result<GetEntryResponse, Stat
         context,
         &guarded.path,
         guarded.path.to_string_lossy().into_owned(),
-        Some(guarded.canonical.to_string_lossy().into_owned()),
+        guarded.canonical.to_str().map(str::to_owned),
     ) {
         Ok(entry) => GetEntryResponse {
             result: Some(get_entry_response::Result::Entry(entry)),
+            canonical_path: None,
         },
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-            failure_response(FileFailureReason::NotFound, error.to_string())
-        }
-        Err(error) => failure_response(FileFailureReason::Io, error.to_string()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => failure_response(
+            FileFailureReason::NotFound,
+            error.to_string(),
+            guarded.canonical.to_str().map(str::to_owned),
+        ),
+        Err(error) => failure_response(FileFailureReason::Io, error.to_string(), None),
     };
     context.guard().verify_unchanged(&guarded)?;
     Ok(response)

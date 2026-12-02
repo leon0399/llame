@@ -3,6 +3,7 @@ summary: "The exit_workspace tool: releases the owner's Chat binding so relative
 read_when:
   - you need to leave a Workspace and know what releasing it changes
   - you need to know when a binding ends without this call
+  - you need to know how a Workspace pin blocks a model exit
 spec: workspace-entry
 configured_by: ../../operator/native-files.md
 ---
@@ -27,6 +28,12 @@ A successful exit reports the released binding; no file changes.
 Exit releases the binding; a binding's lifetime and the other two ways it ends
 are described in
 [enter_workspace](enter-workspace.md#behavior).
+
+An active Workspace pin refuses a model `exit_workspace` call before it clears
+the binding. The first refused transition claims the model step's transition
+slot, and a later transition call in that step returns
+`workspace_transition_conflict`. An unavailable pin remains until the owner
+removes it from an idle Session.
 
 Exit never contacts the bound Machine. A binding is cleared while that
 Machine is unreachable, and a Machine Workspace is always released by this call.

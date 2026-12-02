@@ -72,7 +72,9 @@ locator validation, Workspace path projection or other Workspace re-check
 conditions, the native recovery fence, web-read header, call, body, and redirect
 bounds, Run step or call-timeout caps, or MCP environment isolation. The
 configured Machine, existing-directory checks, and `realpath` validation
-still apply.
+still apply. A Workspace pin is another ceiling in every permission mode,
+including `bypass`; bypass cannot move or widen it. The pin does not restrict
+`read`, Knowledge operations, or MCP calls.
 
 ## Recorded decisions
 

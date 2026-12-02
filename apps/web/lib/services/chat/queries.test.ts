@@ -62,6 +62,7 @@ describe("groupChatsByTimePeriod", () => {
 
     const grouped = groupChatsByTimePeriod([
       {
+        workspaceGeneration: 0,
         id: "chat-1",
         title: "Updated today",
         visibility: "private",
@@ -70,7 +71,7 @@ describe("groupChatsByTimePeriod", () => {
         lastMessage: null,
         modelSelection: null,
         projectId: null,
-        workspaceRoot: null,
+        workspace: { root: null, pin: null },
         archivedAt: null,
       },
     ]);
@@ -84,6 +85,7 @@ describe("groupChatsByTimePeriod", () => {
     const now = new Date();
 
     const chat = (id: string, updatedAt: Date): ChatResponse => ({
+      workspaceGeneration: 0,
       id,
       title: id,
       visibility: "private",
@@ -92,7 +94,7 @@ describe("groupChatsByTimePeriod", () => {
       lastMessage: null,
       modelSelection: null,
       projectId: null,
-      workspaceRoot: null,
+      workspace: { root: null, pin: null },
       archivedAt: null,
     });
 
@@ -114,6 +116,7 @@ describe("groupChatsByTimePeriod", () => {
     const now = new Date();
 
     const chat = (id: string, updatedAt: Date): ChatResponse => ({
+      workspaceGeneration: 0,
       id,
       title: id,
       visibility: "private",
@@ -122,7 +125,7 @@ describe("groupChatsByTimePeriod", () => {
       lastMessage: null,
       modelSelection: null,
       projectId: null,
-      workspaceRoot: null,
+      workspace: { root: null, pin: null },
       archivedAt: null,
     });
 
@@ -514,7 +517,7 @@ describe("useChatQuery", () => {
       id: "c1",
       title: "Chat",
       visibility: "private",
-      workspaceRoot: "/home/operator/projects/llame",
+      workspace: { root: "/home/operator/projects/llame", pin: null },
     };
 
     fetchMock.mockResolvedValue(jsonResponse(chat));

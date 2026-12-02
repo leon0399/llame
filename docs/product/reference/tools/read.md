@@ -287,6 +287,10 @@ anything exists there. A daemon that cannot start
 or answer fails the read with `machine_unavailable`, and the read never falls
 back to the worker process.
 
+A Workspace pin does not restrict `read`, including a path outside the pinned
+Workspace. The existing permission group and locator authority still decide the
+call.
+
 A trailing separator is accepted on a directory path. On any other target it
 fails with `not_found`, and the target is not read.
 

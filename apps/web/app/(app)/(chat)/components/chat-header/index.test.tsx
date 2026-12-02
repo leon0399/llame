@@ -39,6 +39,7 @@ function chatRow(
   overrides: Partial<ChatListItemResponse> & Pick<ChatListItemResponse, "id">,
 ): ChatListItemResponse {
   return {
+    workspaceGeneration: 0,
     ownerUserId: "u1",
     title: null,
     visibility: "private",
@@ -46,7 +47,7 @@ function chatRow(
     updatedAt: "2026-01-01T00:00:00.000Z",
     archivedAt: null,
     projectId: null,
-    workspaceRoot: null,
+    workspace: { root: null, pin: null },
     modelSelection: null,
     lastMessage: null,
     runningJobs: 0,

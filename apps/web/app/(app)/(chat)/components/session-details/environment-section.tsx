@@ -15,9 +15,9 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 
+import { Button } from "@workspace/ui/components/button";
 import {
   SidebarMenu,
-  SidebarMenuAction,
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
@@ -72,6 +72,8 @@ export interface EnvironmentSectionProps {
   chatLoaded: boolean;
   /** Canonical root of the Chat's Workspace binding; null when unbound. */
   workspaceRoot: string | null;
+  /** Optional owner action beside Copy, including unpinning an unavailable root. */
+  workspaceAction?: ReactNode;
   /** The checkout that root is; null when it is none, undefined while the
    *  checkout and repository reads settle. */
   checkout: EnvironmentCheckout | null | undefined;
@@ -215,22 +217,39 @@ function MachineRow({
 
 /**
  * The Workspace root as the path a terminal takes there. The row only states
- * it; its one action copies it — or, for a Machine root, offers the path on
- * that Machine and the `machine://` locator the tools take.
+ * it. Copy offers the Machine path or locator, followed by the owner's pin
+ * action. An unavailable root retains its recovery action without Copy.
  */
-function WorkspaceRow({ workspaceRoot }: { workspaceRoot: string }) {
-  const path = machinePathFromRoot(workspaceRoot) ?? workspaceRoot;
+function WorkspaceRow({
+  workspaceRoot,
+  workspaceAction,
+}: Pick<EnvironmentSectionProps, "workspaceRoot" | "workspaceAction">) {
+  const path =
+    workspaceRoot === null
+      ? null
+      : (machinePathFromRoot(workspaceRoot) ?? workspaceRoot);
 
   return (
     <SidebarMenuItem>
-      <span className="flex h-8 min-w-0 items-center gap-2 pr-8 pl-2 text-sm [&>svg]:size-4 [&>svg]:shrink-0">
-        <FolderIcon />
-        <span className="truncate font-mono text-xs">{path}</span>
-      </span>
-      <CopyPathButton
-        location={workspaceRoot}
-        trigger={<SidebarMenuAction />}
-      />
+      <div className="flex items-center gap-1 pr-1">
+        <span className="flex h-8 min-w-0 flex-1 items-center gap-2 px-2 text-sm [&>svg]:size-4 [&>svg]:shrink-0">
+          <FolderIcon />
+          {path === null ? (
+            <span className="truncate text-muted-foreground">No Workspace</span>
+          ) : (
+            <span className="truncate font-mono text-xs" title={path}>
+              {path}
+            </span>
+          )}
+        </span>
+        {workspaceRoot === null ? null : (
+          <CopyPathButton
+            location={workspaceRoot}
+            trigger={<Button variant="ghost" size="icon-sm" />}
+          />
+        )}
+        {workspaceAction}
+      </div>
     </SidebarMenuItem>
   );
 }
@@ -431,9 +450,8 @@ function ProjectRow({ project }: { project: EnvironmentProject }) {
 }
 
 /** Where a bound Chat runs, the repository it is in when the root is a
- *  registered checkout, the live git state, and its Workspace path. */
+ *  registered checkout, and the live git state. */
 function BoundRows({
-  workspaceRoot,
   checkout,
   gitState,
   machineName,
@@ -442,9 +460,7 @@ function BoundRows({
 }: Pick<
   EnvironmentSectionProps,
   "checkout" | "gitState" | "machineName" | "machine" | "machineLoading"
-> & {
-  workspaceRoot: string;
-}) {
+>) {
   return (
     <>
       {machineName === undefined ? (
@@ -461,7 +477,6 @@ function BoundRows({
         gitState={gitState}
         worktree={checkout?.kind === "worktree"}
       />
-      <WorkspaceRow workspaceRoot={workspaceRoot} />
     </>
   );
 }
@@ -505,13 +520,11 @@ export function EnvironmentSection(props: EnvironmentSectionProps) {
   return (
     <SidebarMenu>
       <ProjectSlot project={props.project} />
-      {workspaceRoot === null ? (
-        <StaticRow icon={<FolderIcon />} muted>
-          No Workspace
-        </StaticRow>
-      ) : (
-        <BoundRows {...props} workspaceRoot={workspaceRoot} />
-      )}
+      {workspaceRoot === null ? null : <BoundRows {...props} />}
+      <WorkspaceRow
+        workspaceRoot={workspaceRoot}
+        workspaceAction={props.workspaceAction}
+      />
     </SidebarMenu>
   );
 }

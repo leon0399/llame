@@ -93,6 +93,29 @@ export const SteerRow: Story = {
 };
 
 /**
+ * A preview keeps the message's own line breaks instead of collapsing them
+ * into one run-on line; the row still clamps it to two lines.
+ *
+ * @summary a multi-line item keeps its line breaks in the preview
+ */
+export const MultilineRow: Story = {
+  tags: ["ai-generated"],
+  args: {
+    items: [item("s1", "steer", "use the other table\nthen re-run it")],
+  },
+  play: async ({ canvas }) => {
+    const preview = within(canvas.getByRole("listitem")).getByText(
+      /use the other table/,
+    );
+
+    await expect(preview.textContent).toBe(
+      "use the other table\nthen re-run it",
+    );
+    await expect(getComputedStyle(preview).whiteSpace).toBe("pre-wrap");
+  },
+};
+
+/**
  * An interrupt item is already stopping the step; the owner can still edit or
  * delete it before the Run delivers it.
  *

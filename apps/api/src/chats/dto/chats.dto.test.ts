@@ -1,4 +1,8 @@
-import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
+import {
+  ArgumentMetadata,
+  BadRequestException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { type Chat, type Message } from '../../db/schema';
 import { chatDeliveryRow } from '../../testing/chat-delivery-rows';
 import {
@@ -100,6 +104,7 @@ describe('toChatResponse', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
       artifactSeq: 0,
       workspaceTold: null,
       workspaceToldFrom: null,
@@ -160,6 +165,34 @@ describe('toChatResponse', () => {
     expect(response.modelSelection).not.toHaveProperty('hold');
     expect(response.modelSelection).not.toHaveProperty('revision');
   });
+
+  it('projects the owner-only Workspace generation and pin state', () => {
+    const response = toChatResponse(
+      ownerChat({
+        workspaceRoot: 'machine://devbox/srv/app',
+        workspaceExecutorId: 'devbox',
+        workspaceGeneration: 4,
+        workspacePin: 'workspace-write',
+      }),
+    );
+
+    expect(response.workspaceGeneration).toBe(4);
+    expect(response.workspace).toEqual({
+      root: 'machine://devbox/srv/app',
+      pin: 'workspace-write',
+    });
+  });
+
+  it('projects an unavailable Workspace pin without exposing a root', () => {
+    const response = toChatResponse(
+      ownerChat({
+        workspaceGeneration: 5,
+        workspacePin: 'workspace-write',
+      }),
+    );
+
+    expect(response.workspace).toEqual({ root: null, pin: 'workspace-write' });
+  });
 });
 
 describe('UpdateChatDto', () => {
@@ -173,6 +206,30 @@ describe('UpdateChatDto', () => {
     type: 'body',
     metatype: UpdateChatDto,
   };
+
+  it('rejects an explicit null Workspace patch', async () => {
+    await expect(
+      pipe.transform({ workspace: null }, metadata),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it.each(['workspace-only', 'active', '', false, undefined])(
+    'rejects unsupported Workspace mode %s',
+    async (pin) => {
+      await expect(
+        pipe.transform({ workspace: { generation: 1, pin } }, metadata),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    },
+  );
+
+  it.each(['workspace-write', null])(
+    'accepts Workspace mode %s',
+    async (pin) => {
+      await expect(
+        pipe.transform({ workspace: { generation: 1, pin } }, metadata),
+      ).resolves.toMatchObject({ workspace: { generation: 1, pin } });
+    },
+  );
 
   it('accepts a valid title and an absent title', async () => {
     await expect(
@@ -192,6 +249,47 @@ describe('UpdateChatDto', () => {
       pipe.transform({ visibility: 'public' }, metadata),
     ).resolves.toMatchObject({ visibility: 'public' });
     await expect(pipe.transform({}, metadata)).resolves.toEqual({});
+  });
+
+  it('rejects a schema-fuzzed fractional generation with a valid pin', async () => {
+    await expect(
+      pipe.transform(
+        { workspace: { generation: 2.1135933558841823e-135, pin: null } },
+        metadata,
+      ),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
+  it('accepts a generation for pinning and unpinning', async () => {
+    await expect(
+      pipe.transform(
+        { workspace: { generation: 4, pin: 'workspace-write' } },
+        metadata,
+      ),
+    ).resolves.toMatchObject({
+      workspace: { generation: 4, pin: 'workspace-write' },
+    });
+    await expect(
+      pipe.transform({ workspace: { generation: 4, pin: null } }, metadata),
+    ).resolves.toMatchObject({
+      workspace: { generation: 4, pin: null },
+    });
+  });
+
+  it('rejects an invalid Workspace pin generation', async () => {
+    for (const workspace of [
+      {},
+      { generation: -1 },
+      { generation: 1.5 },
+      { generation: '4' },
+      { generation: 4 },
+      { generation: 4, pin: 'yes' },
+      { generation: 4, pin: 'workspace-write', root: '/srv/app' },
+    ]) {
+      await expect(
+        pipe.transform({ workspace }, metadata),
+      ).rejects.toMatchObject({ status: 400 });
+    }
   });
 
   it('rejects an explicit null visibility (would violate the NOT NULL column — 400, not a 500)', async () => {

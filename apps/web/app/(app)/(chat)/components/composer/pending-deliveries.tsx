@@ -130,7 +130,9 @@ function PendingRow(props: RowActionsProps) {
           ? "Compact"
           : MODE_LABEL[props.item.mode]}
       </span>
-      <span className="line-clamp-2 min-w-0 flex-1 text-sm break-words">
+      {/* The preview is the message as written: `pre-wrap` keeps its line
+       *  breaks, which `line-clamp` then bounds to two lines. */}
+      <span className="line-clamp-2 min-w-0 flex-1 text-sm break-words whitespace-pre-wrap">
         {previewText(props.item)}
       </span>
       <RowActions {...props} />

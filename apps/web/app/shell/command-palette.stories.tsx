@@ -17,13 +17,14 @@ function recentChat(
     Partial<ChatListItemResponse>,
 ): ChatListItemResponse {
   return {
+    workspaceGeneration: 0,
     ownerUserId: "user-1",
     visibility: "private",
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
     archivedAt: null,
     projectId: null,
-    workspaceRoot: null,
+    workspace: { root: null, pin: null },
     modelSelection: null,
     lastMessage: null,
     runningJobs: 0,

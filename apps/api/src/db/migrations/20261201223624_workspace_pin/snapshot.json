@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "9",
+  "dialect": "postgres",
+  "id": "db016545-3998-479e-a386-8ca5c47451de",
+  "prevIds": ["46e8717f-f3de-4d37-a3ed-f349e33d014a"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "chats", "workspace_pin"],
+      "writes": [
+        "s|col|public.chats.workspace_pin",
+        "n|col|public.chats.workspace_pin",
+        "e|col|public.chats.workspace_pin"
+      ],
+      "reads": ["n|tbl|public.chats", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "chats",
+        "name": "workspace_pin",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

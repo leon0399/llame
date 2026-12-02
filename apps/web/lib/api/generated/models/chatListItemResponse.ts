@@ -7,6 +7,7 @@
  */
 import type { ChatListItemResponseVisibility } from "./chatListItemResponseVisibility";
 import type { ChatModelSelectionResponse } from "./chatModelSelectionResponse";
+import type { ChatWorkspaceResponse } from "./chatWorkspaceResponse";
 
 export interface ChatListItemResponse {
   id: string;
@@ -20,11 +21,10 @@ export interface ChatListItemResponse {
   archivedAt: string | null;
   /** @nullable */
   projectId: string | null;
-  /**
-   * Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding.
-   * @nullable
-   */
-  workspaceRoot: string | null;
+  /** Owner-only Chat Workspace. */
+  workspace: ChatWorkspaceResponse;
+  /** @minimum 0 */
+  workspaceGeneration: number;
   /**
    * The model selection the Chat stores for its next send; null when none.
    * @nullable

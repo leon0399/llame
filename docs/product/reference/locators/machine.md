@@ -102,6 +102,10 @@ With no Workspace bound, they are `machines.default`'s paths. Instruction
 files, prompt imports, and a Workspace's skills come from the Machine, and its
 Workspace MCP servers run there.
 
+A Workspace pin can narrow Machine `edit`, `write`, and `bash` calls before
+dispatch. It does not change the Machine user's authority or confine the Bash
+process. See [Workspace pin](../tools/enter-workspace.md#workspace-pin).
+
 An unreachable Machine does not detach its Workspace: its binding persists and
 only operations targeting it fail, with one narrated unavailability and one
 recovery. A Machine the operator removed detaches the Workspace as

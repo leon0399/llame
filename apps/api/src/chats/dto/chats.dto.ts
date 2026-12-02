@@ -1,4 +1,8 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiProperty,
+  ApiPropertyOptional,
+} from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
@@ -34,6 +38,10 @@ import {
 } from './chat-deliveries.dto';
 import { withoutRetainedMedia } from '../retained-media-egress';
 import { withoutProviderMetadata } from '../provider-metadata-egress';
+import {
+  ChatWorkspaceResponse,
+  WorkspacePinUpdateDto,
+} from './workspace-pin.dto';
 
 // PATCH /api/v1/chats/:id — partial update. Every field optional; only provided fields
 // are applied.
@@ -88,6 +96,18 @@ export class UpdateChatDto {
   @IsOptional()
   @IsBoolean()
   archived?: boolean;
+
+  // Pin or unpin the current Workspace. Both changes carry the generation the
+  // owner read, so removal after detach remains compare-and-set. Absent leaves
+  // the pin unchanged.
+  @ApiPropertyOptional({
+    type: () => WorkspacePinUpdateDto,
+    description: 'Set or remove the Workspace pin at this generation.',
+  })
+  @ValidateIf((o: UpdateChatDto) => o.workspace !== undefined)
+  @ValidateNested()
+  @Type(() => WorkspacePinUpdateDto)
+  workspace?: WorkspacePinUpdateDto;
 }
 
 /**
@@ -221,6 +241,7 @@ export class ChatModelSelectionResponse {
   hold?: ChatFallbackHoldResponse;
 }
 
+@ApiExtraModels(ChatWorkspaceResponse)
 export class ChatResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
@@ -252,15 +273,14 @@ export class ChatResponse {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   projectId!: string | null;
 
-  // The canonical absolute root of the current Workspace binding. This field
-  // is owner-only and null when the Chat has no active binding.
   @ApiProperty({
-    type: String,
-    nullable: true,
-    description:
-      'Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding.',
+    type: () => ChatWorkspaceResponse,
+    description: 'Owner-only Chat Workspace.',
   })
-  workspaceRoot!: string | null;
+  workspace!: ChatWorkspaceResponse;
+
+  @ApiProperty({ type: 'integer', minimum: 0 })
+  workspaceGeneration!: number;
 
   // The Chat's stored model selection (openspec `model-roles`): what a send
   // that names no selector continues with. Null when the Chat never stored
@@ -301,7 +321,8 @@ export function toChatResponse(chat: Chat): ChatResponse {
     updatedAt: chat.updatedAt,
     archivedAt: chat.archivedAt,
     projectId: chat.projectId,
-    workspaceRoot: chat.workspaceRoot,
+    workspace: { root: chat.workspaceRoot, pin: chat.workspacePin },
+    workspaceGeneration: chat.workspaceGeneration,
     modelSelection:
       chat.modelSelection === null
         ? null

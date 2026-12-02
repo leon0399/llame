@@ -58,6 +58,7 @@ import {
 import {
   WORKSPACE_DETACH_REASONS,
   type WorkspaceDetachReason,
+  type ChatWorkspace,
 } from './workspace-binding';
 
 /* ------------------------------------------------------------------ *
@@ -146,6 +147,20 @@ const renderWorkspaceDetachTemplate = loadPackagedTemplate<{
   readonly reason: WorkspaceDetachReason;
   readonly machine?: string;
 }>(__dirname, 'workspace-detach');
+
+const renderWorkspacePinTemplate = loadPackagedTemplate<{
+  readonly active: boolean;
+}>(__dirname, 'workspace-pin');
+
+export function workspacePinNotice(runId: string, workspace: ChatWorkspace) {
+  return createRenderedContextItem({
+    producer: 'workspace',
+    form: 'notice',
+    runId,
+    payload: { pin: workspace.pin },
+    body: renderWorkspacePinTemplate({ active: workspace.root !== null }),
+  });
+}
 
 /**
  * The `workspace_told` value: the current Machine on its own line, then the

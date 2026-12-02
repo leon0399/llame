@@ -13,38 +13,46 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
-import { type WorkspaceDetachReason } from './workspace-binding';
+import {
+  type WorkspaceDetachReason,
+  type WorkspacePin,
+} from './workspace-binding';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
-const describeIfDb = TEST_DB_URL ? describe : describe.skip;
+
+if (TEST_DB_URL === undefined)
+  throw new Error('Integration setup did not provision TEST_DATABASE_URL');
 
 type WorkspaceRow = {
   workspaceRoot: string | null;
   workspaceExecutorId: string | null;
   workspaceGeneration: number;
+  workspacePin: WorkspacePin | null;
   workspaceTold: string | null;
   workspaceToldFrom: string | null;
   workspaceToldAvailable: boolean | null;
   workspaceDetachReason: string | null;
 };
 
-describeIfDb('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
+describe('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
   let sql: Sql;
   let db: Db;
   let tenantDb: TenantDbService;
   const owner = crypto.randomUUID();
+  const otherOwner = crypto.randomUUID();
   let chatId: string;
   let runId: string;
   let startedSequence: number;
 
   beforeAll(async () => {
-    sql = postgres(TEST_DB_URL!, {
-      max: 2,
-      ssl: /sslmode=require/.test(TEST_DB_URL!) ? 'require' : false,
+    sql = postgres(TEST_DB_URL, {
+      max: 4,
+      ssl: /sslmode=require/.test(TEST_DB_URL) ? 'require' : false,
     });
     db = drizzle({ client: sql });
     tenantDb = new TenantDbService(db);
     await sql`INSERT INTO users (id, name, email) VALUES (${owner}, 'Workspace binding', ${`${owner}@test.com`})`;
+    await sql`INSERT INTO users (id, name, email) VALUES (${otherOwner}, 'Other owner', ${`${otherOwner}@test.com`})`;
   });
 
   beforeEach(async () => {
@@ -110,6 +118,7 @@ describeIfDb('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
           workspaceRoot: schema.chats.workspaceRoot,
           workspaceExecutorId: schema.chats.workspaceExecutorId,
           workspaceGeneration: schema.chats.workspaceGeneration,
+          workspacePin: schema.chats.workspacePin,
           workspaceTold: schema.chats.workspaceTold,
           workspaceToldFrom: schema.chats.workspaceToldFrom,
           workspaceToldAvailable: schema.chats.workspaceToldAvailable,
@@ -195,6 +204,7 @@ describeIfDb('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
       workspaceTold: null,
       workspaceToldFrom: null,
       workspaceToldAvailable: null,
@@ -320,6 +330,7 @@ describeIfDb('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
       workspaceTold: null,
       workspaceToldFrom: null,
       workspaceToldAvailable: null,
@@ -369,5 +380,448 @@ describeIfDb('WorkspaceBindingRepository — PostgreSQL lifecycle', () => {
       workspaceRoot: root,
       workspaceGeneration: 1,
     });
+  });
+
+  it('persists pin changes and refuses stale generations and cross-owner reads and writes', async () => {
+    await enter('machine://executor-a/work/pinned');
+    await tenantDb.runAs(owner, (tx) =>
+      new RunsRepository(tx).markFinished(runId, owner, 'completed'),
+    );
+
+    const change = (userId: string, generation: number, pinned: boolean) =>
+      tenantDb.runAs(userId, (tx) =>
+        new WorkspaceBindingRepository(tx).setWorkspacePin({
+          chatId,
+          ownerUserId: userId,
+          expectedGeneration: generation,
+          pinned,
+        }),
+      );
+
+    await expect(change(owner, 0, true)).resolves.toEqual({
+      status: 'stale_generation',
+    });
+    await expect(change(owner, 1, true)).resolves.toMatchObject({
+      status: 'pinned',
+    });
+    expect((await readWorkspace()).workspacePin).toEqual('workspace-write');
+    await expect(
+      tenantDb.runAs(otherOwner, (tx) =>
+        new ChatsRepository(tx).findById(chatId, otherOwner),
+      ),
+    ).resolves.toBeUndefined();
+    await expect(change(otherOwner, 1, false)).resolves.toEqual({
+      status: 'not_found',
+    });
+    // RLS also refuses a caller that supplies the owner's identifier to the repository.
+    await expect(
+      tenantDb.runAs(otherOwner, (tx) =>
+        new WorkspaceBindingRepository(tx).setWorkspacePin({
+          chatId,
+          ownerUserId: owner,
+          expectedGeneration: 1,
+          pinned: false,
+        }),
+      ),
+    ).resolves.toEqual({ status: 'not_found' });
+    await expect(change(owner, 0, false)).resolves.toEqual({
+      status: 'stale_generation',
+    });
+    expect((await readWorkspace()).workspacePin).toBe('workspace-write');
+    await expect(change(owner, 1, false)).resolves.toEqual({
+      status: 'unpinned',
+      workspacePin: null,
+    });
+    expect((await readWorkspace()).workspacePin).toBeNull();
+  });
+
+  it('rejects stale owner mutations after A to B to A', async () => {
+    const root = 'machine://executor-a/work/a';
+    await enter(root);
+    await enter('machine://executor-a/work/b');
+    await enter(root);
+    await tenantDb.runAs(owner, (tx) =>
+      new RunsRepository(tx).markFinished(runId, owner, 'completed'),
+    );
+    expect(await readWorkspace()).toMatchObject({
+      workspaceRoot: root,
+      workspaceGeneration: 3,
+    });
+    await expect(
+      tenantDb.runAs(owner, (tx) =>
+        new WorkspaceBindingRepository(tx).setWorkspacePin({
+          chatId,
+          ownerUserId: owner,
+          expectedGeneration: 1,
+          pinned: true,
+        }),
+      ),
+    ).resolves.toEqual({ status: 'stale_generation' });
+  });
+
+  it.each(['queued', 'awaiting_jobs', 'awaiting_quota'] as const)(
+    'freezes owner changes while a %s Run remains nonterminal',
+    async (status) => {
+      await enter('machine://executor-a/work/pinned');
+      await tenantDb.runAs(owner, async (tx) => {
+        await tx
+          .update(schema.chats)
+          .set({ workspacePin: 'workspace-write' })
+          .where(eq(schema.chats.id, chatId));
+        await tx
+          .update(schema.runs)
+          .set({ status })
+          .where(eq(schema.runs.id, runId));
+      });
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId,
+            ownerUserId: owner,
+            expectedGeneration: 1,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'busy' });
+      expect(await readWorkspace()).toMatchObject({
+        workspaceRoot: 'machine://executor-a/work/pinned',
+        workspacePin: 'workspace-write',
+      });
+    },
+  );
+
+  it.each(['pin', 'admission'] as const)(
+    'orders concurrent %s first against the other transaction',
+    async (first) => {
+      await enter('machine://executor-a/work/pinned');
+      await tenantDb.runAs(owner, (tx) =>
+        new RunsRepository(tx).markFinished(runId, owner, 'completed'),
+      );
+
+      const message = await tenantDb.runAs(owner, (tx) =>
+        new MessagesRepository(tx).create({
+          chatId,
+          role: 'user',
+          senderUserId: owner,
+          parts: [{ type: 'text', text: 'Queued turn' }],
+        }),
+      );
+
+      const pin = (tx: Db) =>
+        new WorkspaceBindingRepository(tx).setWorkspacePin({
+          chatId,
+          ownerUserId: owner,
+          expectedGeneration: 1,
+          pinned: true,
+        });
+
+      const admit = (tx: Db) =>
+        new RunsRepository(tx).create({
+          chatId,
+          userId: owner,
+          messageId: message.id,
+          modelId: 'pin-concurrency',
+        });
+
+      let release!: () => void;
+      let locked!: () => void;
+
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      const ready = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+
+      const label = `workspace-pin-${crypto.randomUUID()}`;
+
+      const firstTransaction = tenantDb.runAs(owner, async (tx) => {
+        const result = first === 'pin' ? await pin(tx) : await admit(tx);
+        locked();
+        await held;
+
+        return result;
+      });
+
+      await ready;
+
+      const secondTransaction = tenantDb.runAs(owner, async (tx) => {
+        await tx.execute(
+          sqlStatement`select set_config('application_name', ${label}, true)`,
+        );
+
+        return first === 'pin' ? admit(tx) : pin(tx);
+      });
+
+      try {
+        await vi.waitFor(async () => {
+          const blocked =
+            await sql`select 1 from pg_stat_activity where application_name = ${label} and wait_event_type = 'Lock'`;
+
+          expect(blocked).toHaveLength(1);
+        });
+      } finally {
+        release();
+      }
+
+      const results = await Promise.all([firstTransaction, secondTransaction]);
+      const accepted = results.find((result) => 'messageId' in result);
+
+      const changed = results.find(
+        (result) => 'status' in result && !('messageId' in result),
+      );
+
+      expect(changed).toMatchObject({
+        status: first === 'pin' ? 'pinned' : 'busy',
+      });
+      expect(accepted).toMatchObject({ status: 'queued' });
+      expect(accepted).not.toHaveProperty('workspacePin');
+      expect((await readWorkspace()).workspacePin).toBe(
+        first === 'pin' ? 'workspace-write' : null,
+      );
+
+      if (accepted === undefined || !('id' in accepted))
+        throw new Error('No admitted Run');
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId,
+            ownerUserId: owner,
+            expectedGeneration: 1,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'busy' });
+
+      const recovered = await tenantDb.runAs(owner, (tx) =>
+        new RunsRepository(tx).findById(accepted.id, owner),
+      );
+
+      expect(recovered).not.toHaveProperty('workspacePin');
+    },
+  );
+
+  it('serializes pin changes with Run admission and keeps a detached pin unavailable', async () => {
+    const pinnedChatId = crypto.randomUUID();
+    let pinnedRunId: string | undefined;
+    let pinnedDeliverySequence: number | undefined;
+
+    try {
+      const seeded = await tenantDb.runAs(owner, async (tx) => {
+        const chat = await new ChatsRepository(tx).createIfAbsent({
+          id: pinnedChatId,
+          ownerUserId: owner,
+          title: 'Pinned workspace',
+        });
+
+        if (chat === undefined) {
+          throw new Error('Pinned workspace integration Chat was not created');
+        }
+
+        await expect(
+          new WorkspaceBindingRepository(tx).bindAtCreation({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            executorId: 'executor-a',
+            root: 'machine://executor-a/work/pinned',
+          }),
+        ).resolves.toEqual({ status: 'bound', generation: 1 });
+
+        await expect(
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            expectedGeneration: 1,
+            pinned: true,
+          }),
+        ).resolves.toEqual({
+          status: 'pinned',
+          workspacePin: 'workspace-write',
+        });
+
+        const message = await new MessagesRepository(tx).create({
+          chatId: pinnedChatId,
+          role: 'user',
+          senderUserId: owner,
+          parts: [{ type: 'text', text: 'Pin this workspace.' }],
+        });
+
+        const run = await new RunsRepository(tx).create({
+          chatId: pinnedChatId,
+          userId: owner,
+          messageId: message.id,
+          modelId: 'workspace-pin-test',
+        });
+
+        const started = await new RunsRepository(tx).markStarted(run.id, owner);
+
+        if (started === undefined) {
+          throw new Error('Pinned workspace integration Run did not start');
+        }
+
+        const event = await new RunEventsRepository(tx).append(
+          run.id,
+          'run.started',
+        );
+
+        return { run, sequence: event.sequence };
+      });
+
+      pinnedRunId = seeded.run.id;
+      pinnedDeliverySequence = seeded.sequence;
+      expect(seeded.run).not.toHaveProperty('workspacePin');
+
+      await expect(
+        tenantDb.runAs(otherOwner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId: pinnedChatId,
+            ownerUserId: otherOwner,
+            expectedGeneration: 1,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'not_found' });
+
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            expectedGeneration: 1,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'busy' });
+
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).enter({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            runId: seeded.run.id,
+            deliverySequence: seeded.sequence,
+            executorId: 'executor-a',
+            root: 'machine://executor-a/work/other',
+          }),
+        ),
+      ).resolves.toEqual({ status: 'fence_lost' });
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).exit({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            runId: seeded.run.id,
+            deliverySequence: seeded.sequence,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'fence_lost' });
+
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).detach({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            runId: pinnedRunId!,
+            deliverySequence: pinnedDeliverySequence!,
+            expectedGeneration: 1,
+            reason: 'root_missing',
+          }),
+        ),
+      ).resolves.toBe('detached');
+
+      const detached = await tenantDb.runAs(owner, async (tx) => {
+        const [chat] = await tx
+          .select({
+            workspaceRoot: schema.chats.workspaceRoot,
+            workspaceExecutorId: schema.chats.workspaceExecutorId,
+            workspaceGeneration: schema.chats.workspaceGeneration,
+            workspacePin: schema.chats.workspacePin,
+          })
+          .from(schema.chats)
+          .where(
+            and(
+              eq(schema.chats.id, pinnedChatId),
+              eq(schema.chats.ownerUserId, owner),
+            ),
+          )
+          .limit(1);
+
+        return { chat };
+      });
+
+      expect(detached.chat).toMatchObject({
+        workspaceRoot: null,
+        workspaceExecutorId: null,
+        workspaceGeneration: 2,
+        workspacePin: 'workspace-write',
+      });
+      await tenantDb.runAs(owner, (tx) =>
+        new RunsRepository(tx).markFinished(pinnedRunId!, owner, 'failed'),
+      );
+
+      const laterRun = await tenantDb.runAs(owner, async (tx) => {
+        await new WorkspaceBindingRepository(tx).setTold({
+          chatId: pinnedChatId,
+          ownerUserId: owner,
+          told: null,
+          toldFrom: null,
+          clearDetachReason: true,
+        });
+
+        const message = await new MessagesRepository(tx).create({
+          chatId: pinnedChatId,
+          role: 'user',
+          senderUserId: owner,
+          parts: [{ type: 'text', text: 'Continue after detach' }],
+        });
+
+        return new RunsRepository(tx).create({
+          chatId: pinnedChatId,
+          userId: owner,
+          messageId: message.id,
+          modelId: 'workspace-pin-test',
+        });
+      });
+
+      expect(laterRun).not.toHaveProperty('workspacePin');
+
+      const unavailable = await tenantDb.runAs(owner, (tx) =>
+        new ChatsRepository(tx).findById(pinnedChatId, owner),
+      );
+
+      expect(unavailable).toMatchObject({
+        workspaceRoot: null,
+        workspacePin: 'workspace-write',
+      });
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            expectedGeneration: 2,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'busy' });
+      await tenantDb.runAs(owner, (tx) =>
+        new RunsRepository(tx).markFinished(laterRun.id, owner, 'completed'),
+      );
+
+      await expect(
+        tenantDb.runAs(owner, (tx) =>
+          new WorkspaceBindingRepository(tx).setWorkspacePin({
+            chatId: pinnedChatId,
+            ownerUserId: owner,
+            expectedGeneration: 2,
+            pinned: false,
+          }),
+        ),
+      ).resolves.toEqual({ status: 'unpinned', workspacePin: null });
+    } finally {
+      await tenantDb.runAs(owner, (tx) =>
+        new ChatsRepository(tx).deleteById(pinnedChatId, owner),
+      );
+    }
   });
 });

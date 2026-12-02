@@ -67,6 +67,7 @@ const row: ChatJob = {
 
 function lockedChat(): Chat {
   return {
+    workspacePin: null,
     id: row.chatId,
     ownerUserId: row.ownerUserId,
     title: null,

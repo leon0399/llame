@@ -55,6 +55,7 @@ const model: SystemModelCatalogEntry = {
 };
 
 const chat: Chat = {
+  workspacePin: null,
   id: 'chat-id',
   ownerUserId: 'user-id',
   title: null,

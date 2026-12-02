@@ -49,17 +49,20 @@ Tools are named `mcp__<server>__<tool>`.
 
 An exact allowlist entry or a namespace wildcard selects safely admitted MCP
 identities for a Run; it does not attest to an operation's effects. Remote
-annotations grant no authority, and every MCP call also requires an applicable
-permission group, which is named for the exact tool id: a missing or rejecting
-group refuses the call. Write, send, delete, execute, financial, and
-administrative operations are allowed only when the source is allowlisted and
-the call passes its permission group.
+annotations grant no authority. In `default` mode, each MCP call requires an
+applicable permission group named for the exact tool id. A missing or rejecting
+group refuses the call. The source must also be allowlisted. See
+[tool-call permissions](../../operator/tool-call-permissions.md) for mode rules.
 
 The worker records each MCP dispatch before invoking it. On queue redelivery a
 Run with a recorded attempt fails as `outcome_unknown` without re-running its
 model loop: open calls settle from durable results where present, and no
 recorded operation is invoked again. MCP calls have no automatic retry. See
 [Unknown outcome](../mutation-recovery.md#unknown-outcome).
+
+A Workspace pin does not restrict MCP calls or change permission-mode rules.
+`default` requires the call's permission group. `read-only` refuses MCP calls.
+`bypass` skips permission-group evaluation, not the tool allowlist.
 
 ## Configured by
 

@@ -39,6 +39,7 @@ const chat: Chat = {
   workspaceRoot: null,
   workspaceExecutorId: null,
   workspaceGeneration: 0,
+  workspacePin: null,
   artifactSeq: 0,
   workspaceTold: null,
   workspaceToldFrom: null,
@@ -217,7 +218,11 @@ describe('ChatsController', () => {
 
     await expect(
       controller.getChatById('verified-user', chat.id),
-    ).resolves.toEqual(expect.objectContaining({ workspaceRoot }));
+    ).resolves.toEqual(
+      expect.objectContaining({
+        workspace: { root: workspaceRoot, pin: null },
+      }),
+    );
   });
 
   it('returns null for an owner Chat without a Workspace binding', async () => {
@@ -225,7 +230,9 @@ describe('ChatsController', () => {
 
     await expect(
       controller.getChatById('verified-user', chat.id),
-    ).resolves.toEqual(expect.objectContaining({ workspaceRoot: null }));
+    ).resolves.toEqual(
+      expect.objectContaining({ workspace: { root: null, pin: null } }),
+    );
   });
 
   it('reports the stored model selection without its internal revision', async () => {
@@ -361,6 +368,32 @@ describe('ChatsController', () => {
       'verified-user',
       { title: 'Renamed', ownerUserId: 'attacker' },
     );
+  });
+
+  it('passes the owner Workspace pin compare-and-set body unchanged', async () => {
+    const { controller, chatsService } = makeController({
+      updateChat: vi.fn().mockResolvedValue({
+        ...chat,
+        workspaceRoot: 'machine://devbox/srv/app',
+        workspaceExecutorId: 'devbox',
+        workspaceGeneration: 4,
+        workspacePin: 'workspace-write',
+      }),
+    });
+
+    const response = await controller.updateChat('verified-user', chat.id, {
+      workspace: { generation: 4, pin: 'workspace-write' },
+    });
+
+    expect(chatsService.updateChat).toHaveBeenCalledWith(
+      chat.id,
+      'verified-user',
+      { workspace: { generation: 4, pin: 'workspace-write' } },
+    );
+    expect(response.workspace).toEqual({
+      root: 'machine://devbox/srv/app',
+      pin: 'workspace-write',
+    });
   });
 
   it('deletes a chat scoped to the verified user only', async () => {

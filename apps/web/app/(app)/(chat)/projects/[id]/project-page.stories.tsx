@@ -124,6 +124,7 @@ function createdChat(
 ): CreateChatResponse {
   return {
     chat: {
+      workspaceGeneration: 0,
       id,
       ownerUserId: "u1",
       title: null,
@@ -132,7 +133,7 @@ function createdChat(
       updatedAt: "2026-01-01T00:00:00.000Z",
       archivedAt: null,
       projectId: "p1",
-      workspaceRoot: null,
+      workspace: { root: null, pin: null },
       modelSelection: null,
     },
     workspace,

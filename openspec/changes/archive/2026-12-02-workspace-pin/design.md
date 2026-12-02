@@ -2,9 +2,9 @@
 
 ## Context
 
-The [Workspace binding](../../specs/workspace-entry/spec.md) already stores a canonical root and a generation. The [permission modes](../../specs/permission-modes/spec.md) select operator admission behavior for a Run. Neither represents a restriction selected by the owner for a specific binding.
+The [Workspace binding](../../../specs/workspace-entry/spec.md) already stores a canonical root and a generation. The [permission modes](../../../specs/permission-modes/spec.md) select operator admission behavior for a Run. Neither represents a restriction selected by the owner for a specific binding.
 
-The [host daemon ADR](../../../docs/adr/2026-11-20-host-tools-run-through-the-machine-daemon.md) keeps host and remote execution behind the same Machine interface. The [installation resources ADR](../../../docs/adr/2026-11-20-installation-resources-stay-in-the-installation.md) keeps Knowledge and operator MCP outside that interface. This change preserves both decisions.
+The [host daemon ADR](../../../../docs/adr/2026-11-20-host-tools-run-through-the-machine-daemon.md) keeps host and remote execution behind the same Machine interface. The [installation resources ADR](../../../../docs/adr/2026-11-20-installation-resources-stay-in-the-installation.md) keeps Knowledge and operator MCP outside that interface. This change preserves both decisions.
 
 ## Goals and non-goals
 
@@ -49,7 +49,7 @@ After preflight, dispatch the original projected operation through the existing 
 
 ### Keep the future execution target separate
 
-[oh-my-pi](../../../docs/research/harnesses/oh-my-pi.md) routes indirect tool calls through the same admission gate. That supports enforcing the pin in dispatch, not relying on what the tool catalog advertises. [OpenClaw](https://docs.openclaw.ai/gateway/sandboxing) separates tool policy from Sandbox placement and Workspace access. [Codex](https://learn.chatgpt.com/docs/agent-approvals-security) enforces its workspace-write policy for processes at the OS layer. Neither is evidence that checking Bash arguments confines processes.
+[oh-my-pi](../../../../docs/research/harnesses/oh-my-pi.md) routes indirect tool calls through the same admission gate. That supports enforcing the pin in dispatch, not relying on what the tool catalog advertises. [OpenClaw](https://docs.openclaw.ai/gateway/sandboxing) separates tool policy from Sandbox placement and Workspace access. [Codex](https://learn.chatgpt.com/docs/agent-approvals-security) enforces its workspace-write policy for processes at the OS layer. Neither is evidence that checking Bash arguments confines processes.
 
 A future Sandbox can start a daemon with the Workspace as its working directory and grant access to the project tree and explicit runtime paths. A provisioned Machine can use that daemon as its execution target. Neither requires changing the meaning of this pin. A future child of a pinned parent inherits or narrows that scope. This proposal does not define spawning, sibling worktree provisioning, or multi-root pins.
 

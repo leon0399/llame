@@ -4,6 +4,12 @@ import { z } from 'zod';
 
 export const LIVE_CHANNEL_ADDRESS = '/api/v1/live';
 
+export const chatWorkspaceResponseSchema = z.object({
+  root: z.string().nullable(),
+  pin: z.union([z.literal('workspace-write'), z.literal(null)]).nullable(),
+});
+export type ChatWorkspaceResponse = z.infer<typeof chatWorkspaceResponseSchema>;
+
 export const chatFallbackHoldResponseSchema = z.object({
   selector: z
     .string()
@@ -43,12 +49,8 @@ export const chatListItemResponseSchema = z.object({
   updatedAt: z.string().datetime({ offset: true }),
   archivedAt: z.string().datetime({ offset: true }).nullable(),
   projectId: z.string().uuid().nullable(),
-  workspaceRoot: z
-    .string()
-    .nullable()
-    .describe(
-      'Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding.',
-    ),
+  workspace: chatWorkspaceResponseSchema,
+  workspaceGeneration: z.number().int().gte(0),
   modelSelection: chatModelSelectionResponseSchema.nullable(),
   lastMessage: z.string().max(160).nullable(),
   runningJobs: z.number().gte(0),
