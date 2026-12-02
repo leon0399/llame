@@ -324,7 +324,7 @@ export class ChatsService {
   ): Promise<Chat | undefined> {
     try {
       return await this.tenantDb.runAs(ownerUserId, async (tx) => {
-        const { workspace, ...fields } = patch;
+        const { workspace } = patch;
 
         if (workspace !== undefined) {
           const result = await new WorkspaceBindingRepository(
@@ -339,7 +339,9 @@ export class ChatsService {
           if (!workspacePinChangeSucceeded(result)) return undefined;
         }
 
-        return new ChatsRepository(tx).update(chatId, ownerUserId, fields);
+        // Keep Workspace in the archive guard's input. A rejection rolls back
+        // the pin change in this same transaction.
+        return new ChatsRepository(tx).update(chatId, ownerUserId, patch);
       });
     } catch (error) {
       if (error instanceof HttpException) {

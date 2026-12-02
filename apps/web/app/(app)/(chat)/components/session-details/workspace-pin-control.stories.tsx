@@ -63,7 +63,24 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
+/**
+ * Use the default control to inspect Workspace and pending states with controls.
+ * @summary Unpinned Workspace with live component controls.
+ */
+export const Basic: Story = {
+  tags: ["ai-generated"],
+};
+
+/**
+ * Use this interaction to verify pinning and unpinning the same Workspace.
+ * @summary Owner pins and then unpins a bound Workspace.
+ */
 export const PinAndUnpin: Story = {
+  tags: ["ai-generated"],
+  argTypes: {
+    workspace: { control: false },
+    pending: { control: false },
+  },
   render: (args) => (
     <StatefulPinControl
       initialPin={{ root: "machine://devbox/home/box/work/shop", pin: null }}
@@ -91,7 +108,12 @@ export const PinAndUnpin: Story = {
   },
 };
 
+/**
+ * Use this state when a pinned Workspace no longer has an available root.
+ * @summary Unavailable Workspace retains its pin and offers unpinning.
+ */
 export const Unavailable: Story = {
+  tags: ["ai-generated"],
   args: {
     workspace: { root: null, pin: "workspace-write" },
   },

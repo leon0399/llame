@@ -692,6 +692,17 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
       .catch(() => null);
     expect(queries).toHaveLength(0);
 
+    for (const archivedState of [undefined, true, false]) {
+      await expect(
+        new ChatsRepository(db).update(chatId, ownerUserId, {
+          archived: archivedState,
+          workspace: { generation: 1, pin: null },
+        }),
+      ).rejects.toThrow('archived');
+    }
+
+    expect(queries).toHaveLength(0);
+
     await expect(
       new ChatsRepository(db).update(chatId, ownerUserId, {
         archived: false,

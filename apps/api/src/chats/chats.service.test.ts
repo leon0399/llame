@@ -479,7 +479,9 @@ describe('ChatsService message windows, updates and forks', () => {
           expectedGeneration: 1,
           pinned: workspacePin === 'workspace-write',
         });
-        expect(update).toHaveBeenCalledWith(chat.id, ownerUserId, {});
+        expect(update).toHaveBeenCalledWith(chat.id, ownerUserId, {
+          workspace: { generation: 1, pin: workspacePin },
+        });
       },
     );
 

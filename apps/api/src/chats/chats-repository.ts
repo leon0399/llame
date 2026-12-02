@@ -90,6 +90,7 @@ type ChatUpdatePatch = {
   visibility?: 'private' | 'public';
   projectId?: string | null;
   archived?: boolean;
+  workspace?: { generation: number; pin: Chat['workspacePin'] };
 };
 
 type ChatOwnerFilter = {
@@ -537,7 +538,8 @@ export class ChatsRepository {
     const hasContentFields =
       patch.title !== undefined ||
       patch.visibility !== undefined ||
-      patch.projectId !== undefined;
+      patch.projectId !== undefined ||
+      patch.workspace !== undefined;
 
     const isPureUnarchive = patch.archived === false && !hasContentFields;
     const isPureReArchive = patch.archived === true && !hasContentFields;
