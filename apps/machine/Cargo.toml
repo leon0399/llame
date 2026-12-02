@@ -1,6 +1,6 @@
 [package]
 name = "stead-machine"
-description = "The stead Machine daemon"
+description = "The Stead Machine daemon"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -188,7 +188,7 @@ marked `interrupted`. The next segment's first dispatch authors an `interrupted`
 notice, first among the items of the delivered message, from the
 `run.delivered` payload. A reply that an interrupt closed replays its reasoning
 only for parts with a later kept part, and a reasoning part the stop cut
-(marked `providerMetadata.stead.interrupted`) never replays. Native admission
+(marked `providerMetadata.llame.interrupted`) never replays. Native admission
 refuses a call whose attempt is no longer the Run's active attempt; so does a
 Workspace binding, exit, detach, or worktree entry. A send with
 `delivery: "interrupt"`, and a `PATCH` of a pending `steer` or `queue` item to
