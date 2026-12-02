@@ -88,9 +88,10 @@ export function ChatTitle({ id }: { id: string }) {
     );
 
   return (
-    // SidebarRowTitle scrolls inside a `group/menu-item`; this span is that
-    // group, so the title scrolls on hover in any container.
-    <span className="group/menu-item min-w-0 flex-1">
+    // SidebarRowTitle measures and scrolls inside a sidebar menu-item row;
+    // this span is that row, as `PinRowSurface` is for pinned rows, so the
+    // title scrolls on hover and gates its tooltip in any container.
+    <span data-sidebar="menu-item" className="group/menu-item min-w-0 flex-1">
       <SidebarRowTitle
         text={title}
         animateChanges
