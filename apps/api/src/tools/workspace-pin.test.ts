@@ -1,3 +1,4 @@
+import { posix } from 'node:path';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
@@ -36,6 +37,7 @@ import { createWorkspaceRootCell } from './workspace-path';
 import { bashTool } from './bash';
 import { type SshClient } from '../ssh/ssh-client';
 import { enterWorkspaceTool, exitWorkspaceTool } from './workspace';
+import { admitPinnedTarget } from './workspace-pin';
 
 const MACHINE = 'devl';
 const ROOT = '/srv/app';
@@ -199,6 +201,86 @@ describe('Workspace pin tool admission', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    posix.relative(process.cwd(), `${ROOT}/file.ts`),
+    `${ROOT}/bad\0.ts`,
+    posix.dirname(ROOT),
+  ])(
+    'refuses an unverifiable projected target %j before preflight',
+    async (path) => {
+      const { connector } = fixture();
+
+      const request = vi
+        .spyOn(connector, 'request')
+        .mockResolvedValue({ kind: 'file', realPath: path, isLink: false });
+
+      await expect(
+        admitPinnedTarget(context(connector), { name: MACHINE, path }),
+      ).resolves.toMatchObject({ type: 'workspace_pin_denied' });
+      expect(request).not.toHaveBeenCalled();
+    },
+  );
+
+  it('refuses a previously bound root whose inherited pin is unavailable', async () => {
+    const { connector } = fixture();
+
+    const request = vi.spyOn(connector, 'request').mockResolvedValue({
+      kind: 'file',
+      realPath: `${ROOT}/file.ts`,
+      isLink: false,
+    });
+
+    await expect(
+      admitPinnedTarget(context(connector, { workspacePinAvailable: false }), {
+        name: MACHINE,
+        path: `${ROOT}/file.ts`,
+      }),
+    ).resolves.toMatchObject({ type: 'workspace_pin_denied' });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('denies a failed canonical probe without leaking its private error', async () => {
+    const { connector } = fixture();
+    vi.spyOn(connector, 'request').mockRejectedValue(
+      new Error('/private/host/secret'),
+    );
+    await expect(
+      admitPinnedTarget(context(connector), {
+        name: MACHINE,
+        path: `${ROOT}/file.ts`,
+      }),
+    ).resolves.toEqual({
+      status: 'error',
+      type: 'workspace_pin_denied',
+      message:
+        'The Workspace pin refuses this target or its scope could not be verified. The owner can remove the pin from an idle Session. Bash retains its native process authority.',
+    });
+  });
+
+  it('propagates cancellation to the canonical probe', async () => {
+    const { connector } = fixture();
+
+    const request = vi.spyOn(connector, 'request').mockResolvedValue({
+      kind: 'file',
+      realPath: `${ROOT}/file.ts`,
+      isLink: false,
+    });
+
+    const controller = new AbortController();
+    await expect(
+      admitPinnedTarget(
+        context(connector, { abortSignal: controller.signal }),
+        { name: MACHINE, path: `${ROOT}/file.ts` },
+      ),
+    ).resolves.toBeUndefined();
+    expect(request).toHaveBeenCalledWith(
+      MACHINE,
+      'fs.stat',
+      expect.anything(),
+      { signal: controller.signal },
+    );
+  });
 
   it('refuses a sibling Machine mutation before opening a Machine session', async () => {
     stubFence();

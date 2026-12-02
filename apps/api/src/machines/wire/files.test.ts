@@ -376,6 +376,22 @@ describe('wire file handlers', () => {
     });
   });
 
+  it('omits canonical metadata for a missing destination the daemon could not verify', async () => {
+    const fake = session();
+    vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
+      create(GetEntryResponseSchema, {
+        result: {
+          case: 'failure',
+          value: { reason: FileFailureReason.NOT_FOUND },
+        },
+      }),
+    );
+    await expect(statHandler(fake, { envelope, path })).resolves.toStrictEqual({
+      kind: 'missing',
+      isLink: false,
+    });
+  });
+
   it('does not use the submitted name when canonical stat metadata is absent', async () => {
     const fake = session();
     vi.mocked(fake.clients.files.getEntry).mockResolvedValue(
@@ -389,7 +405,7 @@ describe('wire file handlers', () => {
 
     const result = await statHandler(fake, { envelope, path });
 
-    expect(result).toEqual({ kind: 'file', isLink: false });
+    expect(result).toStrictEqual({ kind: 'file', isLink: false });
   });
 
   it('reads a directory tree and preserves entry and symlink kinds', async () => {

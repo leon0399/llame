@@ -201,6 +201,51 @@ describe('WorkspaceBindingRepository.bindAtCreation', () => {
 });
 
 describe('WorkspaceBindingRepository', () => {
+  it.each(['enter', 'exit'] as const)(
+    'refuses model %s while the Chat is pinned',
+    async (transition) => {
+      const { db, calls } = makeDb({
+        select: fenceSelect({ ...current, workspacePin: activePin }),
+        update: [[{ workspaceGeneration: 5 }]],
+      });
+
+      const repository = new WorkspaceBindingRepository(db);
+
+      const input = {
+        chatId: 'chat-a',
+        ownerUserId: 'owner-a',
+        runId: 'run-1',
+        deliverySequence: 7,
+        executorId: 'worker-b',
+        root: '/work/new',
+      };
+
+      await expect(repository[transition](input)).resolves.toEqual({
+        status: 'fence_lost',
+      });
+      expect(calls.filter(({ method }) => method === 'set')).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    { ...current, workspaceRoot: null },
+    { ...current, workspaceExecutorId: null },
+  ])(
+    'refuses a pin when either binding component is absent: %j',
+    async (binding) => {
+      const { db, calls } = makeDb({ select: [[binding], []], update: [[]] });
+      await expect(
+        new WorkspaceBindingRepository(db).setWorkspacePin({
+          chatId: 'chat-a',
+          ownerUserId: 'owner-a',
+          expectedGeneration: current.workspaceGeneration,
+          pinned: true,
+        }),
+      ).resolves.toEqual({ status: 'unbound' });
+      expect(calls.filter(({ method }) => method === 'set')).toHaveLength(0);
+    },
+  );
+
   it('pins the current binding only when the owner generation is current and idle', async () => {
     const { db, calls } = makeDb({
       select: [[current], []],

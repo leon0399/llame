@@ -872,6 +872,28 @@ describe('RunsRepository / RunEventsRepository — owner-scoped (#48)', () => {
   const chatId = 'chat-1';
   const runId = 'run-1';
 
+  it('refuses Run insertion when no owned Chat can be locked', async () => {
+    const { db, queries } = makeMockDb();
+    vi.spyOn(db, 'select').mockImplementationOnce(() =>
+      asDbQuery({
+        from: () => ({
+          where: () => ({
+            for: () => ({ limit: () => Promise.resolve([]) }),
+          }),
+        }),
+      }),
+    );
+    await expect(
+      new RunsRepository(db).create({
+        chatId,
+        messageId: 'msg-1',
+        userId: ownerUserId,
+        modelId: 'system:openai:gpt-5.4-mini',
+      }),
+    ).rejects.toThrow('Chat not found for Run admission');
+    expect(querySqlContains(queries, 'insert into "runs"')).toBe(false);
+  });
+
   it('create inserts a run carrying chatId AND userId (tenant boundary)', async () => {
     const { db, queries } = makeMockDb();
     // Supply the locked Chat so the real INSERT builder reaches its logger.

@@ -46,6 +46,7 @@ import {
   machineFilesTransportFactory,
 } from '../testing/machine-files-peer';
 import { MachineConnector } from '../machines/machine-connector.service';
+import * as machineWorkspace from './machine-workspace';
 import { parseMachineLocator } from '../machines/machine-locator';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { createGitProducer } from '../git-state/git-context-producer';
@@ -2101,6 +2102,7 @@ describe('RunExecutionService executeRun', () => {
   });
 
   it('keeps an unavailable Chat pin from widening to the default Machine', async () => {
+    const unboundMachine = vi.spyOn(machineWorkspace, 'decideUnboundMachine');
     const repositories = mockNormalExecutionRepositories();
     const unavailablePin = 'workspace-write' as const;
 
@@ -2133,6 +2135,7 @@ describe('RunExecutionService executeRun', () => {
 
     const options = capturing.streamOptions();
     const modelText = modelTextParts(options.messages).join('\n');
+    expect(unboundMachine).not.toHaveBeenCalled();
     expect(modelText).toContain('Workspace pin is unavailable for this Run.');
     expect(modelText).toContain('Bash retains its native authority');
 
@@ -2159,6 +2162,7 @@ describe('RunExecutionService executeRun', () => {
   it.each([{ name: 'a migrated Run row' }, { name: 'a new unpinned Run row' }])(
     '$name carries no Workspace pin preflight',
     async () => {
+      const unboundMachine = vi.spyOn(machineWorkspace, 'decideUnboundMachine');
       const repositories = mockNormalExecutionRepositories();
       const observedContexts: Array<ToolContext> = [];
 
@@ -2203,6 +2207,7 @@ describe('RunExecutionService executeRun', () => {
       );
 
       expect(observedContexts).toHaveLength(1);
+      expect(unboundMachine).toHaveBeenCalledOnce();
       expect(observedContexts[0]?.workspace).toEqual({ root: null, pin: null });
       expect(observedContexts[0]?.workspacePinAvailable).toBe(false);
       expect(

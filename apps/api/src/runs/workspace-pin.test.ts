@@ -21,6 +21,7 @@ describe('inherited Chat Workspace pin', () => {
     const notice = workspacePinNotice(RUN_ID, pin);
     expect(notice.data.producer).toBe('workspace');
     expect(notice.data.form).toBe('notice');
+    expect(notice.data.payload).toStrictEqual({ pin: 'workspace-write' });
     expect(notice.data.text).toBe(
       [
         '<system-reminder producer="workspace" form="notice">',

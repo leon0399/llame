@@ -417,9 +417,20 @@ describe('ChatsService message windows, updates and forks', () => {
   });
 
   describe('updateChat', () => {
-    it.each(['not_found', 'stale_generation', 'busy', 'unbound'] as const)(
-      'refuses a Workspace pin change with %s without applying other fields',
-      async (status) => {
+    it.each([
+      { status: 'not_found', message: undefined },
+      {
+        status: 'stale_generation',
+        message: 'Workspace generation changed. Refresh the Session.',
+      },
+      {
+        status: 'busy',
+        message: 'Workspace pin changes require an idle Session.',
+      },
+      { status: 'unbound', message: 'A live Workspace is required to pin it.' },
+    ] as const)(
+      'refuses a Workspace pin change with $status without applying other fields',
+      async ({ status, message }) => {
         vi.spyOn(
           WorkspaceBindingRepository.prototype,
           'setWorkspacePin',
@@ -436,33 +447,41 @@ describe('ChatsService message windows, updates and forks', () => {
 
         if (status === 'not_found')
           await expect(result).resolves.toBeUndefined();
-        else await expect(result).rejects.toMatchObject({ status: 409 });
+        else
+          await expect(result).rejects.toMatchObject({ status: 409, message });
         expect(update).not.toHaveBeenCalled();
       },
     );
 
-    it('applies the pin through the owner-scoped repository and returns its persisted state', async () => {
-      const pin = vi
-        .spyOn(WorkspaceBindingRepository.prototype, 'setWorkspacePin')
-        .mockResolvedValue({ status: 'unpinned', workspacePin: null });
+    it.each(['workspace-write', null] as const)(
+      'applies pin %s through the owner-scoped repository and returns its persisted state',
+      async (workspacePin) => {
+        const pin = vi
+          .spyOn(WorkspaceBindingRepository.prototype, 'setWorkspacePin')
+          .mockResolvedValue(
+            workspacePin === null
+              ? { status: 'unpinned', workspacePin: null }
+              : { status: 'pinned', workspacePin },
+          );
 
-      const update = vi
-        .spyOn(ChatsRepository.prototype, 'update')
-        .mockResolvedValue({ ...chat, workspacePin: null });
+        const update = vi
+          .spyOn(ChatsRepository.prototype, 'update')
+          .mockResolvedValue({ ...chat, workspacePin });
 
-      await expect(
-        makeService().service.updateChat(chat.id, ownerUserId, {
-          workspace: { generation: 1, pin: null },
-        }),
-      ).resolves.toMatchObject({ workspacePin: null });
-      expect(pin).toHaveBeenCalledWith({
-        chatId: chat.id,
-        ownerUserId,
-        expectedGeneration: 1,
-        pinned: false,
-      });
-      expect(update).toHaveBeenCalledWith(chat.id, ownerUserId, {});
-    });
+        await expect(
+          makeService().service.updateChat(chat.id, ownerUserId, {
+            workspace: { generation: 1, pin: workspacePin },
+          }),
+        ).resolves.toMatchObject({ workspacePin });
+        expect(pin).toHaveBeenCalledWith({
+          chatId: chat.id,
+          ownerUserId,
+          expectedGeneration: 1,
+          pinned: workspacePin === 'workspace-write',
+        });
+        expect(update).toHaveBeenCalledWith(chat.id, ownerUserId, {});
+      },
+    );
 
     function pgError(code: string): Error {
       return Object.assign(new Error('update failed'), { code });
