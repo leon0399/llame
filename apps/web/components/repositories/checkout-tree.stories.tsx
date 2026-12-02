@@ -578,3 +578,53 @@ export const PendingForce: Story = {
     );
   },
 };
+
+const longBranch = "llame/repository-management-compact-sidebar-layout-0192";
+
+/** @summary a sidebar-width tree keeps every row and the status line on one line each */
+export const CompactLongBranch: Story = {
+  tags: ["ai-generated"],
+  render: (args) => (
+    <div className="w-80 p-4">
+      <ul>
+        <CheckoutTree {...args} />
+      </ul>
+    </div>
+  ),
+  beforeEach: () => {
+    liveTree = {
+      ...snapshot,
+      complete: false,
+      entries: [
+        {
+          kind: "registered",
+          checkout: { ...child, chatIds: ["chat-1", "chat-2"] },
+          observation: {
+            state: "observed",
+            path: child.path,
+            branch: longBranch,
+            head: "b".repeat(40),
+            locked: true,
+            prunable: false,
+            pathState: "present",
+          },
+        },
+      ],
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(
+      view.getByRole("button", { name: `Expand worktrees for ${main.path}` }),
+    );
+    const branch = await view.findByText(longBranch);
+    // One line: the branch truncates instead of wrapping the metadata.
+    await expect(branch.scrollWidth).toBeGreaterThan(branch.clientWidth);
+    await expect(view.getByRole("button", { name: "2 Chats" })).toHaveAttribute(
+      "aria-haspopup",
+      "menu",
+    );
+    const status = view.getByText("Some worktrees unavailable").parentElement;
+    await expect(status?.getClientRects().length).toBe(1);
+  },
+};

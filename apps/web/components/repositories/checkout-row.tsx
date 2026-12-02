@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  ChevronDownIcon,
   CircleAlertIcon,
   FolderGit2Icon,
   MessageSquareIcon,
@@ -47,10 +48,20 @@ function folderName(location: string) {
   return { path, name: path.split("/").filter(Boolean).at(-1) ?? path };
 }
 
-function RowName({ name, words }: { name: string; words?: ReactNode }) {
+/** The name's tooltip is the path, so a narrow row that hides the path
+ *  line still gives it. */
+function RowName({
+  name,
+  path,
+  words,
+}: {
+  name: string;
+  path: string;
+  words?: ReactNode;
+}) {
   return (
     <div className="flex min-h-5 min-w-0 items-center gap-2">
-      <span className="truncate text-sm font-medium" title={name}>
+      <span className="truncate text-sm font-medium" title={path}>
         {name}
       </span>
       {words}
@@ -58,8 +69,9 @@ function RowName({ name, words }: { name: string; words?: ReactNode }) {
   );
 }
 
-/** Muted metadata that wraps on a narrow row; the path always comes last,
- *  since it is the one item that may truncate. */
+/** Muted metadata on one line that never wraps: the branch truncates first,
+ *  and the path, which the name's tooltip and the copy menu also give, shows
+ *  only where the row is wide enough to hold it. */
 function RowMeta({
   meta,
   path,
@@ -70,9 +82,12 @@ function RowMeta({
   location: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+    <div className="flex min-h-6 min-w-0 items-center gap-3 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
       {meta}
-      <code className="min-w-0 max-w-full truncate" title={location}>
+      <code
+        className="hidden min-w-0 flex-1 truncate @lg:block"
+        title={location}
+      >
         {path}
       </code>
     </div>
@@ -127,7 +142,7 @@ export function CheckoutRowLayout(props: RowLayoutProps) {
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <RowName name={name} words={props.words} />
+        <RowName name={name} path={path} words={props.words} />
         <RowMeta meta={props.meta} path={path} location={props.location} />
         <RowFailure failure={props.failure} />
       </div>
@@ -158,7 +173,7 @@ function ChatMenuItem({ id, lease }: { id: string; lease: boolean }) {
   );
 }
 
-/** A count that opens the Chats bound to the checkout, as links. */
+/** The Chats bound to the checkout, behind a button that looks like one. */
 function ChatsMenu({ checkout }: { checkout: Metadata }) {
   const ids = [
     ...new Set([
@@ -168,21 +183,21 @@ function ChatsMenu({ checkout }: { checkout: Metadata }) {
   ];
 
   if (ids.length === 0) return null;
-  const label = `${ids.length} ${ids.length === 1 ? "Chat" : "Chats"}`;
+
+  const noun = ids.length === 1 ? "Chat" : "Chats";
+  const label = `${ids.length} ${noun}`;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={
-          <button
-            type="button"
-            aria-label={label}
-            className="inline-flex shrink-0 items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-          />
-        }
+        render={<Button variant="outline" size="xs" aria-label={label} />}
       >
-        <MessageSquareIcon className="size-3" aria-hidden="true" />
-        {label}
+        <MessageSquareIcon data-icon="inline-start" aria-hidden="true" />
+        {ids.length}
+        {/* A narrow row keeps the count and gives the word's width to the
+            branch beside it. */}
+        <span className="hidden @sm:inline">{noun}</span>
+        <ChevronDownIcon data-icon="inline-end" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-56">
         <DropdownMenuGroup>

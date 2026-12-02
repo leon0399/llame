@@ -11,7 +11,6 @@ import {
   RefreshCwIcon,
 } from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
-import { Spinner } from "@workspace/ui/components/spinner";
 import type {
   CheckoutResponse,
   CheckoutWorktreeOwnerMetadataResponse,
@@ -29,6 +28,8 @@ import {
   type CheckoutInventoryRead,
 } from "@/lib/services/checkouts/inventory";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
+import { IconButtonTooltip } from "@/components/icon-button-tooltip";
+import { RelativeTime } from "@/components/relative-time";
 import { CheckoutRowLayout, RegisteredCheckoutRow } from "./checkout-row";
 import { CheckoutRef, StatusWord } from "./checkout-observation";
 
@@ -169,47 +170,73 @@ function TreeChildren({
 
 type InventoryQuery = ReturnType<typeof useQuery<CheckoutInventoryRead>>;
 
-function observedLabel(observedAt: string, historical: boolean) {
-  return `${historical ? "Last observed" : "Observed"} ${new Date(
-    observedAt,
-  ).toLocaleString([], {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  })}`;
-}
-
-/** What the status line says, as separate phrases: when Git was last read,
- *  and anything that limits what the rows below can show. */
-function inventoryPhrases(query: InventoryQuery) {
+/** What limits the rows below: when Git was last read, and why the read
+ *  is old, partial or missing. */
+function inventoryState(query: InventoryQuery) {
   const snapshot = inventorySnapshot(query.data);
   const offline = query.fetchStatus === "paused";
-  const phrases: Array<string> = [];
+  const notes: Array<string> = [];
 
-  if (query.isPending && !offline) return { phrases: [], warn: false };
-
-  const historical =
-    query.isFetching || query.data?.state === "unavailable" || offline;
-
-  if (snapshot !== null)
-    phrases.push(observedLabel(snapshot.observedAt, historical));
-
-  if (offline) phrases.push("Offline, showing registered checkouts");
+  if (offline) notes.push("Offline, showing registered checkouts");
   else if (query.data !== undefined && query.data.state !== "observed")
-    phrases.push(query.data.message);
+    notes.push(query.data.message);
 
   if (snapshot !== null && !snapshot.complete)
-    phrases.push("Some worktrees unavailable");
+    notes.push("Some worktrees unavailable");
 
-  return { phrases, warn: query.data?.state !== "observed" || offline };
+  return {
+    observedAt: snapshot?.observedAt ?? null,
+    historical:
+      query.isFetching || query.data?.state === "unavailable" || offline,
+    notes,
+    warn: notes.length > 0,
+  };
 }
 
-/** One quiet line, not an alert: an unreadable inventory is a state the
- *  rows already account for. Refresh sits at its end. */
+function StatusText({ query }: { query: InventoryQuery }) {
+  const state = inventoryState(query);
+
+  const observed =
+    state.observedAt === null ? null : new Date(state.observedAt);
+
+  const verb = state.historical ? "Last observed" : "Observed";
+
+  if (query.isPending && state.notes.length === 0)
+    return <span className="min-w-0 flex-1 truncate">Reading worktrees</span>;
+
+  const full = [
+    observed === null ? null : `${verb} ${observed.toLocaleString()}`,
+    ...state.notes,
+  ]
+    .filter((part) => part !== null)
+    .join(" · ");
+
+  return (
+    <>
+      {state.warn ? (
+        <CircleAlertIcon className="size-3 shrink-0" aria-hidden="true" />
+      ) : null}
+      <span className="min-w-0 flex-1 truncate" title={full}>
+        {state.observedAt === null ? null : (
+          <span>
+            {verb} <RelativeTime date={state.observedAt} />
+          </span>
+        )}
+        {state.notes.map((note, index) => (
+          <Fragment key={note}>
+            {index === 0 && state.observedAt === null ? null : " · "}
+            <span>{note}</span>
+          </Fragment>
+        ))}
+      </span>
+    </>
+  );
+}
+
+/** One quiet line that never wraps, not an alert: an unreadable inventory is
+ *  a state the rows already account for. The full text is its tooltip. */
 function InventoryStatus({ query }: { query: InventoryQuery }) {
   const client = useQueryClient();
-  const { phrases, warn } = inventoryPhrases(query);
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: checkoutQueryKeys.lists() });
@@ -217,32 +244,20 @@ function InventoryStatus({ query }: { query: InventoryQuery }) {
   };
 
   return (
-    <div className="flex min-h-8 items-center gap-2 pl-2 text-xs text-muted-foreground">
-      {query.isFetching ? (
-        <Spinner className="size-3 shrink-0" />
-      ) : warn ? (
-        <CircleAlertIcon className="size-3 shrink-0" aria-hidden="true" />
-      ) : null}
-      <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5">
-        {query.isPending && phrases.length === 0 ? (
-          <span>Reading worktrees</span>
-        ) : null}
-        {phrases.map((phrase, index) => (
-          <Fragment key={phrase}>
-            {index === 0 ? null : <span aria-hidden="true">·</span>}
-            <span>{phrase}</span>
-          </Fragment>
-        ))}
-      </span>
-      <Button
-        variant="ghost"
-        size="xs"
+    <div className="flex min-h-8 min-w-0 items-center gap-1.5 pl-2 text-xs whitespace-nowrap text-muted-foreground">
+      <StatusText query={query} />
+      <IconButtonTooltip
+        label="Refresh"
+        size="icon-xs"
         disabled={query.isFetching}
         onClick={refresh}
       >
-        <RefreshCwIcon data-icon="inline-start" />
-        Refresh
-      </Button>
+        <RefreshCwIcon
+          className={
+            query.isFetching ? "animate-spin motion-reduce:animate-none" : ""
+          }
+        />
+      </IconButtonTooltip>
     </div>
   );
 }
@@ -311,7 +326,8 @@ function MainCheckoutRow({
       observation={observation}
       observedAt={observedAt}
       blocked={blocked}
-      count={disclosure.count}
+      // Once open, the children say how many there are.
+      count={disclosure.open ? undefined : disclosure.count}
       leading={<TreeToggle {...disclosure} />}
     />
   );

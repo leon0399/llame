@@ -45,8 +45,7 @@ export function StatusWord({
   );
 }
 
-/** The live branch and short commit; nothing until Git has been observed.
- *  Copying the full hash lives in the row's copy menu. */
+/** The live branch and short commit; nothing until Git has been observed. */
 export function CheckoutRef({
   observation,
 }: {
@@ -61,7 +60,7 @@ export function CheckoutRef({
   const { branch, head } = observation;
 
   return (
-    <span className="flex min-w-0 max-w-full items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1.5 overflow-hidden">
       <GitBranchIcon className="size-3 shrink-0" aria-hidden="true" />
       <span className="sr-only">Branch</span>
       {branch === null ? (
@@ -74,7 +73,9 @@ export function CheckoutRef({
       {head === null ? (
         <span className="shrink-0">No commits yet</span>
       ) : (
-        <code className="shrink-0" title={head}>
+        // The short hash is the first thing a narrow row drops; the branch
+        // says more, and the copy menu still gives the full hash.
+        <code className="hidden shrink-0 @sm:inline" title={head}>
           {head.slice(0, 7)}
         </code>
       )}

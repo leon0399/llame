@@ -127,8 +127,9 @@ export const Overview: Story = {
 
     await expect(view.getByLabelText("Name")).toHaveValue("llame");
     await expect(view.getByRole("switch", { name: "Primary" })).toBeChecked();
-    await expect(view.getByText("/home/leo/src/llame")).toBeVisible();
-    await expect(view.getByText("/home/box/work/llame")).toBeVisible();
+    // The sheet is narrow, so each clone's path is its name's tooltip.
+    await expect(view.getByTitle("/home/leo/src/llame")).toBeVisible();
+    await expect(view.getByTitle("/home/box/work/llame")).toBeVisible();
     await userEvent.click(
       view.getByRole("button", {
         name: `Expand worktrees for ${hostClone.path}`,
