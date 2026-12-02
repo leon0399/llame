@@ -104,11 +104,13 @@ function MachineCopyMenu({
   machinePath,
   trigger,
   state,
+  commit,
 }: {
   location: string;
   machinePath: string;
   trigger: ReactElement;
   state: CopyState;
+  commit?: string | null;
 }) {
   return (
     <DropdownMenu>
@@ -125,6 +127,13 @@ function MachineCopyMenu({
         <DropdownMenuItem onClick={() => void state.copy(location, "locator")}>
           Locator
         </DropdownMenuItem>
+        {commit ? (
+          <DropdownMenuItem
+            onClick={() => void state.copy(commit, "commit hash")}
+          >
+            Full commit hash
+          </DropdownMenuItem>
+        ) : null}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -145,7 +154,9 @@ function MachineCopyMenu({
 export function CopyPathButton({
   location,
   trigger,
+  commit,
 }: {
+  commit?: string | null;
   /** A host path, or a `machine://<name>/…` locator. */
   location: string;
   trigger: ReactElement;
@@ -168,6 +179,7 @@ export function CopyPathButton({
           machinePath={machinePath}
           trigger={trigger}
           state={state}
+          commit={commit}
         />
       )}
       {/* Outside the button, so its name stays the same; announces success. */}

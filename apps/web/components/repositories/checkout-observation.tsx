@@ -1,109 +1,77 @@
 "use client";
 
-import { useState } from "react";
-import { CheckIcon, CopyIcon, GitBranchIcon } from "lucide-react";
-import { Badge } from "@workspace/ui/components/badge";
-import { Button } from "@workspace/ui/components/button";
-import { toast } from "@workspace/ui/components/sonner";
 import type { CheckoutWorktreeTreeResponse } from "@/lib/api/generated/models";
-import { copyText } from "@/lib/clipboard";
 
 export type CheckoutObservation =
   CheckoutWorktreeTreeResponse["entries"][number]["observation"];
 
 const STATES = {
-  directory_missing: "Directory missing",
-  git_registration_missing: "Git registration missing",
-  permission_denied: "Inspection denied",
-  unknown: "Observation unavailable",
+  directory_missing: "Folder no longer exists",
+  git_registration_missing: "Git no longer lists this worktree",
+  permission_denied: "Host policy denies access",
+  unknown: "Could not inspect this folder",
 };
 
-function CommitCopy({ head }: { head: string }) {
-  const [copied, setCopied] = useState(false);
-
-  return (
-    <Button
-      variant="ghost"
-      size="xs"
-      aria-label="Copy full commit"
-      onClick={async () => {
-        const success = await copyText(head);
-        setCopied(success);
-
-        if (!success) toast.error("Couldn't copy the commit.");
-      }}
-    >
-      <code>{head.slice(0, 12)}</code>
-      {copied ? (
-        <CheckIcon data-icon="inline-end" />
-      ) : (
-        <CopyIcon data-icon="inline-end" />
-      )}
-    </Button>
-  );
-}
-
-function ObservedReference({
-  observation,
-}: {
-  observation: CheckoutObservation;
-}) {
-  if (
-    observation.state !== "observed" &&
-    observation.state !== "directory_missing"
-  )
-    return null;
-
-  return (
-    <>
-      <span className="inline-flex min-w-0 max-w-40 items-center gap-1">
-        <GitBranchIcon
-          className="size-3 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
-        <code
-          className="truncate"
-          title={observation.branch ?? "Detached HEAD"}
-        >
-          {observation.branch ?? "Detached HEAD"}
-        </code>
-      </span>
-      {observation.head === null ? (
-        <Badge variant="outline">No commit yet</Badge>
-      ) : (
-        <CommitCopy key={observation.head} head={observation.head} />
-      )}
-    </>
-  );
-}
-
-/** References come exclusively from authorized daemon observations. */
+/** A short, non-interactive reference. Copying lives in the row's single copy menu. */
 export function CheckoutObservationView({
   observation,
 }: {
   observation: CheckoutObservation | null;
 }) {
-  if (observation === null)
+  if (
+    observation?.state !== "observed" &&
+    observation?.state !== "directory_missing"
+  )
     return (
-      <span className="inline-flex h-6 items-center text-xs text-muted-foreground">
-        No live ref
+      <span className="inline-flex min-h-6 min-w-0 items-center truncate text-xs text-muted-foreground">
+        Git details unavailable
       </span>
     );
 
   return (
-    <span className="flex min-h-6 min-w-0 flex-wrap items-center gap-2 text-xs">
-      {observation.state === "observed" ? null : (
-        <span className="text-muted-foreground">
-          {STATES[observation.state]}
-        </span>
+    <span className="flex min-h-6 min-w-0 items-center gap-2 whitespace-nowrap text-xs">
+      <span className="shrink-0 text-muted-foreground">
+        {observation.branch === null ? "No branch" : "Branch"}
+      </span>
+      {observation.branch === null ? null : (
+        <code className="min-w-0 flex-1 truncate" title={observation.branch}>
+          {observation.branch}
+        </code>
       )}
-      <ObservedReference observation={observation} />
-      {"locked" in observation && observation.locked ? (
-        <Badge variant="outline">Locked</Badge>
-      ) : null}
-      {"prunable" in observation && observation.prunable ? (
-        <Badge variant="outline">Prunable</Badge>
-      ) : null}
+      {observation.head === null ? (
+        <span className="shrink-0 text-muted-foreground">No commits yet</span>
+      ) : (
+        <code
+          className="shrink-0 text-muted-foreground"
+          title={observation.head}
+        >
+          {observation.head.slice(0, 7)}
+        </code>
+      )}
     </span>
+  );
+}
+
+/** Explain the actual problem; raw prune eligibility is not a useful owner-facing state. */
+export function CheckoutObservationStatus({
+  observation,
+}: {
+  observation: CheckoutObservation | null;
+}) {
+  if (observation === null) return null;
+
+  const reason =
+    observation.state === "observed" ? null : STATES[observation.state];
+
+  const locked = "locked" in observation && observation.locked;
+
+  if (reason === null && !locked) return null;
+
+  return (
+    <p className="text-xs text-muted-foreground">
+      {reason}
+      {reason !== null && locked ? ". " : ""}
+      {locked ? "Protected by a Git worktree lock" : null}
+    </p>
   );
 }

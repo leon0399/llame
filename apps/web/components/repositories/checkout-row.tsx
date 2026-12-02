@@ -15,7 +15,10 @@ import type {
 import { machinePathFromRoot } from "@/lib/services/machines/locator";
 import { chatQueryKeys } from "@/lib/services/chat/queries";
 import { CheckoutActions } from "./checkout-actions";
-import { CheckoutObservationView } from "./checkout-observation";
+import {
+  CheckoutObservationView,
+  CheckoutObservationStatus,
+} from "./checkout-observation";
 
 type Metadata = CheckoutWorktreeOwnerMetadataResponse;
 
@@ -114,9 +117,15 @@ function CheckoutRowControls({
   onFailure: (message: string | null) => void;
 }) {
   return (
-    <div className="flex shrink-0 items-center gap-1 pt-1">
+    <div className="order-3 flex shrink-0 items-center gap-1 pt-1 @md:order-4">
       <CopyPathButton
         location={checkout.path}
+        commit={
+          observation?.state === "observed" ||
+          observation?.state === "directory_missing"
+            ? observation.head
+            : null
+        }
         trigger={<Button variant="ghost" size="icon" />}
       />
       <CheckoutActions
@@ -132,7 +141,7 @@ function CheckoutRowControls({
 
 function CheckoutRowLeading({ leading }: Pick<RowProps, "leading">) {
   return (
-    <div className="mt-1 flex size-8 shrink-0 items-center justify-center">
+    <div className="order-1 mt-1 flex size-8 shrink-0 items-center justify-center">
       {leading ?? (
         <FolderGit2Icon
           className="size-4 text-muted-foreground"
@@ -145,19 +154,15 @@ function CheckoutRowLeading({ leading }: Pick<RowProps, "leading">) {
 
 function CheckoutRowSummary({
   checkout,
-  observation,
   count,
-}: Pick<RowProps, "checkout" | "observation" | "count">) {
+}: Pick<RowProps, "checkout" | "count">) {
   return (
-    <div className="grid min-w-0 flex-1 grid-cols-1 gap-1 @md:grid-cols-2 @md:items-start @md:gap-4">
+    <div className="order-2 min-w-0 flex-1">
       <CheckoutPathIdentity
         path={checkout.path}
         kind={checkout.kind}
         count={count}
       />
-      <div className="flex min-w-0 @md:justify-end @md:pt-2">
-        <CheckoutObservationView observation={observation} />
-      </div>
     </div>
   );
 }
@@ -184,12 +189,18 @@ export function RegisteredCheckoutRow(props: RowProps) {
       aria-label={`Checkout ${props.checkout.path}`}
       className="flex min-w-0 flex-col gap-1 py-3"
     >
-      <div className="flex min-w-0 items-start gap-3">
+      <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1">
         <CheckoutRowLeading leading={props.leading} />
         <CheckoutRowSummary {...props} />
+        <div className="order-4 min-w-0 basis-full pl-11 @md:order-3 @md:w-1/3 @md:basis-auto @md:pl-0 @md:pt-2">
+          <CheckoutObservationView observation={props.observation} />
+        </div>
         <CheckoutRowControls {...props} onFailure={setFailure} />
       </div>
       <CheckoutAssociations checkout={props.checkout} />
+      <div className="pl-11">
+        <CheckoutObservationStatus observation={props.observation} />
+      </div>
       {failure === null ? null : (
         <div className="pl-11">
           <Alert variant="destructive">

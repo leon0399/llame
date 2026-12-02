@@ -63,6 +63,11 @@ for (const view of [
 
     const copy = row.getByRole("button", { name: "Copy path or locator" });
 
+    await expect(copy).toHaveCount(1);
+    await expect(row.getByText("bbbbbbb", { exact: true })).toBeVisible();
+    await expect(row.getByRole("button")).toHaveCount(2);
+    await expect(row.getByText("Prunable", { exact: true })).toHaveCount(0);
+
     const primary = page.getByRole("button", {
       name: "Actions for machine://host/repos/main",
     });
@@ -102,6 +107,9 @@ for (const view of [
     await copy.click();
     await expect(
       page.getByRole("menuitem", { name: "Path on host" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Full commit hash", exact: true }),
     ).toBeVisible();
     await expectAnchored(page.getByRole("menu"), copy);
   });

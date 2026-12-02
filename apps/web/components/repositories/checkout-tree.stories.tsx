@@ -230,9 +230,11 @@ export const PartialLockedTree: Story = {
   play: async ({ canvasElement }) => {
     const view = await expand(canvasElement);
     await expect(view.getByText("Some worktrees unavailable")).toBeVisible();
-    await expect(view.getByText("No commit yet")).toBeVisible();
-    await expect(view.getByText("Locked")).toBeVisible();
-    await expect(view.getByText("Prunable")).toBeVisible();
+    await expect(view.getByText("No commits yet")).toBeVisible();
+    await expect(
+      view.getByText("Protected by a Git worktree lock"),
+    ).toBeVisible();
+    await expect(view.getByText("Prunable")).not.toBeInTheDocument();
     await userEvent.click(
       view.getByRole("button", { name: `Actions for ${child.path}` }),
     );

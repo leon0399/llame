@@ -133,7 +133,7 @@ function ActionDescription({
   const ref =
     observation?.state === "observed" ||
     observation?.state === "directory_missing"
-      ? `${observation.branch ?? "Detached HEAD"}${observation.head === null ? " (no commit)" : ` @ ${observation.head.slice(0, 12)}`}`
+      ? `${observation.branch ?? "Detached HEAD"}${observation.head === null ? " (no commit)" : ` @ ${observation.head.slice(0, 7)}`}`
       : "Unavailable";
 
   const freshness =
