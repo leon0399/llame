@@ -844,7 +844,11 @@ it.each([false, true])(
     await expect(
       removal.remove('owner-1', 'checkout-1', force),
     ).rejects.toMatchObject({
-      response: { statusCode: 409, code: 'worktree_in_use' },
+      response: {
+        statusCode: 409,
+        code: 'worktree_in_use',
+        message: 'The worktree is in use by an active Run or job.',
+      },
     });
     expect(remove).not.toHaveBeenCalled();
     expect(deleteCheckout).not.toHaveBeenCalled();
@@ -878,3 +882,26 @@ it('force keeps the selected path literal instead of resolving its symlink', asy
   expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
   expect(existsSync(other.directory)).toBe(true);
 });
+
+it.each([false, true])(
+  'keeps metadata when the recorded parent is unavailable (force=%s)',
+  async (force) => {
+    rowOf(checkoutRow('/unread-parent'));
+    const git = executors();
+    const remove = vi.spyOn(git, 'removeWorktree');
+    const { removal, deleteCheckout } = service({ executors: git });
+    vi.spyOn(
+      CheckoutRemovalRepository.prototype,
+      'parentPath',
+    ).mockResolvedValue(undefined);
+    await expect(
+      failureOf(removal.remove('owner-1', 'checkout-1', force)),
+    ).resolves.toStrictEqual({
+      code: 'invalid_path',
+      status: 422,
+      message: 'The parent checkout is unavailable.',
+    });
+    expect(remove).not.toHaveBeenCalled();
+    expect(deleteCheckout).not.toHaveBeenCalled();
+  },
+);
