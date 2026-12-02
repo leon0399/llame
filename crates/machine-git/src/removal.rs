@@ -162,6 +162,29 @@ async fn check_clean(
             "The worktree is not clean.",
         ));
     }
+    let submodules = run_os(
+        &descriptor_path(&directory),
+        &["submodule", "status"].map(OsString::from),
+        deadline,
+    )
+    .await;
+    if !succeed(&submodules) {
+        return Err(failure(
+            GitFailureReason::GitFailed,
+            "The submodule state could not be read.",
+        ));
+    }
+    // '-' marks an uninitialized entry; initialized modules can hold local history.
+    if submodules
+        .stdout
+        .split(|byte| *byte == b'\n')
+        .any(|line| line.first().is_some_and(|byte| *byte != b'-'))
+    {
+        return Err(failure(
+            GitFailureReason::GitFailed,
+            "Initialized submodules require explicit force removal.",
+        ));
+    }
     Ok(())
 }
 
@@ -215,10 +238,16 @@ pub async fn remove(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(_) => return Err(failure(GitFailureReason::EntryChanged, "")),
     };
+    if !force && metadata.is_none() {
+        return Err(failure(
+            GitFailureReason::GitFailed,
+            "The worktree state could not be read.",
+        ));
+    }
     let link_only = metadata
         .as_ref()
         .is_some_and(|metadata| metadata.file_type().is_symlink());
-    if !force && metadata.is_some() && !link_only {
+    if !force && !link_only {
         check_clean(&context, &parent, &leaf, &common, deadline).await?;
     }
     tokio::task::spawn_blocking(move || {

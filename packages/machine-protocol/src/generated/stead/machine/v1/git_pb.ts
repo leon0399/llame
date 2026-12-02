@@ -1061,7 +1061,7 @@ export const GitService: GenService<{
     output: typeof ListWorktreesResponseSchema;
   },
   /**
-   * DeleteWorktree removes a registered worktree without force.
+   * DeleteWorktree removes a registered worktree. Explicit force bypasses Git-state vetoes.
    *
    * @generated from rpc stead.machine.v1.GitService.DeleteWorktree
    */

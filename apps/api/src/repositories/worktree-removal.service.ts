@@ -68,6 +68,8 @@ export class WorktreeRemovalService {
           'The parent checkout is unavailable.',
         );
 
+      this.canRemove({ path: parentPath });
+
       if (!force)
         await this.refuseUnsafe(repository, ownerUserId, checkout, target);
 
@@ -210,7 +212,7 @@ export class WorktreeRemovalService {
    * {@link OWNER_ROUTE} by the shared entry admission, which decides the
    * canonical address and matches a reject against the stored spelling too.
    */
-  private canRemove(checkout: Checkout): ExecutorTarget {
+  private canRemove(checkout: Pick<Checkout, 'path'>): ExecutorTarget {
     let target: ExecutorTarget | undefined;
 
     try {

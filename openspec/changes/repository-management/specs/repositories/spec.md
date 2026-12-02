@@ -61,6 +61,11 @@ After successful removal, the system MUST delete the checkout row. The branch MU
 - **THEN** the system refuses the request before any Git operation
 - **AND** the directory and row remain
 
+#### Scenario: The parent repository policy refuses removal
+
+- **WHEN** current host policy rejects the recorded parent repository
+- **THEN** both removal modes refuse the request before Git or file changes
+
 #### Scenario: Force refuses another owner's checkout
 
 - **WHEN** the owner requests force removal with another owner's checkout identifier
@@ -77,6 +82,7 @@ Ordinary removal MUST read the current worktree state before removal.
 The guard MUST treat a gone upstream as unknown.
 It MUST count submodule changes as uncommitted changes.
 Ordinary removal MUST refuse removal if it cannot read the state.
+Ordinary removal MUST refuse an initialized submodule, even when its files match the recorded commit.
 Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass those vetoes.
 
 #### Scenario: A gone upstream fails closed
@@ -99,12 +105,30 @@ Ordinary removal MUST apply the Git-state vetoes. Explicit force can bypass thos
 - **WHEN** the owner requests ordinary removal of a worktree with uncommitted changes
 - **THEN** the guard reads `git.state` and refuses removal
 
+#### Scenario: An initialized submodule can hold unpublished history
+
+- **WHEN** a clean initialized submodule matches its recorded commit and holds an unpublished local branch
+- **THEN** ordinary removal refuses the request and preserves the submodule history
+- **AND** explicit force can discard that history after confirmation
+
+#### Scenario: An uninitialized submodule does not block removal
+
+- **WHEN** the worktree has only uninitialized submodules and all other guards pass
+- **THEN** ordinary removal succeeds
+
+#### Scenario: An absent directory does not prove a clean state
+
+- **WHEN** a registered worktree directory is absent
+- **THEN** ordinary removal refuses the request and preserves its Git registration
+- **AND** explicit force can remove that registration
+
 ## ADDED Requirements
 
 ### Requirement: Worktree removal protects known active use
 
-Both modes MUST refuse removal when an owned Chat bound to the checkout or a
-descendant path, or its lease Chat, has a nonterminal Run or running job.
+Both modes MUST refuse removal when an owned Chat has a nonterminal Run or a job with state `running`.
+This rule applies to a Chat bound to the checkout, an ancestor path, or a descendant path.
+It also applies to the lease Chat.
 The busy check and removal MUST hold the existing checkout and Chat row locks
 through deletion. Force MUST NOT bypass the busy check.
 
@@ -116,6 +140,11 @@ through deletion. Force MUST NOT bypass the busy check.
 #### Scenario: A background job survives its Run
 
 - **WHEN** a bound or lease Chat has a running background job after its Run ends
+- **THEN** both removal modes refuse removal
+
+#### Scenario: An active Run uses an ancestor Workspace
+
+- **WHEN** an owned Chat with an active Run has a Workspace root that contains the selected worktree
 - **THEN** both removal modes refuse removal
 
 #### Scenario: New work starts while removal holds the Chat fence

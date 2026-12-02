@@ -304,15 +304,21 @@ Ordinary removal reads Git status and refuses dirty or unpushed work. Without
 a usable upstream, HEAD must match the base commit recorded by the lease.
 Refusals return `409` `worktree_not_clean`.
 
+The daemon also refuses ordinary removal of initialized submodules, even when
+their files are clean. Those submodules can hold unpublished local commits.
+Use explicit force to discard that history.
+
 Explicit force uses `DELETE /api/v1/checkouts/:id/worktree?force=true`. It
 discards uncommitted files and bypasses the upstream checks. The daemon deletes
 the selected entry without following symlinks, then removes only its Git
-registration. A symlink is unlinked; its target remains untouched. Symlinked
-ancestor directories are refused. It keeps attached branches and does not unlock locked
-worktrees. Detached commits can become unreachable.
+registration. A symlink is unlinked. Its target remains untouched. Symlinked
+ancestor directories are refused. It keeps the attached worktree branch and
+does not unlock locked worktrees. Detached commits can become unreachable.
+Force can discard commits stored only in submodules.
 
 Both modes enforce owner and host access checks. Existing active Runs or
-running jobs on bound or lease Chats return `409` `worktree_in_use`. The route
+running jobs on bound or lease Chats return `409` `worktree_in_use`. This includes
+ancestor and descendant Workspace roots. The route
 holds those Chat locks through removal. On success it deletes the checkout row
 and lease. On failure or timeout it keeps the row and reports the error.
 Physical removal is never retried automatically.

@@ -13,3 +13,5 @@
   active Run/job guards. Keep ordinary checkout unregister as metadata-only.
 - Unlink selected and nested symlinks without deleting their targets or other
   worktree registrations.
+- Refuse ordinary removal of initialized submodules, whose clean state can
+  conceal unpublished local commits. Require explicit force for that loss.
