@@ -232,6 +232,11 @@ test.describe("chat start location (browser, full stack)", () => {
     await expect(
       page.getByRole("button", { name: "Unpin Workspace", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("button", { name: "Unpin Workspace", exact: true }),
+    ).toBeEnabled();
+    // Re-enter after saving: the click can leave the pointer over a disabled trigger.
+    await page.mouse.move(0, 0);
     await page
       .getByRole("button", { name: "Unpin Workspace", exact: true })
       .hover();
