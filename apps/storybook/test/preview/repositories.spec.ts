@@ -65,7 +65,9 @@ for (const view of [
 
     await expect(copy).toHaveCount(1);
     await expect(row.getByText("bbbbbbb", { exact: true })).toBeVisible();
-    await expect(row.getByRole("button")).toHaveCount(2);
+    await expect(
+      row.getByRole("button", { name: "Copy full commit", exact: true }),
+    ).toHaveCount(0);
     await expect(row.getByText("Prunable", { exact: true })).toHaveCount(0);
 
     const primary = page.getByRole("button", {
