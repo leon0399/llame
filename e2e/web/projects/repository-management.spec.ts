@@ -155,21 +155,27 @@ test("the catalog refuses force removal during a live Run and hides foreign chec
     );
 
     expect(foreign.status()).toBe(404);
-    await page.goto("/repositories");
-    await page
-      .getByRole("button", { name: `Expand worktrees for ${main.path}` })
-      .click();
 
+    // Force over the API: a live Run refuses it like an ordinary removal.
+    const forced = await request.delete(
+      `${apiUrl}/api/v1/checkouts/${worktree.id}/worktree?force=true`,
+      { headers },
+    );
+
+    expect(forced.status()).toBe(409);
+    await page.goto("/repositories");
+
+    // Each clone reads its worktrees on mount; there is nothing to expand.
     const actions = page.getByRole("button", {
       name: `Actions for ${worktree.path}`,
     });
 
     await expect(actions).toBeVisible();
     await actions.click();
-    await page.getByRole("menuitem", { name: "Force remove" }).click();
+    await page.getByRole("menuitem", { name: "Remove worktree" }).click();
 
     const dialog = page.getByRole("alertdialog", {
-      name: "Force remove worktree?",
+      name: "Remove worktree?",
     });
 
     await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
@@ -180,19 +186,17 @@ test("the catalog refuses force removal during a live Run and hides foreign chec
         response.url().includes(`/checkouts/${worktree.id}/worktree`),
     );
 
-    await dialog.getByRole("button", { name: "Force remove" }).click();
+    await dialog.getByRole("button", { name: "Remove" }).click();
     const response = await refused;
-    // An ordinary removal is refused with 409 too; only the selector proves
-    // that Force sent a force request.
-    expect(new URL(response.url()).searchParams.get("force")).toBe("true");
+
     expect(response.status()).toBe(409);
+    expect(new URL(response.url()).searchParams.has("force")).toBe(false);
+    // Active use is not local work: the refusal is a toast and no force
+    // step is offered.
     await expect(
       page.getByText("The worktree is in use by an active Run or job."),
     ).toBeVisible();
-    await actions.click();
-    await expect(
-      page.getByRole("menuitem", { name: "Force remove" }),
-    ).toBeDisabled();
+    await expect(page.getByRole("alertdialog")).toHaveCount(0);
   } finally {
     const released = await fetch(`${hold}/release`, { method: "POST" });
     expect(released.ok).toBe(true);

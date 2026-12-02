@@ -6,7 +6,7 @@ import { Alert, AlertAction, AlertTitle } from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
-import { ChevronRightIcon, PlusIcon } from "lucide-react";
+import { PlusIcon } from "lucide-react";
 
 import { IconButtonTooltip } from "@/components/icon-button-tooltip";
 
@@ -75,7 +75,8 @@ type RepositoryRowProps = {
 };
 
 /** One linked repository as one button: its name, Primary when the choice
- *  means something, and a summary line. Everything else is in its sheet. */
+ *  means something, and a summary line. Everything else is in its sheet.
+ *  The row it sits in owns the hover surface, so its menu shares it. */
 function RepositoryOpenButton(
   props: RepositoryRowProps & { onOpen: () => void },
 ) {
@@ -85,7 +86,7 @@ function RepositoryOpenButton(
     <button
       type="button"
       onClick={props.onOpen}
-      className="flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-1.5 text-left focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-center gap-1.5">
@@ -101,10 +102,6 @@ function RepositoryOpenButton(
           checkouts={props.checkouts}
         />
       </span>
-      <ChevronRightIcon
-        aria-hidden
-        className="size-4 shrink-0 text-muted-foreground"
-      />
     </button>
   );
 }
@@ -116,7 +113,9 @@ function RepositoryRow(props: RepositoryRowProps) {
 
   return (
     <li className="-mx-2">
-      <div className="flex min-w-0 items-center">
+      {/* One surface for the whole row: the open button and its menu
+          highlight together and share one vertical center. */}
+      <div className="flex min-w-0 items-center rounded-md pr-1 transition-colors focus-within:bg-accent hover:bg-accent">
         <RepositoryOpenButton {...props} onOpen={() => setOpen(true)} />
         <RepositoryLinkMenu
           alias={props.link.alias}

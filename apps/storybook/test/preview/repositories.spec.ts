@@ -61,12 +61,9 @@ for (const view of [
       name: "Actions for machine://host/worktrees/feature",
     });
 
-    const copy = row.getByRole("button", { name: "Copy path or locator" });
-
-    await expect(copy).toHaveCount(1);
-    // Copy, Chats and Actions: no other control joins the row.
-    await expect(row.getByRole("button")).toHaveCount(3);
-    // A narrow row drops the short hash; the copy menu below still gives it.
+    // One control per row: copying and the Chats live in its menu.
+    await expect(row.getByRole("button")).toHaveCount(1);
+    // A narrow row drops the short hash; the menu's Copy still gives it.
     const hash = row.getByText("bbbbbbb", { exact: true });
 
     if (view.width >= 1280) await expect(hash).toBeVisible();
@@ -77,24 +74,17 @@ for (const view of [
       name: "Actions for machine://host/repos/main",
     });
 
-    const disclosure = page.getByRole("button", {
-      name: "Collapse worktrees for machine://host/repos/main",
-    });
-
-    const [a, c, main, expand] = await Promise.all([
+    const [a, main, line] = await Promise.all([
       actions.boundingBox(),
-      copy.boundingBox(),
       primary.boundingBox(),
-      disclosure.boundingBox(),
+      row.boundingBox(),
     ]);
 
-    if (a === null || c === null || main === null || expand === null)
+    if (a === null || main === null || line === null)
       throw new Error("Checkout controls are not rendered.");
+    // Controls share the row's vertical center and one right edge.
     expect(
-      Math.abs(main.y + main.height / 2 - expand.y - expand.height / 2),
-    ).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(a.y + a.height / 2 - c.y - c.height / 2),
+      Math.abs(a.y + a.height / 2 - line.y - line.height / 2),
     ).toBeLessThanOrEqual(1);
     expect(Math.abs(a.x + a.width - main.x - main.width)).toBeLessThanOrEqual(
       1,
@@ -106,17 +96,15 @@ for (const view of [
     ).toBe(true);
     await actions.click();
     await expectAnchored(page.getByRole("menu"), actions);
+    await page.getByRole("menuitem", { name: "Copy" }).click();
+    await expect(page.getByRole("menuitem", { name: "Path" })).toBeVisible();
+    await expect(
+      page.getByRole("menuitem", { name: "Commit hash", exact: true }),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("menu")).not.toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await expect(actions).toBeFocused();
-    await copy.click();
-    await expect(
-      page.getByRole("menuitem", { name: "Path on host" }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole("menuitem", { name: "Full commit hash", exact: true }),
-    ).toBeVisible();
-    await expectAnchored(page.getByRole("menu"), copy);
   });
 }
 
@@ -128,15 +116,12 @@ test("Project repository menus stay anchored to their own controls", async ({
   );
   const sheet = page.getByRole("dialog", { name: "llame", exact: true });
 
-  // The story ends with the Chats menu open; its Lease item marks the play
-  // as done. Close it so the sheet's own menus are tested alone.
+  // The story's play opens and closes a worktree menu; the worktree row
+  // marks the sheet as rendered.
   await expect(
-    page
-      .getByRole("menuitem", { name: /^Chat chat-1/ })
-      .getByText("Lease", { exact: true }),
+    sheet.getByText("llame/clear-field-0192", { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu")).not.toBeVisible();
+  await expect(page.getByRole("menu")).toHaveCount(0);
 
   const more = sheet.getByRole("button", {
     name: "More actions for llame",

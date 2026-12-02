@@ -407,14 +407,16 @@ answers `200`.
 
 Open **Repositories** in the sidebar for the owner's complete catalog,
 including repositories with no Project links. Each repository lists its
-Project associations and registered main checkouts. Expand a main checkout to
-inspect its worktrees. The Project repository sheet uses the same tree.
+Project associations and registered main checkouts, each with its worktrees
+beneath it. The Project repository sheet uses the same tree.
 
-An expanded tree reads one live daemon snapshot. It shows branch and commit,
-detached HEAD, Git locks, and observation time. **Refresh** requests another
-observation. Collapsed trees make no inventory requests. Partial or
-unavailable reads keep registered rows visible. An unavailable read can show
-the last authorized observation, labelled **Last observed**.
+Each main checkout reads one live daemon snapshot when it is shown, at most
+two at a time. A row shows its branch and commit, detached HEAD, and Git
+locks. The card header shows when the oldest snapshot was observed, and
+**Refresh** requests new observations. Partial or unavailable reads keep
+registered rows visible and say why on the main checkout's line. An
+unavailable read can show the last authorized observation, labelled
+**Last observed**.
 
 A policy denial of one worktree's path clears only that worktree's live refs.
 A denial of the main checkout root, or of the inventory tool, clears the live
@@ -422,17 +424,21 @@ refs of the whole tree and its discovered entries. Both keep the registered
 rows.
 
 **Register** beside a discovered entry adopts it only after the owner clicks it.
-It rechecks registration permissions. Each registered row's actions menu offers
-**Unregister checkout**, which removes metadata and keeps files. Unregistering
-a main checkout with registered worktrees is refused.
+It rechecks registration permissions. Each registered row's menu lists the
+newest bound Chats, which open in a new tab, copies the path, locator, or
+commit, and offers **Unregister checkout**, which removes metadata and keeps
+files. A main checkout with registered worktrees names them and cannot be
+unregistered.
 
-Worktree rows have separate **Remove worktree** and **Force remove** actions.
-Both require confirmation. Force identifies the path, Machine, latest known
-ref, and potential loss of uncommitted files, submodule files, commits stored
-only in submodules, and detached commits. Cancel gets initial focus. A policy
-or active-use refusal disables Force. Ordinary removal can recheck the
-condition. Force never bypasses host policy, active Runs or background jobs,
-or locks. Failed requests stay visible and are not retried automatically.
+**Remove worktree** asks for confirmation; holding Shift while clicking skips
+that confirmation. When Git keeps the worktree for uncommitted or unpushed
+work, the same dialog shows that reason and offers **Force remove** with its
+own confirmation. Force identifies the path, Machine, and branch, and the
+loss of uncommitted, untracked, and submodule files and of commits on no
+branch. Cancel gets initial focus. A host policy or active-use refusal
+appears as a notice and offers no force. A Git lock disables removal until
+`git worktree unlock`. Force never bypasses host policy, active Runs or
+background jobs, or locks. Failed requests are not retried automatically.
 Removal unlinks symlinks and preserves their targets.
 
 ### The project page's Repositories section

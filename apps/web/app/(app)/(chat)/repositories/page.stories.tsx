@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, within } from "storybook/test";
 import { SidebarProvider } from "@workspace/ui/components/sidebar";
 import type { RepositoryListResponse } from "@/lib/api/generated/models";
 import RepositoriesPage from "./page";
@@ -68,11 +68,7 @@ export const OwnedCatalog: Story = {
       "/projects/p1",
     );
     await expect(view.getByText("No Project")).toBeVisible();
-    await userEvent.click(
-      view.getByRole("button", {
-        name: `Expand worktrees for ${hostClone.path}`,
-      }),
-    );
+    // Each clone reads its live worktrees on mount; nothing to expand.
     await expect(await view.findByText("llame/clear-field-0192")).toBeVisible();
   },
 };

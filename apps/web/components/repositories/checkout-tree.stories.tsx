@@ -10,12 +10,14 @@ import {
 } from "@/lib/test-support/fetch-responses";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
   CardTitle,
 } from "@workspace/ui/components/card";
-import { CheckoutTree } from "./checkout-tree";
+import { Toaster } from "@workspace/ui/components/sonner";
+import { CheckoutTree, InventoryRefresh } from "./checkout-tree";
 
 const AT = "2026-12-01T12:00:00Z";
 
@@ -46,41 +48,51 @@ const child: CheckoutResponse = {
   leaseChatId: "chat-1",
 };
 
+const observed = (path: string, branch: string, head: string) =>
+  ({
+    state: "observed",
+    path,
+    branch,
+    head,
+    locked: false,
+    prunable: false,
+    pathState: "present",
+  }) as const;
+
 const snapshot: CheckoutWorktreeTreeResponse = {
   main: {
     kind: "registered",
     checkout: main,
-    observation: {
-      state: "observed",
-      path: main.path,
-      branch: "main-live",
-      head: "a".repeat(40),
-      locked: false,
-      prunable: false,
-      pathState: "present",
-    },
+    observation: observed(main.path, "main-live", "a".repeat(40)),
   },
   entries: [
     {
       kind: "registered",
       checkout: child,
-      observation: {
-        state: "observed",
-        path: child.path,
-        branch: "feature-live",
-        head: "b".repeat(40),
-        locked: false,
-        prunable: false,
-        pathState: "present",
-      },
+      observation: observed(child.path, "feature-live", "b".repeat(40)),
     },
   ],
   mainRoot: main.path,
   observedAt: AT,
-  expiresAt: AT,
+  expiresAt: "2026-12-01T12:00:05Z",
   complete: true,
 };
 
+const discovered: CheckoutResponse = {
+  ...child,
+  id: "tree-discovered",
+  path: "machine://host/worktrees/discovered",
+  chatIds: [],
+  leaseChatId: null,
+};
+
+const discoveredObservation = observed(
+  discovered.path,
+  "discovered-live",
+  "c".repeat(40),
+);
+
+/** How the mocked API answers removal and inventory reads in one story. */
 let mode:
   | "online"
   | "denied"
@@ -94,27 +106,83 @@ let mode:
 let routes: Array<string> = [];
 let registrations: Array<unknown> = [];
 let onRegister: () => void = () => undefined;
-
-const discovered: CheckoutResponse = {
-  ...child,
-  id: "tree-discovered",
-  path: "machine://host/worktrees/discovered",
-  chatIds: [],
-  leaseChatId: null,
-};
-
-const discoveredObservation = {
-  state: "observed",
-  path: discovered.path,
-  branch: "discovered-live",
-  head: "c".repeat(40),
-  locked: false,
-  prunable: false,
-  pathState: "present",
-} as const;
-
 let finishDeletion: (() => void) | undefined;
 let liveTree = snapshot;
+
+/** Owner Chat cards the menu reads by id. */
+type ChatCard = { title: string | null; archivedAt: string | null };
+
+let chats = new Map<string, ChatCard>();
+
+function removalResponse(): Response | Promise<Response> {
+  if (mode === "busy")
+    return jsonResponse(
+      { code: "worktree_in_use", message: "A Run is using this worktree" },
+      409,
+    );
+
+  if (mode === "policy")
+    return jsonResponse(
+      { code: "permission_denied", message: "Removal denied" },
+      403,
+    );
+
+  if (mode === "pending")
+    return new Promise<Response>((resolve) => {
+      finishDeletion = () => resolve(emptyResponse());
+    });
+
+  // Git keeps a dirty worktree for an ordinary request; force removes it.
+  return mode === "refused" && !routes.at(-1)?.endsWith("force=true")
+    ? jsonResponse(
+        { code: "worktree_not_clean", message: "Uncommitted changes" },
+        409,
+      )
+    : emptyResponse();
+}
+
+async function route(input: Request): Promise<Response> {
+  const url = new URL(input.url);
+  const request = `${input.method} ${url.pathname}${url.search}`;
+  routes.push(request);
+
+  if (request === "GET /api/v1/checkouts/tree-main/worktrees") {
+    if (mode === "offline") throw new TypeError("Offline");
+
+    return mode === "denied"
+      ? jsonResponse(
+          { code: "permission_denied", message: "Inspection denied" },
+          403,
+        )
+      : jsonResponse(liveTree);
+  }
+
+  const chat = /^GET \/api\/v1\/chats\/([^/]+)$/u.exec(request)?.[1];
+
+  if (chat !== undefined)
+    return chats.has(chat)
+      ? jsonResponse({ id: chat, ...chats.get(chat) })
+      : jsonResponse({ message: "Not found" }, 404);
+
+  if (request === "POST /api/v1/checkouts") {
+    registrations.push(await input.clone().json());
+    onRegister();
+
+    return jsonResponse(discovered, 201);
+  }
+
+  if (request === "DELETE /api/v1/checkouts/tree-main")
+    return mode === "children"
+      ? jsonResponse({ code: "worktrees_present", message: "Busy" }, 409)
+      : emptyResponse();
+
+  if (request.startsWith("DELETE /api/v1/checkouts/tree-child/worktree"))
+    return removalResponse();
+
+  if (request === "DELETE /api/v1/checkouts/tree-child") return emptyResponse();
+
+  throw new Error(`Unrouted story request: ${request}`);
+}
 
 const meta = {
   title: "Repositories/Checkout tree",
@@ -126,6 +194,9 @@ const meta = {
         <CardHeader>
           <CardTitle>Checkouts</CardTitle>
           <CardDescription>Working directories on host</CardDescription>
+          <CardAction>
+            <InventoryRefresh mainIds={[args.main.id]} />
+          </CardAction>
         </CardHeader>
         <CardContent>
           <ul>
@@ -133,6 +204,7 @@ const meta = {
           </ul>
         </CardContent>
       </Card>
+      <Toaster />
     </div>
   ),
   beforeEach: () => {
@@ -142,72 +214,16 @@ const meta = {
     onRegister = () => undefined;
     finishDeletion = undefined;
     liveTree = snapshot;
+    chats = new Map([
+      ["chat-1", { title: "Rework the tree", archivedAt: null }],
+    ]);
     const originalFetch = globalThis.fetch;
     const fetchMock = fn<typeof fetch>();
     globalThis.fetch = fetchMock;
     fetchMock.mockImplementation(async (input) => {
       if (!(input instanceof Request)) throw new Error("Expected a Request.");
-      const url = new URL(input.url);
-      const route = `${input.method} ${url.pathname}${url.search}`;
-      routes.push(route);
 
-      if (route === "GET /api/v1/checkouts/tree-main/worktrees") {
-        if (mode === "offline") throw new TypeError("Offline");
-
-        if (mode === "denied")
-          return jsonResponse(
-            { code: "permission_denied", message: "Inspection denied" },
-            403,
-          );
-
-        return jsonResponse(liveTree);
-      }
-
-      if (route === "POST /api/v1/checkouts") {
-        registrations.push(await input.clone().json());
-        onRegister();
-
-        return jsonResponse(child, 201);
-      }
-
-      if (route === "DELETE /api/v1/checkouts/tree-main")
-        return mode === "children"
-          ? jsonResponse(
-              {
-                code: "worktrees_present",
-                message:
-                  "Worktrees still exist. Remove them with DELETE /api/v1/checkouts/:id/worktree first.",
-              },
-              409,
-            )
-          : emptyResponse();
-
-      if (route.startsWith("DELETE /api/v1/checkouts/tree-child")) {
-        if (mode === "busy" || mode === "policy")
-          return jsonResponse(
-            mode === "busy"
-              ? {
-                  code: "worktree_in_use",
-                  message: "A Run is using this worktree",
-                }
-              : { code: "permission_denied", message: "Removal denied" },
-            mode === "busy" ? 409 : 403,
-          );
-
-        if (mode === "pending")
-          return new Promise<Response>((resolve) => {
-            finishDeletion = () => resolve(emptyResponse());
-          });
-
-        return mode === "refused"
-          ? jsonResponse(
-              { code: "worktree_not_clean", message: "Uncommitted changes" },
-              409,
-            )
-          : emptyResponse();
-      }
-
-      throw new Error(`Unrouted story request: ${route}`);
+      return route(input);
     });
 
     return () => {
@@ -220,28 +236,60 @@ export default meta;
 
 type Story = StoryObj<typeof meta>;
 
-async function expand(canvasElement: HTMLElement) {
+/** Waits for the mounted tree's live read; there is nothing to expand. */
+async function loaded(canvasElement: HTMLElement) {
   const view = within(canvasElement);
-  await userEvent.click(
-    view.getByRole("button", { name: `Expand worktrees for ${main.path}` }),
-  );
   await expect(await view.findByText("feature-live")).toBeVisible();
 
   return view;
 }
 
-/** @summary one expanded request supplies fresh refs and metadata, without stored branch labels */
+async function openMenu(view: ReturnType<typeof within>, path: string) {
+  await userEvent.click(
+    view.getByRole("button", { name: `Actions for ${path}` }),
+  );
+
+  const menu = await screen.findByRole("menu");
+  // The menu animates in; assertions wait until it shows.
+  await waitFor(() => expect(menu).toBeVisible());
+
+  return within(menu);
+}
+
+/** Waits for a dialog's opening animation to finish. */
+async function openedDialog(name: string) {
+  // Re-queried each time: the popup element can be replaced while it opens,
+  // and a previous dialog's exit animation can overlap this one's opening.
+  await waitFor(
+    () => expect(screen.getByRole("alertdialog", { name })).toBeVisible(),
+    { timeout: 3000 },
+  );
+
+  return within(screen.getByRole("alertdialog", { name }));
+}
+
+async function startRemoval(view: ReturnType<typeof within>) {
+  const menu = await openMenu(view, child.path);
+  await userEvent.click(
+    menu.getByRole("menuitem", { name: "Remove worktree" }),
+  );
+
+  return openedDialog("Remove worktree?");
+}
+
+/** @summary mounting reads one live inventory: branches show at once, stored branch labels never */
 export const LiveTree: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
+    const view = await loaded(canvasElement);
+    await expect(view.getByText("main-live")).toBeVisible();
     await expect(view.queryByText("stored-feature")).not.toBeInTheDocument();
     await expect(view.getByText("host", { exact: true })).toBeVisible();
     await expect(routes).toEqual(["GET /api/v1/checkouts/tree-main/worktrees"]);
   },
 };
 
-/** @summary partial observations retain rows and explain missing commits and Git locks */
+/** @summary a partial read says so on the main checkout's line; a Git lock disables removal and says how to lift it */
 export const PartialLockedTree: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
@@ -253,89 +301,121 @@ export const PartialLockedTree: Story = {
           kind: "registered",
           checkout: child,
           observation: {
-            state: "observed",
-            path: child.path,
-            branch: "feature-live",
+            ...observed(child.path, "feature-live", "b".repeat(40)),
             head: null,
             locked: true,
             prunable: true,
-            pathState: "present",
           },
         },
       ],
     };
   },
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
+    const view = await loaded(canvasElement);
     await expect(view.getByText("Some worktrees unavailable")).toBeVisible();
     await expect(view.getByText("No commits yet")).toBeVisible();
-    await expect(view.getByText("Locked by Git")).toBeVisible();
+    await expect(view.getByText("Locked")).toBeVisible();
     await expect(view.queryByText("Prunable")).not.toBeInTheDocument();
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${child.path}` }),
-    );
+    const menu = await openMenu(view, child.path);
     await expect(
-      await screen.findByRole("menuitem", { name: "Force remove" }),
+      menu.getByRole("menuitem", { name: "Remove worktree" }),
     ).toHaveAttribute("aria-disabled", "true");
+    await expect(menu.getByText(/git worktree unlock/)).toBeVisible();
+    await expect(
+      menu.queryByRole("menuitem", { name: "Force remove" }),
+    ).not.toBeInTheDocument();
   },
 };
 
-/** @summary force needs its own confirmation with Cancel focused and no request on cancel */
-export const ForceConfirmation: Story = {
+/** @summary Remove names what it deletes, focuses Cancel, sends nothing on cancel, then removes without force */
+export const RemoveConfirmation: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    const view = await loaded(canvasElement);
+    let dialog = await startRemoval(view);
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await expect(dialog.getByText("/worktrees/feature")).toBeVisible();
+    await expect(dialog.getByText(/on host/)).toBeVisible();
+    await expect(dialog.getByText("feature-live")).toBeVisible();
+    await expect(dialog.getByText(/skip this dialog/)).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expect(routes.some((request) => request.startsWith("DELETE"))).toBe(
+      false,
     );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Force remove" }),
+    // Both overlays must be gone before the menu opens again.
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
+    dialog = await startRemoval(view);
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    await waitFor(() =>
+      expect(routes).toContain("DELETE /api/v1/checkouts/tree-child/worktree"),
     );
+    await expect(routes.some((request) => request.includes("force"))).toBe(
+      false,
+    );
+  },
+};
 
-    const dialog = within(
+/** @summary Shift+click on Remove worktree skips the ordinary confirmation */
+export const ShiftSkipsConfirmation: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await loaded(canvasElement);
+    const menu = await openMenu(view, child.path);
+    const user = userEvent.setup();
+    await user.keyboard("{Shift>}");
+    await user.click(menu.getByRole("menuitem", { name: "Remove worktree" }));
+    await user.keyboard("{/Shift}");
+    await waitFor(() =>
+      expect(routes).toContain("DELETE /api/v1/checkouts/tree-child/worktree"),
+    );
+    await expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument(),
+    );
+  },
+};
+
+/** @summary Git keeping local work turns the same dialog into a confirmed force step; Cancel there sends no force */
+export const RefusalOffersForce: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    mode = "refused";
+  },
+  play: async ({ canvasElement }) => {
+    const view = await loaded(canvasElement);
+    let dialog = await startRemoval(view);
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
+
+    const force = within(
       await screen.findByRole("alertdialog", {
         name: "Force remove worktree?",
       }),
     );
 
-    await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
-    await waitFor(() => {
-      // The dialog names what it deletes, where, and at which known ref.
-      expect(dialog.getByText(child.path)).toBeVisible();
-      expect(dialog.getByText("Machine: host.")).toBeVisible();
-      expect(
-        dialog.getByText(/Latest known ref: feature-live @ bbbbbbb\./),
-      ).toBeVisible();
-      expect(
-        dialog.getByText(/Detached commits can become unreachable/),
-      ).toBeVisible();
-      expect(dialog.getByText(/Symlinks are unlinked/)).toBeVisible();
-      expect(
-        dialog.getByText(/Commits stored only in submodules can be lost/),
-      ).toBeVisible();
-    });
-    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
-    await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(
-      false,
+    await expect(force.getByText("Uncommitted changes")).toBeVisible();
+    await expect(force.getByText(/submodule files/)).toBeVisible();
+    await expect(force.getByText(/commits on no branch/)).toBeVisible();
+    await expect(routes.filter((request) => request.includes("force"))).toEqual(
+      [],
     );
-    await waitFor(() => {
-      expect(
-        screen.queryByRole("alertdialog", { hidden: true }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("menu", { hidden: true }),
-      ).not.toBeInTheDocument();
-    });
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    await userEvent.click(force.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
     );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Force remove" }),
+    await expect(routes.filter((request) => request.includes("force"))).toEqual(
+      [],
     );
+    dialog = await startRemoval(view);
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
     await userEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Force remove",
-      }),
+      within(
+        await screen.findByRole("alertdialog", {
+          name: "Force remove worktree?",
+        }),
+      ).getByRole("button", { name: "Force remove" }),
     );
     await waitFor(() =>
       expect(routes).toContain(
@@ -345,108 +425,190 @@ export const ForceConfirmation: Story = {
   },
 };
 
-/** @summary a policy denial removes refs permanently across a later offline result */
+async function refusalOffersNoForce(
+  canvasElement: HTMLElement,
+  message: string,
+) {
+  const view = await loaded(canvasElement);
+  const dialog = await startRemoval(view);
+  await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
+  const toast = await screen.findByText(message);
+  await waitFor(() => expect(toast).toBeVisible());
+  await waitFor(() =>
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+  );
+  await expect(routes.filter((request) => request.includes("force"))).toEqual(
+    [],
+  );
+}
+
+/** @summary an active Run refuses removal as a toast and offers no force */
+export const ActiveUseOffersNoForce: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    mode = "busy";
+  },
+  play: ({ canvasElement }) =>
+    refusalOffersNoForce(canvasElement, "A Run is using this worktree"),
+};
+
+/** @summary host policy refuses removal as a toast and offers no force */
+export const PolicyOffersNoForce: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    mode = "policy";
+  },
+  play: ({ canvasElement }) =>
+    refusalOffersNoForce(canvasElement, "Removal denied"),
+};
+
+/** @summary a pending removal keeps its dialog open with both buttons disabled until it settles */
+export const PendingRemoval: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    mode = "pending";
+  },
+  play: async ({ canvasElement }) => {
+    const view = await loaded(canvasElement);
+    const dialog = await startRemoval(view);
+    await userEvent.click(dialog.getByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(finishDeletion).toBeDefined());
+    await expect(dialog.getByRole("button", { name: "Remove" })).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+    finishDeletion?.();
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+  },
+};
+
+/** @summary a denied then offline read keeps registered rows and states why on the main checkout's line */
 export const DenialThenOffline: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
+    const view = await loaded(canvasElement);
     mode = "denied";
     await userEvent.click(view.getByRole("button", { name: "Refresh" }));
-    await expect(await view.findByText("Inspection denied")).toBeVisible();
+    await expect(
+      await view.findByText(
+        /Current worktrees unavailable · Inspection denied/,
+      ),
+    ).toBeVisible();
     await expect(view.queryByText("feature-live")).not.toBeInTheDocument();
     mode = "offline";
     await userEvent.click(view.getByRole("button", { name: "Refresh" }));
     await expect(
-      await view.findByText("Live worktree information is unavailable."),
+      await view.findByText(/Live worktree information is unavailable/),
     ).toBeVisible();
-    await expect(view.queryByText("feature-live")).not.toBeInTheDocument();
-    await expect(view.getByTitle(child.path)).toBeVisible();
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${child.path}` }),
-    );
+    await expect(view.getByTitle("/worktrees/feature")).toBeVisible();
+    const menu = await openMenu(view, child.path);
     await expect(
-      await screen.findByRole("menuitem", { name: "Force remove" }),
+      menu.getByRole("menuitem", { name: "Remove worktree" }),
     ).toHaveAttribute("aria-disabled", "true");
   },
 };
 
-/** @summary unregister explains preserved files and cancellation sends no request */
+/** @summary unregistering a worktree keeps its files and sends nothing on cancel */
 export const UnregisterKeepsFiles: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const view = await loaded(canvasElement);
+    let menu = await openMenu(view, child.path);
     await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${main.path}` }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
+      menu.getByRole("menuitem", { name: "Unregister checkout" }),
     );
 
-    const dialog = within(
-      await screen.findByRole("alertdialog", { name: "Unregister checkout?" }),
-    );
+    const dialog = await openedDialog("Unregister checkout?");
 
-    await waitFor(() =>
-      expect(
-        dialog.getByText(/Files and existing Chat Workspaces remain/),
-      ).toBeVisible(),
-    );
+    await expect(
+      dialog.getByText(/Its files and Chat Workspaces stay/),
+    ).toBeVisible();
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
-    await expect(routes).toEqual([]);
+    await expect(routes.some((request) => request.startsWith("DELETE"))).toBe(
+      false,
+    );
+    // Both overlays must be gone before the menu opens again.
     await waitFor(() => {
-      expect(
-        screen.queryByRole("alertdialog", { hidden: true }),
-      ).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("menu", { hidden: true }),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     });
+    menu = await openMenu(view, child.path);
     await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${main.path}` }),
+      menu.getByRole("menuitem", { name: "Unregister checkout" }),
     );
     await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
-    );
-    await userEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
+      (await openedDialog("Unregister checkout?")).getByRole("button", {
         name: "Unregister",
       }),
     );
     await waitFor(() =>
-      expect(routes).toEqual(["DELETE /api/v1/checkouts/tree-main"]),
+      expect(routes).toContain("DELETE /api/v1/checkouts/tree-child"),
     );
   },
 };
 
-/** @summary a main checkout's refused unregister names the worktrees still registered under it */
+/** @summary a main checkout's unregister names its registered worktrees and cannot submit */
 export const UnregisterNamesWorktrees: Story = {
   tags: ["ai-generated"],
-  beforeEach: () => {
-    mode = "children";
-  },
   play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
+    const view = await loaded(canvasElement);
+    const menu = await openMenu(view, main.path);
     await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${main.path}` }),
+      menu.getByRole("menuitem", { name: "Unregister checkout" }),
     );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
-    );
-    await userEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Unregister",
-      }),
-    );
+
+    const dialog = await openedDialog("Unregister checkout?");
+
+    await expect(dialog.getByText("feature")).toBeVisible();
     await expect(
-      await view.findByText(
-        "Unregister or remove its worktrees first: feature.",
-      ),
+      dialog.getByText(/Unregister or remove its worktrees first/),
     ).toBeVisible();
-    await expect(routes).toEqual(["DELETE /api/v1/checkouts/tree-main"]);
+    await expect(
+      dialog.getByRole("button", { name: "Unregister" }),
+    ).toBeDisabled();
+    await expect(routes.some((request) => request.startsWith("DELETE"))).toBe(
+      false,
+    );
   },
 };
 
-/** @summary discovered worktrees register only on request and refresh their shared inventory */
+/** @summary worktrees that share a folder name are named by their paths */
+export const UnregisterNamesSameFolders: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    const twin = {
+      ...child,
+      id: "tree-twin",
+      path: "machine://host/other/feature",
+    };
+
+    liveTree = {
+      ...snapshot,
+      entries: [
+        ...snapshot.entries,
+        {
+          kind: "registered",
+          checkout: twin,
+          observation: observed(twin.path, "twin-live", "d".repeat(40)),
+        },
+      ],
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const view = await loaded(canvasElement);
+    const menu = await openMenu(view, main.path);
+    await userEvent.click(
+      menu.getByRole("menuitem", { name: "Unregister checkout" }),
+    );
+    await expect(
+      (await openedDialog("Unregister checkout?")).getByText(
+        "/worktrees/feature, /other/feature",
+      ),
+    ).toBeVisible();
+  },
+};
+
+/** @summary a discovered worktree registers only on request, with its path and repository, and then becomes a managed row */
 export const RegisterDiscovery: Story = {
   tags: ["ai-generated"],
   beforeEach: () => {
@@ -472,26 +634,20 @@ export const RegisterDiscovery: Story = {
     };
   },
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
+    const view = await loaded(canvasElement);
     await expect(view.getByText("discovered-live")).toBeVisible();
-    await expect(routes).toEqual(["GET /api/v1/checkouts/tree-main/worktrees"]);
+    await expect(
+      view.queryByRole("button", { name: `Actions for ${discovered.path}` }),
+    ).not.toBeInTheDocument();
     await userEvent.click(
       view.getByRole("button", {
-        name: "Register checkout machine://host/worktrees/discovered",
+        name: `Register checkout ${discovered.path}`,
       }),
     );
     await waitFor(() =>
       expect(registrations).toEqual([
         { path: discovered.path, repositoryId: main.repositoryId },
       ]),
-    );
-    // The refreshed tree now lists the discovery as a registration.
-    await waitFor(() =>
-      expect(
-        routes.filter(
-          (route) => route === "GET /api/v1/checkouts/tree-main/worktrees",
-        ),
-      ).toHaveLength(2),
     );
     await expect(
       await view.findByRole("button", {
@@ -503,17 +659,14 @@ export const RegisterDiscovery: Story = {
         name: `Register checkout ${discovered.path}`,
       }),
     ).not.toBeInTheDocument();
-    await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(
-      false,
-    );
   },
 };
 
-/** @summary refresh reconciles external registration changes without stale management actions */
+/** @summary Refresh reconciles registrations changed elsewhere without stale management actions */
 export const RefreshRegistrations: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
+    const view = await loaded(canvasElement);
 
     const added = {
       kind: "registered",
@@ -524,15 +677,11 @@ export const RefreshRegistrations: Story = {
         chatIds: [],
         leaseChatId: null,
       },
-      observation: {
-        state: "observed",
-        path: "machine://host/worktrees/added",
-        branch: "added-live",
-        head: "c".repeat(40),
-        locked: false,
-        prunable: false,
-        pathState: "present",
-      },
+      observation: observed(
+        "machine://host/worktrees/added",
+        "added-live",
+        "c".repeat(40),
+      ),
     } satisfies CheckoutWorktreeTreeResponse["entries"][number];
 
     liveTree = { ...snapshot, entries: [added] };
@@ -541,9 +690,6 @@ export const RefreshRegistrations: Story = {
     await expect(
       view.queryByRole("button", { name: `Actions for ${child.path}` }),
     ).not.toBeInTheDocument();
-    await expect(
-      view.getByRole("button", { name: `Actions for ${added.checkout.path}` }),
-    ).toBeVisible();
     liveTree = {
       ...snapshot,
       entries: [{ kind: "discovered", observation: added.observation }],
@@ -554,120 +700,69 @@ export const RefreshRegistrations: Story = {
         name: `Register checkout ${added.checkout.path}`,
       }),
     ).toBeVisible();
-    await expect(
-      view.queryByRole("button", {
-        name: `Actions for ${added.checkout.path}`,
-      }),
-    ).not.toBeInTheDocument();
-    await expect(routes.some((route) => route.startsWith("POST"))).toBe(false);
+    await expect(routes.some((request) => request.startsWith("POST"))).toBe(
+      false,
+    );
   },
 };
 
-/** @summary ordinary refusal makes one ordinary request and never sends force */
-export const RefusalNeverEscalates: Story = {
+/** @summary the menu opens bound Chats by name in a new tab, with the lease Chat marked */
+export const ChatLinks: Story = {
   tags: ["ai-generated"],
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
-    mode = "refused";
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${child.path}` }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Remove worktree" }),
-    );
-    await userEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Remove",
-      }),
-    );
-    await expect(await view.findByText("Uncommitted changes")).toBeVisible();
-    await expect(routes.filter((route) => route.startsWith("DELETE"))).toEqual([
-      "DELETE /api/v1/checkouts/tree-child/worktree",
-    ]);
+    const view = await loaded(canvasElement);
+    const menu = await openMenu(view, child.path);
+    const link = await menu.findByRole("menuitem", { name: /Rework the tree/ });
+    await expect(link).toHaveAttribute("href", "/chat/chat-1");
+    await expect(link).toHaveAttribute("target", "_blank");
+    await expect(within(link).getByText("Lease")).toBeVisible();
   },
 };
 
-async function refusalBlocksForce(
-  canvasElement: HTMLElement,
-  refusal: "busy" | "policy",
-) {
-  const view = await expand(canvasElement);
-  mode = refusal;
+const manyChats = Array.from({ length: 20 }, (_, index) => `chat-${index + 1}`);
 
-  const actions = () =>
-    view.getByRole("button", { name: `Actions for ${child.path}` });
-
-  await userEvent.click(actions());
-  await userEvent.click(
-    await screen.findByRole("menuitem", { name: "Remove worktree" }),
-  );
-  await userEvent.click(
-    within(await screen.findByRole("alertdialog")).getByRole("button", {
-      name: "Remove",
-    }),
-  );
-  await expect(
-    await view.findByText(
-      refusal === "busy" ? "A Run is using this worktree" : "Removal denied",
-    ),
-  ).toBeVisible();
-  await userEvent.click(actions());
-  await expect(
-    await screen.findByRole("menuitem", { name: "Force remove" }),
-  ).toHaveAttribute("aria-disabled", "true");
-  await expect(routes.filter((route) => route.startsWith("DELETE"))).toEqual([
-    "DELETE /api/v1/checkouts/tree-child/worktree",
-  ]);
-}
-
-/** @summary an active-use refusal disables force even when inventory remains readable */
-export const ActiveUseBlocksForce: Story = {
+/** @summary a checkout with many Chats lists the five newest, always its lease Chat, and counts the rest */
+export const ManyChats: Story = {
   tags: ["ai-generated"],
-  play: ({ canvasElement }) => refusalBlocksForce(canvasElement, "busy"),
-};
-
-/** @summary policy refusal cannot be overridden through the force menu */
-export const PolicyBlocksForce: Story = {
-  tags: ["ai-generated"],
-  play: ({ canvasElement }) => refusalBlocksForce(canvasElement, "policy"),
-};
-
-/** @summary force submission stays pending and disables duplicate requests until confirmed */
-export const PendingForce: Story = {
-  tags: ["ai-generated"],
+  args: { checkouts: [main, { ...child, chatIds: manyChats }] },
+  beforeEach: () => {
+    liveTree = {
+      ...snapshot,
+      entries: [
+        {
+          kind: "registered",
+          checkout: { ...child, chatIds: manyChats },
+          observation: observed(child.path, "feature-live", "b".repeat(40)),
+        },
+      ],
+    };
+    chats = new Map(
+      manyChats.map((id) => [
+        id,
+        {
+          title: `Topic ${id.slice(5)}`,
+          archivedAt: id === "chat-19" ? AT : null,
+        },
+      ]),
+    );
+  },
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
-    mode = "pending";
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${child.path}` }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Force remove" }),
-    );
-    const dialog = within(await screen.findByRole("alertdialog"));
-    await userEvent.click(dialog.getByRole("button", { name: "Force remove" }));
-    await waitFor(() =>
-      expect(routes.filter((route) => route.startsWith("DELETE"))).toHaveLength(
-        1,
-      ),
-    );
+    const view = await loaded(canvasElement);
+    const menu = await openMenu(view, child.path);
+    await expect(await menu.findByText("Topic 20")).toBeVisible();
+    await expect(menu.getByText("Topic 1")).toBeVisible();
+    await expect(menu.queryByText("Topic 16")).not.toBeInTheDocument();
+    await expect(menu.getByText("and 15 more Chats")).toBeVisible();
+    await expect(await menu.findByText("Archived")).toBeVisible();
     await expect(
-      dialog.getByRole("button", { name: "Force remove" }),
-    ).toBeDisabled();
-    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
-
-    if (finishDeletion === undefined)
-      throw new Error("Pending deletion was not started.");
-    finishDeletion();
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-    );
+      routes.filter((request) => request.startsWith("GET /api/v1/chats/")),
+    ).toHaveLength(5);
   },
 };
 
 const longBranch = "llame/repository-management-compact-sidebar-layout-0192";
 
-/** @summary a sidebar-width tree keeps every row and the status line on one line each */
+/** @summary a sidebar-width tree keeps every row and the status on one line each */
 export const CompactLongBranch: Story = {
   tags: ["ai-generated"],
   render: (args) => (
@@ -684,15 +779,10 @@ export const CompactLongBranch: Story = {
       entries: [
         {
           kind: "registered",
-          checkout: { ...child, chatIds: ["chat-1", "chat-2"] },
+          checkout: child,
           observation: {
-            state: "observed",
-            path: child.path,
-            branch: longBranch,
-            head: "b".repeat(40),
+            ...observed(child.path, longBranch, "b".repeat(40)),
             locked: true,
-            prunable: false,
-            pathState: "present",
           },
         },
       ],
@@ -700,21 +790,10 @@ export const CompactLongBranch: Story = {
   },
   play: async ({ canvasElement }) => {
     const view = within(canvasElement);
-    await userEvent.click(
-      view.getByRole("button", { name: `Expand worktrees for ${main.path}` }),
-    );
     const branch = await view.findByText(longBranch);
-    // One line: the branch truncates instead of wrapping the metadata.
+    // One line: the branch truncates instead of wrapping the row.
     await expect(branch.scrollWidth).toBeGreaterThan(branch.clientWidth);
-    await expect(view.getByRole("button", { name: "2 Chats" })).toHaveAttribute(
-      "aria-haspopup",
-      "menu",
-    );
-    const status = view.getByText("Some worktrees unavailable").parentElement;
-
-    if (status === null) throw new Error("The status line did not render.");
-    // One text line: a wrapped or broken status would be at least two
-    // line heights tall.
+    const status = view.getByText("Some worktrees unavailable");
     const lineHeight = Number.parseFloat(getComputedStyle(status).lineHeight);
     await expect(status.getBoundingClientRect().height).toBeLessThan(
       lineHeight * 1.5,
@@ -722,16 +801,15 @@ export const CompactLongBranch: Story = {
   },
 };
 
-const longChild: CheckoutResponse = {
-  ...child,
-  id: "tree-long",
-  path: "machine://host/home/leo/src/.llame-worktrees/llame/a-worktree-with-a-deliberately-long-folder-name-0192",
+const longMain: CheckoutResponse = {
+  ...main,
+  path: "machine://host/home/leo/src/a-main-checkout-with-a-deliberately-long-folder-name-0192",
 };
 
-/** @summary a wide row shows the path and truncates it on one line */
+/** @summary a wide row shows the main checkout's path and truncates it on one line */
 export const WideLongPath: Story = {
   tags: ["ai-generated"],
-  args: { main, checkouts: [main, longChild] },
+  args: { main: longMain, checkouts: [longMain, child] },
   render: (args) => (
     <div className="w-2xl p-4">
       <ul>
@@ -742,67 +820,18 @@ export const WideLongPath: Story = {
   beforeEach: () => {
     liveTree = {
       ...snapshot,
-      entries: [
-        {
-          kind: "registered",
-          checkout: longChild,
-          observation: {
-            state: "observed",
-            path: longChild.path,
-            branch: "feature-live",
-            head: "b".repeat(40),
-            locked: false,
-            prunable: false,
-            pathState: "present",
-          },
-        },
-      ],
+      main: { ...snapshot.main, checkout: longMain },
+      mainRoot: longMain.path,
     };
   },
   play: async ({ canvasElement }) => {
-    const view = await expand(canvasElement);
-    const path = view.getByTitle(longChild.path);
+    const view = await loaded(canvasElement);
+    const path = view.getByTitle(longMain.path);
     await expect(path).toBeVisible();
-    // Truncated on one line: wider content than box, and one line tall.
     await expect(path.scrollWidth).toBeGreaterThan(path.clientWidth);
     const lineHeight = Number.parseFloat(getComputedStyle(path).lineHeight);
     await expect(path.getBoundingClientRect().height).toBeLessThan(
       lineHeight * 1.5,
     );
-  },
-};
-
-/** @summary worktrees that share a folder name are named by their paths */
-export const UnregisterNamesSameFolders: Story = {
-  tags: ["ai-generated"],
-  args: {
-    main,
-    checkouts: [
-      main,
-      child,
-      { ...child, id: "tree-twin", path: "machine://host/other/feature" },
-    ],
-  },
-  beforeEach: () => {
-    mode = "children";
-  },
-  play: async ({ canvasElement }) => {
-    const view = within(canvasElement);
-    await userEvent.click(
-      view.getByRole("button", { name: `Actions for ${main.path}` }),
-    );
-    await userEvent.click(
-      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
-    );
-    await userEvent.click(
-      within(await screen.findByRole("alertdialog")).getByRole("button", {
-        name: "Unregister",
-      }),
-    );
-    await expect(
-      await view.findByText(
-        "Unregister or remove its worktrees first: /worktrees/feature, /other/feature.",
-      ),
-    ).toBeVisible();
   },
 };

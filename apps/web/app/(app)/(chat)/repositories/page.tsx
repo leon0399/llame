@@ -7,6 +7,7 @@ import { Alert, AlertTitle } from "@workspace/ui/components/alert";
 import { Button } from "@workspace/ui/components/button";
 import {
   Card,
+  CardAction,
   CardContent,
   CardDescription,
   CardHeader,
@@ -19,7 +20,10 @@ import type {
 } from "@/lib/api/generated/models";
 import { ForgeMark } from "@/components/forge-mark";
 import { forgePage } from "@/lib/services/repositories/forge";
-import { CheckoutTree } from "@/components/repositories/checkout-tree";
+import {
+  CheckoutTree,
+  InventoryRefresh,
+} from "@/components/repositories/checkout-tree";
 import { DraftCheckoutRow } from "@/components/repositories/register-checkout-row";
 import { useCheckoutsQuery } from "@/lib/services/checkouts/queries";
 import { useRepositoriesQuery } from "@/lib/services/repositories/queries";
@@ -63,7 +67,10 @@ function ProjectAssociations({
 /** Name, then one muted line: remote and Projects. */
 function RepositoryHeading({
   repository,
-}: Pick<RepositoryRowProps, "repository">) {
+  mainIds,
+}: Pick<RepositoryRowProps, "repository"> & {
+  mainIds: ReadonlyArray<string>;
+}) {
   return (
     <CardHeader>
       <CardTitle className="min-w-0">
@@ -84,6 +91,9 @@ function RepositoryHeading({
           <ProjectAssociations projects={repository.projects} />
         </span>
       </CardDescription>
+      <CardAction>
+        <InventoryRefresh mainIds={mainIds} />
+      </CardAction>
     </CardHeader>
   );
 }
@@ -132,7 +142,12 @@ function CatalogRepository({
   return (
     <li className="min-w-0">
       <Card>
-        <RepositoryHeading repository={repository} />
+        <RepositoryHeading
+          repository={repository}
+          mainIds={
+            rows?.flatMap((row) => (row.kind === "main" ? [row.id] : [])) ?? []
+          }
+        />
         <CardContent>
           <RepositoryCheckouts rows={rows} pending={pending} />
         </CardContent>

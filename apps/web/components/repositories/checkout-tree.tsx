@@ -1,23 +1,25 @@
 "use client";
 
-import { Fragment, useId, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  ChevronDownIcon,
-  ChevronRightIcon,
   CircleAlertIcon,
   EyeIcon,
   FolderSearchIcon,
+  HistoryIcon,
   RefreshCwIcon,
+  WifiOffIcon,
 } from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
+import { toast } from "@workspace/ui/components/sonner";
+import { Spinner } from "@workspace/ui/components/spinner";
 import type {
   CheckoutResponse,
   CheckoutWorktreeOwnerMetadataResponse,
   CheckoutWorktreeTreeResponse,
   DiscoveredCheckoutWorktreeEntryResponse,
-  RegisteredCheckoutWorktreeEntryResponse,
 } from "@/lib/api/generated/models";
+import { IconButtonTooltip } from "@/components/icon-button-tooltip";
+import { RelativeTime } from "@/components/relative-time";
 import { checkoutQueryKeys } from "@/lib/services/checkouts/queries";
 import { useRegisterCheckout } from "@/lib/services/checkouts/mutations";
 import {
@@ -28,10 +30,11 @@ import {
   type CheckoutInventoryRead,
 } from "@/lib/services/checkouts/inventory";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
-import { ForceRefusalScope } from "./checkout-actions";
-import { IconButtonTooltip } from "@/components/icon-button-tooltip";
-import { RelativeTime } from "@/components/relative-time";
-import { CheckoutRowLayout, RegisteredCheckoutRow } from "./checkout-row";
+import {
+  CheckoutRowLayout,
+  RegisteredCheckoutRow,
+  folderOf,
+} from "./checkout-row";
 import {
   CheckoutRef,
   CheckoutStateWords,
@@ -40,61 +43,55 @@ import {
 
 type Metadata = CheckoutWorktreeOwnerMetadataResponse;
 
-type Observation = RegisteredCheckoutWorktreeEntryResponse["observation"];
-
-type DiscoveryProps = {
-  entry: DiscoveredCheckoutWorktreeEntryResponse;
-  repositoryId: string;
-};
+type InventoryQuery = ReturnType<typeof useQuery<CheckoutInventoryRead>>;
 
 function useDiscoveryRegistration(path: string, repositoryId: string) {
   const register = useRegisterCheckout();
-  const [failure, setFailure] = useState<string | null>(null);
 
-  const submit = () => {
-    setFailure(null);
+  const submit = () =>
     register.mutate(
       { path, repositoryId },
       {
         onError: (error: Error) =>
-          setFailure(
+          toast.error(
             repositoryFailureMessage(error, "Couldn't register the checkout."),
           ),
       },
     );
-  };
 
-  return { submit, failure, pending: register.isPending };
+  return { submit, pending: register.isPending };
 }
 
 /** A worktree Git lists but the owner never registered. Registration is
  *  its only action; nothing can remove it before that succeeds. */
-function DiscoveredRow({ entry, repositoryId }: DiscoveryProps) {
+function DiscoveredRow({
+  entry,
+  repositoryId,
+}: {
+  entry: DiscoveredCheckoutWorktreeEntryResponse;
+  repositoryId: string;
+}) {
   const { path } = entry.observation;
+  const folder = folderOf(path);
   const registration = useDiscoveryRegistration(path, repositoryId);
 
   return (
     <CheckoutRowLayout
       label={`Discovered ${path}`}
-      location={path}
-      leading={
-        <FolderSearchIcon
-          className="size-4 text-muted-foreground"
-          aria-hidden="true"
-        />
-      }
+      icon={FolderSearchIcon}
+      title={folder.name}
+      hint={folder.path}
+      meta={<CheckoutRef observation={entry.observation} />}
       words={
         <>
           <StatusWord icon={EyeIcon}>Discovered</StatusWord>
           <CheckoutStateWords observation={entry.observation} />
         </>
       }
-      meta={<CheckoutRef observation={entry.observation} />}
-      failure={registration.failure}
       controls={
         <Button
           variant="outline"
-          size="sm"
+          size="xs"
           aria-label={`Register checkout ${path}`}
           disabled={registration.pending}
           onClick={registration.submit}
@@ -132,252 +129,101 @@ function treeEntries(
   return { observations, discovered };
 }
 
-type TreeChildrenProps = {
-  rows: ReadonlyArray<Metadata>;
-  snapshot: CheckoutWorktreeTreeResponse | null;
-  blocked: boolean;
-  repositoryId: string;
-  status: ReactNode;
-  id: string;
-};
+/** What limits the inventory shown, as one phrase and its icon. Partial,
+ *  old and missing reads are states the registered rows account for. */
+function readState(query: InventoryQuery) {
+  if (query.fetchStatus === "paused")
+    return {
+      icon: WifiOffIcon,
+      text: "Offline, showing registered checkouts",
+    };
 
-/** The branch under a main checkout: its inventory status first, since it
- *  qualifies every row below it, then registered and discovered worktrees.
- *  The guide line hangs from the disclosure's center. */
-function TreeChildren({
-  rows,
-  snapshot,
-  blocked,
-  repositoryId,
-  status,
-  id,
-}: TreeChildrenProps) {
-  const { observations, discovered } = treeEntries(rows, snapshot);
-
-  return (
-    <div className="ml-4 flex flex-col border-l pl-2">
-      {status}
-      <ul id={id} className="flex flex-col">
-        {rows.map((row) => (
-          <li key={row.id}>
-            <RegisteredCheckoutRow
-              checkout={row}
-              observation={observations.get(row.id) ?? null}
-              observedAt={snapshot?.observedAt ?? null}
-              blocked={blocked}
-            />
-          </li>
-        ))}
-        {discovered.map((entry) => (
-          <li key={entry.observation.path}>
-            <DiscoveredRow entry={entry} repositoryId={repositoryId} />
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-type InventoryQuery = ReturnType<typeof useQuery<CheckoutInventoryRead>>;
-
-/** What limits the rows below: when Git was last read, and why the read
- *  is old, partial or missing. */
-function inventoryState(query: InventoryQuery) {
   const snapshot = inventorySnapshot(query.data);
-  const offline = query.fetchStatus === "paused";
-  const notes: Array<string> = [];
 
-  if (offline) notes.push("Offline, showing registered checkouts");
-  else if (query.data !== undefined && query.data.state !== "observed")
-    notes.push(
-      // With nothing observed yet, say first that the list below is only
-      // the stored registrations.
-      ...(snapshot === null ? ["Current worktrees unavailable"] : []),
-      query.data.message,
-    );
+  if (query.data !== undefined && query.data.state !== "observed")
+    return snapshot === null
+      ? {
+          icon: CircleAlertIcon,
+          text: `Current worktrees unavailable · ${query.data.message}`,
+        }
+      : {
+          icon: HistoryIcon,
+          text: query.data.message,
+          since: snapshot.observedAt,
+        };
 
   if (snapshot !== null && !snapshot.complete)
-    notes.push("Some worktrees unavailable");
+    return { icon: CircleAlertIcon, text: "Some worktrees unavailable" };
 
-  return {
-    observedAt: snapshot?.observedAt ?? null,
-    historical:
-      query.isFetching || query.data?.state === "unavailable" || offline,
-    notes,
-    warn: notes.length > 0,
-  };
+  return null;
 }
 
-function StatusText({ query }: { query: InventoryQuery }) {
-  const state = inventoryState(query);
+/** The read's state on the main checkout's own line: it truncates there,
+ *  with the whole phrase as its tooltip, instead of adding a line. */
+function ReadStatus({ query }: { query: InventoryQuery }) {
+  if (query.isPending) return <Spinner className="size-3 shrink-0" />;
 
-  const observed =
-    state.observedAt === null ? null : new Date(state.observedAt);
+  const state = readState(query);
 
-  const verb = state.historical ? "Last observed" : "Observed";
+  if (state === null) return null;
 
-  if (query.isPending && state.notes.length === 0)
-    return <span className="min-w-0 flex-1 truncate">Reading worktrees</span>;
-
-  const full = [
-    observed === null ? null : `${verb} ${observed.toLocaleString()}`,
-    ...state.notes,
-  ]
-    .filter((part) => part !== null)
-    .join(" · ");
+  const Glyph = state.icon;
 
   return (
-    <>
-      {state.warn ? (
-        <CircleAlertIcon className="size-3 shrink-0" aria-hidden="true" />
-      ) : null}
-      <span className="min-w-0 flex-1 truncate" title={full}>
-        {state.observedAt === null ? null : (
-          <span>
-            {verb} <RelativeTime date={state.observedAt} />
-          </span>
+    <span className="flex min-w-0 items-center gap-1" title={state.text}>
+      <Glyph className="size-3 shrink-0" aria-hidden="true" />
+      <span className="min-w-0 truncate">
+        {state.since === undefined ? null : (
+          <>
+            Last observed <RelativeTime date={state.since} />
+            {" · "}
+          </>
         )}
-        {state.notes.map((note, index) => (
-          <Fragment key={note}>
-            {index === 0 && state.observedAt === null ? null : " · "}
-            <span>{note}</span>
-          </Fragment>
-        ))}
+        {state.text}
       </span>
-    </>
+    </span>
   );
 }
 
-/** One quiet line that never wraps, not an alert: an unreadable inventory is
- *  a state the rows already account for. The full text is its tooltip. */
-function InventoryStatus({ query }: { query: InventoryQuery }) {
-  const client = useQueryClient();
-
-  const refresh = () => {
-    void client.invalidateQueries({ queryKey: checkoutQueryKeys.lists() });
-    void query.refetch();
-  };
-
-  return (
-    <div className="flex min-h-8 min-w-0 items-center gap-1.5 pl-2 text-xs whitespace-nowrap text-muted-foreground">
-      <StatusText query={query} />
-      <IconButtonTooltip
-        label="Refresh"
-        size="icon-xs"
-        disabled={query.isFetching}
-        onClick={refresh}
-      >
-        <RefreshCwIcon
-          className={
-            query.isFetching ? "animate-spin motion-reduce:animate-none" : ""
-          }
-        />
-      </IconButtonTooltip>
-    </div>
-  );
-}
-
-type ExpandedProps = {
-  main: CheckoutResponse;
-  rows: ReadonlyArray<CheckoutResponse>;
-  collapse: () => void;
-  childrenId: string;
-};
-
-function ExpandedCheckout({ main, rows, collapse, childrenId }: ExpandedProps) {
-  const query = useQuery(checkoutInventoryOptions(main.id));
-  const snapshot = inventorySnapshot(query.data);
-
-  const visibleRows = inventoryRegisteredChildren(query.data, rows);
-  const blocked = inventoryBlocksRemoval(query.data);
-
-  return (
-    <>
-      <MainCheckoutRow
-        main={
-          query.data?.state === "observed"
-            ? query.data.snapshot.main.checkout
-            : main
-        }
-        observation={snapshot?.main.observation ?? null}
-        observedAt={snapshot?.observedAt ?? null}
-        blocked={blocked}
-        disclosure={{
-          open: true,
-          onToggle: collapse,
-          worktrees: visibleRows.map((row) => row.path),
-          path: main.path,
-          controls: childrenId,
-        }}
-      />
-      <TreeChildren
-        id={childrenId}
-        rows={visibleRows}
-        snapshot={snapshot}
-        blocked={blocked}
-        repositoryId={main.repositoryId}
-        status={<InventoryStatus query={query} />}
-      />
-    </>
-  );
-}
-
-function MainCheckoutRow({
-  main,
-  observation,
-  observedAt,
+/** The worktrees under a main checkout, indented beneath it. */
+function WorktreeList({
+  rows,
+  observations,
+  discovered,
   blocked,
-  disclosure,
-}: {
-  main: Metadata;
-  observation: Observation | null;
-  observedAt: string | null;
+  repositoryId,
+}: ReturnType<typeof treeEntries> & {
+  rows: ReadonlyArray<Metadata>;
   blocked: boolean;
-  disclosure: ToggleProps;
+  repositoryId: string;
 }) {
+  if (rows.length + discovered.length === 0) return null;
+
   return (
-    <RegisteredCheckoutRow
-      checkout={main}
-      observation={observation}
-      observedAt={observedAt}
-      blocked={blocked}
-      // Once open, the children say how many there are.
-      count={disclosure.open ? undefined : disclosure.worktrees.length}
-      worktrees={disclosure.worktrees}
-      leading={<TreeToggle {...disclosure} />}
-    />
+    <ul className="ml-2 flex flex-col border-l pl-4">
+      {rows.map((row) => (
+        <li key={row.id}>
+          <RegisteredCheckoutRow
+            checkout={row}
+            observation={observations.get(row.id) ?? null}
+            blocked={blocked}
+          />
+        </li>
+      ))}
+      {discovered.map((entry) => (
+        <li key={entry.observation.path}>
+          <DiscoveredRow entry={entry} repositoryId={repositoryId} />
+        </li>
+      ))}
+    </ul>
   );
 }
 
-type ToggleProps = {
-  open: boolean;
-  onToggle: () => void;
-  /** Locators of the registered worktrees under this main checkout. */
-  worktrees: ReadonlyArray<string>;
-  path: string;
-  controls: string;
-};
-
-function TreeToggle({ open, onToggle, path, controls }: ToggleProps) {
-  return (
-    <Button
-      variant="disclosure"
-      size="icon-sm"
-      aria-expanded={open}
-      aria-controls={open ? controls : undefined}
-      aria-label={`${open ? "Collapse" : "Expand"} worktrees for ${path}`}
-      onClick={onToggle}
-    >
-      {open ? (
-        <ChevronDownIcon data-icon="inline-start" />
-      ) : (
-        <ChevronRightIcon data-icon="inline-start" />
-      )}
-    </Button>
-  );
-}
-
-/** Expansion owns the query observer; collapse cancels the last reader. */
+/**
+ * One main checkout and the worktrees under it, read from one live
+ * inventory when it mounts. Owners see branches at once; there is nothing
+ * to expand. Unmounting cancels the last reader.
+ */
 export function CheckoutTree({
   main,
   checkouts,
@@ -385,36 +231,100 @@ export function CheckoutTree({
   main: CheckoutResponse;
   checkouts: ReadonlyArray<CheckoutResponse>;
 }) {
-  const [open, setOpen] = useState(false);
-  const childrenId = useId();
-  const rows = checkouts.filter((row) => row.parentCheckoutId === main.id);
+  const query = useQuery(checkoutInventoryOptions(main.id));
+  const snapshot = inventorySnapshot(query.data);
+
+  const rows = inventoryRegisteredChildren(
+    query.data,
+    checkouts.filter((row) => row.parentCheckoutId === main.id),
+  );
+
+  const blocked = inventoryBlocksRemoval(query.data);
+  const { observations, discovered } = treeEntries(rows, snapshot);
 
   return (
     <li className="@container flex min-w-0 flex-col">
-      <ForceRefusalScope>
-        {open ? (
-          <ExpandedCheckout
-            main={main}
-            rows={rows}
-            collapse={() => setOpen(false)}
-            childrenId={childrenId}
-          />
-        ) : (
-          <MainCheckoutRow
-            main={main}
-            observation={null}
-            observedAt={null}
-            blocked={false}
-            disclosure={{
-              open: false,
-              onToggle: () => setOpen(true),
-              worktrees: rows.map((row) => row.path),
-              path: main.path,
-              controls: childrenId,
-            }}
-          />
-        )}
-      </ForceRefusalScope>
+      <RegisteredCheckoutRow
+        checkout={
+          query.data?.state === "observed"
+            ? query.data.snapshot.main.checkout
+            : main
+        }
+        observation={snapshot?.main.observation ?? null}
+        blocked={blocked}
+        worktrees={rows.map((row) => row.path)}
+        status={<ReadStatus query={query} />}
+      />
+      <WorktreeList
+        rows={rows}
+        observations={observations}
+        discovered={discovered}
+        blocked={blocked}
+        repositoryId={main.repositoryId}
+      />
     </li>
+  );
+}
+
+/** The oldest observation bounds how current a whole card is. */
+function oldestObservation(
+  queries: ReadonlyArray<{ data: CheckoutInventoryRead | undefined }>,
+) {
+  return queries
+    .flatMap((query) => {
+      const snapshot = inventorySnapshot(query.data);
+
+      return snapshot === null ? [] : [snapshot.observedAt];
+    })
+    .sort()[0];
+}
+
+/**
+ * When the shown branches were read, and Refresh, once for a set of main
+ * checkouts: a repository card or a Project's checkout section. It reads
+ * the same cached inventories the trees show, so it adds no request.
+ */
+export function InventoryRefresh({
+  mainIds,
+}: {
+  mainIds: ReadonlyArray<string>;
+}) {
+  const client = useQueryClient();
+
+  const queries = useQueries({
+    queries: mainIds.map((id) => checkoutInventoryOptions(id)),
+  });
+
+  if (mainIds.length === 0) return null;
+
+  const oldest = oldestObservation(queries);
+  const fetching = queries.some((query) => query.isFetching);
+
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: checkoutQueryKeys.lists() });
+
+    for (const query of queries) void query.refetch();
+  };
+
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+      {oldest === undefined ? null : (
+        <span title={new Date(oldest).toLocaleString()}>
+          Updated <RelativeTime date={oldest} />
+        </span>
+      )}
+      <IconButtonTooltip
+        label="Refresh"
+        size="icon-xs"
+        disabled={fetching}
+        onClick={refresh}
+      >
+        <RefreshCwIcon
+          className={
+            fetching ? "animate-spin motion-reduce:animate-none" : undefined
+          }
+        />
+      </IconButtonTooltip>
+    </span>
   );
 }

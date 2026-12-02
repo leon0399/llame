@@ -97,7 +97,7 @@ export function CheckoutStateWords({
       {state === null ? null : (
         <StatusWord icon={state.icon}>{state.label}</StatusWord>
       )}
-      {locked ? <StatusWord icon={LockIcon}>Locked by Git</StatusWord> : null}
+      {locked ? <StatusWord icon={LockIcon}>Locked</StatusWord> : null}
     </>
   );
 }

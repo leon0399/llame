@@ -29,7 +29,10 @@ import type { RepositoryResponse } from "@/lib/services/repositories/queries";
 import { Refusal } from "./project-repository-dialogs";
 import { ISOLATION_OPTIONS } from "./project-repository-policy";
 import { RepositoryHeader } from "./project-repository-sheet-header";
-import { CheckoutTree } from "@/components/repositories/checkout-tree";
+import {
+  CheckoutTree,
+  InventoryRefresh,
+} from "@/components/repositories/checkout-tree";
 import { DraftCheckoutRow } from "@/components/repositories/register-checkout-row";
 
 /** One band of the sheet: a small heading with its count and action, then
@@ -338,7 +341,7 @@ function RowList({
   }
 
   return (
-    <ul className="-mx-2 flex flex-col gap-1">
+    <ul className="flex flex-col">
       {read.rows.map(row)}
       {draft}
     </ul>
@@ -375,6 +378,13 @@ function AddCheckoutButton({
   );
 }
 
+/** The clones whose inventories the section's Refresh reads. */
+function mainIdsOf(read: CheckoutsRead) {
+  return read.status === "loaded"
+    ? read.rows.flatMap((row) => (row.kind === "main" ? [row.id] : []))
+    : [];
+}
+
 type CheckoutsSectionProps = { repositoryId: string; checkouts: CheckoutsRead };
 
 function CheckoutsSection({ repositoryId, checkouts }: CheckoutsSectionProps) {
@@ -385,10 +395,13 @@ function CheckoutsSection({ repositoryId, checkouts }: CheckoutsSectionProps) {
       title="Checkouts"
       count={countOf(checkouts)}
       action={
-        <AddCheckoutButton
-          disabled={drafting}
-          onClick={() => setDrafting(true)}
-        />
+        <span className="flex items-center gap-1">
+          <InventoryRefresh mainIds={mainIdsOf(checkouts)} />
+          <AddCheckoutButton
+            disabled={drafting}
+            onClick={() => setDrafting(true)}
+          />
+        </span>
       }
     >
       <RowList
