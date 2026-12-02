@@ -32,9 +32,12 @@ The shell carries only the headless build. `pnpm test:e2e` uses it too, with two
 exceptions. `e2e/web/chat/pdf-attachments.spec.ts` selects the `chromium`
 channel for its native PDF viewer, and a headed run (`test:e2e:headed`,
 `test:e2e:ui`) needs the same full build. Run both outside the shell, after
-`pnpm exec playwright install chromium`. E2E also starts its own Postgres
-through Docker unless `POSTGRES_URL` points at an external database, and the
-shell does not provide that service.
+`pnpm exec playwright install chromium`.
+
+E2E also starts its own Postgres through Docker unless `POSTGRES_URL` points at
+an external database, so the shell does not run it end to end. An external
+database must already be provisioned. E2E neither starts, resets, nor migrates
+it, and its fixtures still modify its data.
 
 The merged report keys each statement by its remapped source location, and the
 two projects remap through different transforms (Vite's SSR transform in Node,
