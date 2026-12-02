@@ -38,5 +38,8 @@
   `STEAD.override.md`, `STEAD.local.md`, `.stead/skills`, and
   `.stead/mcp.json`. New worktrees go under `.stead-worktrees`. Existing
   checkouts keep their recorded paths.
+- **Breaking:** tool artifacts live under `$TMPDIR/stead/chats`. Artifacts
+  that an earlier version wrote under `$TMPDIR/llame/chats` are not read; move
+  that directory to keep them.
 - **Breaking:** the session cookie is `stead_session`, so every user signs in
   again once. Saved keyboard shortcut bindings in the browser reset.
