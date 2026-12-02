@@ -20,13 +20,21 @@ rendered components together. A browser is therefore required for their
 
 On Linux the `storybook` dev shell supplies that browser:
 `nix develop .#storybook --command pnpm --filter <ws> test:stories`. It points
-`PLAYWRIGHT_BROWSERS_PATH` at a Chromium build the flake patches for the Nix
-store, so a host without Chromium's system libraries runs the same suites as
-CI. The shell follows the `playwright` catalog pin, so bumping that entry means
-bumping the revision and archive hashes in `flake.nix`. `playwright install` is
-neither needed nor possible inside it. Both automated suites run headless, and
-a headed run still needs the full Chromium build, which the shell does not
-carry.
+`PLAYWRIGHT_BROWSERS_PATH` at a headless Chromium build the flake patches for
+the Nix store, so a host without Chromium's system libraries runs the same story
+tests as CI. `playwright install` is neither needed nor possible inside it,
+because the directory is a read-only store path. The shell follows the
+`playwright` catalog pin, so bumping that entry means bumping the revision and
+archive hashes in `flake.nix`, and the Dev shell workflow fails when the two
+disagree.
+
+The shell carries only the headless build. `pnpm test:e2e` uses it too, with two
+exceptions. `e2e/web/chat/pdf-attachments.spec.ts` selects the `chromium`
+channel for its native PDF viewer, and a headed run (`test:e2e:headed`,
+`test:e2e:ui`) needs the same full build. Run both outside the shell, after
+`pnpm exec playwright install chromium`. E2E also starts its own Postgres
+through Docker unless `POSTGRES_URL` points at an external database, and the
+shell does not provide that service.
 
 The merged report keys each statement by its remapped source location, and the
 two projects remap through different transforms (Vite's SSR transform in Node,

@@ -44,15 +44,21 @@
 
       # `playwright` 1.55.1 in pnpm-workspace.yaml asks for Chromium revision
       # 1193. Bumping that catalog entry means bumping this revision and every
-      # hash below; Playwright otherwise reports the browser directory it
-      # could not find, which names the revision it wants.
+      # hash below; `pnpm exec playwright install --dry-run` prints the
+      # revision, its install location, and every download URL the new pin
+      # wants. Playwright otherwise reports the browser directory it could not
+      # find, which names the revision it wants; the Dev shell workflow's pin
+      # comparison fails before a contributor meets that error.
       playwrightRevision = "1193";
 
       # The archives Playwright downloads, per Linux architecture. Upstream
       # publishes x86_64 as `linux` and aarch64 as `linux-arm64`. Only the
-      # headless build is here: every automated browser suite runs headless,
-      # and the full build would add half a gigabyte to the shell for headed
-      # debugging alone.
+      # headless build is here. Story tests and E2E run headless, except
+      # `e2e/web/chat/pdf-attachments.spec.ts`, which selects the
+      # `chromium` channel for its native PDF viewer. The full build is 578 MB
+      # unpacked against this build's 314 MB, so that one spec and headed
+      # debugging (`test:e2e:headed`, `test:e2e:ui`) still install browsers
+      # outside the shell.
       playwrightArchives = {
         x86_64-linux = {
           chromium-headless-shell = "sha256-fZPDhe26OsnxDxMDfmADU/KfhGkfCdJrk1v8EXu865g=";
@@ -133,19 +139,27 @@
           };
         }
         // lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-          # The browser toolchain for `pnpm --filter web test:stories` and
-          # `pnpm test:e2e`, kept out of the default shell because it downloads
-          # a Chromium build that the Node and Rust work does not need. Both
-          # suites run headless, so the headless build is enough. A headed run
-          # (`test:e2e:headed`, `test:e2e:ui`) needs the full build, so it
-          # still installs browsers outside this shell; the directory here is a
-          # read-only store path, and `playwright install` cannot add to it.
+          # The headless browser that `pnpm --filter <ws> test:stories` and
+          # `pnpm test:e2e` run against, kept out of the default shell because
+          # it downloads a Chromium build that the Node and Rust work does not
+          # need. See the archive comment above for the one spec and the headed
+          # runs that need the full build instead. `rustup` matches the default
+          # shell so entering this one instead does not drop the toolchain that
+          # `pnpm test:e2e` builds the Machine daemon with. That command still
+          # starts its own Postgres through Docker unless `POSTGRES_URL` points
+          # at an external database; the shell supplies browsers and toolchains,
+          # not that service.
           storybook = pkgs.mkShell {
             packages = [
               pkgs.nodejs_22
               pkgs.pnpm_12
+              pkgs.rustup
             ];
             PLAYWRIGHT_BROWSERS_PATH = playwrightBrowsers pkgs;
+            # The Dev shell workflow compares this against the revision the
+            # installed `playwright` asks for, so a catalog bump cannot leave
+            # the archive above stale but runnable.
+            LLAME_PLAYWRIGHT_REVISION = playwrightRevision;
           };
         }
       );

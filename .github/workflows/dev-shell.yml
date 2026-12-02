@@ -4,7 +4,8 @@
 # flake.lock revision. Nothing else notices when the two drift apart, and a
 # drifted pnpm fails or silently runs as another version
 # (docs/development/runtime-and-package-manager.md). This workflow builds the
-# dev shell and fails when its toolchain disagrees with the repository pins.
+# dev shell and fails when its toolchain, or the Playwright browser revision it
+# supplies, disagrees with the repository pins.
 #
 # Path-filtered, so it runs only when a pin can move. A path-filtered workflow
 # cannot be a required check: on an unrelated pull request it never reports
@@ -22,6 +23,7 @@ on:
       - .envrc
       - .node-version
       - package.json
+      - pnpm-workspace.yaml
       - .github/workflows/dev-shell.yml
   push:
     branches: [master]
@@ -31,6 +33,7 @@ on:
       - .envrc
       - .node-version
       - package.json
+      - pnpm-workspace.yaml
       - .github/workflows/dev-shell.yml
 
 # Pull request runs supersede each other; each master run has its own group,
@@ -83,8 +86,51 @@ jobs:
           exit "$status"
           EOF
 
+  browser:
+    name: Browser launch (${{ matrix.system }})
+    strategy:
+      # Both architectures the flake supplies an archive for are advertised, so
+      # neither can break without failing this workflow.
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            system: x86_64-linux
+          - runner: ubuntu-24.04-arm
+            system: aarch64-linux
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          persist-credentials: false
+
+      - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
+
+      # The shell pins one revision for every architecture, so one leg
+      # compares it against the revision the installed `playwright` wants. A
+      # catalog bump that skips flake.nix otherwise leaves a browser that
+      # launches here but not for the tests.
+      - name: Compare Playwright revision with the catalog pin
+        if: matrix.system == 'x86_64-linux'
+        run: |
+          nix develop .#storybook --command bash -euo pipefail <<'EOF'
+          pnpm install --frozen-lockfile --ignore-scripts
+          browsers=$(find node_modules/.pnpm -maxdepth 4 \
+            -path '*playwright-core@*/node_modules/playwright-core/browsers.json' \
+            -print -quit)
+          wanted=$(node -p \
+            "require('./$browsers').browsers.find((browser) => browser.name === 'chromium').revision")
+          supplied=$LLAME_PLAYWRIGHT_REVISION
+          echo "revision: shell $supplied, playwright $wanted"
+          if [ "$wanted" != "$supplied" ]; then
+            echo "::error file=flake.nix::the playwright catalog pin wants Chromium revision $wanted, but flake.nix pins $supplied; bump playwrightRevision and every playwrightArchives hash"
+            exit 1
+          fi
+          EOF
+
       # The storybook shell carries a Chromium build the flake patches for the
-      # store. Building it is the only automated check on the pinned Playwright
+      # store. Building and launching it is the automated check on the pinned
       # revision and archive hashes, which a Playwright bump can otherwise
       # leave stale until a browser test fails on a contributor's machine.
       - name: Story-test browser launches
