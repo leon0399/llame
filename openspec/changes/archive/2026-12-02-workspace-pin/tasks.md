@@ -37,6 +37,12 @@ The canonical sync adds all ten approved `workspace-pin` requirements and update
 
 Before archive movement, `pnpm exec openspec validate --specs --strict` passes all 74 specs. `pnpm exec openspec validate --all --strict` passes all 78 items. All planning artifacts are complete and all eight pre-archive tasks are checked. No deployment, database migration, merge, or rollout occurred. Archive movement and finalize publication do not authorize a merge.
 
+## Finalize review clarifications
+
+After the exact initial sync, review identified six places where canonical wording could state existing behavior more explicitly. The canonical specs now name the visitor-fork pin exclusion, private notices and tool parts, and the warning for an unavailable root. The detached-fork scenario explicitly covers an unpinned Chat. The existing unavailable-pin scenario still covers a pinned null root. A temporary-outage scenario permits an otherwise authorized edit only after verification of the unchanged root. It does not permit Workspace transitions or out-of-scope calls. The Machine mutation and Bash requirements now state their preflight-only boundary and retain the original dispatch target despite concurrent path changes.
+
+These clarifications follow the approved design and existing implementation. Evidence includes `remote-machines` recovery scenarios, `admitPinnedTarget`, the detached owner-fork integration test, the shared pin-denial projection test, and the Workspace pin tooltip. They add no application behavior. The archived proposal and deltas retain their approved text; this review record identifies the canonical clarifications after synchronization.
+
 ## Workflow follow-up
 
 Run `$openspec-archive-change` after readiness. Publish the finalize draft, complete its review gates, and merge only with explicit permission.

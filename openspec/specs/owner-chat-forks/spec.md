@@ -80,7 +80,7 @@ Fork creation MUST NOT resolve new baselines, refresh the anchor, or emit a fork
 
 #### Scenario: A fork of a detached Chat stays unbound
 
-- **WHEN** an owner forks a Chat whose Workspace binding was detached but whose history contains earlier Workspace narration
+- **WHEN** an owner forks a Chat with no Workspace pin whose binding was detached but whose history contains earlier Workspace narration
 - **THEN** the fork has no Workspace binding and the copied narration does not restore one
 - **AND** its first Run remains unbound unless a new successful `enter_workspace` call establishes a binding
 
@@ -90,7 +90,7 @@ The destination MUST be a new private, unarchived Chat with the existing title-c
 
 A fork MUST confer no tool authority. Tool calls in a fork MUST be evaluated exactly as in any Chat. The process's permission policy and the caller's identity at call time decide each call. Copied history, receipts, and tool results MUST NOT be read as approvals. No approval or permission state is copied, because none is stored per Chat or per Run.
 
-The shared/public fork path MUST remain the public transcript projection. It MUST receive no `checkpoint` row, digest or skill baseline, usage, timestamp, creation time, or Workspace binding.
+The shared/public fork path MUST remain the public transcript projection. It MUST receive no `checkpoint` row, digest or skill baseline, usage, timestamp, creation time, Workspace binding, or Workspace pin.
 
 #### Scenario: A visitor forks a public compacted Chat
 

@@ -69,7 +69,7 @@ The Hub MUST serialize owner pin changes with Run admission under the same Chat 
 
 ### Requirement: Forks and shares preserve pin boundaries
 
-An owner fork MUST copy the Chat Workspace object, including an unavailable pin. The fork MUST recheck that state before covered calls. The Hub MUST omit structured Workspace state and private system records for the pin from public shares and visitor forks. Ordinary transcript text MUST follow existing share rules.
+An owner fork MUST copy the Chat Workspace object, including an unavailable pin. The fork MUST recheck that state before covered calls. The Hub MUST omit structured Workspace state, private pin notices, and private tool parts from public shares and visitor forks. Ordinary transcript text MUST follow existing share rules.
 
 #### Scenario: An owner fork copies the pin
 
@@ -85,7 +85,7 @@ An owner fork MUST copy the Chat Workspace object, including an unavailable pin.
 #### Scenario: A share does not expose system pin records
 
 - **WHEN** a visitor reads or forks a public share after a Workspace pin denial
-- **THEN** the projection omits Workspace state and the system records for the pin
+- **THEN** the projection omits Workspace state, private pin notices, and private tool parts, including `tool-enter_workspace` denial parts
 - **AND** ordinary transcript text follows the existing share rules
 
 ### Requirement: A stale Workspace pin does not grant fallback access
@@ -103,6 +103,13 @@ The Hub MUST refuse covered calls if it cannot verify the Chat Workspace. Covere
 - **WHEN** the owner removes the unavailable pin from an idle Chat
 - **THEN** a later Run uses the ordinary rules for an unbound Chat
 
+#### Scenario: The pinned Machine recovers from a temporary outage
+
+- **WHEN** a later Run verifies the unchanged Workspace after a temporary Machine outage
+- **AND** the model requests an otherwise permitted Machine edit within the pinned root
+- **THEN** the Hub dispatches the edit without owner removal of the pin
+- **AND** the pin still blocks Workspace transitions and out-of-scope targets
+
 ### Requirement: Model calls cannot change a pinned Workspace
 
 The Hub MUST refuse `enter_workspace` and `exit_workspace` in a Run with a Workspace pin. The Hub MUST refuse the call before a Workspace probe, worktree creation, or change to the binding. The first refused transition MUST claim the Workspace transition slot of its model step. A later transition call in the same step MUST return `workspace_transition_conflict` with no effect.
@@ -119,7 +126,7 @@ The Hub MUST refuse `enter_workspace` and `exit_workspace` in a Run with a Works
 
 ### Requirement: The Hub checks Machine file mutation targets
 
-The Hub MUST admit a Machine `edit` or `write` in a pinned Run only when the projected and resolved paths are within the pinned root. Both paths MUST be on the pinned Machine. For a new file, the check MUST include the path that the Machine resolves from the deepest existing ancestor. The Hub MUST refuse a mutation if it cannot verify the destination.
+In a pinned Run, the Hub MUST admit Machine `edit` or `write` only when projected and resolved paths are within the pinned root. Both paths MUST be on the pinned Machine. For a new file, it MUST verify the destination through the deepest existing ancestor. It MUST refuse unverifiable destinations. Preflight MUST preserve the original mutation target. A concurrent symbolic-link or parent change after preflight can redirect the operation.
 
 #### Scenario: An ordinary edit stays in the Workspace
 
@@ -144,7 +151,7 @@ The Hub MUST admit a Machine `edit` or `write` in a pinned Run only when the pro
 
 ### Requirement: The Hub checks the Bash working directory
 
-The Hub MUST dispatch `bash` in a pinned Run only on the pinned Machine. The projected and resolved working directories MUST be within the pinned root. The Hub MUST NOT inspect the command for filesystem access. The pin MUST NOT change the authority of the process that runs the command.
+The Hub MUST dispatch `bash` in a pinned Run only on the pinned Machine. The projected and resolved working directories MUST be within the pinned root. The Hub MUST NOT inspect the command for filesystem access. The pin MUST NOT change the authority of the process that runs the command. Preflight MUST preserve the original working directory. A concurrent symbolic-link or parent change after preflight can redirect the operation.
 
 #### Scenario: Bash uses the current Workspace
 
@@ -158,7 +165,7 @@ The Hub MUST dispatch `bash` in a pinned Run only on the pinned Machine. The pro
 
 ### Requirement: The pin adds a restriction without granting access
 
-The Hub MUST apply the Workspace pin in every permission mode. The pin MUST NOT change existing restrictions on a tool. The pin MUST NOT restrict reads, Knowledge operations, or connector calls. The Hub MUST report that a Workspace pin does not confine Bash or other processes. The Hub MUST use the existing tool rules for Chats and Runs without a pin.
+The Hub MUST apply the Workspace pin in every permission mode. The pin MUST NOT change existing restrictions on a tool. The pin MUST NOT restrict reads, Knowledge operations, or connector calls. The Hub MUST report that a Workspace pin does not inspect command text or confine processes, including when the root is unavailable. The Hub MUST use the existing tool rules for Chats and Runs without a pin.
 
 #### Scenario: Bypass does not bypass the pin
 
