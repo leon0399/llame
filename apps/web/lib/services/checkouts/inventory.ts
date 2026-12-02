@@ -13,6 +13,7 @@ export type CheckoutInventoryRead =
   | {
       state: "unavailable";
       snapshot: CheckoutWorktreeTreeResponse | null;
+      blocked: boolean;
       message: string;
     }
   | { state: "denied" | "gone" | "refused"; message: string };
@@ -34,6 +35,16 @@ export function inventorySnapshot(read: CheckoutInventoryRead | undefined) {
   return read?.state === "observed" || read?.state === "unavailable"
     ? read.snapshot
     : null;
+}
+
+export function inventoryBlocksRemoval(
+  read: CheckoutInventoryRead | undefined,
+) {
+  return read?.state === "unavailable"
+    ? read.blocked
+    : read?.state === "denied" ||
+        read?.state === "gone" ||
+        read?.state === "refused";
 }
 
 async function fetchInventory(input: {
@@ -78,6 +89,7 @@ async function fetchInventory(input: {
     return {
       state: "unavailable",
       snapshot: inventorySnapshot(input.previous),
+      blocked: inventoryBlocksRemoval(input.previous),
       message,
     };
   }

@@ -22,6 +22,7 @@ import { useRegisterCheckout } from "@/lib/services/checkouts/mutations";
 import {
   checkoutInventoryOptions,
   inventorySnapshot,
+  inventoryBlocksRemoval,
   type CheckoutInventoryRead,
 } from "@/lib/services/checkouts/inventory";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
@@ -289,10 +290,7 @@ function ExpandedCheckout({ main, rows, collapse, childrenId }: ExpandedProps) {
   const query = useQuery(checkoutInventoryOptions(main.id));
   const snapshot = inventorySnapshot(query.data);
 
-  const blocked =
-    query.data?.state === "denied" ||
-    query.data?.state === "gone" ||
-    query.data?.state === "refused";
+  const blocked = inventoryBlocksRemoval(query.data);
 
   return (
     <>

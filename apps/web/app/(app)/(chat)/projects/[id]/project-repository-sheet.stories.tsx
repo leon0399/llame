@@ -153,7 +153,7 @@ export const CheckoutsUnavailable: Story = {
 
     await expect(
       view.getAllByText("Could not load the checkouts."),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     await expect(view.queryByText(/^No checkout yet/)).not.toBeInTheDocument();
   },
 };

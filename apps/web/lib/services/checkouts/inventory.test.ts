@@ -92,6 +92,16 @@ it("does not resurrect a denied snapshot after a later availability failure", as
   expect(await cache.fetchQuery(options)).toMatchObject({
     state: "unavailable",
     snapshot: null,
+    blocked: true,
+  });
+  fetchMock.mockRejectedValueOnce(new TypeError("Still offline"));
+  await cache.invalidateQueries({ queryKey: options.queryKey });
+  expect(await cache.fetchQuery(options)).toMatchObject({ blocked: true });
+  fetchMock.mockResolvedValueOnce(jsonResponse(tree));
+  await cache.invalidateQueries({ queryKey: options.queryKey });
+  expect(await cache.fetchQuery(options)).toEqual({
+    state: "observed",
+    snapshot: tree,
   });
 });
 
@@ -105,6 +115,7 @@ it("keeps an authorized historical snapshot only for availability failures", asy
   expect(await cache.fetchQuery(options)).toMatchObject({
     state: "unavailable",
     snapshot: tree,
+    blocked: false,
   });
 });
 

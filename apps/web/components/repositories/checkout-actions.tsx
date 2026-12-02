@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { MoreHorizontalIcon } from "lucide-react";
+import { z } from "zod";
 import { Button } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
@@ -21,6 +22,7 @@ import {
   useUnregisterCheckout,
 } from "@/lib/services/checkouts/mutations";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
+import { getApiErrorInfo, getApiErrorStatus } from "@/lib/api/errors";
 
 type Action = "remove" | "force" | "unregister";
 
@@ -60,7 +62,8 @@ function CheckoutMenu({
   blocked,
   pending,
   onAction,
-}: Pick<Props, "checkout" | "blocked"> & {
+}: Pick<Props, "checkout"> & {
+  blocked: { remove: boolean; force: boolean };
   pending: boolean;
   onAction: (action: Action) => void;
 }) {
@@ -72,14 +75,14 @@ function CheckoutMenu({
           {checkout.kind === "worktree" ? (
             <>
               <DropdownMenuItem
-                disabled={blocked}
+                disabled={blocked.remove}
                 onClick={() => onAction("remove")}
               >
                 Remove worktree
               </DropdownMenuItem>
               <DropdownMenuItem
                 variant="destructive"
-                disabled={blocked}
+                disabled={blocked.force}
                 onClick={() => onAction("force")}
               >
                 Force remove
@@ -159,6 +162,7 @@ function useCheckoutAction(
   onFailure: Props["onFailure"],
 ) {
   const [action, setAction] = useState<Action | null>(null);
+  const [forceBlocked, setForceBlocked] = useState(false);
   const remove = useRemoveCheckoutWorktree();
   const unregister = useUnregisterCheckout();
   const pending = remove.isPending || unregister.isPending;
@@ -170,6 +174,12 @@ function useCheckoutAction(
     const callbacks = {
       onSuccess: () => setAction(null),
       onError: (error: Error) => {
+        if (action !== "unregister") {
+          const blocked = forceRefusal(error);
+
+          if (blocked !== null) setForceBlocked(blocked);
+        }
+
         setAction(null);
         onFailure(
           repositoryFailureMessage(error, "The checkout could not be changed."),
@@ -182,7 +192,23 @@ function useCheckoutAction(
       remove.mutate({ id: checkout.id, force: action === "force" }, callbacks);
   };
 
-  return { action, setAction, pending, confirm };
+  return { action, setAction, pending, confirm, forceBlocked };
+}
+
+const refusalCode = z.object({
+  code: z.enum([
+    "permission_denied",
+    "tool_not_allowed",
+    "worktree_in_use",
+    "worktree_not_clean",
+  ]),
+});
+
+function forceRefusal(error: unknown) {
+  if (getApiErrorStatus(error) === 403) return true;
+  const parsed = refusalCode.safeParse(getApiErrorInfo(error));
+
+  return parsed.success ? parsed.data.code !== "worktree_not_clean" : null;
 }
 
 type ConfirmationProps = Props & {
@@ -228,7 +254,10 @@ export function CheckoutActions(props: Props) {
     <>
       <CheckoutMenu
         checkout={props.checkout}
-        blocked={props.blocked || locked}
+        blocked={{
+          remove: props.blocked || locked,
+          force: props.blocked || locked || action.forceBlocked,
+        }}
         pending={action.pending}
         onAction={action.setAction}
       />
