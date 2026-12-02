@@ -3,5 +3,5 @@
 ---
 
 - Composer: a pending message above the composer keeps its own line breaks
-  when it previews a steering, queued, or interrupted send, instead of
+  when it previews a delivery in steer, interrupt, or queue mode, instead of
   collapsing them into one line.
