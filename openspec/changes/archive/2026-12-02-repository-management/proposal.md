@@ -45,11 +45,11 @@ Leo subsequently approved A6-A8: reconcile real daemon worktrees with registrati
 
 ## Evidence
 
-- [Current removal guards](../../../apps/api/src/repositories/worktree-removal.service.ts).
-- [Existing unregister operation](../../../apps/api/src/repositories/checkouts.service.ts).
-- [Current Project unlink menu](<../../../apps/web/app/(app)/(chat)/projects/[id]/project-repository-sheet-header.tsx>).
-- [Existing daemon Git contract](../../../packages/machine-protocol/proto/stead/machine/v1/git.proto).
-- [Authoritative repository behavior](../../specs/repositories/spec.md).
+- [Current removal guards](../../../../apps/api/src/repositories/worktree-removal.service.ts).
+- [Existing unregister operation](../../../../apps/api/src/repositories/checkouts.service.ts).
+- [Current Project unlink menu](<../../../../apps/web/app/(app)/(chat)/projects/[id]/project-repository-sheet-header.tsx>).
+- [Existing daemon Git contract](../../../../packages/machine-protocol/proto/stead/machine/v1/git.proto).
+- [Authoritative repository behavior](../../../specs/repositories/spec.md).
 
 ## Non-goals and assumptions
 

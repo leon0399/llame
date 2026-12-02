@@ -51,7 +51,21 @@ Feature [#2042](https://github.com/leon0399/llame/issues/2042) owns the change. 
 
 - [x] 4.1 Enter `repository-management/finalize` through `$gh-stack` before `$openspec-sync-specs` writes. Verify branch ancestry and every implementation checkbox.
 - [x] 4.2 Synchronize the repository delta and any required architecture wording. Verify preserved ordinary-removal scenarios and the new force, live-read, and isolation scenarios.
-- [ ] 4.3 Record published-head CI, proposal approval, review completion, and unresolved-thread evidence as prose. Verify archive readiness and strict validation of all specs and changes.
+- [x] 4.3 Record published-head CI, proposal approval, review completion, and unresolved-thread evidence as prose. Verify archive readiness and strict validation of all specs and changes.
+
+Finalize evidence. The proposal merged as #2039 (e1d0d4338) on 2026-12-01. The
+live-inventory layer merged as #2046 (cf221004d) on 2026-12-01. The safe-removal
+layer merged as #2049 (67f2c9d44) on 2026-12-02, and its published head
+694eba932 passed CI. The catalog layer merged as #2057 (e44199024) on
+2026-12-02. Its published head 399dab93e passed 53 checks, including product
+E2E, web, Storybook, API, and Rust jobs. zizmor and CodeQL were still queued at
+the merge; earlier zizmor runs failed only because the runner could not pull the
+zizmor image. The finalize layer, with the canonical spec sync, merged as #2062 (14712208d) on
+2026-12-02; this archive move follows it. None of the layers has an unresolved
+review thread.
+CodeRabbit's standing change request remains on #2049 and #2057 until the owner
+dismisses it. The cubic thread about the built-preview Playwright suite was
+accepted by the owner as a documented testing exception.
 
 After these tasks pass, `$openspec-archive-change` owns archive movement. Publish the finalize draft only within publication authorization. Self-review, GitHub review, monitoring, and explicit merge permission follow the repository policy. These post-archive gates are not archive-readiness checkboxes.
 
