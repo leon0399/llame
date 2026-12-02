@@ -122,13 +122,17 @@ export const Overview: Story = {
     await expect(view.getByRole("switch", { name: "Primary" })).toBeChecked();
     await expect(view.getByText("/home/leo/src/llame")).toBeVisible();
     await expect(view.getByText("/home/box/work/llame")).toBeVisible();
-    // Two clones and the worktree: every row names a reachable Machine.
-    await expect(view.getAllByText(", Online")).toHaveLength(3);
-    await expect(view.getByText("llame/clear-field-0192")).toBeVisible();
+    await userEvent.click(
+      view.getByRole("button", {
+        name: `Expand worktrees for ${hostClone.path}`,
+      }),
+    );
+    await expect(await view.findByText("llame/clear-field-0192")).toBeVisible();
+    await userEvent.click(view.getByText("2 Chats"));
     await expect(
-      await view.findByRole("link", { name: "Clear field" }),
+      view.getByRole("link", { name: "Chat chat-1" }),
     ).toHaveAttribute("href", "/chat/chat-1");
-    await expect(view.getByText(/1 other chat/)).toBeVisible();
+    await expect(view.getByText("Lease")).toBeVisible();
     await expect(
       view.getByRole("link", { name: "Open on GitHub" }),
     ).toHaveAttribute("href", "https://github.com/leon0399/llame");
@@ -315,7 +319,17 @@ export const RemoveRefused: Story = {
     const view = await sheet();
 
     await userEvent.click(
-      view.getByRole("button", { name: "Remove worktree" }),
+      view.getByRole("button", {
+        name: `Expand worktrees for ${hostClone.path}`,
+      }),
+    );
+    await userEvent.click(
+      view.getByRole("button", {
+        name: `Actions for ${clearFieldWorktree.path}`,
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Remove worktree" }),
     );
     const confirm = await screen.findByRole("alertdialog");
     await userEvent.click(

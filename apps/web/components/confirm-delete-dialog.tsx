@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 import {
   AlertDialog,
@@ -40,15 +40,19 @@ export function ConfirmDeleteDialog({
   onConfirm,
   isPending = false,
 }: ConfirmDeleteDialogProps) {
+  const cancel = useRef<HTMLButtonElement>(null);
+
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent initialFocus={cancel}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>Cancel</AlertDialogCancel>
+          <AlertDialogCancel ref={cancel} disabled={isPending}>
+            Cancel
+          </AlertDialogCancel>
           <AlertDialogAction
             // preventDefault: Radix's AlertDialogAction closes the dialog on
             // click by default, which would make isPending invisible and

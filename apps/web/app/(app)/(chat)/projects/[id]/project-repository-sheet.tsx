@@ -29,11 +29,8 @@ import type { RepositoryResponse } from "@/lib/services/repositories/queries";
 import { Refusal } from "./project-repository-dialogs";
 import { ISOLATION_OPTIONS } from "./project-repository-policy";
 import { RepositoryHeader } from "./project-repository-sheet-header";
-import {
-  CheckoutRow,
-  DraftCheckoutRow,
-  WorktreeRow,
-} from "./project-repository-rows";
+import { CheckoutTree } from "@/components/repositories/checkout-tree";
+import { DraftCheckoutRow } from "@/components/repositories/register-checkout-row";
 
 /** One band of the sheet: a small heading with its count and action, then
  *  its content. Bands are divided by rules, not boxed. */
@@ -350,20 +347,31 @@ function countOf(read: CheckoutsRead) {
   return read.status === "loaded" ? read.rows.length : undefined;
 }
 
-function checkoutRow(checkout: CheckoutResponse) {
-  return <CheckoutRow key={checkout.id} checkout={checkout} />;
-}
-
 const NO_CHECKOUT =
   "No checkout yet. Add the path of a clone so chats can start in it.";
 
-function CheckoutsSection({
-  repositoryId,
-  checkouts,
+function AddCheckoutButton({
+  disabled,
+  onClick,
 }: {
-  repositoryId: string;
-  checkouts: CheckoutsRead;
+  disabled: boolean;
+  onClick: () => void;
 }) {
+  return (
+    <IconButtonTooltip
+      label="Add checkout"
+      size="icon-sm"
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <PlusIcon />
+    </IconButtonTooltip>
+  );
+}
+
+type CheckoutsSectionProps = { repositoryId: string; checkouts: CheckoutsRead };
+
+function CheckoutsSection({ repositoryId, checkouts }: CheckoutsSectionProps) {
   const [drafting, setDrafting] = useState(false);
 
   return (
@@ -371,20 +379,22 @@ function CheckoutsSection({
       title="Checkouts"
       count={countOf(checkouts)}
       action={
-        <IconButtonTooltip
-          label="Add checkout"
-          size="icon-sm"
+        <AddCheckoutButton
           disabled={drafting}
           onClick={() => setDrafting(true)}
-        >
-          <PlusIcon />
-        </IconButtonTooltip>
+        />
       }
     >
       <RowList
-        read={checkouts}
+        read={ofKind(checkouts, "main")}
         empty={NO_CHECKOUT}
-        row={checkoutRow}
+        row={(checkout) => (
+          <CheckoutTree
+            key={checkout.id}
+            main={checkout}
+            checkouts={checkouts.status === "loaded" ? checkouts.rows : []}
+          />
+        )}
         draft={
           drafting ? (
             <DraftCheckoutRow
@@ -393,20 +403,6 @@ function CheckoutsSection({
             />
           ) : undefined
         }
-      />
-    </SheetSection>
-  );
-}
-
-function WorktreesSection({ worktrees }: { worktrees: CheckoutsRead }) {
-  return (
-    <SheetSection title="Worktrees" count={countOf(worktrees)}>
-      <RowList
-        read={worktrees}
-        empty="None yet. Chats that start in their own worktree add it here."
-        row={(checkout) => (
-          <WorktreeRow key={checkout.id} checkout={checkout} />
-        )}
       />
     </SheetSection>
   );
@@ -452,10 +448,8 @@ export function RepositorySheet({
           <Separator />
           <CheckoutsSection
             repositoryId={link.repositoryId}
-            checkouts={ofKind(checkouts, "main")}
+            checkouts={checkouts}
           />
-          <Separator />
-          <WorktreesSection worktrees={ofKind(checkouts, "worktree")} />
         </div>
       </SheetContent>
     </Sheet>

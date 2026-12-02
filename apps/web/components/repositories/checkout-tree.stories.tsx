@@ -1,0 +1,305 @@
+import type { Meta, StoryObj } from "@storybook/nextjs-vite";
+import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { vi } from "vitest";
+import type {
+  CheckoutResponse,
+  CheckoutWorktreeTreeResponse,
+} from "@/lib/api/generated/models";
+import {
+  emptyResponse,
+  jsonResponse,
+  stubFetch,
+} from "@/lib/test-support/fetch-stub";
+import { CheckoutTree } from "./checkout-tree";
+
+const AT = "2026-12-01T12:00:00Z";
+
+const main: CheckoutResponse = {
+  id: "tree-main",
+  repositoryId: "repo",
+  executorId: "host",
+  path: "machine://host/repos/main",
+  kind: "main",
+  parentCheckoutId: null,
+  branch: "stored-main",
+  origin: "registered",
+  worktreeBase: null,
+  chatIds: [],
+  leaseChatId: null,
+  createdAt: AT,
+  updatedAt: AT,
+};
+
+const child: CheckoutResponse = {
+  ...main,
+  id: "tree-child",
+  path: "machine://host/worktrees/feature",
+  kind: "worktree",
+  parentCheckoutId: main.id,
+  branch: "stored-feature",
+  chatIds: ["chat-1"],
+  leaseChatId: "chat-1",
+};
+
+const snapshot: CheckoutWorktreeTreeResponse = {
+  main: {
+    kind: "registered",
+    checkout: main,
+    observation: {
+      state: "observed",
+      path: main.path,
+      branch: "main-live",
+      head: "a".repeat(40),
+      locked: false,
+      prunable: false,
+      pathState: "present",
+    },
+  },
+  entries: [
+    {
+      kind: "registered",
+      checkout: child,
+      observation: {
+        state: "observed",
+        path: child.path,
+        branch: "feature-live",
+        head: "b".repeat(40),
+        locked: false,
+        prunable: false,
+        pathState: "present",
+      },
+    },
+  ],
+  mainRoot: main.path,
+  observedAt: AT,
+  expiresAt: AT,
+  complete: true,
+};
+
+let mode: "online" | "denied" | "offline" | "refused" | "pending" = "online";
+let routes: Array<string> = [];
+let finishDeletion: (() => void) | undefined;
+
+const meta = {
+  title: "Repositories/Checkout tree",
+  component: CheckoutTree,
+  args: { main, checkouts: [main, child] },
+  render: (args) => (
+    <ul>
+      <CheckoutTree {...args} />
+    </ul>
+  ),
+  beforeEach: () => {
+    mode = "online";
+    routes = [];
+    finishDeletion = undefined;
+    const fetchMock = stubFetch();
+    fetchMock.mockImplementation(async (input) => {
+      if (!(input instanceof Request)) throw new Error("Expected a Request.");
+      const url = new URL(input.url);
+      const route = `${input.method} ${url.pathname}${url.search}`;
+      routes.push(route);
+
+      if (route === "GET /api/v1/checkouts/tree-main/worktrees") {
+        if (mode === "offline") throw new TypeError("Offline");
+
+        if (mode === "denied")
+          return jsonResponse(
+            { code: "permission_denied", message: "Inspection denied" },
+            403,
+          );
+
+        return jsonResponse(snapshot);
+      }
+
+      if (route.startsWith("DELETE /api/v1/checkouts/tree-child")) {
+        if (mode === "pending")
+          return new Promise<Response>((resolve) => {
+            finishDeletion = () => resolve(emptyResponse());
+          });
+
+        return mode === "refused"
+          ? jsonResponse(
+              { code: "worktree_not_clean", message: "Uncommitted changes" },
+              409,
+            )
+          : emptyResponse();
+      }
+
+      throw new Error(`Unrouted story request: ${route}`);
+    });
+
+    return () => vi.unstubAllGlobals();
+  },
+} satisfies Meta<typeof CheckoutTree>;
+
+export default meta;
+
+type Story = StoryObj<typeof meta>;
+
+async function expand(canvasElement: HTMLElement) {
+  const view = within(canvasElement);
+  await userEvent.click(
+    view.getByRole("button", { name: `Expand worktrees for ${main.path}` }),
+  );
+  await expect(await view.findByText("feature-live")).toBeVisible();
+
+  return view;
+}
+
+/** @summary one expanded request supplies fresh refs and metadata, without stored branch labels */
+export const LiveTree: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    await expect(view.queryByText("stored-feature")).not.toBeInTheDocument();
+    await expect(view.getByText("Machine host · worktree")).toBeVisible();
+    await expect(routes).toEqual(["GET /api/v1/checkouts/tree-main/worktrees"]);
+  },
+};
+
+/** @summary force needs its own confirmation with Cancel focused and no request on cancel */
+export const ForceConfirmation: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Force remove" }),
+    );
+
+    const dialog = within(
+      await screen.findByRole("alertdialog", {
+        name: "Force remove worktree?",
+      }),
+    );
+
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    await expect(
+      dialog.getByText(/Detached commits can become unreachable/),
+    ).toBeVisible();
+    await expect(dialog.getByText(/Symlinks are unlinked/)).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expect(routes.some((route) => route.startsWith("DELETE"))).toBe(
+      false,
+    );
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Force remove" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Force remove",
+      }),
+    );
+    await waitFor(() =>
+      expect(routes).toContain(
+        "DELETE /api/v1/checkouts/tree-child/worktree?force=true",
+      ),
+    );
+  },
+};
+
+/** @summary a policy denial removes refs permanently across a later offline result */
+export const DenialThenOffline: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    mode = "denied";
+    await userEvent.click(view.getByRole("button", { name: "Refresh" }));
+    await expect(await view.findByText("Inspection denied")).toBeVisible();
+    await expect(view.queryByText("feature-live")).not.toBeInTheDocument();
+    mode = "offline";
+    await userEvent.click(view.getByRole("button", { name: "Refresh" }));
+    await expect(
+      await view.findByText("Live worktree information is unavailable."),
+    ).toBeVisible();
+    await expect(view.queryByText("feature-live")).not.toBeInTheDocument();
+    await expect(view.getByTitle(child.path)).toBeVisible();
+  },
+};
+
+/** @summary unregister explains preserved files and cancellation sends no request */
+export const UnregisterKeepsFiles: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${main.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
+    );
+
+    const dialog = within(
+      await screen.findByRole("alertdialog", { name: "Unregister checkout?" }),
+    );
+
+    await expect(
+      dialog.getByText(/Files and existing Chat Workspaces remain/),
+    ).toBeVisible();
+    await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
+    await expect(routes).toEqual([]);
+  },
+};
+
+/** @summary ordinary refusal makes one ordinary request and never sends force */
+export const RefusalNeverEscalates: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    mode = "refused";
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Remove worktree" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Remove",
+      }),
+    );
+    await expect(await view.findByText("Uncommitted changes")).toBeVisible();
+    await expect(routes.filter((route) => route.startsWith("DELETE"))).toEqual([
+      "DELETE /api/v1/checkouts/tree-child/worktree",
+    ]);
+  },
+};
+
+/** @summary force submission stays pending and disables duplicate requests until confirmed */
+export const PendingForce: Story = {
+  tags: ["ai-generated"],
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    mode = "pending";
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Force remove" }),
+    );
+    const dialog = within(await screen.findByRole("alertdialog"));
+    await userEvent.click(dialog.getByRole("button", { name: "Force remove" }));
+    await waitFor(() =>
+      expect(routes.filter((route) => route.startsWith("DELETE"))).toHaveLength(
+        1,
+      ),
+    );
+    await expect(
+      dialog.getByRole("button", { name: "Force remove" }),
+    ).toBeDisabled();
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
+
+    if (finishDeletion === undefined)
+      throw new Error("Pending deletion was not started.");
+    finishDeletion();
+    await waitFor(() =>
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
+    );
+  },
+};

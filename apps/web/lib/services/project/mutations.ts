@@ -15,6 +15,7 @@ import { createAuthenticatedBrowserFetch } from "../../api/fetch";
 import { toast } from "@workspace/ui/components/sonner";
 import { chatQueryKeys } from "../chat/queries";
 import { pinQueryKeys } from "../pins/queries";
+import { repositoryQueryKeys } from "../repositories/queries";
 import { projectQueryKeys } from "./queries";
 import type { IsolationPolicy, ProjectResponse } from "./types";
 
@@ -312,8 +313,11 @@ export function useUnlinkProjectRepository() {
       repositoryId: string;
     }) => unlinkProjectRepository(projectId, repositoryId),
     onSuccess: (_result, { projectId }) =>
-      queryClient.invalidateQueries({
-        queryKey: projectQueryKeys.links(projectId),
-      }),
+      Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: projectQueryKeys.links(projectId),
+        }),
+        queryClient.invalidateQueries({ queryKey: repositoryQueryKeys.list() }),
+      ]),
   });
 }

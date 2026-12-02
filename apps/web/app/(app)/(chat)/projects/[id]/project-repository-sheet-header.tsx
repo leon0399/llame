@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@workspace/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@workspace/ui/components/dropdown-menu";
@@ -34,7 +35,7 @@ import {
 
 /** Unlink, which is rare enough to sit behind a menu rather than earn a
  *  button of its own. */
-function RepositoryMenu({ onUnlink }: { onUnlink: () => void }) {
+export function RepositoryLinkMenu({ onUnlink }: { onUnlink: () => void }) {
   return (
     <DropdownMenu>
       <Tooltip>
@@ -51,9 +52,11 @@ function RepositoryMenu({ onUnlink }: { onUnlink: () => void }) {
         <TooltipContent side="bottom">More actions</TooltipContent>
       </Tooltip>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuItem variant="destructive" onSelect={onUnlink}>
-          Unlink from project
-        </DropdownMenuItem>
+        <DropdownMenuGroup>
+          <DropdownMenuItem variant="destructive" onSelect={onUnlink}>
+            Unlink from project
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -101,7 +104,7 @@ function HeaderActions({
   return (
     <div className="flex shrink-0 items-center">
       <ForgeLink remote={remote} />
-      <RepositoryMenu onUnlink={onUnlink} />
+      <RepositoryLinkMenu onUnlink={onUnlink} />
       <Tooltip>
         <TooltipTrigger
           render={

@@ -1,9 +1,12 @@
+import { QueryClient, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect, fn, userEvent, waitFor, within } from "storybook/test";
 import { vi, type Mock } from "vitest";
 
+import { checkoutQueryKeys } from "@/lib/services/checkouts/queries";
+import { repositoryQueryKeys } from "@/lib/services/repositories/queries";
 import { useMe } from "@/lib/services/auth/queries";
 import {
   jsonResponse,
@@ -240,5 +243,51 @@ export const ServerError: Story = {
     ).toBeVisible();
     await expect(canvas.getByRole("button", { name: "Sign in" })).toBeEnabled();
     await expect(routerPush).not.toHaveBeenCalled();
+  },
+};
+
+let previousOwnerClient: QueryClient | null = null;
+
+function PreviousOwnerCatalog() {
+  const client = useQueryClient();
+  useEffect(() => {
+    previousOwnerClient = client;
+    client.setQueryData(repositoryQueryKeys.list(), [
+      { id: "previous-owner-repository" },
+    ]);
+    client.setQueryData(checkoutQueryKeys.inventory("previous-main"), {
+      state: "observed",
+      snapshot: { private: "previous-owner" },
+    });
+
+    return () => {
+      previousOwnerClient = null;
+    };
+  }, [client]);
+
+  return <LoginThenDestination />;
+}
+
+/** @summary successful account switching clears the previous owner's catalog and observations */
+export const AccountSwitchClearsCatalog: Story = {
+  tags: ["ai-generated"],
+  render: () => <PreviousOwnerCatalog />,
+  play: async ({ canvasElement }) => {
+    await signIn(canvasElement, "hunter2");
+
+    if (previousOwnerClient === null)
+      throw new Error("Story cache was not provided.");
+    const client = previousOwnerClient;
+    await expect(client.getQueryData(repositoryQueryKeys.list())).toBeDefined();
+    answerLogin(jsonResponse({ user: account }));
+    await expect(
+      await within(canvasElement).findByText("Signed in as Leo"),
+    ).toBeVisible();
+    await expect(
+      client.getQueryData(repositoryQueryKeys.list()),
+    ).toBeUndefined();
+    await expect(
+      client.getQueryData(checkoutQueryKeys.inventory("previous-main")),
+    ).toBeUndefined();
   },
 };

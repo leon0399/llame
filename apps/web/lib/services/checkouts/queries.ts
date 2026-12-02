@@ -15,6 +15,8 @@ export type CheckoutListFilters = { repositoryId?: string };
 
 export const checkoutQueryKeys = {
   all: ["checkouts"] as const,
+  inventories: () => [...checkoutQueryKeys.all, "inventory"] as const,
+  inventory: (id: string) => [...checkoutQueryKeys.inventories(), id] as const,
   lists: () => [...checkoutQueryKeys.all, "list"] as const,
   list: (filters?: CheckoutListFilters) =>
     filters?.repositoryId === undefined

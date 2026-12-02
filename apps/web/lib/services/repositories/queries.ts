@@ -1,6 +1,9 @@
 import { useQuery } from "@tanstack/react-query";
 
-import type { RepositoryResponse } from "../../api/generated/models";
+import type {
+  RepositoryResponse,
+  RepositoryListResponse,
+} from "../../api/generated/models";
 import { listRepositories } from "../../api/generated/repositories/repositories";
 import { createAuthenticatedBrowserFetch } from "../../api/fetch";
 
@@ -16,7 +19,9 @@ export const repositoryQueryKeys = {
  * The owner's repository catalog. A project links from this catalog, which
  * `POST /api/v1/checkouts` fills when it adopts a clone it has not seen.
  */
-export async function fetchRepositories(): Promise<Array<RepositoryResponse>> {
+export async function fetchRepositories(): Promise<
+  Array<RepositoryListResponse>
+> {
   return listRepositories(
     undefined,
     createAuthenticatedBrowserFetch(globalThis.fetch),

@@ -157,7 +157,46 @@ function refusalOrEmpty() {
 
 const LINKS = "/api/v1/projects/p1/repositories";
 
+function observedStoryEntry(checkout: CheckoutResponse) {
+  return {
+    kind: "registered",
+    checkout,
+    observation: {
+      state: "observed",
+      path: checkout.path,
+      branch: checkout.branch,
+      head: "a".repeat(40),
+      locked: false,
+      prunable: false,
+      pathState: "present",
+    },
+  };
+}
+
+function worktreeSnapshot(id: string) {
+  const rows = [hostClone, devboxClone, clearFieldWorktree];
+  const main = rows.find((row) => row.id === id && row.kind === "main");
+
+  if (main === undefined) throw new Error(`Unknown story main checkout: ${id}`);
+
+  return {
+    main: observedStoryEntry(main),
+    entries: rows.flatMap((row) =>
+      row.parentCheckoutId === main.id ? [observedStoryEntry(row)] : [],
+    ),
+    mainRoot: main.path,
+    observedAt: AT,
+    expiresAt: AT,
+    complete: true,
+  };
+}
+
 function answer(key: string): Response {
+  const inventory = /^GET \/api\/v1\/checkouts\/([^/]+)\/worktrees$/.exec(key);
+
+  if (inventory?.[1] !== undefined)
+    return jsonResponse(worktreeSnapshot(inventory[1]));
+
   if (key === `GET ${LINKS}`) return jsonResponse(api.links);
 
   if (key === "GET /api/v1/repositories") return jsonResponse(api.repositories);
