@@ -154,3 +154,48 @@ export function useSetChatVisibility() {
     onError: () => toast.error("Couldn't update sharing for this chat."),
   });
 }
+
+/** Pin or unpin the current Workspace with the generation the owner read. */
+export async function setChatWorkspacePin(
+  id: string,
+  generation: number,
+  pinned: boolean,
+): Promise<void> {
+  const patch = {
+    workspace: {
+      generation,
+      pin: pinned ? ("workspace-write" as const) : null,
+    },
+  };
+
+  await updateChat(
+    id,
+    patch,
+    undefined,
+    createAuthenticatedBrowserFetch(globalThis.fetch),
+  );
+}
+
+export function useSetChatWorkspacePin() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({
+      id,
+      generation,
+      pinned,
+    }: {
+      id: string;
+      generation: number;
+      pinned: boolean;
+    }) => setChatWorkspacePin(id, generation, pinned),
+    onSettled: (_data, _error, { id }) => {
+      queryClient.invalidateQueries({ queryKey: chatQueryKeys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: chatQueryKeys.detail(id),
+        exact: true,
+      });
+    },
+    onError: () => toast.error("Couldn't update the Workspace pin."),
+  });
+}

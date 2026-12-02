@@ -52,6 +52,7 @@ import {
   type AttemptSkillCatalog,
   type MachineWorkspaceState,
 } from './machine-workspace';
+import { workspacePinAvailable } from './workspace-pin';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { ExecutorGit } from '../machines/executor-git.service';
 import {
@@ -207,6 +208,7 @@ import {
 import {
   createWorkspaceDetachNoticeItem,
   createWorkspaceSnapshotItem,
+  workspacePinNotice,
   formatWorkspaceTold,
   parseWorkspaceTold,
   createModelChangeItem,
@@ -477,6 +479,7 @@ import {
 } from '../chats/skill-turn-state';
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
 import {
+  type ChatWorkspace,
   isWorkspaceDetachReason,
   type WorkspaceDetachReason,
 } from '../chats/workspace-binding';
@@ -938,6 +941,8 @@ type ExecuteAttemptInput = {
 };
 
 type PreparedAttemptExecution = {
+  workspace: ChatWorkspace;
+  workspacePinAvailable: boolean;
   startDelivered: (
     delivery: DeliveredBoundary,
     switched?: { client: ModelClient; effort: string | undefined },
@@ -2669,6 +2674,11 @@ export class RunExecutionService {
       new ChatsRepository(tx).findById(input.chatId, input.userId),
     );
 
+    if (workspaceChat === undefined)
+      throw new Error(
+        `Chat ${input.chatId} was deleted before context preparation.`,
+      );
+
     const workspacePreparation = await this.prepareWorkspace(
       input,
       nativeDeliverySequence,
@@ -2759,6 +2769,17 @@ export class RunExecutionService {
     return {
       kind: 'ready',
       execution: {
+        workspace: {
+          root: workspacePreparation.chat?.workspaceRoot ?? null,
+          pin: workspaceChat.workspacePin,
+        },
+        workspacePinAvailable: workspacePinAvailable(
+          {
+            root: workspacePreparation.chat?.workspaceRoot ?? null,
+            pin: workspaceChat.workspacePin,
+          },
+          workspacePreparation.root,
+        ),
         startDelivered,
         quotaRequest,
         stepBudgetOffset,
@@ -3316,6 +3337,8 @@ export class RunExecutionService {
     // model (authorization identity from a trusted source only). Matches
     // ToolContext (tools/types.ts) exactly.
     const toolContext: ToolContext = {
+      workspace: execution.workspace,
+      workspacePinAvailable: execution.workspacePinAvailable,
       runId: input.runId,
       localMachine: this.machineConnector?.localMachine(),
       defaultMachine: this.machineConnector?.defaultMachine(),
@@ -7016,10 +7039,13 @@ export class RunExecutionService {
         root: undefined,
         chat,
         detaching: false,
-        machine: await decideUnboundMachine({
-          connector: this.machineConnector,
-          identity,
-        }),
+        machine:
+          chat?.workspacePin != null
+            ? undefined
+            : await decideUnboundMachine({
+                connector: this.machineConnector,
+                identity,
+              }),
       };
     }
 
@@ -11111,6 +11137,10 @@ export class RunExecutionService {
 
     const workspaceContext = this.deriveWorkspaceContext({
       runId: input.input.runId,
+      workspace: {
+        root: input.prompt.chat.workspaceRoot,
+        pin: input.prompt.chat.workspacePin,
+      },
       chat: input.prompt.chat,
       latestCheckpointId: input.prompt.checkpoint?.id ?? null,
       machine: input.machine,
@@ -11282,6 +11312,7 @@ export class RunExecutionService {
   }
   private deriveWorkspaceContext(input: {
     runId: string;
+    workspace: ChatWorkspace;
     chat: Chat;
     latestCheckpointId: string | null;
     /** The current Machine's availability as this attempt decided it. */
@@ -11330,6 +11361,10 @@ export class RunExecutionService {
     const parts: Array<MessagePart> = [];
     let writes: WorkspaceWrites | undefined;
     let toldAvailable: boolean | undefined;
+
+    if (input.workspace.pin != null) {
+      parts.push(workspacePinNotice(input.runId, input.workspace));
+    }
 
     if (snapshotOwed && machineName !== undefined) {
       parts.push(

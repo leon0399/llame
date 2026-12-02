@@ -4,6 +4,7 @@ read_when:
   - you need to know what entering a Workspace changes for later paths
   - you need to know when a binding is refused or detached
   - you need to know what a Workspace on a Machine binds and discloses
+  - you need to know how a Workspace pin limits later tool calls
 spec:
   - workspace-entry
   - worktree-includes
@@ -193,6 +194,32 @@ Entry loads the bound root's instruction chain when it establishes or switches
 the binding, never on a same-root re-entry. The bound Machine's daemon discovers
 that chain inside its registered roots, as described in
 [instruction files](../instruction-files.md#machine-triggers).
+
+### Workspace pin
+
+The owner can select `Pin Workspace` in Session details while the Chat has a
+live Workspace. The Chat Workspace holds its canonical root and the
+`workspace-write` pin mode. Each Run attempt inherits that state. Pin changes
+require a Chat with no nonterminal Run, including queued and waiting Runs.
+
+An active pin refuses model calls to `enter_workspace` and `exit_workspace`
+before a Workspace probe, worktree creation, or binding change. The first
+refused transition claims the model step's transition slot. A later transition
+call in that step returns `workspace_transition_conflict` without an effect.
+
+If preparation detaches a pinned binding, the same transaction keeps the pin as
+unavailable. The owner and model see that state. Covered transitions, Machine
+`edit` and `write`, and `bash` are refused until the owner removes the pin from
+an idle Session. llame never substitutes the default Machine or another root.
+
+The pin checks only Workspace transitions, Machine mutation targets, and Bash
+working directories. It does not restrict `read`, Knowledge operations, or MCP
+calls. Bash keeps the Machine user's native authority: the pin does not inspect
+command text or confine the process. Scripts and previously started jobs can
+still affect paths outside the pinned root.
+
+An owner fork copies the whole Workspace, including a pin with a null root.
+Public shares and shared forks omit the Workspace, private notice, and tool part.
 
 ## Bounds
 

@@ -277,6 +277,7 @@ describe('ChatLoopService accept/worker context binding', () => {
     };
 
     const chat: Chat = {
+      workspacePin: null,
       id: 'chat-id',
       ownerUserId: 'user-id',
       title: null,
@@ -624,6 +625,7 @@ describe('ChatLoopService accept/worker context binding', () => {
       .spyOn(RunsRepository.prototype, 'create')
       .mockImplementation((runInput) =>
         Promise.resolve({
+          workspacePin: null,
           id: runInput.id ?? 'run-id',
           kind: runInput.kind ?? 'turn',
           origin: runInput.origin ?? 'owner',

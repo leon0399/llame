@@ -44,6 +44,8 @@ export type ChatResponse = Omit<
   runningJobs?: number;
 };
 
+export type ChatWorkspace = ApiChatResponse["workspace"];
+
 // NOTE: no pinnedAt field here. Pin state lives only in the pins subsystem
 // (rework-item-pinning, design D5). The Pinned section is sourced from a
 // server query (?pinned=only), not derived from GET /pins.

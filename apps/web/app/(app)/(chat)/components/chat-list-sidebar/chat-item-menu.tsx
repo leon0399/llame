@@ -90,7 +90,7 @@ const CHAT_MENU_GROUPS: Array<Array<ChatMenuAction>> = [
 /** Everything the menu's rows need, bundled so each row component takes one
  * prop instead of re-declaring the same handful of fields. */
 type ChatMenuCtx = {
-  chat: Pick<ChatResponse, "projectId" | "workspaceRoot">;
+  chat: Pick<ChatResponse, "projectId" | "workspace">;
   projects: Array<ProjectResponse>;
   onNewProject?: () => void;
   /** Closes the whole menu, from inside its project submenu. */
@@ -240,7 +240,7 @@ function ChatMenuActionItem({
 function NewChatHereItem({
   chat,
 }: {
-  chat: Pick<ChatResponse, "projectId" | "workspaceRoot">;
+  chat: Pick<ChatResponse, "projectId" | "workspace">;
 }) {
   const label = (
     <>
@@ -249,10 +249,10 @@ function NewChatHereItem({
     </>
   );
 
-  const bound = chat.projectId !== null && chat.workspaceRoot !== null;
+  const bound = chat.projectId !== null && chat.workspace.root !== null;
   const checkouts = useCheckoutsQuery(undefined, bound);
 
-  if (chat.projectId === null || chat.workspaceRoot === null) {
+  if (chat.projectId === null || chat.workspace.root === null) {
     return <DropdownMenuItem disabled>{label}</DropdownMenuItem>;
   }
 
@@ -260,7 +260,7 @@ function NewChatHereItem({
     return <DropdownMenuItem disabled>{label}</DropdownMenuItem>;
   }
 
-  const location = startLocationFromRoot(chat.workspaceRoot, checkouts.data);
+  const location = startLocationFromRoot(chat.workspace.root, checkouts.data);
 
   if (location.checkoutId === undefined) {
     return <DropdownMenuItem disabled>{label}</DropdownMenuItem>;

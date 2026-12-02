@@ -167,12 +167,13 @@ function isForkCallback(
 }
 
 const baseChat: ChatResponse = {
+  workspaceGeneration: 0,
   id: "chat-1",
   title: "Acme relaunch plan",
   lastMessage: "The todos are on the project — want me to draft the IA next?",
   visibility: "private",
   projectId: null,
-  workspaceRoot: null,
+  workspace: { root: null, pin: null },
   modelSelection: null,
   createdAt: "2026-07-20T10:00:00.000Z",
   updatedAt: "2026-07-20T10:00:00.000Z",
@@ -924,7 +925,13 @@ export const ProjectMenuNewProjectDisabled: Story = {
  * @summary New chat here stays disabled while the checkout list loads
  */
 export const NewChatHerePending: Story = {
-  args: { chat: { ...baseChat, projectId: "p1", workspaceRoot: BOUND_ROOT } },
+  args: {
+    chat: {
+      ...baseChat,
+      projectId: "p1",
+      workspace: { root: BOUND_ROOT, pin: null },
+    },
+  },
   parameters: { ...menuPortalA11y },
   tags: ["ai-generated"],
   beforeEach: () =>
@@ -947,7 +954,13 @@ export const NewChatHerePending: Story = {
  * @summary New chat here links to the bound root once the list loads
  */
 export const NewChatHereLoaded: Story = {
-  args: { chat: { ...baseChat, projectId: "p1", workspaceRoot: BOUND_ROOT } },
+  args: {
+    chat: {
+      ...baseChat,
+      projectId: "p1",
+      workspace: { root: BOUND_ROOT, pin: null },
+    },
+  },
   parameters: { ...menuPortalA11y },
   tags: ["ai-generated"],
   beforeEach: () =>
@@ -978,7 +991,11 @@ export const NewChatHereLoaded: Story = {
  */
 export const NewChatHereUncatalogued: Story = {
   args: {
-    chat: { ...baseChat, projectId: "p1", workspaceRoot: "/srv/elsewhere" },
+    chat: {
+      ...baseChat,
+      projectId: "p1",
+      workspace: { root: "/srv/elsewhere", pin: null },
+    },
   },
   parameters: { ...menuPortalA11y },
   tags: ["ai-generated"],

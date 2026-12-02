@@ -19,7 +19,7 @@ import { CanonicalSearchCoverageService } from '../search/canonical-search-activ
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { messages } from '../db/schema';
+import { chats, messages } from '../db/schema';
 import { createRecencyDigestItem } from './recency-digest-item';
 import { isRecord } from '@workspace/runtime-safety';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
@@ -115,6 +115,69 @@ d('GET /api/v1/shared/chats/:id — public sharing over HTTP', () => {
   afterAll(async () => {
     await app?.close();
   });
+
+  it.each([undefined, true, false])(
+    'rejects an archived Chat pin change with archived=%s and rolls back its Workspace state',
+    async (archived) => {
+      const seeded = await tenantDb.runAs(userId, async (tx) => {
+        const created = await new ChatsRepository(tx).create({
+          ownerUserId: userId,
+          title: 'Archived Workspace',
+          workspaceRoot: 'machine://devbox/srv/workspace',
+        });
+
+        await tx
+          .update(chats)
+          .set({
+            workspacePin: 'workspace-write',
+            archivedAt: new Date(),
+          })
+          .where(eq(chats.id, created.id));
+
+        return new ChatsRepository(tx).findById(created.id, userId);
+      });
+
+      if (seeded === undefined) throw new Error('Missing archived Chat');
+
+      const response = await request(http)
+        .patch(`/api/v1/chats/${seeded.id}`)
+        .set('Cookie', cookie)
+        .send({
+          ...(archived !== undefined && { archived }),
+          workspace: { generation: seeded.workspaceGeneration, pin: null },
+        });
+
+      expect(response.status).toBe(409);
+      expect(
+        await tenantDb.runAs(userId, (tx) =>
+          new ChatsRepository(tx).findById(seeded.id, userId),
+        ),
+      ).toEqual(seeded);
+
+      await request(http)
+        .patch(`/api/v1/chats/${seeded.id}`)
+        .set('Cookie', cookie)
+        .send({ archived: true })
+        .expect(200);
+      await request(http)
+        .patch(`/api/v1/chats/${seeded.id}`)
+        .set('Cookie', cookie)
+        .send({ archived: false })
+        .expect(200);
+      await request(http)
+        .patch(`/api/v1/chats/${seeded.id}`)
+        .set('Cookie', cookie)
+        .send({
+          workspace: { generation: seeded.workspaceGeneration, pin: null },
+        })
+        .expect(200);
+      expect(
+        await tenantDb.runAs(userId, (tx) =>
+          new ChatsRepository(tx).findById(seeded.id, userId),
+        ),
+      ).toMatchObject({ archivedAt: null, workspacePin: null });
+    },
+  );
 
   it('a PRIVATE chat and an ABSENT id both 404 identically (no existence oracle), no session required', async () => {
     const privateRes = await request(http).get(
@@ -270,6 +333,14 @@ d(
 
       publicChatId = publicChat.id;
       await tenantDb.runAs(ownerId, async (tx) => {
+        await tx
+          .update(chats)
+          .set({
+            workspacePin: 'workspace-write',
+            workspaceGeneration: 9,
+          })
+          .where(eq(chats.id, publicChatId));
+
         const repository = new MessagesRepository(tx);
         await repository.create({
           chatId: publicChatId,
@@ -354,7 +425,7 @@ d(
         throw new Error('Expected visitor fork chat response body');
       }
 
-      expect(visitorBody.workspaceRoot).toBeNull();
+      expect(visitorBody.workspace).toEqual({ root: null, pin: null });
 
       const copiedRows = await tenantDb.runAs(visitorId, (tx) =>
         tx.select().from(messages).where(eq(messages.chatId, forkedId)),

@@ -173,6 +173,20 @@ async fn an_exact_entry_creates_its_file_and_refuses_a_missing_parent() {
         panic!("a missing exact entry must still have a stat result");
     };
     assert_eq!(failure.reason, FileFailureReason::NotFound as i32);
+    assert_eq!(missing.canonical_path, Some(absolute(&created)));
+
+    let orphan_response = files
+        .get_entry(GetEntryRequest {
+            path: absolute(&orphan),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_entry_response::Result::Failure(failure)) = orphan_response.result else {
+        panic!("a missing suffix must still have a stat result");
+    };
+    assert_eq!(failure.reason, FileFailureReason::NotFound as i32);
+    assert_eq!(orphan_response.canonical_path, Some(absolute(&orphan)));
 
     let response = files
         .write_file(write_request(
@@ -205,6 +219,75 @@ async fn an_exact_entry_creates_its_file_and_refuses_a_missing_parent() {
     };
     assert_eq!(failure.reason, FileFailureReason::Io as i32);
     assert!(!outside.join("missing-dir").exists());
+}
+
+#[tokio::test]
+async fn a_missing_suffix_reports_the_destination_through_an_existing_ancestor() {
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let canonical_parent = root.join("canonical-parent");
+    let alias = root.join("alias");
+    std::fs::create_dir(&canonical_parent).unwrap();
+    symlink(&canonical_parent, &alias).unwrap();
+    let requested = alias.join("missing.md");
+    let canonical = canonical_parent.join("missing.md");
+
+    let (_child, channel) = machine.attach().await;
+    let mut files = FileServiceClient::new(channel);
+    let response = files
+        .get_entry(GetEntryRequest {
+            path: absolute(&requested),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+
+    let Some(get_entry_response::Result::Failure(failure)) = response.result else {
+        panic!("a missing suffix must return a not-found result");
+    };
+    assert_eq!(failure.reason, FileFailureReason::NotFound as i32);
+    assert_eq!(response.canonical_path, Some(absolute(&canonical)));
+}
+
+#[tokio::test]
+async fn non_utf8_resolved_destinations_omit_canonical_evidence() {
+    use std::os::unix::ffi::OsStrExt;
+
+    let machine = common::Machine::new();
+    let root = machine.root();
+    let pinned = root.join("pinned-\u{fffd}");
+    std::fs::create_dir(&pinned).unwrap();
+    let destination = root.join(std::ffi::OsStr::from_bytes(b"pinned-\xff"));
+    std::fs::create_dir(&destination).unwrap();
+    std::fs::write(destination.join("existing.md"), "outside pin").unwrap();
+    symlink(&destination, pinned.join("alias")).unwrap();
+
+    let (_child, channel) = machine.attach().await;
+    let mut files = FileServiceClient::new(channel);
+    let existing = files
+        .get_entry(GetEntryRequest {
+            path: absolute(&pinned.join("alias/existing.md")),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_entry_response::Result::Entry(entry)) = existing.result else {
+        panic!("the registered destination must have an entry");
+    };
+    assert_eq!(entry.canonical_path, None);
+
+    let missing = files
+        .get_entry(GetEntryRequest {
+            path: absolute(&pinned.join("alias/missing.md")),
+        })
+        .await
+        .unwrap()
+        .into_inner();
+    let Some(get_entry_response::Result::Failure(failure)) = missing.result else {
+        panic!("the absent destination must remain not found");
+    };
+    assert_eq!(failure.reason, FileFailureReason::NotFound as i32);
+    assert_eq!(missing.canonical_path, None);
 }
 
 #[tokio::test]

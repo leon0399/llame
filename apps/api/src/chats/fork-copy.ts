@@ -167,6 +167,7 @@ export function inheritForkedChatState(
       workspaceRoot: source.workspaceRoot,
       workspaceExecutorId: source.workspaceExecutorId,
       workspaceGeneration: source.workspaceGeneration,
+      workspacePin: source.workspacePin,
       // The fork copies the cited artifacts, so its counter continues where
       // the source's stopped.
       artifactSeq: source.artifactSeq,

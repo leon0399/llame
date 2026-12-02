@@ -38,6 +38,7 @@ const chat = (overrides: Partial<Chat> = {}): Chat => ({
   workspaceRoot: null,
   workspaceExecutorId: null,
   workspaceGeneration: 0,
+  workspacePin: null,
   artifactSeq: 0,
   workspaceTold: null,
   workspaceToldFrom: null,
@@ -430,6 +431,30 @@ describe('inheritForkedChatState', () => {
     expect(inherited).not.toHaveProperty('workspaceToldFrom');
     expect(inherited).not.toHaveProperty('workspaceDetachReason');
   });
+
+  it.each(['machine://host/srv/app', null])(
+    'copies the whole owner Workspace with root %s',
+    (root) => {
+      const inherited = inheritForkedChatState(
+        chat({
+          workspaceRoot: root,
+          workspaceExecutorId: root === null ? null : 'host',
+          workspaceGeneration: 8,
+          workspacePin: 'workspace-write',
+          workspaceDetachReason: 'root_missing',
+        }),
+        prefix,
+      ).inherited;
+
+      expect(inherited).toMatchObject({
+        workspaceRoot: root,
+        workspaceExecutorId: root === null ? null : 'host',
+        workspaceGeneration: 8,
+        workspacePin: 'workspace-write',
+      });
+      expect(inherited).not.toHaveProperty('workspaceDetachReason');
+    },
+  );
 });
 
 describe('copiedMessageRows', () => {

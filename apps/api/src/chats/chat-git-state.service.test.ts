@@ -71,6 +71,7 @@ function chatAt(
   workspaceExecutorId: string | null = EXECUTOR,
 ): Chat {
   return {
+    workspacePin: null,
     id: CHAT_ID,
     ownerUserId: OWNER,
     title: null,

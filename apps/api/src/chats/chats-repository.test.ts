@@ -161,6 +161,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
           workspaceRoot: string | null;
           workspaceExecutorId: string | null;
           workspaceGeneration: number;
+          workspacePin: null;
           artifactSeq: number;
           workspaceTold: string | null;
           workspaceToldFrom: string | null;
@@ -179,6 +180,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -213,6 +215,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -247,6 +250,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -285,6 +289,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -318,6 +323,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -349,6 +355,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -382,6 +389,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -654,6 +662,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
 
   it('update allows a pure re-archive and rejects mixed unarchive-and-edit', async () => {
     const archived = {
+      workspacePin: null,
       id: chatId,
       ownerUserId,
       title: 'Old',
@@ -683,6 +692,17 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
       .catch(() => null);
     expect(queries).toHaveLength(0);
 
+    for (const archivedState of [undefined, true, false]) {
+      await expect(
+        new ChatsRepository(db).update(chatId, ownerUserId, {
+          archived: archivedState,
+          workspace: { generation: 1, pin: null },
+        }),
+      ).rejects.toThrow('archived');
+    }
+
+    expect(queries).toHaveLength(0);
+
     await expect(
       new ChatsRepository(db).update(chatId, ownerUserId, {
         archived: false,
@@ -695,6 +715,7 @@ describe('ChatsRepository — owner-scoped queries (defense-in-depth)', () => {
     const { db, queries } = makeMockDb();
     stubFindById(() =>
       Promise.resolve({
+        workspacePin: null,
         id: chatId,
         ownerUserId,
         title: 'Old',
@@ -862,8 +883,40 @@ describe('RunsRepository / RunEventsRepository — owner-scoped (#48)', () => {
   const chatId = 'chat-1';
   const runId = 'run-1';
 
+  it('refuses Run insertion when no owned Chat can be locked', async () => {
+    const { db, queries } = makeMockDb();
+    vi.spyOn(db, 'select').mockImplementationOnce(() =>
+      asDbQuery({
+        from: () => ({
+          where: () => ({
+            for: () => ({ limit: () => Promise.resolve([]) }),
+          }),
+        }),
+      }),
+    );
+    await expect(
+      new RunsRepository(db).create({
+        chatId,
+        messageId: 'msg-1',
+        userId: ownerUserId,
+        modelId: 'system:openai:gpt-5.4-mini',
+      }),
+    ).rejects.toThrow('Chat not found for Run admission');
+    expect(querySqlContains(queries, 'insert into "runs"')).toBe(false);
+  });
+
   it('create inserts a run carrying chatId AND userId (tenant boundary)', async () => {
     const { db, queries } = makeMockDb();
+    // Supply the locked Chat so the real INSERT builder reaches its logger.
+    vi.spyOn(db, 'select').mockImplementationOnce(() =>
+      asDbQuery({
+        from: () => ({
+          where: () => ({
+            for: () => ({ limit: () => Promise.resolve([{ id: chatId }]) }),
+          }),
+        }),
+      }),
+    );
     await new RunsRepository(db)
       .create({
         chatId,

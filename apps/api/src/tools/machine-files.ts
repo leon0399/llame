@@ -40,6 +40,7 @@ import {
   replaceFile,
 } from '@workspace/native-file-tools';
 import { readMachinePath } from './machine-file-reads';
+import { admitPinnedTarget } from './workspace-pin';
 import {
   canonicalizeMachineResult,
   hideMalformedMachineFileSpelling,
@@ -265,6 +266,10 @@ async function mutateMachinePath(
   call: Exclude<MachineFileCall, { operation: 'read' }>,
   machine: MachinePath,
 ): Promise<ToolResult> {
+  const pinRefusal = await admitPinnedTarget(context, machine);
+
+  if (pinRefusal !== undefined) return pinRefusal;
+
   const connector = machineConnector(context);
 
   if (connector === undefined) return unknownSchemeResult();

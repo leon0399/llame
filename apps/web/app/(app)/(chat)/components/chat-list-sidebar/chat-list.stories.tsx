@@ -54,6 +54,7 @@ function chat(
   const now = new Date().toISOString();
 
   return {
+    workspaceGeneration: 0,
     id,
     ownerUserId: "u1",
     title,
@@ -61,7 +62,7 @@ function chat(
     runningJobs: 0,
     visibility: "private",
     projectId,
-    workspaceRoot: null,
+    workspace: { root: null, pin: null },
     modelSelection: null,
     createdAt: now,
     updatedAt: now,

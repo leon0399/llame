@@ -452,6 +452,14 @@ model. The primary root is where relative paths and a `bash` call without a
 `cwd` resolve.
 _Avoid_: added directory, folder
 
+**Workspace pin**:
+The owner's `workspace-write` restriction in the Chat Workspace. It checks
+native Machine file mutation targets and Bash working directories against the
+Workspace root before dispatch. Path changes after the check are not covered.
+A null root retains the restriction and denies covered tools. It does not
+confine processes.
+_Avoid_: lockdown, Sandbox
+
 **Workspace generation**:
 The counter that changes each time a Chat enters, switches, or leaves a
 Workspace, or changes its roots.

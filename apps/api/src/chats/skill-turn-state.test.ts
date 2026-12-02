@@ -43,6 +43,7 @@ const entry = (
 });
 
 const chat = (overrides: Partial<Chat> = {}): Chat => ({
+  workspacePin: null,
   id: CHAT_ID,
   ownerUserId: USER_ID,
   title: null,

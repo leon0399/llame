@@ -31,6 +31,7 @@ const PINS: Array<PinnedItem> = Array.from({ length: 30 }, (_, index) => ({
 }));
 
 const PINNED_CHATS: Array<ChatListItemResponse> = PINS.map((pin, index) => ({
+  workspaceGeneration: 0,
   id: pin.itemId,
   ownerUserId: "user-1",
   title: `Pinned chat ${index + 1}`,
@@ -39,7 +40,7 @@ const PINNED_CHATS: Array<ChatListItemResponse> = PINS.map((pin, index) => ({
   updatedAt: "2026-01-01T00:00:00.000Z",
   archivedAt: null,
   projectId: null,
-  workspaceRoot: null,
+  workspace: { root: null, pin: null },
   modelSelection: null,
   lastMessage: null,
   runningJobs: 0,

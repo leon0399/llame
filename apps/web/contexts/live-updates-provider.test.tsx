@@ -253,6 +253,7 @@ describe("LiveUpdatesProvider", () => {
       JSON.stringify({
         type: "chat.upserted",
         chat: {
+          workspaceGeneration: 0,
           id: chatId,
           ownerUserId: "user-a",
           title: "Pushed",
@@ -261,7 +262,7 @@ describe("LiveUpdatesProvider", () => {
           updatedAt: "2026-10-16T12:00:00.000Z",
           archivedAt: null,
           projectId: null,
-          workspaceRoot: null,
+          workspace: { root: null, pin: null },
           modelSelection: null,
           lastMessage: "hello",
           runningJobs: 0,

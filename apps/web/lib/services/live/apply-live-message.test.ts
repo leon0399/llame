@@ -34,6 +34,7 @@ function chat(
   overrides: Partial<ChatListItemResponse> = {},
 ): ChatListItemResponse {
   return {
+    workspaceGeneration: 0,
     id,
     ownerUserId: "user-a",
     title: `Chat ${id.slice(0, 1)}`,
@@ -42,7 +43,7 @@ function chat(
     updatedAt,
     archivedAt: null,
     projectId: null,
-    workspaceRoot: null,
+    workspace: { root: null, pin: null },
     modelSelection: null,
     lastMessage: "hi",
     runningJobs: 0,

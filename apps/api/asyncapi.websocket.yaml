@@ -174,7 +174,10 @@ components:
               updatedAt: '2026-10-16T09:12:09.503Z'
               archivedAt: null
               projectId: null
-              workspaceRoot: null
+              workspace:
+                root: null
+                pin: null
+              workspaceGeneration: 0
               modelSelection: null
               lastMessage: How does postgres.js re-LISTEN after a dropped connection?
               runningJobs: 0

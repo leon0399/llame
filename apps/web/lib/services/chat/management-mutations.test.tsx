@@ -23,14 +23,21 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "@workspace/ui/components/sonner";
 
 import {
+  setChatWorkspacePin,
   useDeleteChat,
   useRenameChat,
   useSetChatArchive,
   useSetChatVisibility,
+  useSetChatWorkspacePin,
 } from "./management";
 import { chatQueryKeys } from "./queries";
 import { pinQueryKeys } from "../pins/queries";
-import { emptyResponse, stubFetch } from "../../test-support/fetch-stub";
+import {
+  emptyResponse,
+  jsonResponse,
+  requestFromCall,
+  stubFetch,
+} from "../../test-support/fetch-stub";
 import {
   newTestQueryClient,
   wrapperWithClient,
@@ -204,5 +211,59 @@ describe("useSetChatVisibility", () => {
     expect(toastErrorSpy).toHaveBeenCalledWith(
       "Couldn't update sharing for this chat.",
     );
+  });
+});
+
+describe("useSetChatWorkspacePin", () => {
+  it("invalidates Workspace state after a stale-generation rejection", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ message: "Workspace generation changed" }, 409),
+    );
+    const queryClient = newTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const toastError = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+    const { result } = renderHook(() => useSetChatWorkspacePin(), {
+      wrapper: wrapperWithClient(queryClient),
+    });
+
+    result.current.mutate({ id: "c1", generation: 4, pinned: true });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: chatQueryKeys.lists(),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: chatQueryKeys.detail("c1"),
+      exact: true,
+    });
+    expect(toastError).toHaveBeenCalledWith(
+      "Couldn't update the Workspace pin.",
+    );
+  });
+});
+
+describe("setChatWorkspacePin", () => {
+  it("PATCHes the current generation when pinning", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: "c1" }));
+
+    await setChatWorkspacePin("c1", 4, true);
+
+    const request = requestFromCall(fetchMock);
+    expect(request.method).toBe("PATCH");
+    expect(new URL(request.url).pathname).toBe("/api/v1/chats/c1");
+    await expect(request.clone().json()).resolves.toEqual({
+      workspace: { generation: 4, pin: "workspace-write" },
+    });
+  });
+
+  it("PATCHes the generation when unpinning", async () => {
+    fetchMock.mockResolvedValue(jsonResponse({ id: "c1" }));
+
+    await setChatWorkspacePin("c1", 4, false);
+
+    await expect(requestFromCall(fetchMock).clone().json()).resolves.toEqual({
+      workspace: { generation: 4, pin: null },
+    });
   });
 });
