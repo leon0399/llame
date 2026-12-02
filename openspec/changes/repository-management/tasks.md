@@ -49,8 +49,8 @@ Feature [#2042](https://github.com/leon0399/llame/issues/2042) owns the change. 
 
 ## 4. Finalize: L4
 
-- [ ] 4.1 Enter `repository-management/finalize` through `$gh-stack` before `$openspec-sync-specs` writes. Verify branch ancestry and every implementation checkbox.
-- [ ] 4.2 Synchronize the repository delta and any required architecture wording. Verify preserved ordinary-removal scenarios and the new force, live-read, and isolation scenarios.
+- [x] 4.1 Enter `repository-management/finalize` through `$gh-stack` before `$openspec-sync-specs` writes. Verify branch ancestry and every implementation checkbox.
+- [x] 4.2 Synchronize the repository delta and any required architecture wording. Verify preserved ordinary-removal scenarios and the new force, live-read, and isolation scenarios.
 - [ ] 4.3 Record published-head CI, proposal approval, review completion, and unresolved-thread evidence as prose. Verify archive readiness and strict validation of all specs and changes.
 
 After these tasks pass, `$openspec-archive-change` owns archive movement. Publish the finalize draft only within publication authorization. Self-review, GitHub review, monitoring, and explicit merge permission follow the repository policy. These post-archive gates are not archive-readiness checkboxes.
