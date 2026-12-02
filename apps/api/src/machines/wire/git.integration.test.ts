@@ -174,6 +174,7 @@ describe('Git wire handlers against the real daemon', () => {
       ).toBe(true);
 
       const removed = await session.call('git.worktreeRemove', {
+        repository: path,
         envelope: ENVELOPE,
         path: `machine://${NAME}${worktreePath}`,
         options: OPTIONS,

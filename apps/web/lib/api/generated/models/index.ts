@@ -212,6 +212,7 @@ export * from "./quotaWaitResponseFailureClass";
 export * from "./registerDto";
 export * from "./registeredCheckoutWorktreeEntryResponse";
 export * from "./registeredCheckoutWorktreeEntryResponseKind";
+export * from "./removeCheckoutWorktreeParams";
 export * from "./reorderPinsDto";
 export * from "./reorderPinsItemDto";
 export * from "./reorderPinsItemDtoItemType";

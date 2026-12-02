@@ -12,45 +12,30 @@ Prior art starts with the local [OMP](../../../docs/research/harnesses/oh-my-pi.
 
 ## Decisions
 
-### D1: Coordinate physical removal with execution
+### D1: Reuse existing lifecycle guards
 
-A one-time active-Run query leaves a race between the query and `git worktree remove`. A creation lease also cannot protect a worktree: it does not represent live use.
+Removal is a thin owner-authorized Git operation. Lock the owned checkout and
+its currently bound or lease Chats in one tenant transaction. Refuse removal
+when those Chats have a nonterminal Run or running job. Keep these existing
+row locks through Git removal and metadata cleanup so new work on the locked
+Chats cannot start between the busy check and deletion.
 
-Use durable removal reservations keyed by Machine instance identity and canonical checkout root. Two canonical paths overlap when they are equal or either is an ancestor of the other on the same Machine instance. Compare path segments, so `/app` does not overlap `/application`. Use a database transaction to serialize reservation creation with admission of overlapping Workspace roots and tool/job working directories. Compare all Workspace roots, not only the primary root. Protect use across owners that share the same filesystem path. A narrow internal existence check returns a conflict without disclosing another owner's identity or work.
-
-Canonical names do not prove physical separation across bind mounts. Admission and removal must also use the daemon's private filesystem identity evidence. On Linux this includes device/inode identity and the mount-namespace topology needed to map bind aliases to their underlying filesystem-relative locations. Compare equal directories and physical ancestor/descendant locations, including a bind mount of only a descendant subtree. Equal device/inode detects exact aliases; it does not alone prove ancestry. Do not equate all paths that share an ancestor inode. Record this evidence with uses and reservations, never in owner or model output. A missing, unsupported, or changed identity/topology proof refuses physical removal; force cannot bypass it. Admission must refuse a possible conflict with an existing reservation when identity evidence is incomplete. Revalidate the evidence before effect dispatch. Operator mount-topology changes require quiescence rather than silently discarding existing protection. Verify bind aliases in an isolated mount namespace, never by mounting into the live installation.
-
-Before either removal mode mutates files, refuse a target that is itself a mount point or contains any nested mount point. Use mount topology, not a device-number change: same-filesystem bind mounts retain the device number. Return 409 `worktree_mount_present`; do not automatically unmount or offer a force override. This conservative guard protects nested mount contents even when no recorded Run uses them. Git's recursive removal has no mount-boundary guarantee, and ordinary clean checks can ignore a mounted cache. Add fixtures with Git-ignored nested bind mounts and separate volumes, and verify that both files and Git registration remain untouched in both modes.
-
-Add owner-scoped `checkout_removal_operations` and `execution_path_uses` tables with enabled and forced RLS. Each use records the Machine instance, canonical path, owner, and Run, native attempt, or background job identity. Persist use before effect dispatch. Retain all roots used earlier in a Run when its Workspace changes. Record job paths at initial dispatch and foreground-to-background promotion. A lost or unknown job keeps its use until quiescence is established; terminal database status alone is insufficient.
-
-Serialize admission and reservation updates with one transaction advisory lock per Machine instance. Under that lock, a pinned `SECURITY DEFINER` function owned by `app_rls` checks cross-owner overlapping uses and reservations. Give it a fixed search path, revoke PUBLIC execution, and grant only the application role. Derive caller identity from trusted tenant context and expose only a conflict boolean. Owner writes still pass forced RLS. Update `docker/postgres/rls-function-owner.sql` and its provisioning checks in the same layer. This gives a concrete cross-owner check without broadening ordinary tenant queries.
-
-Before reserving removal, refuse nonterminal Runs that hold an overlapping root and unsettled native attempts or background jobs that use an overlapping path. Native tool dispatch must also reject an overlapping pending reservation when an explicit path or working directory differs from the Workspace. A background job retains its use record until its process has settled. A native-attempt use remains until the executor confirms that its effect or process has settled. Run terminality, caller cancellation, and an unknown outcome do not release that use. Unknown native-attempt uses require the same operator recovery as unknown job uses. New Run admission, Workspace changes, and tool/job admission participate in the same ordering.
-
-The reservation survives API disconnects and process crashes. Record the removal request identity before dispatch. Keep an unknown outcome reserved and prohibit automatic mutation replay. Add a read-only daemon removal-status query keyed by that identity, bound to the original canonical path and force choice. It returns pending, succeeded, failed, or unknown without creating or restarting work. Reuse the existing deletion cache for known outcomes. Cache expiry and daemon restart return unknown.
-
-Only a terminal receipt permits automatic reconciliation. A success receipt plus absent worktree registration and directory permits row cleanup. A failure receipt permits release after inspection confirms that the directory and registration remain valid. Unknown outcomes retain the reservation and expose an operator-recovery status. The operator must prove the original operation is quiescent and reconcile filesystem state before an explicit resolution. A path observation or elapsed timeout alone cannot prove quiescence. The implementation must prove these orderings with concurrent integration tests before exposing force removal.
-
-A known failure can also leave partial state. [Git 2.55.0 removal](https://github.com/git/git/blob/v2.55.0/builtin/worktree.c) attempts administrative-entry deletion after recursive tree deletion fails. A surviving directory with no Git registration retains the reservation and reports `Removal incomplete; operator recovery required`. The existing operator command never releases an inconsistent result. The operator must repair or otherwise reconcile that partial state under the same quiescence procedure before resolution can succeed. No failed receipt alone proves that the original worktree is intact.
-
-The two recovery messages are intentional. The removal view state `unknown` means no terminal receipt exists and displays `Removal outcome unknown; operator recovery required`. State `incomplete` means a known failure left inconsistent filesystem/registration state and displays `Removal incomplete; operator recovery required`. Both retain protection and offer no force retry; their difference is diagnostic, not authority to recover automatically.
-
-Provide an operator-only maintenance command, `pnpm --filter api repositories:resolve-removal --operation-id <id> --confirm-machine-quiescent`. It is not an owner HTTP action. The operator first stops admission to the affected Machine, stops its daemon and all child processes, and verifies that no original deletion process remains. The flag records that explicit operator attestation; the command must not claim to infer process quiescence from Git paths. Record the attestation, operator identity, and time. Without the flag, the command changes nothing.
-
-With the reservation still held, the command performs authorized read-only inspection through the restarted daemon. An absent directory and absent Git worktree registration resolve as removed. An intact directory and matching registration resolve as failed removal. Any partial or inconsistent result retains protection and reports the mismatch. The command never runs deletion. The UI displays `Removal outcome unknown; operator recovery required` and offers no force retry or unlock. This recovery requires a maintenance interruption on that Machine; it is not part of this development task.
-
-Lost or unknown execution uses need the same explicit recovery. Provide `pnpm --filter api repositories:resolve-path-use --use-id <id> --confirm-machine-quiescent` under operator authority. Reuse the Machine maintenance procedure and record the attestation. Under the Machine coordination lock, require the originating Run to be terminal and each linked job to be terminal or lost. Refuse active, mismatched, or unavailable state. Reconcile daemon job state read-only, then mark only the named use resolved. Do not clear another use or a removal reservation. The command never cancels a Run or terminates a process. Without attestation or consistent quiescent state, retain the use.
-
-Reuse the database coordination conventions demonstrated by `apps/api/src/chats/chat-creation-lock.ts`. Do not hold a tenant database transaction over the daemon call. Add only the durable fields and narrowly privileged checks needed for reservation and use coordination. Enabled and forced RLS remain mandatory for owner records.
-
-This protects activity visible to this installation. External shells and other installations can bypass it. The UI must not describe an idle status as proof that no external process uses the directory.
+Use the existing Git RPC and idempotency cache. Carry the recorded parent
+repository separately, so deletion never resolves the target through a link.
+Pin parent directories without following symlinks, remove the selected entry
+with no-follow filesystem operations, and remove only its matching Git
+administrative entry. Delete the checkout row only
+after Git confirms success. On failure or timeout, retain the row and display
+the error. Add no execution-path tables, acknowledgement protocols, physical
+alias registry, durable removal state machine, or operator recovery command.
+The guard covers the owner's recorded Chat and lease activity; it does not
+track arbitrary external processes or filesystem aliases.
 
 ### D2: Explicit force removal retains authorization
 
-Extend `DELETE /api/v1/checkouts/:id/worktree` with an optional `force` query parameter. Accept only the literal values `true` and `false`, default false, and reject malformed or repeated values with 422. Force removal uses `DELETE /api/v1/checkouts/:id/worktree?force=true`; no request body selects force. Carry that choice through the typed Machine protocol. The daemon adds one `--force` flag only for the explicit force operation. It must not force-unlock a locked worktree or delete its branch.
+Extend `DELETE /api/v1/checkouts/:id/worktree` with an optional `force` query parameter. Accept only the literal values `true` and `false`, default false, and reject malformed or repeated values with 422. Force removal uses `DELETE /api/v1/checkouts/:id/worktree?force=true`; no request body selects force. Carry that choice through the typed Machine protocol. The daemon uses the force choice to bypass ordinary dirty-worktree checks. It must not unlock a locked worktree or delete its branch.
 
-Both modes verify ownership, configured Machine identity, current path authorization, canonical target identity, and the execution reservation. Both modes require a readable current Git state. Force skips the dirty, unpushed, and missing-base/upstream vetoes only. A failed inspection remains a refusal. A detached HEAD with commits has no branch to retain; the confirmation must state that its commits can become unreachable.
+Both modes verify ownership, configured Machine identity, current path authorization, and known active use. Ordinary removal reads Git state and applies dirty, unpushed, and missing-base/upstream checks. Force permits no-follow removal after authorization and the busy check. A detached HEAD with commits has no branch to retain; the confirmation must state that its commits can become unreachable.
 
 Delete the checkout row only after confirmed filesystem removal. A missing lease remains safe-mode refusal when upstream proof is absent. Force provides an explicit route for this case without reconstructing lost lease history or changing existing migrations.
 
@@ -99,14 +84,14 @@ Show the branch and abbreviated commit together and make the full commit availab
 - O1: Extend every catalog list with daemon reads. Rejected because a slow Machine delays durable inventory and multiplies work for selectors that need only IDs.
 - O2: Persist live refs to checkout rows. Rejected because a write-on-read adds contention without making the value current after the request.
 - O3: Fetch one ref per visible row. Rejected after Leo's load concern: client concurrency limits do not bound aggregate daemon work. Reuse the existing worktree-list operation per main checkout, with daemon-side coalescing and bounded concurrency instead.
-- O4: Pause all admission on a Machine and hold a session lock during removal. A crashed API releases the lock while the daemon's detached deletion can continue, so this alone does not preserve the safety invariant. A durable Machine-wide maintenance gate can preserve safety but makes removal wait for unrelated Runs and jobs on that Machine. D1 accepts the use-record and RLS cost to coordinate only overlapping paths and retain that exclusion after a crash.
+- O4: Add a cross-stack execution-path reservation and recovery system. Rejected by Leo on 2026-12-01 as excessive scope for worktree deletion. Reuse existing lifecycle records and Git behavior.
 
 ## Threats and trade-offs
 
 - R1: Owner A can target owner B's checkout ID. Resolve ownership before admission or daemon access; prove 404 and zero calls.
-- R2: A path can change through symlinks or directory replacement. Recheck canonical identity and enforce daemon registered roots before each effect.
-- R3: A process crash can leave deletion unresolved. Retain the durable reservation and reconcile the recorded operation without mutation replay.
-- R4: Multiple owners can refer to the same physical path. Coordinate physical use across owners and return only a generic conflict.
+- R2: A path can change through symlinks. Keep the target literal, pin its ancestors without following links, unlink a selected symlink, and clean only the registration recorded by its owned parent repository.
+- R3: A timeout can leave deletion outcome uncertain. Retain the checkout record and display the failure; do not retry automatically.
+- R4: Existing Chat records do not identify external processes or filesystem aliases. Do not describe the busy check as a universal filesystem-use guarantee.
 - R5: A ref can change after inspection. Timestamp observations and recheck all deletion preconditions at mutation time.
 - R6: A denied entry or stale Git registration can make a tree incomplete. Preserve registered rows, authorize each observed path, and never infer absence from a partial result.
 - R7: Many views can request the same Machine. Bound concurrent daemon listings and cache size, coalesce identical work, and disable automatic client retry chains.
@@ -115,11 +100,14 @@ Show the branch and abbreviated commit together and make the full commit availab
 
 Develop in the supplied isolated worktree. Use disposable Git repositories, isolated test daemons, and test databases. Do not start or stop the production services. Do not use the live database URL or default E2E ports without proving they are unoccupied.
 
-Ship live reads independently first. Then ship execution reservations and force removal as one safety unit. Ship the management UI after both APIs exist. Additive schema changes, if needed for reservations, require generated migrations and negative isolation tests. Do not apply them to the live database during this task.
-
-The listing and force protocol changes each require the repository's protocol-version update and coordinated daemon rollout in their owning layers. Old daemons fail closed. Show registered inventory with an update-required observation failure when the new listing contract is unavailable. Disable the force UI when the API reports an update requirement. Rollback must keep unresolved reservation records and their admission guard until reconciliation completes.
-
-Before enabling physical removal after deployment, stop new admission and drain existing Runs and background jobs that predate path-use records. Update all workers and API processes before resuming admission. Unknown pre-existing jobs require operator reconciliation. Do not infer absent use from an empty new table. This deployment procedure must never run as part of development checks.
+Ship live reads independently first, then the small force-removal API, then
+management UI. The removal change needs no schema migration. Do not deploy or
+modify the live installation during development. Reuse the reserved unreleased
+protocol version across stack layers. Release the Hub and Machine daemon together
+for protocol 12, the version this change shares with the unreleased Workspace pin
+change. Old released daemons fail closed as update-required.
+Rollback restores the ordinary removal
+API and does not require database repair.
 
 ## Revision history
 
@@ -132,3 +120,5 @@ Before enabling physical removal after deployment, stop new admission and drain 
 - v7 (2026-11-30): Replaced per-row ref requests with the owner-approved daemon-backed subtree. Defined discovered and absent-registration states, partial-list authorization, and daemon-wide load bounds.
 - v8 (2026-11-30): Review exposed bind-mount alias ambiguity in deletion coordination and unspecified denied-row fields. Added private physical-identity proof with fail-closed topology handling and distinguished retained owner metadata from denied live observations.
 - v9 (2026-11-30): Added refusal for mounted targets and nested mount points in both removal modes. Made the existing protected recovery path explicit for known failures that leave partial Git state.
+
+- v10 (2026-12-01): Leo approved replacing execution-path coordination with existing lifecycle guards and Git removal. Removed new protection tables and recovery infrastructure.

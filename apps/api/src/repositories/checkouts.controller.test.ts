@@ -6,7 +6,10 @@ import { asDouble } from '../testing/support';
 import { localMachineConnector } from '../testing/local-machine';
 import { type CheckoutRegistrationService } from './checkout-registration.service';
 import { type CheckoutInventoryService } from './checkout-inventory.service';
-import { CheckoutsController } from './checkouts.controller';
+import {
+  CheckoutsController,
+  readWorktreeRemovalForce,
+} from './checkouts.controller';
 import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
 import { type CheckoutResponse, toCheckoutResponse } from './dto/checkouts.dto';
 import { type ChatStreamResponse } from '../chats/chat-stream-response';
@@ -204,7 +207,7 @@ describe('CheckoutsController', () => {
       controller.removeCheckoutWorktree('owner-a', summary.id),
     ).resolves.toBeUndefined();
 
-    expect(remove).toHaveBeenCalledWith('owner-a', summary.id);
+    expect(remove).toHaveBeenCalledWith('owner-a', summary.id, false);
   });
 
   it('deletes the row through the service and answers no body', async () => {
@@ -328,4 +331,23 @@ describe('toCheckoutResponse', () => {
     expect(toCheckoutResponse(summary).chatIds).not.toBe(summary.chatIds);
     expect(toCheckoutResponse(summary).chatIds).toEqual(['chat-a', 'chat-b']);
   });
+});
+
+describe('worktree force query', () => {
+  it.each<[string | undefined, boolean]>([
+    [undefined, false],
+    ['false', false],
+    ['true', true],
+  ])('parses %s', (value, expected) => {
+    expect(readWorktreeRemovalForce(value)).toBe(expected);
+  });
+
+  it.each(['', '1', 'TRUE', 'yes', ['true', 'false'], { force: 'true' }])(
+    'refuses malformed or repeated input %s',
+    (value) => {
+      expect(() => readWorktreeRemovalForce(value)).toThrow(
+        'force must be exactly true or false.',
+      );
+    },
+  );
 });

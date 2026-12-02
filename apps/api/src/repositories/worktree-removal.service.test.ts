@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +22,7 @@ import { type LlameConfig } from '../instance-config/llame-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/llame-config-defaults';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
+import { CheckoutRemovalRepository } from './checkout-removal.repository';
 import { RepositoriesRepository } from './repositories.repository';
 import { createProtocolPeer } from '../testing/machine-protocol-peer';
 import { machineFilesConnector } from '../testing/machine-files-peer';
@@ -47,6 +49,7 @@ for (const name of execFileSync('git', ['rev-parse', '--local-env-vars'])
 const CREATED_AT = new Date('2026-10-24T00:00:00.000Z');
 
 const created: Array<string> = [];
+const parentRepositories = new Map<string, string>();
 const connectors: Array<MachineConnector> = [];
 
 afterEach(() => {
@@ -57,6 +60,8 @@ afterEach(() => {
   for (const directory of created.splice(0)) {
     rmSync(directory, { recursive: true, force: true });
   }
+
+  parentRepositories.clear();
 });
 
 function tempDirectory(prefix = 'worktree-removal-'): string {
@@ -93,6 +98,11 @@ function clone(): string {
 function worktree(source: string, branch: string) {
   const directory = join(tempDirectory(), branch.replaceAll('/', '-'));
   runGit(source, ['worktree', 'add', '--quiet', '-b', branch, directory]);
+
+  parentRepositories.set(
+    `machine://${MACHINE}${directory}`,
+    `machine://${MACHINE}${source}`,
+  );
 
   return { directory, head: runGit(directory, ['rev-parse', 'HEAD']).trim() };
 }
@@ -157,6 +167,7 @@ type RemovalUnderTest = {
   readonly removal: WorktreeRemovalService;
   readonly deleteCheckout: Mock;
   readonly findLease: Mock;
+  readonly activeWork: Mock;
 };
 
 function service(
@@ -178,6 +189,24 @@ function service(
   // eslint-disable-next-line typescript/no-unsafe-type-assertion
   const tenantDb = runner as never;
 
+  vi.spyOn(
+    CheckoutRemovalRepository.prototype,
+    'lockCheckout',
+  ).mockImplementation((owner, id) =>
+    new RepositoriesRepository(db).findCheckout(owner, id),
+  );
+  vi.spyOn(
+    CheckoutRemovalRepository.prototype,
+    'lockCheckoutChats',
+  ).mockResolvedValue(['chat-1']);
+
+  vi.spyOn(
+    CheckoutRemovalRepository.prototype,
+    'parentPath',
+  ).mockImplementation((_owner, checkout) =>
+    Promise.resolve(parentRepositories.get(checkout.path) ?? at('/repo')),
+  );
+
   const config = options.config ?? configWith();
 
   const admission = new WorkspaceEntryAdmission(
@@ -198,6 +227,9 @@ function service(
     deleteCheckout: vi
       .spyOn(RepositoriesRepository.prototype, 'deleteCheckout')
       .mockResolvedValue(true),
+    activeWork: vi
+      .spyOn(CheckoutRemovalRepository.prototype, 'hasActiveCheckoutWork')
+      .mockResolvedValue(false),
     findLease: vi
       .spyOn(RepositoriesRepository.prototype, 'findLease')
       .mockResolvedValue(undefined),
@@ -615,6 +647,37 @@ describe('WorktreeRemovalService', () => {
     expect(locate).not.toHaveBeenCalled();
   });
 
+  it.each([false, true])(
+    'refuses a denied parent before any Git read or removal (force=%s)',
+    async (force) => {
+      const source = clone();
+      const { directory } = worktree(source, 'llame/x');
+      runGit(directory, ['branch', '--set-upstream-to=main', 'llame/x']);
+      rowOf(checkoutRow(directory));
+      const executorsOf = executors();
+      const state = vi.spyOn(executorsOf, 'state');
+      const locate = vi.spyOn(executorsOf, 'locateEntry');
+      const remove = vi.spyOn(executorsOf, 'removeWorktree');
+
+      const { removal, deleteCheckout } = service({
+        executors: executorsOf,
+        group: { allow: true, reject: [{ field: 'path', regex: '/llame$' }] },
+      });
+
+      await expect(
+        failureOf(removal.remove('owner-1', 'checkout-1', force)),
+      ).resolves.toMatchObject({
+        code: 'permission_denied',
+        status: 403,
+      });
+      expect(state).not.toHaveBeenCalled();
+      expect(locate).not.toHaveBeenCalled();
+      expect(remove).not.toHaveBeenCalled();
+      expect(deleteCheckout).not.toHaveBeenCalled();
+      expect(existsSync(directory)).toBe(true);
+    },
+  );
+
   it('removes a worktree the group allows by its canonical stored locator', async () => {
     const source = clone();
     const { directory } = worktree(source, 'llame/x');
@@ -666,18 +729,25 @@ describe('WorktreeRemovalService', () => {
     expect(locate).not.toHaveBeenCalled();
   });
 
-  it('answers a missing or foreign row as not found', async () => {
-    rowOf(undefined);
-    const { removal } = service();
+  it.each([false, true])(
+    'answers a missing or foreign row as not found (force=%s)',
+    async (force) => {
+      rowOf(undefined);
+      const executorsOf = executors();
+      const remove = vi.spyOn(executorsOf, 'removeWorktree');
+      const { removal, deleteCheckout } = service({ executors: executorsOf });
 
-    await expect(
-      failureOf(removal.remove('owner-1', 'checkout-1')),
-    ).resolves.toStrictEqual({
-      code: 'not_found',
-      status: 404,
-      message: 'Repository record not found',
-    });
-  });
+      await expect(
+        failureOf(removal.remove('owner-1', 'checkout-1', force)),
+      ).resolves.toStrictEqual({
+        code: 'not_found',
+        status: 404,
+        message: 'Repository record not found',
+      });
+      expect(remove).not.toHaveBeenCalled();
+      expect(deleteCheckout).not.toHaveBeenCalled();
+    },
+  );
 
   it('refuses a main checkout through this route', async () => {
     const source = clone();
@@ -734,3 +804,106 @@ describe('WorktreeRemovalService', () => {
     expect(deleteCheckout).not.toHaveBeenCalled();
   });
 });
+
+it('explicit force bypasses dirty and upstream checks and is forwarded to Git', async () => {
+  const source = clone();
+  const tree = worktree(source, 'llame/force');
+  writeFileSync(join(tree.directory, 'untracked.txt'), 'discarded');
+  const git = executors();
+
+  const remove = vi
+    .spyOn(git, 'removeWorktree')
+    .mockResolvedValue({ status: 'ok' });
+
+  const { removal, deleteCheckout } = service({ executors: git });
+  vi.spyOn(RepositoriesRepository.prototype, 'findCheckout').mockResolvedValue(
+    checkoutRow(tree.directory),
+  );
+
+  await removal.remove('owner-1', 'checkout-1', true);
+
+  expect(remove).toHaveBeenCalledWith(expect.anything(), at(tree.directory), {
+    force: true,
+    repository: at(source),
+  });
+  expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
+});
+
+it.each([false, true])(
+  'refuses active work even when force is %s',
+  async (force) => {
+    const source = clone();
+    const tree = worktree(source, 'llame/busy');
+    const git = executors();
+    const remove = vi.spyOn(git, 'removeWorktree');
+    const { removal, activeWork, deleteCheckout } = service({ executors: git });
+    activeWork.mockResolvedValue(true);
+    vi.spyOn(
+      RepositoriesRepository.prototype,
+      'findCheckout',
+    ).mockResolvedValue(checkoutRow(tree.directory));
+
+    await expect(
+      removal.remove('owner-1', 'checkout-1', force),
+    ).rejects.toMatchObject({
+      response: {
+        statusCode: 409,
+        code: 'worktree_in_use',
+        message: 'The worktree is in use by an active Run or job.',
+      },
+    });
+    expect(remove).not.toHaveBeenCalled();
+    expect(deleteCheckout).not.toHaveBeenCalled();
+    expect(existsSync(tree.directory)).toBe(true);
+  },
+);
+
+it('force keeps the selected path literal instead of resolving its symlink', async () => {
+  const source = clone();
+  const tree = worktree(source, 'llame/registered');
+  const other = worktree(source, 'llame/other');
+  rmSync(tree.directory, { recursive: true });
+  symlinkSync(other.directory, tree.directory);
+  const git = executors();
+  const canonical = vi.spyOn(git, 'canonical');
+
+  const remove = vi
+    .spyOn(git, 'removeWorktree')
+    .mockResolvedValue({ status: 'ok' });
+
+  const { removal, deleteCheckout } = service({ executors: git });
+  rowOf(checkoutRow(tree.directory));
+
+  await removal.remove('owner-1', 'checkout-1', true);
+
+  expect(canonical).not.toHaveBeenCalled();
+  expect(remove).toHaveBeenCalledWith(expect.anything(), at(tree.directory), {
+    force: true,
+    repository: at(source),
+  });
+  expect(deleteCheckout).toHaveBeenCalledWith('owner-1', 'checkout-1');
+  expect(existsSync(other.directory)).toBe(true);
+});
+
+it.each([false, true])(
+  'keeps metadata when the recorded parent is unavailable (force=%s)',
+  async (force) => {
+    rowOf(checkoutRow('/unread-parent'));
+    const git = executors();
+    const remove = vi.spyOn(git, 'removeWorktree');
+    const { removal, deleteCheckout } = service({ executors: git });
+    vi.spyOn(
+      CheckoutRemovalRepository.prototype,
+      'parentPath',
+    ).mockResolvedValue(undefined);
+    await expect(
+      failureOf(removal.remove('owner-1', 'checkout-1', force)),
+    ).resolves.toStrictEqual({
+      code: 'invalid_path',
+      status: 422,
+      message: 'The parent checkout is unavailable.',
+    });
+    expect(remove).not.toHaveBeenCalled();
+    expect(deleteCheckout).not.toHaveBeenCalled();
+  },
+);

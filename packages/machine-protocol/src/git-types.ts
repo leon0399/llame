@@ -203,10 +203,12 @@ export type GitWorktreeListResult =
     }
   | GitFailure;
 
-/** `git.worktreeRemove`: the unforced removal of one registered worktree. */
+/** `git.worktreeRemove`: the explicit removal of one registered worktree. */
 export type GitWorktreeRemoveParams = {
   readonly envelope: RequestEnvelope;
   readonly path: string;
+  readonly repository: string;
+  readonly force?: boolean;
   readonly options: NativeDisplayOptions;
 };
 

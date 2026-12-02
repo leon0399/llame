@@ -10,6 +10,7 @@ import type {
   CheckoutWorktreeTreeResponse,
   CreateCheckoutDto,
   ListCheckoutsParams,
+  RemoveCheckoutWorktreeParams,
   RepositoryFailureResponse,
   UpdateCheckoutDto,
 } from "../models";
@@ -276,8 +277,23 @@ export type removeCheckoutWorktreeError =
   | RepositoryFailureResponse
   | RepositoryFailureResponse;
 
-export const getRemoveCheckoutWorktreeUrl = (id: string) => {
-  return `/api/v1/checkouts/${id}/worktree`;
+export const getRemoveCheckoutWorktreeUrl = (
+  id: string,
+  params?: RemoveCheckoutWorktreeParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/v1/checkouts/${id}/worktree?${stringifiedParams}`
+    : `/api/v1/checkouts/${id}/worktree`;
 };
 
 /**
@@ -285,10 +301,11 @@ export const getRemoveCheckoutWorktreeUrl = (id: string) => {
  */
 export const removeCheckoutWorktree = async (
   id: string,
+  params: RemoveCheckoutWorktreeParams | undefined = undefined,
   options: RequestInit | undefined,
   fetchFn: typeof globalThis.fetch,
 ): Promise<void> => {
-  const res = await fetchFn(getRemoveCheckoutWorktreeUrl(id), {
+  const res = await fetchFn(getRemoveCheckoutWorktreeUrl(id, params), {
     ...options,
     method: "DELETE",
   });
@@ -299,7 +316,7 @@ export const removeCheckoutWorktree = async (
       info?: removeCheckoutWorktreeError;
       status?: number;
     } = new globalThis.Error(
-      `DELETE ${getRemoveCheckoutWorktreeUrl(id)} failed (${res.status})`,
+      `DELETE ${getRemoveCheckoutWorktreeUrl(id, params)} failed (${res.status})`,
     );
     const data: removeCheckoutWorktreeError = (() => {
       try {

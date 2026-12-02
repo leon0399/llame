@@ -300,15 +300,28 @@ linked worktree of it: the source is the main tree git reports.
   Chats that adopt one clone at once end with one repository and one main
   checkout.
 
-The removal route takes a worktree checkout and runs git's own status first. It
-refuses a dirty tree, refuses commits the upstream does not have, and fails
-closed when the branch has no upstream unless HEAD is still the base commit the
-lease recorded — which is what a freshly created worktree looks like. It passes
-the same three gates as registration, removes the directory with
-`git worktree remove`, and deletes the row and its lease only after git succeeds.
-The `llame/<name>` branch stays, so a removal loses no commit. A worktree row
-without a lease keeps the fail-closed rule: no recorded base can prove the
-branch is unchanged. Refusals answer `409` `worktree_not_clean`.
+Ordinary removal reads Git status and refuses dirty or unpushed work. Without
+a usable upstream, HEAD must match the base commit recorded by the lease.
+Refusals return `409` `worktree_not_clean`.
+
+The daemon also refuses ordinary removal of initialized submodules, even when
+their files are clean. Those submodules can hold unpublished local commits.
+Use explicit force to discard that history.
+
+Explicit force uses `DELETE /api/v1/checkouts/:id/worktree?force=true`. It
+discards uncommitted files and bypasses the upstream checks. The daemon deletes
+the selected entry without following symlinks, then removes only its Git
+registration. A symlink is unlinked. Its target remains untouched. Symlinked
+ancestor directories are refused. It keeps the attached worktree branch and
+does not unlock locked worktrees. Detached commits can become unreachable.
+Force can discard commits stored only in submodules.
+
+Both modes enforce owner and host access checks. Existing active Runs or
+running jobs on bound or lease Chats return `409` `worktree_in_use`. This includes
+ancestor and descendant Workspace roots. The route
+holds those Chat locks through removal. On success it deletes the checkout row
+and lease. On failure or timeout it keeps the row and reports the error.
+Physical removal is never retried automatically.
 
 ## Project links
 

@@ -697,6 +697,7 @@ describe('ExecutorGit.inspect', () => {
     const removal = removed.executors.removeWorktree(
       removed.executors.locate(LOCATOR),
       `${LOCATOR}/.llame-worktrees/probe/probe`,
+      { repository: LOCATOR },
     );
 
     const removeSession = await removed.peer.session(0);
@@ -1355,3 +1356,31 @@ describe('ExecutorGit refusals', () => {
     });
   });
 });
+
+it.each([undefined, false, true])(
+  'forwards only the requested force choice over the Git wire: %s',
+  async (force) => {
+    const { executors, peer } = hub({
+      methods: ['git.worktreeRemove'],
+      answers: { 'git.worktreeRemove': { value: { status: 'ok' } } },
+    });
+
+    await expect(
+      executors.removeWorktree(executors.locate(LOCATOR), `${LOCATOR}/linked`, {
+        repository: LOCATOR,
+        force,
+      }),
+    ).resolves.toEqual({ status: 'ok' });
+    const session = await peer.session(0);
+
+    const call = session.calls.find(
+      (entry) => entry.method === 'git.worktreeRemove',
+    );
+
+    expect(call?.params).toMatchObject({
+      force: force ?? false,
+      path: '/srv/app/linked',
+      repository: '/srv/app',
+    });
+  },
+);

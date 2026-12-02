@@ -396,7 +396,12 @@ export const gitHandlers: GitHandlers = {
   },
   'git.worktreeRemove': async (session, params, options) => {
     const response = await session.clients.git.deleteWorktree(
-      { requestId: randomUUID(), path: hostPath(session, params.path) },
+      {
+        requestId: randomUUID(),
+        path: hostPath(session, params.path),
+        force: params.force ?? false,
+        repository: hostPath(session, params.repository),
+      },
       session.callOptions(options),
     );
 
