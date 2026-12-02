@@ -88,7 +88,8 @@ let mode:
   | "refused"
   | "pending"
   | "busy"
-  | "policy" = "online";
+  | "policy"
+  | "children" = "online";
 
 let routes: Array<string> = [];
 let registrations: Array<unknown> = [];
@@ -170,7 +171,16 @@ const meta = {
       }
 
       if (route === "DELETE /api/v1/checkouts/tree-main")
-        return emptyResponse();
+        return mode === "children"
+          ? jsonResponse(
+              {
+                code: "worktrees_present",
+                message:
+                  "Worktrees still exist. Remove them with DELETE /api/v1/checkouts/:id/worktree first.",
+              },
+              409,
+            )
+          : emptyResponse();
 
       if (route.startsWith("DELETE /api/v1/checkouts/tree-child")) {
         if (mode === "busy" || mode === "policy")
@@ -405,6 +415,34 @@ export const UnregisterKeepsFiles: Story = {
     await waitFor(() =>
       expect(routes).toEqual(["DELETE /api/v1/checkouts/tree-main"]),
     );
+  },
+};
+
+/** @summary a main checkout's refused unregister names the worktrees still registered under it */
+export const UnregisterNamesWorktrees: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    mode = "children";
+  },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${main.path}` }),
+    );
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: "Unregister checkout" }),
+    );
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", {
+        name: "Unregister",
+      }),
+    );
+    await expect(
+      await view.findByText(
+        "Unregister or remove its worktrees first: feature.",
+      ),
+    ).toBeVisible();
+    await expect(routes).toEqual(["DELETE /api/v1/checkouts/tree-main"]);
   },
 };
 

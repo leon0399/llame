@@ -39,6 +39,8 @@ type RowProps = {
   blocked: boolean;
   leading?: ReactNode;
   count?: number;
+  /** A main checkout's registered worktrees, which an unregister refusal names. */
+  worktrees?: ReadonlyArray<string>;
 };
 
 /** The leaf of a location: what the owner calls the folder. */
@@ -245,6 +247,7 @@ function RegisteredControls({
   observation,
   observedAt,
   blocked,
+  worktrees = [],
   onFailure,
 }: RowProps & { onFailure: (message: string | null) => void }) {
   return (
@@ -264,6 +267,7 @@ function RegisteredControls({
         observation={observation}
         observedAt={observedAt}
         blocked={blocked || observation?.state === "permission_denied"}
+        worktrees={worktrees}
         onFailure={onFailure}
       />
     </>

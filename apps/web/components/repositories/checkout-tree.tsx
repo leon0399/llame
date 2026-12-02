@@ -305,7 +305,7 @@ function ExpandedCheckout({ main, rows, collapse, childrenId }: ExpandedProps) {
         disclosure={{
           open: true,
           onToggle: collapse,
-          count: visibleRows.length,
+          worktrees: visibleRows.map((row) => row.path),
           path: main.path,
           controls: childrenId,
         }}
@@ -342,7 +342,8 @@ function MainCheckoutRow({
       observedAt={observedAt}
       blocked={blocked}
       // Once open, the children say how many there are.
-      count={disclosure.open ? undefined : disclosure.count}
+      count={disclosure.open ? undefined : disclosure.worktrees.length}
+      worktrees={disclosure.worktrees}
       leading={<TreeToggle {...disclosure} />}
     />
   );
@@ -351,7 +352,8 @@ function MainCheckoutRow({
 type ToggleProps = {
   open: boolean;
   onToggle: () => void;
-  count: number;
+  /** Locators of the registered worktrees under this main checkout. */
+  worktrees: ReadonlyArray<string>;
   path: string;
   controls: string;
 };
@@ -406,7 +408,7 @@ export function CheckoutTree({
             disclosure={{
               open: false,
               onToggle: () => setOpen(true),
-              count: rows.length,
+              worktrees: rows.map((row) => row.path),
               path: main.path,
               controls: childrenId,
             }}

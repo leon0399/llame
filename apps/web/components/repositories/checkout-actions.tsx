@@ -29,6 +29,7 @@ import {
 } from "@/lib/services/checkouts/mutations";
 import { repositoryFailureMessage } from "@/lib/services/repositories/failure";
 import { getApiErrorInfo, getApiErrorStatus } from "@/lib/api/errors";
+import { machinePathFromRoot } from "@/lib/services/machines/locator";
 
 type Action = "remove" | "force" | "unregister";
 
@@ -81,6 +82,8 @@ function useForceRefusal(id: string) {
 
 type Props = {
   checkout: CheckoutWorktreeOwnerMetadataResponse;
+  /** Registered worktrees under a main checkout; empty for a worktree. */
+  worktrees: ReadonlyArray<string>;
   observation: RegisteredCheckoutWorktreeEntryResponse["observation"] | null;
   observedAt: string | null;
   blocked: boolean;
@@ -211,8 +214,11 @@ function ActionDescription({
 }
 
 function useCheckoutAction(
-  checkout: Props["checkout"],
-  onFailure: Props["onFailure"],
+  {
+    checkout,
+    worktrees,
+    onFailure,
+  }: Pick<Props, "checkout" | "worktrees" | "onFailure">,
   vetoed: (action: Action) => boolean,
 ) {
   const [action, setAction] = useState<Action | null>(null);
@@ -237,9 +243,7 @@ function useCheckoutAction(
         }
 
         setAction(null);
-        onFailure(
-          repositoryFailureMessage(error, "The checkout could not be changed."),
-        );
+        onFailure(failureMessage(error, worktrees));
       },
     };
 
@@ -256,6 +260,22 @@ function useCheckoutAction(
     forceBlocked: refusal.blocked,
     vetoed,
   };
+}
+
+const worktreesPresent = z.object({ code: z.literal("worktrees_present") });
+
+/** The server's refusal, except that a main checkout's worktree guard names
+ *  the worktrees the owner must unregister or remove first. */
+function failureMessage(error: unknown, worktrees: ReadonlyArray<string>) {
+  if (
+    worktrees.length > 0 &&
+    worktreesPresent.safeParse(getApiErrorInfo(error)).success
+  )
+    return `Unregister or remove its worktrees first: ${worktrees
+      .map((path) => (machinePathFromRoot(path) ?? path).split("/").at(-1))
+      .join(", ")}.`;
+
+  return repositoryFailureMessage(error, "The checkout could not be changed.");
 }
 
 const refusalCode = z.object({
@@ -320,8 +340,7 @@ export function CheckoutActions(props: Props) {
   };
 
   const action = useCheckoutAction(
-    props.checkout,
-    props.onFailure,
+    props,
     (next) => next !== "unregister" && blocked[next],
   );
 
