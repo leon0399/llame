@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { QueryClient } from "@tanstack/react-query";
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import type { CheckoutWorktreeTreeResponse } from "../../api/generated/models";
 import {
   jsonResponse,
@@ -157,6 +157,32 @@ it("drops a cancelled queued read without making its HTTP request", async () => 
   for (const reply of replies.splice(0)) reply(jsonResponse(tree));
   await Promise.all([one, two, three]);
   expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+it("keeps a shared read until its last expanded consumer collapses", async () => {
+  let finish: ((response: Response) => void) | undefined;
+  fetchMock.mockImplementation(
+    () =>
+      new Promise<Response>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const cache = client();
+  const options = checkoutInventoryOptions("main");
+  const first = new QueryObserver(cache, options);
+  const second = new QueryObserver(cache, options);
+  const collapseFirst = first.subscribe(() => undefined);
+  const collapseSecond = second.subscribe(() => undefined);
+  await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+  const request = requestFromCall(fetchMock);
+  collapseFirst();
+  expect(request.signal.aborted).toBe(false);
+  collapseSecond();
+  await vi.waitFor(() => expect(request.signal.aborted).toBe(true));
+
+  if (finish === undefined)
+    throw new Error("Shared inventory request did not start.");
+  finish(jsonResponse(tree));
 });
 
 it("uses server expiry rather than the provider's default freshness window", async () => {

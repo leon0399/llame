@@ -191,6 +191,6 @@ test("the catalog refuses force removal during a live Run and hides foreign chec
     ).toBeDisabled();
   } finally {
     const released = await fetch(`${hold}/release`, { method: "POST" });
-    expect(released.ok()).toBe(true);
+    expect(released.ok).toBe(true);
   }
 });

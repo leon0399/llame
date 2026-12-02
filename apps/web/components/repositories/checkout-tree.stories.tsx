@@ -184,6 +184,45 @@ export const LiveTree: Story = {
   },
 };
 
+/** @summary partial observations retain rows and expose unborn, locked and prunable states */
+export const PartialLockedTree: Story = {
+  tags: ["ai-generated"],
+  beforeEach: () => {
+    liveTree = {
+      ...snapshot,
+      complete: false,
+      entries: [
+        {
+          kind: "registered",
+          checkout: child,
+          observation: {
+            state: "observed",
+            path: child.path,
+            branch: "feature-live",
+            head: null,
+            locked: true,
+            prunable: true,
+            pathState: "present",
+          },
+        },
+      ],
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    await expect(view.getByText("Some worktrees unavailable")).toBeVisible();
+    await expect(view.getByText("No commit yet")).toBeVisible();
+    await expect(view.getByText("Locked")).toBeVisible();
+    await expect(view.getByText("Prunable")).toBeVisible();
+    await userEvent.click(
+      view.getByRole("button", { name: `Actions for ${child.path}` }),
+    );
+    await expect(
+      await screen.findByRole("menuitem", { name: "Force remove" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  },
+};
+
 /** @summary force needs its own confirmation with Cancel focused and no request on cancel */
 export const ForceConfirmation: Story = {
   tags: ["ai-generated"],
@@ -280,6 +319,14 @@ export const UnregisterKeepsFiles: Story = {
     );
     await userEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await expect(routes).toEqual([]);
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("alertdialog", { hidden: true }),
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("menu", { hidden: true }),
+      ).not.toBeInTheDocument();
+    });
     await userEvent.click(
       view.getByRole("button", { name: `Actions for ${main.path}` }),
     );

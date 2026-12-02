@@ -4,7 +4,11 @@ import { useId, useState } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDownIcon, ChevronRightIcon, RefreshCwIcon } from "lucide-react";
-import { Alert, AlertTitle } from "@workspace/ui/components/alert";
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from "@workspace/ui/components/alert";
 import { Badge } from "@workspace/ui/components/badge";
 import { Button } from "@workspace/ui/components/button";
 import { Skeleton } from "@workspace/ui/components/skeleton";
@@ -233,7 +237,14 @@ function InventoryFeedback({ query }: { query: InventoryQuery }) {
       {query.isPending ? <Skeleton className="h-8" /> : null}
       {query.data?.state === "observed" || query.data === undefined ? null : (
         <Alert>
-          <AlertTitle>{query.data.message}</AlertTitle>
+          <AlertTitle>
+            {snapshot === null
+              ? "Current worktrees unavailable"
+              : query.data.message}
+          </AlertTitle>
+          {snapshot === null ? (
+            <AlertDescription>{query.data.message}</AlertDescription>
+          ) : null}
         </Alert>
       )}
       {snapshot !== null && !snapshot.complete ? (
@@ -256,7 +267,9 @@ function InventoryToolbar({ query }: { query: InventoryQuery }) {
   const snapshot = inventorySnapshot(query.data);
 
   const historical =
-    query.data?.state === "unavailable" || query.fetchStatus === "paused";
+    query.isFetching ||
+    query.data?.state === "unavailable" ||
+    query.fetchStatus === "paused";
 
   return (
     <div className="flex flex-wrap items-center gap-2">
