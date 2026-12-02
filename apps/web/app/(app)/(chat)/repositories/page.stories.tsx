@@ -18,7 +18,10 @@ const meta = {
   parameters: { nextjs: { navigation: { pathname: "/repositories" } } },
   render: () => (
     <SidebarProvider>
-      <RepositoriesPage />
+      {/* The column the Chat layout's inset gives every page. */}
+      <div className="flex h-svh w-full flex-col overflow-hidden">
+        <RepositoriesPage />
+      </div>
     </SidebarProvider>
   ),
   beforeEach: () => {

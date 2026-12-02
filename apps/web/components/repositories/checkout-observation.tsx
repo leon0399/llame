@@ -1,19 +1,53 @@
 "use client";
 
+import type { ReactNode } from "react";
+import {
+  CircleSlashIcon,
+  FolderXIcon,
+  GitBranchIcon,
+  LockIcon,
+  ShieldOffIcon,
+  type LucideIcon,
+} from "lucide-react";
 import type { CheckoutWorktreeTreeResponse } from "@/lib/api/generated/models";
 
 export type CheckoutObservation =
   CheckoutWorktreeTreeResponse["entries"][number]["observation"];
 
-const STATES = {
-  directory_missing: "Folder no longer exists",
-  git_registration_missing: "Git no longer lists this worktree",
-  permission_denied: "Host policy denies access",
-  unknown: "Could not inspect this folder",
+const STATES: Record<
+  Exclude<CheckoutObservation["state"], "observed">,
+  { label: string; icon: LucideIcon }
+> = {
+  directory_missing: { label: "Folder missing", icon: FolderXIcon },
+  git_registration_missing: { label: "Not listed by Git", icon: FolderXIcon },
+  permission_denied: { label: "Access denied", icon: ShieldOffIcon },
+  unknown: { label: "Could not inspect", icon: CircleSlashIcon },
 };
 
-/** A short, non-interactive reference. Copying lives in the row's single copy menu. */
-export function CheckoutObservationView({
+/** A small Slate word for a row's state: text, never a colored badge. */
+export function StatusWord({
+  icon: Icon,
+  title,
+  children,
+}: {
+  icon: LucideIcon;
+  title?: string;
+  children: ReactNode;
+}) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center gap-1 text-xs text-muted-foreground"
+      title={title}
+    >
+      <Icon className="size-3" aria-hidden="true" />
+      {children}
+    </span>
+  );
+}
+
+/** The live branch and short commit; nothing until Git has been observed.
+ *  Copying the full hash lives in the row's copy menu. */
+export function CheckoutRef({
   observation,
 }: {
   observation: CheckoutObservation | null;
@@ -22,56 +56,56 @@ export function CheckoutObservationView({
     observation?.state !== "observed" &&
     observation?.state !== "directory_missing"
   )
-    return (
-      <span className="inline-flex min-h-6 min-w-0 items-center truncate text-xs text-muted-foreground">
-        Git details unavailable
-      </span>
-    );
+    return null;
+
+  const { branch, head } = observation;
 
   return (
-    <span className="flex min-h-6 min-w-0 items-center gap-2 whitespace-nowrap text-xs">
-      <span className="shrink-0 text-muted-foreground">
-        {observation.branch === null ? "No branch" : "Branch"}
-      </span>
-      {observation.branch === null ? null : (
-        <code className="min-w-0 flex-1 truncate" title={observation.branch}>
-          {observation.branch}
+    <span className="flex min-w-0 max-w-full items-center gap-1.5">
+      <GitBranchIcon className="size-3 shrink-0" aria-hidden="true" />
+      <span className="sr-only">Branch</span>
+      {branch === null ? (
+        <span className="shrink-0">Detached</span>
+      ) : (
+        <code className="min-w-0 truncate text-foreground" title={branch}>
+          {branch}
         </code>
       )}
-      {observation.head === null ? (
-        <span className="shrink-0 text-muted-foreground">No commits yet</span>
+      {head === null ? (
+        <span className="shrink-0">No commits yet</span>
       ) : (
-        <code
-          className="shrink-0 text-muted-foreground"
-          title={observation.head}
-        >
-          {observation.head.slice(0, 7)}
+        <code className="shrink-0" title={head}>
+          {head.slice(0, 7)}
         </code>
       )}
     </span>
   );
 }
 
-/** Explain the actual problem; raw prune eligibility is not a useful owner-facing state. */
-export function CheckoutObservationStatus({
+/** Why a row cannot be trusted as shown, beside its name. Raw prune
+ *  eligibility is not an owner-facing state. */
+export function CheckoutStateWords({
   observation,
 }: {
   observation: CheckoutObservation | null;
 }) {
   if (observation === null) return null;
 
-  const reason =
+  const state =
     observation.state === "observed" ? null : STATES[observation.state];
 
   const locked = "locked" in observation && observation.locked;
 
-  if (reason === null && !locked) return null;
-
   return (
-    <p className="text-xs text-muted-foreground">
-      {reason}
-      {reason !== null && locked ? ". " : ""}
-      {locked ? "Protected by a Git worktree lock" : null}
-    </p>
+    <>
+      {state === null ? null : (
+        <StatusWord icon={state.icon}>{state.label}</StatusWord>
+      )}
+      {locked ? (
+        <StatusWord icon={LockIcon} title="Protected by a Git worktree lock">
+          Locked
+        </StatusWord>
+      ) : null}
+    </>
   );
 }

@@ -3,10 +3,20 @@
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { ChevronRightIcon, FolderGit2Icon, MonitorIcon } from "lucide-react";
-import { Alert, AlertTitle } from "@workspace/ui/components/alert";
-import { Badge } from "@workspace/ui/components/badge";
+import {
+  CircleAlertIcon,
+  FolderGit2Icon,
+  MessageSquareIcon,
+  MonitorIcon,
+} from "lucide-react";
 import { Button } from "@workspace/ui/components/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@workspace/ui/components/dropdown-menu";
 import { CopyPathButton } from "@/components/copy-path-button";
 import type {
   CheckoutWorktreeOwnerMetadataResponse,
@@ -15,10 +25,7 @@ import type {
 import { machinePathFromRoot } from "@/lib/services/machines/locator";
 import { chatQueryKeys } from "@/lib/services/chat/queries";
 import { CheckoutActions } from "./checkout-actions";
-import {
-  CheckoutObservationView,
-  CheckoutObservationStatus,
-} from "./checkout-observation";
+import { CheckoutRef, CheckoutStateWords } from "./checkout-observation";
 
 type Metadata = CheckoutWorktreeOwnerMetadataResponse;
 
@@ -33,9 +40,126 @@ type RowProps = {
   count?: number;
 };
 
-function ChatDetails({ checkout }: { checkout: Metadata }) {
+/** The leaf of a location: what the owner calls the folder. */
+function folderName(location: string) {
+  const path = machinePathFromRoot(location) ?? location;
+
+  return { path, name: path.split("/").filter(Boolean).at(-1) ?? path };
+}
+
+function RowName({ name, words }: { name: string; words?: ReactNode }) {
+  return (
+    <div className="flex min-h-5 min-w-0 items-center gap-2">
+      <span className="truncate text-sm font-medium" title={name}>
+        {name}
+      </span>
+      {words}
+    </div>
+  );
+}
+
+/** Muted metadata that wraps on a narrow row; the path always comes last,
+ *  since it is the one item that may truncate. */
+function RowMeta({
+  meta,
+  path,
+  location,
+}: {
+  meta?: ReactNode;
+  path: string;
+  location: string;
+}) {
+  return (
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+      {meta}
+      <code className="min-w-0 max-w-full truncate" title={location}>
+        {path}
+      </code>
+    </div>
+  );
+}
+
+function RowFailure({ failure }: { failure: string | null }) {
+  if (failure === null) return null;
+
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-1.5 pt-0.5 text-xs text-destructive"
+    >
+      <CircleAlertIcon className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+      {failure}
+    </p>
+  );
+}
+
+type RowLayoutProps = {
+  label: string;
+  location: string;
+  leading?: ReactNode;
+  words?: ReactNode;
+  meta?: ReactNode;
+  controls: ReactNode;
+  failure: string | null;
+};
+
+/**
+ * Every tree row has one anatomy: a 32px leading slot (disclosure or icon),
+ * the folder name with its state words, one muted metadata line ending in the
+ * path, and the row's controls at the end. Nothing aligns into columns, so a
+ * main checkout, a worktree and a discovered folder read the same at any
+ * width. A failure is one red line under the metadata.
+ */
+export function CheckoutRowLayout(props: RowLayoutProps) {
+  const { path, name } = folderName(props.location);
+
+  return (
+    <fieldset
+      aria-label={props.label}
+      className="flex min-w-0 items-center gap-2 py-1.5"
+    >
+      <div className="flex size-8 shrink-0 items-center justify-center self-start">
+        {props.leading ?? (
+          <FolderGit2Icon
+            className="size-4 text-muted-foreground"
+            aria-hidden="true"
+          />
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <RowName name={name} words={props.words} />
+        <RowMeta meta={props.meta} path={path} location={props.location} />
+        <RowFailure failure={props.failure} />
+      </div>
+      <div className="flex shrink-0 items-center">{props.controls}</div>
+    </fieldset>
+  );
+}
+
+function ChatMenuItem({ id, lease }: { id: string; lease: boolean }) {
   const client = useQueryClient();
 
+  const title =
+    client.getQueryData<{ title: string | null }>(chatQueryKeys.detail(id))
+      ?.title ?? `Chat ${id.slice(0, 8)}`;
+
+  return (
+    <DropdownMenuItem render={<Link href={`/chat/${id}`} prefetch={false} />}>
+      <span className="min-w-0 flex-1 truncate">{title}</span>
+      {lease ? (
+        <span
+          className="shrink-0 text-xs text-muted-foreground"
+          title="This Chat created the worktree"
+        >
+          Lease
+        </span>
+      ) : null}
+    </DropdownMenuItem>
+  );
+}
+
+/** A count that opens the Chats bound to the checkout, as links. */
+function ChatsMenu({ checkout }: { checkout: Metadata }) {
   const ids = [
     ...new Set([
       ...checkout.chatIds,
@@ -44,80 +168,71 @@ function ChatDetails({ checkout }: { checkout: Metadata }) {
   ];
 
   if (ids.length === 0) return null;
+  const label = `${ids.length} ${ids.length === 1 ? "Chat" : "Chats"}`;
 
   return (
-    <details className="group min-w-0">
-      <summary className="flex min-h-6 cursor-pointer list-none items-center gap-1 text-xs text-muted-foreground">
-        <ChevronRightIcon
-          className="size-3 transition-transform group-open:rotate-90 motion-reduce:transition-none"
-          aria-hidden="true"
-        />
-        {ids.length} {ids.length === 1 ? "Chat" : "Chats"}
-      </summary>
-      <ul className="flex flex-col gap-2 pt-2 text-xs">
-        {ids.map((id) => (
-          <li key={id} className="flex items-center gap-2">
-            <Link href={`/chat/${id}`} prefetch={false}>
-              {client.getQueryData<{ title: string | null }>(
-                chatQueryKeys.detail(id),
-              )?.title ?? `Chat ${id.slice(0, 8)}`}
-            </Link>
-            {id === checkout.leaseChatId ? (
-              <Badge variant="outline">Lease</Badge>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </details>
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            type="button"
+            aria-label={label}
+            className="inline-flex shrink-0 items-center gap-1 rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+          />
+        }
+      >
+        <MessageSquareIcon className="size-3" aria-hidden="true" />
+        {label}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-56">
+        <DropdownMenuGroup>
+          {ids.map((id) => (
+            <ChatMenuItem
+              key={id}
+              id={id}
+              lease={id === checkout.leaseChatId}
+            />
+          ))}
+        </DropdownMenuGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-export function CheckoutPathIdentity({
-  path: location,
-  kind,
+function CheckoutMeta({
+  checkout,
+  observation,
   count,
-}: {
-  path: string;
-  kind: Metadata["kind"] | "discovered";
-  count?: number;
-}) {
-  const path = machinePathFromRoot(location) ?? location;
-  const name = path.split("/").filter(Boolean).at(-1) ?? path;
-
+}: Pick<RowProps, "checkout" | "observation" | "count">) {
   return (
-    <div className="flex min-w-0 flex-1 flex-col gap-1">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className="truncate text-sm font-medium" title={name}>
-          {name}
+    <>
+      {checkout.kind === "main" ? (
+        <span className="inline-flex shrink-0 items-center gap-1">
+          <MonitorIcon className="size-3" aria-hidden="true" />
+          <span className="sr-only">Machine</span>
+          {checkout.executorId}
         </span>
-        {kind === "main" ? <Badge variant="secondary">Main</Badge> : null}
-        {kind === "discovered" ? (
-          <Badge variant="outline">Discovered</Badge>
-        ) : null}
-        {count !== undefined && count > 0 ? (
-          <span className="hidden shrink-0 text-xs text-muted-foreground @sm:inline">
-            {count} {count === 1 ? "worktree" : "worktrees"}
-          </span>
-        ) : null}
-      </div>
-      <code className="truncate text-xs text-muted-foreground" title={location}>
-        {path}
-      </code>
-    </div>
+      ) : null}
+      <CheckoutRef observation={observation} />
+      {count !== undefined && count > 0 ? (
+        <span className="shrink-0">
+          {count} {count === 1 ? "worktree" : "worktrees"}
+        </span>
+      ) : null}
+      <ChatsMenu checkout={checkout} />
+    </>
   );
 }
 
-function CheckoutRowControls({
+function RegisteredControls({
   checkout,
   observation,
   observedAt,
   blocked,
   onFailure,
-}: RowProps & {
-  onFailure: (message: string | null) => void;
-}) {
+}: RowProps & { onFailure: (message: string | null) => void }) {
   return (
-    <div className="order-3 flex shrink-0 items-center gap-1 pt-1 @md:order-4">
+    <>
       <CopyPathButton
         location={checkout.path}
         commit={
@@ -126,7 +241,7 @@ function CheckoutRowControls({
             ? observation.head
             : null
         }
-        trigger={<Button variant="ghost" size="icon" />}
+        trigger={<Button variant="ghost" size="icon-sm" />}
       />
       <CheckoutActions
         checkout={checkout}
@@ -135,79 +250,29 @@ function CheckoutRowControls({
         blocked={blocked || observation?.state === "permission_denied"}
         onFailure={onFailure}
       />
-    </div>
-  );
-}
-
-function CheckoutRowLeading({ leading }: Pick<RowProps, "leading">) {
-  return (
-    <div className="order-1 mt-1 flex size-8 shrink-0 items-center justify-center">
-      {leading ?? (
-        <FolderGit2Icon
-          className="size-4 text-muted-foreground"
-          aria-hidden="true"
-        />
-      )}
-    </div>
-  );
-}
-
-function CheckoutRowSummary({
-  checkout,
-  count,
-}: Pick<RowProps, "checkout" | "count">) {
-  return (
-    <div className="order-2 min-w-0 flex-1">
-      <CheckoutPathIdentity
-        path={checkout.path}
-        kind={checkout.kind}
-        count={count}
-      />
-    </div>
-  );
-}
-
-function CheckoutAssociations({ checkout }: { checkout: Metadata }) {
-  return (
-    <div className="flex flex-wrap items-start gap-x-3 gap-y-1 pl-11">
-      {checkout.kind === "main" ? (
-        <span className="inline-flex h-6 items-center gap-1 text-xs text-muted-foreground">
-          <MonitorIcon className="size-3" aria-hidden="true" />
-          {checkout.executorId}
-        </span>
-      ) : null}
-      <ChatDetails checkout={checkout} />
-    </div>
+    </>
   );
 }
 
 export function RegisteredCheckoutRow(props: RowProps) {
   const [failure, setFailure] = useState<string | null>(null);
+  const { checkout, observation } = props;
 
   return (
-    <fieldset
-      aria-label={`Checkout ${props.checkout.path}`}
-      className="flex min-w-0 flex-col gap-1 py-3"
-    >
-      <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-1">
-        <CheckoutRowLeading leading={props.leading} />
-        <CheckoutRowSummary {...props} />
-        <div className="order-4 min-w-0 basis-full pl-11 @md:order-3 @md:w-1/3 @md:basis-auto @md:pl-0 @md:pt-2">
-          <CheckoutObservationView observation={props.observation} />
-        </div>
-        <CheckoutRowControls {...props} onFailure={setFailure} />
-      </div>
-      <CheckoutAssociations checkout={props.checkout} />
-      <div className="pl-11">
-        <CheckoutObservationStatus observation={props.observation} />
-      </div>
-      {failure === null ? null : (
-        <div className="pl-11">
-          <Alert variant="destructive">
-            <AlertTitle>{failure}</AlertTitle>
-          </Alert>
-        </div>
-      )}
-    </fieldset>
+    <CheckoutRowLayout
+      label={`Checkout ${checkout.path}`}
+      location={checkout.path}
+      leading={props.leading}
+      words={<CheckoutStateWords observation={observation} />}
+      meta={
+        <CheckoutMeta
+          checkout={checkout}
+          observation={observation}
+          count={props.count}
+        />
+      }
+      failure={failure}
+      controls={<RegisteredControls {...props} onFailure={setFailure} />}
+    />
   );
 }

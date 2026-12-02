@@ -135,11 +135,10 @@ export const Overview: Story = {
       }),
     );
     await expect(await view.findByText("llame/clear-field-0192")).toBeVisible();
-    await userEvent.click(view.getByText("2 Chats"));
-    await expect(
-      view.getByRole("link", { name: "Chat chat-1" }),
-    ).toHaveAttribute("href", "/chat/chat-1");
-    await expect(view.getByText("Lease")).toBeVisible();
+    await userEvent.click(view.getByRole("button", { name: "2 Chats" }));
+    const chat = await screen.findByRole("menuitem", { name: /^Chat chat-1/ });
+    await expect(chat).toHaveAttribute("href", "/chat/chat-1");
+    await waitFor(() => expect(within(chat).getByText("Lease")).toBeVisible());
     await expect(
       view.getByRole("link", { name: "Open on GitHub" }),
     ).toHaveAttribute("href", "https://github.com/leon0399/llame");

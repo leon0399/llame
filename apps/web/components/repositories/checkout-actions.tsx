@@ -46,7 +46,7 @@ function CheckoutMenuTrigger({
       render={
         <Button
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           aria-label={`Actions for ${path}`}
           disabled={pending}
         />
