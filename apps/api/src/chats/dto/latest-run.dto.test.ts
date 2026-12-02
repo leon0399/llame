@@ -50,6 +50,14 @@ describe('toChatLatestRunResponse', () => {
     });
   });
 
+  it('omits a separate Run Workspace snapshot', () => {
+    const response = toChatLatestRunResponse({
+      ...run,
+    });
+
+    expect(response).not.toHaveProperty('workspacePin');
+  });
+
   it('reports the recorded message of a failed or expired Run as the error', () => {
     const error = { message: 'This model is unavailable for free.' };
 

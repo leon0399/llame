@@ -140,6 +140,19 @@ export class RunsRepository {
    * outside the admission paths) stays correct without repeating itself.
    */
   async create(input: RunCreateInput): Promise<Run> {
+    const [chat] = await this.db
+      .select({ id: chats.id })
+      .from(chats)
+      .where(
+        and(eq(chats.id, input.chatId), eq(chats.ownerUserId, input.userId)),
+      )
+      .for('update')
+      .limit(1);
+
+    if (chat === undefined) {
+      throw new Error('Chat not found for Run admission');
+    }
+
     const [created] = await this.db
       .insert(runs)
       .values(runInsertValues(input))

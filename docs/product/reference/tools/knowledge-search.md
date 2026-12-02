@@ -65,6 +65,10 @@ A search hit never triggers an instruction file. `knowledge_search` is a
 bounded Markdown scanner, not an index, an embeddings store, or a Git revision
 contract.
 
+A Workspace pin does not restrict `knowledge_search`. Owner-scoped Knowledge
+access remains required. Permission groups apply in `default` and `read-only`
+modes. `bypass` skips those groups, not Knowledge ownership checks.
+
 ## Bounds
 
 - `limit` is 1-10.

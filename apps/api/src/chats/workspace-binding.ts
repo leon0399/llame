@@ -9,6 +9,13 @@ export const WORKSPACE_DETACH_REASONS = [
 
 export type WorkspaceDetachReason = (typeof WORKSPACE_DETACH_REASONS)[number];
 
+export type WorkspacePin = 'workspace-write';
+
+export type ChatWorkspace = {
+  root: string | null;
+  pin: WorkspacePin | null;
+};
+
 export function isWorkspaceDetachReason(
   value: string,
 ): value is WorkspaceDetachReason {

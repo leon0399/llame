@@ -63,6 +63,7 @@ function setup(rows: Readonly<Record<string, ChatJob | undefined>>) {
     );
 
   vi.spyOn(ChatsRepository.prototype, 'findById').mockResolvedValue({
+    workspacePin: null,
     id: 'chat-id',
     ownerUserId: 'owner-id',
     title: 'Wait owner',

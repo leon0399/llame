@@ -43,6 +43,7 @@ const chatPin: PinnedItem = {
 };
 
 const backgroundChat: ChatListItemResponse = {
+  workspaceGeneration: 0,
   id: "c1",
   ownerUserId: "u1",
   title: "Trip to Lisbon",
@@ -51,7 +52,7 @@ const backgroundChat: ChatListItemResponse = {
   updatedAt: "2026-01-02T00:00:00.000Z",
   archivedAt: null,
   projectId: null,
-  workspaceRoot: null,
+  workspace: { root: null, pin: null },
   modelSelection: null,
   lastMessage: null,
   runningJobs: 1,

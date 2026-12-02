@@ -24,6 +24,7 @@ import { projects } from './projects';
 import { type TurnToolAvailabilityEntry } from './model-context';
 import { type PermissionMode } from '../../tools/permissions/permission-mode';
 import { type ChatModelSelection } from '../../models/model-selection';
+import { type WorkspacePin } from '../../chats/workspace-binding';
 
 export type AwaitingJobs = {
   kind: 'jobs';
@@ -127,6 +128,7 @@ export const chats = pgTable(
     workspaceRoot: text('workspace_root'),
     workspaceExecutorId: text('workspace_executor_id'),
     workspaceGeneration: integer('workspace_generation').notNull().default(0),
+    workspacePin: text('workspace_pin').$type<WorkspacePin>(),
     workspaceTold: text('workspace_told'),
     // The Chat's tool-result artifact counter (tool-result-artifacts D1). The
     // writer takes the next number with `UPDATE … RETURNING` in its own short

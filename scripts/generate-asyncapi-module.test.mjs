@@ -158,6 +158,10 @@ test("validates nullable quota references without discarding their fields", asyn
     quotaWait,
   };
   const schema = generated.runResponseSchema;
+  assert.equal(
+    Object.hasOwn(schema.parse({ ...run, workspacePin: null }), "workspacePin"),
+    false,
+  );
   assert.deepEqual(schema.parse(run).quotaWait, quotaWait);
   assert.equal(schema.parse({ ...run, quotaWait: null }).quotaWait, null);
   const { quotaWait: _quotaWait, ...missingQuota } = run;

@@ -69,6 +69,14 @@ describe('toContextReceiptResponse', () => {
     expect(response.effort).toBe('high');
   });
 
+  it('omits a separate Run Workspace snapshot', () => {
+    const response = toRunResponse({
+      ...run,
+    });
+
+    expect(response).not.toHaveProperty('workspacePin');
+  });
+
   const receipt = {
     attemptId: '66666666-6666-4666-8666-666666666666',
     source: 'model_override' as const,

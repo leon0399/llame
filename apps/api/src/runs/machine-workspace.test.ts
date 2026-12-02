@@ -42,6 +42,7 @@ const MACHINE_ROOT = 'machine://devl/srv/app';
 const RUN_ID = '11111111-2222-4333-8444-555555555555';
 
 const chat: Chat = {
+  workspacePin: null,
   id: 'chat-1',
   ownerUserId: 'user-1',
   title: null,

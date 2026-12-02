@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import type { OpenAPIObject } from '@nestjs/swagger';
 
 import { completeContract } from './openapi-contract';
@@ -126,5 +128,29 @@ describe('completeContract', () => {
     expect(items.post?.responses['400']).toEqual({ description: 'Name taken' });
     expect(items.post?.responses).toHaveProperty('413');
     expect(items.get?.responses).not.toHaveProperty('413');
+  });
+});
+
+describe('published Workspace contract', () => {
+  it('requires an integer generation, like runtime validation', () => {
+    const published: unknown = JSON.parse(
+      readFileSync(join(__dirname, '../openapi.json'), 'utf8'),
+    );
+
+    expect(published).toMatchObject({
+      components: {
+        schemas: {
+          WorkspacePinUpdateDto: {
+            properties: { generation: { type: 'integer', minimum: 0 } },
+            required: ['generation', 'pin'],
+          },
+          ChatResponse: {
+            properties: {
+              workspaceGeneration: { type: 'integer', minimum: 0 },
+            },
+          },
+        },
+      },
+    });
   });
 });

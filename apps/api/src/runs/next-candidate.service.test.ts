@@ -68,6 +68,7 @@ const deliveredMessage: Message = {
 };
 
 const chat: Chat = {
+  workspacePin: null,
   id: chatId,
   ownerUserId: userId,
   title: null,

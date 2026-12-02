@@ -30,6 +30,8 @@ import {
 } from "@/lib/services/project/queries";
 import { useRepositoriesQuery } from "@/lib/services/repositories/queries";
 
+import { ChatWorkspacePinControl } from "./workspace-pin-control";
+
 import { demoChangesView, demoContextView } from "./demo-sections";
 import { useJobsSection } from "./jobs-section";
 import type { SessionDetailsLayout } from "./details-cookie";
@@ -140,7 +142,7 @@ function useGitState(
 /** The Chat's environment, read from the caches the header already loads. */
 function useEnvironment(chatId: string): EnvironmentSectionProps {
   const chat = useOpenChat(chatId, { fetch: false });
-  const workspaceRoot = chat?.workspaceRoot ?? null;
+  const workspaceRoot = chat?.workspace.root ?? null;
 
   const machineName =
     workspaceRoot === null ? undefined : machineNameFromRoot(workspaceRoot);
@@ -192,6 +194,21 @@ function DetailsHeader() {
   );
 }
 
+function useEnvironmentSection(chatId: string) {
+  const environment = useEnvironment(chatId);
+
+  return {
+    title: "Environment",
+    summary: environmentSummary(environment),
+    content: (
+      <EnvironmentSection
+        {...environment}
+        workspaceAction={<ChatWorkspacePinControl chatId={chatId} />}
+      />
+    ),
+  };
+}
+
 function SessionDetailsBody({
   chatId,
   layout,
@@ -201,7 +218,7 @@ function SessionDetailsBody({
   layout: SessionDetailsLayout;
   panelOpen: boolean;
 }) {
-  const environment = useEnvironment(chatId);
+  const environment = useEnvironmentSection(chatId);
   const jobs = useJobsSection(chatId, panelOpen);
 
   return (
@@ -216,11 +233,7 @@ function SessionDetailsBody({
           <SectionList
             initialLayout={layout}
             sections={{
-              environment: {
-                title: "Environment",
-                summary: environmentSummary(environment),
-                content: <EnvironmentSection {...environment} />,
-              },
+              environment,
               jobs: jobs.section,
               context: demoContextView,
               changes: demoChangesView,

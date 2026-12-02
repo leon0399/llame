@@ -67,6 +67,7 @@ const tenantDb: TenantRunner = {
 
 function lockedChat(): Chat {
   return {
+    workspacePin: null,
     id: 'chat',
     ownerUserId: 'owner',
     title: null,
@@ -590,6 +591,7 @@ describe('ssh bash over a real sshd', () => {
 
     const command = 'sleep 300';
     const daemonJobId = { value: '' };
+    let commandStarted = false;
 
     const row: ChatJob = {
       id: randomUUID(),
@@ -661,6 +663,9 @@ describe('ssh bash over a real sshd', () => {
           ...runtime,
           attemptId: 'attempt',
           bashBackgroundAfterSeconds: 60,
+          onHostCommandStarted: () => {
+            commandStarted = true;
+          },
           machines,
           workspaceRoot: createWorkspaceRootCell(
             `machine://${MACHINE_SSHD_NAME}${MACHINE_SSHD_ROOT}`,
@@ -669,18 +674,12 @@ describe('ssh bash over a real sshd', () => {
         CALL_TIMEOUT_SECONDS,
       );
 
+      // Process visibility can precede the CreateJob response. Disconnect only
+      // after acknowledgment so this exercises foreground wait, not start loss.
       await waitFor(
-        async () => {
-          const result = await fixture.execIn(fixture.box, [
-            'ps',
-            '-eo',
-            'args',
-          ]);
-
-          return result.stdout.includes(command) ? true : undefined;
-        },
+        () => Promise.resolve(commandStarted ? true : undefined),
         10_000,
-        'the Machine job to start',
+        'the Machine job start acknowledgment',
       );
 
       const link = links.at(-1);

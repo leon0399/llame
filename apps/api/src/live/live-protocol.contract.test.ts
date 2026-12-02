@@ -81,7 +81,10 @@ describe('live protocol contract', () => {
           title: null,
           archivedAt: new Date(),
           projectId: LIVE_PROJECT_ID,
-          workspaceRoot: '/srv/work',
+          workspace: {
+            root: 'machine://host/srv/work',
+            pin: 'workspace-write',
+          },
           lastMessage: null,
         }),
       },

@@ -27,6 +27,7 @@ type QueryRows =
   | ReadonlyArray<RunEvent>
   | ReadonlyArray<{ runs: Run; triggeringSeq: number }>
   | ReadonlyArray<{ run_events: RunEvent }>
+  | ReadonlyArray<{ id: string }>
   | ReadonlyArray<ActiveRunSummary>;
 
 type QueryInput =
@@ -173,7 +174,11 @@ afterEach(() => {
 
 describe('RunsRepository', () => {
   it('includes optional id and effort only when supplied to create', async () => {
-    const { db, calls } = makeDb({ insert: [[run], [run]] });
+    const { db, calls } = makeDb({
+      select: [[{ id: run.chatId }], [{ id: run.chatId }]],
+      insert: [[run], [run]],
+    });
+
     const repository = new RunsRepository(db);
 
     const input = {
@@ -193,12 +198,19 @@ describe('RunsRepository', () => {
       .map(({ args }) => args[0]);
 
     expect(values[0]).toMatchObject({ id: run.id, effort: 'high' });
+    expect(values[0]).not.toHaveProperty('workspacePin');
     expect(values[1]).not.toHaveProperty('id');
     expect(values[1]).not.toHaveProperty('effort');
+    expect(values[1]).not.toHaveProperty('workspacePin');
   });
   it('persists an explicit permission mode and receives the database default when omitted', async () => {
     const bypassRun = { ...run, permissionMode: 'bypass' as const };
-    const { db, calls } = makeDb({ insert: [[bypassRun], [run]] });
+
+    const { db, calls } = makeDb({
+      select: [[{ id: run.chatId }], [{ id: run.chatId }]],
+      insert: [[bypassRun], [run]],
+    });
+
     const repository = new RunsRepository(db);
 
     const input = {
@@ -228,7 +240,11 @@ describe('RunsRepository', () => {
       sourceRunId: 'run-source',
     };
 
-    const { db, calls } = makeDb({ insert: [[followUpRun], [run]] });
+    const { db, calls } = makeDb({
+      select: [[{ id: run.chatId }], [{ id: run.chatId }]],
+      insert: [[followUpRun], [run]],
+    });
+
     const repository = new RunsRepository(db);
 
     const input = {
@@ -263,6 +279,50 @@ describe('RunsRepository', () => {
       selector: 'model-1',
       origin: 'owner',
     });
+  });
+
+  it('compiles Run admission with the owner Chat row lock', async () => {
+    const { db, queries } = makeLoggedDb();
+
+    await new RunsRepository(db)
+      .create({
+        chatId: run.chatId,
+        messageId: run.messageId,
+        userId: run.userId,
+        modelId: run.modelId,
+      })
+      .catch(() => undefined);
+
+    expect(queries).toHaveLength(1);
+    expect(queries[0]?.sql).toContain('from "chats"');
+    expect(queries[0]?.sql).toContain('"chats"."id" = $');
+    expect(queries[0]?.sql).toContain('"chats"."owner_user_id" = $');
+    expect(queries[0]?.sql).toContain('for update');
+    expect(queries[0]?.params).toContain(run.chatId);
+    expect(queries[0]?.params).toContain(run.userId);
+  });
+
+  it('locks the owner Chat without persisting a Run Workspace snapshot', async () => {
+    const { db, calls, select } = makeDb({
+      select: [[{ id: run.chatId }]],
+      insert: [[run]],
+    });
+
+    await expect(
+      new RunsRepository(db).create({
+        chatId: run.chatId,
+        messageId: run.messageId,
+        userId: run.userId,
+        modelId: run.modelId,
+      }),
+    ).resolves.toBe(run);
+    expect(select).toHaveBeenCalledTimes(1);
+
+    const values = calls
+      .filter(({ method }) => method === 'values')
+      .map(({ args }) => args[0]);
+
+    expect(values[0]).not.toHaveProperty('workspacePin');
   });
 
   it('findMostRecentByMessageSequence returns the run and triggering sequence, with a strict message-sequence bound', async () => {

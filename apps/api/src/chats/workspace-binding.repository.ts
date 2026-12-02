@@ -2,13 +2,23 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { chats, checkouts, messages, runs, worktreeLeases } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { NativeFilesRepository } from '../runs/native-files-repository';
-import { type WorkspaceDetachReason } from './workspace-binding';
+import {
+  type WorkspaceDetachReason,
+  type WorkspacePin,
+} from './workspace-binding';
+import { nonTerminalRun } from '../runs/run-status';
 
 type WorkspaceChatState = {
   workspaceRoot: string | null;
   workspaceExecutorId: string | null;
   workspaceGeneration: number;
+  workspacePin: WorkspacePin | null;
 };
+
+export type WorkspacePinChangeResult =
+  | { status: 'pinned'; workspacePin: WorkspacePin }
+  | { status: 'unpinned'; workspacePin: null }
+  | { status: 'not_found' | 'stale_generation' | 'busy' | 'unbound' };
 
 /**
  * Owner-scoped Workspace binding state and its delivery fence.
@@ -56,7 +66,8 @@ export class WorkspaceBindingRepository {
     if (!(await this.admitsEffect(input))) return { status: 'fence_lost' };
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
-    if (current === undefined) return { status: 'fence_lost' };
+    if (current === undefined || current.workspacePin !== null)
+      return { status: 'fence_lost' };
 
     const unchanged = this.unchangedEnter(current, input);
 
@@ -88,7 +99,8 @@ export class WorkspaceBindingRepository {
 
     const current = await this.lockChat(input.chatId, input.ownerUserId);
 
-    if (current === undefined) return { status: 'fence_lost' };
+    if (current === undefined || current.workspacePin !== null)
+      return { status: 'fence_lost' };
 
     if (current.workspaceRoot === null) return { status: 'unbound' };
 
@@ -159,6 +171,42 @@ export class WorkspaceBindingRepository {
           eq(chats.ownerUserId, input.ownerUserId),
         ),
       );
+  }
+
+  async setWorkspacePin(input: {
+    chatId: string;
+    ownerUserId: string;
+    expectedGeneration: number;
+    pinned: boolean;
+  }): Promise<WorkspacePinChangeResult> {
+    const current = await this.lockChat(input.chatId, input.ownerUserId);
+
+    if (current === undefined) return { status: 'not_found' };
+
+    if (current.workspaceGeneration !== input.expectedGeneration) {
+      return { status: 'stale_generation' };
+    }
+
+    if (await this.hasNonTerminalRun(input)) return { status: 'busy' };
+
+    if (!input.pinned) {
+      await this.updatePin(input, null);
+
+      return { status: 'unpinned', workspacePin: null };
+    }
+
+    if (
+      current.workspaceRoot === null ||
+      current.workspaceExecutorId === null
+    ) {
+      return { status: 'unbound' };
+    }
+
+    const workspacePin: WorkspacePin = 'workspace-write';
+
+    await this.updatePin(input, workspacePin);
+
+    return { status: 'pinned', workspacePin };
   }
 
   /**
@@ -290,6 +338,7 @@ export class WorkspaceBindingRepository {
         workspaceRoot: chats.workspaceRoot,
         workspaceExecutorId: chats.workspaceExecutorId,
         workspaceGeneration: chats.workspaceGeneration,
+        workspacePin: chats.workspacePin,
       })
       .from(chats)
       .where(and(eq(chats.id, chatId), eq(chats.ownerUserId, ownerUserId)))
@@ -297,6 +346,40 @@ export class WorkspaceBindingRepository {
       .limit(1);
 
     return current;
+  }
+
+  private async hasNonTerminalRun(input: {
+    chatId: string;
+    ownerUserId: string;
+  }): Promise<boolean> {
+    const [run] = await this.db
+      .select({ id: runs.id })
+      .from(runs)
+      .where(
+        and(
+          eq(runs.chatId, input.chatId),
+          eq(runs.userId, input.ownerUserId),
+          nonTerminalRun(),
+        ),
+      )
+      .limit(1);
+
+    return run !== undefined;
+  }
+
+  private async updatePin(
+    input: { chatId: string; ownerUserId: string },
+    workspacePin: WorkspacePin | null,
+  ): Promise<void> {
+    await this.db
+      .update(chats)
+      .set({ workspacePin })
+      .where(
+        and(
+          eq(chats.id, input.chatId),
+          eq(chats.ownerUserId, input.ownerUserId),
+        ),
+      );
   }
 
   private async bindChat(input: {
@@ -338,6 +421,7 @@ export class WorkspaceBindingRepository {
         workspaceRoot: null,
         workspaceExecutorId: null,
         workspaceGeneration: sql<number>`${chats.workspaceGeneration} + 1`,
+        workspacePin: null,
         workspaceDetachReason: null,
         // No binding narrates no availability; a later Machine Workspace
         // starts from "nothing told" again.

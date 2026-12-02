@@ -5293,6 +5293,21 @@
         },
         "required": ["revokedCount"]
       },
+      "ChatWorkspaceResponse": {
+        "type": "object",
+        "properties": {
+          "root": {
+            "type": "string",
+            "nullable": true
+          },
+          "pin": {
+            "type": "string",
+            "enum": ["workspace-write", null],
+            "nullable": true
+          }
+        },
+        "required": ["root", "pin"]
+      },
       "ChatFallbackHoldResponse": {
         "type": "object",
         "properties": {
@@ -5376,10 +5391,17 @@
             "format": "uuid",
             "nullable": true
           },
-          "workspaceRoot": {
-            "type": "string",
-            "nullable": true,
-            "description": "Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding."
+          "workspace": {
+            "description": "Owner-only Chat Workspace.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatWorkspaceResponse"
+              }
+            ]
+          },
+          "workspaceGeneration": {
+            "type": "integer",
+            "minimum": 0
           },
           "modelSelection": {
             "nullable": true,
@@ -5410,7 +5432,8 @@
           "updatedAt",
           "archivedAt",
           "projectId",
-          "workspaceRoot",
+          "workspace",
+          "workspaceGeneration",
           "modelSelection",
           "lastMessage",
           "runningJobs"
@@ -5487,10 +5510,17 @@
             "format": "uuid",
             "nullable": true
           },
-          "workspaceRoot": {
-            "type": "string",
-            "nullable": true,
-            "description": "Canonical absolute root of the current Workspace binding. Owner-only; null when this Chat has no binding."
+          "workspace": {
+            "description": "Owner-only Chat Workspace.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatWorkspaceResponse"
+              }
+            ]
+          },
+          "workspaceGeneration": {
+            "type": "integer",
+            "minimum": 0
           },
           "modelSelection": {
             "nullable": true,
@@ -5512,7 +5542,8 @@
           "updatedAt",
           "archivedAt",
           "projectId",
-          "workspaceRoot",
+          "workspace",
+          "workspaceGeneration",
           "modelSelection"
         ]
       },
@@ -6072,6 +6103,23 @@
         "required": ["action"],
         "additionalProperties": false
       },
+      "WorkspacePinUpdateDto": {
+        "type": "object",
+        "properties": {
+          "generation": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Current Workspace generation required for the change."
+          },
+          "pin": {
+            "type": "string",
+            "enum": ["workspace-write", null],
+            "nullable": true
+          }
+        },
+        "required": ["generation", "pin"],
+        "additionalProperties": false
+      },
       "UpdateChatDto": {
         "type": "object",
         "properties": {
@@ -6095,6 +6143,14 @@
             "type": "boolean",
             "nullable": true,
             "description": "Archive (true) or unarchive (false) the chat. Omit or send null to leave unchanged."
+          },
+          "workspace": {
+            "description": "Set or remove the Workspace pin at this generation.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkspacePinUpdateDto"
+              }
+            ]
           }
         },
         "additionalProperties": false

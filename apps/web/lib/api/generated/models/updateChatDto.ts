@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1
  */
 import type { UpdateChatDtoVisibility } from "./updateChatDtoVisibility";
+import type { WorkspacePinUpdateDto } from "./workspacePinUpdateDto";
 
 export interface UpdateChatDto {
   /**
@@ -25,4 +26,6 @@ export interface UpdateChatDto {
    * @nullable
    */
   archived?: boolean | null;
+  /** Set or remove the Workspace pin at this generation. */
+  workspace?: WorkspacePinUpdateDto;
 }

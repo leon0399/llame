@@ -48,6 +48,7 @@ function job(overrides: Partial<ChatJob>): ChatJob {
 }
 
 const OWNED_CHAT: Chat = {
+  workspacePin: null,
   id: CHAT,
   ownerUserId: USER,
   title: 'Chat',

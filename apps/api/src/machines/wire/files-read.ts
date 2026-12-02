@@ -73,6 +73,14 @@ type SelectedReadWindow = {
   windowTruncated: boolean;
 };
 
+function missingStat(canonicalPath: string | undefined): FsStatResult {
+  return {
+    kind: 'missing',
+    ...(canonicalPath !== undefined && { realPath: canonicalPath }),
+    isLink: false,
+  };
+}
+
 async function getEntry(
   session: MachineSession,
   path: string,
@@ -157,7 +165,7 @@ export const statHandler: Handler<'fs.stat'> = async (
 
   if (response.result.case === 'failure') {
     if (response.result.value.reason === FileFailureReason.NOT_FOUND) {
-      return { kind: 'missing', isLink: false } satisfies FsStatResult;
+      return missingStat(response.canonicalPath);
     }
 
     throw new Error(response.result.value.message);
@@ -178,7 +186,9 @@ export const statHandler: Handler<'fs.stat'> = async (
 
   const stat = {
     kind,
-    realPath: entry.canonicalPath ?? entry.name,
+    ...(entry.canonicalPath !== undefined && {
+      realPath: entry.canonicalPath,
+    }),
     isLink: entry.kind === EntryKind.SYMLINK,
   };
 

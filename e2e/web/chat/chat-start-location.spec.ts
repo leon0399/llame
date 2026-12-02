@@ -60,7 +60,7 @@ type CheckoutRow = {
 type ChatRow = {
   id: string;
   projectId: string | null;
-  workspaceRoot: string | null;
+  workspace: { root: string | null; pin: "workspace-write" | null };
 };
 
 /** A project the owner started from, with its one registered checkout. */
@@ -204,6 +204,97 @@ function folderOf(checkoutPath: string): string {
 test.describe("chat start location (browser, full stack)", () => {
   test.setTimeout(120_000);
 
+  test("the owner pins a Workspace for a subsequent Run and unpins it", async ({
+    page,
+    request,
+    account,
+  }) => {
+    const started = await startProject(request, account, "workspace-pin");
+    const chat = await createFiledChat(request, account, started);
+    const headers = ownerHeaders(account);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`/chat/${chat.id}`);
+
+    const detailsToggle = page.getByRole("button", {
+      name: /^(Show|Hide) session details$/,
+    });
+
+    await expect(detailsToggle).toBeVisible();
+
+    if ((await detailsToggle.getAttribute("aria-expanded")) === "false")
+      await detailsToggle.click();
+    await expect(
+      page.getByRole("button", { name: "Pin Workspace", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Pin Workspace", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Unpin Workspace", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      page.getByRole("button", { name: "Unpin Workspace", exact: true }),
+    ).toBeEnabled();
+    // Re-enter after saving: the click can leave the pointer over a disabled trigger.
+    await page.mouse.move(0, 0);
+    await page
+      .getByRole("button", { name: "Unpin Workspace", exact: true })
+      .hover();
+    await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
+      "The pin does not inspect commands or confine processes.",
+    );
+
+    const composer = await readyComposer(page);
+    await composer.fill("Continue in the pinned Workspace");
+    await page.getByRole("button", { name: "Send message" }).click();
+    await expect(
+      page.getByRole("log").getByText(ANSWER, { exact: true }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(async () => {
+        const history = await body<{
+          latestRun: { status: string };
+        }>(
+          await request.get(`${apiUrl}/api/v1/chats/${chat.id}/messages`, {
+            headers,
+          }),
+          "read pinned Run",
+        );
+
+        return history.latestRun;
+      })
+      .toMatchObject({
+        status: "completed",
+      });
+
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Unpin Workspace", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await page
+      .getByRole("button", { name: "Unpin Workspace", exact: true })
+      .click();
+    await expect(
+      page.getByRole("button", { name: "Pin Workspace", exact: true }),
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const response = await request.get(
+          `${apiUrl}/api/v1/chats/${chat.id}`,
+          { headers },
+        );
+
+        const current = await body<{
+          workspace: { root: string | null; pin: "workspace-write" | null };
+        }>(response, "read unpinned Chat");
+
+        return current;
+      })
+      .toMatchObject({
+        workspace: { root: started.checkout.path, pin: null },
+      });
+  });
+
   test("the project composer creates a filed, bound chat", async ({
     page,
     request,
@@ -232,7 +323,7 @@ test.describe("chat start location (browser, full stack)", () => {
 
     const chat = await readChat(request, account, chatId);
     expect(chat.projectId).toBe(started.project.id);
-    expect(chat.workspaceRoot).toBe(started.checkout.path);
+    expect(chat.workspace.root).toBe(started.checkout.path);
   });
 
   test("a worktree start binds a new worktree of the clone", async ({
@@ -269,7 +360,7 @@ test.describe("chat start location (browser, full stack)", () => {
     // The placement rule puts it beside the clone, never inside it.
     expect(worktree?.path).toContain("/.llame-worktrees/");
     const chat = await readChat(request, account, chatId);
-    expect(chat.workspaceRoot).toBe(worktree?.path);
+    expect(chat.workspace.root).toBe(worktree?.path);
   });
 
   test("an offline Machine is disabled, and a create naming it keeps the draft", async ({
