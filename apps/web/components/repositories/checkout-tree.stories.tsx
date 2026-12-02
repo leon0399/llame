@@ -721,3 +721,53 @@ export const CompactLongBranch: Story = {
     );
   },
 };
+
+const longChild: CheckoutResponse = {
+  ...child,
+  id: "tree-long",
+  path: "machine://host/home/leo/src/.llame-worktrees/llame/a-worktree-with-a-deliberately-long-folder-name-0192",
+};
+
+/** @summary a wide row shows the path and truncates it on one line */
+export const WideLongPath: Story = {
+  tags: ["ai-generated"],
+  args: { main, checkouts: [main, longChild] },
+  render: (args) => (
+    <div className="w-2xl p-4">
+      <ul>
+        <CheckoutTree {...args} />
+      </ul>
+    </div>
+  ),
+  beforeEach: () => {
+    liveTree = {
+      ...snapshot,
+      entries: [
+        {
+          kind: "registered",
+          checkout: longChild,
+          observation: {
+            state: "observed",
+            path: longChild.path,
+            branch: "feature-live",
+            head: "b".repeat(40),
+            locked: false,
+            prunable: false,
+            pathState: "present",
+          },
+        },
+      ],
+    };
+  },
+  play: async ({ canvasElement }) => {
+    const view = await expand(canvasElement);
+    const path = view.getByTitle(longChild.path);
+    await expect(path).toBeVisible();
+    // Truncated on one line: wider content than box, and one line tall.
+    await expect(path.scrollWidth).toBeGreaterThan(path.clientWidth);
+    const lineHeight = Number.parseFloat(getComputedStyle(path).lineHeight);
+    await expect(path.getBoundingClientRect().height).toBeLessThan(
+      lineHeight * 1.5,
+    );
+  },
+};
