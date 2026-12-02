@@ -8,7 +8,7 @@ The API currently lists database checkout metadata. `ExecutorGit.worktreeList` a
 
 The inspected stack uses pnpm 12.9.0 and OpenSpec 1.13.1. The existing protocol is in `packages/machine-protocol/proto/stead/machine/v1/git.proto`. No dependency addition is necessary.
 
-Prior art starts with the local [OMP](../../../docs/research/harnesses/oh-my-pi.md) and [OpenClaw](../../../docs/research/harnesses/openclaw.md) research. Neither establishes a checkout-deletion contract. [Jean](../../../docs/research/harnesses/jean.md) supports multiple sessions per worktree. This supports a checkout view that lists all bound Chats rather than only the creation lease.
+Prior art starts with the local [OMP](../../../../docs/research/harnesses/oh-my-pi.md) and [OpenClaw](../../../../docs/research/harnesses/openclaw.md) research. Neither establishes a checkout-deletion contract. [Jean](../../../../docs/research/harnesses/jean.md) supports multiple sessions per worktree. This supports a checkout view that lists all bound Chats rather than only the creation lease.
 
 ## Decisions
 
