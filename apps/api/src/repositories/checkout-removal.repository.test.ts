@@ -60,6 +60,9 @@ it('selects lease Chat ids and both Workspace overlap directions under the owner
   expect(query.sql).toContain('select "chat_id" from "worktree_leases"');
   expect(query.sql).toContain('starts_with("chats"."workspace_root",');
   expect(query.sql).toContain('rtrim("chats"."workspace_root",');
+  // The owner fence and the Chat ids it locks, so swapped columns fail.
+  expect(query.sql).toContain('"chats"."owner_user_id" =');
+  expect(query.sql).toContain('"chats"."id" in');
   expect(query.sql).toContain('for update');
   expect(query.params).toEqual([
     'owner',
@@ -78,6 +81,8 @@ it('restricts active jobs to the supplied Chat ids and running state', async () 
     .catch(() => undefined);
   expect(queries).toHaveLength(2);
   const jobs = queries.find((query) => query.sql.includes('from "chat_jobs"'));
+  expect(jobs?.sql).toContain('"chat_jobs"."owner_user_id" =');
+  expect(jobs?.sql).toContain('"chat_jobs"."state" =');
   expect(jobs?.sql).toContain('"chat_jobs"."chat_id" in');
   expect(jobs?.params).toEqual(['owner', 'chat-a', 'chat-b', 'running', 1]);
 });
