@@ -5400,7 +5400,7 @@
             ]
           },
           "workspaceGeneration": {
-            "type": "number",
+            "type": "integer",
             "minimum": 0
           },
           "modelSelection": {
@@ -5519,7 +5519,7 @@
             ]
           },
           "workspaceGeneration": {
-            "type": "number",
+            "type": "integer",
             "minimum": 0
           },
           "modelSelection": {

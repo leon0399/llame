@@ -377,7 +377,7 @@ describe('Workspace pin tool admission', () => {
       },
       context(connector, {
         workspace: { root: null, pin: 'workspace-write' },
-        workspacePinAvailable: false,
+        workspacePinAvailable: true,
       }),
       5,
     );
@@ -600,7 +600,11 @@ describe('Workspace pin tool admission', () => {
     );
 
     expect(result).toMatchObject({ status: 'success', stdout: 'ok\n' });
-    expect(run).toHaveBeenCalledOnce();
+    expect(run).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.objectContaining({ name: MACHINE, path: ROOT }),
+      expect.objectContaining({ cwd: PIN.root }),
+    );
     const session = await peer.session(0);
     expect(session.requests).toEqual(['fs.stat']);
   });

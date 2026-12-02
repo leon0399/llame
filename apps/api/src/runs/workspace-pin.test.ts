@@ -8,6 +8,7 @@ const RUN_ID = '12345678-1234-4234-8234-123456789abc';
 describe('inherited Chat Workspace pin', () => {
   it('checks the inherited Chat Workspace on every attempt', () => {
     expect(workspacePinAvailable(pin, pin.root)).toBe(true);
+    expect(workspacePinAvailable(pin, 'machine://host/elsewhere')).toBe(false);
     expect(workspacePinAvailable(pin, undefined)).toBe(false);
     expect(
       workspacePinAvailable({ root: null, pin: 'workspace-write' }, undefined),

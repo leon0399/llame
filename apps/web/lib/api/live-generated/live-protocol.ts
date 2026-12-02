@@ -50,7 +50,7 @@ export const chatListItemResponseSchema = z.object({
   archivedAt: z.string().datetime({ offset: true }).nullable(),
   projectId: z.string().uuid().nullable(),
   workspace: chatWorkspaceResponseSchema,
-  workspaceGeneration: z.number().gte(0),
+  workspaceGeneration: z.number().int().gte(0),
   modelSelection: chatModelSelectionResponseSchema.nullable(),
   lastMessage: z.string().max(160).nullable(),
   runningJobs: z.number().gte(0),

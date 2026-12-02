@@ -28,6 +28,7 @@ import {
   useRenameChat,
   useSetChatArchive,
   useSetChatVisibility,
+  useSetChatWorkspacePin,
 } from "./management";
 import { chatQueryKeys } from "./queries";
 import { pinQueryKeys } from "../pins/queries";
@@ -209,6 +210,35 @@ describe("useSetChatVisibility", () => {
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(toastErrorSpy).toHaveBeenCalledWith(
       "Couldn't update sharing for this chat.",
+    );
+  });
+});
+
+describe("useSetChatWorkspacePin", () => {
+  it("invalidates Workspace state after a stale-generation rejection", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse({ message: "Workspace generation changed" }, 409),
+    );
+    const queryClient = newTestQueryClient();
+    const invalidate = vi.spyOn(queryClient, "invalidateQueries");
+    const toastError = vi.spyOn(toast, "error").mockImplementation(() => "");
+
+    const { result } = renderHook(() => useSetChatWorkspacePin(), {
+      wrapper: wrapperWithClient(queryClient),
+    });
+
+    result.current.mutate({ id: "c1", generation: 4, pinned: true });
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: chatQueryKeys.lists(),
+    });
+    expect(invalidate).toHaveBeenCalledWith({
+      queryKey: chatQueryKeys.detail("c1"),
+      exact: true,
+    });
+    expect(toastError).toHaveBeenCalledWith(
+      "Couldn't update the Workspace pin.",
     );
   });
 });

@@ -113,9 +113,13 @@ the sidebar's "Move to project" or `PATCH /api/v1/chats/:id`. See
 [repositories](../operator/repositories.md).
 
 Session details can pin the current Workspace without changing its root. The
-pin persists across Runs and blocks model Workspace transitions, Machine edits
-and writes outside the pinned root, and Bash working directories outside it.
-Session details shows an unavailable pin when the binding can no longer be
-verified. The owner must remove that pin from an idle Chat before covered calls
-can run again. Public shares and shared forks omit the pin state and accepted
-scope.
+pin persists across Runs and blocks model Workspace transitions. Before dispatch,
+the Hub checks direct Machine edit and write targets and Bash working directories
+against the pinned root. The pin does not confine commands or prevent path changes
+after the check. See [Workspace pin](tools/enter-workspace.md#workspace-pin).
+
+Session details shows an unavailable pin when the binding cannot be verified.
+A temporary Machine outage preserves the root and pin. Covered calls can resume
+when verification succeeds. The owner can remove a pin from an idle Chat.
+Public shares and shared forks omit the source Chat's structured Workspace state,
+private pin notices, and private tool parts. Ordinary transcript text is unchanged.

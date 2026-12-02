@@ -137,8 +137,9 @@ against the pinned root before it starts a process. It refuses another Machine,
 an `ssh://` `cwd`, or a path outside the root. It does not inspect `command`.
 The command keeps the Machine user's native authority, so the pin does not
 confine the process or stop scripts from affecting paths outside the root. A
-previously started job keeps that authority. An unavailable pin refuses Bash
-until the owner removes it from an idle Session. See
+previously started job keeps that authority. Path changes after preflight are
+not prevented by the pin. An unavailable pin refuses Bash until verification
+succeeds or the owner removes it from an idle Chat. See
 [Workspace pin](enter-workspace.md#workspace-pin).
 
 The pin does not restrict `read`, Knowledge operations, or MCP calls. Those

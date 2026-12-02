@@ -142,6 +142,12 @@ describe('published Workspace contract', () => {
         schemas: {
           WorkspacePinUpdateDto: {
             properties: { generation: { type: 'integer', minimum: 0 } },
+            required: ['generation', 'pin'],
+          },
+          ChatResponse: {
+            properties: {
+              workspaceGeneration: { type: 'integer', minimum: 0 },
+            },
           },
         },
       },

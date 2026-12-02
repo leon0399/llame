@@ -189,7 +189,7 @@ export function useSetChatWorkspacePin() {
       generation: number;
       pinned: boolean;
     }) => setChatWorkspacePin(id, generation, pinned),
-    onSuccess: (_data, { id }) => {
+    onSettled: (_data, _error, { id }) => {
       queryClient.invalidateQueries({ queryKey: chatQueryKeys.lists() });
       queryClient.invalidateQueries({
         queryKey: chatQueryKeys.detail(id),

@@ -281,6 +281,27 @@ describe('RunsRepository', () => {
     });
   });
 
+  it('compiles Run admission with the owner Chat row lock', async () => {
+    const { db, queries } = makeLoggedDb();
+
+    await new RunsRepository(db)
+      .create({
+        chatId: run.chatId,
+        messageId: run.messageId,
+        userId: run.userId,
+        modelId: run.modelId,
+      })
+      .catch(() => undefined);
+
+    expect(queries).toHaveLength(1);
+    expect(queries[0]?.sql).toContain('from "chats"');
+    expect(queries[0]?.sql).toContain('"chats"."id" = $');
+    expect(queries[0]?.sql).toContain('"chats"."owner_user_id" = $');
+    expect(queries[0]?.sql).toContain('for update');
+    expect(queries[0]?.params).toContain(run.chatId);
+    expect(queries[0]?.params).toContain(run.userId);
+  });
+
   it('locks the owner Chat without persisting a Run Workspace snapshot', async () => {
     const { db, calls, select } = makeDb({
       select: [[{ id: run.chatId }]],

@@ -1959,9 +1959,10 @@ describe('RunExecutionService executeRun', () => {
       artifactSeq: 0,
     };
 
-    vi.spyOn(ChatsRepository.prototype, 'findById').mockImplementation(() =>
-      Promise.resolve(currentChat),
-    );
+    const readChat = vi
+      .spyOn(ChatsRepository.prototype, 'findById')
+      .mockImplementation(() => Promise.resolve(currentChat));
+
     repositories.findById.mockResolvedValue({
       ...run,
     });
@@ -2009,6 +2010,7 @@ describe('RunExecutionService executeRun', () => {
         'Workspace pin is active for this Run.',
       );
 
+      expect(readChat).toHaveBeenCalledTimes(2);
       expect(observedContexts).toHaveLength(2);
       expect(observedContexts.map((context) => context.workspace)).toEqual([
         { root: canonicalRoot, pin: activePin },

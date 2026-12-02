@@ -279,7 +279,7 @@ export class ChatResponse {
   })
   workspace!: ChatWorkspaceResponse;
 
-  @ApiProperty({ type: Number, minimum: 0 })
+  @ApiProperty({ type: 'integer', minimum: 0 })
   workspaceGeneration!: number;
 
   // The Chat's stored model selection (openspec `model-roles`): what a send

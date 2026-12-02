@@ -66,7 +66,8 @@ bounded Markdown scanner, not an index, an embeddings store, or a Git revision
 contract.
 
 A Workspace pin does not restrict `knowledge_search`. Owner-scoped Knowledge
-access and its existing permission group still decide the call.
+access remains required. Permission groups apply in `default` and `read-only`
+modes. `bypass` skips those groups, not Knowledge ownership checks.
 
 ## Bounds
 

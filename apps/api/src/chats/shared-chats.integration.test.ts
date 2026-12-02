@@ -333,6 +333,14 @@ d(
 
       publicChatId = publicChat.id;
       await tenantDb.runAs(ownerId, async (tx) => {
+        await tx
+          .update(chats)
+          .set({
+            workspacePin: 'workspace-write',
+            workspaceGeneration: 9,
+          })
+          .where(eq(chats.id, publicChatId));
+
         const repository = new MessagesRepository(tx);
         await repository.create({
           chatId: publicChatId,

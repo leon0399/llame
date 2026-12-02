@@ -207,6 +207,12 @@ describe('UpdateChatDto', () => {
     metatype: UpdateChatDto,
   };
 
+  it('rejects an explicit null Workspace patch', async () => {
+    await expect(
+      pipe.transform({ workspace: null }, metadata),
+    ).rejects.toBeInstanceOf(BadRequestException);
+  });
+
   it.each(['workspace-only', 'active', '', false, undefined])(
     'rejects unsupported Workspace mode %s',
     async (pin) => {

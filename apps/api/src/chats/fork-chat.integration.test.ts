@@ -1127,6 +1127,7 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
         SET workspace_root = '/work/public',
             workspace_executor_id = 'worker-a',
             workspace_generation = 9,
+            workspace_pin = 'workspace-write',
             workspace_told = '/work/public',
             workspace_told_from = '22222222-2222-4222-8222-222222222222',
             workspace_detach_reason = 'root_moved'
@@ -1166,6 +1167,7 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
       workspaceRoot: forked.workspaceRoot,
       workspaceExecutorId: forked.workspaceExecutorId,
       workspaceGeneration: forked.workspaceGeneration,
+      workspacePin: forked.workspacePin,
       workspaceTold: forked.workspaceTold,
       workspaceToldFrom: forked.workspaceToldFrom,
       workspaceDetachReason: forked.workspaceDetachReason,
@@ -1176,6 +1178,7 @@ describeIfDb('forkChat — copy correctness + RLS', () => {
       workspaceRoot: null,
       workspaceExecutorId: null,
       workspaceGeneration: 0,
+      workspacePin: null,
       workspaceTold: null,
       workspaceToldFrom: null,
       workspaceDetachReason: null,

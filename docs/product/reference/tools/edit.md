@@ -112,7 +112,8 @@ chain of the directory it touches; see
 In a Run with an active Workspace pin, the Hub checks the projected path and
 the Machine-resolved destination before dispatch. Both must be on the pinned
 Machine and within the pinned root. A symbolic link that resolves outside the
-root is refused before the file changes. If the destination cannot be verified,
+root is refused before dispatch. Path changes after this check can redirect the
+edit and are not prevented by the pin. If the destination cannot be verified,
 the Hub refuses the edit. A `kb://` edit keeps its owner-scoped Knowledge
 authority and is not subject to the Workspace pin. See
 [Workspace pin](enter-workspace.md#workspace-pin).
@@ -127,10 +128,10 @@ serve before the request is sent fails with `machine_unavailable`. A connection
 lost after the request was sent settles as `outcome_unknown`: the edit may have
 committed, so read the file before authoring a new attempt (see
 [mutation recovery](../mutation-recovery.md#unknown-outcome)). The shared
-vocabulary is in [read](read.md#errors). A pinned Run refuses a Machine edit
-whose projected or resolved destination is outside the pin, on another Machine,
-or unavailable for verification. An unavailable pin refuses the edit until the
-owner removes it from an idle Session.
+vocabulary is in [read](read.md#errors). `workspace_pin_denied` reports a Machine
+edit whose projected or resolved destination is outside the pin, on another
+Machine, or unavailable for verification. Covered calls remain refused until
+verification succeeds or the owner removes the pin from an idle Chat.
 
 ## Configured by
 
