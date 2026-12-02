@@ -29,7 +29,8 @@
   `POSTGRES_URL` change, or neither when `POSTGRES_URL` keeps the old name.
 - Context items now begin `Inserted by Stead; not written by the user.` A
   migration rewrites the old line in stored messages, so existing recency-digest
-  baselines stay readable at compaction.
+  baselines stay readable at compaction. Run `pnpm db:migrate` before the first
+  Run on the new version.
 - **Breaking:** the Machine daemon binary is `stead-machine`, and its
   configuration and state directories are `~/.config/stead-machine` and
   `~/.local/state/stead-machine` (or the `$XDG_*` equivalents). The
