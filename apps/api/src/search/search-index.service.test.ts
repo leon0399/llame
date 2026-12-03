@@ -1,5 +1,5 @@
 import { Test, type TestingModule } from '@nestjs/testing';
-import type { SQL } from 'drizzle-orm';
+import { DrizzleQueryError, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
 import { chats, messages, searchChatDocuments } from '../db/schema';
@@ -331,6 +331,36 @@ describe('SearchIndexService.reindexChat', () => {
 
     harness.runAs
       .mockRejectedValueOnce({ code: '40001' })
+      .mockImplementation(
+        (
+          _ownerUserId: string,
+          callback: (transaction: FakeTransaction) => Promise<void>,
+        ) => callback(harness.tx),
+      );
+    const built = await buildService(harness);
+    moduleRef = built.moduleRef;
+
+    await built.service.reindexChat(CHAT_ID, OWNER_ID);
+
+    expect(harness.runAs).toHaveBeenCalledTimes(2);
+  });
+
+  it('retries a serialization failure that Drizzle wraps in a query error', async () => {
+    const harness = transactionHarness({
+      chat: { id: CHAT_ID },
+      messages: [message('m-1', 'hello world')],
+    });
+
+    harness.runAs
+      .mockRejectedValueOnce(
+        new DrizzleQueryError(
+          'insert into "search_chat_documents"',
+          [],
+          Object.assign(new Error('could not serialize access'), {
+            code: '40001',
+          }),
+        ),
+      )
       .mockImplementation(
         (
           _ownerUserId: string,

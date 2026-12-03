@@ -1,3 +1,4 @@
+import { DrizzleQueryError } from 'drizzle-orm';
 import {
   AuthService,
   type AuthPasswordHasher,
@@ -209,6 +210,29 @@ describe('AuthService', () => {
         metadata,
       ),
     ).rejects.toBe(otherFailure);
+  });
+
+  it('maps a unique-email violation that Drizzle wraps in a query error to a conflict', async () => {
+    const wrapped = new DrizzleQueryError(
+      'insert into "users"',
+      [],
+      Object.assign(new Error('duplicate key value'), { code: '23505' }),
+    );
+
+    const { service } = makeService({
+      users: {
+        getUserByEmail: vi.fn().mockResolvedValue(undefined),
+        createUser: vi.fn().mockRejectedValue(wrapped),
+      },
+      passwordService: { hash: vi.fn().mockResolvedValue('hash') },
+    });
+
+    await expect(
+      service.register(
+        { email: 'alice@example.com', name: 'Alice', password: 'secret' },
+        metadata,
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
   });
 
   it('rejects missing passwords and password mismatches during login', async () => {
