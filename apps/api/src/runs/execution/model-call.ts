@@ -1,7 +1,6 @@
 import type { ModelMessage, ProviderMetadata } from 'ai';
 import type { MessagePart } from '../../chats/context-builder';
 import type { TurnTelemetry } from '../../chats/turn-telemetry';
-import type { ModelToolDeclaration, PermissionDecision } from '../../db/schema';
 import type { MediaSizing } from '../../media/epoch-admission';
 import type { ModelClient, SdkRefusal } from '../../models/model-client';
 import type { ToolResult } from '../../tools/types';
@@ -59,23 +58,13 @@ export interface ToolCallRecord {
 /** What the model call's tool-call observations record. */
 export interface ToolsPort {
   readonly persistCutAnchor: () => void;
-  readonly deferredWaitDeclaration: () => ModelToolDeclaration | undefined;
-  readonly deferredWaitCalls: Array<Promise<PromiseSettledResult<void>>>;
-  readonly executeDeclaredTool: (
-    declaration: ModelToolDeclaration,
-    call: ToolCallRecord,
-  ) => Promise<ToolResult>;
-  readonly reserveToolRequest: (
-    call: ToolCallRecord,
-    options: { sdkRefusal?: SdkRefusal; intent?: string },
-  ) => void;
-  readonly emitToolRequested: (
-    call: ToolCallRecord,
-    permission: PermissionDecision | undefined,
-  ) => void;
-  readonly recordToolCompleted: (
+  /** Starts the `wait` call the SDK declared without an executor, if this is one. */
+  readonly startDeferredWait: (call: ToolCallRecord) => void;
+  /** Records a call that never passed the gate or the schema check. */
+  readonly recordRefusedCall: (
     call: ToolCallRecord,
     result: ToolResult,
+    options: { sdkRefusal: SdkRefusal; intent: string | undefined },
   ) => void;
 }
 

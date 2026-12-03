@@ -1,7 +1,6 @@
 import type { SdkRefusal } from '../../models/model-client';
 import { invalidCallResult, refusalResult } from '../../tools/runner';
 import { splitToolIntent } from '../../tools/tool-intent';
-import type { AttemptState } from './attempt-state';
 import type { ToolCallRecord, ToolsPort } from './model-call';
 
 /**
@@ -9,32 +8,9 @@ import type { ToolCallRecord, ToolsPort } from './model-call';
  * Every complete tool-call part ends the output a failed send keeps, before the
  * call's own part exists (D3).
  */
-export function requestToolCall(
-  state: AttemptState,
-  deps: ToolsPort,
-  call: ToolCallRecord,
-): void {
-  const { deferredWaitCalls, executeDeclaredTool, persistCutAnchor } = deps;
-
-  persistCutAnchor();
-
-  const deferredWaitDeclaration = deps.deferredWaitDeclaration();
-
-  if (call.toolName !== 'wait' || deferredWaitDeclaration === undefined) return;
-
-  state.markDeferredWaitStep();
-  deferredWaitCalls.push(
-    executeDeclaredTool(deferredWaitDeclaration, call).then(
-      (): PromiseFulfilledResult<void> => ({
-        status: 'fulfilled',
-        value: undefined,
-      }),
-      (error: unknown): PromiseRejectedResult => ({
-        status: 'rejected',
-        reason: error,
-      }),
-    ),
-  );
+export function requestToolCall(deps: ToolsPort, call: ToolCallRecord): void {
+  deps.persistCutAnchor();
+  deps.startDeferredWait(call);
 }
 
 /**
@@ -51,16 +27,9 @@ export function refuseToolCall(
 ): void {
   const { toolName, input: callInput, reason, sdkRefusal } = call;
 
-  const {
-    persistCutAnchor,
-    reserveToolRequest,
-    emitToolRequested,
-    recordToolCompleted,
-  } = deps;
-
   // A refused call is a complete tool-call part of this send too,
   // so it ends the kept output the same way (D3).
-  persistCutAnchor();
+  deps.persistCutAnchor();
 
   const { intent } = splitToolIntent(toolName, callInput);
 
@@ -69,14 +38,5 @@ export function refuseToolCall(
       ? refusalResult(toolName)
       : invalidCallResult(toolName);
 
-  // No 'tool.started': the call never genuinely ran (a refusal
-  // is distinguished downstream by requested+completed with no
-  // started in between). No permission decision: an unavailable or
-  // invalid call is not a permission rejection.
-  reserveToolRequest(call, {
-    sdkRefusal,
-    intent,
-  });
-  emitToolRequested(call, undefined);
-  recordToolCompleted(call, result);
+  deps.recordRefusedCall(call, result, { sdkRefusal, intent });
 }
