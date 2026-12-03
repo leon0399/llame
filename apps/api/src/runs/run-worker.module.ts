@@ -19,6 +19,7 @@ import { PersonalizationModule } from '../personalization/personalization.module
 import { QueueModule } from '../queue/queue.module';
 import { SearchModule } from '../search/search.module';
 import { SkillsModule } from '../skills/skills.module';
+import { SshTransport } from '../ssh/ssh-transport.service';
 import { SystemPromptsModule } from '../system-prompts/system-prompts.module';
 import { TitlesModule } from '../titles/titles.module';
 import { AttemptContextPreparation } from './execution/attempt-context-preparation.service';
@@ -90,6 +91,7 @@ import { CompactionRunService } from './compaction-run.service';
     PostTurnWork,
     RunSettlement,
     AttemptWorkspace,
+    SshTransport,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],

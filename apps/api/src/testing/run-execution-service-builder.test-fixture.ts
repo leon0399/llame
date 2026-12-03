@@ -14,6 +14,7 @@ import {
   RunExecutionService,
   RunSettlement,
 } from '../runs/run-execution.service';
+import { SshTransport } from '../ssh/ssh-transport.service';
 
 type ConstructorArguments = ConstructorParameters<typeof RunExecutionService>;
 
@@ -27,7 +28,7 @@ type PreparationArguments = ConstructorParameters<
  * Each field takes the type of the constructor parameter it is named for,
  * indexed by position. `attemptContextPreparation` (position 9),
  * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11), and
- * `runSettlement` (position 12), and `attemptWorkspace` (position 13) have no field: the builder constructs them, and `AttemptStagedContextService`
+ * `runSettlement` (position 12), `attemptWorkspace` (position 13), and `sshTransport` (position 14) have no field: the builder constructs them, and `AttemptStagedContextService`
  * they share, from `instanceConfig`,
  * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
  * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
@@ -35,7 +36,7 @@ type PreparationArguments = ConstructorParameters<
  * `AttemptContextPreparation` consumes take that constructor's types, and
  * `skillCatalog` takes `AttemptSkillCatalogs`'s, and `titles`, `searchIndex`,
  * `reindexDispatch`, and `embedDispatch` take `PostTurnWork`'s, and
- * `dynamicToolResolver` takes `AttemptWorkspace`'s.
+ * `dynamicToolResolver` takes `AttemptWorkspace`'s, and `sshClientFactory` takes `SshTransport`'s.
  */
 type RunExecutionDependencies = {
   tenantDb: ConstructorArguments[0];
@@ -57,11 +58,11 @@ type RunExecutionDependencies = {
   memory: ConstructorArguments[7];
   recencyDigest: ConstructorArguments[8];
   dynamicToolResolver?: ConstructorParameters<typeof AttemptWorkspace>[6];
-  workspaceMcp?: ConstructorArguments[14];
-  inRunProducer?: ConstructorArguments[15];
-  machineConnector?: ConstructorArguments[16];
-  machinesStatus?: ConstructorArguments[17];
-  sshClientFactory?: ConstructorArguments[18];
+  workspaceMcp?: ConstructorArguments[15];
+  inRunProducer?: ConstructorArguments[16];
+  machineConnector?: ConstructorArguments[17];
+  machinesStatus?: ConstructorArguments[18];
+  sshClientFactory?: ConstructorParameters<typeof SshTransport>[1];
   executorGit?: ConstructorArguments[19];
   decisions?: ConstructorArguments[20];
   gitProducer?: ConstructorArguments[21];
@@ -136,11 +137,14 @@ export function buildRunExecutionService(
       dependencies.workspaceMcp,
       dependencies.dynamicToolResolver,
     ),
+    new SshTransport(
+      dependencies.instanceConfig,
+      dependencies.sshClientFactory,
+    ),
     dependencies.workspaceMcp,
     dependencies.inRunProducer,
     dependencies.machineConnector,
     dependencies.machinesStatus,
-    dependencies.sshClientFactory,
     dependencies.executorGit,
     dependencies.decisions,
     dependencies.gitProducer,

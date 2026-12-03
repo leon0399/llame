@@ -67,12 +67,9 @@ import { MachineConnector } from '../machines/machine-connector.service';
 
 import { ExecutorGit } from '../machines/executor-git.service';
 
-import {
-  createSshClient,
-  SSH_CLIENT_FACTORY,
-  type SshClient,
-  type SshClientFactory,
-} from '../ssh/ssh-client';
+import { type SshClient } from '../ssh/ssh-client';
+
+import { SshTransport } from '../ssh/ssh-transport.service';
 
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
@@ -1392,7 +1389,7 @@ async function recoverHostPromotionWithRetry(
 @Injectable()
 export class RunExecutionService {
   private readonly logger = new Logger(RunExecutionService.name);
-  /** The process-wide `ssh://` transport; absent without the `ssh` section. */
+  /** The process-wide `ssh://` client; absent without the `ssh` section. */
   private readonly sshClient: SshClient | undefined;
 
   constructor(
@@ -1419,6 +1416,7 @@ export class RunExecutionService {
     private readonly postTurnWork: PostTurnWork,
     private readonly runSettlement: RunSettlement,
     private readonly attemptWorkspace: AttemptWorkspace,
+    private readonly sshTransport: SshTransport,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1436,11 +1434,6 @@ export class RunExecutionService {
     @Optional()
     @Inject(MachinesService)
     private readonly machinesStatus?: MachineStatusReader,
-    // The one seam over the `ssh://` transport: unprovided, the worker builds
-    // the real client from the operator's section.
-    @Optional()
-    @Inject(SSH_CLIENT_FACTORY)
-    private readonly sshClientFactory: SshClientFactory = createSshClient,
     // The typed git surface a worktree entry runs through. Absent in a worker
     // that serves no git, where a `worktree` call fails before any probe.
     @Optional()
@@ -1485,21 +1478,7 @@ export class RunExecutionService {
     private readonly decideModelSwitch: ModelSwitchDecision = () =>
       Promise.resolve(undefined),
   ) {
-    // One generated SSH configuration per worker process, written only when a
-    // call actually resolves or runs (ssh-locator D1). Without the `ssh`
-    // section there is no client, so `ssh://` stays an unknown scheme.
-    const ssh = this.instanceConfig.config.ssh;
-    this.sshClient =
-      ssh === undefined ? undefined : this.sshClientFactory({ ssh });
-  }
-
-  /**
-   * Remove the generated `ssh://` configuration directory this process wrote.
-   * The file holds the pinned host-key path and the Stead identity, so it must
-   * not outlive the worker that created it (ssh-locator D1).
-   */
-  onModuleDestroy(): void {
-    this.sshClient?.dispose();
+    this.sshClient = sshTransport.client;
   }
 
   /** `bash` allowlisted on a process that hosts a Machine (D10). */
