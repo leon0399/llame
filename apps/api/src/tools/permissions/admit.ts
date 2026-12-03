@@ -4,7 +4,10 @@ import { type Tool, type ToolContext } from '../types';
 import { evaluatePermission } from './evaluator';
 import { DEFAULT_PERMISSION_MODE } from './permission-mode';
 import { type CompiledPolicy, type EvaluatePermissionOptions } from './types';
-import { type NativePathProjection } from './locator-projection';
+import {
+  type NativeFileProjection,
+  type NativePathProjection,
+} from './locator-projection';
 import type { PermissionMode } from '../../db/schema/permission-mode';
 import type { PermissionDecision } from '../../db/schema';
 
@@ -203,4 +206,46 @@ export function canonicalPathEvaluation(
     canonical: call(projection.canonical),
     rejectTexts: [...texts].map(call),
   };
+}
+
+/**
+ * The `read` group's decision for one locator, projected as `read` sees it:
+ * the allow is decided on the canonical locator, while a reject also matches
+ * the projected path, so a bare-spelled reject keeps its effect on a hit.
+ */
+export function readDecision(
+  context: ToolContext,
+  project: NativeFileProjection,
+  locator: string,
+  extraRejectTexts: ReadonlyArray<string> = [],
+): PermissionDecision | undefined {
+  const canonical = (field: string, value: string): string =>
+    project(field, value).canonical;
+
+  const projectedPath = (field: string, value: string): string => {
+    const projection = project(field, value);
+
+    return projection.projectedPath ?? projection.canonical;
+  };
+
+  return admitPermission(context, (evaluate) =>
+    evaluateCanonicalWithRejectTexts(evaluate, {
+      canonical: {
+        toolId: 'read',
+        args: { path: locator },
+        projectFieldValue: canonical,
+      },
+      rejectTexts: [
+        {
+          toolId: 'read',
+          args: { path: locator },
+          projectFieldValue: projectedPath,
+        },
+        ...extraRejectTexts.map((text) => ({
+          toolId: 'read',
+          args: { path: text },
+        })),
+      ],
+    }),
+  );
 }

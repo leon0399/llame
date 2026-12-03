@@ -2,11 +2,10 @@ import { randomUUID } from 'node:crypto';
 
 import { Logger } from '@nestjs/common';
 
-import { GREP_SCOPES_FIELD } from '../grep-admission';
 import { TOOL_REGISTRY } from '../registry';
 import { resolveJsonSchema } from '../schema-utils';
 import { compileToolPermissionMap } from './compile-permissions';
-import { declaredStringProperties } from './declared-fields';
+import { declaredStringProperties, GREP_SCOPES_FIELD } from './declared-fields';
 import { PermissionCompileError } from './limits';
 import {
   type CompiledPolicy,

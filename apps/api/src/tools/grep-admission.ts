@@ -31,12 +31,13 @@ import {
   admitPermission,
   type CanonicalEvaluation,
   evaluateCanonicalWithRejectTexts,
+  readDecision,
 } from './permissions/admit';
+import { GREP_SCOPES_FIELD } from './permissions/declared-fields';
 import { isFileAlias } from './permissions/file-alias';
 import {
   nativeFileProjection,
   projectNativeFilePath,
-  type NativeFileProjection,
 } from './permissions/locator-projection';
 import { type EvaluatePermissionOptions } from './permissions/types';
 import { hostLiteralStart } from './grep-scope-shape';
@@ -48,9 +49,6 @@ import {
   type LocatorContext,
 } from './workspace-path';
 import type { PermissionDecision } from '../db/schema';
-
-/** The one array-valued input a clause may name (tool-call-permissions). */
-export const GREP_SCOPES_FIELD = 'scopes';
 
 /** A submitted scope with the identity policy matches it as. */
 export interface ProjectedGrepScope {
@@ -300,48 +298,6 @@ export interface GrepReadAdmission {
    * one record per file.
    */
   recordRefusals(): void;
-}
-
-/**
- * The `read` group's decision for one locator, projected as `read` sees it:
- * the allow is decided on the canonical locator, while a reject also matches
- * the projected path, so a bare-spelled reject keeps its effect on a hit.
- */
-export function readDecision(
-  context: ToolContext,
-  project: NativeFileProjection,
-  locator: string,
-  extraRejectTexts: ReadonlyArray<string> = [],
-): PermissionDecision | undefined {
-  const canonical = (field: string, value: string): string =>
-    project(field, value).canonical;
-
-  const projectedPath = (field: string, value: string): string => {
-    const projection = project(field, value);
-
-    return projection.projectedPath ?? projection.canonical;
-  };
-
-  return admitPermission(context, (evaluate) =>
-    evaluateCanonicalWithRejectTexts(evaluate, {
-      canonical: {
-        toolId: 'read',
-        args: { path: locator },
-        projectFieldValue: canonical,
-      },
-      rejectTexts: [
-        {
-          toolId: 'read',
-          args: { path: locator },
-          projectFieldValue: projectedPath,
-        },
-        ...extraRejectTexts.map((text) => ({
-          toolId: 'read',
-          args: { path: text },
-        })),
-      ],
-    }),
-  );
 }
 
 /** What one call accumulated: refused files and the decision it stands for. */
