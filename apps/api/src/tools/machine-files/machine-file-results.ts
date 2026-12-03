@@ -15,8 +15,8 @@ import {
   formatMachineLocator,
   machinePrefix,
   type MachineLocator,
-} from '../machines/machine-locator';
-import { readNativeFailure } from '../machines/machine-results';
+} from '../../machines/machine-locator';
+import { readNativeFailure } from '../../machines/machine-results';
 import {
   isBoolean,
   isNumber,
@@ -24,7 +24,7 @@ import {
   isString,
   type UnknownRecord,
 } from '@workspace/runtime-safety';
-import { type ToolResult } from './types';
+import { type ToolResult } from '../types';
 import {
   FILE_EXISTS_MESSAGE,
   REPLACE_TARGET_MISSING_MESSAGE,

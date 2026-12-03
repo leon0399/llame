@@ -3,13 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   ChatReadRepository,
   type ChatReadMessage,
-} from '../chats/chat-read-repository';
+} from '../../chats/chat-read-repository';
 import {
   MAX_READ_LINES,
   MAX_RESULT_CODE_UNITS,
 } from '@workspace/native-file-tools';
 import { readChatMessage } from './chat-read-message';
-import { measureToolResultForModel } from './model-text';
+import { measureToolResultForModel } from '../model-text';
 
 afterEach(() => vi.restoreAllMocks());
 

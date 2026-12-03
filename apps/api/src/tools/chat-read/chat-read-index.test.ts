@@ -4,9 +4,9 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   ChatReadRepository,
   type ChatIndexRow,
-} from '../chats/chat-read-repository';
+} from '../../chats/chat-read-repository';
 import { readChatIndex } from './chat-read-index';
-import type { ToolResult } from './types';
+import type { ToolResult } from '../types';
 
 const CHAT_ID = '00000000-0000-0000-0000-000000000001';
 

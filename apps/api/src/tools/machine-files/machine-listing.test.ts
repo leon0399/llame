@@ -1,10 +1,10 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../db/tenant-db.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { type MachineStatusView } from '../machines/machines-status';
+import { type Db } from '../../db/tenant-db.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { type MachineStatusView } from '../../machines/machines-status';
 import { configuredMachines } from './machine-listing';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },

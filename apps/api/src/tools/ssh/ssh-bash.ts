@@ -21,32 +21,32 @@ import {
   streamOutputBound,
   unusableWorkingDirectory,
   type BashExecutorContext,
-} from './bash-contract';
+} from '../bash-contract';
 
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
 import {
   type SshBinding,
   type SshClient,
   type SshRunOutcome,
-} from '../ssh/ssh-client';
-import { parseSshLocator } from '../ssh/ssh-locator';
+} from '../../ssh/ssh-client';
+import { parseSshLocator } from '../../ssh/ssh-locator';
 import {
   classifySshBashOutcome,
   type SshBashVerdict,
-} from '../ssh/ssh-read-failure';
+} from '../../ssh/ssh-read-failure';
 import {
   SSH_READ_NOISE_BYTES,
   buildSshBashScript,
   createSshNonce,
   parseSshBashFrames,
   type SshBashFrames,
-} from '../ssh/ssh-script';
-import { managedBashContext } from './bash-limits';
-import { toToolResult } from './bash-result';
-import { spillBashResult } from './bash-spill';
+} from '../../ssh/ssh-script';
+import { managedBashContext } from '../bash-limits';
+import { toToolResult } from '../bash-result';
+import { spillBashResult } from '../bash-spill';
 import { sshUnavailableResult, sshUnsupportedHostResult } from './ssh-results';
-import { type ToolContext, type ToolResult } from './types';
+import { type ToolContext, type ToolResult } from '../types';
 
 const OUTCOME_UNKNOWN_MESSAGE =
   'The remote command may have executed; the connection ended without its end trailer. It will not be replayed automatically.';

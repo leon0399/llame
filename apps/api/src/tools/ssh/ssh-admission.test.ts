@@ -1,26 +1,26 @@
 import { z } from 'zod';
 
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner } from '../../db/tenant-db.service';
 import {
   type SshClient,
   type SshResolution,
   type SshResolvedDestination,
-} from '../ssh/ssh-client';
+} from '../../ssh/ssh-client';
 import {
   nativeEditTool,
   nativeReadTool,
   nativeWriteTool,
-} from './native-files';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
-import { previewToolPermission, runTool } from './runner';
+} from '../native-files';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
+import { previewToolPermission, runTool } from '../runner';
 import { admitSshRead } from './ssh-admission';
-import { type Tool, type ToolContext } from './types';
+import { type Tool, type ToolContext } from '../types';
 import {
   createWorkspaceRootCell,
   type WorkspaceRootCell,
-} from './workspace-path';
-import { enterWorkspaceTool } from './workspace';
+} from '../workspace-path';
+import { enterWorkspaceTool } from '../workspace';
 
 const RESOLVED: SshResolvedDestination = {
   user: 'box',

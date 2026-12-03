@@ -1,5 +1,5 @@
 import { NativeFileError } from '@workspace/native-file-tools';
-import { type ToolErrorResult, type ToolResult } from './types';
+import { type ToolErrorResult, type ToolResult } from '../types';
 
 export type NativeFileErrorType = ToolErrorResult['type'];
 

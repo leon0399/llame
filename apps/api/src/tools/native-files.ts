@@ -53,7 +53,7 @@ import {
   MACHINE_SCHEME,
   parseMachineLocator,
 } from '../machines/machine-locator';
-import { executeSshNative } from './ssh-files';
+import { executeSshNative } from './ssh';
 import { SSH_SCHEME } from '../ssh/ssh-locator';
 import { readArtifact } from './artifacts/artifact-reader';
 import { ARTIFACT_SCHEME } from './artifacts/locator';

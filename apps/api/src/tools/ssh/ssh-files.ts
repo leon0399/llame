@@ -21,18 +21,18 @@ import {
   type ReadTarget,
 } from '@workspace/native-file-tools';
 
-import { nativeErrorResult, selectInMemoryText } from './text-selection';
-import { type SshBinding, type SshClient } from '../ssh/ssh-client';
+import { nativeErrorResult, selectInMemoryText } from '../text-selection';
+import { type SshBinding, type SshClient } from '../../ssh/ssh-client';
 import {
   SSH_LOCATOR_HELP,
   formatSshLocator,
   parseSshLocator,
   type SshPathLocator,
-} from '../ssh/ssh-locator';
+} from '../../ssh/ssh-locator';
 import {
   type SshReadVerdict,
   classifySshReadOutcome,
-} from '../ssh/ssh-read-failure';
+} from '../../ssh/ssh-read-failure';
 import {
   SSH_DIRECTORY_TRANSFER_BYTES,
   SSH_LIST_MAX_ENTRIES,
@@ -45,13 +45,13 @@ import {
   parseSshReadFrames,
   type SshReadFrames,
   type SshReadRefusal,
-} from '../ssh/ssh-script';
+} from '../../ssh/ssh-script';
 import {
   sshUnavailableResult,
   sshUnsupportedHostResult,
   sshUnsupportedMutationResult,
 } from './ssh-results';
-import { type ToolContext, type ToolResult } from './types';
+import { type ToolContext, type ToolResult } from '../types';
 
 /** How long one remote read may take, absent a shorter call deadline. */
 export const SSH_READ_BUDGET_MS = 60_000;

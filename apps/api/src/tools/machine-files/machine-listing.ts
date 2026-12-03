@@ -6,10 +6,10 @@
  * names, without a status.
  */
 
-import { type MachineConnector } from '../machines/machine-connector.service';
-import { machinePrefix, MACHINE_SCHEME } from '../machines/machine-locator';
-import { type MachineStatusView } from '../machines/machines-status';
-import { type ToolContext, type ToolResult } from './types';
+import { type MachineConnector } from '../../machines/machine-connector.service';
+import { machinePrefix, MACHINE_SCHEME } from '../../machines/machine-locator';
+import { type MachineStatusView } from '../../machines/machines-status';
+import { type ToolContext, type ToolResult } from '../types';
 
 /** The configured Machines and their derived status. */
 export async function configuredMachines(

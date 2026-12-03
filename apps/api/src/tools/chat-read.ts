@@ -1,9 +1,9 @@
 import { ChatReadRepository } from '../chats/chat-read-repository';
 import { parseChatLocator, type ChatLocator } from '../chats/chat-locator';
-import { readChatMessage } from './chat-read-message';
-import { readChatIndex } from './chat-read-index';
-import { readChatCollection } from './chat-read-collection';
-import { error, nativeError } from './chat-read-utils';
+import { readChatMessage } from './chat-read/chat-read-message';
+import { readChatIndex } from './chat-read/chat-read-index';
+import { readChatCollection } from './chat-read/chat-read-collection';
+import { error, nativeError } from './chat-read/chat-read-utils';
 import { type ToolContext, type ToolResult } from './types';
 
 const CLOSED_NOT_FOUND = 'The Chat resource was not found.';

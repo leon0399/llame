@@ -4,25 +4,25 @@ import {
   measureReadRendering,
 } from '@workspace/native-file-tools';
 
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner } from '../../db/tenant-db.service';
 import {
   type SshBinding,
   type SshClient,
   type SshRunOutcome,
   type SshRunRequest,
-} from '../ssh/ssh-client';
-import { SSH_LOCATOR_HELP } from '../ssh/ssh-locator';
+} from '../../ssh/ssh-client';
+import { SSH_LOCATOR_HELP } from '../../ssh/ssh-locator';
 import {
   SSH_DIRECTORY_TRANSFER_BYTES,
   SSH_READ_MAX_BYTES,
   SSH_READ_NOISE_BYTES,
   SSH_READ_TRANSFER_BYTES,
-} from '../ssh/ssh-script';
-import { nativeEditTool, nativeReadTool } from './native-files';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { runTool } from './runner';
+} from '../../ssh/ssh-script';
+import { nativeEditTool, nativeReadTool } from '../native-files';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { runTool } from '../runner';
 import { executeSshRead } from './ssh-files';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 
 const BINDING: SshBinding = {
   destination: 'box',

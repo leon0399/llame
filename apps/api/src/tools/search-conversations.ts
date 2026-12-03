@@ -18,9 +18,9 @@ import { type Tool, type ToolContext, type ToolResult } from './types';
 import {
   buildSearchConversationsContentResult,
   type SearchConversationsContentResult,
-} from './search-conversation-content-result';
+} from './search-conversations/search-conversation-content-result';
 
-export type { SearchConversationsContentResult } from './search-conversation-content-result';
+export type { SearchConversationsContentResult } from './search-conversations/search-conversation-content-result';
 
 const logger = new Logger('SearchConversationsTool');
 

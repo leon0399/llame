@@ -2,17 +2,17 @@ import {
   applySelectorSuffix,
   MAX_RESULT_CODE_UNITS,
 } from '@workspace/native-file-tools';
-import { placeListingSelector } from './listing-window';
-import { loadPackagedTemplate } from '../prompts/template-engine';
-import { CONVERSATION_HISTORY_NOTICE } from '../chats/conversation-evidence';
+import { placeListingSelector } from '../listing-window';
+import { loadPackagedTemplate } from '../../prompts/template-engine';
+import { CONVERSATION_HISTORY_NOTICE } from '../../chats/conversation-evidence';
 import {
   ChatReadRepository,
   type ChatReadRow,
-} from '../chats/chat-read-repository';
-import { renderChatRow } from '../chats/chat-row';
-import { measureToolResultForModel } from './model-text';
+} from '../../chats/chat-read-repository';
+import { renderChatRow } from '../../chats/chat-row';
+import { measureToolResultForModel } from '../model-text';
 import { error } from './chat-read-utils';
-import { type ToolResult } from './types';
+import { type ToolResult } from '../types';
 
 const COLLECTION_PAGE = 20;
 const RESULT_LIMIT = MAX_RESULT_CODE_UNITS;

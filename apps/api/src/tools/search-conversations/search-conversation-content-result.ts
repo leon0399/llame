@@ -1,14 +1,14 @@
-import { formatChatLocator } from '../chats/chat-locator';
+import { formatChatLocator } from '../../chats/chat-locator';
 import {
   scanConversationLogicalLines,
   type ConversationLogicalLine,
-} from '../chats/conversation-logical-lines';
+} from '../../chats/conversation-logical-lines';
 import {
   buildCanonicalSearchExcerpt,
   type CanonicalSearchPreviewPassage,
-} from '../search/chat/canonical-search-excerpt';
-import type { CanonicalSearchMessage } from '../search/chat/canonical-search-matcher';
-import type { HybridSearchResult } from '../search/core';
+} from '../../search/chat/canonical-search-excerpt';
+import type { CanonicalSearchMessage } from '../../search/chat/canonical-search-matcher';
+import type { HybridSearchResult } from '../../search/core';
 import {
   conversationSourceCoordinatesSchema,
   type ConversationSourceCoordinates,

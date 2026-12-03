@@ -4,21 +4,21 @@
  */
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../db/tenant-db.service';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
+import { type Db } from '../../db/tenant-db.service';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
 import {
   type SshBinding,
   type SshClient,
   type SshRunOutcome,
   type SshRunRequest,
-} from '../ssh/ssh-client';
-import { SSH_READ_NOISE_BYTES } from '../ssh/ssh-script';
-import { managedBashContext } from './bash-limits';
+} from '../../ssh/ssh-client';
+import { SSH_READ_NOISE_BYTES } from '../../ssh/ssh-script';
+import { managedBashContext } from '../bash-limits';
 import { executeSshBash } from './ssh-bash';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { expectRedacted, stubArtifactWrites } from '../testing/support';
-import { type ToolContext } from './types';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { expectRedacted, stubArtifactWrites } from '../../testing/support';
+import { type ToolContext } from '../types';
 
 const BINDING: SshBinding = {
   destination: 'box',

@@ -1,13 +1,13 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { readChatResource } from './chat-read';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { readChatResource } from '../chat-read';
 import {
   ChatReadRepository,
   type ChatIndexRow,
-} from '../chats/chat-read-repository';
-import { type ToolContext } from './types';
-import { measureToolResultForModel, renderToolResultText } from './model-text';
+} from '../../chats/chat-read-repository';
+import { type ToolContext } from '../types';
+import { measureToolResultForModel, renderToolResultText } from '../model-text';
 
 afterEach(() => vi.restoreAllMocks());
 
