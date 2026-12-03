@@ -59,7 +59,7 @@ import {
 import {
   createAddressAdmission,
   createDerivedAdmission,
-} from '../tools/web-read';
+} from '../web/web-read';
 import {
   nativeEditTool,
   nativeReadTool,

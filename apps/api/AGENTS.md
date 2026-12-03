@@ -13,6 +13,7 @@ boundaries, and traps. DB work follows [`src/db/AGENTS.md`](src/db/AGENTS.md).
 | `src/chats/`           | Chat/message API; dispatches via `RunDispatchService` |
 | `src/db/`              | schema, migrations, global `TenantDbService`          |
 | `src/tools/`           | registry and advertised-tool gate                     |
+| `src/web/`             | `http(s)://` reads: adapters, admission, egress       |
 | `src/instance-config/` | JSONC config, prompts, secret interpolation           |
 | `src/testing/`         | HTTP integration helpers; excluded from build         |
 | `evals/`               | opt-in model-graded tests; never CI                   |

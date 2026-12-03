@@ -11,8 +11,6 @@ import {
 } from '@workspace/native-file-tools';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { resolveMachinePath } from '../machines/workspace-path';
-import { executeWebRead } from './web-read/execute';
-import { WEB_LOCATOR_IDENTITY } from './web-read/locator';
 import { type LocatorIdentity } from '../locators/locator-spelling';
 import {
   readerByScheme,
@@ -79,12 +77,6 @@ export const LOCATOR_READERS: ReadonlyArray<LocatorReader> = [
     identity: MACHINE_LOCATOR_IDENTITY,
     read: (context, call) =>
       executeMachineNative(context, call, call.input.path),
-  },
-  // The lower-cased scheme selects the branch; the branch re-parses the
-  // submitted text, which policy matched, and requests its canonical form.
-  {
-    identity: WEB_LOCATOR_IDENTITY,
-    read: (context, call) => executeWebRead(context, call),
   },
   {
     identity: ARTIFACT_LOCATOR_IDENTITY,

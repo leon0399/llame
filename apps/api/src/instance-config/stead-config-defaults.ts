@@ -4,7 +4,7 @@ import {
   type WebAdapterDefinition,
   type WebAdapterSettings,
   webAdapterDefinitions,
-} from '../tools/web-read';
+} from '../web/web-read';
 import type { SteadConfig, WebAdapterConfig } from './stead-config';
 
 export { DEFAULT_DISCOURSE_HOSTS };

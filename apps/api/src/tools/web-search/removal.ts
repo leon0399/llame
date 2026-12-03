@@ -1,5 +1,5 @@
 import { type ToolContext } from '../types';
-import { evaluateWebLocatorRead } from '../web-read/admission';
+import { evaluateWebLocatorRead } from '../../web/admission';
 import { canonicalUrl } from './output';
 
 /**

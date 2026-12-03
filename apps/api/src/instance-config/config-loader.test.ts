@@ -39,7 +39,7 @@ import {
 } from './stead-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';
 import { matchesAllowedToolId } from '../tools/tool-id';
-import { BUILT_IN_WEB_ADAPTERS } from '../tools/web-read';
+import { BUILT_IN_WEB_ADAPTERS } from '../web/web-read';
 
 // The static table, not the installed point: `it.each` reads it while the
 // file is collected, before the features install.
