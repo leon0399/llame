@@ -76,11 +76,17 @@ export function suffixSplitLocator(
   };
 }
 
+/** The part of `rest` up to the first separator: the logical authority grep never cuts at a glob. */
+export function authorityOf(rest: string): string {
+  const separator = rest.indexOf('/');
+
+  return separator === -1 ? rest : rest.slice(0, separator + 1);
+}
+
 /**
- * A parsed `<scheme>://<authority>[/<path>][:selector]` locator whose selector
- * trails the text: its canonical `resource` is rebuilt by the grammar, and its
- * authority is the part of `rest` up to the first separator, which grep never
- * cuts at a glob.
+ * A parsed `<scheme>://<authority>[/<path>][:selector]` locator. Its
+ * selector-free texts cut at the first colon of the part after the scheme,
+ * which is where the permission projection has always cut them.
  */
 export function authorityLocator(
   value: string,
@@ -88,22 +94,27 @@ export function authorityLocator(
   resource: string,
   selector: string | undefined,
 ): ParsedLocator {
-  const separator = rest.indexOf('/');
-
-  const authority = separator === -1 ? rest : rest.slice(0, separator + 1);
+  const authority = authorityOf(rest);
 
   if (selector === undefined)
     return { resource, literal: resource, withoutSelector: value, authority };
-  const selectorAt = value.length - selector.length - 1;
+  const literal = `${resource}:${selector}`;
 
   return {
-    resource,
-    literal: `${resource}:${selector}`,
-    withoutSelector: value.slice(0, selectorAt),
+    resource: cutAtRestColon(literal),
+    literal,
+    withoutSelector: cutAtRestColon(value),
     selector,
-    selectorAt,
+    selectorAt: value.length - selector.length - 1,
     authority,
   };
+}
+
+/** The text before the first colon after its `scheme://`. */
+function cutAtRestColon(text: string): string {
+  const restStart = text.indexOf('://') + 3;
+
+  return text.slice(0, restStart + text.slice(restStart).indexOf(':'));
 }
 
 /** A value its grammar refuses: matched as written, with the shared split's selector. */

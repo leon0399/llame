@@ -34,7 +34,7 @@ import { projectNativeFilePath } from '../permissions/locator-projection';
 import { type EvaluatePermissionOptions } from '../permissions/types';
 import { grepScopeSourceOf } from './grep-scopes';
 import { hostLiteralStart } from './grep-scope-shape';
-import { type LocatorIdentity } from '../locator-spelling';
+import { authorityOf, type LocatorIdentity } from '../locator-spelling';
 import { type ToolContext } from '../types';
 import {
   literalTargetPath,
@@ -103,18 +103,20 @@ export function projectGrepScope(
 /**
  * A `kb://` or `skill://` scope's prefix. The grammar's logical authority is
  * never cut: a glob in it is the reader's to refuse, and only the path part
- * holds the literal prefix. A scope the grammar refuses never reaches the
- * walk, so policy matches the text as written, as it does for a Machine one.
+ * holds the literal prefix. A scope the grammar refuses has no parsed
+ * authority, so its text is cut the same way.
  */
 export function projectAuthorityScope(
   scope: string,
   identity: LocatorIdentity,
 ): ProjectedGrepScope {
-  const authority = identity.parse(scope)?.authority;
-
-  if (authority === undefined) return { submitted: scope, prefix: scope };
   const head = scope.slice(0, scope.indexOf('://') + 3);
+
+  const authority =
+    identity.parse(scope)?.authority ?? authorityOf(scope.slice(head.length));
+
   const pathPart = scope.slice(head.length + authority.length);
+
   const prefix = `${head}${authority}${prefixOf(pathPart)}`;
 
   return { submitted: scope, prefix: projectNativeFilePath(prefix).canonical };

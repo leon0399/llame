@@ -194,6 +194,24 @@ const PROJECTION_ROWS: ReadonlyArray<ProjectionRow> = [
     'kb://',
   ],
   [
+    'kb://a:b/notes.md',
+    'scheme',
+    ['kb://a:b/notes.md', undefined],
+    ['kb://a:b/notes.md', undefined],
+    'kb://a:b/notes.md',
+    'kb://a:b/notes.md',
+  ],
+  // A colon in the Space id: the selector-free text cuts at the first colon
+  // after the scheme, not at the selector.
+  [
+    'kb://a:b/notes.md:3-5',
+    'scheme',
+    ['kb://a', undefined],
+    ['kb://a:b/notes.md:3-5', undefined],
+    'kb://a',
+    'kb://a:b/notes.md:3-5',
+  ],
+  [
     'skill://pdf/SKILL.md',
     'scheme',
     ['skill://pdf/SKILL.md', undefined],
@@ -534,6 +552,12 @@ const GREP_ROWS: ReadonlyArray<GrepRow> = [
     undefined,
   ],
   ['kb://notes/%2E/a.md', undefined, 'kb://notes/%2E/a.md', undefined],
+  // A scope its grammar refuses is still cut at the first glob, after its
+  // logical authority, which is never cut.
+  ['kb://a:b/notes.md', undefined, 'kb://a:b/notes.md', undefined],
+  ['kb://notes/../a*.md', undefined, 'kb://notes/../', undefined],
+  ['skill://pdf/../a*.md', undefined, 'skill://pdf/../', undefined],
+  ['kb://notes/a%ZZ*.md', undefined, 'kb://notes', undefined],
   ['kb://', undefined, 'kb://', undefined],
   ['skill://pdf/SKILL.md', undefined, 'skill://pdf/SKILL.md', undefined],
   [
