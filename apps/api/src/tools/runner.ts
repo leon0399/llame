@@ -34,12 +34,7 @@ import {
   type LocatorContext,
 } from './workspace-path';
 import { isMachineLocator } from '../machines/machine-locator';
-import {
-  admitSshCall,
-  isSshBash,
-  isSshRead,
-  type SshAdmission,
-} from './ssh-admission';
+import { admitSshCall, isSshBash, isSshRead, type SshAdmission } from './ssh';
 import { type EvaluatePermissionOptions } from './permissions/types';
 import { executeAdmittedTool } from './admitted-tool-execution';
 import type { PermissionDecision } from '../db/schema';

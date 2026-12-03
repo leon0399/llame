@@ -10,19 +10,19 @@ import {
   type SshClient,
   type SshResolution,
   type SshResolvedDestination,
-} from '../ssh/ssh-client';
-import { bashTool } from './bash';
-import { nativeReadTool } from './native-files';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
-import { runTool } from './runner';
+} from '../../ssh/ssh-client';
+import { bashTool } from '../bash';
+import { nativeReadTool } from '../native-files';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
+import { runTool } from '../runner';
 import {
   admitSshBash,
   admitSshRead,
   isSshBash,
   type SshAdmission,
 } from './ssh-admission';
-import { type Tool, type ToolContext } from './types';
+import { type Tool, type ToolContext } from '../types';
 
 const RESOLVED: SshResolvedDestination = {
   user: 'box',

@@ -23,20 +23,20 @@
 
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { managedEnvironmentCollision } from './bash-contract';
+import { managedEnvironmentCollision } from '../bash-contract';
 
 import {
   formatSshLocator,
   isSshLocator,
   parseSshLocator,
   type SshPathLocator,
-} from '../ssh/ssh-locator';
-import { type SshResolvedDestination } from '../ssh/ssh-client';
-import { admitPermission } from './permissions/admit';
-import { withoutReadSelector } from './permissions/locator-projection';
+} from '../../ssh/ssh-locator';
+import { type SshResolvedDestination } from '../../ssh/ssh-client';
+import { admitPermission } from '../permissions/admit';
+import { withoutReadSelector } from '../permissions/locator-projection';
 import { sshUnavailableResult } from './ssh-results';
-import { type Tool, type ToolContext, type ToolResult } from './types';
-import type { PermissionDecision } from '../db/schema';
+import { type Tool, type ToolContext, type ToolResult } from '../types';
+import type { PermissionDecision } from '../../db/schema';
 
 const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 

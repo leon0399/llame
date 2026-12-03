@@ -1,16 +1,16 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../db/tenant-db.service';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
+import { type Db } from '../../db/tenant-db.service';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
 import {
   type SshBinding,
   type SshClient,
   type SshRunOutcome,
   type SshRunRequest,
-} from '../ssh/ssh-client';
+} from '../../ssh/ssh-client';
 import { decodeUtf8, executeSshBash } from './ssh-bash';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 
 const BINDING: SshBinding = {
   destination: 'box',

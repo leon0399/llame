@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { executeSshBash } from './ssh-bash';
+import { executeSshBash } from './ssh';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { isNativeFileTool } from './native-files';

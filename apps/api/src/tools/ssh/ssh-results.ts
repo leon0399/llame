@@ -1,9 +1,9 @@
 import {
   sshUnavailableMessage,
   type SshOperationFailureReason,
-} from '../ssh/ssh-client';
-import { type SshUnsupportedHostCause } from '../ssh/ssh-read-failure';
-import { type ToolResult } from './types';
+} from '../../ssh/ssh-client';
+import { type SshUnsupportedHostCause } from '../../ssh/ssh-read-failure';
+import { type ToolResult } from '../types';
 
 /** The typed refusal for an SSH connection that could not run or be resolved. */
 export function sshUnavailableResult(
