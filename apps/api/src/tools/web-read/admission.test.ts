@@ -8,12 +8,11 @@ import {
   type ToolPermissionMap,
 } from '../permissions/types';
 import { type ToolContext } from '../types';
-import {
-  createAddressAdmission,
-  createDerivedAdmission,
-  type DerivedDecision,
-  type DerivedLocatorKind,
-} from './admission';
+import { createAddressAdmission, createDerivedAdmission } from './admission';
+import type {
+  DerivedDecision,
+  DerivedLocatorKind,
+} from '../permissions/derived-decision';
 import type { PermissionDecision } from '../../db/schema';
 
 const POLICY_ID = 'test-policy';

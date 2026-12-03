@@ -52,11 +52,13 @@ import { type GitSnapshotService } from '../git-state/git-snapshot.service';
 import { normalizeGitState } from '../git-state/git-state-normalize';
 import { type GitObservation } from '../git-state/git-state-view';
 import { compileToolPermissionMap } from '../tools/permissions';
-import { type CompiledPolicy } from '../tools/permissions';
+import {
+  type CompiledPolicy,
+  type DerivedDecisionRecord,
+} from '../tools/permissions';
 import {
   createAddressAdmission,
   createDerivedAdmission,
-  type DerivedDecisionRecord,
 } from '../tools/web-read';
 import {
   nativeEditTool,

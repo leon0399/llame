@@ -27,7 +27,7 @@ import { type WebSearchConfig } from '../instance-config/web-search-config';
 import { type CompiledPolicy } from './permissions/types';
 import { type WorkspaceRootCell } from '../machines/workspace-path';
 import { type AttemptToolAdditions } from './attempt-tool-additions';
-import { type DerivedDecision } from './web-read/admission';
+import { type DerivedDecision } from './permissions/derived-decision';
 import { type ModelClientFactory } from '../models/models.service';
 import { type DecisionJudge } from '../decisions/decisions.service';
 import { type ToolMediaStore } from '../media/tool-media-store';

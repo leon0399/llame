@@ -51,20 +51,13 @@ const TOOL_CODE = [
 // only shrinks: remove an edge when it is gone, and never add one. Move what
 // the core needs into the Tool contract instead.
 const KNOWN_CORE_TOOL_EDGES = {
-  "runs/assistant-transcript.ts": ["tools/web-read.ts"],
-  "runs/execution/append-derived-decision.ts": ["tools/web-read.ts"],
   "runs/execution/attempt-context-preparation.service.ts": [
     "tools/web-search.ts",
   ],
-  "runs/execution/attempt-instruction-files.service.ts": ["tools/web-read.ts"],
-  "runs/execution/attempt-system-reads.service.ts": ["tools/web-read.ts"],
-  "runs/run-event-payload.ts": ["tools/web-read.ts"],
   "runs/run-execution.service.ts": [
     "tools/bash-limits.ts",
     "tools/bash-target.ts",
-    "tools/web-read.ts",
   ],
-  "tools/permissions/locator-projection.ts": ["tools/web-read/locator.ts"],
 };
 
 const escapePath = (file) => file.replaceAll(".", String.raw`\.`);

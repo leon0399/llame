@@ -1,5 +1,5 @@
 import { REJECTED_HOP_MESSAGE } from '../permissions/messages';
-import type { DerivedLocatorKind } from './admission';
+import type { DerivedLocatorKind } from '../permissions/derived-decision';
 import type { WebFetchFailure, WebResponse } from './http-client';
 import {
   passesQualityGate,

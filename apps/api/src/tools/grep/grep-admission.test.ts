@@ -8,7 +8,7 @@ import {
 } from './grep-admission';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
-import { type DerivedDecision } from '../web-read/admission';
+import { type DerivedDecision } from '../permissions/derived-decision';
 import { type ToolContext } from '../types';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
 

@@ -26,7 +26,7 @@ import {
 } from '../tools/permissions';
 import type { RunEvent } from '../db/schema';
 import type { ToolResult } from '../tools/types';
-import type { DerivedDecisionRecord } from '../tools/web-read';
+import type { DerivedDecisionRecord } from '../tools/permissions';
 
 const RUN_ID = '11111111-1111-4111-8111-111111111111';
 const timestamp = new Date('2026-09-02T12:00:00.000Z');

@@ -1,7 +1,7 @@
 import type {
   DerivedDecision,
   DerivedDecisionRecord,
-} from '../../tools/web-read';
+} from '../../tools/permissions';
 import {
   MAX_ADDRESS_DECISIONS,
   MAX_DERIVED_DECISIONS,

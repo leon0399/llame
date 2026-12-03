@@ -13,9 +13,6 @@ export { parseRewriteTarget } from './web-read/adapters/rewrite-target';
 export {
   createAddressAdmission,
   createDerivedAdmission,
-  isDerivedLocatorKind,
-  type DerivedDecision,
-  type DerivedDecisionRecord,
 } from './web-read/admission';
 
 export type {

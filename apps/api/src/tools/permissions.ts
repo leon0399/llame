@@ -6,6 +6,12 @@ export {
   type AdmissionMode,
 } from './permissions/admit';
 
+export {
+  isDerivedLocatorKind,
+  type DerivedDecision,
+  type DerivedDecisionRecord,
+} from './permissions/derived-decision';
+
 export { compileToolPermissionMap } from './permissions/compile-permissions';
 
 export { compileRegexMatcher } from './permissions/matcher';

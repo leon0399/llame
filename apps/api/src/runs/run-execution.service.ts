@@ -263,12 +263,11 @@ import {
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
-import { type CompiledPolicy } from '../tools/permissions';
-
 import {
+  type CompiledPolicy,
   type DerivedDecision,
   type DerivedDecisionRecord,
-} from '../tools/web-read';
+} from '../tools/permissions';
 
 import {
   ORIGIN_INSTRUCTIONS,
