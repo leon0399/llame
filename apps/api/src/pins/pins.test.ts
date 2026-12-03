@@ -4,7 +4,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { TenantDbService } from '../db/tenant-db.service';
 import { PinsController } from './pins.controller';
-import { PinsService } from './pins.service';
+import { PinsService } from './pinning/pins.service';
 import { PinReorderMismatchError, type PinnedRow } from './pins-repository';
 import { ReorderPinsDto, toPinnedItemResponse } from './dto/pins.dto';
 

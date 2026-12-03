@@ -4,15 +4,15 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { type PinItemType } from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { pgErrorCode } from '../db/pg-error';
+import { type PinItemType } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { pgErrorCode } from '../../db/pg-error';
 import {
   PinReorderMismatchError,
   PinsRepository,
   type PinOrderItem,
   type PinnedRow,
-} from './pins-repository';
+} from '../pins-repository';
 
 @Injectable()
 export class PinsService {
