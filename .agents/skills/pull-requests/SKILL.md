@@ -21,8 +21,8 @@ criterion; a step is done only when that criterion holds on the current head.
    Done when the draft exists against the correct base and its Project item
    reads back as `In progress` (a proposal: `Design`).
 2. **Write the body.** Read [references/drafting.md](references/drafting.md).
-   Done when Summary shows the shape of the change, Evidence shows a before
-   and an after, Merge danger names the door and the blast radius, every other
+   Done when Summary states the concern and, beyond a one-line fix, shows the
+   shape of the change, Evidence shows a before and an after, Merge danger names the door and the blast radius, every other
    section is filled from the diff or deleted, and every ticked item was
    verified.
 3. **Self-review and green CI.** Review the parent-relative diff against

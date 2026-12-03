@@ -14,7 +14,8 @@ Skip preambles and keep prose brief. Use the terms of
 ## Summary
 
 Open with the concern in 1–3 sentences: what and why. Then pick the smallest
-view that makes the key point clear.
+view that makes the key point clear. The names and paths in the examples
+below are illustrative.
 
 **Pseudocode** shows logic or an algorithm:
 
@@ -112,8 +113,8 @@ A call-tree change:
 +    expandPromptImports
      enqueueRun
 -  streamRunEvents
-+  streamRunEvents
-+    replayFromSequence
++  replayRunEvents
++    readFromSequence
 ```
 
 A state or control-flow change:
