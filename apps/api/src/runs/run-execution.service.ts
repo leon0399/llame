@@ -152,7 +152,6 @@ import { RunningReplyRepository } from '../chats/running-reply-repository';
 import {
   CompactionService,
   type CompactionCapability,
-  type CompactionSummary,
 } from '../compaction/compaction.service';
 
 import {
@@ -473,6 +472,7 @@ import { RunSuspension } from './execution/run-suspension.service';
 import { CompactionBoundary } from './execution/compaction-boundary.service';
 import { WakeBoundary } from './execution/wake-boundary.service';
 import { CompactionTrigger } from './execution/compaction-trigger.service';
+import { CompactionCompletion } from './execution/compaction-completion.service';
 
 import {
   RunSettlement,
@@ -489,6 +489,7 @@ import { requestMessages } from './request-messages';
 
 import {
   NATIVE_MUTATION_ABORT_REASON,
+  abortedRunMessage,
   expiredRunMessage,
   classifyAbortedRun,
 } from './run-abort-classification';
@@ -527,6 +528,8 @@ export { CompactionBoundary } from './execution/compaction-boundary.service';
 export { WakeBoundary } from './execution/wake-boundary.service';
 
 export { CompactionTrigger } from './execution/compaction-trigger.service';
+
+export { CompactionCompletion } from './execution/compaction-completion.service';
 
 export { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 
@@ -693,18 +696,6 @@ export type AttemptPromptInputs = {
 
 export type AttemptPromptContext = AttemptPromptInputs & {
   systemPrompt: string;
-};
-
-type CompactionCompletionInput = {
-  runId: string;
-  chatId: string;
-  userId: string;
-  attemptId: string;
-  expectedQueueIdentity: NonNullable<FinishRunInput['expectedQueueIdentity']>;
-  summary: CompactionSummary | undefined;
-  abortSignal: AbortSignal;
-  focus: string | null;
-  quotaRequest?: QuotaRequestState;
 };
 
 function startsAutomaticCompaction(
@@ -1194,6 +1185,7 @@ export class RunExecutionService {
     private readonly compactionBoundary: CompactionBoundary,
     private readonly wakeBoundary: WakeBoundary,
     private readonly compactionTrigger: CompactionTrigger,
+    private readonly compactionCompletion: CompactionCompletion,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1293,125 +1285,16 @@ export class RunExecutionService {
     return this.compactionBoundary.recordModelRetry(input, retry);
   }
 
+  completeCompactionRun(
+    input: Parameters<CompactionCompletion['completeCompactionRun']>[0],
+  ): ReturnType<CompactionCompletion['completeCompactionRun']> {
+    return this.compactionCompletion.completeCompactionRun(input);
+  }
+
   suspendCompactionForQuota(
     input: Parameters<RunSuspension['suspendCompactionForQuota']>[0],
   ): ReturnType<RunSuspension['suspendCompactionForQuota']> {
     return this.runSuspension.suspendCompactionForQuota(input);
-  }
-
-  async completeCompactionRun(
-    input: CompactionCompletionInput,
-  ): Promise<FinishRunResult> {
-    const digestCandidate =
-      await this.compactionCheckpoints.resolveCompactionDigest(input);
-
-    if (input.abortSignal.aborted) {
-      return this.settleCompactionAbort(input);
-    }
-
-    const result = await retryAbortedTransaction(() =>
-      this.tenantDb.runAs(input.userId, async (tx) => {
-        const fenced = await new RunsRepository(tx).updateForAttempt(
-          input.runId,
-          input.userId,
-          input.attemptId,
-          { activeAttemptId: input.attemptId },
-        );
-
-        if (!fenced) return { outcome: 'lost' as const };
-
-        if (input.abortSignal.aborted) {
-          const status = classifyAbortedRun(input.abortSignal);
-          const message = this.abortedRunMessage(status, input.abortSignal);
-
-          return this.runSettlement.finishRunInTransaction(tx, {
-            runId: input.runId,
-            userId: input.userId,
-            status,
-            attemptId: input.attemptId,
-            expectedQueueIdentity: input.expectedQueueIdentity,
-            runPayload: { status, message },
-            error: { message },
-          });
-        }
-
-        const status =
-          fenced.cancelRequestedAt === null ? 'completed' : 'cancelled';
-
-        if (status === 'completed' && input.summary !== undefined) {
-          await this.compactionCheckpoints.publishCompactionCheckpoint(
-            tx,
-            {
-              runId: input.runId,
-              chatId: input.chatId,
-              userId: input.userId,
-              summary: input.summary,
-              focus: input.focus,
-            },
-            digestCandidate,
-          );
-        }
-
-        if (status === 'completed') {
-          await this.runSettlement.appendQuotaRecovered(
-            tx,
-            input.runId,
-            input.quotaRequest,
-          );
-        }
-
-        const finish = await this.runSettlement.finishRunInTransaction(tx, {
-          runId: input.runId,
-          userId: input.userId,
-          status,
-          attemptId: input.attemptId,
-          expectedQueueIdentity: input.expectedQueueIdentity,
-          runPayload: { status },
-          ...(status === 'cancelled' && {
-            error: { message: 'Run was cancelled.' },
-          }),
-        });
-
-        if (
-          finish.outcome === 'won' &&
-          finish.promoted === undefined &&
-          status === 'completed'
-        ) {
-          await this.jobNoticeRuns?.startAfterRunCompletion(tx, {
-            chatId: input.chatId,
-            ownerUserId: input.userId,
-          });
-        }
-
-        return finish;
-      }),
-    );
-
-    if (result.outcome === 'won' && result.promoted && this.runDispatch) {
-      await this.runSettlement.dispatchPromotedRun(
-        this.runDispatch,
-        result.promoted,
-      );
-    }
-
-    return result;
-  }
-
-  private async settleCompactionAbort(
-    input: CompactionCompletionInput,
-  ): Promise<FinishRunResult> {
-    const status = classifyAbortedRun(input.abortSignal);
-    const message = this.abortedRunMessage(status, input.abortSignal);
-
-    return this.settleTerminalRun({
-      userId: input.userId,
-      runId: input.runId,
-      status,
-      attemptId: input.attemptId,
-      expectedQueueIdentity: input.expectedQueueIdentity,
-      runPayload: { status, message },
-      error: { message },
-    });
   }
 
   private async readQuotaClaim(
@@ -1465,7 +1348,7 @@ export class RunExecutionService {
 
         if (input.abortSignal?.aborted) {
           const status = classifyAbortedRun(input.abortSignal);
-          const message = this.abortedRunMessage(status, input.abortSignal);
+          const message = abortedRunMessage(status, input.abortSignal);
 
           const finished = await runs.markFinished(
             input.runId,
@@ -1527,7 +1410,7 @@ export class RunExecutionService {
               tx,
               cancelled,
               'cancelled',
-              this.abortedRunMessage('cancelled', input.abortSignal),
+              abortedRunMessage('cancelled', input.abortSignal),
             ),
           };
         }
@@ -1892,7 +1775,7 @@ export class RunExecutionService {
       }
 
       if (error instanceof CancellationRecordedError) {
-        const message = this.abortedRunMessage('cancelled', undefined);
+        const message = abortedRunMessage('cancelled', undefined);
         await this.settleTerminalRun({
           userId: run.userId,
           runId: run.runId,
@@ -4953,7 +4836,7 @@ export class RunExecutionService {
             : 'cancelled';
 
           const message = input.abortSignal?.aborted
-            ? this.abortedRunMessage(status, input.abortSignal)
+            ? abortedRunMessage(status, input.abortSignal)
             : 'Run was cancelled.';
 
           const telemetry = buildAssistantTelemetry(
@@ -5017,7 +4900,7 @@ export class RunExecutionService {
         if (cancelRequested || input.abortSignal?.aborted) {
           const status = classifyAbortedRun(input.abortSignal);
 
-          const message = this.abortedRunMessage(status, input.abortSignal);
+          const message = abortedRunMessage(status, input.abortSignal);
 
           const telemetry = buildAssistantTelemetry(null, 'aborted');
           await this.settleTerminalRun({
@@ -6190,24 +6073,6 @@ export class RunExecutionService {
   }
 
   /**
-   * The terminal message an aborted run settles with. The expired text comes
-   * from the abort REASON (budget vs. execution ceiling), never from the
-   * status alone — both settle as run.expired, but only a configured budget
-   * may be named.
-   */
-  private abortedRunMessage(
-    status: 'cancelled' | 'expired' | 'failed',
-    signal: AbortSignal | undefined,
-  ): string {
-    if (status === 'failed')
-      return 'Native mutation outcome is unknown; inspect the file before a new attempt.';
-
-    return status === 'expired'
-      ? expiredRunMessage(signal)
-      : 'Run was cancelled before model inference.';
-  }
-
-  /**
    * Finalizes the reply of a Run the claim transaction just ended, and
    * records its terminal event. Returns the reply it wrote, so the caller
    * touches and reindexes the chat once the claim commits.
@@ -6277,7 +6142,7 @@ export class RunExecutionService {
     attemptId: string,
   ): Promise<never> {
     const status = classifyAbortedRun(input.abortSignal);
-    const message = this.abortedRunMessage(status, input.abortSignal);
+    const message = abortedRunMessage(status, input.abortSignal);
 
     const finish = await this.finishRunWithoutCollector({
       userId: input.userId,

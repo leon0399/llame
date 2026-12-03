@@ -31914,7 +31914,7 @@ describe('RunExecutionService compaction aborts', () => {
     });
 
     const settleTerminalRun = vi
-      .spyOn(service, 'settleTerminalRun')
+      .spyOn(service['runSettlement'], 'settleTerminalRun')
       .mockResolvedValue({ outcome: 'won' });
 
     const createCheckpoint = vi.spyOn(
@@ -31955,7 +31955,7 @@ describe('RunExecutionService compaction aborts', () => {
     const { service } = makeExecutionService();
 
     const settleTerminalRun = vi
-      .spyOn(service, 'settleTerminalRun')
+      .spyOn(service['runSettlement'], 'settleTerminalRun')
       .mockResolvedValue({ outcome: 'won' });
 
     const queueIdentity = { currentJobId: null, wakeGeneration: 0 };

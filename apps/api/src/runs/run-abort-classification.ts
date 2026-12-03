@@ -44,3 +44,21 @@ export function classifyAbortedRun(
     ? 'expired'
     : 'cancelled';
 }
+
+/**
+ * The terminal message an aborted run settles with. The expired text comes
+ * from the abort REASON (budget vs. execution ceiling), never from the
+ * status alone — both settle as run.expired, but only a configured budget
+ * may be named.
+ */
+export function abortedRunMessage(
+  status: 'cancelled' | 'expired' | 'failed',
+  signal: AbortSignal | undefined,
+): string {
+  if (status === 'failed')
+    return 'Native mutation outcome is unknown; inspect the file before a new attempt.';
+
+  return status === 'expired'
+    ? expiredRunMessage(signal)
+    : 'Run was cancelled before model inference.';
+}
