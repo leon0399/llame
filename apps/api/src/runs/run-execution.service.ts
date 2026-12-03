@@ -232,7 +232,11 @@ import {
 import { appendDerivedDecision } from './execution/append-derived-decision';
 
 import {
-  runningReplyUsage,
+  ReplyAlreadyCompletedError,
+  resetRunningReply,
+} from './execution/reset-running-reply';
+
+import {
   turnStatusForTerminalRun,
   type AssistantTurnTelemetry,
   type AssistantTurnWrite,
@@ -841,17 +845,6 @@ export type AttemptRun = {
   result: ModelStreamResult;
   nextCall: () => Promise<AttemptRun> | undefined;
 };
-
-/**
- * The dispatch found the reply already completed: a salvaged answer stored it
- * while the Run stayed live. The dispatch transaction rolls back on it.
- */
-class ReplyAlreadyCompletedError extends Error {
-  constructor(readonly runId: string) {
-    super(`Run ${runId} already has a completed reply.`);
-    this.name = 'ReplyAlreadyCompletedError';
-  }
-}
 
 /**
  * The dispatch found a cancellation recorded on the Run: no request of this
@@ -6207,7 +6200,7 @@ export class RunExecutionService {
 
         // The reply belongs to a dispatched attempt; this attempt delivers
         // instead of dispatching, so it takes that ownership in its own write.
-        await this.resetRunningReply(tx, input);
+        await resetRunningReply(tx, input);
 
         return deliverPendingSteering(tx, {
           run: { runId: input.run.runId, userId: input.run.userId },
@@ -6644,40 +6637,6 @@ export class RunExecutionService {
   }
 
   /**
-   * Creates or resets the reply as this attempt's `running` usage. A dispatch
-   * and a boundary delivery both need it: whichever write reaches the reply
-   * first owns it, and the delivered segment's dispatch owns the next one.
-   */
-  private async resetRunningReply(
-    tx: Db,
-    input: {
-      run: Pick<
-        ExecuteRunInput,
-        'runId' | 'chatId' | 'userId' | 'followUpAction' | 'userMessage'
-      >;
-      attemptId: string;
-      modelId: string;
-      effort: string | undefined;
-      permissionMode: PermissionMode;
-    },
-  ): Promise<void> {
-    const reply = await new RunningReplyRepository(tx).upsertRunningReply({
-      chatId: input.run.chatId,
-      inReplyTo: input.run.userMessage.id,
-      usage: runningReplyUsage({
-        runId: input.run.runId,
-        attemptId: input.attemptId,
-        modelId: input.modelId,
-        effort: input.effort,
-        permissionMode: input.permissionMode,
-      }),
-      followUpAction: input.run.followUpAction ?? null,
-    });
-
-    if (!reply) throw new ReplyAlreadyCompletedError(input.run.runId);
-  }
-
-  /**
    * The attempt's dispatch transaction (design D1), in the worker's lock
    * order: the run fence with this attempt's availability record, the
    * accepted-turn items on the triggering user row, the reply created or reset
@@ -6803,7 +6762,7 @@ export class RunExecutionService {
     if (!stored.applied) throw new RunNotRunnableError(run.runId);
 
     // The reset drops an earlier attempt's output and in-Run items together.
-    await this.resetRunningReply(tx, {
+    await resetRunningReply(tx, {
       run,
       attemptId: input.attemptId,
       modelId: input.modelId,
