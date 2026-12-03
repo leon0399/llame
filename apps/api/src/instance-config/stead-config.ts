@@ -476,19 +476,30 @@ function exhaustive<const Names extends ReadonlyArray<NativeWebAdapterUse>>(
   return names;
 }
 
-export type BuiltInWebAdapterName = (typeof BUILT_IN_WEB_ADAPTER_NAMES)[number];
+/** An adapter a file declares: its key is the id, and `use` states the kind. */
+export type RawRewriteDeclaration = {
+  use: 'rewrite';
+  hosts: Array<string>;
+  pathPattern?: string;
+  target: string;
+};
 
-/** The still-uninterpolated `tools.webAdapters` once schema-validated. */
+/**
+ * The still-uninterpolated `tools.webAdapters` once schema-validated: a map
+ * keyed by adapter name. A built-in name holds a boolean or its settings, and
+ * any other name holds a declaration.
+ */
 export type RawWebAdapters =
   | false
   | {
-      disabled?: Array<BuiltInWebAdapterName>;
-      github?: { token?: string };
-      discourse?: { hosts: Array<string> };
-      rewrites?: Record<
-        string,
-        { hosts: Array<string>; pathPattern?: string; target: string }
-      >;
+      github?: boolean | { token?: string };
+      discourse?: boolean | { hosts?: Array<string> };
+      [name: string]:
+        | boolean
+        | { token?: string }
+        | { hosts?: Array<string> }
+        | RawRewriteDeclaration
+        | undefined;
     };
 
 /**

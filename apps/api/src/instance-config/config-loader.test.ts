@@ -1261,6 +1261,7 @@ describe('loadInstanceConfig — tools.bash.backgroundAfterSeconds', () => {
 
 describe('loadInstanceConfig — tools.webAdapters', () => {
   type RewriteOverrides = Partial<{
+    readonly use: string;
     readonly hosts: Array<string>;
     readonly pathPattern: string;
     readonly target: string;
@@ -1269,6 +1270,7 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
 
   function rewrite(overrides: RewriteOverrides = {}) {
     return {
+      use: 'rewrite',
       hosts: ['x.com'],
       target: 'https://x.pcstyle.dev{path}',
       ...overrides,
@@ -1278,6 +1280,7 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
   type WebAdaptersInput =
     | string
     | boolean
+    | null
     | Array<WebAdaptersInput>
     | { [key: string]: WebAdaptersInput };
 
@@ -1285,7 +1288,7 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     writeConfig(JSON.stringify({ tools: { webAdapters } }));
   }
 
-  function builtInIds(): Array<string> {
+  function resolvedIds(): Array<string> {
     return loadInstanceConfig().tools.webAdapters.map((adapter) => adapter.id);
   }
 
@@ -1320,7 +1323,7 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     expect(loadInstanceConfig().tools.webAdapters).toEqual(
       BUILT_IN_DEFAULTS.tools.webAdapters,
     );
-    expect(builtInIds()).toHaveLength(18);
+    expect(resolvedIds()).toHaveLength(18);
   });
 
   it('resolves false to no adapter at all', () => {
@@ -1328,20 +1331,8 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     expect(loadInstanceConfig().tools.webAdapters).toEqual([]);
   });
 
-  it('turns off exactly the built-ins named in disabled', () => {
-    configure({ disabled: ['linkedin', 'npm'] });
-
-    expect(builtInIds()).toEqual(
-      BUILT_IN_WEB_ADAPTER_NAMES.filter(
-        (name) => name !== 'linkedin' && name !== 'npm',
-      ),
-    );
-  });
-
-  it('rejects an unknown or repeated name in disabled', () => {
-    configure({ disabled: ['nitter'] });
-    expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters/);
-    configure({ disabled: ['npm', 'npm'] });
+  it('rejects true for the whole family', () => {
+    configure(true);
     expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters/);
   });
 
@@ -1352,9 +1343,48 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters/);
   });
 
-  it('rejects an unknown key under webAdapters', () => {
+  it('turns off exactly the built-ins set to false', () => {
+    configure({ linkedin: false, npm: false });
+
+    expect(resolvedIds()).toEqual(
+      BUILT_IN_WEB_ADAPTER_NAMES.filter(
+        (name) => name !== 'linkedin' && name !== 'npm',
+      ),
+    );
+  });
+
+  it('keeps a built-in set to true', () => {
+    configure({ npm: true });
+
+    expect(loadInstanceConfig().tools.webAdapters).toEqual(
+      BUILT_IN_DEFAULTS.tools.webAdapters,
+    );
+  });
+
+  it.each(BUILT_IN_WEB_ADAPTER_NAMES)('turns %s off with false', (name) => {
+    configure({ [name]: false });
+
+    expect(resolvedIds()).toEqual(
+      BUILT_IN_WEB_ADAPTER_NAMES.filter((builtIn) => builtIn !== name),
+    );
+  });
+
+  it('rejects a settings object on a built-in that takes none', () => {
     configure({ npm: {} });
-    expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters/);
+    expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters\/npm/);
+    configure({ linkedin: { hosts: ['www.linkedin.com'] } });
+    expect(() => loadInstanceConfig()).toThrow(
+      /\/tools\/webAdapters\/linkedin/,
+    );
+  });
+
+  it.each([true, {}])('turns github on without a token for %j', (value) => {
+    configure({ github: value });
+
+    expect(loadInstanceConfig().tools.webAdapters).toContainEqual({
+      id: 'github',
+      use: 'github',
+    });
   });
 
   it('resolves a GitHub token from an environment interpolation', () => {
@@ -1377,15 +1407,6 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     expect(message).not.toContain(literalToken);
   });
 
-  it('rejects a literal GitHub token while the adapter is disabled', () => {
-    configure({
-      disabled: ['github'],
-      github: { token: 'literal-github-token' },
-    });
-
-    expect(loadError()).toContain('tools.webAdapters.github.token');
-  });
-
   it('rejects an empty GitHub token resolution', () => {
     process.env.EMPTY_TOKEN = '';
     configure({ github: { token: '{env:EMPTY_TOKEN}' } });
@@ -1399,6 +1420,19 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
       /\/tools\/webAdapters\/github\/headers/,
     );
   });
+
+  it.each([true, {}])(
+    'keeps the default Discourse forum list for %j',
+    (value) => {
+      configure({ discourse: value });
+
+      expect(loadInstanceConfig().tools.webAdapters).toContainEqual({
+        id: 'discourse',
+        use: 'discourse',
+        hosts: DEFAULT_DISCOURSE_HOSTS,
+      });
+    },
+  );
 
   it('replaces the default Discourse forum list', () => {
     configure({ discourse: { hosts: ['meta.discourse.org'] } });
@@ -1424,11 +1458,10 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
 
   it('declares a rewrite before the enabled built-ins, in file order', () => {
     configure({
-      disabled: ['luma'],
-      rewrites: {
-        x: rewrite({ pathPattern: '^/[^/]+/status/\\d+$' }),
-        mirror: rewrite({ hosts: ['y.com'] }),
-      },
+      github: {},
+      x: rewrite({ pathPattern: '^/[^/]+/status/\\d+$' }),
+      luma: false,
+      mirror: rewrite({ hosts: ['y.com'] }),
     });
 
     const adapters = loadInstanceConfig().tools.webAdapters;
@@ -1453,31 +1486,80 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     );
   });
 
-  it('keeps a rewrite when every built-in is disabled', () => {
+  it('keeps a declared rewrite when every built-in is off', () => {
     configure({
-      disabled: [...BUILT_IN_WEB_ADAPTER_NAMES],
-      rewrites: { x: rewrite() },
+      ...Object.fromEntries(
+        BUILT_IN_WEB_ADAPTER_NAMES.map((name) => [name, false]),
+      ),
+      x: rewrite(),
     });
 
-    expect(builtInIds()).toEqual(['x']);
+    expect(resolvedIds()).toEqual(['x']);
   });
 
-  it('rejects a rewrite key that names a built-in adapter', () => {
-    configure({ rewrites: { npm: rewrite() } });
-    expect(loadError()).toContain('tools.webAdapters.rewrites.npm');
-  });
+  it.each([false, true])(
+    'rejects %j under a name that is not built in, naming the key',
+    (value) => {
+      configure({ linkdin: value });
+      expect(loadError()).toBe(
+        'tools.webAdapters.linkdin: linkdin is not a built-in adapter name; declare an adapter with an object that sets use to "rewrite"',
+      );
+    },
+  );
 
-  it('rejects an id or use field inside a rewrite', () => {
-    configure({ rewrites: { x: { ...rewrite(), use: 'rewrite' } } });
+  it('rejects a declaration without use', () => {
+    configure({
+      x: { hosts: ['x.com'], target: 'https://x.pcstyle.dev{path}' },
+    });
     expect(() => loadInstanceConfig()).toThrow(
-      /\/tools\/webAdapters\/rewrites\/x\/use/,
+      /\/tools\/webAdapters\/x: must have required property 'use'/,
     );
   });
 
-  it('rejects unknown rewrite fields', () => {
-    configure({ rewrites: { x: rewrite({ headers: {} }) } });
+  it('rejects a use value other than rewrite', () => {
+    configure({ x: rewrite({ use: 'github' }) });
+    expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters\/x\/use/);
+  });
+
+  it.each(['github', 'linkedin'])(
+    'rejects use on the built-in name %s, naming the key',
+    (name) => {
+      configure({ [name]: rewrite() });
+      expect(loadError()).toBe(
+        `tools.webAdapters.${name}: ${name} is a built-in adapter name and takes no use; declare your adapter under another name`,
+      );
+    },
+  );
+
+  it('rejects the old disabled and rewrites keys', () => {
+    configure({ disabled: ['linkedin'] });
+    expect(loadError()).toContain('tools.webAdapters.disabled');
+    configure({
+      rewrites: { x: { hosts: ['x.com'], target: 'https://m.test{path}' } },
+    });
     expect(() => loadInstanceConfig()).toThrow(
-      /\/tools\/webAdapters\/rewrites\/x\/headers/,
+      /\/tools\/webAdapters\/rewrites/,
+    );
+  });
+
+  it.each(['1x', 'a'.repeat(57), 'x.y', '{env:ADAPTER_ID}'])(
+    'rejects the declared name %s',
+    (name) => {
+      configure({ [name]: rewrite() });
+      expect(() => loadInstanceConfig()).toThrow(/\/tools\/webAdapters/);
+    },
+  );
+
+  it('accepts a declared name of 56 characters', () => {
+    const name = `a${'b'.repeat(55)}`;
+    configure({ [name]: rewrite() });
+    expect(resolvedIds()[0]).toBe(name);
+  });
+
+  it('rejects unknown rewrite fields', () => {
+    configure({ x: rewrite({ headers: {} }) });
+    expect(() => loadInstanceConfig()).toThrow(
+      /\/tools\/webAdapters\/x\/headers/,
     );
   });
 
@@ -1486,55 +1568,34 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     ['target', { target: 'https://example.test/{env:HOST}' }],
     ['pathPattern', { pathPattern: '{env:HOST}' }],
   ])('rejects interpolation syntax in rewrite %s', (field, override) => {
-    configure({ rewrites: { x: rewrite(override) } });
-    expect(loadError()).toContain(`tools.webAdapters.rewrites.x.${field}`);
-  });
-
-  it('names the exact rewrite key when interpolation is rejected', () => {
-    configure({ rewrites: { '{env:ADAPTER_ID}': rewrite() } });
-    expect(loadError()).toBe(
-      'tools.webAdapters.rewrites.{env:ADAPTER_ID}: interpolation syntax is not allowed',
-    );
+    configure({ x: rewrite(override) });
+    expect(loadError()).toContain(`tools.webAdapters.x.${field}`);
   });
 
   it.each(['X.com', 'x.com:443', 'x.com.', 'Stryker was here!'])(
     'rejects non-canonical rewrite host %s',
     (host) => {
-      configure({ rewrites: { x: rewrite({ hosts: [host] }) } });
-      expect(loadError()).toContain('tools.webAdapters.rewrites.x.hosts[0]');
+      configure({ x: rewrite({ hosts: [host] }) });
+      expect(loadError()).toContain('tools.webAdapters.x.hosts[0]');
     },
   );
 
   it.each([String.raw`^(a)\1$`, 'a'.repeat(4097)])(
     'rejects invalid or over-limit rewrite pathPattern %s',
     (pathPattern) => {
-      configure({ rewrites: { x: rewrite({ pathPattern }) } });
+      configure({ x: rewrite({ pathPattern }) });
       expect(() => loadInstanceConfig()).toThrow(/pathPattern/);
     },
   );
 
   it('wraps an invalid pathPattern as an InstanceConfigError', () => {
-    configure({
-      rewrites: { x: rewrite({ pathPattern: String.raw`^(a)\1$` }) },
-    });
+    configure({ x: rewrite({ pathPattern: String.raw`^(a)\1$` }) });
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
   });
 
   it('rejects an invalid rewrite target at boot', () => {
-    configure({ rewrites: { x: rewrite({ target: 'file:///tmp/x' }) } });
-    expect(loadError()).toContain('tools.webAdapters.rewrites.x.target');
-  });
-
-  it('rejects a rewrite key longer than the model-visible note bound', () => {
-    configure({ rewrites: { ['a'.repeat(57)]: rewrite() } });
-    expect(() => loadInstanceConfig()).toThrow(
-      /\/tools\/webAdapters\/rewrites/u,
-    );
-  });
-
-  it.each(BUILT_IN_WEB_ADAPTER_NAMES)('accepts %s in disabled', (name) => {
-    configure({ disabled: [name] });
-    expect(builtInIds()).not.toContain(name);
+    configure({ x: rewrite({ target: 'file:///tmp/x' }) });
+    expect(loadError()).toContain('tools.webAdapters.x.target');
   });
 });
 

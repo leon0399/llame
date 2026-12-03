@@ -1,5 +1,6 @@
 import {
   type RawInstanceConfig,
+  type RawRewriteDeclaration,
   BUILT_IN_WEB_ADAPTER_NAMES,
   type WebAdapterConfig,
 } from '../stead-config';
@@ -11,6 +12,7 @@ import {
   InstanceConfigError,
   WHOLE_VALUE_TOKEN_PATTERN,
 } from '@workspace/config-interpolation';
+import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import { compileRegexMatcher } from '../../tools/permissions/matcher';
 import { parseRewriteTarget } from '../../tools/web-read/adapters/rewrite-target';
 import {
@@ -21,7 +23,7 @@ import {
 
 export function resolveWebAdaptersConfig(
   raw: RawInstanceConfig | undefined,
-  { env, credentials }: LoaderContext,
+  ctx: LoaderContext,
 ): ReadonlyArray<WebAdapterConfig> {
   const value = raw?.tools?.webAdapters;
 
@@ -29,45 +31,76 @@ export function resolveWebAdaptersConfig(
 
   if (value === false) return [];
 
-  const rewrites = Object.entries(value.rewrites ?? {}).map(([id, entry]) =>
-    resolveRewriteEntry(id, entry),
-  );
+  const { github, discourse } = value;
+  const entries = Object.entries(value);
 
-  const githubToken = resolveGithubToken(
-    value.github?.token,
-    'tools.webAdapters.github.token',
-    { env, credentials },
+  // Only a declaration carries `use`: the schema and `assertWebAdapterNames`
+  // reject it on a built-in name.
+  const declared = entries.flatMap(([name, entry]) =>
+    isRecord(entry) && 'use' in entry ? [resolveRewriteEntry(name, entry)] : [],
   );
-
-  const discourseHosts =
-    value.discourse === undefined
-      ? undefined
-      : resolveWebAdapterHosts(
-          value.discourse.hosts,
-          'tools.webAdapters.discourse',
-        );
 
   return [
-    ...rewrites,
+    ...declared,
     ...resolveBuiltInWebAdapters({
-      disabled: value.disabled,
-      githubToken,
-      discourseHosts,
+      disabled: entries
+        .filter(([, entry]) => entry === false)
+        .map(([name]) => name),
+      githubToken: isRecord(github)
+        ? resolveGithubToken(
+            github.token,
+            'tools.webAdapters.github.token',
+            ctx,
+          )
+        : undefined,
+      discourseHosts:
+        isRecord(discourse) && discourse.hosts !== undefined
+          ? resolveWebAdapterHosts(
+              discourse.hosts,
+              'tools.webAdapters.discourse',
+            )
+          : undefined,
     }),
   ];
 }
 
+const BUILT_IN_WEB_ADAPTER_NAME_SET: ReadonlySet<string> = new Set(
+  BUILT_IN_WEB_ADAPTER_NAMES,
+);
+
+/**
+ * Runs before schema validation, which can only say "must be boolean" for a
+ * built-in name that carries `use` and "must be object" for a name that is
+ * not built in. Neither tells the operator that the name is the problem.
+ */
+export function assertWebAdapterNames(raw: UnknownRecord): void {
+  const tools = raw.tools;
+  const adapters = isRecord(tools) ? tools.webAdapters : undefined;
+
+  if (!isRecord(adapters)) return;
+
+  for (const [name, entry] of Object.entries(adapters)) {
+    const configPath = `tools.webAdapters.${name}`;
+
+    if (BUILT_IN_WEB_ADAPTER_NAME_SET.has(name)) {
+      if (isRecord(entry) && Object.hasOwn(entry, 'use')) {
+        throw new InstanceConfigError(
+          `${configPath}: ${name} is a built-in adapter name and takes no use; declare your adapter under another name`,
+        );
+      }
+    } else if (!isRecord(entry)) {
+      throw new InstanceConfigError(
+        `${configPath}: ${name} is not a built-in adapter name; declare an adapter with an object that sets use to "rewrite"`,
+      );
+    }
+  }
+}
+
 function resolveRewriteEntry(
   id: string,
-  value: { hosts: Array<string>; pathPattern?: string; target: string },
+  value: RawRewriteDeclaration,
 ): WebAdapterConfig {
-  const entryPath = `tools.webAdapters.rewrites.${id}`;
-  assertAdapterFieldLiteral(id, entryPath);
-
-  if (BUILT_IN_WEB_ADAPTER_NAMES.some((name) => name === id)) {
-    throw new InstanceConfigError(`${entryPath}: key names a built-in adapter`);
-  }
-
+  const entryPath = `tools.webAdapters.${id}`;
   const hosts = resolveWebAdapterHosts(value.hosts, entryPath);
 
   const pathPattern = resolveWebAdapterPathPattern(

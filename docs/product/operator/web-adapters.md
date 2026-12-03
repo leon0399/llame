@@ -11,24 +11,39 @@ behavior:
 # Web adapters
 
 With no `tools.webAdapters` setting, all 18 built-in adapters are on. The adapters that claim a URL
-are tried in order until one renders. Declared rewrites come first, then the built-ins in the order
+are tried in order until one renders. Declared adapters come first, then the built-ins in the order
 of the table below. Rendered documents are in the [reference](../reference/web-adapters.md).
 Fall-through and notes are in [web locators](../reference/locators/web.md#behavior).
 
 ```jsonc
 "tools": {
   "webAdapters": {
-    "disabled": ["linkedin"],               // built-in names to turn off
-    "github": { "token": "{env:GITHUB_READ_TOKEN}" },
+    "linkedin": false,                                // a built-in, off
+    "npm": true,                                      // a built-in, on (the default)
+    "github": { "token": "{env:GITHUB_READ_TOKEN}" }, // a built-in, on, with settings
     "discourse": { "hosts": ["meta.discourse.org"] }, // replaces the default forum list
-    "rewrites": { "x": { "hosts": ["x.com"], "target": "https://mirror.example{path}" } }
+    "x": {                                            // not a built-in: a new adapter
+      "use": "rewrite",
+      "hosts": ["x.com"],
+      "target": "https://mirror.example{path}"
+    }
   }
 }
 ```
 
-Set `"webAdapters": false` to turn off every adapter, built-in or declared. A built-in adapter has
-the id of its name. Boot rejects an unknown key, an unknown or repeated name in `disabled`, and the
-old array form. Only `github` sends a credential.
+`tools.webAdapters` is a map keyed by adapter name. Set a built-in name to `false` to turn that adapter
+off. `true` keeps it on, which is the default. An absent setting or an empty map keeps every built-in
+adapter on. Set `"webAdapters": false` to turn off every adapter, built-in or declared. A built-in
+adapter has the id of its name.
+
+Only `github` and `discourse` take a settings object. A settings object turns the adapter on, and an
+empty one keeps its defaults. Every other built-in takes only `true` or `false`.
+
+A name that is not built in declares a new adapter, and `use` states its kind. The only kind a file can
+declare is `rewrite`. Boot rejects `use` on a built-in name, and its message names the key. That makes
+an upgrade that adds a built-in with a name you already declared fail at boot. Boot also rejects `true`
+or `false` under a name that is not built in, which catches a typo such as `linkdin`. The whole
+setting cannot be `true` or an array. Only `github` sends a credential.
 
 Most built-ins send every request to the host in the URL. These contact another host, so an
 operator who wants to avoid a third party disables them:
@@ -74,9 +89,11 @@ secondary one adds `<section> omitted: permission`.
 
 ## Rewrite
 
-A rewrite is never built in. Declare it under `rewrites`, keyed by its id: `{ hosts, pathPattern?, target }`.
-The id has 1 to 56 characters and cannot equal a built-in name. `hosts` are exact
-canonical hostnames. `pathPattern` is an RE2-compatible regex searched
+A rewrite is never built in. Declare it under a name that is not a built-in name:
+`{ use: "rewrite", hosts, pathPattern?, target }`. The name is the adapter id. It matches
+`^[A-Za-z][A-Za-z0-9_-]{0,55}$`, so it has 1 to 56 characters and starts with a letter. The
+letter rule keeps JavaScript from moving integer-like keys first, because declared adapters are tried in
+file order. `hosts` are exact canonical hostnames. `pathPattern` is an RE2-compatible regex searched
 unanchored against the canonical path. `target` is an `http(s)` origin plus a
 template where `{path}` inserts the source path and `{query}` its encoded
 query. Boot rejects unknown fields, noncanonical hosts, an
@@ -84,8 +101,9 @@ invalid pattern, non-secret interpolation, and a malformed target. Rewrite
 targets get no headers or credentials. A rewrite wins over a built-in that claims the same URL.
 
 ```jsonc
-"rewrites": {
+"webAdapters": {
   "x": {
+    "use": "rewrite",
     "hosts": ["x.com", "twitter.com"],
     "pathPattern": "^/[^/]+/status/\\d+$",
     "target": "https://x.pcstyle.dev{path}"
@@ -95,7 +113,7 @@ targets get no headers or credentials. A rewrite wins over a built-in that claim
 
 ## GitHub
 
-`github: { token? }`. `token` must be a whole-value interpolation
+`github: { token? }`, or `true` or `false`. `token` must be a whole-value interpolation
 such as `{env:GITHUB_READ_TOKEN}`. It is instance-wide authority: every owner
 can read whatever it can, so use a fine-grained read-only token. It is sent
 only to `api.github.com`. Without one, private repositories, job logs, and
@@ -117,8 +135,8 @@ read for discussions.
 
 ## Discourse
 
-`discourse: { hosts }`, with `hosts` validated like a rewrite entry's. The
-list replaces the default one, which names 46 public forums. A topic renders its first 200 posts whatever post number the URL
+`discourse: { hosts? }`, or `true` or `false`, with `hosts` validated like a declared adapter's.
+The list replaces the default one, which names 46 public forums. Without `hosts`, the default list applies. A topic renders its first 200 posts whatever post number the URL
 names.
 
 ## Telegram

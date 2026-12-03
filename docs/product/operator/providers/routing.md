@@ -305,7 +305,9 @@ fails the request. Side calls do not park a Run.
 token. `subscription` covers usage with a flat plan. `free` is never billed.
 For `subscription` and `free`, a declared price shows as a notional cost, and
 billing never changes the cost calculation. Startup resolves the value from the
-model entry first, then the provider entry, then the provider-type default.
+model entry first, then the provider entry, then the provider-type default. The
+provider-type default is `subscription` for `openai-codex` and `opencode-go`. It
+is `usage` for every other type.
 
 ## Diagnosing failed model requests
 
