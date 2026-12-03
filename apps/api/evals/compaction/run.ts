@@ -8,6 +8,8 @@ import {
   buildCompactionRequest,
   normalizeCompactionSummary,
 } from '../../src/compaction/compaction';
+import { BUILT_IN_FEATURES } from '../../src/features';
+import { installFeatures } from '../../src/features/registry';
 import { loadInstanceConfig } from '../../src/instance-config/config-loader';
 import type { SteadConfig } from '../../src/instance-config/stead-config';
 import { loadProductUserAgent } from '../../src/instance-config/product-identity';
@@ -179,6 +181,9 @@ function createEvalModelClient(): ModelClient {
     ...process.env,
     STEAD_CONFIG_PATH: configPath,
   };
+
+  // The config loader derives the offered tools from the installed features.
+  installFeatures(BUILT_IN_FEATURES);
 
   let config: SteadConfig;
 
