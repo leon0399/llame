@@ -10,8 +10,7 @@ import { safeParseArgs } from './schema-utils';
 import { hasValidTrustedTimeout } from './turn-tool-catalog';
 import { cancelledBeforeExecution } from './cancelled-before-execution';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-import { evaluateGrepPermission } from './grep-admission';
-import { refuseUnsearchableGrepScopes } from './grep-scopes';
+import { evaluateGrepPermission, refuseUnsearchableGrepScopes } from './grep';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,

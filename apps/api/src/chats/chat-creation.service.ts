@@ -24,10 +24,7 @@ import {
   type StartLocation,
 } from '../projects/start-location';
 import { RepositoriesRepository } from '../repositories/repositories.repository';
-import {
-  readWorktreeRequest,
-  type WorktreeRequest,
-} from '../tools/workspace-worktree';
+import { readWorktreeRequest, type WorktreeRequest } from '../tools/workspace';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import {
   type ChatCreationRecordResponse,

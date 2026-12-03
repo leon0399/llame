@@ -3,10 +3,13 @@ import { executeSshBash } from './ssh';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { isNativeFileTool } from './native-files';
-import { isWorkspaceTool } from './workspace';
+import {
+  admitPinnedTarget,
+  isWorkspaceTool,
+  workspacePinDenied,
+} from './workspace';
 import { bashTarget, type BashInput, type BashRoute } from './bash-target';
 import { stopTool } from './stop';
-import { admitPinnedTarget, workspacePinDenied } from './workspace-pin';
 
 const REMOTE_BACKGROUND_REFUSAL =
   'async and unlimited are supported only for bash commands on the Stead host.';

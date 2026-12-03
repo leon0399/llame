@@ -43,7 +43,7 @@ import {
   replaceFile,
 } from '@workspace/native-file-tools';
 import { readMachinePath } from './machine-files/machine-file-reads';
-import { admitPinnedTarget } from './workspace-pin';
+import { admitPinnedTarget } from './workspace';
 import {
   canonicalizeMachineResult,
   hideMalformedMachineFileSpelling,

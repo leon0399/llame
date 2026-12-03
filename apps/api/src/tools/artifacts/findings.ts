@@ -20,8 +20,7 @@ import {
 } from '@workspace/native-file-tools';
 import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 
-import { readDecision } from '../grep-admission';
-import { evaluatesPermission } from '../permissions/admit';
+import { evaluatesPermission, readDecision } from '../permissions/admit';
 import { nativeFileProjection } from '../permissions/locator-projection';
 import { type ToolContext } from '../types';
 import { rejectsWebLocatorRead } from '../web-search/removal';

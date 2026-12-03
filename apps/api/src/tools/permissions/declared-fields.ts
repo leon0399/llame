@@ -4,6 +4,9 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
+/** The one array-valued input a clause may name (tool-call-permissions). */
+export const GREP_SCOPES_FIELD = 'scopes';
+
 /**
  * The top-level properties a JSON Schema may present as strings. Code-owned
  * schemas are simple objects; an admitted MCP declaration may compose its

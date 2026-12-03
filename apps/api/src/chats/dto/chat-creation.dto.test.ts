@@ -1,7 +1,7 @@
 /* eslint-disable typescript/no-unsafe-assignment -- `expect.any` and `expect.stringContaining` return `any`; each is a matcher inside an assertion, never a read value. */
 import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
 
-import { readWorktreeRequest } from '../../tools/workspace-worktree';
+import { readWorktreeRequest } from '../../tools/workspace';
 import { type CreationWorkspaceResult } from '../chat-creation-workspace';
 import {
   type BindFailureCode,
