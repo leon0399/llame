@@ -4056,9 +4056,8 @@ export class RunExecutionService {
               providerMetadata,
             }),
           onError: (event) =>
-            handleModelCallError(state, callbackDeps, call, event),
-          onFinish: (event) =>
-            finishModelCall(state, callbackDeps, call, event),
+            handleModelCallError(state, errorDeps, call, event),
+          onFinish: (event) => finishModelCall(state, finishDeps, call, event),
         });
 
         return { result, nextCall: () => callState.nextCall() };
@@ -4154,9 +4153,30 @@ export class RunExecutionService {
       },
     };
 
-    const callbackDeps = {
+    const modelCallDeps = {
       input,
       attemptId,
+      buildAssistantTelemetry,
+      ...progressPort,
+    };
+
+    const callEndPort = {
+      attemptSettlement: this.attemptSettlement,
+      termination,
+    };
+
+    const finishRunPort = {
+      tenantDb: this.tenantDb,
+      runSettlement: this.runSettlement,
+      postTurnWork: this.postTurnWork,
+      compactionBoundary: this.compactionBoundary,
+      untitled,
+      recordQuotaRecovery,
+      suspendedByThisAttempt,
+      suspendPendingWait,
+    };
+
+    const finishContextPort = {
       effort,
       createdMessage,
       startDelivered,
@@ -4168,35 +4188,29 @@ export class RunExecutionService {
       media,
       prepared,
       attemptContext,
-      tenantDb: this.tenantDb,
-      runSettlement: this.runSettlement,
-      postTurnWork: this.postTurnWork,
-      compactionBoundary: this.compactionBoundary,
-      attemptSettlement: this.attemptSettlement,
+      stepOffset,
+    };
+
+    const errorRecoveryPort = {
       logger: this.logger,
       quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      untitled,
-      stepOffset,
-      deferredWaitCalls: tools.deferredWaitCalls,
-      lateMcpWrites: tools.lateMcpWrites,
-      deltas,
-      reasoningDeltas,
-      buildAssistantTelemetry,
-      persistDelta,
-      persistReasoning,
-      recordQuotaRecovery,
-      settleOpenToolsAndDrain: (
-        status: Exclude<TerminalRunStatus, 'completed'>,
-        telemetry: AssistantTurnTelemetry,
-      ) => termination.settleOpenAndDrain(status, telemetry),
-      suspendedByThisAttempt,
-      suspendPendingWait,
-      removeParentAbortListener: () => {
-        termination.unwatchParentAbort();
-      },
       trySwitchStreamFailure,
       settleErrorOutcome,
+    };
+
+    const finishDeps = {
+      ...modelCallDeps,
+      ...callEndPort,
+      ...finishRunPort,
+      ...finishContextPort,
+      tools,
       callStream,
+    };
+
+    const errorDeps = {
+      ...modelCallDeps,
+      ...callEndPort,
+      ...errorRecoveryPort,
     };
 
     return callStream(messages, 0, 0, attempt.quotaWake);

@@ -14,6 +14,7 @@ import type {
 import type { AssistantTurnTelemetry } from '../run-reply-finalizer';
 import type { SupersededModelOutput } from '../superseded-output';
 import type { AttemptSettlement } from './attempt-settlement.service';
+import type { ToolTermination } from './tool-termination';
 
 /** The attempt's stream telemetry, as the callbacks record and read it. */
 export interface TelemetryPort {
@@ -88,9 +89,12 @@ export interface ModelCallDeps
   extends
     Pick<ExecuteAttemptInput, 'input' | 'attemptId'>,
     Pick<TelemetryPort, 'buildAssistantTelemetry'>,
-    ProgressPort {
+    ProgressPort {}
+
+/** What a call's end hands back: the Run's settlement and the abort listener it held. */
+export interface CallEndPort {
   readonly attemptSettlement: AttemptSettlement;
-  readonly removeParentAbortListener: () => void;
+  readonly termination: Pick<ToolTermination, 'unwatchParentAbort'>;
 }
 
 /** One `streamText` call of the attempt, as its callbacks see it. */
