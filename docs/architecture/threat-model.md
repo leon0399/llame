@@ -3,8 +3,10 @@
 This page owns Stead's installation-wide threat model: the assets, the actors,
 the trust boundaries, the invariant each boundary keeps, and the risks Stead
 accepts. A per-feature page owns the detail of one boundary, and this page
-links to it. [SECURITY.md](../../SECURITY.md) owns how to report a
-vulnerability and which reports are in scope.
+links to it. When this page and an owning page or OpenSpec capability
+disagree, the owning source wins and this page is stale.
+[SECURITY.md](../../SECURITY.md) owns how to report a vulnerability and
+which reports are in scope.
 
 A change that adds a trust boundary or an actor, or that weakens an invariant
 here, updates this page in the same PR. [REVIEW_GUIDE.md](../../REVIEW_GUIDE.md#security)
@@ -65,8 +67,9 @@ and model arguments never select the acting user or tenant scope.
 - Stead issues no CSRF token. It relies on `SameSite=Lax` and exact-origin
   CORS. A new state-changing `GET` route breaks that assumption.
 - Proxy headers are ignored unless the operator sets `http.trustProxy`.
-- A public share is the only unauthenticated read. It shows text only and
-  omits the owner's private parts.
+- Registration, sign-in, a status route, and public shares are the only
+  unauthenticated routes. A public share shows text only and omits the
+  owner's private parts.
 
 Owned by [SPEC.md §6](../../SPEC.md#6-identity-and-ownership) and
 [SPEC.md §22.0](../../SPEC.md#220-web-and-api-boundary).
@@ -80,8 +83,9 @@ Tenant isolation is enforced in the datastore, and it fails closed.
   identity sees no tenant rows.
 - The public-share read runs with an empty identity, so only select-only
   public-read policies match.
-- `SECURITY DEFINER` functions run as `app_rls` and return only identifiers,
-  timestamps, or counts. The `app` role never gets membership in `app_rls`.
+- Cross-tenant discovery functions are `SECURITY DEFINER` and run as
+  `app_rls`. The rule is that they return only identifiers, timestamps, or
+  counts. The `app` role never gets membership in `app_rls`.
 - Org unit membership grants no access to Chats, Projects, tools, or
   Knowledge.
 
@@ -90,17 +94,20 @@ Owned by [apps/api/src/db/AGENTS.md](../../apps/api/src/db/AGENTS.md) and
 
 ### Run to tools
 
-A tool call runs only after every gate below accepts it. The model can request
-any call. The gates decide.
+The model can request any call. The gates below decide, in order, and a call
+runs only when each gate that applies admits it.
 
 1. The tool allowlist decides whether the tool is offered at all.
-2. The owner's permission mode for the Run applies. `read-only` admits reads
-   only. `bypass` skips permission groups and nothing else.
-3. A permission group for the exact tool id must allow the call. A missing
+2. The tool classification of every tool is fixed. It never grants execution
+   by itself.
+3. The owner's permission mode for the Run applies. `read-only` admits reads
+   and plain Workspace transitions only. `bypass` skips gate 4 and nothing
+   else.
+4. A permission group for the exact tool id must allow the call. A missing
    group rejects, and a reject clause outranks every allow clause.
-4. The Workspace pin, when set, checks native mutation targets and the `bash`
+5. The Workspace pin, when set, checks native mutation targets and the `bash`
    working directory.
-5. The native attempt record makes sure a file or shell change never runs
+6. The native attempt record makes sure a file or shell change never runs
    twice.
 
 MCP tools are classified `unverified`. An MCP allowlist entry is eligibility,
@@ -161,8 +168,8 @@ or access scope.
 - Stead neutralizes its reserved delimiters on the user and tool rails, so
   content cannot forge a context item.
 - Knowledge, recall, and recency digest results carry an untrusted-content
-  notice. Web and Machine file reads carry none. Their tool descriptions mark
-  the content as untrusted.
+  notice. Web reads carry none, and the `read` tool description marks web
+  content as untrusted. Machine file reads carry neither.
 - Web reads judge every request at the address it dials and pin the
   connection to that address. The `read` permission group is the only network
   boundary for web reads.
@@ -179,8 +186,9 @@ capability, and [web reads](../product/operator/web-read.md#threat-model).
 - A refresh lease lets one process exchange a refresh token at a time.
 - Configured and stored secret values join a redaction set before Stead sends,
   logs, or stores output that could contain them.
-- Resolved secret values never reach logs, errors, model context, receipts, or
-  owner output.
+- Stead never writes a resolved secret value into logs, errors, model
+  context, receipts, or owner output itself. Tool output that prints one is
+  redacted on a best-effort basis, as the accepted risks below say.
 
 Owned by [Credential store](../product/operator/credential-store.md), the
 [`credential-store`](../../openspec/specs/credential-store/spec.md) and
@@ -226,6 +234,21 @@ the detail.
   network access.
 - **No interactive approval ships.** A permission group allows or rejects. It
   never asks the owner.
+
+## Combined risks
+
+Some risks appear only when several accepted risks hold at once. Review a
+configuration for these combinations, not only for each setting alone.
+
+- **Shared Machine plus Workspace MCP.** Users who can enter Workspaces on one
+  Machine can start each other's repository servers as that Machine's OS user.
+- **`bypass` plus a writable Workspace.** Content the model reads can write a
+  `.mcp.json` file, and the next Workspace entry starts it without a Sandbox.
+- **Whole-tool `read` allow plus any secret in context.** A fetched page can
+  ask the model to put the secret in a URL, and the read sends it out.
+- **Host Machine as the worker's OS user plus `bash`.** A command can read
+  the worker process environment and the files that user can read. That is
+  where provider keys and Credential keys usually live.
 
 ## Prompt injection
 
