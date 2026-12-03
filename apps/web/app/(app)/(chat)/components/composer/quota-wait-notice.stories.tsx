@@ -1,10 +1,9 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
-import { expect, fn, userEvent, waitFor } from "storybook/test";
+import { expect, fn, userEvent } from "storybook/test";
 import { QuotaWaitNotice } from "./quota-wait-notice";
 
 const NOW = Date.parse("2026-11-19T09:00:00.000Z");
-const clock = fn(() => NOW);
 const stop = fn();
 const nextCandidate = fn();
 
@@ -27,10 +26,9 @@ const meta = {
   },
   beforeEach: () => {
     const original = Date.now;
-    clock.mockReturnValue(NOW);
     stop.mockClear();
     nextCandidate.mockClear();
-    Date.now = clock;
+    Date.now = () => NOW;
 
     return () => {
       Date.now = original;
@@ -112,6 +110,16 @@ export const RateLimited: Story = {
   },
 };
 
+/**
+ * The countdown re-reads `Date.now` on a real one-second `setTimeout` and
+ * reschedules only when the value it reads changed. A fixed mocked clock lets
+ * an early tick read the time it already rendered and stop rescheduling, so
+ * this clock moves forward by a millisecond per read: an early tick still
+ * re-renders the same text and schedules the next one, and the text changes
+ * only when the story advances `clockBase`.
+ */
+let clockBase = NOW;
+
 export const WakeTimeReached: Story = {
   args: {
     quota: {
@@ -120,12 +128,37 @@ export const WakeTimeReached: Story = {
       wakeAt: new Date(NOW + 2000).toISOString(),
     },
   },
+  beforeEach: () => {
+    const previous = Date.now;
+    let reads = 0;
+    let readsBase = NOW;
+
+    clockBase = NOW;
+    Date.now = () => {
+      if (readsBase !== clockBase) {
+        readsBase = clockBase;
+        reads = 0;
+      }
+
+      reads = Math.min(reads + 1, 500);
+
+      return clockBase + reads;
+    };
+
+    return () => {
+      Date.now = previous;
+    };
+  },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/in 2 seconds/)).toBeVisible();
-    clock.mockReturnValue(NOW + 1000);
-    await waitFor(() => expect(canvas.getByText(/in 1 second/)).toBeVisible());
-    clock.mockReturnValue(NOW + 2000);
-    await expect(canvas.findByText("Sending again…")).resolves.toBeVisible();
+    clockBase = NOW + 1000;
+    await expect(
+      canvas.findByText(/in 1 second/, undefined, { timeout: 3000 }),
+    ).resolves.toBeVisible();
+    clockBase = NOW + 2000;
+    await expect(
+      canvas.findByText("Sending again…", undefined, { timeout: 3000 }),
+    ).resolves.toBeVisible();
     await userEvent.click(
       canvas.getByRole("button", { name: "Stop waiting for quota reset" }),
     );
