@@ -6,7 +6,7 @@ import {
   type GrepPassage,
 } from '@workspace/native-file-tools';
 
-import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
+import { KNOWLEDGE_CONTENT_NOTICE } from '../../knowledge/knowledge-content-notice';
 
 import {
   addGrepPassages,

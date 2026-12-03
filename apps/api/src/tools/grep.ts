@@ -31,16 +31,16 @@ import {
   createGrepReadAdmission,
   grepScopeStrings,
   type GrepReadAdmission,
-} from './grep-admission';
+} from './grep/grep-admission';
 import {
   executeMachineScope,
   isMachineGrepScope,
   type GrepSearchArguments,
   type MachineGrepScope,
-} from './grep-machine';
-import { namedUnfinished } from './grep-machine-wire';
+} from './grep/grep-machine';
+import { namedUnfinished } from './grep/grep-machine-wire';
 import { artifactMaxBytes } from './artifacts/spill';
-import { finishGrepCall } from './grep-artifact';
+import { finishGrepCall } from './grep/grep-artifact';
 import {
   addGrepPassages,
   addWarning,
@@ -50,16 +50,20 @@ import {
   grepArtifactBytes,
   type PageState,
   type SegmentPage,
-} from './grep-page';
-import { resolveScopes } from './grep-scopes';
-import { type ResolvedScopes } from './grep-scope-shape';
+} from './grep/grep-page';
+import { resolveScopes } from './grep/grep-scopes';
+import { type ResolvedScopes } from './grep/grep-scope-shape';
 import {
   GrepScopeFailure,
   invalidInputResult,
   invalidPatternResult,
   type GrepToolError,
-} from './grep-results';
+} from './grep/grep-results';
 import { type Tool, type ToolContext, type ToolResult } from './types';
+
+export { evaluateGrepPermission } from './grep/grep-admission';
+
+export { refuseUnsearchableGrepScopes } from './grep/grep-scopes';
 
 export const grepInputSchema = z.strictObject({
   patterns: z.array(z.string().min(1).max(512)).min(1).max(8),

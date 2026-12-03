@@ -14,8 +14,8 @@ import { promisify } from 'node:util';
 
 import { describe, expect, it } from 'vitest';
 
-import { type KnowledgeFilesystemBinding } from '../knowledge/knowledge-filesystem';
-import { collectStreamBytes } from '../testing/stream-collect';
+import { type KnowledgeFilesystemBinding } from '../../knowledge/knowledge-filesystem';
+import { collectStreamBytes } from '../../testing/stream-collect';
 import {
   compileGrepPatterns,
   GREP_LIMITS,

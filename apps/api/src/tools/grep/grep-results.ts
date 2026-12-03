@@ -6,7 +6,7 @@
 
 import { GrepPortError } from '@workspace/native-file-tools';
 
-import { type ToolResult } from './types';
+import { type ToolResult } from '../types';
 
 /** The error half of a tool result, which a scope refusal always is. */
 export type GrepToolError = Extract<ToolResult, { status: 'error' }>;

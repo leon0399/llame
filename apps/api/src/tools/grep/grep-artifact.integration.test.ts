@@ -24,16 +24,16 @@ import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 import postgres, { type Sql } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ChatsRepository } from '../chats/chats-repository';
-import { TenantDbService } from '../db/tenant-db.service';
-import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
-import { readArtifact } from './artifacts/artifact-reader';
-import { ArtifactsRepository } from './artifacts/artifacts-repository';
-import { grepInputSchema, nativeGrepTool } from './grep';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
-import { type ToolContext, type ToolResult } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { ChatsRepository } from '../../chats/chats-repository';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { startLocalDaemon, type LocalDaemon } from '../../testing/local-daemon';
+import { readArtifact } from '../artifacts/artifact-reader';
+import { ArtifactsRepository } from '../artifacts/artifacts-repository';
+import { grepInputSchema, nativeGrepTool } from '../grep';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
+import { type ToolContext, type ToolResult } from '../types';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const d = TEST_DB_URL ? describe : describe.skip;

@@ -8,12 +8,12 @@ import {
   type GrepScope,
 } from '@workspace/native-file-tools';
 
-import type { MachineConnector } from '../machines/machine-connector.service';
+import type { MachineConnector } from '../../machines/machine-connector.service';
 import {
   MACHINE_NAME_PATTERN,
   parseMachineLocator,
-} from '../machines/machine-locator';
-import { readFsStatResult } from '../machines/machine-results';
+} from '../../machines/machine-locator';
+import { readFsStatResult } from '../../machines/machine-results';
 import { type GrepReadAdmission } from './grep-admission';
 import {
   invalidPathResult,
@@ -26,10 +26,10 @@ import {
   machineCallEnvelope,
   machineConnector,
   machineNotFoundResult,
-} from './machine-call';
+} from '../machine-call';
 import { admitMachineFile, machineScopeLocator } from './grep-machine-wire';
 import { machineGrepFailure } from './grep-machine-failure';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 import type { MachineGrepScope, MachineScopeRequest } from './grep-machine';
 
 const NO_PATH_MESSAGE =

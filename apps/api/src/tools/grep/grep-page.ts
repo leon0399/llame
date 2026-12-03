@@ -29,12 +29,12 @@ import {
   type GrepWarningKind,
 } from '@workspace/native-file-tools';
 
-import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
-import { KNOWLEDGE_LOCATOR_SCHEME } from '../knowledge/knowledge-locator';
-import { type ArtifactFinding } from './artifacts/findings';
-import { artifactLinePieceCount } from './artifacts/lines';
+import { KNOWLEDGE_CONTENT_NOTICE } from '../../knowledge/knowledge-content-notice';
+import { KNOWLEDGE_LOCATOR_SCHEME } from '../../knowledge/knowledge-locator';
+import { type ArtifactFinding } from '../artifacts/findings';
+import { artifactLinePieceCount } from '../artifacts/lines';
 import { type GrepReadAdmission } from './grep-admission';
-import { type ToolResult } from './types';
+import { type ToolResult } from '../types';
 
 /** A reported exclusion in the spelling its scheme's scope uses. */
 function spellIgnoredLocator(locator: string): string {

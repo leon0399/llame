@@ -22,41 +22,41 @@ import {
 import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type Db } from '../db/tenant-db.service';
+import { type Db } from '../../db/tenant-db.service';
 import {
   KnowledgeFilesystemAdapter,
   type KnowledgeFilesystemBinding,
-} from '../knowledge/knowledge-filesystem';
+} from '../../knowledge/knowledge-filesystem';
 import {
   MachineConnector,
   type MachineConnectorDeps,
-} from '../machines/machine-connector.service';
-import { type MachineStatusView } from '../machines/machines-status';
-import { type SkillCatalogPort } from '../skills/skill-catalog';
+} from '../../machines/machine-connector.service';
+import { type MachineStatusView } from '../../machines/machines-status';
+import { type SkillCatalogPort } from '../../skills/skill-catalog';
 import {
   createProtocolPeer,
   type PeerAnswer,
   type PeerCall,
   type ProtocolPeerOptions,
-} from '../testing/machine-protocol-peer';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { grepInputSchema, nativeGrepTool, pageFixedReserve } from './grep';
-import { renderToolResultText } from './model-text';
+} from '../../testing/machine-protocol-peer';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { grepInputSchema, nativeGrepTool, pageFixedReserve } from '../grep';
+import { renderToolResultText } from '../model-text';
 import { createGrepReadAdmission } from './grep-admission';
 import {
   executeMachineScope,
   resolveMachineScope,
   type MachineGrepSearch,
 } from './grep-machine';
-import { machineNotFoundResult } from './machine-call';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
+import { machineNotFoundResult } from '../machine-call';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
 import {
   type KnowledgeToolResolver,
   type ToolContext,
   type ToolResult,
-} from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+} from '../types';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },

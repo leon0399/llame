@@ -4,21 +4,21 @@ import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { MachineConnector } from '../machines/machine-connector.service';
-import { MachineIdentityMismatchError } from '../machines/machine-session-errors';
-import { snapshotMachineSkillSources } from '../skills/machine-skill-sources';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { MachineIdentityMismatchError } from '../../machines/machine-session-errors';
+import { snapshotMachineSkillSources } from '../../skills/machine-skill-sources';
 import {
   SkillCatalog,
   type SkillCatalogEntry,
   type SkillCatalogPort,
-} from '../skills/skill-catalog';
-import { createProtocolPeer } from '../testing/machine-protocol-peer';
+} from '../../skills/skill-catalog';
+import { createProtocolPeer } from '../../testing/machine-protocol-peer';
 import { type GrepReadAdmission } from './grep-admission';
 import { machineUnsupportedResult } from './grep-results';
 import { resolveScopes, refuseUnsearchableGrepScopes } from './grep-scopes';
 import { type ScopeOutcome } from './grep-scope-shape';
-import { type ToolContext } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { type ToolContext } from '../types';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 const admission: GrepReadAdmission = {
   admit: () => true,

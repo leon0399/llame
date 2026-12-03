@@ -12,9 +12,9 @@ import {
   type GrepScope,
 } from '@workspace/native-file-tools';
 
-import { decodeRelativePath } from './locator-spelling';
-import { isFileAlias } from './permissions/file-alias';
-import { isWorkspaceRelative, machineWorkspaceRoot } from './workspace-path';
+import { decodeRelativePath } from '../locator-spelling';
+import { isFileAlias } from '../permissions/file-alias';
+import { isWorkspaceRelative, machineWorkspaceRoot } from '../workspace-path';
 import { type GrepReadAdmission } from './grep-admission';
 import { type MachineGrepScope } from './grep-machine';
 import {

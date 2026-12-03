@@ -20,9 +20,9 @@ import {
 import {
   createKnowledgeWalkAdapter,
   type KnowledgeFilesystemBinding,
-} from '../knowledge/knowledge-filesystem';
-import { mapKnowledgeResolutionFailure } from '../knowledge/knowledge-locator';
-import { skillUnavailableResult } from '../skills/skill-target';
+} from '../../knowledge/knowledge-filesystem';
+import { mapKnowledgeResolutionFailure } from '../../knowledge/knowledge-locator';
+import { skillUnavailableResult } from '../../skills/skill-target';
 import { GrepScopeFailure, type GrepToolError } from './grep-results';
 
 /** What one scope path is on its own scheme, or the result that ends the call. */

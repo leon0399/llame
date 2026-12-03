@@ -31,11 +31,11 @@ import {
   type ArtifactNoticeHostFiles,
 } from '@workspace/runtime-safety';
 
-import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
-import { artifactFindings, type ArtifactFinding } from './artifacts/findings';
-import { artifactLinePieceCount } from './artifacts/lines';
-import { storeSinglePartArtifact, artifactHostFiles } from './artifacts/spill';
-import { type WrittenArtifact } from './artifacts/artifact-writer';
+import { KNOWLEDGE_CONTENT_NOTICE } from '../../knowledge/knowledge-content-notice';
+import { artifactFindings, type ArtifactFinding } from '../artifacts/findings';
+import { artifactLinePieceCount } from '../artifacts/lines';
+import { storeSinglePartArtifact, artifactHostFiles } from '../artifacts/spill';
+import { type WrittenArtifact } from '../artifacts/artifact-writer';
 import {
   grepArtifactBytes,
   grepArtifactFindings,
@@ -51,7 +51,7 @@ import {
   rankGrepRuns,
   type GrepRankRequest,
 } from './grep-rerank';
-import { type ToolContext, type ToolResult } from './types';
+import { type ToolContext, type ToolResult } from '../types';
 
 /**
  * The call's result: the whole result when it fits the inline bound, otherwise

@@ -24,8 +24,8 @@ import {
   type GrepPassage,
 } from '@workspace/native-file-tools';
 
-import type { MachineConnector } from '../machines/machine-connector.service';
-import { readFsGrepResult } from '../machines/machine-results';
+import type { MachineConnector } from '../../machines/machine-connector.service';
+import { readFsGrepResult } from '../../machines/machine-results';
 import { type GrepReadAdmission } from './grep-admission';
 import { machineUnsupportedResult, type GrepToolError } from './grep-results';
 import {
@@ -34,7 +34,7 @@ import {
   machineConnector,
   machineNotFoundResult,
   machineUnusableResult,
-} from './machine-call';
+} from '../machine-call';
 import {
   admitMachineFile,
   ignoredAccumulator,
@@ -46,7 +46,7 @@ import {
 } from './grep-machine-wire';
 import { budgetAfter } from './grep-page';
 import { machineGrepFailure } from './grep-machine-failure';
-import { type ToolContext, type ToolResult } from './types';
+import { type ToolContext, type ToolResult } from '../types';
 
 export {
   isMachineGrepScope,

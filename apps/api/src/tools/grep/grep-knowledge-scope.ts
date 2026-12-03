@@ -7,18 +7,18 @@
 import {
   isKnowledgeSpaceId,
   validatePath,
-} from '../knowledge/knowledge-filesystem-validation';
-import { KnowledgeFilesystemError } from '../knowledge/knowledge-filesystem';
+} from '../../knowledge/knowledge-filesystem-validation';
+import { KnowledgeFilesystemError } from '../../knowledge/knowledge-filesystem';
 import {
   formatKnowledgeLocator,
   resolveKnowledgeSpaceAccess,
-} from '../knowledge/knowledge-locator';
+} from '../../knowledge/knowledge-locator';
 import {
   knowledgeNotConfiguredResult,
   knowledgeNotFoundResult,
   knowledgeUnavailableResult,
-} from '../knowledge/knowledge-results';
-import { type KnowledgeSpaceCursor } from '../knowledge/knowledge-space.cursor';
+} from '../../knowledge/knowledge-results';
+import { type KnowledgeSpaceCursor } from '../../knowledge/knowledge-space.cursor';
 import { splitGrepScope, type GrepScope } from '@workspace/native-file-tools';
 
 import { type GrepReadAdmission } from './grep-admission';
@@ -40,7 +40,7 @@ import {
   splitScopePath,
   type ScopeOutcome,
 } from './grep-scope-shape';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 
 /**
  * The text checks a `kb://` scope passes before any probe or permission

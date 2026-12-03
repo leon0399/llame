@@ -21,34 +21,34 @@ import {
 } from '@workspace/native-file-tools';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { KNOWLEDGE_LOCATOR_SCHEME } from '../knowledge/knowledge-locator';
+import { KNOWLEDGE_LOCATOR_SCHEME } from '../../knowledge/knowledge-locator';
 import {
   formatMachineLocator,
   MACHINE_SCHEME,
-} from '../machines/machine-locator';
-import { SKILL_LOCATOR_SCHEME } from '../skills/skill-locator';
+} from '../../machines/machine-locator';
+import { SKILL_LOCATOR_SCHEME } from '../../skills/skill-locator';
 import {
   admitPermission,
   type CanonicalEvaluation,
   evaluateCanonicalWithRejectTexts,
   readDecision,
-} from './permissions/admit';
-import { GREP_SCOPES_FIELD } from './permissions/declared-fields';
-import { isFileAlias } from './permissions/file-alias';
+} from '../permissions/admit';
+import { GREP_SCOPES_FIELD } from '../permissions/declared-fields';
+import { isFileAlias } from '../permissions/file-alias';
 import {
   nativeFileProjection,
   projectNativeFilePath,
-} from './permissions/locator-projection';
-import { type EvaluatePermissionOptions } from './permissions/types';
+} from '../permissions/locator-projection';
+import { type EvaluatePermissionOptions } from '../permissions/types';
 import { hostLiteralStart } from './grep-scope-shape';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 import {
   literalTargetPath,
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
-} from './workspace-path';
-import type { PermissionDecision } from '../db/schema';
+} from '../workspace-path';
+import type { PermissionDecision } from '../../db/schema';
 
 /** A submitted scope with the identity policy matches it as. */
 export interface ProjectedGrepScope {

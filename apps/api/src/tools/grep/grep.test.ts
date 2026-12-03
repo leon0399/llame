@@ -14,36 +14,36 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   KnowledgeFilesystemAdapter,
   type KnowledgeFilesystemBinding,
-} from '../knowledge/knowledge-filesystem';
-import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
-import { type GrepBoundsConfig } from '../instance-config/stead-config';
-import { MachineConnector } from '../machines/machine-connector.service';
+} from '../../knowledge/knowledge-filesystem';
+import { KNOWLEDGE_CONTENT_NOTICE } from '../../knowledge/knowledge-content-notice';
+import { type GrepBoundsConfig } from '../../instance-config/stead-config';
+import { MachineConnector } from '../../machines/machine-connector.service';
 import {
   TOOL_PROMPT_IDS,
   loadPackagedToolDescription,
-} from '../prompts/tool-descriptions';
+} from '../../prompts/tool-descriptions';
 import {
   skillCatalogUnavailableResult,
   skillUnavailableResult,
-} from '../skills/skill-target';
+} from '../../skills/skill-target';
 import {
   type SkillCatalogEntry,
   type SkillCatalogPort,
-} from '../skills/skill-catalog';
+} from '../../skills/skill-catalog';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import {
   grepFileLocator,
   grepWarningsUnits,
   measureGrepRendering,
 } from '@workspace/native-file-tools';
-import { type ToolResult } from './types';
-import { type KnowledgeToolResolver, type ToolContext } from './types';
-import { grepInputSchema, nativeGrepTool, pageFixedReserve } from './grep';
-import { nativeReadTool } from './native-files';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
-import { TOOL_REGISTRY } from './registry';
-import { type DerivedDecision } from './web-read/admission';
+import { type ToolResult } from '../types';
+import { type KnowledgeToolResolver, type ToolContext } from '../types';
+import { grepInputSchema, nativeGrepTool, pageFixedReserve } from '../grep';
+import { nativeReadTool } from '../native-files';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
+import { TOOL_REGISTRY } from '../registry';
+import { type DerivedDecision } from '../web-read/admission';
 
 const SPACE_A = '11111111-1111-4111-8111-111111111111';
 const SPACE_B = '22222222-2222-4222-8222-222222222222';

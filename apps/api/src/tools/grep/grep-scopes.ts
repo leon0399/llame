@@ -20,13 +20,13 @@ import { type UnknownRecord } from '@workspace/runtime-safety';
 import {
   formatMachineLocator,
   MACHINE_SCHEME,
-} from '../machines/machine-locator';
-import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
-import { isValidSkillName } from '../skills/skill-name';
+} from '../../machines/machine-locator';
+import { MEDIA_LOCATOR_SCHEME } from '../../media/media-locator';
+import { isValidSkillName } from '../../skills/skill-name';
 import {
   type SkillCatalogEntry,
   type SkillCatalogSnapshot,
-} from '../skills/skill-catalog';
+} from '../../skills/skill-catalog';
 import {
   NO_SKILL_SELECTION,
   skillCatalogUnavailableResult,
@@ -34,8 +34,8 @@ import {
   skillRequiresSelectionResult,
   skillUnavailableResult,
   type SkillSelection,
-} from '../skills/skill-target';
-import { workspaceSkillSources } from '../skills/workspace-skill-sources';
+} from '../../skills/skill-target';
+import { workspaceSkillSources } from '../../skills/workspace-skill-sources';
 import { type GrepReadAdmission, grepScopeStrings } from './grep-admission';
 import {
   resolveKnowledgeScope,
@@ -47,7 +47,7 @@ import {
   resolveMachineScope,
   type MachineGrepScope,
 } from './grep-machine';
-import { decodeFileAlias, isFileAlias } from './permissions/file-alias';
+import { decodeFileAlias, isFileAlias } from '../permissions/file-alias';
 import {
   invalidPathResult,
   selectorColonResult,
@@ -61,13 +61,13 @@ import {
   type ScopeOutcome,
 } from './grep-scope-shape';
 import { resolveSkillPackage } from './grep-skill-package';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 import {
   literalTargetPath,
   locatorContext,
   resolveMachinePath,
   type MachineTarget,
-} from './workspace-path';
+} from '../workspace-path';
 
 const KNOWLEDGE_SCHEME = 'kb';
 const SKILL_SCHEME = 'skill';

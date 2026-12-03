@@ -4,7 +4,7 @@ import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
   MachineUpdateRequiredError,
-} from '../machines/machine-session-errors';
+} from '../../machines/machine-session-errors';
 import {
   machineIdentityMismatchResult,
   machineProtocolFailureResult,
@@ -12,7 +12,7 @@ import {
   machineUnavailableResult,
   machineUnusableResult,
   type MachineFailureResult,
-} from './machine-call';
+} from '../machine-call';
 
 /** The Machine failure vocabulary, as `read` maps it, plus the missing method. */
 export function machineGrepFailure(

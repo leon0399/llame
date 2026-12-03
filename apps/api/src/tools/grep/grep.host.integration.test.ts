@@ -22,22 +22,22 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { type Db } from '../db/tenant-db.service';
-import { type GrepBoundsConfig } from '../instance-config/stead-config';
-import { type SkillCatalogPort } from '../skills/skill-catalog';
-import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
+import { type Db } from '../../db/tenant-db.service';
+import { type GrepBoundsConfig } from '../../instance-config/stead-config';
+import { type SkillCatalogPort } from '../../skills/skill-catalog';
+import { startLocalDaemon, type LocalDaemon } from '../../testing/local-daemon';
 import {
   DEFAULT_LOCAL_MACHINE_NAME,
   localMachineConnector,
-} from '../testing/local-machine';
-import { ArtifactsRepository } from './artifacts/artifacts-repository';
-import { grepInputSchema, nativeGrepTool } from './grep';
-import { machineNotFoundResult } from './machine-call';
+} from '../../testing/local-machine';
+import { ArtifactsRepository } from '../artifacts/artifacts-repository';
+import { grepInputSchema, nativeGrepTool } from '../grep';
+import { machineNotFoundResult } from '../machine-call';
 import { PATH_NOT_REGISTERED_MESSAGE } from '@workspace/machine-protocol';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
-import { type ToolContext, type ToolResult } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
+import { type ToolContext, type ToolResult } from '../types';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 const PERMISSIVE: ToolPermissionMap = {
   grep: { allow: true },

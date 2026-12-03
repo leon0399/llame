@@ -25,14 +25,14 @@ import { describe, expect, it } from 'vitest';
 import {
   KnowledgeFilesystemAdapter,
   type KnowledgeFilesystemBinding,
-} from '../knowledge/knowledge-filesystem';
-import { grepInputSchema, nativeGrepTool } from './grep';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
+} from '../../knowledge/knowledge-filesystem';
+import { grepInputSchema, nativeGrepTool } from '../grep';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import {
   type KnowledgeToolResolver,
   type ToolContext,
   type ToolResult,
-} from './types';
+} from '../types';
 
 const SPACE_ID = '11111111-1111-4111-8111-111111111111';
 

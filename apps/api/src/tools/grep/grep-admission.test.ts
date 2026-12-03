@@ -6,11 +6,11 @@ import {
   grepScopeStrings,
   projectGrepScope,
 } from './grep-admission';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type ToolPermissionMap } from './permissions/types';
-import { type DerivedDecision } from './web-read/admission';
-import { type ToolContext } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { type ToolPermissionMap } from '../permissions/types';
+import { type DerivedDecision } from '../web-read/admission';
+import { type ToolContext } from '../types';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 const SPACE = '0d1b4f9e-1111-4e9a-8a0f-0123456789ab';
 
