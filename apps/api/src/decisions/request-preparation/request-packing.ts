@@ -3,12 +3,12 @@
  * groups that fit a model's limits, measured by the decision-models estimate.
  */
 
-import { type DecisionModelLimits } from '../instance-config/decision-catalog';
+import { type DecisionModelLimits } from '../../instance-config/decision-catalog';
 import {
   type DecisionQuestion,
   type DecisionQuestions,
   type DecisionState,
-} from './decision-protocol';
+} from '../decision-protocol';
 
 /** A card as the wire sees it: positional key plus protected, final text. */
 export type WireCard = { readonly key: string; readonly text: string };

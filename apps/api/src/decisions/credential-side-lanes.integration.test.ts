@@ -11,7 +11,7 @@ import { parseCredentialKeys } from '../credential-store/credential-keys';
 import { StoredCredentialRepository } from '../credential-store/stored-credential.repository';
 import { DecisionsService } from './decisions.service';
 import { createDecisionClient } from './decision-client';
-import { createRerankClient } from './rerank-client';
+import { createRerankClient } from './rerank/rerank-client';
 import { createOpenAIEmbeddingBackend } from '../search/openai-embedding-backend';
 import { z } from 'zod';
 

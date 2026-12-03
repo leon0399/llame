@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import type {
   SteadConfig,
   ProviderConfig,
-} from '../instance-config/stead-config';
+} from '../../instance-config/stead-config';
 import { rankProtectionProviders } from './decision-protection';
 
 describe('rank protection providers', () => {

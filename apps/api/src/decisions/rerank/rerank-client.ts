@@ -20,19 +20,19 @@ import {
   createCredentialFetch,
   deferredRenderedHeaders,
   requestCredentialOf,
-} from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
+} from '../../credential-store/credential-request';
+import type { CredentialResolver } from '../../credential-store/credential-resolver';
 import {
   renderRequestHeaders,
   type RenderedRequestHeaders,
   type RequestHeaders,
-} from '../models/request-headers';
+} from '../../models/request-headers';
 
-import type { ProviderConfig } from '../instance-config/stead-config';
+import type { ProviderConfig } from '../../instance-config/stead-config';
 import {
   nonChatHeaders,
   providerBaseUrl,
-} from '../instance-config/provider-routing';
+} from '../../instance-config/provider-routing';
 import {
   READ_ERROR,
   attemptSignal,
@@ -46,12 +46,12 @@ import {
   transportFailure,
   type AttemptResult,
   type DecisionClientDependencies,
-} from './decision-client';
+} from '../decision-client';
 import {
   DECISION_ATTEMPT_TIMEOUT_MS,
   type DecisionFailureReason,
   type DecisionUsage,
-} from './decision-protocol';
+} from '../decision-protocol';
 
 export type RerankRequest = {
   readonly query: string;

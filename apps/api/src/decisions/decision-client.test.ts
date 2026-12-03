@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { type SystemOneProviderConfig } from '../instance-config/stead-config';
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-import { createAttemptSlots } from './attempt-slots';
+import { createAttemptSlots } from './attempts/attempt-slots';
 import {
   createDecisionClient,
   credentialAttemptFailure,

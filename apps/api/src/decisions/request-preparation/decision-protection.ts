@@ -1,12 +1,12 @@
-import { protectExactValue } from '../instance-config/configured-credentials';
+import { protectExactValue } from '../../instance-config/configured-credentials';
 import type {
   SteadConfig,
   ProviderConfig,
-} from '../instance-config/stead-config';
-import { headerCredentialNames } from '../models/request-headers';
-import { requestCredentialOf } from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
-import { CredentialUnusableError } from '../credential-store/credential-refresh-options';
+} from '../../instance-config/stead-config';
+import { headerCredentialNames } from '../../models/request-headers';
+import { requestCredentialOf } from '../../credential-store/credential-request';
+import type { CredentialResolver } from '../../credential-store/credential-resolver';
+import { CredentialUnusableError } from '../../credential-store/credential-refresh-options';
 
 export function rankProtectionProviders(
   config: SteadConfig,

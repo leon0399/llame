@@ -35,7 +35,7 @@ import {
   type RenderedRequestHeaders,
   type RequestHeaders,
 } from '../models/request-headers';
-import { type AttemptSlots } from './attempt-slots';
+import { type AttemptSlots } from './attempts/attempt-slots';
 import {
   DECISION_ATTEMPT_TIMEOUT_MS,
   DECISION_MAX_ATTEMPTS,
