@@ -9,7 +9,7 @@ import { RunWorkerModule } from '../runs/run-worker.module';
 import { RunsModule } from '../runs/runs.module';
 import { SearchModule } from '../search/search.module';
 import { TitlesModule } from '../titles/titles.module';
-import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 import { ChatCommandsService } from './commands/chat-commands.service';
 import { ChatGitStateController } from './chat-git-state.controller';
 import { ChatGitStateService } from './chat-git-state.service';

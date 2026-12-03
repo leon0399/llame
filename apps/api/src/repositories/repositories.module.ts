@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { AuthModule } from '../auth/auth.module';
 import { MachinesModule } from '../machines/machines.module';
-import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 import { CheckoutRegistrationService } from './checkout-registration.service';
 import { CheckoutInventoryService } from './checkout-inventory.service';
 import { CheckoutsController } from './checkouts.controller';

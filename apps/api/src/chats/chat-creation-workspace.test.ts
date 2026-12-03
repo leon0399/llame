@@ -22,7 +22,7 @@ import { MachineConnector } from '../machines/machine-connector.service';
 import { RepositoriesRepository } from '../repositories/repositories.repository';
 import { asDouble } from '../testing/support';
 import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 import {
   type CompiledPolicy,
   type PermissionGroup,

@@ -20,7 +20,7 @@ import { type DerivedDecisionRecord } from '../../tools/web-read/admission';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { KnowledgeToolRuntimeResolver } from '../../knowledge/knowledge-tool-runtime-resolver';
-import { TOOL_PERMISSION_POLICY } from '../../tools/permissions/permission-policy.module';
+import { TOOL_PERMISSION_POLICY } from '../../tools/permission-policy.module';
 import { type CompiledPolicy } from '../../tools/permissions/types';
 import { ModelsService } from '../../models/models.service';
 import { AttemptSkillCatalogs } from './attempt-skill-catalogs.service';

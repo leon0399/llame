@@ -264,7 +264,7 @@ import {
   type AttemptToolBinding,
 } from '../tools/attempt-tool-additions';
 
-import { TOOL_PERMISSION_POLICY } from '../tools/permissions/permission-policy.module';
+import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
 import { type CompiledPolicy } from '../tools/permissions/types';
 

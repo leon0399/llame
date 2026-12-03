@@ -22,7 +22,7 @@ import {
   type ExecutorGitErrorCode,
 } from '../machines/executor-git-error';
 import { type AdmissionMode, OWNER_ROUTE } from '../tools/permissions/admit';
-import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 
 export const CHECKOUT_INVENTORY_DEADLINE_MS = 5000;
 

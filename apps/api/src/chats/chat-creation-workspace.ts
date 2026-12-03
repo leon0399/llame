@@ -22,7 +22,7 @@ import { permissionDeniedResult } from '../tools/permissions/messages';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,
-} from '../tools/permissions/workspace-entry-admission';
+} from '../tools/workspace-entry-admission';
 import { type ToolErrorResult } from '../tools/types';
 import {
   addCreationWorktree,

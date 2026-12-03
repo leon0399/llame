@@ -6,7 +6,7 @@ import postgres from 'postgres';
 import { DbModule } from './db/db.module';
 import { InstanceConfigModule } from './instance-config/instance-config.module';
 import { InstanceConfigService } from './instance-config/instance-config.service';
-import { ToolPermissionPolicyModule } from './tools/permissions/permission-policy.module';
+import { ToolPermissionPolicyModule } from './tools/permission-policy.module';
 
 /**
  * CoreInfraModule — the cross-cutting infrastructure every entrypoint's own
