@@ -10,7 +10,6 @@ import { safeParseArgs } from './schema-utils';
 import { hasValidTrustedTimeout } from './turn-tool-catalog';
 import { cancelledBeforeExecution } from './cancelled-before-execution';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-import { evaluateGrepPermission, refuseUnsearchableGrepScopes } from './grep';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,
@@ -256,10 +255,13 @@ function evaluateToolPermission(
   args: SubmittedToolArguments,
   context: ToolContext,
 ): PermissionDecision | undefined {
-  // `grep` is admitted once per scope on each scope's literal prefix.
-  if (tool.id === 'grep') return evaluateGrepPermission(args, context);
+  // A tool that declares its own admission, such as `grep` per scope on each
+  // scope's literal prefix, is decided by it instead of the locator rule.
+  const evaluate = tool.admission?.evaluate;
 
-  return evaluateLocatorToolPermission(tool, args, context);
+  return evaluate === undefined
+    ? evaluateLocatorToolPermission(tool, args, context)
+    : evaluate(args, context);
 }
 
 /** One locator tool's prepared evaluation: its projections and its texts. */
@@ -518,12 +520,11 @@ export async function runTool(
 
   if (ssh.kind === 'refused') return ssh.result;
 
-  // Policy is not asked for a scope this process cannot search.
-  if (tool.id === 'grep') {
-    const scope = refuseUnsearchableGrepScopes(submittedArgs, validContext);
+  // Policy is not asked for a call the tool can never serve, such as a grep
+  // scope this process cannot search.
+  const refusal = tool.admission?.refuse?.(submittedArgs, validContext);
 
-    if (scope !== undefined) return scope;
-  }
+  if (refusal !== undefined) return refusal;
 
   const decision =
     ssh.kind === 'decided'
