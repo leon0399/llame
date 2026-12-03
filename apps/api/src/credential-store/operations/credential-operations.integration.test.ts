@@ -7,31 +7,31 @@ import { isString } from '@workspace/runtime-safety';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { storedCredentials } from '../db/schema';
-import { configuredCredentials } from '../instance-config/configured-credentials';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
+import { storedCredentials } from '../../db/schema';
+import { configuredCredentials } from '../../instance-config/configured-credentials';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
+} from '../../instance-config/instance-config.service';
 
 import {
   openCodexLogin,
   openStaticKey,
   sealPayload,
-} from './credential-cipher';
-import type { PayloadBinding, StoredSecret } from './credential-cipher';
-import type { CodexOAuthEndpoint } from './codex-oauth';
-import { CREDENTIAL_KEY_RING } from './credential-key-ring';
+} from '../credential-cipher';
+import type { PayloadBinding, StoredSecret } from '../credential-cipher';
+import type { CodexOAuthEndpoint } from '../codex/codex-oauth';
+import { CREDENTIAL_KEY_RING } from '../keys/credential-key-ring';
 import {
   CREDENTIAL_REFERENCES,
   CredentialCommandError,
   CredentialOperations,
 } from './credential-operations';
-import type { CredentialKind } from './credential-resolver';
-import { parseCredentialKeys } from './credential-keys';
-import type { CredentialKeyRing } from './credential-keys';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import type { CredentialKind } from '../credential-resolver';
+import { parseCredentialKeys } from '../credential-keys';
+import type { CredentialKeyRing } from '../credential-keys';
+import { StoredCredentialRepository } from '../stored-credential.repository';
 
 type SqlClient = ReturnType<typeof postgres>;
 

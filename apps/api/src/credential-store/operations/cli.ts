@@ -5,10 +5,10 @@ import { NestFactory } from '@nestjs/core';
 import { BUILT_IN_FEATURES } from '../../features';
 import { installFeatures } from '../../features/registry';
 
-import { CODEX_ISSUER } from '../codex-oauth';
-import { CodexLoginService } from '../codex-login';
-import { CredentialKeyCheckError } from '../credential-key-check';
-import { CredentialOperations } from '../credential-operations';
+import { CODEX_ISSUER } from '../codex/codex-oauth';
+import { CodexLoginService } from '../codex/codex-login';
+import { CredentialKeyCheckError } from '../keys/credential-key-check';
+import { CredentialOperations } from './credential-operations';
 import { runCredentialCommand } from './cli-commands';
 import {
   CredentialCommandModule,

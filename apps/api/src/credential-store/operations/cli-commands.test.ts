@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { Readable } from 'node:stream';
-import type { CodexLoginService } from '../codex-login';
-import { CodexLoginError } from '../codex-login-client';
-import { CodexTokenError } from '../codex-oauth';
-import type { CredentialOperations } from '../credential-operations';
-import { CredentialCommandError } from '../credential-operations';
+import type { CodexLoginService } from '../codex/codex-login';
+import { CodexLoginError } from '../codex/codex-login-client';
+import { CodexTokenError } from '../codex/codex-oauth';
+import type { CredentialOperations } from './credential-operations';
+import { CredentialCommandError } from './credential-operations';
 import type { CredentialCommandDependencies } from './cli-commands';
 import { runCredentialCommand } from './cli-commands';
 import { readImportKey } from './read-import-key';

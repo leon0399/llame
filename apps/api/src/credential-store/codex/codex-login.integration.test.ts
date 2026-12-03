@@ -19,21 +19,21 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 import type { Sql } from 'postgres';
 
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { StoredCredentialRepository } from '../stored-credential.repository';
 import { DEFAULT_ATTEMPT_MS, CodexLoginService } from './codex-login';
 import type { CodexLoginIo } from './codex-login';
-import { parseCredentialKeys } from './credential-keys';
-import { CredentialResolver } from './credential-resolver';
-import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from './credential-refresh-options';
-import { createCredentialFetch } from './credential-request';
-import { openCodexLogin, sealPayload } from './credential-cipher';
+import { parseCredentialKeys } from '../credential-keys';
+import { CredentialResolver } from '../credential-resolver';
+import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from '../credential-refresh-options';
+import { createCredentialFetch } from '../credential-request';
+import { openCodexLogin, sealPayload } from '../credential-cipher';
 import {
   CodexDeviceLoginDisabledError,
   CodexLoginError,
 } from './codex-login-client';
-import { fakeCodexJwt } from '../testing/codex-test-tokens';
+import { fakeCodexJwt } from '../../testing/codex-test-tokens';
 
 const ring = parseCredentialKeys([Buffer.alloc(32, 21).toString('base64')]);
 

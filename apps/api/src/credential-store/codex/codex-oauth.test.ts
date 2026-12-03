@@ -7,7 +7,7 @@ import {
   CodexTokenError,
   refreshCodexToken,
 } from './codex-oauth';
-import { fakeCodexJwt } from '../testing/codex-test-tokens';
+import { fakeCodexJwt } from '../../testing/codex-test-tokens';
 
 function responseFetch(
   status: number,

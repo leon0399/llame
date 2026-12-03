@@ -1,22 +1,22 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { storedCredentials } from '../db/schema';
-import { protectStoredValue } from '../instance-config/configured-credentials';
-import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { storedCredentials } from '../../db/schema';
+import { protectStoredValue } from '../../instance-config/configured-credentials';
+import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
 
 import {
   CredentialDecryptError,
   openCodexLogin,
   openStaticKey,
   sealPayload,
-} from './credential-cipher';
-import { revokeCodexRefreshToken } from './codex-login-client';
-import type { CodexOAuthEndpoint } from './codex-oauth';
-import { CREDENTIAL_KEY_RING } from './credential-key-ring';
-import type { CredentialKeyRing } from './credential-keys';
-import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from './credential-refresh-options';
-import type { CredentialKind } from './credential-resolver';
-import { StoredCredentialRepository } from './stored-credential.repository';
+} from '../credential-cipher';
+import { revokeCodexRefreshToken } from '../codex/codex-login-client';
+import type { CodexOAuthEndpoint } from '../codex/codex-oauth';
+import { CREDENTIAL_KEY_RING } from '../keys/credential-key-ring';
+import type { CredentialKeyRing } from '../credential-keys';
+import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from '../credential-refresh-options';
+import type { CredentialKind } from '../credential-resolver';
+import { StoredCredentialRepository } from '../stored-credential.repository';
 import { writeStoredCredential } from './write-stored-credential';
 
 type Row = typeof storedCredentials.$inferSelect;

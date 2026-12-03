@@ -12,9 +12,9 @@ import {
   openStaticKey,
 } from './credential-cipher';
 import type { CodexLoginSecret } from './credential-cipher';
-import { CREDENTIAL_KEY_RING } from './credential-key-ring';
+import { CREDENTIAL_KEY_RING } from './keys/credential-key-ring';
 import type { CredentialKeyRing } from './credential-keys';
-import { CodexRefresher } from './codex-refresher';
+import { CodexRefresher } from './codex/codex-refresher';
 import {
   CredentialStoreError,
   CredentialUnusableError,
