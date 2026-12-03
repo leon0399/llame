@@ -1,8 +1,8 @@
 import { type GitInspectSuccess } from '@workspace/machine-protocol';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Checkout, type Repository } from '../db/schema';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
+import { type Checkout, type Repository } from '../../db/schema';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
 import {
   adoptSource,
   type AdoptionSource,

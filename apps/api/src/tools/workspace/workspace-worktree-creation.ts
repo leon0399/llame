@@ -1,11 +1,11 @@
 import { type GitWorktreeAddResult } from '@workspace/machine-protocol';
 
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
-import { type Checkout, type Repository } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { type ExecutorTarget } from '../machines/executor-git.service';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { type ToolErrorResult, type WorktreeGit } from './types';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
+import { type Checkout, type Repository } from '../../db/schema';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { type ExecutorTarget } from '../../machines/executor-git.service';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import { type ToolErrorResult, type WorktreeGit } from '../types';
 import {
   chosenName,
   gitFailureOutcome,

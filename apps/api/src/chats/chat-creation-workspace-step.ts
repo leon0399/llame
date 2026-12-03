@@ -7,7 +7,7 @@ import { type Chat, type Checkout, type Repository } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
 import { ProjectLinksRepository } from '../projects/project-links.repository';
 import { type StartLocation } from '../projects/start-location';
-import { type WorktreeRequest } from '../tools/workspace-worktree';
+import { type WorktreeRequest } from '../tools/workspace';
 import {
   type AdmittedChat,
   type CreationLease,

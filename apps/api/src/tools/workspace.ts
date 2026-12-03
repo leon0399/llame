@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { z } from 'zod';
-import { workspacePinDenied } from './workspace-pin';
+import { workspacePinDenied } from './workspace/workspace-pin';
 
 import { isString } from '@workspace/runtime-safety';
 
@@ -43,18 +43,34 @@ import {
   transitionConflict,
   workspaceAuthority,
   type WorkspaceAuthority,
-} from './workspace-binding';
+} from './workspace/workspace-binding';
 import {
   readWorktreeRequest,
   type WorktreeRequest,
-} from './workspace-worktree';
-import { enterWorktree } from './workspace-worktree-entry';
+} from './workspace/workspace-worktree';
+import { enterWorktree } from './workspace/workspace-worktree-entry';
 import {
   literalTargetPath,
   locatorContext,
   resolveMachinePath,
   type MachineTarget,
 } from './workspace-path';
+
+export {
+  admitPinnedTarget,
+  workspacePinDenied,
+} from './workspace/workspace-pin';
+
+export {
+  readWorktreeRequest,
+  type WorktreeRequest,
+} from './workspace/workspace-worktree';
+
+export {
+  addCreationWorktree,
+  planCreationWorktree,
+  type CreationWorktreeInput,
+} from './workspace/workspace-worktree-creation';
 
 type EnterWorkspaceInput = {
   path: string;

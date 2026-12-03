@@ -2,41 +2,41 @@ import { posix } from 'node:path';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
-import { type ChatWorkspace } from '../chats/workspace-binding';
-import { type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { BashJobRegistry } from '../jobs/bash-job-registry';
-import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
+import { type ChatWorkspace } from '../../chats/workspace-binding';
+import { type Db } from '../../db/tenant-db.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { BashJobRegistry } from '../../jobs/bash-job-registry';
+import { BashJobRegistryRunStageService } from '../../jobs/bash-job-registry-run-stage.service';
 import {
   type KnowledgeFilesystemAdapterPort,
   type KnowledgeFilesystemBinding,
-} from '../knowledge/knowledge-filesystem';
-import { knowledgeSearchTool } from '../knowledge/knowledge-tools';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
+} from '../../knowledge/knowledge-filesystem';
+import { knowledgeSearchTool } from '../../knowledge/knowledge-tools';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
 import {
   createProtocolPeer,
   type PeerAnswer,
   type ProtocolPeer,
   type ProtocolPeerOptions,
-} from '../testing/machine-protocol-peer';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
+} from '../../testing/machine-protocol-peer';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
 import {
   nativeEditTool,
   nativeReadTool,
   nativeWriteTool,
-} from './native-files';
-import { runTool } from './runner';
+} from '../native-files';
+import { runTool } from '../runner';
 import {
   type KnowledgeToolResolver,
   type Tool,
   type ToolContext,
-} from './types';
-import { createWorkspaceRootCell } from './workspace-path';
-import { bashTool } from './bash';
-import { type SshClient } from '../ssh/ssh-client';
-import { enterWorkspaceTool, exitWorkspaceTool } from './workspace';
+} from '../types';
+import { createWorkspaceRootCell } from '../workspace-path';
+import { bashTool } from '../bash';
+import { type SshClient } from '../../ssh/ssh-client';
+import { enterWorkspaceTool, exitWorkspaceTool } from '../workspace';
 import { admitPinnedTarget } from './workspace-pin';
 
 const MACHINE = 'devl';

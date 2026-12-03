@@ -1,9 +1,9 @@
 import { type GitInspectSuccess } from '@workspace/machine-protocol';
 
-import { type Checkout, type Repository } from '../db/schema';
-import { derivedDisplayName } from '../repositories/display-name';
-import { canonicalOrigin } from '../repositories/remote';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
+import { type Checkout, type Repository } from '../../db/schema';
+import { derivedDisplayName } from '../../repositories/display-name';
+import { canonicalOrigin } from '../../repositories/remote';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
 
 /*
  * Adoption on worktree entry (openspec `repositories`, "An unregistered source

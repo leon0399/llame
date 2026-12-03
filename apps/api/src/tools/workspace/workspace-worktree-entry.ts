@@ -5,17 +5,17 @@ import {
   type GitWorktreeRemoveResult,
 } from '@workspace/machine-protocol';
 
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
-import { type Checkout } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type ExecutorTarget } from '../machines/executor-git.service';
-import { gitFailureMessage } from '../machines/git-failure';
-import { derivedDisplayName } from '../repositories/display-name';
-import { canonicalOrigin } from '../repositories/remote';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
-import { type ToolContext, type ToolResult, type WorktreeGit } from './types';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
+import { type Checkout } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type ExecutorTarget } from '../../machines/executor-git.service';
+import { gitFailureMessage } from '../../machines/git-failure';
+import { derivedDisplayName } from '../../repositories/display-name';
+import { canonicalOrigin } from '../../repositories/remote';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
+import { type ToolContext, type ToolResult, type WorktreeGit } from '../types';
 import { adoptSource } from './workspace-worktree-adoption';
 import {
   addFailureOutcome,

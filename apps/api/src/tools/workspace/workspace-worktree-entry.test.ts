@@ -20,30 +20,33 @@ import {
   type Checkout,
   type Repository,
   type WorktreeLease,
-} from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
+} from '../../db/schema';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { ExecutorGitError } from '../../machines/executor-git-error';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
 import {
   createProtocolPeer,
   type PeerAnswer,
   type PeerCall,
   type ProtocolPeerOptions,
-} from '../testing/machine-protocol-peer';
+} from '../../testing/machine-protocol-peer';
 import {
   machineFilesConnector,
   type MachineFilesConnector,
-} from '../testing/machine-files-peer';
-import { machineIdentityMismatchResult } from './machine-call';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { type CompiledPolicy, type PermissionGroup } from './permissions/types';
-import { type ToolContext, type ToolResult } from './types';
-import { enterWorkspaceTool } from './workspace';
+} from '../../testing/machine-files-peer';
+import { machineIdentityMismatchResult } from '../machine-call';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import {
+  type CompiledPolicy,
+  type PermissionGroup,
+} from '../permissions/types';
+import { type ToolContext, type ToolResult } from '../types';
+import { enterWorkspaceTool } from '../workspace';
 import { executorFailure } from './workspace-worktree-failure';
 
 /*

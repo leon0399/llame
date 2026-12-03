@@ -28,8 +28,8 @@ import {
   addCreationWorktree,
   planCreationWorktree,
   type CreationWorktreeInput,
-} from '../tools/workspace-worktree-creation';
-import { type WorktreeRequest } from '../tools/workspace-worktree';
+  type WorktreeRequest,
+} from '../tools/workspace';
 import type { PermissionMode } from '../db/schema/permission-mode';
 
 /*

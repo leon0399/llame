@@ -13,18 +13,18 @@ import {
   type Checkout,
   type Repository,
   type WorktreeLease,
-} from '../db/schema';
+} from '../../db/schema';
 import {
   type Db,
   TenantDbService,
   type TenantRunner,
-} from '../db/tenant-db.service';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { machineFilesConnector } from '../testing/machine-files-peer';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { type ToolErrorResult } from '../tools/types';
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
+} from '../../db/tenant-db.service';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { machineFilesConnector } from '../../testing/machine-files-peer';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import { type ToolErrorResult } from '../types';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
 import {
   addCreationWorktree,
   planCreationWorktree,

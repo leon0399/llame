@@ -15,44 +15,44 @@ import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { Db, TenantRunner } from '../db/tenant-db.service';
+import type { Db, TenantRunner } from '../../db/tenant-db.service';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { PATH_NOT_REGISTERED_MESSAGE } from '@workspace/machine-protocol';
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
 import {
   MachineConnector,
   type MachineConnectorDeps,
-} from '../machines/machine-connector.service';
-import { formatMachineLocator } from '../machines/machine-locator';
+} from '../../machines/machine-connector.service';
+import { formatMachineLocator } from '../../machines/machine-locator';
 import {
   createProtocolPeer,
   type ProtocolPeerOptions,
-} from '../testing/machine-protocol-peer';
+} from '../../testing/machine-protocol-peer';
 import {
   DEFAULT_LOCAL_MACHINE_NAME,
   localMachineConnector,
-} from '../testing/local-machine';
+} from '../../testing/local-machine';
 import {
   machineFilesConnector,
   type MachineFilesConnector,
   type MachineFilesPeerOptions,
-} from '../testing/machine-files-peer';
-import { snapshotMachineSkillSources } from '../skills/machine-skill-sources';
-import { SkillCatalog } from '../skills/skill-catalog';
-import { McpRuntimeService } from '../mcp/mcp-runtime.service';
+} from '../../testing/machine-files-peer';
+import { snapshotMachineSkillSources } from '../../skills/machine-skill-sources';
+import { SkillCatalog } from '../../skills/skill-catalog';
+import { McpRuntimeService } from '../../mcp/mcp-runtime.service';
 import {
   WorkspaceMcpClients,
   type WorkspaceMcpEntryState,
   type WorkspaceMcpListingCell,
-} from '../mcp/workspace-mcp-clients';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { resolveAdvertisedTools, TOOL_REGISTRY } from './registry';
-import { runTool } from './runner';
-import { AttemptToolAdditions } from './attempt-tool-additions';
-import type { ToolContext } from './types';
+} from '../../mcp/workspace-mcp-clients';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { resolveAdvertisedTools, TOOL_REGISTRY } from '../registry';
+import { runTool } from '../runner';
+import { AttemptToolAdditions } from '../attempt-tool-additions';
+import type { ToolContext } from '../types';
 import { MACHINE_WORKSPACE_AUTHORITY } from './workspace-binding';
-import { enterWorkspaceTool, exitWorkspaceTool } from './workspace';
-import { createWorkspaceRootCell } from './workspace-path';
+import { enterWorkspaceTool, exitWorkspaceTool } from '../workspace';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFsPromises>();

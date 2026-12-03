@@ -1,25 +1,25 @@
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
 import {
   type WorkspaceMcpClients,
   type WorkspaceMcpEntryState,
   type WorkspaceMcpKey,
-} from '../mcp/workspace-mcp-clients';
-import { boundSkillCatalog } from '../skills/skill-prompt-baseline';
-import { type SkillCatalogPort } from '../skills/skill-catalog';
-import { workspaceSkillSources } from '../skills/workspace-skill-sources';
+} from '../../mcp/workspace-mcp-clients';
+import { boundSkillCatalog } from '../../skills/skill-prompt-baseline';
+import { type SkillCatalogPort } from '../../skills/skill-catalog';
+import { workspaceSkillSources } from '../../skills/workspace-skill-sources';
 import {
   admitPermission,
   canonicalPathEvaluation,
   evaluateCanonicalWithRejectTexts,
-} from './permissions/admit';
-import { projectNativeFilePath } from './permissions/locator-projection';
-import { permissionDeniedResult } from './permissions/messages';
+} from '../permissions/admit';
+import { projectNativeFilePath } from '../permissions/locator-projection';
+import { permissionDeniedResult } from '../permissions/messages';
 import {
   type ToolContext,
   type ToolErrorResult,
   type ToolResult,
-} from './types';
-import { locatorContext } from './workspace-path';
+} from '../types';
+import { locatorContext } from '../workspace-path';
 import { type WorktreeBinding } from './workspace-worktree-entry';
 
 /*

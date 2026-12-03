@@ -17,19 +17,25 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
-import { isContextItemPart } from '../chats/context-item';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type ScriptedBehavior } from '../testing/scripted-model-client';
+import {
+  ChatsRepository,
+  MessagesRepository,
+} from '../../chats/chats-repository';
+import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
+import { isContextItemPart } from '../../chats/context-item';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { type ScriptedBehavior } from '../../testing/scripted-model-client';
 import {
   bootWorkerHarness,
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from '../testing/worker-harness';
-import { waitFor } from '../testing/support';
+} from '../../testing/worker-harness';
+import { waitFor } from '../../testing/support';
 
 /**
  * Worktree entry end to end (openspec `repositories` design D5 and D6): the real

@@ -1,15 +1,15 @@
 import { posix } from 'node:path';
 
-import { readFsStatResult } from '../machines/machine-results';
+import { readFsStatResult } from '../../machines/machine-results';
 import {
   machineCallEnvelope,
   machineConnector,
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
-} from './machine-call';
+} from '../machine-call';
 import { isCurrentDelivery } from './workspace-binding';
-import { machineWorkspaceRoot } from './workspace-path';
-import { type ToolContext, type ToolErrorResult } from './types';
+import { machineWorkspaceRoot } from '../workspace-path';
+import { type ToolContext, type ToolErrorResult } from '../types';
 
 export function workspacePinDenied(): ToolErrorResult {
   return {

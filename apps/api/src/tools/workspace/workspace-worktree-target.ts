@@ -1,15 +1,15 @@
-import { ExecutorGitError } from '../machines/executor-git-error';
+import { ExecutorGitError } from '../../machines/executor-git-error';
 import {
   formatMachineLocator,
   isMachineLocator,
-} from '../machines/machine-locator';
-import { type ExecutorTarget } from '../machines/executor-git.service';
+} from '../../machines/machine-locator';
+import { type ExecutorTarget } from '../../machines/executor-git.service';
 import { type WorkspaceAuthority } from './workspace-binding';
 import {
   canonicalMachineLocator,
   machineWorkspaceRoot,
   type MachineWorkspaceRoot,
-} from './workspace-path';
+} from '../workspace-path';
 
 /**
  * The Machine one worktree entry runs on. The executor surface accepts every

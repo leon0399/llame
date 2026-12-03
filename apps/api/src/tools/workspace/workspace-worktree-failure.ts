@@ -11,10 +11,10 @@
 
 import { type GitFailure } from '@workspace/machine-protocol';
 
-import { gitFailureMessage } from '../machines/git-failure';
-import { ExecutorGitError } from '../machines/executor-git-error';
-import { machineIdentityMismatchResult } from './machine-call';
-import { type ToolErrorResult } from './types';
+import { gitFailureMessage } from '../../machines/git-failure';
+import { ExecutorGitError } from '../../machines/executor-git-error';
+import { machineIdentityMismatchResult } from '../machine-call';
+import { type ToolErrorResult } from '../types';
 
 /** One worktree call that ended with an observation instead of a binding. */
 export type Failed = {

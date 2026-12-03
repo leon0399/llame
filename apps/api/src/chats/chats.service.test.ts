@@ -1,6 +1,6 @@
 import { workspacePinNotice } from './context-item-producers';
 import { toSharedChatResponse } from './dto/chats.dto';
-import { workspacePinDenied } from '../tools/workspace-pin';
+import { workspacePinDenied } from '../tools/workspace';
 import {
   BadRequestException,
   NotFoundException,
