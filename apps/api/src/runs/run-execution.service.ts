@@ -3,7 +3,6 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 import {
-  hostFilesEnabled,
   reconcileArtifactFiles,
   sweepArtifactDirectories,
 } from '../tools/artifacts/host-files';
@@ -53,16 +52,7 @@ import {
 
 import { machineAttemptKey } from './machine-attempt';
 
-import { probeMachinePromptTarget } from './machine-prompt-probe';
-
-import {
-  decideMachineWorkspace,
-  decideUnboundMachine,
-  detachedBinding,
-  machineInstructionAvailability,
-  machineInstructionWorld,
-  type MachineWorkspaceState,
-} from './machine-workspace';
+import { type MachineWorkspaceState } from './machine-workspace';
 
 import { workspacePinAvailable } from './workspace-pin';
 
@@ -70,12 +60,9 @@ import { MachineConnector } from '../machines/machine-connector.service';
 
 import { ExecutorGit } from '../machines/executor-git.service';
 
-import {
-  createSshClient,
-  SSH_CLIENT_FACTORY,
-  type SshClient,
-  type SshClientFactory,
-} from '../ssh/ssh-client';
+import { type SshClient } from '../ssh/ssh-client';
+
+import { SshTransport } from '../ssh/ssh-transport.service';
 
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
@@ -206,8 +193,6 @@ import {
   type ToolMediaRef,
 } from '../media/epoch-admission';
 
-import { mediaLocator, parseMediaLocator } from '../media/media-locator';
-
 import { MediaService } from '../media/media.service';
 
 import {
@@ -280,10 +265,7 @@ import {
   toolActivityPart,
 } from './assistant-transcript';
 
-import {
-  MAX_ADDRESS_DECISIONS,
-  MAX_DERIVED_DECISIONS,
-} from './run-event-payload';
+import { appendDerivedDecision } from './execution/append-derived-decision';
 
 import {
   finalizeRunReply,
@@ -331,16 +313,8 @@ import {
 
 import {
   ORIGIN_INSTRUCTIONS,
-  ORIGIN_PROMPT_IMPORT,
-  ORIGIN_SKILL_ACTIVATION,
   type ToolActivityOrigin,
 } from './tool-activity-origin';
-
-import { activateSkills } from '../skills/skill-activation';
-
-import { parseSkillMentions } from '../skills/skill-mention';
-
-import { ActivationPartsRepository } from '../chats/activation-parts.repository';
 
 import {
   AcceptedTurnPartsRepository,
@@ -348,25 +322,7 @@ import {
   type AcceptedTurnPlacement,
 } from '../chats/accepted-turn-parts.repository';
 
-import { PromptImportPartsRepository } from '../chats/prompt-import-parts.repository';
-
-import {
-  createPromptImportsItem,
-  promptImportMarkerCount,
-  promptImportMediaKey,
-} from '../chats/prompt-imports-item';
-
-import {
-  PROMPT_IMPORT_KNOWLEDGE_CANCELLED,
-  PROMPT_IMPORT_WORK_MS,
-  resolvePromptImports as resolvePromptImportTargets,
-  type PromptImportRequest,
-} from '../prompt-imports/prompt-imports';
-
-import {
-  derivePromptImportTriggers,
-  type PromptImportTriggerGates,
-} from '../prompt-imports/prompt-import-triggers';
+import { promptImportMarkerCount } from '../chats/prompt-imports-item';
 
 import { nativeReadTool } from '../tools/native-files';
 
@@ -380,24 +336,9 @@ import {
   type ToolResult,
 } from '../tools/types';
 
-import {
-  modelToolOutput,
-  renderToolResultForModel,
-  renderToolResultText,
-} from '../tools/model-text';
+import { modelToolOutput, renderToolResultForModel } from '../tools/model-text';
 
 import { MachinesService } from '../machines/machines.service';
-
-import { KnowledgeFilesystemError } from '../knowledge/knowledge-filesystem';
-
-import {
-  formatKnowledgeLocator,
-  KNOWLEDGE_LOCATOR_SCHEME,
-  parseKnowledgeLocator,
-  resolveKnowledgeLocator,
-} from '../knowledge/knowledge-locator';
-
-import { createKnowledgeInstructionProbe } from '../knowledge/knowledge-instruction-probe';
 
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 
@@ -421,14 +362,11 @@ import {
   composeAttemptProducers,
   type InRunAttemptProducer,
   type InRunAttempt,
-  type InRunGitWorld,
   type InRunContextProducer,
   type PromptImportTrigger,
 } from './in-run-context-items';
 
 import type { ReadPage } from '../instructions/instruction-files';
-
-import { instructionsSeenPaths } from '../chats/instructions-item';
 
 import { type ProjectBoundPayload } from './project-selection';
 
@@ -441,15 +379,9 @@ import { GIT_CONTEXT_PRODUCER } from '../git-state/git-context-producer';
 
 import { type GitToldState } from '../git-state/git-item';
 
-import { observeWorkspaceRoot } from '../git-state/git-observe-root';
-
-import { GitSnapshotService } from '../git-state/git-snapshot.service';
-
-import { modelGitAdmission } from '../git-state/model-git-admission';
-
 import { type GitObservation } from '../git-state/git-state-view';
 
-import { placeRailPart, refreshTurnGit, type TurnGit } from './turn-git';
+import { refreshTurnGit, type TurnGit } from './turn-git';
 
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
 
@@ -459,7 +391,6 @@ import {
 } from '../chats/turn-telemetry';
 
 import {
-  DYNAMIC_TOOL_EXECUTOR_RESOLVER,
   type BoundExecutableTool,
   type DynamicToolExecutorResolver,
   constrainDynamicToolResolver,
@@ -511,10 +442,7 @@ import type { SkillTurnState } from '../chats/skill-turn-state';
 
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
 
-import {
-  type ChatWorkspace,
-  type WorkspaceDetachReason,
-} from '../chats/workspace-binding';
+import { type ChatWorkspace } from '../chats/workspace-binding';
 
 import {
   createWorkspaceRootCell,
@@ -574,13 +502,25 @@ import { AttemptContextPreparation } from './execution/attempt-context-preparati
 
 import { PostTurnWork } from './execution/post-turn-work.service';
 
+import { AttemptWorkspace } from './execution/attempt-workspace.service';
+
+import { AttemptSystemReads } from './execution/attempt-system-reads.service';
+
+import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
+
+import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
+
+import { AttemptGitObservation } from './execution/attempt-git-observation.service';
+
 import {
   RunSettlement,
   type FinishRunInput,
   type FinishRunResult,
 } from './execution/run-settlement.service';
 
-import { retryAbortedTransaction } from './retry-aborted-transaction';
+import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
+
+import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
@@ -594,6 +534,18 @@ export {
 } from './execution/post-turn-work.service';
 
 export { RunSettlement } from './execution/run-settlement.service';
+
+export { AttemptWorkspace } from './execution/attempt-workspace.service';
+
+export { AttemptSystemReads } from './execution/attempt-system-reads.service';
+
+export { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
+
+export { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
+
+export { AttemptGitObservation } from './execution/attempt-git-observation.service';
+
+export { RunNotRunnableError } from './execution/run-not-runnable.error';
 
 export const RUN_MODEL_SWITCH_DECISION = Symbol('RUN_MODEL_SWITCH_DECISION');
 
@@ -629,26 +581,12 @@ export type WorkspaceWrites = {
   readonly available?: boolean;
 };
 
-type WorkspacePreparation = {
+export type WorkspacePreparation = {
   readonly root: string | undefined;
   readonly chat: Chat | undefined;
   readonly detaching: boolean;
   /** The bound Machine Workspace's Machine; absent for a local binding. */
   readonly machine?: MachineWorkspaceState;
-};
-
-type PromptImportStep = {
-  readonly input: ExecuteRunInput;
-  readonly attemptId: string;
-  readonly nativeDeliverySequence: number;
-  readonly workspaceRoot: WorkspaceRootCell;
-  readonly effectivePermissionMode: PermissionMode;
-  readonly skillSelection: ReadonlySet<string>;
-  readonly detaching: boolean;
-  /** The attempt's retained media, keyed by marker. */
-  readonly retainedMedia: Map<string, RetainedMedia>;
-  /** Whether this Run follows up an earlier Run of the same turn. */
-  readonly followUp: boolean;
 };
 
 /**
@@ -657,7 +595,7 @@ type PromptImportStep = {
  * the same Run reuses. `part` and `seenCanonicalPaths` are replaced whenever
  * the effective request history is rebuilt.
  */
-type TurnInstructions = {
+export type TurnInstructions = {
   /** The bound root the accepted-turn trigger loads; undefined without one. */
   readonly root: string | undefined;
   /** The Knowledge world; undefined without `read` and a Knowledge root. */
@@ -988,17 +926,6 @@ type AttemptRun = {
 };
 
 /**
- * The run reached a terminal state (superseded / cancelled / expired) before
- * execution could claim it — nothing was executed, nothing was appended.
- */
-export class RunNotRunnableError extends Error {
-  constructor(readonly runId: string) {
-    super(`Run ${runId} is no longer runnable (already terminal).`);
-    this.name = 'RunNotRunnableError';
-  }
-}
-
-/**
  * The dispatch found the reply already completed: a salvaged answer stored it
  * while the Run stayed live. The dispatch transaction rolls back on it.
  */
@@ -1156,9 +1083,6 @@ function callAbortSignal(
 
 const noNextCall: AttemptRun['nextCall'] = () => undefined;
 
-/** Adapter locator decisions have their own cap and cannot crowd out hops or probes. */
-const MAX_ADAPTER_DECISIONS = 16;
-
 /**
  * AbortSignal.abort(reason) tag for the worker's own in-process wall-clock
  * timeout (design D7 mechanism 1). Both a timeout and a user-requested cancel
@@ -1279,7 +1203,7 @@ type ToolRequestedEventPayload = {
 };
 
 /** A durably recorded tool completion, carrying the decision for history. */
-type ToolCompletedEventPayload = {
+export type ToolCompletedEventPayload = {
   toolCallId: string;
   toolName: string;
   status: ToolResult['status'];
@@ -1314,41 +1238,6 @@ type ToolCompletedEventPayload = {
    */
   sdkRefusal?: SdkRefusal;
 };
-
-function appendDerivedDecision(
-  decisions: Array<DerivedDecisionRecord>,
-  decision: DerivedDecision,
-): void {
-  const isAddress = decision.kind === 'address';
-  const isAdapter = decision.kind === 'adapter';
-  let recordedCount = 0;
-
-  for (const recorded of decisions) {
-    const sameAddress = isAddress && recorded.kind === 'address';
-    const sameAdapter = isAdapter && recorded.kind === 'adapter';
-
-    const sameGeneric =
-      !isAddress &&
-      !isAdapter &&
-      recorded.kind !== 'address' &&
-      recorded.kind !== 'adapter';
-
-    if (sameAddress || sameAdapter || sameGeneric) recordedCount += 1;
-  }
-
-  const limit = isAddress
-    ? MAX_ADDRESS_DECISIONS
-    : isAdapter
-      ? MAX_ADAPTER_DECISIONS
-      : MAX_DERIVED_DECISIONS;
-
-  if (recordedCount >= limit) return;
-  decisions.push(
-    decision.count === undefined
-      ? { ...decision.decision, kind: decision.kind }
-      : { ...decision.decision, kind: decision.kind, count: decision.count },
-  );
-}
 
 /** The capabilities the runs worker needs to drive and terminalize a turn. */
 export type RunExecutor = Pick<
@@ -1402,7 +1291,7 @@ async function recoverHostPromotionWithRetry(
 @Injectable()
 export class RunExecutionService {
   private readonly logger = new Logger(RunExecutionService.name);
-  /** The process-wide `ssh://` transport; absent without the `ssh` section. */
+  /** The process-wide `ssh://` client; absent without the `ssh` section. */
   private readonly sshClient: SshClient | undefined;
 
   constructor(
@@ -1428,9 +1317,12 @@ export class RunExecutionService {
     private readonly attemptSkillCatalogs: AttemptSkillCatalogs,
     private readonly postTurnWork: PostTurnWork,
     private readonly runSettlement: RunSettlement,
-    @Optional()
-    @Inject(DYNAMIC_TOOL_EXECUTOR_RESOLVER)
-    private readonly dynamicToolResolver?: DynamicToolExecutorResolver,
+    private readonly attemptWorkspace: AttemptWorkspace,
+    private readonly sshTransport: SshTransport,
+    private readonly systemReads: AttemptSystemReads,
+    private readonly instructionFiles: AttemptInstructionFiles,
+    private readonly skillActivation: AttemptSkillActivation,
+    private readonly gitObservation: AttemptGitObservation,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1448,11 +1340,6 @@ export class RunExecutionService {
     @Optional()
     @Inject(MachinesService)
     private readonly machinesStatus?: MachineStatusReader,
-    // The one seam over the `ssh://` transport: unprovided, the worker builds
-    // the real client from the operator's section.
-    @Optional()
-    @Inject(SSH_CLIENT_FACTORY)
-    private readonly sshClientFactory: SshClientFactory = createSshClient,
     // The typed git surface a worktree entry runs through. Absent in a worker
     // that serves no git, where a `worktree` call fails before any probe.
     @Optional()
@@ -1468,9 +1355,6 @@ export class RunExecutionService {
     @Optional()
     @Inject(GIT_CONTEXT_PRODUCER)
     private readonly gitProducer?: InRunContextProducer,
-    @Optional()
-    @Inject(GitSnapshotService)
-    private readonly gitSnapshots?: Pick<GitSnapshotService, 'observe'>,
     // Enqueues the Run a completed Run promotes from the Chat's queue. Absent
     // only where no queue exists (unit fixtures): nothing is promoted then.
     @Optional()
@@ -1497,26 +1381,7 @@ export class RunExecutionService {
     private readonly decideModelSwitch: ModelSwitchDecision = () =>
       Promise.resolve(undefined),
   ) {
-    // One generated SSH configuration per worker process, written only when a
-    // call actually resolves or runs (ssh-locator D1). Without the `ssh`
-    // section there is no client, so `ssh://` stays an unknown scheme.
-    const ssh = this.instanceConfig.config.ssh;
-    this.sshClient =
-      ssh === undefined ? undefined : this.sshClientFactory({ ssh });
-  }
-
-  /**
-   * Remove the generated `ssh://` configuration directory this process wrote.
-   * The file holds the pinned host-key path and the Stead identity, so it must
-   * not outlive the worker that created it (ssh-locator D1).
-   */
-  onModuleDestroy(): void {
-    this.sshClient?.dispose();
-  }
-
-  /** `bash` allowlisted on a process that hosts a Machine (D10). */
-  private artifactHostFilesEnabled(): boolean {
-    return hostFilesEnabled(this.instanceConfig.config);
+    this.sshClient = sshTransport.client;
   }
 
   /**
@@ -1530,7 +1395,7 @@ export class RunExecutionService {
     input: ExecuteRunInput,
     chat: Chat | undefined,
   ): Promise<void> {
-    if (!this.artifactHostFilesEnabled()) return;
+    if (!this.systemReads.artifactHostFilesEnabled()) return;
     void sweepArtifactDirectories();
 
     if ((chat?.artifactSeq ?? 0) === 0) return;
@@ -2608,7 +2473,7 @@ export class RunExecutionService {
         `Chat ${input.chatId} was deleted before context preparation.`,
       );
 
-    const workspacePreparation = await this.prepareWorkspace(
+    const workspacePreparation = await this.attemptWorkspace.prepareWorkspace(
       input,
       nativeDeliverySequence,
       attemptId,
@@ -2618,7 +2483,7 @@ export class RunExecutionService {
 
     const workspaceRoot = createWorkspaceRootCell(workspacePreparation.root);
 
-    const gitObservation = this.startGitObservation(
+    const gitObservation = this.gitObservation.startGitObservation(
       input,
       nativeDeliverySequence,
       workspacePreparation,
@@ -2628,19 +2493,23 @@ export class RunExecutionService {
     );
 
     const workspaceMcpListing: WorkspaceMcpListingCell = {};
-    const boundWorkspaceMcpKey = this.workspaceMcpKey(workspacePreparation);
+
+    const boundWorkspaceMcpKey =
+      this.attemptWorkspace.workspaceMcpKey(workspacePreparation);
+
     await this.restoreArtifactFiles(input, workspaceChat);
 
-    const workspaceMcpKey = await this.startWorkspaceMcp(
+    const workspaceMcpKey = await this.attemptWorkspace.startWorkspaceMcp(
       input.chatId,
       boundWorkspaceMcpKey,
       effectivePermissionMode,
       workspaceMcpListing,
     );
 
-    const attemptDynamicResolver = this.attemptDynamicResolver(workspaceMcpKey);
+    const attemptDynamicResolver =
+      this.attemptWorkspace.attemptDynamicResolver(workspaceMcpKey);
 
-    const skillSelection = await this.activateMentionedSkills(
+    const skillSelection = await this.skillActivation.activateMentionedSkills(
       input,
       nativeDeliverySequence,
       workspaceRoot,
@@ -2650,7 +2519,7 @@ export class RunExecutionService {
     );
 
     const media = createRunMediaResolver(this.tenantDb, input.userId);
-    await this.resolvePromptImports({
+    await this.instructionFiles.resolvePromptImports({
       input,
       attemptId,
       nativeDeliverySequence,
@@ -3311,7 +3180,7 @@ export class RunExecutionService {
       webAdapters: this.instanceConfig.config.tools.webAdapters,
       webSearch: this.instanceConfig.config.webSearch,
       grepBounds: this.instanceConfig.config.tools.grep,
-      ...this.artifactReadContext(),
+      ...this.systemReads.artifactReadContext(),
       bashJobs: this.bashJobs,
       jobSettings: {
         selector,
@@ -4962,7 +4831,7 @@ export class RunExecutionService {
         });
       }
 
-      endWorkspaceAttempt = this.beginWorkspaceAttempt(
+      endWorkspaceAttempt = this.attemptWorkspace.beginWorkspaceAttempt(
         input.chatId,
         workspaceMcpKey,
       );
@@ -6748,72 +6617,6 @@ export class RunExecutionService {
     });
   }
 
-  private beginWorkspaceAttempt(
-    chatId: string,
-    key: WorkspaceMcpKey | undefined,
-  ): () => void {
-    const clients = this.workspaceMcp;
-
-    if (clients === undefined) return () => {};
-
-    if (key !== undefined) clients.beginAttempt(key);
-    let ended = false;
-
-    return () => {
-      if (ended) return;
-      ended = true;
-      clients.endAttempt(chatId);
-    };
-  }
-
-  /**
-   * Prepare this Chat's Workspace MCP clients for the attempt. A `read-only`
-   * attempt starts none — it still discards stale generations and lists the
-   * binding's configuration once into the attempt's memory — while every other
-   * mode keeps the ordinary start.
-   */
-  private async startWorkspaceMcp(
-    chatId: string,
-    key: WorkspaceMcpKey | undefined,
-    mode: PermissionMode,
-    listing: WorkspaceMcpListingCell,
-  ): Promise<WorkspaceMcpKey | undefined> {
-    const clients = this.workspaceMcp;
-
-    // Without clients no key reaches anything downstream: the resolver, the
-    // attempt hold, and the catalog all require `this.workspaceMcp`.
-    if (clients === undefined) return undefined;
-
-    if (key === undefined) {
-      await clients.stopForChat(chatId);
-
-      return undefined;
-    }
-
-    if (mode === 'read-only') {
-      await Promise.all([
-        clients.stopStale(key),
-        clients.listUnstartedOnce(listing, key),
-      ]);
-
-      return undefined;
-    }
-
-    await clients.startForChat(key);
-
-    return key;
-  }
-
-  private attemptDynamicResolver(
-    key: WorkspaceMcpKey | undefined,
-  ): DynamicToolExecutorResolver | undefined {
-    if (key === undefined || this.workspaceMcp === undefined) {
-      return this.dynamicToolResolver;
-    }
-
-    return this.workspaceMcp.resolverFor(key, this.dynamicToolResolver);
-  }
-
   private resolveEffectivePermissionMode(
     permissionMode: PermissionMode,
   ): PermissionMode {
@@ -6821,917 +6624,6 @@ export class RunExecutionService {
       permissionMode,
       this.instanceConfig.config.tools.permissionModes,
     );
-  }
-
-  /**
-   * The Chat's bound Workspace identity, absent unless the preparation carries
-   * a root, the Chat row, and its binding generation.
-   */
-  private workspaceMcpKey(
-    preparation: WorkspacePreparation,
-  ): WorkspaceMcpKey | undefined {
-    const root = preparation.root;
-    const chat = preparation.chat;
-    const generation = chat?.workspaceGeneration;
-
-    if (root === undefined || chat === undefined || generation === undefined) {
-      return undefined;
-    }
-
-    return { chatId: chat.id, root, generation };
-  }
-  /**
-   * The attempt's binding re-check, and the availability of the Machine it
-   * addresses. An unreachable Machine is NOT a detached Workspace: the binding
-   * persists, every operation that addresses that Machine fails with
-   * `machine_unavailable`, and the attempt records the availability transition
-   * it tells. Only a Machine the operator removed, or one this worker cannot
-   * reach at all, detaches.
-   */
-  private async prepareWorkspace(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    attemptId: string,
-    chat: Chat | undefined,
-    effectivePermissionMode: PermissionMode,
-  ): Promise<WorkspacePreparation> {
-    const root = chat?.workspaceRoot;
-    const executorId = chat?.workspaceExecutorId;
-    const generation = chat?.workspaceGeneration;
-
-    const identity = {
-      runId: input.runId,
-      deliverySequence: nativeDeliverySequence,
-      signal: input.abortSignal,
-    };
-
-    if (
-      root === undefined ||
-      root === null ||
-      executorId === undefined ||
-      executorId === null ||
-      generation === undefined
-    ) {
-      // An unbound Chat still addresses a Machine: `machines.default`.
-      return {
-        root: undefined,
-        chat,
-        detaching: false,
-        machine:
-          chat?.workspacePin != null
-            ? undefined
-            : await decideUnboundMachine({
-                connector: this.machineConnector,
-                identity,
-              }),
-      };
-    }
-
-    const decision = await decideMachineWorkspace({
-      connector: this.machineConnector,
-      // The stored executor id IS the Machine name (host-as-machine D3).
-      machineName: executorId,
-      root,
-      effectivePermissionMode,
-      toolAllowlist: this.instanceConfig.config.tools.allowed,
-      permissionPolicy: this.permissionPolicy,
-      identity,
-      attemptId,
-      skillCatalogs: this.attemptSkillCatalogs.machineSkillCatalogs,
-      skillDirectories: this.instanceConfig.config.skills.directories,
-      warn: (message) => this.logger.warn(message),
-    });
-
-    if (decision.kind === 'detach') {
-      return this.detachWorkspace({
-        input,
-        nativeDeliverySequence,
-        attemptId,
-        chat,
-        generation,
-        reason: decision.reason,
-        removedMachine: decision.removedMachine,
-      });
-    }
-
-    return {
-      root,
-      chat,
-      detaching: false,
-      machine: decision.machine,
-    };
-  }
-
-  /**
-   * Detach the binding with its reason. The detached Chat row is the local
-   * copy the attempt reads its narration from, so the generation it reported
-   * and the reason it stores are applied together. A detached Machine binding
-   * keeps the Machine's name, which the row no longer holds, so the notice can
-   * name the Machine the operator removed.
-   */
-  private async detachWorkspace(params: {
-    input: ExecuteRunInput;
-    nativeDeliverySequence: number;
-    attemptId: string;
-    chat: Chat | undefined;
-    generation: number;
-    reason: WorkspaceDetachReason;
-    /** The Machine this detach removed from the binding, when it had one. */
-    removedMachine?: string;
-  }): Promise<WorkspacePreparation> {
-    const detached = await this.tenantDb.runAs(params.input.userId, (tx) =>
-      new WorkspaceBindingRepository(tx).detach({
-        chatId: params.input.chatId,
-        ownerUserId: params.input.userId,
-        runId: params.input.runId,
-        deliverySequence: params.nativeDeliverySequence,
-        attemptId: params.attemptId,
-        expectedGeneration: params.generation,
-        reason: params.reason,
-      }),
-    );
-
-    if (detached === 'fence_lost') {
-      throw new RunNotRunnableError(params.input.runId);
-    }
-
-    if (detached === 'detached') {
-      await this.workspaceMcp?.stopForChat(params.input.chatId);
-
-      return {
-        root: undefined,
-        detaching: true,
-        ...detachedBinding({
-          chat: params.chat,
-          generation: params.generation,
-          reason: params.reason,
-          removedMachine: params.removedMachine,
-        }),
-      };
-    }
-
-    // A concurrent enter/exit won the generation compare-and-set. Do not
-    // reuse the root that failed this attempt's checks.
-    return { root: undefined, chat: params.chat, detaching: false };
-  }
-
-  /**
-   * Load the skills this Run's triggering user message named explicitly.
-   *
-   * The mention set is derived from the STORED user text — the trusted copy,
-   * re-derivable at any time — and never from assistant output, tool results,
-   * or context items. Loading goes through `runTool` with the bound read
-   * declaration, under the same trusted context builder and permission policy
-   * a model-initiated call uses, so activation can neither invent authority nor
-   * bypass #763's admission.
-   *
-   * Activation is a `read`, so it shares a proactive read's availability: a Run
-   * without `read` in `tools.allowed` activates nothing, in every permission
-   * mode, as prompt imports and instruction loading do.
-   *
-   * Returns the turn's selection set, which every later skill read in this Run
-   * carries: a manual-only skill the user named stays readable for this Run's
-   * tool calls and refuses again on a turn that does not name it.
-   */
-  private async activateMentionedSkills(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    workspaceRoot: WorkspaceRootCell,
-    effectivePermissionMode: PermissionMode,
-    attemptId: string,
-    followUp: boolean,
-  ): Promise<ReadonlySet<string>> {
-    const config = this.instanceConfig.config;
-
-    if (
-      !config.tools.allowed.includes('read') ||
-      (config.skills.directories.length === 0 &&
-        workspaceRoot.current() === undefined)
-    ) {
-      return new Set();
-    }
-
-    // `partsToText` keeps only text parts: not context items, tool output,
-    // reasoning, or attachments. Activation scans exactly the user's own words.
-    const text = partsToText(input.userMessage.parts);
-    const mentions = parseSkillMentions(text);
-
-    if (mentions.length === 0) return new Set();
-
-    const baseContext = this.buildSystemReadContext(
-      input,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-    );
-
-    // What a prior attempt of this Run already resolved. Reading it first is
-    // what makes recovery replay stored observations rather than re-reading a
-    // package that may have changed. A follow-up Run reads the whole message
-    // instead, so it activates no skill an earlier Run of the turn already
-    // did (turn-actions D8).
-    const resolved = await this.tenantDb.runAs(input.userId, (tx) =>
-      new ActivationPartsRepository(tx).resolvedSkills({
-        id: input.userMessage.id,
-        chatId: input.chatId,
-        // A follow-up Run reads the whole message, so it activates no skill an
-        // earlier Run of the turn already did (turn-actions D8).
-        ...(!followUp && { runId: input.runId }),
-      }),
-    );
-
-    const outcome = await activateSkills({
-      mentions,
-      resolved,
-      runId: input.runId,
-      readTool: nativeReadTool,
-      toolContext: baseContext,
-      callTimeoutSeconds: this.instanceConfig.config.tools.callTimeoutSeconds,
-      activity: {
-        admitted: (toolCallId, toolInput, decision) =>
-          this.recordSystemReadAdmission(
-            input,
-            toolCallId,
-            toolInput,
-            ORIGIN_SKILL_ACTIVATION,
-            decision,
-          ),
-        completed: (toolCallId, result) =>
-          this.recordSystemReadCompletion(
-            input,
-            toolCallId,
-            ORIGIN_SKILL_ACTIVATION,
-            result,
-          ),
-      },
-    });
-
-    if (outcome.items.length > 0) {
-      await this.tenantDb.runAs(input.userId, (tx) =>
-        new ActivationPartsRepository(tx).appendForRun({
-          id: input.userMessage.id,
-          chatId: input.chatId,
-          runId: input.runId,
-          items: outcome.items,
-        }),
-      );
-    }
-
-    return outcome.selection;
-  }
-
-  /**
-   * Import the locators the owner marked in the stored prompt before the first
-   * model request (prompt-imports D6/D7). Every read goes through `runTool` with
-   * the bound `read` declaration, so a target gets exactly the admission a model
-   * `read` of it gets; the result persists as one rail item on the user message.
-   * A detaching attempt, a Run without `read`, and a Run whose earlier attempt
-   * already persisted its item import nothing.
-   */
-  private async resolvePromptImports(step: PromptImportStep): Promise<void> {
-    const { input } = step;
-
-    const readAllowed =
-      this.instanceConfig.config.tools.allowed.includes('read');
-
-    if (step.detaching || !readAllowed) return;
-
-    const message = {
-      id: input.userMessage.id,
-      chatId: input.chatId,
-      runId: input.runId,
-    };
-
-    // A follow-up Run reuses the item an earlier Run of the turn stored and
-    // reads no target again, so it asks for any Run of the message rather than
-    // this one (turn-actions D8).
-    const { stored, retainedBefore } = await this.tenantDb.runAs(
-      input.userId,
-      async (tx) => {
-        const repository = new PromptImportPartsRepository(tx);
-
-        return {
-          stored: await repository.find({
-            id: message.id,
-            chatId: message.chatId,
-            ...(!step.followUp && { runId: message.runId }),
-          }),
-          retainedBefore: await repository.retainedBase64(message),
-        };
-      },
-    );
-
-    // Presence is authoritative even when an older reader cannot decode payload.
-    if (stored !== undefined) return;
-
-    const { outcomes, omitted } = await resolvePromptImportTargets(
-      this.promptImportRequest(step),
-    );
-
-    // An aborted attempt publishes nothing; the abort settles the Run.
-    if (input.abortSignal?.aborted) return;
-
-    if (outcomes.length === 0 && omitted.length === 0) return;
-
-    const item = createPromptImportsItem({
-      runId: input.runId,
-      outcomes,
-      omitted,
-      retained: step.retainedMedia,
-      retainedBefore,
-    });
-
-    // An omitted target's read may have kept its bytes before the output bound
-    // dropped it, and nothing in the item names them.
-    for (const { target } of omitted) {
-      step.retainedMedia.delete(promptImportMediaKey(input.runId, target));
-    }
-
-    await this.tenantDb.runAs(input.userId, (tx) =>
-      new PromptImportPartsRepository(tx).appendForRun({ ...message, item }),
-    );
-  }
-
-  /**
-   * The ports the resolution module runs against, all built from the system
-   * read context: the same silent `read` pre-evaluation the instruction loader
-   * uses, the same native-executor and Knowledge-root gates, an owner-scoped
-   * Knowledge probe, and the owner's media, which answers the `media://` probe
-   * and decodes an image or PDF without storing it, holding its bytes in the
-   * attempt's memory under its entry's key (vision-media D8, pdf-media D9).
-   */
-  private promptImportRequest(step: PromptImportStep): PromptImportRequest {
-    const { input } = step;
-
-    // One signal bounds the whole pass: the Run's abort, or the work budget
-    // measured from now. In-flight reads run under it.
-    const signal = AbortSignal.any([
-      ...(input.abortSignal ? [input.abortSignal] : []),
-      AbortSignal.timeout(PROMPT_IMPORT_WORK_MS),
-    ]);
-
-    const media = createToolMediaStore(
-      new MediaService(this.tenantDb),
-      input.userId,
-      step.retainedMedia,
-    );
-
-    const context: ToolContext = {
-      ...this.buildSystemReadContext(
-        input,
-        step.nativeDeliverySequence,
-        step.workspaceRoot,
-        step.effectivePermissionMode,
-        step.attemptId,
-      ),
-      skillSelection: step.skillSelection,
-      abortSignal: signal,
-      media,
-    };
-
-    return {
-      text: partsToText(input.userMessage.parts),
-      signal,
-      workspaceRoot: step.workspaceRoot.current(),
-      localMachine: context.localMachine,
-      defaultMachine: context.defaultMachine,
-      knowledgeAvailable: this.knowledgeInstructionsLoadable(),
-      machineAvailable: machineInstructionAvailability({
-        connector: this.machineConnector,
-        toolAllowlist: this.instanceConfig.config.tools.allowed,
-      }),
-      sshAvailable:
-        this.sshClient !== undefined &&
-        this.instanceConfig.config.tools.allowed.includes('read'),
-      admitsRead: (path) =>
-        previewToolPermission(nativeReadTool, { path }, context),
-      probeMachine: (name, path) =>
-        probeMachinePromptTarget(
-          this.machineConnector,
-          {
-            runId: input.runId,
-            deliverySequence: step.nativeDeliverySequence,
-            signal: context.abortSignal,
-          },
-          { name, path },
-        ),
-      probeKnowledge: (locator) => this.probePromptKnowledge(context, locator),
-      probeMedia: async (locator) => {
-        const id = parseMediaLocator(locator);
-
-        if (id === undefined) return undefined;
-
-        return (await media.findMedia(id)) === undefined
-          ? undefined
-          : mediaLocator(id);
-      },
-      readImport: async (path, ordinal, locator) => {
-        const key = promptImportMediaKey(input.runId, locator);
-
-        const { result, admission } = await this.readTurnInstructionPage(
-          input,
-          {
-            ...context,
-            media: {
-              ...media,
-              readMedia: (submitted) => media.readMedia(submitted, key),
-            },
-          },
-          path,
-          ['prompt-import', input.runId, step.attemptId, ordinal].join('-'),
-          ORIGIN_PROMPT_IMPORT,
-        );
-
-        // The imported body is the same text the model receives for this
-        // read (prompt-imports "Imported results equal native read output").
-        return {
-          result,
-          text: renderToolResultText('read', result),
-          admission,
-        };
-      },
-      nowMs: () => Date.now(),
-    };
-  }
-
-  /**
-   * The canonical `kb://` locator of an existing target in the Run owner's own
-   * Spaces, or undefined when it cannot be found for that owner. Resolution
-   * runs under the owner-scoped resolver, so another owner's Space is
-   * indistinguishable from a missing one.
-   */
-  private async probePromptKnowledge(
-    context: ToolContext,
-    locator: string,
-  ): Promise<string | undefined | typeof PROMPT_IMPORT_KNOWLEDGE_CANCELLED> {
-    const rest = locator.slice(`${KNOWLEDGE_LOCATOR_SCHEME}://`.length);
-    const parsed = parseKnowledgeLocator(rest);
-
-    if ('type' in parsed) return undefined;
-
-    try {
-      const target = await resolveKnowledgeLocator(context, locator, rest);
-
-      return 'status' in target ? undefined : formatKnowledgeLocator(parsed);
-    } catch (error) {
-      if (
-        error instanceof KnowledgeFilesystemError &&
-        error.code === 'knowledge_cancelled'
-      ) {
-        return PROMPT_IMPORT_KNOWLEDGE_CANCELLED;
-      }
-
-      throw error;
-    }
-  }
-
-  /**
-   * Whether KNOWLEDGE SPACE instruction files may load: the `read` allowlist,
-   * and a configured `knowledge.root`. No native executor is needed, because
-   * a Space candidate is resolved and read through the owner-scoped Knowledge
-   * capability rather than a Machine.
-   */
-  private knowledgeInstructionsLoadable(): boolean {
-    const config = this.instanceConfig.config;
-
-    return (
-      config.knowledge.root !== undefined &&
-      config.tools.allowed.includes('read')
-    );
-  }
-
-  /**
-   * The trusted context for a system-origin read (skill activation, the
-   * accepted-turn instructions load): the same fields the model's own tool
-   * context carries, built from the RUN's identity. Deliberately no
-   * `timeoutMs`: every system-origin read goes through `runTool`, whose
-   * `prepareToolExecution` derives the per-call deadline from the tool or
-   * `tools.callTimeoutSeconds` and overwrites whatever this context carried.
-   */
-  private buildSystemReadContext(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    workspaceRoot: WorkspaceRootCell,
-    effectivePermissionMode: PermissionMode,
-    attemptId: string,
-  ): ToolContext {
-    return {
-      runId: input.runId,
-      localMachine: this.machineConnector?.localMachine(),
-      defaultMachine: this.machineConnector?.defaultMachine(),
-      nativeDeliverySequence,
-      productUserAgent: this.instanceConfig.productUserAgent,
-      userId: input.userId,
-      chatId: input.chatId,
-      workspaceRoot,
-      tenantDb: this.tenantDb,
-      abortSignal: input.abortSignal,
-      knowledgeResolver: this.knowledgeResolver,
-      skillCatalog: this.attemptSkillCatalogs.skillCatalogFor(
-        workspaceRoot.current(),
-        attemptId,
-      ),
-      permissionPolicy: this.permissionPolicy,
-      configuredCredentials: configuredCredentials(this.instanceConfig.config),
-      webAdapters: this.instanceConfig.config.tools.webAdapters,
-      webSearch: this.instanceConfig.config.webSearch,
-      grepBounds: this.instanceConfig.config.tools.grep,
-      ...this.artifactReadContext(),
-      callTimeoutSeconds: this.instanceConfig.config.tools.callTimeoutSeconds,
-      workerDeadAfterSeconds: workerDeadAfterSeconds(
-        this.instanceConfig.config,
-      ),
-      modelClients: this.models,
-      decisions: this.decisions,
-      permissionMode: effectivePermissionMode,
-      machines: this.machineConnector,
-      machineStatus: this.machinesStatus,
-      machineAttemptKey: machineAttemptKey(input.runId, nativeDeliverySequence),
-      sshClient: this.sshClient,
-      executorGit: this.executorGit,
-    };
-  }
-
-  /**
-   * The artifact surface of a Run (tool-result-artifacts "An artifact needs a
-   * way to read it"): the operator byte bound, whether `read` is allowlisted,
-   * and whether the Run also keeps host files. `capHeadResult` and `bash`
-   * evaluate the `read` group on the locator; the host files are written only
-   * when `artifactHostFiles` holds (design D10).
-   */
-  private artifactReadContext(): Pick<
-    ToolContext,
-    'artifactMaxBytes' | 'artifactReadable' | 'artifactHostFiles'
-  > {
-    const { artifacts, allowed } = this.instanceConfig.config.tools;
-
-    return {
-      artifactMaxBytes: artifacts.maxBytes,
-      artifactReadable: allowed.includes('read'),
-      artifactHostFiles: this.artifactHostFilesEnabled(),
-    };
-  }
-
-  /**
-   * The accepted-turn instructions load (D5): the live binding's root chain,
-   * staged before the first request when any file of it is not already in
-   * effective context, together with the chains the Run's prompt imports
-   * trigger. Computed outside every database transaction, because probing and
-   * reading candidates is filesystem and tool work.
-   */
-  private async loadTurnInstructions(
-    input: ExecuteRunInput,
-    preparation: WorkspacePreparation,
-    workspaceRoot: WorkspaceRootCell,
-    effectivePermissionMode: PermissionMode,
-    nativeDeliverySequence: number,
-    attemptId: string,
-    seenInstructionPaths: ReadonlySet<string>,
-    stagedParts: Array<MessagePart>,
-  ): Promise<TurnInstructions> {
-    const gates = {
-      knowledge: this.knowledgeInstructionsLoadable(),
-      machine: machineInstructionAvailability({
-        connector: this.machineConnector,
-        toolAllowlist: this.instanceConfig.config.tools.allowed,
-      }),
-    };
-
-    const toolContext =
-      gates.knowledge || gates.machine
-        ? this.buildSystemReadContext(
-            input,
-            nativeDeliverySequence,
-            workspaceRoot,
-            effectivePermissionMode,
-            attemptId,
-          )
-        : undefined;
-
-    // One allocator per attempt, shared by the accepted-turn load and the
-    // attempt's in-Run steps, so two reads never collide in the event log.
-    let ordinal = 0;
-
-    const nextToolCallId = (): string => {
-      ordinal += 1;
-
-      return `instructions-${input.runId}-${attemptId}-${ordinal}`;
-    };
-
-    const turn: TurnInstructions = {
-      root: preparation.root,
-      ...this.turnInstructionWorlds(input, toolContext, gates, nextToolCallId),
-      promptImportTriggers: preparation.detaching
-        ? []
-        : await this.promptImportInstructionTriggers(input, gates),
-      nextToolCallId,
-      part: undefined,
-      seenCanonicalPaths: seenInstructionPaths,
-    };
-
-    // The load runs through the same door a compaction rebuild does, so
-    // "before the first request" and "against the rebuilt history" cannot
-    // drift apart.
-    await this.refreshTurnInstructions(
-      turn,
-      stagedParts,
-      input,
-      seenInstructionPaths,
-    );
-
-    return turn;
-  }
-
-  /**
-   * The worlds the accepted-turn load may read in, one audited reader for
-   * all: the Knowledge world only with a configured Knowledge root, and the
-   * Machine world only with a configured Machine, so a trigger whose world
-   * this Run may not load is ignored before anything is probed.
-   */
-  private turnInstructionWorlds(
-    input: ExecuteRunInput,
-    toolContext: ToolContext | undefined,
-    gates: PromptImportTriggerGates,
-    nextToolCallId: () => string,
-  ): Pick<TurnInstructions, 'knowledge' | 'machines' | 'admitsRead'> {
-    if (toolContext === undefined) {
-      return {
-        knowledge: undefined,
-        machines: undefined,
-        admitsRead: undefined,
-      };
-    }
-
-    const readPage: ReadPage = async (selectorPath, canonicalPath) =>
-      (
-        await this.readTurnInstructionPage(
-          input,
-          toolContext,
-          selectorPath,
-          nextToolCallId(),
-          ORIGIN_INSTRUCTIONS,
-          canonicalPath,
-        )
-      ).result;
-
-    return {
-      knowledge: this.knowledgeInstructionWorld(input, readPage),
-      machines: machineInstructionWorld({
-        enabled: gates.machine,
-        connector: this.machineConnector,
-        readPage,
-        identity: {
-          runId: input.runId,
-          deliverySequence: toolContext.nativeDeliverySequence,
-          signal: input.abortSignal,
-        },
-      }),
-      admitsRead: (path) =>
-        previewToolPermission(nativeReadTool, { path }, toolContext),
-    };
-  }
-
-  /**
-   * The triggers of the Run's persisted prompt-imports item, recomputed on
-   * every attempt: a retry after a binding switch stages the same load,
-   * because a resolved path is absolute and never projected again.
-   */
-  private async promptImportInstructionTriggers(
-    input: ExecuteRunInput,
-    gates: PromptImportTriggerGates,
-  ): Promise<ReadonlyArray<PromptImportTrigger>> {
-    if (this.inRunProducer?.prepareTurn === undefined) return [];
-
-    if (!gates.knowledge && !gates.machine) return [];
-
-    const stored = await this.tenantDb.runAs(input.userId, (tx) =>
-      new PromptImportPartsRepository(tx).find({
-        id: input.userMessage.id,
-        chatId: input.chatId,
-        runId: input.runId,
-      }),
-    );
-
-    const payload = stored?.data.payload;
-
-    return payload === undefined
-      ? []
-      : derivePromptImportTriggers(payload.imports, gates);
-  }
-
-  /**
-   * The Knowledge world one attempt may load Space candidates in: absent
-   * without `read` and a configured Knowledge root, else the audited page
-   * reader and the owner-scoped Space probe.
-   */
-  private knowledgeInstructionWorld(
-    input: ExecuteRunInput,
-    readPage: ReadPage,
-  ): InRunAttempt['knowledge'] {
-    if (!this.knowledgeInstructionsLoadable()) return undefined;
-
-    return {
-      readPage,
-      probe: createKnowledgeInstructionProbe({
-        resolver: this.knowledgeResolver,
-        ownerUserId: input.userId,
-        signal: input.abortSignal,
-      }),
-    };
-  }
-
-  /**
-   * Recomputes the accepted-turn bundle against the attempt's effective
-   * history before the first request and whenever that history is rebuilt. The
-   * rebuild decides the seen set — the item this attempt staged can no longer
-   * be what makes its files seen, and a file the rebuilt history discloses must
-   * not be staged again. The staged item is replaced in place, where both
-   * holders of the staged array — the request assembly and the dispatch
-   * transaction that stores it — see the same content.
-   */
-  private async refreshTurnInstructions(
-    turn: TurnInstructions,
-    stagedParts: Array<MessagePart>,
-    input: ExecuteRunInput,
-    seenCanonicalPaths: ReadonlySet<string>,
-  ): Promise<void> {
-    const producer = this.inRunProducer;
-    const admitsRead = turn.admitsRead;
-
-    // The root load needs a binding; a prompt-import trigger needs none. A
-    // trigger whose world this Run may not load is ignored by the producer.
-    if (
-      producer?.prepareTurn === undefined ||
-      admitsRead === undefined ||
-      (turn.root === undefined && turn.promptImportTriggers.length === 0)
-    ) {
-      return;
-    }
-
-    const localMachine = this.machineConnector?.localMachine();
-    const defaultMachine = this.machineConnector?.defaultMachine();
-
-    const part = await producer.prepareTurn({
-      runId: input.runId,
-      workspaceRoot: turn.root,
-      admitsRead,
-      knowledge: turn.knowledge,
-      machines: turn.machines,
-      promptImportTriggers: turn.promptImportTriggers,
-      seenKeys: seenCanonicalPaths,
-      ...(localMachine !== undefined && { localMachine }),
-      ...(defaultMachine !== undefined && { defaultMachine }),
-      abortSignal: input.abortSignal,
-    });
-
-    const previous = turn.part;
-
-    if (previous !== undefined) {
-      const index = stagedParts.indexOf(previous);
-
-      if (index >= 0) stagedParts.splice(index, 1);
-    }
-
-    turn.part = part;
-    // The item's `files` payload names the canonical paths it discloses; the
-    // producer keeps no per-attempt state for the caller to ask.
-    turn.seenCanonicalPaths =
-      part === undefined
-        ? seenCanonicalPaths
-        : new Set([...seenCanonicalPaths, ...instructionsSeenPaths([part])]);
-
-    if (part !== undefined) placeRailPart(stagedParts, part);
-  }
-
-  /**
-   * One audited system-origin page read: the accepted-turn instructions load
-   * and the prompt imports. Preparation has no attempt tool closure to join,
-   * so this records the same requested/started/completed triple a model read
-   * does directly, carrying `origin`; an attempt aborted here publishes neither
-   * the item nor an open call. `admission` is the decision the read group
-   * reached, absent when the call was refused before any decision.
-   */
-  private async readTurnInstructionPage(
-    input: ExecuteRunInput,
-    toolContext: ToolContext,
-    selectorPath: string,
-    toolCallId: string,
-    origin: ToolActivityOrigin,
-    canonicalPath?: string,
-  ): Promise<{
-    result: ToolResult;
-    admission: PermissionDecision | undefined;
-  }> {
-    const toolInput = { path: selectorPath };
-    const derivedDecisions: Array<DerivedDecisionRecord> = [];
-    let admission: PermissionDecision | undefined;
-
-    const observed = await runTool(
-      nativeReadTool,
-      toolInput,
-      {
-        ...toolContext,
-        toolCallId,
-        canonicalReadPath: canonicalPath,
-        onDerivedDecision: (decision) =>
-          appendDerivedDecision(derivedDecisions, decision),
-      },
-      this.instanceConfig.config.tools.callTimeoutSeconds,
-      (decision) => {
-        admission = decision;
-
-        return this.recordSystemReadAdmission(
-          input,
-          toolCallId,
-          toolInput,
-          origin,
-          decision,
-        );
-      },
-    );
-
-    await this.recordSystemReadCompletion(
-      input,
-      toolCallId,
-      origin,
-      observed,
-      derivedDecisions,
-    );
-
-    return { result: observed, admission };
-  }
-
-  /**
-   * Durable audit for one system-origin read (skill activation, the
-   * accepted-turn instructions load).
-   *
-   * The `requested` write is awaited BEFORE the read dispatches — the awaited
-   * admission callback #763 already supplies for model-origin calls — so an
-   * audit failure prevents the file from being opened rather than trailing it.
-   * Every record carries the origin discriminator, which is what keeps this
-   * activity out of the assistant transcript and the live UI stream while
-   * leaving it in the owner-scoped event log.
-   *
-   * A denied read emits requested then completed, with no `tool.started`: the
-   * call never genuinely ran, and the same convention holds for the model's own
-   * refused calls.
-   */
-  private async recordSystemReadAdmission(
-    input: ExecuteRunInput,
-    toolCallId: string,
-    toolInput: { readonly path: string },
-    origin: ToolActivityOrigin,
-    decision: PermissionDecision,
-  ): Promise<void> {
-    await this.tenantDb.runAs(input.userId, async (tx) => {
-      const events = new RunEventsRepository(tx);
-      await events.append(input.runId, 'tool.requested', {
-        toolCallId,
-        toolName: 'read',
-        input: toolInput,
-        permission: decision,
-        origin,
-      });
-
-      // Started only for an allowed call, and only after the request is
-      // durable — the same ordering the model-initiated path uses.
-      if (decision.decision === 'allow') {
-        await events.append(input.runId, 'tool.started', {
-          toolCallId,
-          toolName: 'read',
-          classification: nativeReadTool.classification,
-        });
-      }
-    });
-  }
-
-  private async recordSystemReadCompletion(
-    input: ExecuteRunInput,
-    toolCallId: string,
-    origin: ToolActivityOrigin,
-    result: ToolResult,
-    derivedDecisions?: ReadonlyArray<DerivedDecisionRecord>,
-  ): Promise<void> {
-    await this.tenantDb.runAs(input.userId, (tx) => {
-      const payload: ToolCompletedEventPayload = {
-        toolCallId,
-        toolName: 'read',
-        status: result.status,
-        output: result,
-        origin,
-      };
-
-      if (derivedDecisions !== undefined && derivedDecisions.length > 0) {
-        payload.derivedDecisions = derivedDecisions;
-      }
-
-      return new RunEventsRepository(tx).append(
-        input.runId,
-        'tool.completed',
-        payload,
-      );
-    });
   }
 
   /**
@@ -8168,12 +7060,20 @@ export class RunExecutionService {
       // must not reload on the attempt's first in-Run trigger.
       seenKeys: turn.seenCanonicalPaths,
       admitsRead,
-      knowledge: this.knowledgeInstructionWorld(input, readPage),
+      knowledge: this.instructionFiles.knowledgeInstructionWorld(
+        input,
+        readPage,
+      ),
       machines: turn.machines,
       ...(localMachine !== undefined && { localMachine }),
       ...(defaultMachine !== undefined && { defaultMachine }),
       abortSignal: input.abortSignal,
-      git: this.gitWorld(input, turnGit, workspaceRoot, admitsRead),
+      git: this.gitObservation.gitWorld(
+        input,
+        turnGit,
+        workspaceRoot,
+        admitsRead,
+      ),
     };
 
     // The rail's order: the git item of one step precedes its instructions.
@@ -8181,87 +7081,6 @@ export class RunExecutionService {
       this.gitProducer?.beginAttempt(attempt),
       this.inRunProducer?.beginAttempt(attempt),
     ]);
-  }
-
-  /** What the `git` producer observes an in-Run entry with; none without the service. */
-  private gitWorld(
-    input: ExecuteRunInput,
-    turnGit: TurnGit,
-    workspaceRoot: WorkspaceRootCell,
-    admitsRead: (path: string) => boolean,
-  ): InRunGitWorld | undefined {
-    const snapshots = this.gitSnapshots;
-
-    if (snapshots === undefined) return undefined;
-
-    return {
-      observe: (root) =>
-        this.observeGit(snapshots, admitsRead, {
-          root,
-          signal: input.abortSignal,
-        }),
-      currentRoot: () => workspaceRoot.current(),
-      toldText: turnGit.part?.data.text ?? turnGit.toldText,
-    };
-  }
-
-  /** One git observation under the model's admission: `read` allowlisted and admitted. */
-  private observeGit(
-    snapshots: Pick<GitSnapshotService, 'observe'>,
-    admitsRead: (path: string) => boolean,
-    input: Omit<Parameters<typeof observeWorkspaceRoot>[1], 'admit'>,
-  ): Promise<GitObservation> {
-    const readAllowlisted =
-      this.instanceConfig.config.tools.allowed.includes('read');
-
-    return observeWorkspaceRoot(
-      { snapshots, executors: this.executorGit, readAllowlisted },
-      {
-        ...input,
-        admit: modelGitAdmission({ readAllowlisted, admitsRead }),
-      },
-    );
-  }
-
-  /**
-   * Starts the attempt's one git observation for a bound Chat; none for an
-   * unbound one. It never rejects. An unreachable Machine answers without a
-   * request, from the attempt's own reachability verdict.
-   */
-  private startGitObservation(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    preparation: WorkspacePreparation,
-    workspaceRoot: WorkspaceRootCell,
-    effectivePermissionMode: PermissionMode,
-    attemptId: string,
-  ): Promise<GitObservation> | undefined {
-    const { root, machine } = preparation;
-    const snapshots = this.gitSnapshots;
-
-    if (this.gitProducer === undefined || snapshots === undefined) return;
-
-    if (root === undefined) return;
-
-    const toolContext = this.buildSystemReadContext(
-      input,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-    );
-
-    return this.observeGit(
-      snapshots,
-      (path) => previewToolPermission(nativeReadTool, { path }, toolContext),
-      {
-        root,
-        ...(machine !== undefined && {
-          reachable: () => Promise.resolve(machine.available),
-        }),
-        signal: input.abortSignal,
-      },
-    );
   }
 
   /**
@@ -9292,7 +8111,7 @@ export class RunExecutionService {
       estimatePass.toolCallIds,
     );
 
-    const turnInstructions = await this.loadTurnInstructions(
+    const turnInstructions = await this.instructionFiles.loadTurnInstructions(
       input.run,
       input.workspacePreparation,
       input.workspaceRootCell,
@@ -9442,7 +8261,7 @@ export class RunExecutionService {
       );
       // The published history decides the accepted-turn bundle: the item the
       // estimate pass staged can no longer be what made its files seen.
-      await this.refreshTurnInstructions(
+      await this.instructionFiles.refreshTurnInstructions(
         turnInstructions,
         context.stagedParts,
         input.run,
