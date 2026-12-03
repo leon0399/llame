@@ -619,7 +619,7 @@ describe('CheckoutInventoryService', () => {
       error: 'Forbidden',
       code: 'tool_not_allowed',
       message:
-        'enter_workspace is not in tools.allowed, so this path may not be inspected.',
+        'enter_workspace is not offered on this installation, so this path may not be inspected.',
     });
     expect(canonical).not.toHaveBeenCalled();
     expect(worktreeList).not.toHaveBeenCalled();

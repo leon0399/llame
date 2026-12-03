@@ -702,19 +702,25 @@ export type SteadConfig = {
     poolSize: number;
   };
   /**
-   * Tool-calling loop availability (openspec/changes/tool-calling-loop, the
-   * first consumer-driven schema extension per D3): the operator allowlist is
-   * the ENTIRE availability story this slice — no policy engine exists yet.
+   * Tool-calling loop availability and per-call permissions.
    */
   tools: {
-    /** Code-owned ids or exact / canonical configured-MCP namespace permissions admitted for advertisement/execution. Default: empty. */
+    /**
+     * The offered-tool rules, DERIVED by the loader and never read from the
+     * file (`tools.allowed` fails startup): every registered tool whose
+     * prerequisite is configured (`web_search` needs `webSearch`, native
+     * tools need `machines.default`), `mcp__<server>__*` per configured MCP
+     * server, MCP ids and namespaces keyed in `tools.permissions`, minus each
+     * fully denied tool. A fully denied MCP id appears as a `!`-prefixed
+     * exclusion rule, which `matchesAllowedToolId` applies. Default: empty.
+     */
     allowed: ReadonlyArray<string>;
     /**
      * Operator allow/reject rules keyed by exact tool identity. There is no
      * built-in policy: omitting `tools.permissions` from the file leaves the
      * map empty, so every call is rejected; `stead.config.jsonc.example` ships
      * a recommended portable map to copy. Availability is governed separately
-     * by `allowed`; permission rules never change tool visibility.
+     * by `allowed`; only a `false` group or a whole-tool reject hides a tool.
      */
     permissions: ToolPermissionMap;
     /**

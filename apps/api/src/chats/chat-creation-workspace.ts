@@ -251,7 +251,7 @@ export class ChatCreationWorkspace {
       return {
         status: 'bind_failed',
         code: 'tool_not_allowed',
-        message: `${WORKSPACE_TOOL_ID} is not in tools.allowed, so this Chat cannot bind a Workspace.`,
+        message: `${WORKSPACE_TOOL_ID} is not offered on this installation, so this Chat cannot bind a Workspace.`,
       };
     }
 

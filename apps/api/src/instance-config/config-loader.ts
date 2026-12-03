@@ -27,6 +27,7 @@ import {
   resolveWorkerProfiles,
 } from './loader/runtime';
 import { resolveMcpServers } from './loader/mcp-servers';
+import { withOfferedTools } from './loader/offered-tools';
 import { resolveFailoverMatrix, resolveModelRoles } from './loader/model-roles';
 import {
   resolveKnowledge,
@@ -128,6 +129,8 @@ function buildInstanceConfig(
       decisionModels,
     });
 
+  const sections = resolveSections(raw, env, configPath, credentials);
+
   return {
     defaults: resolveDefaults(
       raw,
@@ -135,9 +138,8 @@ function buildInstanceConfig(
       new Set(models.map((model) => model.id)),
       new Set(modelRoles.map((role) => role.name)),
     ),
-    ...resolveOperationalSections(raw, env, configPath),
-    tools,
-    mcpServers: resolveMcpServers(raw, { env, credentials }),
+    ...sections,
+    tools: withOfferedTools(raw, tools, { ...sections, webSearch }),
     providers,
     models,
     modelRoles,
@@ -176,6 +178,19 @@ function resolveCatalogAndRoles(
   );
 
   return { providers, providersById, models, modelRoles };
+}
+
+/** The operational sections plus `mcpServers`, which the offered-tool list reads. */
+function resolveSections(
+  raw: RawInstanceConfig | undefined,
+  env: NodeJS.ProcessEnv,
+  configPath: string,
+  credentials: ConfiguredCredentialCollector,
+) {
+  return {
+    ...resolveOperationalSections(raw, env, configPath),
+    mcpServers: resolveMcpServers(raw, { env, credentials }),
+  };
 }
 
 /** The sections that name no credential: runs, http, db, knowledge, skills, remote hosts, workers. */

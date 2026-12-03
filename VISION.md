@@ -83,7 +83,7 @@ limits. Identity, credentials, authorization, approvals, and audit do not live i
 prompts or model-controlled sandboxes.
 
 Current releases retain authenticated identity, RLS, and the static
-`tools.allowed` gate. Fine-grained per-tool grants and approval flows are later
+derived tool offer. Fine-grained per-tool grants and approval flows are later
 work; their absence must not be confused with removing the isolation that already
 ships.
 
@@ -264,8 +264,8 @@ and the
 
 ### Shipped foundation: external tool connectivity
 
-Instance-managed MCP tools already reach the durable tool loop, where source
-allowlisting and per-call permissions govern external operations. They remain
+Instance-managed MCP tools already reach the durable tool loop, where an offered
+source and per-call permissions govern external operations. They remain
 the research and verification substrate for the next product cut rather than an
 independent platform objective.
 

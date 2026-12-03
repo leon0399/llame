@@ -22,19 +22,12 @@ import { resolveToolRerank } from './tools';
 export function resolveWebSearch(
   raw: RawInstanceConfig | undefined,
   { env, credentials }: LoaderContext,
-  allowed: ReadonlyArray<string>,
   models: ReadonlyArray<SystemModelCatalogEntry>,
   decisionModelIds: ReadonlySet<string>,
 ): WebSearchConfig | undefined {
   const section = raw?.webSearch;
 
   if (section === undefined) {
-    if (allowed.includes('web_search')) {
-      throw new InstanceConfigError(
-        'webSearch.chain: required when tools.allowed contains web_search',
-      );
-    }
-
     return undefined;
   }
 

@@ -79,7 +79,7 @@ recursive create adopts an existing symbolic link without complaint and would
 build the rest of the chain through it — placing the file outside the Space
 while the result still named a locator inside it. A component that exists and is
 not a directory fails `not_regular_file` and creates nothing. This matters most
-on a host that allowlists `bash` alongside `write`: the shell can plant such a
+on a host that offers `bash` alongside `write`: the shell can plant such a
 link itself, so the boundary cannot rest on the model being unable to create
 one.
 

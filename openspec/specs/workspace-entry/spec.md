@@ -6,33 +6,33 @@ Defines the owner-scoped Workspace binding for a Chat on its native host, includ
 
 ## Requirements
 
-### Requirement: Workspace tools require native authority, allowlisting, and their own permission gates
+### Requirement: Workspace tools require native authority, eligibility, and their own permission gates
 
-`enter_workspace` and `exit_workspace` MUST be available only when `tools.allowed` contains the id of each tool. Startup MUST fail when either tool is allowlisted and `machines.default` is absent. The `tools.permissions` group of each tool MUST evaluate every call of that tool. Allowlisting or the permission group of the other tool MUST NOT authorize it. `enter_workspace` MUST have the `execute_code` classification, because it can start processes on its Machine. `exit_workspace` MUST have the `write_low_risk` classification. A successful call MUST bind a configured Machine. A denied call MUST have no effect on the binding.
+`enter_workspace` and `exit_workspace` MUST be available only when each tool is offered. A tool is not offered when `machines.default` is absent, when its `tools.permissions` value is `false`, or when its group has a whole-tool reject. Startup MUST NOT fail for these reasons. The `tools.permissions` group of each tool MUST evaluate every call of that tool. Offering or the permission group of the other tool MUST NOT authorize it. `enter_workspace` MUST have the `execute_code` classification, because it can start processes on its Machine. `exit_workspace` MUST have the `write_low_risk` classification. A successful call MUST bind a configured Machine. A denied call MUST have no effect on the binding.
 
-Each `tools.permissions` evaluation of this capability governs an attempt whose effective permission mode is `default`. These evaluations include each `enter_workspace` and `exit_workspace` call, the submitted and canonical paths of `enter_workspace`, and the binding re-check of each Run attempt. An attempt whose effective mode is `bypass` admits them without a group evaluation, as `tool-call-permissions` defines. Machine reachability, allowlisting, and directory existence MUST still apply.
+Each `tools.permissions` evaluation of this capability governs an attempt whose effective permission mode is `default`. These evaluations include each `enter_workspace` and `exit_workspace` call, the submitted and canonical paths of `enter_workspace`, and the binding re-check of each Run attempt. An attempt whose effective mode is `bypass` admits them without a group evaluation, as `tool-call-permissions` defines. Machine reachability, eligibility, and directory existence MUST still apply.
 
-#### Scenario: Missing native executor fails closed
+#### Scenario: Missing native executor omits the Workspace tools
 
-- **WHEN** `enter_workspace` or `exit_workspace` is allowlisted and `machines.default` is absent
-- **THEN** startup fails naming `machines.default`
+- **WHEN** `machines.default` is absent
+- **THEN** startup succeeds and neither `enter_workspace` nor `exit_workspace` is offered
 - **AND** no Workspace binding is established, changed, or cleared
 
-#### Scenario: Tool omitted from allowlist is unavailable
+#### Scenario: A denied tool is unavailable
 
-- **WHEN** the id of either Workspace tool is absent from `tools.allowed`
-- **THEN** that tool is not advertised or executed
-- **AND** the allowlist entry of the other Workspace tool does not make it available
+- **WHEN** `tools.permissions` sets either Workspace tool to `false`
+- **THEN** that tool is not advertised or executed, in every permission mode
+- **AND** the offer of the other Workspace tool does not make it available
 
 #### Scenario: Permission group rejects entry
 
-- **WHEN** `enter_workspace` is allowlisted but its own permission group rejects the submitted path
+- **WHEN** `enter_workspace` is offered but its own permission group rejects the submitted path
 - **THEN** the call is refused
 - **AND** the rejected call does not establish a Workspace binding
 
 #### Scenario: Permission group rejects exit
 
-- **WHEN** `exit_workspace` is allowlisted but its own permission group rejects the call
+- **WHEN** `exit_workspace` is offered but its own permission group rejects the call
 - **THEN** the call is refused
 - **AND** that call does not clear the current binding
 
@@ -146,8 +146,8 @@ owner fork copies the bound root, subject to the first-Run re-check of the
 fork.
 
 When it establishes the bound root, the request MUST use the same ordered path
-decisions as `enter_workspace`. It MUST require `enter_workspace` in
-`tools.allowed`. It MUST require a configured Machine that this process can
+decisions as `enter_workspace`. It MUST require `enter_workspace` to be
+offered. It MUST require a configured Machine that this process can
 reach: its `machines.local` entry, or an entry with a `destination`. It MUST
 use a permission mode that the process enables. A `read-only` request MUST
 decide its paths as a `default` request does.
@@ -251,7 +251,7 @@ A Run attempt MUST verify these conditions before it resolves skill sources, `$s
 - This process can reach the bound Machine: it is the `machines.local` of the process, or its entry has a `destination`.
 - The stored root still resolves to the stored canonical root and is an existing directory.
 - The current `enter_workspace` group evaluates the stored canonical root as its `path` value, under the third exception in `tool-call-permissions`. It gets an allow and no matching reject.
-- `tools.allowed` still contains `enter_workspace`.
+- `enter_workspace` is still offered.
 
 A Machine that is unreachable for a time is not a failed check. `remote-machines` states its behavior.
 
@@ -294,7 +294,7 @@ This includes an accepted-turn `instructions` item. They MUST replay as stored t
 
 #### Scenario: Entry tool removal detaches the binding
 
-- **WHEN** a Run attempt starts while a binding exists but `tools.allowed` no longer contains `enter_workspace`
+- **WHEN** a Run attempt starts while a binding exists but `enter_workspace` is no longer offered
 - **THEN** the attempt detaches the Workspace before it uses it
 - **AND** the triggering user message receives a notice that names `tool_not_allowed`
 

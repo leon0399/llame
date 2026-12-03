@@ -2,15 +2,29 @@
 
 ## Purpose
 
-Gate individual tool calls using startup-loaded operator allow/reject rules while preserving separate tool availability, tenant isolation, and durable execution boundaries.
+Gate individual tool calls using startup-loaded operator allow/reject rules while preserving the tool offer, tenant isolation, and durable execution boundaries.
 
 ## Requirements
 
 ### Requirement: Permission groups are matched by exact tool identity at call time
 
-The system SHALL accept `tools.permissions` as a map keyed by exact tool IDs and SHALL match a call against only the group whose key equals the executing tool's canonical id. Unknown, unconfigured, or no-longer-configured keys — for example a permission group left behind after an MCP server change — SHALL be accepted at startup and SHALL simply never match; they SHALL NOT fail startup and SHALL NOT create a missing tool or change a source identity. A syntactically valid configured MCP ID SHALL NOT require the server to be online at startup. Malformed clause structure, all-fields allow clauses, and invalid or unsupported regex SHALL still fail startup. Configuration SHALL NOT alter catalog admission or source classification.
+The system SHALL accept `tools.permissions` as a map keyed by exact tool IDs and SHALL match a call against only the group whose key equals the executing tool's canonical id. Unknown, unconfigured, or no-longer-configured keys — for example a permission group left behind after an MCP server change — SHALL be accepted at startup and SHALL simply never match; they SHALL NOT fail startup and SHALL NOT create a missing tool or change a source identity. A syntactically valid configured MCP ID SHALL NOT require the server to be online at startup. A key that begins with `mcp__` SHALL be a valid MCP tool id or an `mcp__<server>__*` namespace key, or startup SHALL fail; `instance-config` defines the offer that such a key makes. Malformed clause structure, all-fields allow clauses, and invalid or unsupported regex SHALL still fail startup. Configuration SHALL NOT alter source classification.
 
-Each group SHALL contain only optional `allow` and `reject`. Each SHALL be `true` for a whole-tool match or an array of clauses. Omitted lists and empty arrays SHALL match nothing; `false` SHALL be invalid. Each clause SHALL contain exactly one non-empty string property, `literal` or `regex`, and exactly one target: non-empty string `field` or `allFields: true`. A `field` SHALL name one exact top-level input property, not a nested path expression. An allow clause SHALL require `field`; `allFields: true` SHALL be valid only for rejection across all string values. Missing or simultaneous targets and `allFields: false` SHALL be invalid.
+Each group SHALL contain only optional `allow` and `reject`. Each SHALL be `true` for a whole-tool match or an array of clauses. Omitted lists and empty arrays SHALL match nothing; `false` SHALL be invalid as a list value. Each clause SHALL contain exactly one non-empty string property, `literal` or `regex`, and exactly one target: non-empty string `field` or `allFields: true`. A `field` SHALL name one exact top-level input property, not a nested path expression. An allow clause SHALL require `field`; `allFields: true` SHALL be valid only for rejection across all string values. Missing or simultaneous targets and `allFields: false` SHALL be invalid.
+
+The value of a whole `tools.permissions` entry MAY be the literal `false`. That value SHALL fully deny the tool and SHALL keep no group. A group whose `reject` is `true` SHALL also fully deny the tool. A fully denied tool is not offered, as `instance-config` defines. It SHALL be uncallable in every permission mode, including `bypass`.
+
+#### Scenario: A false permission value fully denies the tool
+
+- **WHEN** `tools.permissions.web_search` is `false`
+- **THEN** `web_search` is not offered and no group is kept for it
+- **AND** a call to it fails in every permission mode
+
+#### Scenario: A whole-tool reject fully denies the tool
+
+- **WHEN** the group of a tool has `reject: true`
+- **THEN** the tool is not offered
+- **AND** a call to it fails in every permission mode
 
 #### Scenario: Per-tool whole-call allow
 
@@ -24,13 +38,13 @@ Each group SHALL contain only optional `allow` and `reject`. Each SHALL be `true
 
 #### Scenario: Exact MCP policy does not grant future namespace tools
 
-- **WHEN** `tools.allowed` includes `mcp__docs__*` and only `mcp__docs__fetch` has a permission allow
+- **WHEN** `mcp__docs__*` is offered and only `mcp__docs__fetch` has a permission allow
 - **THEN** a newly admitted `mcp__docs__search` remains subject to no-match rejection
 - **AND** its visibility remains governed by existing catalog admission
 
 ### Requirement: Any matching reject vetoes all matching allows
 
-The evaluator SHALL reject a call when any reject matches. Otherwise it SHALL allow a call when a whole-tool allow or at least one field allow matches. Otherwise it SHALL reject. Reordering clauses SHALL NOT change the decision. A whole-tool reject SHALL veto all narrower allows. Independent allow clauses SHALL be alternatives, not a conjunction. An absent permission group SHALL reject even when the tool is listed in `tools.allowed`.
+The evaluator SHALL reject a call when any reject matches. Otherwise it SHALL allow a call when a whole-tool allow or at least one field allow matches. Otherwise it SHALL reject. Reordering clauses SHALL NOT change the decision. A whole-tool reject SHALL veto all narrower allows. Independent allow clauses SHALL be alternatives, not a conjunction. An absent permission group SHALL reject even when the tool is offered.
 
 #### Scenario: Compound text containing a rejected command
 
@@ -701,7 +715,7 @@ The `enter_workspace` group MUST instead use an operator-edited field allow on `
 
 The `edit` and `write` groups MUST contain the W1-W2 path rejects against their `path` fields. The W1 and W2 rejects match text only: aliases in the repository, such as symbolic links, can go around them, and no Machine-level guard exists. F4, F5a-F5f, F6, and F7 MUST stay `read` rejects and MUST NOT apply to `enter_workspace`. The `exit_workspace` group MUST have a whole-tool allow and no recommended rejects.
 
-Future code-owned tools and all MCP tools MUST get no implicit group, and `tools.allowed` MUST stay empty by default. An explicitly supplied permission map MUST be the complete effective policy. A group that the map omits MUST reject its calls, and `{}` MUST reject all calls. Operator policy can remove any recommended reject. The system MUST NOT add a mandatory policy tier or an implicit merge.
+Future code-owned tools and all MCP tools MUST get no implicit group. An explicitly supplied permission map MUST be the complete effective policy. A group that the map omits MUST reject its calls, and `{}` MUST reject all calls. Operator policy can remove any recommended reject. The system MUST NOT add a mandatory policy tier or an implicit merge.
 
 The example and the shipped web-read operator runbook MUST also document the domain-restricted alternative for `read`. That alternative replaces the whole-tool allow of the group with field allows for `^machine://`, `^kb://`, `^skill://`, `^media://`, and `^https://docs\.example\.com/`, and it admits only those authorities. The runbook MUST state these facts:
 
@@ -779,15 +793,15 @@ They MUST match no hostname text, so the addresses that its host resolves to dec
 
 #### Scenario: Omitted permissions reject every call
 
-- **WHEN** both `tools.allowed` and `tools.permissions` are omitted
-- **THEN** no permission group exists and no tool is advertised or executable
+- **WHEN** `tools.permissions` is omitted
+- **THEN** no permission group exists, so every call is rejected
 - **AND** the evaluator rejects a requested call as `no_allow`
 
 #### Scenario: Operator map is the complete policy
 
 - **WHEN** the operator supplies only a `bash` group with `allow: true`
 - **THEN** recommended Bash rejects are not inherited
-- **AND** other tools receive no allow even if present in `tools.allowed`
+- **AND** other tools receive no allow even when they are offered
 
 #### Scenario: Ordinary cleanup and credential reads differ
 
@@ -883,7 +897,7 @@ In `read-only`, each evaluation of a permission group MUST occur exactly as in `
 In `bypass`, the system MUST NOT evaluate a permission group for that attempt at any point where this capability evaluates one. These points include the per-call admission of submitted and projected arguments. They also include each derived locator of a web read and each resolved web address. They also include the submitted and canonical paths of `enter_workspace`, the derived `copy_source` decision of Worktree creation, and the per-attempt Workspace binding re-check. The system MUST admit each of those evaluations as an allow. In that attempt, this capability MUST NOT refuse anything through a group match, the reject veto, the no-allow rejection, or the invalid-field rejection. The same applies to the inspection-bound rejection, the omitted-policy rejection, and the recommended reject list. This capability MUST NOT produce a `permission_denied` result in that attempt.
 The bypass list also includes the canonical-path evaluation of an instruction import when the canonical path differs from the resolved path. The system MUST admit it as an allow and MUST NOT evaluate the `read` group for it.
 
-`bypass` MUST NOT relax any other gate. These gates MUST apply exactly as in `default`. They are `tools.allowed` availability and catalog admission, owner and tenant authorization with Knowledge Space ownership, and native locator validation. The same holds for Workspace path projection of executor arguments, the other Workspace re-check conditions, and the native recovery fence. It also holds for the web-read time, size, and redirect bounds, the Run step and call-timeout bounds, and MCP environment isolation.
+`bypass` MUST NOT relax any other gate. These gates MUST apply exactly as in `default`. They are the tool offer and catalog admission, owner and tenant authorization with Knowledge Space ownership, and native locator validation. The same holds for Workspace path projection of executor arguments, the other Workspace re-check conditions, and the native recovery fence. It also holds for the web-read time, size, and redirect bounds, the Run step and call-timeout bounds, and MCP environment isolation.
 
 #### Scenario: A rejected command runs under bypass
 
@@ -895,7 +909,8 @@ The bypass list also includes the canonical-path evaluation of an instruction im
 
 - **WHEN** `tools.permissions` is omitted, `bypass` is enabled, and a `bypass` attempt calls an advertised tool
 - **THEN** the system admits the call
-- **AND** a tool that is not in `tools.allowed` stays unadvertised and does not execute
+- **AND** a tool that is not offered stays unadvertised and does not execute
+- **AND** every offered built-in tool is callable, because no group is evaluated
 
 #### Scenario: Web-read hops and addresses are admitted under bypass
 
@@ -907,7 +922,7 @@ The bypass list also includes the canonical-path evaluation of an instruction im
 
 - **WHEN** a `bypass` attempt calls `enter_workspace` for `/tmp/project`, E2 rejects that path, and the directory exists
 - **THEN** the system admits the submitted path and the canonical path and binds the Workspace
-- **AND** entry still requires `enter_workspace` in `tools.allowed`, a directory that exists, and the configured native executor
+- **AND** entry still requires `enter_workspace` to be offered, a directory that exists, and the configured native executor
 
 #### Scenario: A default attempt detaches a Workspace only bypass could enter
 
@@ -1303,7 +1318,7 @@ A `read-only` attempt MUST admit a tool call only in three cases. The tool has t
 
 #### Scenario: An MCP tool is rejected
 
-- **WHEN** a `read-only` attempt calls an allowlisted MCP tool, and the operator policy allows it
+- **WHEN** a `read-only` attempt calls an offered MCP tool, and the operator policy allows it
 - **THEN** the call gets `permission_denied` with reason `permission_mode_read_only` and does not start
 
 #### Scenario: A read tool still needs the policy
@@ -1514,7 +1529,7 @@ Reject clauses MUST also inspect the submitted spelling without its selector. `c
 The admitted Worktree creation MUST authorize the manifest read and selected
 file copies as one operation. The system MUST NOT apply separate `read`,
 `edit`, or `write` permission decisions to those files. Their groups and
-allowlist entries MUST NOT cause a skip or refusal of the copy. Machine roots,
+offer status MUST NOT cause a skip or refusal of the copy. Machine roots,
 OS access, and Worktree creation gates MUST still apply.
 
 #### Scenario: A read-rejected environment file still copies
@@ -1526,7 +1541,7 @@ OS access, and Worktree creation gates MUST still apply.
 
 #### Scenario: No file-write tool is required
 
-- **WHEN** Worktree creation is admitted and `write` is absent from the tool allowlist
+- **WHEN** Worktree creation is admitted and `write` is not offered
 - **THEN** selected file copies can complete without a `write` call
 
 #### Scenario: Later reads use destination permissions

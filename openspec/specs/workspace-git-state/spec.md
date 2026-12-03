@@ -96,7 +96,7 @@ the registered root".
 ### Requirement: Git state for the model needs `read` admission of the git entry
 
 Before a git process starts for a `git` item, the `read` group MUST admit the
-git entry. `read` MUST be in `tools.allowed`.
+git entry. `read` MUST be offered.
 Otherwise the result MUST be "git state unavailable: not permitted". The check
 MUST follow the git entry rules of `tool-call-permissions`.
 
@@ -106,9 +106,9 @@ MUST follow the git entry rules of `tool-call-permissions`.
 - **THEN** the result is "git state unavailable: not permitted"
 - **AND** no git process starts
 
-#### Scenario: Read absent from the allowlist
+#### Scenario: Read not offered
 
-- **WHEN** `read` is not in `tools.allowed`
+- **WHEN** `read` is not offered
 - **THEN** the result is "git state unavailable: not permitted"
 
 #### Scenario: A linked worktree needs only its own entry

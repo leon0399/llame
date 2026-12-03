@@ -23,9 +23,9 @@ what a result contains is in the
 [ssh locator reference](../reference/locators/ssh.md).
 
 SSH locators and Machines are independent: configure either, both, or neither.
-`ssh://` needs no Machine, while an allowlisted native tool still requires
-`machines.default`. They are operator-wide: every user whose Run
-passes `tools.allowed` and `tools.permissions` can address them, with the SSH
+`ssh://` needs no Machine, while a native tool is offered only when
+`machines.default` is configured. They are operator-wide: every user whose Run
+is offered the tool and passes `tools.permissions` can address them, with the SSH
 identity of the instance.
 
 ## Enabling
@@ -61,8 +61,7 @@ Interpolation is not applied to these values, and an unknown key or a wrong
 type fails startup naming the field. Relative paths resolve from the
 configuration file, and `~/` from the Stead process user's home. Every API and
 worker process that executes Runs needs an `ssh` client, the pinned file, and
-whatever the included configuration references; keep `read` and `bash` in
-`tools.allowed` for the users who may use them. An `ssh://` command needs no
+whatever the included configuration references; keep the `read` and `bash` permission groups as narrow as the instance needs. An `ssh://` command needs no
 Machine of its own. A local `cwd` uses the current Machine, and an `ssh://` `cwd`
 runs remotely.
 
@@ -210,8 +209,7 @@ locally.
 ## Remote bash
 
 Remote commands take no configuration of their own: the `ssh` section enables
-them and the `bash` group decides each one. Keep `bash` in `tools.allowed` for
-the users who may run remote commands, and write `bash` rules on the full
+them and the `bash` group decides each one. Keep the `bash` group as narrow as the instance needs, and write `bash` rules on the full
 arguments, as shown in
 [Permissions on the resolved locator](#permissions-on-the-resolved-locator).
 A local `cwd` uses the current Machine; an

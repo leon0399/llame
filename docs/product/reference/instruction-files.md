@@ -155,14 +155,14 @@ context; a Chat without a binding stages no root load. `bash`, `skill://`, `http
 and `https://` never trigger a load, and a model read of a candidate file itself
 neither loads nor marks that file.
 
-Loading requires `read` to be allowlisted and the current Machine configured,
+Loading requires `read` to be offered and the current Machine configured,
 and does not require `enter_workspace`.
 
 An admitted Machine or Knowledge [prompt import](prompt-imports.md) triggers
 the same way, as a native `read` of its path, on the accepted turn and before
 the first model request. It does so whether or not a Workspace is bound: a
 Machine import needs a configured Machine and a `kb://` import needs the
-Knowledge root, and both need `read` allowlisted. The import's read outcome
+Knowledge root, and both need `read` offered. The import's read outcome
 does not matter, so a failed read still loads its directory's chain. A denied,
 missing, web, or `skill://` target loads nothing, and importing an instruction
 file itself neither loads nor marks it. Another prompt import in the same
@@ -199,7 +199,7 @@ directory's chain from the next model step whatever the call's own outcome, and
 an admitted prompt import whose target is on a Machine loads on its accepted
 turn.
 
-Loading a Machine chain needs `read` to be allowlisted and a Machine the
+Loading a Machine chain needs `read` to be offered and a Machine the
 operator configured; it binds no Workspace.
 A Machine that is unconfigured or unreachable, or that answers an unusable
 result, contributes no files: this load is best-effort context and never an error
@@ -230,7 +230,7 @@ touch after a compaction. An admitted `kb://` prompt
 import does load its Space chain on its accepted turn (see
 [Host triggers](#host-triggers)).
 
-Loading a Space chain needs `read` to be allowlisted and a configured Knowledge
+Loading a Space chain needs `read` to be offered and a configured Knowledge
 root; it binds no Machine.
 
 ## Once per epoch

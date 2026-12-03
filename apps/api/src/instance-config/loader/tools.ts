@@ -20,7 +20,6 @@ import {
 } from './primitives';
 import {
   resolvePermissionModes,
-  resolveToolAllowlist,
   resolveToolPermissions,
 } from './tool-permissions';
 import { resolveWebAdaptersConfig } from './web-adapters';
@@ -29,7 +28,7 @@ export function resolveToolsConfig(
   raw: RawInstanceConfig | undefined,
   { env, credentials }: LoaderContext,
   decisionModelIds: ReadonlySet<string>,
-): SteadConfig['tools'] {
+): Omit<SteadConfig['tools'], 'allowed'> {
   // `tools.nativeExecutorId` is gone (host-as-machine D3): the host is now a
   // `machines.hosts` entry named by `machines.local`. The schema keeps the
   // property only so this targeted error can name the replacement; a stored
@@ -44,11 +43,13 @@ export function resolveToolsConfig(
     );
   }
 
+  if (readLeaf(raw, 'tools', 'allowed').present) {
+    throw new InstanceConfigError(
+      'tools.allowed was removed. Every tool is offered unless tools.permissions.<id> is false or has a whole-tool reject, and mcp__<server>__* for each configured server is offered too. Delete tools.allowed; key a Workspace-declared MCP server in tools.permissions to offer it.',
+    );
+  }
+
   return {
-    allowed: resolveToolAllowlist({
-      configPath: 'tools.allowed',
-      ...readLeaf(raw, 'tools', 'allowed'),
-    }),
     permissions: resolveToolPermissions({
       configPath: 'tools.permissions',
       ...readLeaf(raw, 'tools', 'permissions'),

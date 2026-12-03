@@ -32,7 +32,7 @@ NOT store the content after the inline part.
 ### Requirement: An artifact needs a way to read it
 
 Except for the durable settled-job copies specified below, the system MUST store an artifact only when the Run can read it. The Run can
-read it through `read` when `read` is in `tools.allowed` and the `read` group
+read it through `read` when `read` is offered and the `read` group
 admits its `artifact://` locator. The Run can also read it when its `bash`
 runs on the Stead host and gets host files. Otherwise the
 tool MUST return its bounded inline result. The result MUST then state how
@@ -42,7 +42,7 @@ The existing authorized host-file materialization and notice rules still apply.
 
 #### Scenario: A grep-only Run gets no artifact
 
-- **WHEN** `grep` is allowlisted, `read` and `bash` are not, and a `grep` result does not fit inline
+- **WHEN** `grep` is offered, `read` and `bash` are not, and a `grep` result does not fit inline
 - **THEN** the system stores no artifact
 - **AND** the result states how many files it left out
 
@@ -148,7 +148,7 @@ locator as `invalid_path`.
 
 #### Scenario: An artifact is read without a native executor
 
-- **WHEN** `read` is allowlisted, the current Machine is unreachable, and the
+- **WHEN** `read` is offered, the current Machine is unreachable, and the
   model reads `artifact://grep-3`
 - **THEN** the read returns the artifact and no `machine_unavailable`
 
@@ -344,13 +344,13 @@ open call MUST keep its locator.
 
 #### Scenario: A Machine command that fails keeps its tail
 
-- **WHEN** a Machine `bash` call exits 1 with 32,000 units of stderr, and `read` is allowlisted
+- **WHEN** a Machine `bash` call exits 1 with 32,000 units of stderr, and `read` is offered
 - **THEN** the error message holds the head and the tail of stderr
 - **AND** `artifact://bash-<n>/stderr` holds the whole stderr
 
 ### Requirement: Artifacts are host files when bash can run
 
-When `bash` is in `tools.allowed` and the process has a `machines.local`
+When `bash` is offered and the process has a `machines.local`
 Machine, each artifact part MUST also be a file on that Machine. The directory
 is `$TMPDIR/stead/chats/<chatId>/artifacts/` of the worker process. A part
 file is `<toolName>-<n>` with the extension of its content type. A `bash` part
@@ -358,14 +358,14 @@ is the stream name with that extension, in a `bash-<n>` directory.
 
 #### Scenario: A bash artifact becomes files
 
-- **WHEN** `bash` is allowlisted, the process has `machines.local` set to
+- **WHEN** `bash` is offered, the process has `machines.local` set to
   `devl`, and both streams of call `bash-12` did not fit
 - **THEN** `devl` has `bash-12/stdout.txt` and `bash-12/stderr.txt` in the
   artifact directory of the Chat
 
 #### Scenario: Without bash no file is written
 
-- **WHEN** `bash` is not in `tools.allowed` and an MCP result spills to `artifact://mcp__docs__fetch-1`
+- **WHEN** `bash` is not offered and an MCP result spills to `artifact://mcp__docs__fetch-1`
 - **THEN** the system writes no file for it
 
 ### Requirement: Missing artifact files are restored
@@ -414,14 +414,14 @@ no path.
 
 #### Scenario: The host path is shown with bash
 
-- **WHEN** `bash` is allowlisted, the current Machine is the `machines.local`
+- **WHEN** `bash` is offered, the current Machine is the `machines.local`
   Machine `devl`, and a `bash` call spills its stdout
 - **THEN** the notice names the directory of `bash-<n>` as a `machine://devl/...`
   locator
 
 #### Scenario: A Machine Workspace is told where the files are
 
-- **WHEN** `bash` is allowlisted, the process has `machines.local` set to
+- **WHEN** `bash` is offered, the process has `machines.local` set to
   `devl`, the Chat is in a Workspace on `gpu`, and a call spills
 - **THEN** the notice says that the files are only on `devl`
 - **AND** `read("artifact://…")` returns the artifact in that Workspace

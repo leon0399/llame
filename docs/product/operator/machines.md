@@ -30,7 +30,7 @@ daemon runs on the Machine. The behavior contract is the
 
 `machines.local` is the only host identity. `tools.nativeExecutorId` no longer
 exists, and a configuration that sets it fails startup. Machines are
-operator-wide: every user whose Run passes `tools.allowed` and
+operator-wide: every user whose Run is offered a native tool and passes
 `tools.permissions` can address them.
 
 ## Configure
@@ -57,15 +57,15 @@ SSH setup for every other Machine:
 `local` and `default` each take a Machine name or one whole-value `{env:...}`
 token, resolved once at startup. An entry without a `destination` is reachable
 only where it is the `local` entry. Startup fails, naming the field, in these
-cases:
+cases. A missing `machines.default` is not one of them: the native tools (`read`,
+`edit`, `write`, `grep`, `bash`, `enter_workspace`, `exit_workspace`, `stop`) are
+then not offered.
 
 - `tools.nativeExecutorId` is present. The message names `machines.local` as its
   replacement.
 - `machines.local` or `machines.default` names no entry in `hosts`.
 - `machines.default` is not this process's `machines.local` and has no
   `destination`.
-- A native tool (`read`, `edit`, `write`, `grep`, `bash`, `enter_workspace`,
-  `exit_workspace`, `stop`) is allowlisted and `machines.default` is absent.
 - A regex clause on a path parameter begins with `^/`. The message names the
   group, the list, and the clause index.
 

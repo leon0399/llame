@@ -1,6 +1,5 @@
 import { BUILT_IN_DEFAULTS } from '../stead-config-defaults';
 import { InstanceConfigError } from '@workspace/config-interpolation';
-import { getRegisteredToolIds } from '../../tools/registry';
 import {
   type PermissionClause,
   type PermissionGroup,
@@ -8,7 +7,6 @@ import {
   type ToolPermissionMap,
 } from '../../tools/permissions/types';
 import { DEFAULT_PERMISSION_MODE } from '../../tools/permissions/permission-mode';
-import { createMcpToolId, parseMcpToolId } from '@workspace/mcp-workspace';
 import {
   isRecord,
   isString,
@@ -19,84 +17,6 @@ import {
   PERMISSION_MODES,
   type PermissionMode,
 } from '../../db/schema/permission-mode';
-
-/** Validate ONE `tools.allowed` entry — a wildcard MCP namespace, an exact
- * MCP tool id, or a code-owned id — against the registered tools. Throws on
- * the first invalid id. */
-function assertValidAllowlistId(
-  id: string,
-  configPath: string,
-  registered: ReadonlySet<string>,
-): void {
-  if (id === 'conversation_read') {
-    throw new InstanceConfigError(
-      `${configPath}: "conversation_read" was retired; use "read" with chat:// locators instead`,
-    );
-  }
-
-  if (id.includes('*')) {
-    const match = /^mcp__([A-Za-z0-9_-]+)__\*$/u.exec(id);
-
-    if (match === null || !createMcpToolId(match[1], 'x').success) {
-      throw new InstanceConfigError(
-        `${configPath}: invalid MCP namespace wildcard "${id}"`,
-      );
-    }
-
-    return;
-  }
-
-  if (id.startsWith('mcp__')) {
-    const parsed = parseMcpToolId(id);
-
-    if (!parsed.success) {
-      throw new InstanceConfigError(
-        `${configPath}: invalid MCP tool id "${id}"`,
-      );
-    }
-
-    return;
-  }
-
-  if (!registered.has(id)) {
-    throw new InstanceConfigError(
-      `${configPath}: unknown tool id "${id}" (not registered)`,
-    );
-  }
-}
-
-/**
- * Resolve `tools.allowed`: absent → empty (fail closed, no tools). The
- * schema already guarantees an array of non-empty strings when present;
- * `isStringArray` re-checks it at runtime rather than trust that guarantee
- * silently. Code-owned ids remain strict against the registry; exact MCP ids
- * use the mcp-tool-id-v1 parser and namespace permissions use the single
- * canonical `mcp__<server>__*` form. Neither depends on configured servers or
- * discovery succeeding during boot.
- */
-export function resolveToolAllowlist(opts: {
-  configPath: string;
-  present: boolean;
-  raw: unknown;
-}): ReadonlyArray<string> {
-  const { configPath, present, raw } = opts;
-
-  if (!present) {
-    return BUILT_IN_DEFAULTS.tools.allowed;
-  }
-
-  if (!isStringArray(raw)) {
-    throw new InstanceConfigError(`${configPath}: must be an array of strings`);
-  }
-
-  const registered = new Set(getRegisteredToolIds());
-
-  for (const id of raw) {
-    assertValidAllowlistId(id, configPath, registered);
-  }
-
-  return raw;
-}
 
 export function resolvePermissionModes(opts: {
   configPath: string;
@@ -149,7 +69,9 @@ export function resolvePermissionModes(opts: {
 }
 
 /** Resolve the operator map: clause/interpolation-checked, still-uncompiled.
- *  Keys are exact tool identities matched at call time; an unknown or
+ *  A `false` value fully denies the tool: it is not offered and keeps no
+ *  group, so it never reaches the map. Keys are exact tool identities
+ *  matched at call time; an unknown or
  *  no-longer-configured key (for example after an MCP server change) is
  *  accepted and simply never matches, so it cannot fail startup. There is no
  *  built-in policy: an omitted map is empty, so every call is rejected until
@@ -172,6 +94,7 @@ export function resolveToolPermissions(opts: {
   const resolved: Record<string, PermissionGroup> = {};
 
   for (const [toolId, group] of Object.entries(raw)) {
+    if (group === false) continue;
     resolved[toolId] = resolvePermissionGroup(
       `${configPath}.${toolId}`,
       group,

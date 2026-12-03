@@ -7,7 +7,7 @@ read_when:
 
 # Tools
 
-Every tool is advertised only when the operator allowlists it. In the default
+Every tool is offered unless the operator fully denies it or its prerequisite is not configured. In the default
 permission mode every call is admitted only by the permission group keyed to
 the tool's exact id; in bypass mode a call is admitted without one, as
 [permission modes](../permission-modes.md) describes. A tool in the Machine

@@ -12,7 +12,7 @@ This capability is not tenant isolation.
 
 ### Requirement: Alpha host bash uses the native executor gate
 
-When `bash` is present in `tools.allowed`, the model-facing `bash` tool MUST be available. Startup MUST fail when `bash` is allowlisted and `machines.default` is absent. The model supplies shell text, an optional directory for the command, and optional additional environment variables. The model can also supply `async` and `unlimited`, which this capability and `background-jobs` define. The command runs as `bash -c` with the OS user of its Machine.
+When `bash` is offered, the model-facing `bash` tool MUST be available. `bash` is not offered when `machines.default` is absent, when `tools.permissions.bash` is `false`, or when its group has a whole-tool reject. A missing `machines.default` MUST NOT fail startup. The model supplies shell text, an optional directory for the command, and optional additional environment variables. The model can also supply `async` and `unlimited`, which this capability and `background-jobs` define. The command runs as `bash -c` with the OS user of its Machine.
 
 When a Workspace is entered, an omitted `cwd` MUST use the Workspace root. A relative `cwd` MUST resolve from that root with lexical path resolution, as POSIX `path.posix.resolve` does, and it MUST keep a trailing separator. The Machine MUST receive exactly the projected absolute path, with that trailing separator. Projection MUST NOT resolve real paths. The OS follows symbolic links inside the projected path as for any absolute path.
 
@@ -24,16 +24,16 @@ It MUST state that a relative `cwd` resolves from the Workspace root without con
 
 Bounded output, input, duration, and process limits MUST still apply. This alpha path is explicit Machine authority, not multi-tenant isolation. A later managed Sandbox and a separate permission proposal can make isolation and approval stronger without a change to the command and result contract.
 
-#### Scenario: Missing native executor fails closed
+#### Scenario: Missing native executor omits bash
 
-- **WHEN** `bash` is in `tools.allowed` and `machines.default` is absent
-- **THEN** startup fails naming `machines.default`
+- **WHEN** `machines.default` is absent
+- **THEN** startup succeeds and `bash` is not offered
 - **AND** no process starts
 
-#### Scenario: Allowlist omit fails closed
+#### Scenario: A denied bash is not offered
 
-- **WHEN** `bash` is absent from `tools.allowed`
-- **THEN** bash is not advertised and not executed
+- **WHEN** `tools.permissions.bash` is `false`
+- **THEN** bash is not advertised and not executed, in every permission mode
 
 #### Scenario: Model cannot widen execution
 

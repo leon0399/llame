@@ -1158,22 +1158,28 @@
     "tools": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Tool-calling loop availability (openspec/changes/tool-calling-loop). The operator allowlist is the entire availability story this slice — no policy engine exists yet (D3).",
+      "description": "Tool-calling loop availability and per-call permissions. A tool is offered unless its tools.permissions entry is false or has a whole-tool reject, or its prerequisite is not configured.",
       "properties": {
         "nativeExecutorId": {
           "type": "string",
           "description": "Removed: see machines.local. The host is now an entry of machines.hosts named by machines.local. A configuration that sets this field in any form fails startup naming this field and the replacement."
         },
         "allowed": {
-          "type": "array",
-          "items": { "type": "string", "minLength": 1 },
-          "description": "Tool permissions admitted for advertisement/execution. Default: empty array (no tools advertised or executable — fail closed). Code-owned ids must exist in the registry. Exact canonical mcp-tool-id-v1 ids and the single namespace form mcp__<server>__* require only a grammar-valid server id and 64-character bound; they need not name a configured mcpServers entry or wait for discovery at boot. The wildcard is a case-sensitive literal id-prefix permission and remains only in restart-applied configuration."
+          "description": "Removed: every tool is offered unless fully denied in tools.permissions. A configuration that sets this field in any form fails startup naming this field and the replacement."
         },
         "permissions": {
           "type": "object",
-          "description": "Operator-controlled allow/reject rules keyed by exact tool id, matched at call time. Unknown or no-longer-configured keys (for example after an MCP server change) are accepted and simply never match; they do not fail startup. There is no built-in policy: omitting this key rejects every call, and `stead.config.jsonc.example` ships a recommended portable map to copy. Matching rejects veto; otherwise a whole-tool or field allow grants; otherwise the call is rejected. Values follow the existing single-pass interpolation and doubled-opening-brace escaping (escape an interpolation-looking opening brace by doubling it). Clause shape and pattern syntax are validated before the process serves requests or claims jobs.",
+          "description": "Operator-controlled allow/reject rules keyed by exact tool id, matched at call time. A value of false, or a whole-tool reject, fully denies the tool: it is not offered. An exact MCP id or an mcp__<server>__* key also offers that tool or namespace, which is how a Workspace-declared MCP server is opted in; a key starting with mcp__ must be a valid MCP tool id or namespace. Unknown or no-longer-configured keys (for example after an MCP server change) are accepted and simply never match; they do not fail startup. There is no built-in policy: omitting this key rejects every call, and `stead.config.jsonc.example` ships a recommended portable map to copy. Matching rejects veto; otherwise a whole-tool or field allow grants; otherwise the call is rejected. Values follow the existing single-pass interpolation and doubled-opening-brace escaping (escape an interpolation-looking opening brace by doubling it). Clause shape and pattern syntax are validated before the process serves requests or claims jobs.",
           "propertyNames": { "type": "string", "minLength": 1 },
-          "additionalProperties": { "$ref": "#/$defs/permissionGroup" }
+          "additionalProperties": {
+            "oneOf": [
+              { "$ref": "#/$defs/permissionGroup" },
+              {
+                "const": false,
+                "description": "Fully denies the tool: it is not offered and has no group."
+              }
+            ]
+          }
         },
         "permissionModes": {
           "type": "array",

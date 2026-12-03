@@ -183,7 +183,7 @@ export class CheckoutInventoryService {
     if (!this.admission.allowsTool()) {
       throw repositoryFailure(
         'tool_not_allowed',
-        'enter_workspace is not in tools.allowed, so this path may not be inspected.',
+        'enter_workspace is not offered on this installation, so this path may not be inspected.',
       );
     }
 

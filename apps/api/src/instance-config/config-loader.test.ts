@@ -41,6 +41,7 @@ import {
   DEFAULT_DISCOURSE_HOSTS,
 } from './stead-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';
+import { matchesAllowedToolId } from '../tools/tool-id';
 
 /** Narrows a `catch`-clause `unknown` to its message without a cast; fails the test loudly if the caught value is not an `Error`. */
 function errorMessage(err: unknown): string {
@@ -272,7 +273,15 @@ describe('resolvePermissionModes', () => {
 
 describe('loadInstanceConfig — file presence', () => {
   it('boots on documented built-in defaults with no error when the file is absent', () => {
-    expect(loadInstanceConfig()).toEqual(BUILT_IN_DEFAULTS);
+    // `tools.allowed` is derived, so the empty fixture default differs: with no
+    // webSearch and no machines.default only these tools are offered.
+    expect(loadInstanceConfig()).toEqual({
+      ...BUILT_IN_DEFAULTS,
+      tools: {
+        ...BUILT_IN_DEFAULTS.tools,
+        allowed: ['wait', 'search_conversations', 'knowledge_search'],
+      },
+    });
   });
 
   it('resolves entirely from an explicitly passed env — process.env is never consulted', () => {
@@ -745,7 +754,7 @@ describe('loadInstanceConfig — quota wait cap', () => {
 
 describe('loadInstanceConfig — opt-in Run limits (opt-in-run-limits D1)', () => {
   it('resolves both limits to null when the file omits them', () => {
-    writeConfig('{ "tools": { "allowed": [] } }');
+    writeConfig('{ "tools": {} }');
     const config = loadInstanceConfig();
     expect(config.runs.timeoutSeconds).toBeNull();
     expect(config.tools.maxStepsPerRun).toBeNull();
@@ -754,7 +763,7 @@ describe('loadInstanceConfig — opt-in Run limits (opt-in-run-limits D1)', () =
   it('resolves an explicit null and an empty-resolving token to null', () => {
     writeConfig(`{
       "runs": { "timeoutSeconds": null },
-      "tools": { "maxStepsPerRun": null, "allowed": [] },
+      "tools": { "maxStepsPerRun": null },
     }`);
     expect(loadInstanceConfig().runs.timeoutSeconds).toBeNull();
     expect(loadInstanceConfig().tools.maxStepsPerRun).toBeNull();
@@ -763,7 +772,7 @@ describe('loadInstanceConfig — opt-in Run limits (opt-in-run-limits D1)', () =
     // string, which must read as "no limit" rather than a parse failure.
     writeConfig(`{
       "runs": { "timeoutSeconds": "{env:RUN_TIMEOUT_SECONDS:-}" },
-      "tools": { "maxStepsPerRun": "{env:EMPTY_TOKEN:-}", "allowed": [] },
+      "tools": { "maxStepsPerRun": "{env:EMPTY_TOKEN:-}" },
     }`);
     const fromTokens = loadInstanceConfig();
     expect(fromTokens.runs.timeoutSeconds).toBeNull();
@@ -830,11 +839,18 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
     }
   });
 
-  it('resolves tools.allowed from the file when every id is registered', () => {
-    writeConfig('{ "tools": { "allowed": ["search_conversations"] } }');
-    expect(loadInstanceConfig().tools.allowed).toEqual([
-      'search_conversations',
-    ]);
+  it('fails startup naming the replacement when the file sets tools.allowed', () => {
+    for (const body of [
+      '{ "tools": { "allowed": [] } }',
+      '{ "tools": { "allowed": ["search_conversations"] } }',
+      '{ "tools": { "allowed": null } }',
+    ]) {
+      writeConfig(body);
+      expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
+      expect(() => loadInstanceConfig()).toThrow(
+        /tools\.allowed was removed.*tools\.permissions/,
+      );
+    }
   });
 
   it('defaults tools.permissionModes to default when omitted', () => {
@@ -905,7 +921,7 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
   });
 
   it('leaves tools.promptFiles empty when the file omits it', () => {
-    writeConfig('{ "tools": { "allowed": [] } }');
+    writeConfig('{ "tools": {} }');
     expect(loadInstanceConfig().tools.promptFiles).toEqual({});
     writeConfig('{ "tools": { "promptFiles": {} } }');
     expect(loadInstanceConfig().tools.promptFiles).toEqual({});
@@ -926,34 +942,50 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
     }
   });
 
-  it('fails BOOT naming the path and the id when tools.allowed names an unregistered tool', () => {
-    writeConfig('{ "tools": { "allowed": ["not_a_real_tool"] } }');
-    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
-    expect(() => loadInstanceConfig()).toThrow(/tools\.allowed/);
-    expect(() => loadInstanceConfig()).toThrow(/not_a_real_tool/);
-  });
-
-  it('rejects wildcard rules for code-owned tools', () => {
-    writeConfig('{ "tools": { "allowed": ["conversation_*"] } }');
-    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
-    expect(() => loadInstanceConfig()).toThrow(/tools\.allowed/);
-    expect(() => loadInstanceConfig()).toThrow(/conversation_\*/);
-  });
-
-  it('rejects the retired conversation_read allowlist with a read/chat migration diagnostic', () => {
-    writeConfig('{ "tools": { "allowed": ["conversation_read"] } }');
-    expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
-    expect(() => loadInstanceConfig()).toThrow(
-      /conversation_read.*was retired/,
+  it('offers every registered tool whose prerequisite is configured', () => {
+    writeConfig('{ "tools": {} }');
+    const allowed = loadInstanceConfig().tools.allowed;
+    expect(allowed).toEqual(
+      expect.arrayContaining(['search_conversations', 'knowledge_search']),
     );
-    expect(() => loadInstanceConfig()).toThrow(/"read".*chat:\/\//);
+    // Prerequisites missing: omitted, not a startup failure.
+    expect(allowed).not.toContain('web_search');
+    expect(allowed).not.toContain('read');
+    expect(allowed).not.toContain('bash');
   });
-  it('keeps a stale conversation_read permission group inert without restoring its allowlist id', () => {
+
+  it('hides a tool whose permission value is false and keeps no group for it', () => {
     writeConfig(
-      '{ "tools": { "allowed": ["search_conversations"], "permissions": { "conversation_read": { "allow": true } } } }',
+      '{ "tools": { "permissions": { "knowledge_search": false } } }',
     );
     const config = loadInstanceConfig();
-    expect(config.tools.allowed).toEqual(['search_conversations']);
+    expect(config.tools.allowed).toContain('search_conversations');
+    expect(config.tools.allowed).not.toContain('knowledge_search');
+    expect(config.tools.permissions).not.toHaveProperty('knowledge_search');
+  });
+
+  it('hides a tool whose permission group has a whole-tool reject', () => {
+    writeConfig(
+      '{ "tools": { "permissions": { "knowledge_search": { "allow": true, "reject": true } } } }',
+    );
+    const config = loadInstanceConfig();
+    expect(config.tools.allowed).not.toContain('knowledge_search');
+    expect(config.tools.permissions).toHaveProperty('knowledge_search');
+  });
+
+  it('keeps a tool offered when its group only has a clause reject', () => {
+    writeConfig(
+      '{ "tools": { "permissions": { "knowledge_search": { "allow": true, "reject": [{ "field": "query", "literal": "x" }] } } } }',
+    );
+    expect(loadInstanceConfig().tools.allowed).toContain('knowledge_search');
+  });
+
+  it('keeps a stale conversation_read permission group inert', () => {
+    writeConfig(
+      '{ "tools": { "permissions": { "conversation_read": { "allow": true } } } }',
+    );
+    const config = loadInstanceConfig();
+    expect(config.tools.allowed).not.toContain('conversation_read');
     expect(config.tools.permissions).toHaveProperty('conversation_read');
   });
 
@@ -986,15 +1018,14 @@ describe('loadInstanceConfig — tools.grep bounds (grep-scan-throughput D1)', (
   };
 
   it('sets no bound when the object or every field is absent or null', () => {
-    writeConfig('{ "tools": { "allowed": [] } }');
+    writeConfig('{ "tools": {} }');
     expect(loadInstanceConfig().tools.grep).toEqual(UNSET);
 
-    writeConfig('{ "tools": { "allowed": [], "grep": null } }');
+    writeConfig('{ "tools": { "grep": null } }');
     expect(loadInstanceConfig().tools.grep).toEqual(UNSET);
 
     writeConfig(`{
       "tools": {
-        "allowed": [],
         "grep": {
           "maxFilesExamined": null,
           "maxEntriesListed": null,
@@ -1063,12 +1094,12 @@ describe('loadInstanceConfig — tools.grep bounds (grep-scan-throughput D1)', (
 
 describe('loadInstanceConfig — tools.artifacts bound (tool-result-artifacts D13)', () => {
   it('applies the 8 MiB default when the object is absent', () => {
-    writeConfig('{ "tools": { "allowed": [] } }');
+    writeConfig('{ "tools": {} }');
 
     expect(loadInstanceConfig().tools.artifacts).toEqual({
       maxBytes: 8_388_608,
     });
-    writeConfig('{ "tools": { "allowed": [], "artifacts": null } }');
+    writeConfig('{ "tools": { "artifacts": null } }');
     expect(loadInstanceConfig().tools.artifacts).toEqual({
       maxBytes: 8_388_608,
     });
@@ -1909,7 +1940,7 @@ describe('loadInstanceConfig — mcpServers (add-streamable-http-mcp-tools 4.1�
   it.each([
     [
       'top-level properties',
-      '{ "tools": {}, "tools": { "allowed": [] } }',
+      '{ "tools": {}, "tools": { "grep": null } }',
       'tools',
     ],
     [
@@ -2064,53 +2095,66 @@ describe('loadInstanceConfig — mcpServers (add-streamable-http-mcp-tools 4.1�
     },
   );
 
-  it('keeps canonical allowlisted MCP ids for a configured offline server', () => {
+  it('offers the namespace of a configured offline server', () => {
     writeConfig(`{
       "mcpServers": {
         "web": { "type": "http", "url": "https://offline.test/mcp" }
-      },
-      "tools": { "allowed": ["mcp__web__Find_Docs"] }
+      }
     }`);
-    expect(loadInstanceConfig().tools.allowed).toEqual(['mcp__web__Find_Docs']);
+    expect(loadInstanceConfig().tools.allowed).toContain('mcp__web__*');
   });
 
-  it('accepts the canonical namespace wildcard for a configured offline server', () => {
+  it('offers an MCP id or namespace keyed in tools.permissions without a configured server', () => {
+    writeConfig(`{
+      "tools": { "permissions": {
+        "mcp__unconfigured__x": { "allow": true },
+        "mcp__future__*": { "allow": true }
+      } }
+    }`);
+    const { allowed } = loadInstanceConfig().tools;
+    expect(allowed).toContain('mcp__unconfigured__x');
+    expect(allowed).toContain('mcp__future__*');
+  });
+
+  it('hides a fully denied MCP id under an offered namespace with one exclusion rule', () => {
     writeConfig(`{
       "mcpServers": {
         "web": { "type": "http", "url": "https://offline.test/mcp" }
       },
-      "tools": { "allowed": ["mcp__web__*"] }
+      "tools": { "permissions": { "mcp__web__danger": false } }
     }`);
-    expect(loadInstanceConfig().tools.allowed).toEqual(['mcp__web__*']);
+    const { allowed } = loadInstanceConfig().tools;
+    expect(allowed).toContain('mcp__web__*');
+    expect(allowed).toContain('!mcp__web__danger');
+    expect(matchesAllowedToolId('mcp__web__danger', allowed)).toBe(false);
+    expect(matchesAllowedToolId('mcp__web__other', allowed)).toBe(true);
   });
-  it('accepts valid MCP ids without a configured server', () => {
-    writeConfig(
-      '{ "tools": { "allowed": ["mcp__unconfigured__x", "mcp__future__*"] } }',
-    );
-    expect(loadInstanceConfig().tools.allowed).toEqual([
-      'mcp__unconfigured__x',
-      'mcp__future__*',
-    ]);
+
+  it('hides a whole namespace that is fully denied', () => {
+    writeConfig(`{
+      "mcpServers": {
+        "web": { "type": "http", "url": "https://offline.test/mcp" }
+      },
+      "tools": { "permissions": { "mcp__web__*": { "reject": true } } }
+    }`);
+    expect(
+      matchesAllowedToolId('mcp__web__any', loadInstanceConfig().tools.allowed),
+    ).toBe(false);
   });
 
   it.each([
-    '*',
     'mcp__web*',
     'mcp__web__search*',
     'mcp__web__*__search',
     'mcp__web__**',
     'mcp__*__*',
-    'mcp_web__*',
     'mcp__bad.server__*',
-  ])('rejects a malformed MCP namespace wildcard %s', (id) => {
+  ])('rejects a malformed MCP namespace wildcard permission key %s', (id) => {
     writeConfig(`{
-      "mcpServers": {
-        "web": { "type": "http", "url": "https://offline.test/mcp" }
-      },
-      "tools": { "allowed": [${JSON.stringify(id)}] }
+      "tools": { "permissions": { ${JSON.stringify(id)}: { "allow": true } } }
     }`);
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
-    expect(() => loadInstanceConfig()).toThrow(/tools\.allowed/);
+    expect(() => loadInstanceConfig()).toThrow(/tools\.permissions/);
     expect(() => loadInstanceConfig()).toThrow(id);
   });
 
@@ -2118,15 +2162,12 @@ describe('loadInstanceConfig — mcpServers (add-streamable-http-mcp-tools 4.1�
     ['malformed', 'mcp__web'],
     ['noncanonical', 'mcp__web__Find Docs'],
     ['overlength', `mcp__web__${'a'.repeat(55)}`],
-  ])('rejects a %s MCP allowlist id', (_case, id) => {
+  ])('rejects a %s MCP permission key', (_case, id) => {
     writeConfig(`{
-      "mcpServers": {
-        "web": { "type": "http", "url": "https://offline.test/mcp" }
-      },
-      "tools": { "allowed": [${JSON.stringify(id)}] }
+      "tools": { "permissions": { ${JSON.stringify(id)}: { "allow": true } } }
     }`);
     expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
-    expect(() => loadInstanceConfig()).toThrow(/tools\.allowed/);
+    expect(() => loadInstanceConfig()).toThrow(/tools\.permissions/);
     expect(() => loadInstanceConfig()).toThrow(id);
   });
 });
@@ -5472,63 +5513,6 @@ describe('loadInstanceConfig — mcpServers entries name their own path', () => 
 
     const web = loadInstanceConfig().mcpServers.web;
     expect(web).toEqual({ type: 'stdio', command: 'run' });
-  });
-});
-
-describe('loadInstanceConfig — tools.allowed entry validation', () => {
-  function allowlistFailure(ids: ReadonlyArray<string>, extra = ''): string {
-    writeConfig(`{ "tools": { "allowed": ${JSON.stringify(ids)} }${extra} }`);
-
-    try {
-      loadInstanceConfig();
-    } catch (error) {
-      return errorMessage(error);
-    }
-
-    throw new Error('expected the allowlist to fail');
-  }
-
-  const WEB_SERVER =
-    ', "mcpServers": { "web": { "type": "http", "url": "https://example.test/mcp" } }';
-
-  it('refuses a malformed MCP namespace wildcard', () => {
-    expect(allowlistFailure(['mcp__web__tool*'])).toBe(
-      'tools.allowed: invalid MCP namespace wildcard "mcp__web__tool*"',
-    );
-  });
-
-  it('accepts a wildcard whose server is not declared', () => {
-    writeConfig('{ "tools": { "allowed": ["mcp__absent__*"] } }');
-    expect(loadInstanceConfig().tools.allowed).toEqual(['mcp__absent__*']);
-  });
-
-  it('refuses a malformed exact MCP tool id', () => {
-    expect(allowlistFailure(['mcp__web'], WEB_SERVER)).toBe(
-      'tools.allowed: invalid MCP tool id "mcp__web"',
-    );
-  });
-
-  it('accepts an exact MCP tool id whose server is not declared', () => {
-    writeConfig('{ "tools": { "allowed": ["mcp__absent__docs"] } }');
-    expect(loadInstanceConfig().tools.allowed).toEqual(['mcp__absent__docs']);
-  });
-
-  it('refuses a code-owned id that is not registered', () => {
-    expect(allowlistFailure(['not_a_registered_tool'])).toBe(
-      'tools.allowed: unknown tool id "not_a_registered_tool" (not registered)',
-    );
-  });
-
-  it('admits a declared wildcard alongside an exact id and a registered tool', () => {
-    writeConfig(
-      `{ "tools": { "allowed": ["mcp__web__*", "mcp__web__docs", "search_conversations"] }${WEB_SERVER} }`,
-    );
-
-    expect(loadInstanceConfig().tools.allowed).toEqual([
-      'mcp__web__*',
-      'mcp__web__docs',
-      'search_conversations',
-    ]);
   });
 });
 

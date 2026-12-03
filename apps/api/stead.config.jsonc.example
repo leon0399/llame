@@ -4,7 +4,7 @@
 {
   "$schema": "./src/instance-config/stead.config.schema.json",
 
-  // Each MCP tool also needs a tools.allowed id and a tools.permissions group.
+  // Each MCP tool is offered; a call still needs a tools.permissions group.
   // docs/product/operator/mcp-tools.md
   "mcpServers": {},
 
@@ -264,9 +264,8 @@
   },
 
   "tools": {
-    // `allowed` controls visibility; `permissions` authorizes each call.
-    "allowed": ["search_conversations"],
-    // A supplied map is the complete policy: a group you drop rejects its tool's calls.
+    // Every tool is offered unless its group is `false`. A supplied map is the
+    // complete policy: a group you drop rejects its tool's calls.
     // docs/product/operator/tool-call-permissions.md
     "permissions": {
       "bash": {

@@ -10,8 +10,8 @@ configures, falls back between, fans out across, or delegates to a provider's ho
 ### Requirement: The web search tool has one stable model-facing contract
 
 The code-owned inventory MUST include `web_search` as `read_only`. It MUST be
-eligible only through its exact `tools.allowed` entry. `tools.permissions.web_search`
-MUST authorize each call. The input MUST be a strict object with a required
+offered only when `webSearch` is configured and `tools.permissions.web_search` does not
+fully deny it. `tools.permissions.web_search` MUST authorize each call. The input MUST be a strict object with a required
 `query` of 1 to 1,000 UTF-16 units. Optional `objective` has 1 to 2,000 units.
 Optional `engines` has 1 to 20 unique ids of 1 to 64 units. Optional `recency`
 is `day`, `week`, `month`, or `year`. Optional `limit` is an integer from 1 to

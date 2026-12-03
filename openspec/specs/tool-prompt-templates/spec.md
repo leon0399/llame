@@ -39,7 +39,7 @@ MCP descriptions SHALL remain opaque source-authored text.
 
 Both template kinds SHALL permit `tools.<exact-id>` as an `if`/`unless`
 subject. It SHALL be true exactly for an admitted declaration in the current
-attempt's worker catalog, after existing allowlist, classification, capability,
+attempt's worker catalog, after existing eligibility, classification, capability,
 collision, timeout, and schema admission. Every absent id SHALL be false,
 including an unknown native tool or unconfigured/undiscovered MCP tool.
 Absence SHALL NOT fail boot or initiate discovery.

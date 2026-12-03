@@ -13,7 +13,7 @@ configured_by:
 
 ## Purpose
 
-Allowlisted `bash` runs shell text as `bash -c` on the target Machine. A bare or
+`bash`, when offered, runs shell text as `bash -c` on the target Machine. A bare or
 relative `cwd` resolves on the current Machine, whose default directory is the
 trusted bash working directory (defaulting to the API process cwd). A
 `machine://` `cwd` runs the command on that Machine instead. It is not tenant

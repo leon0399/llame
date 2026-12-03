@@ -281,7 +281,7 @@ describe('ChatCreationWorkspace gates', () => {
     await expect(workspace.enter(input())).resolves.toMatchObject({
       status: 'bind_failed',
       code: 'tool_not_allowed',
-      message: expect.stringContaining('tools.allowed'),
+      message: expect.stringContaining('not offered'),
     });
     expect(calls.canonical).not.toHaveBeenCalled();
     expect(appendAttempt).not.toHaveBeenCalled();

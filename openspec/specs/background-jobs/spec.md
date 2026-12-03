@@ -624,9 +624,9 @@ muted notice for each job that it names, and never as a message of the owner. It
 - **WHEN** a Run compacts mid-turn and continues
 - **THEN** the transcript shows the compaction boundary and then one muted continue notice
 
-### Requirement: The job tools pass the allowlist and the permission policy
+### Requirement: The job tools are offered and pass the permission policy
 
-`wait` and `stop` MUST be available only when `tools.allowed` names them. `tool-calling` defines
+`wait` and `stop` MUST be available only when they are offered. A tool is not offered when `tools.permissions` fully denies it or its prerequisite is not configured. `tool-calling` defines
 their classifications. A Run whose mode is `read-only` MUST be able to call `wait`, and it MUST
 NOT be able to call `stop`. The description of each tool MUST tell the model what the tool
 returns and that a job gives a notice when it settles.

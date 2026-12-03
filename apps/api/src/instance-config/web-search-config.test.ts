@@ -777,13 +777,13 @@ describe('loadInstanceConfig — webSearch', () => {
     expect(() => loadInstanceConfig()).toThrow(/webSearch\.chain.*missing/u);
   });
 
-  it('rejects an allowlisted web_search without webSearch configuration', () => {
-    writeConfig(JSON.stringify({ tools: { allowed: ['web_search'] } }));
+  it('omits web_search, without failing startup, when webSearch is absent', () => {
+    writeConfig(JSON.stringify({}));
 
-    expect(() => loadInstanceConfig()).toThrow(/webSearch\.chain/u);
+    expect(loadInstanceConfig().tools.allowed).not.toContain('web_search');
   });
 
-  it('loads configured webSearch when web_search is not allowlisted', () => {
+  it('offers web_search when webSearch is configured', () => {
     writeConfig(
       JSON.stringify({
         webSearch: { engines: [brave()], chain: ['brave'] },
@@ -792,7 +792,18 @@ describe('loadInstanceConfig — webSearch', () => {
 
     const config = loadInstanceConfig();
     expect(config.webSearch?.chain).toEqual(['brave']);
-    expect(config.tools.allowed).not.toContain('web_search');
+    expect(config.tools.allowed).toContain('web_search');
+  });
+
+  it('hides web_search when it is fully denied although webSearch is configured', () => {
+    writeConfig(
+      JSON.stringify({
+        webSearch: { engines: [brave()], chain: ['brave'] },
+        tools: { permissions: { web_search: false } },
+      }),
+    );
+
+    expect(loadInstanceConfig().tools.allowed).not.toContain('web_search');
   });
 
   it('does not disclose an interpolated key in a sibling-field error', () => {

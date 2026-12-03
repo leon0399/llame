@@ -1,7 +1,7 @@
 ---
 summary: "Enabling Chat discovery, digest consent and upgrades, and the search projection coverage gate"
 read_when:
-  - you are allowlisting Chat discovery and reads on an API or worker host
+  - you are enabling Chat discovery and reads on an API or worker host
   - you are diagnosing search coverage, preparing the reader exporter, or upgrading to the rail-only digest release
 behavior:
   - ../reference/tools/search-conversations.md
@@ -18,16 +18,14 @@ tools, permissions, or authority.
 
 ## Enablement and startup gate
 
-```jsonc
-{ "tools": { "allowed": ["search_conversations", "read"] } }
-```
-
-Add `search_conversations` and `read` to `tools.allowed` in the instance
-configuration named in the [operator index](index.md#operator). The `read`
-permission group must also admit the desired `chat://` locator. Search retains
+`search_conversations` is offered by default, and `read` is offered once
+`machines.default` is configured. Give each a
+permission group in the instance configuration named in the
+[operator index](index.md#operator); the `read` group must admit the desired
+`chat://` locator. Search retains
 the canonical projection coverage gate. The old `conversation_read` tool is
-removed. An old `tools.allowed` entry or prompt override for that id fails
-startup; remove both before upgrading. A stale
+removed. A prompt override for that id fails startup; remove it before
+upgrading. A stale
 `tools.permissions.conversation_read` key is inert because permission groups
 match exact tool ids. Search uses canonical content; obsolete
 `search.chats.canonicalModelExcerpts` configuration is rejected.
@@ -41,7 +39,7 @@ to complete coverage. Startup fails at once if an enqueue fails or no stale
 Chat could be queued, and otherwise if coverage is still incomplete at that
 deadline. A process whose worker profile omits `search-reindex` therefore
 needs a reindex worker running elsewhere. Workers gate even when their local
-allowlist omits search because accepted Runs carry immutable declarations.
+configuration does not offer search because accepted Runs carry immutable declarations.
 Processes that neither accept nor consume Runs skip the gate. Incomplete
 coverage exposes counts only; provisioning, query, and enqueue failures report
 the operational error.

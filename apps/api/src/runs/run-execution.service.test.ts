@@ -120,6 +120,7 @@ import type {
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
+import { deriveOfferedTools } from '../instance-config/loader/offered-tools';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type {
   ModelInput,
@@ -5233,6 +5234,53 @@ describe('RunExecutionService executeRun', () => {
       } finally {
         rmSync(source, { recursive: true, force: true });
       }
+    },
+  );
+
+  // `bypass` skips policy evaluation, so only the offered-tool list keeps a
+  // fully denied tool out of the model's tool set. The control row proves the
+  // same Run offers the tool when it is not denied.
+  it.each([
+    [
+      'fully denied',
+      { search_conversations: { reject: true as const } },
+      false,
+    ],
+    ['not denied', {}, true],
+  ])(
+    'offers a %s built-in to a bypass Run: %s',
+    async (_label, permissions, offered) => {
+      const spies = mockNormalExecutionRepositories();
+      spies.markStarted.mockResolvedValue({
+        ...run,
+        activeAttemptId: testAttemptId,
+        permissionMode: 'bypass',
+        followUpAction: null,
+        sourceRunId: null,
+      });
+      const capturing = makeCapturingClient();
+
+      const execution = makeExecutionService(
+        capturing.client,
+        undefined,
+        undefined,
+        {
+          allowed: deriveOfferedTools({
+            raw: undefined,
+            permissions,
+            mcpServerNames: [],
+            webSearchConfigured: false,
+            defaultMachineConfigured: false,
+          }),
+          permissionModes: ['default', 'bypass'],
+        },
+      );
+
+      await execution.service.executeRun(executionInput(capturing.client));
+
+      expect(
+        capturing.streamOptions().tools?.search_conversations !== undefined,
+      ).toBe(offered);
     },
   );
 

@@ -19,13 +19,15 @@ boundaries, and traps. DB work follows [`src/db/AGENTS.md`](src/db/AGENTS.md).
 
 Each feature owns one Nest module and exports services consumers need; never
 re-provide them. `RunExecutionService` stays transport-neutral. The current
-tool gate admits allowlisted tools, then applies `tools.permissions` per call;
+tool gate admits offered tools (all but those fully denied in
+`tools.permissions`), then applies `tools.permissions` per call;
 code-owned host tools still require the exact configured native file capability,
-and allowlisted alpha host `bash` stays under the same
+and offered alpha host `bash` stays under the same
 `tools.nativeExecutorId` gate. Native mutations require durable pre-effect
 fencing. Native `read` also fetches an absolute `http://` or `https://` locator
-through the API process's own outbound HTTP, so `read` is advertised whenever
-`tools.allowed` names it and a web locator binds no executor identity. Every
+through the API process's own outbound HTTP, so `read` is advertised unless
+`tools.permissions.read` is `false` or a whole-tool reject, and a web locator
+binds no executor identity. Every
 derived locator — a redirect hop, an announced alternate, a suffix candidate,
 or an `llms.txt` candidate — is admitted through the `read` permission group
 before its request. Every resolved address is also judged against the `read`

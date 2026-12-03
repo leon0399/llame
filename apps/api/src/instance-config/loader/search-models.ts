@@ -28,8 +28,8 @@ import { assertReferencesCatalog } from './model-roles';
 
 type ResolvedSearchSettings = Pick<
   SteadConfig,
-  'embeddingModels' | 'rerankModels' | 'search' | 'webSearch' | 'tools'
->;
+  'embeddingModels' | 'rerankModels' | 'search' | 'webSearch'
+> & { tools: Omit<SteadConfig['tools'], 'allowed'> };
 
 type InstanceSearchSettingsInput = {
   readonly env: NodeJS.ProcessEnv;
@@ -71,7 +71,6 @@ export function resolveSearchSettings(
   const webSearch = resolveWebSearch(
     raw,
     { env, credentials },
-    tools.allowed,
     models,
     decisionModelIds,
   );

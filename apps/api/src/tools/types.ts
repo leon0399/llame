@@ -209,7 +209,7 @@ export interface ToolContext {
    */
   readonly artifactMaxBytes?: number;
   /**
-   * `read` is in `tools.allowed`. In default mode, a Run can read artifacts
+   * `read` is offered. In default mode, a Run can read artifacts
    * when this is true and the per-locator `read` group admits the locator;
    * bypass mode admits without evaluating policy. The admission is checked
    * where the artifact is written (tool-result-artifacts "An artifact needs a
@@ -217,7 +217,7 @@ export interface ToolContext {
    */
   readonly artifactReadable?: boolean;
   /**
-   * `bash` is in `tools.allowed` and this process has a native executor, so a
+   * `bash` is offered and this process has a native executor, so a
    * Run's artifacts are also copied as files under
    * `$TMPDIR/stead/chats/<chatId>/` when the host directories verify
    * (tool-result-artifacts D10). Postgres stays authoritative: a copy can be

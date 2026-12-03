@@ -180,7 +180,7 @@ Rendered `responsePreferences` SHALL be presented to the model as owner-authored
 
 #### Scenario: Preferences attempt to widen the tool set
 
-- **WHEN** a user writes preference text instructing the assistant to use a tool the operator has not allowlisted
+- **WHEN** a user writes preference text instructing the assistant to use a tool that is not offered
 - **THEN** the advertised and executable tool set is unchanged
 - **AND** admitted tool identities, schemas, classification, and invocation authority are identical to those resolved without personalization; operator-authored templates may vary rendered wording using the safe projection
 

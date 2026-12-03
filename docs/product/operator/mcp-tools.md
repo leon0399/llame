@@ -1,7 +1,7 @@
 ---
 summary: "MCP servers: remote HTTP and stdio configuration, Workspace MCP, and deployment"
 read_when:
-  - you are configuring mcpServers, an MCP allowlist, or its permission groups
+  - you are configuring mcpServers, how MCP tools are offered, or their permission groups
   - you are deploying or troubleshooting MCP discovery and availability
 behavior:
   - ../reference/tools/mcp-tools.md
@@ -9,8 +9,8 @@ behavior:
 
 # MCP tools
 
-Stead connects to operator-managed MCP servers and exposes allowlisted tools
-whose calls pass per-tool permissions. Put `mcpServers` in the instance
+Stead connects to operator-managed MCP servers and offers the tools of each
+configured server, and their calls pass per-tool permissions. Put `mcpServers` in the instance
 configuration named in the [operator index](index.md#operator).
 Configuration is restart-applied, and every API/worker process owns its clients
 and sessions.
@@ -27,7 +27,6 @@ and sessions.
     },
   },
   "tools": {
-    "allowed": ["mcp__web__search"],
     "permissions": { "mcp__web__search": { "allow": true } },
   },
 }
@@ -36,7 +35,7 @@ and sessions.
 Remote entries are `{ type, url, headers? }`; `http` and `streamable-http` are
 aliases. URLs must be absolute HTTP(S) without userinfo. Unknown fields and
 transport-owned header overrides fail startup. Use interpolated headers for
-credentials. Config, allowlists, and secrets must match every process after
+credentials. Config and secrets must match every process after
 restart; accepted Runs retain their bound declarations. Protected header
 values and session IDs remain transport-only and never enter model input,
 receipts, persistence, errors, or logs.
@@ -184,11 +183,13 @@ configuration, including later client starts; there is no separate per-server
 permission check. This is an audited-repository boundary: repository config
 may read the executing Machine's environment and files, and stdio servers run
 unsandboxed as that Machine's OS user. Allowing entry to a directory
-where any allowlisted tool can write — `bash`, native `write`/`edit` without
+where any offered tool can write — `bash`, native `write`/`edit` without
 the W1/W2 rejects in [Native file tools](native-files.md#workspace-entry), or
 write-capable operator or Workspace MCP tools — is equivalent to
 `execute_code` and Machine-secret exfiltration. Workspace MCP calls still require
-their normal `tools.allowed` eligibility and `tools.permissions` authorization.
+their normal eligibility and `tools.permissions` authorization. A Workspace-declared
+server's tools are offered only when `tools.permissions` names an exact id or its
+`mcp__<server>__*` namespace, because the server name is unknown at startup.
 A call rejected by a permission rule fails before execution, so it never
 reaches the server.
 
@@ -276,25 +277,30 @@ IDs are never truncated or suffixed. Empty/long/non-executable names are
 refused. ASCII-case-folded collisions across native and MCP catalogs refuse
 every colliding member.
 
-Allowlist entries must be an exact canonical ID or exactly
-`mcp__<server>__*`; malformed or noncanonical patterns fail boot without
-connecting. A grammar-valid MCP ID or wildcard may name a server that is not
-configured yet. Fresh offline processes invent no unavailable IDs. After
+`tools.allowed` was removed, and a file that sets it fails startup with an error
+that names the replacement. Stead offers `mcp__<server>__*` for every
+configured `mcpServers` entry, and every exact id or `mcp__<server>__*` key in
+`tools.permissions`. A `tools.permissions` key that starts with `mcp__` must be
+an exact canonical ID or exactly `mcp__<server>__*`; any other `mcp__` key fails
+boot without connecting. A grammar-valid key may name a server that is not
+configured yet. Set a tool's value to `false` to hide it, including one tool
+under an offered namespace. Fresh offline processes invent no unavailable IDs. After
 successful discovery, each process retains only its last fully admitted exact
 IDs for outage disclosure.
 
 ## Authorization and recovery
 
-An exact allowlist entry or namespace wildcard selects safely admitted MCP
-identities for a Run; it does not attest to an operation's effects. Every MCP
+An offered MCP identity is safely admitted for a Run; offering it does not attest to an operation's effects. Every MCP
 call also requires an applicable `tools.permissions` group. Remote annotations
 grant no authority, and a missing or rejecting permission group refuses the
 call. Write, send, delete, execute, financial, and administrative operations
-are allowed only when the source is allowlisted and the call passes its
-permission group.
+are allowed only when the tool is offered and the call passes its
+permission group. A tool that is not offered is uncallable in every permission
+mode, including `bypass`.
 
-Prefer exact IDs. Allow the `mcp__<server>__*` wildcard only for a server whose
-tools are all read-only.
+Offering a namespace exposes every tool of the server, but a call needs a group
+that allows it. Prefer exact-ID groups, and set `false` on tools that must never
+run.
 
 The worker records each MCP dispatch before invoking it. On queue redelivery,
 any Run with a recorded native attempt or MCP dispatch fails as
@@ -305,8 +311,8 @@ step. MCP calls have no automatic retry.
 
 ## Workspace entry migration
 
-**Breaking:** an MCP allowlist no longer attests that a tool is read-only. What
-it selects, and the permission group every call needs, are described in
+**Breaking:** offering an MCP tool no longer attests that it is read-only. What
+offering selects, and the permission group every call needs, are described in
 [MCP tools](../reference/tools/mcp-tools.md); the Workspace entry policy and
 its W1/W2 rejects are in [Native file tools](native-files.md#workspace-entry).
 
@@ -336,7 +342,7 @@ MCP is not a network sandbox.
 ## Deployment
 
 Pre-alpha deployments run one code revision. Restart every API and worker with
-matching server config, allowlists, secrets, and reachability. Enable one
+matching server config, secrets, and reachability. Enable one
 exact MCP tool first and verify execution, permission denial, outage recovery,
 unknown-outcome recovery, and secret absence before adding more.
 
@@ -347,13 +353,13 @@ compatible workers, then reverses the schema and binary order.
 
 ## Troubleshooting
 
-| Symptom                            | Check                                                                                 |
-| ---------------------------------- | ------------------------------------------------------------------------------------- |
-| Config rejected                    | exact entry fields/type; URL/userinfo; server-ID grammar; header collisions/ownership |
-| Server offline                     | reachability, TLS, auth, and secret availability from that process                    |
-| Protocol unsupported               | server negotiates one of the three supported revisions                                |
-| Tool missing                       | canonical allowlist ID/wildcard; schema/name collisions; complete bounded discovery   |
-| API advertises, worker unavailable | matching restarted config/secrets, endpoint reachability, declaration hash            |
-| Stdio server fails                 | executable on inherited `PATH`, declared env, sub-30-second startup, captured stderr  |
-| Valid path refused/redacted        | a low-entropy interpolated value became protected                                     |
-| Secret interpolation fails         | env/file exists in every process; never move it into URL/log output                   |
+| Symptom                            | Check                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Config rejected                    | exact entry fields/type; URL/userinfo; server-ID grammar; header collisions/ownership              |
+| Server offline                     | reachability, TLS, auth, and secret availability from that process                                 |
+| Protocol unsupported               | server negotiates one of the three supported revisions                                             |
+| Tool missing                       | tool not set to `false`; canonical `mcp__` key; schema/name collisions; complete bounded discovery |
+| API advertises, worker unavailable | matching restarted config/secrets, endpoint reachability, declaration hash                         |
+| Stdio server fails                 | executable on inherited `PATH`, declared env, sub-30-second startup, captured stderr               |
+| Valid path refused/redacted        | a low-entropy interpolated value became protected                                                  |
+| Secret interpolation fails         | env/file exists in every process; never move it into URL/log output                                |

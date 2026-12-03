@@ -41,7 +41,7 @@ The locator resolves only inside the Chat that made the artifact, under its
 owner's row-level security. Another Chat of the same owner, another owner, and
 a process with no identity read nothing; a missing part is `not_found`. The
 read needs no Machine and no `bash`: the store is the Chat's own rows,
-and a process that allowlists `read` serves it, gated by the `read` permission
+and a process that offers `read` serves it, gated by the `read` permission
 group, which matches the locator without its selector. A field-allow `read`
 group admits it only with a `^artifact://` allow; see
 [artifact reads](../../operator/native-files.md) and
@@ -86,7 +86,7 @@ stored.
 
 ### Host files
 
-When `bash` is allowlisted and the process has a `machines.local` Machine, every
+When `bash` is offered and the process has a `machines.local` Machine, every
 part is
 also a file on that Machine under
 `$TMPDIR/stead/chats/<chatId>/artifacts/`: `<toolName>-<n>.<ext>` for a tool's
@@ -140,6 +140,6 @@ longer than the result bound is paged with a continuation line.
 
 ## Configured by
 
-The locator exists wherever `read` is allowlisted. The artifact byte bound and
+The locator exists wherever `read` is offered. The artifact byte bound and
 the host-file behavior are operator settings; see
 [native files](../../operator/native-files.md#artifact-reads).

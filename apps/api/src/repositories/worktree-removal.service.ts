@@ -224,7 +224,7 @@ export class WorktreeRemovalService {
     if (!this.admission.allowsTool()) {
       throw repositoryFailure(
         'tool_not_allowed',
-        `${WORKSPACE_TOOL_ID} is not in tools.allowed, so this path may not be inspected.`,
+        `${WORKSPACE_TOOL_ID} is not offered on this installation, so this path may not be inspected.`,
       );
     }
 

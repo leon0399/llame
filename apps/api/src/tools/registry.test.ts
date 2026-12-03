@@ -28,6 +28,21 @@ describe('tool registry', () => {
     expect(resolveAdvertisedTools(['conversation_*'])).toEqual([]);
   });
 
+  it('does not advertise an MCP tool hidden by an exclusion rule', () => {
+    const tool = (id: string): Tool => ({
+      ...searchConversationsTool,
+      id,
+      classification: 'unverified',
+    });
+
+    expect(
+      resolveAdvertisedTools(
+        ['mcp__web__*', '!mcp__web__danger'],
+        [tool('mcp__web__danger'), tool('mcp__web__safe')],
+      ).map(({ id }) => id),
+    ).toEqual(['mcp__web__safe']);
+  });
+
   it('keeps the static registry immutable while allowlisting Knowledge ids', () => {
     expect(resolveAdvertisedTools(new Set(['knowledge_search']))).toEqual([
       knowledgeSearchTool,

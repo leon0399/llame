@@ -84,5 +84,5 @@ closed; they return no partial passages as complete.
 
 ## Configured by
 
-[Personal Knowledge](../../operator/knowledge.md) — the Knowledge root and the
-`knowledge_search` allowlist entry.
+[Personal Knowledge](../../operator/knowledge.md) — the Knowledge root and how
+`knowledge_search` is offered.
