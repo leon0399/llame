@@ -1,5 +1,5 @@
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { compactCommandOf } from '../chats/commands/parse-chat-command';
+import { compactCommandOf } from '../chats/commands';
 import type { TenantDbService } from '../db/tenant-db.service';
 
 export type CompactionSet = {

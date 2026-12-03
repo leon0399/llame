@@ -10,10 +10,7 @@ import { BadRequestException } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import {
-  parseChatCommand,
-  validateCompactCommand,
-} from '../chats/commands/parse-chat-command';
+import { parseChatCommand, validateCompactCommand } from '../chats/commands';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import {
   createCompactionRun,

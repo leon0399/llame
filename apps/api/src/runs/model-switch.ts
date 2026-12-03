@@ -10,7 +10,7 @@
  */
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { isCompactCommand } from '../chats/commands/parse-chat-command';
+import { isCompactCommand } from '../chats/commands';
 import { ChatsRepository } from '../chats/chats-repository';
 import {
   createModelChangeItem,
