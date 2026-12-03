@@ -63,6 +63,7 @@ import * as Sentry from '@sentry/nestjs';
 import {
   tool,
   type LanguageModelUsage,
+  type ModelMessage,
   type ProviderMetadata,
   type ToolSet,
 } from 'ai';
@@ -478,6 +479,7 @@ import {
   rethrowCredentialStoreError,
 } from './execution/model-call-error';
 import { finishModelCall } from './execution/model-call-finish';
+import { startModelStep } from './execution/model-call-step-start';
 import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
@@ -5059,83 +5061,8 @@ export class RunExecutionService {
                       wakeStepOffset,
                   ),
             stopWhenExtra,
-            onStepStart: async ({ messages, stepNumber }) => {
-              persistReasoning(reasoningDeltas.flush());
-              persistDelta(deltas.flush());
-              state.setStepNumber(stepBase + stepNumber);
-              // A new step's first tool-call part starts its own cut anchor.
-              state.clearCutAnchor();
-              state.step.recordStartSequence(await persistStepStartSequence());
-              state.checkpointStep(state.collector.parts().length);
-              state.step.resetToolProgress();
-              state.clearDeferredWaitStep();
-              callState.beginStep();
-              workspaceRoot.beginStep();
-              state.inRunItems.beginStep(messages);
-
-              // The failed send's cut is stored in ONE fenced write before
-              // this step's first send, even when that send waits a retry
-              // delay (D4). The notice itself is already collected directly
-              // after the last kept tool part and travels in `messages`, so
-              // nothing is staged or collected twice.
-              if (callState.consumeInitialContextSkip(stepNumber)) {
-                state.step.recordBoundaryMessages(messages);
-                state.step.recordModelOutputStart(
-                  state.collector.parts().length,
-                );
-
-                return messages;
-              }
-
-              const cut = state.owedCut;
-
-              const staged: Array<AuthoredContextItemPart> = [];
-              await inRunProducer?.prepareStep({
-                messages,
-                stepNumber,
-                stage: (part) => {
-                  staged.push(part);
-                },
-              });
-
-              if (staged.length > 0 || cut !== undefined) {
-                await this.storeInRunSnapshot(
-                  input,
-                  attemptId,
-                  [...state.collector.parts(), ...staged],
-                  cut?.superseded,
-                );
-                // The write committed: the cut is no longer owed.
-                state.settleOwedCut();
-              }
-
-              for (const part of staged) {
-                state.inRunItems.stage(part);
-                state.collector.contextItem(part);
-              }
-
-              // This boundary includes context committed for the step above,
-              // but no provider output from its request.
-              state.step.recordModelOutputStart(state.collector.parts().length);
-
-              const preparedMessages = state.inRunItems.applyToStep(messages);
-              state.step.recordBoundaryMessages(preparedMessages ?? messages);
-
-              if (
-                compactionStartedThisAttempt &&
-                state.step.progressCheckMedia === undefined
-              ) {
-                state.step.recordProgressCheckMedia(
-                  await loadMediaSizing(
-                    state.step.boundaryMessages,
-                    media,
-                    mediaAdmissionContext(client, this.instanceConfig),
-                  ),
-                );
-              }
-
-              return preparedMessages;
-            },
+            onStepStart: (step) =>
+              startModelStep(state, callState, stepStartDeps, step),
             // Fires once, the moment the model client disables tools for
             // the next step because maxStepsPerRun tool-requesting steps
             // already ran (D6) — record it as a distinct run event; the
@@ -5399,6 +5326,27 @@ export class RunExecutionService {
 
         throw error;
       }
+    };
+
+    const stepStartDeps = {
+      deltas,
+      reasoningDeltas,
+      persistDelta,
+      persistReasoning,
+      persistStepStartSequence,
+      workspaceRoot,
+      inRunProducer,
+      storeInRunSnapshot: (
+        parts: Array<MessagePart>,
+        superseded?: SupersededModelOutput,
+      ) => this.storeInRunSnapshot(input, attemptId, parts, superseded),
+      compactionStartedThisAttempt,
+      loadProgressCheckMedia: (progressMessages: Array<ModelMessage>) =>
+        loadMediaSizing(
+          progressMessages,
+          media,
+          mediaAdmissionContext(client, this.instanceConfig),
+        ),
     };
 
     const callbackDeps = {
