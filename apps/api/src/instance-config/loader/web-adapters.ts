@@ -5,7 +5,6 @@ import type {
   WebAdapterConfig,
 } from '../stead-config';
 import {
-  BUILT_IN_DEFAULTS,
   builtInWebAdapterNames,
   resolveBuiltInWebAdapters,
 } from '../stead-config-defaults';
@@ -39,7 +38,7 @@ export function resolveWebAdaptersConfig(
 ): ReadonlyArray<WebAdapterConfig> {
   const value = raw?.tools?.webAdapters;
 
-  if (value === undefined) return BUILT_IN_DEFAULTS.tools.webAdapters;
+  if (value === undefined) return resolveBuiltInWebAdapters();
 
   if (value === false) return [];
 

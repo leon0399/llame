@@ -1,5 +1,7 @@
 import {
+  BUILT_IN_WEB_ADAPTERS,
   DEFAULT_DISCOURSE_HOSTS,
+  type WebAdapterDefinition,
   type WebAdapterSettings,
   webAdapterDefinitions,
 } from '../tools/web-read';
@@ -13,17 +15,21 @@ export function builtInWebAdapterNames(): ReadonlyArray<string> {
 }
 
 /**
- * The enabled built-in adapters in table order; an adapter's id is its name.
+ * The enabled adapters in table order; an adapter's id is its name.
  * `settings` holds each adapter's resolved settings, by adapter name.
+ * `definitions` defaults to the installed features' adapters, which exist only
+ * after install; the static defaults pass the built-in table instead.
  */
 export function resolveBuiltInWebAdapters({
   disabled = [],
   settings = {},
+  definitions = webAdapterDefinitions(),
 }: {
   disabled?: ReadonlyArray<string>;
   settings?: Readonly<Record<string, WebAdapterSettings>>;
+  definitions?: ReadonlyArray<WebAdapterDefinition>;
 } = {}): Array<WebAdapterConfig> {
-  return webAdapterDefinitions()
+  return definitions
     .filter((definition) => !disabled.includes(definition.name))
     .map((definition) => definition.entry(settings[definition.name] ?? {}));
 }
@@ -68,11 +74,12 @@ export const BUILT_IN_DEFAULTS: SteadConfig = {
     bash: { backgroundAfterSeconds: 120 },
     jobs: { maxSeconds: 7200, allowUnlimited: false },
     promptFiles: {},
-    // Resolved on read: the adapters come from the installed features, which
-    // install after this module loads.
-    get webAdapters() {
-      return resolveBuiltInWebAdapters();
-    },
+    // The built-in table, not the installed point: the point is empty until
+    // features install, and this value is built at module load. The loader
+    // resolves the effective set from the point.
+    webAdapters: resolveBuiltInWebAdapters({
+      definitions: BUILT_IN_WEB_ADAPTERS,
+    }),
   },
   mcpServers: {},
   knowledge: {},
