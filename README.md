@@ -67,6 +67,8 @@ Running on your own Postgres: see
 - [docs/product/reference](docs/product/reference/index.md): tool, locator,
   and selector behavior as the assistant sees it
 - [SPEC.md](SPEC.md): architecture, invariants, and the authority map
+- [Threat model](docs/product/threat-model.md): trust boundaries and
+  accepted risks. Report vulnerabilities as [SECURITY.md](SECURITY.md) says.
 - [VISION.md](VISION.md) and [ROADMAP.md](ROADMAP.md): direction and
   sequenced, unshipped work
 - [CHANGELOG.md](CHANGELOG.md): shipped history
