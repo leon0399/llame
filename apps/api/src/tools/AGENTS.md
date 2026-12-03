@@ -29,8 +29,10 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
    (`locators/locator-identity.ts`, the grammar module) and
    `contribute(LOCATOR_READER_POINT, { identity: KNOWLEDGE_LOCATOR_IDENTITY, read })`
    (`tools/locator-reader.ts`), with `dependsOn: ['tools']`. Install refuses a reader
-   whose identity nobody contributed. Web adapters use `WEB_ADAPTER_POINT`
-   (`web-read.ts`). Read a point at call time, never at module load.
+   whose identity nobody contributed. `web/web.feature.ts` does the same for
+   `http(s)://` and contributes the built-in adapters to `WEB_ADAPTER_POINT`
+   (`web/adapters/point.ts`, exported through `web/web-read.ts`). Read a point
+   at call time, never at module load.
 
 ## Rules
 

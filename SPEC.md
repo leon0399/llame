@@ -552,7 +552,10 @@ remaining work: [#1489](https://github.com/usestead/stead/issues/1489).
 
 The locator grammar (`src/locators/`: spelling, identity, path encoding, `file:`
 alias, and the `machine://` grammar) owns `LOCATOR_IDENTITY_POINT`. It imports
-no tool and no capability module; `read` owns only the reader point.
+no tool and no capability module; `read` owns only the reader point. Web reads
+(`src/web/`: adapters, admission, address pinning, execution) are a capability
+module that contributes the `http(s)://` identity and reader and owns
+`WEB_ADAPTER_POINT`; without its feature `read` refuses those schemes as unknown.
 
 ## 14. Provider and model configuration
 

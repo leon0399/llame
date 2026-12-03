@@ -40,7 +40,8 @@ const CORE_FILES = [
   `^${SRC}/runs/`,
 ];
 
-// Code that belongs to one specific tool: its entry, its helpers, its folder.
+// Code that belongs to one specific tool, or to a module that extends one: its
+// entry, its helpers, its folder.
 const TOOL_CODE = [
   `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|native-files|stop|wait)(?:[-./]|$)`,
   `^${SRC}/knowledge/knowledge-tools[-./]`,
