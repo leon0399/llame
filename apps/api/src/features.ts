@@ -8,11 +8,13 @@ import { skillsFeature } from './skills/skills.feature';
 import { sshFeature } from './ssh/ssh.feature';
 import { toolsFeature } from './tools/tools.feature';
 import { webSearchFeature } from './tools/web-search.feature';
+import { webFeature } from './web/web.feature';
 
 /** The built-in features. The order of those that contribute tools is the
  * advertised tool order; the locator features contribute none. */
 export const BUILT_IN_FEATURES: ReadonlyArray<Feature> = [
   toolsFeature,
+  webFeature,
   knowledgeFeature,
   webSearchFeature,
   chatsFeature,
