@@ -91,6 +91,7 @@ import {
   type SkillCatalogBaseline,
   type TurnToolAvailabilityEntry,
   type RunOrigin,
+  type PermissionDecision,
 } from '../db/schema';
 import {
   buildContext,
@@ -301,12 +302,8 @@ import {
   AttemptToolAdditions,
   type AttemptToolBinding,
 } from '../tools/attempt-tool-additions';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { TOOL_PERMISSION_POLICY } from '../tools/permissions/permission-policy.module';
-import {
-  type CompiledPolicy,
-  type PermissionDecision,
-} from '../tools/permissions/types';
+import { type CompiledPolicy } from '../tools/permissions/types';
 import {
   type DerivedDecision,
   type DerivedDecisionRecord,
@@ -525,6 +522,7 @@ import {
 } from '../prompts/temporal-anchor';
 
 import { JobNoticeRunService } from './job-notice-run.service';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 export const RUN_MODEL_SWITCH_DECISION = Symbol('RUN_MODEL_SWITCH_DECISION');
 

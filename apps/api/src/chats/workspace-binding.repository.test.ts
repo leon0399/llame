@@ -6,11 +6,9 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 
 import * as schema from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import {
-  isWorkspaceDetachReason,
-  type WorkspacePin,
-} from './workspace-binding';
+import { isWorkspaceDetachReason } from './workspace-binding';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
+import type { WorkspacePin } from '../db/schema';
 
 type QueryValue = string | number | null | SQL | Date;
 

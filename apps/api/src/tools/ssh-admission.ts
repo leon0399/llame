@@ -34,9 +34,9 @@ import {
 import { type SshResolvedDestination } from '../ssh/ssh-client';
 import { admitPermission } from './permissions/admit';
 import { withoutReadSelector } from './permissions/locator-projection';
-import { type PermissionDecision } from './permissions/types';
 import { sshUnavailableResult } from './ssh-results';
 import { type Tool, type ToolContext, type ToolResult } from './types';
+import type { PermissionDecision } from '../db/schema';
 
 const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
 

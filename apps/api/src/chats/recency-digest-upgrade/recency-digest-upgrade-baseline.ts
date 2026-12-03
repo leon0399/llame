@@ -2,7 +2,7 @@ import type {
   DigestExportProof,
   DigestExportRecord,
 } from './recency-digest-export';
-import { sanitizeAuthoredText } from '../instance-config/authored-text';
+import { sanitizeAuthoredText } from '../../instance-config/authored-text';
 import { z } from 'zod';
 import { isString } from '@workspace/runtime-safety';
 

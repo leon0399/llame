@@ -33,10 +33,10 @@ import {
   type PinItemType,
   type SkillCatalogBaseline,
   type SkillCatalogTold,
+  type ChatModelSelection,
 } from '../db/schema';
 
 import { type Db } from '../db/tenant-db.service';
-import { type ChatModelSelection } from '../models/model-selection';
 
 export { type Db } from '../db/tenant-db.service';
 

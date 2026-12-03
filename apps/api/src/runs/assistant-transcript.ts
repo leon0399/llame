@@ -20,7 +20,7 @@ import { supersededWindows, type SupersededWindow } from './superseded-output';
  */
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { type ProviderMetadata } from 'ai';
-import { type RunEvent } from '../db/schema';
+import { type RunEvent, type PermissionDecision } from '../db/schema';
 import { type MessagePart } from '../chats/context-builder';
 import { type SdkRefusal } from '../models/model-client';
 import { type AuthoredContextItemPart } from '../chats/context-item';
@@ -34,7 +34,6 @@ import {
   type ToolResult,
 } from '../tools/types';
 import { isArtifactLocator } from '../tools/artifacts/locator';
-import { type PermissionDecision } from '../tools/permissions/types';
 import { type DerivedDecisionRecord } from '../tools/web-read/admission';
 import { isSystemOriginPayload } from './tool-activity-origin';
 import { TextPartTrack } from './transcript-text-parts';

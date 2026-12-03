@@ -13,12 +13,12 @@ import {
   type SystemPromptReceipt,
 } from '../../db/schema';
 import { eventPayloadString } from '../run-event-payload';
+import { toQuotaWaitResponse, QuotaWaitResponse } from './quota-wait.dto';
+import { isTerminalRunStatus } from '../run-status';
 import {
   PERMISSION_MODES,
   type PermissionMode,
-} from '../../tools/permissions/permission-mode';
-import { toQuotaWaitResponse, QuotaWaitResponse } from './quota-wait.dto';
-import { isTerminalRunStatus } from '../run-status';
+} from '../../db/schema/permission-mode';
 
 /** Query for the run-event replay cursor (SPEC §9.4). */
 export class ListRunEventsQuery {

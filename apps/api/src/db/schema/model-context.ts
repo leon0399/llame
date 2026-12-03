@@ -1,6 +1,13 @@
 import { pgEnum } from 'drizzle-orm/pg-core';
 
-import { type JsonSchemaDocument } from '../../tools/types';
+import { type UnknownRecord } from '@workspace/runtime-safety';
+
+/**
+ * A JSON Schema document used as a tool's input schema. Accepted as-is from
+ * external sources (D2: "accepted as the source ships it"). Distinct from
+ * `z.ZodType` which is the code-authored schema form.
+ */
+export type JsonSchemaDocument = UnknownRecord;
 
 export type ModelToolDeclaration = {
   id: string;

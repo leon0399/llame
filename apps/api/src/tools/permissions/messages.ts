@@ -1,7 +1,7 @@
 import { isString } from '@workspace/runtime-safety';
 
 import { type ToolErrorResult } from '../types';
-import { type PermissionRejectionReason } from './types';
+import type { PermissionRejectionReason } from '../../db/schema';
 
 /**
  * Code-owned model-visible rejection messages (openspec/changes/tool-call-permissions

@@ -7,13 +7,18 @@ import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { toRunUserMessage } from '../chats/chat-message-parts';
 import { createRunForMessage, runSelectionFields } from '../chats/run-creation';
 import { storeSelectionUpdate } from '../chats/selection-update';
-import { type ChatDelivery, type ChatJob, runs, type Run } from '../db/schema';
+import {
+  type ChatDelivery,
+  type ChatJob,
+  runs,
+  type Run,
+  type ChatModelSelection,
+} from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
 } from '../instance-config/instance-config.service';
-import { type ChatModelSelection } from '../models/model-selection';
 import {
   ModelsService,
   type ModelSelectionValidator,

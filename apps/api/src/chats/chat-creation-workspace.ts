@@ -1,6 +1,10 @@
 import { Injectable } from '@nestjs/common';
 
-import { type Checkout, type Repository } from '../db/schema';
+import {
+  type Checkout,
+  type Repository,
+  type PermissionDecision,
+} from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
 import { ExecutorGitError } from '../machines/executor-git-error';
 import {
@@ -15,8 +19,6 @@ import {
   type WorktreeFailureCode,
 } from './dto/chat-creation.dto';
 import { permissionDeniedResult } from '../tools/permissions/messages';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
-import { type PermissionDecision } from '../tools/permissions/types';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,
@@ -28,6 +30,7 @@ import {
   type CreationWorktreeInput,
 } from '../tools/workspace-worktree-creation';
 import { type WorktreeRequest } from '../tools/workspace-worktree';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /*
  * The Workspace step of one chat creation (openspec `chat-start-location`,

@@ -30,7 +30,6 @@ import type {
   ModelStreamInput,
   ModelStreamResult,
 } from '../models/model-client';
-import type { ChatModelSelection } from '../models/model-selection';
 import { ModelsService } from '../models/models.service';
 import { TenantDbService } from '../db/tenant-db.service';
 import { settleBashJob } from '../jobs/bash-job-store';
@@ -49,6 +48,7 @@ import {
 import { newChatJob } from '../testing/chat-job-rows';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import type { CreateMessageDto } from './dto/chats.dto';
+import type { ChatModelSelection } from '../db/schema';
 
 const hasDb = !!process.env['POSTGRES_URL'];
 const d = hasDb ? describe : describe.skip;

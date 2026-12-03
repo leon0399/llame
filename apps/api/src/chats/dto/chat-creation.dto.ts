@@ -17,14 +17,14 @@ import {
   OptionalExecutorId,
   OptionalUuid,
 } from '../../common/dto/optional-field.decorators';
-import { type PermissionClauseReference } from '../../tools/permissions/types';
-import {
-  PERMISSION_MODES,
-  type PermissionMode,
-} from '../../tools/permissions/permission-mode';
 import { type CreationWorkspaceResult } from '../chat-creation-workspace';
 import { ChatResponse } from './chats.dto';
 import { MessagePartsDto } from './message-parts.dto';
+import type { PermissionClauseReference } from '../../db/schema';
+import {
+  PERMISSION_MODES,
+  type PermissionMode,
+} from '../../db/schema/permission-mode';
 
 /*
  * `POST /api/v1/chats` — the create request (openspec `chat-start-location`,

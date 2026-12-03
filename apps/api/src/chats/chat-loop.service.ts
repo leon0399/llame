@@ -31,7 +31,6 @@ import {
   type ModelSelectionValidator,
   type ResolvedSendSettings,
 } from '../models/models.service';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { resolveSendChat, takeCreationLock } from './chat-send-chat';
 import { type RunUserMessage } from '../runs/run-execution.service';
@@ -61,6 +60,7 @@ import { type SendableDeliveryMode } from './dto/chat-deliveries.dto';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { createRunForMessage, runSelectionFields } from './run-creation';
 import { storeSelectionUpdate } from './selection-update';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * A Run that passed admission, and the identity its dispatch needs: what

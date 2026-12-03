@@ -1,3 +1,5 @@
+import { type WorkspacePin } from '../db/schema/chats';
+
 export const WORKSPACE_DETACH_REASONS = [
   'executor_mismatch',
   'executor_absent',
@@ -8,8 +10,6 @@ export const WORKSPACE_DETACH_REASONS = [
 ] as const;
 
 export type WorkspaceDetachReason = (typeof WORKSPACE_DETACH_REASONS)[number];
-
-export type WorkspacePin = 'workspace-write';
 
 export type ChatWorkspace = {
   root: string | null;

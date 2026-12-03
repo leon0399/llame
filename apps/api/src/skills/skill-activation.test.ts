@@ -16,8 +16,8 @@ import { createWorkspaceRootCell } from '../tools/workspace-path';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type PermissionDecision } from '../tools/permissions/types';
 import { CONTEXT_ITEM_TAG } from '../chats/context-item';
+import type { PermissionDecision } from '../db/schema';
 
 const RUN_ID = '11111111-2222-4333-8444-555555555555';
 

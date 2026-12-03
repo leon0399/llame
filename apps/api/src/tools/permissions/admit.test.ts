@@ -12,7 +12,7 @@ import {
 import { compileToolPermissionMap } from './compile-permissions';
 import { evaluatePermission } from './evaluator';
 import { type ToolContext } from '../types';
-import { type PermissionDecision } from './types';
+import type { PermissionDecision } from '../../db/schema';
 
 const policy = compileToolPermissionMap(
   { echo: { allow: [{ field: 'text', literal: 'allowed' }] } },

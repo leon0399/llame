@@ -8,7 +8,7 @@ import {
   enforceMigrationLedgerNameConstraint,
   prepareMigrationLedger,
   withMigrationAdvisoryLock,
-} from './migration-ledger-upgrade';
+} from '../../db/migration-ledger-upgrade';
 import { parseDigestExportDocument } from './recency-digest-export';
 import { upgradeRecencyDigest } from './recency-digest-upgrade';
 
@@ -52,7 +52,7 @@ export async function runRecencyDigestUpgrade(
   const pool = postgres(process.env.POSTGRES_URL, { max: 1 });
 
   try {
-    const migrationsFolder = resolve(__dirname, 'migrations');
+    const migrationsFolder = resolve(__dirname, '../../db/migrations');
     await withMigrationAdvisoryLock(pool, async (tx) => {
       tx.options = pool.options;
       Object.defineProperty(tx, 'begin', {

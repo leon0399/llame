@@ -13,9 +13,9 @@ import {
   SKILL_MAX_PATH_BYTES,
   SKILL_MAX_PATH_COMPONENTS,
 } from './skill-locator';
-import { type PermissionDecision } from '../tools/permissions/types';
 import { MAX_OMISSION_IMPORT_NAMES } from '../chats/skill-activation-item';
 import { type ToolContext, type ToolResult } from '../tools/types';
+import type { PermissionDecision } from '../db/schema';
 
 const RUN_ID = '11111111-2222-4333-8444-555555555555';
 

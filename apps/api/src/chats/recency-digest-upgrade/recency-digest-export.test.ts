@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ZodError } from 'zod';
-import { canonicalJson, hashWithDomain } from '../canonical-json';
+import { canonicalJson, hashWithDomain } from '../../canonical-json';
 import {
   digestColumnsFingerprint,
   parseDigestExportDocument,

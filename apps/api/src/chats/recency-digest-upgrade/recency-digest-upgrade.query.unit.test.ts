@@ -9,7 +9,7 @@ import {
 import postgres, { type Sql } from 'postgres';
 import { vi } from 'vitest';
 import { ZodError } from 'zod';
-import { hashWithDomain } from '../canonical-json';
+import { hashWithDomain } from '../../canonical-json';
 import {
   digestColumnsFingerprint,
   parseDigestExportDocument,
@@ -19,8 +19,8 @@ import {
 import {
   RECENCY_DIGEST_UPGRADE_WITNESS,
   establishFreshRecencyDigestWitness,
-  upgradeRecencyDigest,
-} from './recency-digest-upgrade';
+} from '../../db/recency-digest-upgrade-witness';
+import { upgradeRecencyDigest } from './recency-digest-upgrade';
 import { runRecencyDigestUpgrade } from './recency-digest-upgrade.cli';
 import {
   defaultReceiptProvesTitle,
@@ -29,11 +29,8 @@ import {
   noticePinHasProof,
   originalRunHasPromptProof,
 } from './recency-digest-upgrade-proofs';
-import { readDigestPayload } from '../chats/recency-digest-item';
-import {
-  createContextItemPart,
-  isContextItemPart,
-} from '../chats/context-item';
+import { readDigestPayload } from '../recency-digest-item';
+import { createContextItemPart, isContextItemPart } from '../context-item';
 
 const SYSTEM_PROMPT_RECEIPT_DOMAIN = 'llame:model-context:prompt:v1';
 let retireDigestMigrationSql: string;

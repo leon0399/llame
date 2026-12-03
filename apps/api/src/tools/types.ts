@@ -4,7 +4,10 @@ import { type z } from 'zod';
 
 import { type TenantRunner } from '../db/tenant-db.service';
 import { type BashJobRegistry } from '../jobs/bash-job-registry';
-import { type ChatDeliverySettings } from '../db/schema';
+import {
+  type ChatDeliverySettings,
+  type JsonSchemaDocument,
+} from '../db/schema';
 import { type KnowledgeSpaceCursor } from '../knowledge/knowledge-space.cursor';
 import {
   type KnowledgeFilesystemAdapterPort,
@@ -22,7 +25,6 @@ import {
 } from '../instance-config/stead-config';
 import { type WebSearchConfig } from '../instance-config/web-search-config';
 import { type CompiledPolicy } from './permissions/types';
-import { type PermissionMode } from './permissions/permission-mode';
 import { type WorkspaceRootCell } from './workspace-path';
 import { type AttemptToolAdditions } from './attempt-tool-additions';
 import { type DerivedDecision } from './web-read/admission';
@@ -34,13 +36,7 @@ import { type ExecutorGit } from '../machines/executor-git.service';
 import { type MachineStatusView } from '../machines/machines-status';
 import { type SshBinding, type SshClient } from '../ssh/ssh-client';
 import { type ChatWorkspace } from '../chats/workspace-binding';
-
-/**
- * A JSON Schema document used as a tool's input schema. Accepted as-is from
- * external sources (D2: "accepted as the source ships it"). Distinct from
- * `z.ZodType` which is the code-authored schema form.
- */
-export type JsonSchemaDocument = UnknownRecord;
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * The configured Machines with their derived status, as a bare `machine://`

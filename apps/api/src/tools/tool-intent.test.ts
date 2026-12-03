@@ -2,7 +2,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { safeParseArgs } from './schema-utils';
 import { splitToolIntent, withToolIntent } from './tool-intent';
-import { type JsonSchemaDocument } from './types';
+import type { JsonSchemaDocument } from '../db/schema';
 
 const executorSchema = {
   type: 'object',

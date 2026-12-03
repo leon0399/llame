@@ -23,12 +23,12 @@ import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
 import { SSH_SCHEME } from '../ssh/ssh-locator';
 import { readAcceptsScheme } from '../tools/native-files';
 import { ARTIFACT_SCHEME } from '../tools/artifacts/locator';
-import type { PermissionDecision } from '../tools/permissions/types';
 import { type ToolResult } from '../tools/types';
 import {
   type MachineTarget,
   resolveMachinePath,
 } from '../tools/workspace-path';
+import type { PermissionDecision } from '../db/schema';
 
 /** Distinct markers considered per prompt; later ones stay prose, unprobed. */
 export const MAX_PROMPT_IMPORT_MARKERS = 64;

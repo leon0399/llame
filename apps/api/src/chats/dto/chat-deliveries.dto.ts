@@ -12,13 +12,13 @@ import {
 } from '../../db/schema';
 import { formatJobLocator } from '../../jobs/job-locator';
 import { type ChatDeliveryView } from '../chat-deliveries.repository';
-import {
-  PERMISSION_MODES,
-  type PermissionMode,
-} from '../../tools/permissions/permission-mode';
 import { withoutProviderMetadata } from '../provider-metadata-egress';
 import { withoutRetainedMedia } from '../retained-media-egress';
 import { parseChatCommand } from '../commands/parse-chat-command';
+import {
+  PERMISSION_MODES,
+  type PermissionMode,
+} from '../../db/schema/permission-mode';
 
 /**
  * The delivery modes a send may name.

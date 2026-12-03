@@ -8,7 +8,6 @@ import {
   MAX_IMPORT_HOPS,
 } from '../import-markers/import-markers';
 import { decodeRelativePath } from '../tools/locator-spelling';
-import { type PermissionDecision } from '../tools/permissions/types';
 import { runTool } from '../tools/runner';
 import { type Tool, type ToolContext, type ToolResult } from '../tools/types';
 import {
@@ -16,6 +15,7 @@ import {
   SKILL_MAX_PATH_BYTES,
   SKILL_MAX_PATH_COMPONENTS,
 } from './skill-locator';
+import type { PermissionDecision } from '../db/schema';
 
 /** The activated package's own document: already loaded, never an import. */
 const ROOT_DOCUMENT = 'SKILL.md';

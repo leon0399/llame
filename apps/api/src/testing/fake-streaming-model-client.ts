@@ -39,11 +39,11 @@ import {
   type ModelSelectionValidator,
 } from '../models/models.service';
 import type {
-  ChatModelSelection,
   SelectionRequest,
   SelectionWriter,
 } from '../models/model-selection';
 import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
+import type { ChatModelSelection } from '../db/schema';
 
 /** Default "nothing to unblock yet" value for the fake stream's abort race. */
 const NOOP = () => undefined;

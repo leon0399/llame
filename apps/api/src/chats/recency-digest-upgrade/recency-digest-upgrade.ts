@@ -1,4 +1,5 @@
 import type { Sql } from 'postgres';
+import { setWitness } from '../../db/recency-digest-upgrade-witness';
 import type {
   DigestExportDocument,
   DigestExportRecord,
@@ -10,11 +11,6 @@ import {
   type ImportOmission,
 } from './recency-digest-upgrade-chat';
 
-export const RECENCY_DIGEST_UPGRADE_WITNESS =
-  'app.recency_digest_upgrade_witness';
-
-const WITNESS_VALUE = 'v1';
-
 type InventoryChat = { id: string; owner_user_id: string };
 
 export type RecencyDigestUpgradeReport = {
@@ -23,31 +19,6 @@ export type RecencyDigestUpgradeReport = {
   omittedChats: number;
   omissions: ReadonlyArray<ImportOmission>;
 };
-
-export async function establishFreshRecencyDigestWitness(
-  connection: Sql,
-): Promise<boolean> {
-  const [catalog] = await connection<Array<{ table_name: string | null }>>`
-    select to_regclass('chats')::text as table_name
-  `;
-
-  if (catalog?.table_name !== null && catalog?.table_name !== undefined)
-    return false;
-  await setWitness(connection);
-
-  return true;
-}
-
-async function setWitness(connection: Sql): Promise<void> {
-  await connection`select set_config(${RECENCY_DIGEST_UPGRADE_WITNESS}, ${WITNESS_VALUE}, true)`;
-
-  const [witness] = await connection<Array<{ value: string | null }>>`
-    select current_setting(${RECENCY_DIGEST_UPGRADE_WITNESS}, true) as value
-  `;
-
-  if (witness?.value !== WITNESS_VALUE)
-    throw new Error('Digest migration witness could not be established');
-}
 
 async function resetTenantIdentity(connection: Sql): Promise<void> {
   await connection`select set_config('app.current_user_id', '', true)`;

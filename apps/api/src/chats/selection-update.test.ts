@@ -5,9 +5,9 @@
  * holds the Chat on the new candidate".
  */
 
-import type { ChatModelSelection } from '../models/model-selection';
 import type { ChatsRepository } from './chats-repository';
 import { writeSwitchHold, type SwitchHoldInput } from './selection-update';
+import type { ChatModelSelection } from '../db/schema';
 
 const SELECTION: ChatModelSelection = {
   revision: 3,

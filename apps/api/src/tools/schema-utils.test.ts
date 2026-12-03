@@ -8,8 +8,8 @@ import {
   resolveJsonSchema,
   toFlexibleSchema,
 } from './schema-utils';
-import { type JsonSchemaDocument } from './types';
 import { z } from 'zod';
+import type { JsonSchemaDocument } from '../db/schema';
 
 describe('buildJsonSchemaValidator', () => {
   it('validates a draft-07 schema (explicit $schema)', () => {

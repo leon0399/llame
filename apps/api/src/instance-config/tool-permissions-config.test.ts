@@ -16,10 +16,10 @@ import { buildToolPermissionPolicy } from '../tools/permissions/policy-provider'
 import {
   type CompiledPolicy,
   type EvaluatePermissionOptions,
-  type PermissionDecisionReason,
 } from '../tools/permissions/types';
 import { PORTABLE_TOOL_PERMISSIONS } from '../testing/portable-tool-policy';
 import { loadInstanceConfig } from './config-loader';
+import type { PermissionDecisionReason } from '../db/schema';
 
 /** The Machine the tests resolve bare paths on. */
 const LOCAL_MACHINE = {

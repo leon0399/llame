@@ -27,7 +27,6 @@ import {
   REJECTED_ADDRESS_MESSAGE,
   REJECTED_HOP_MESSAGE,
 } from '../permissions/messages';
-import { type PermissionDecision } from '../permissions/types';
 import {
   createDerivedAdmission,
   type AdmitAddress,
@@ -43,6 +42,7 @@ import type {
   WebRequestInit,
   WebResponse,
 } from './http-client';
+import type { PermissionDecision } from '../../db/schema';
 
 const URL_ = 'https://docs.example.test/guides/adapter-pipelines.html';
 const USER_AGENT = 'stead/1.2.3';

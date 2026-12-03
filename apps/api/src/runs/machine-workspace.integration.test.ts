@@ -67,7 +67,7 @@ import { waitFor } from '../testing/support';
 import { type ScriptedBehavior } from '../testing/scripted-model-client';
 import { type DeclarationRecord } from '../testing/scripted-model-records';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * The `machines` section as this file mutates it: the operator-removal test

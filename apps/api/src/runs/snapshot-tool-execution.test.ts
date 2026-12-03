@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { type ModelToolDeclaration } from '../db/schema';
+import {
+  type ModelToolDeclaration,
+  type JsonSchemaDocument,
+} from '../db/schema';
 import { type TenantRunner } from '../db/tenant-db.service';
-import { type Tool, type JsonSchemaDocument } from '../tools/types';
+import { type Tool } from '../tools/types';
 import { TOOL_REGISTRY } from '../tools/registry';
 import { hashToolDeclaration } from '../tools/turn-tool-catalog';
 import { isRecord } from '@workspace/runtime-safety';

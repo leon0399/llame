@@ -3,7 +3,6 @@ import { type UnknownRecord } from '@workspace/runtime-safety';
 import { describe, expect, it } from 'vitest';
 
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
-import { type PermissionMode } from '../permissions/permission-mode';
 import {
   type CompiledPolicy,
   type ToolPermissionMap,
@@ -16,6 +15,7 @@ import {
   type FindingPart,
   withholdFindings,
 } from './findings';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 const GREP_LOCATOR = '/home/u/secrets/a.ts';
 const ANSWER_URL = 'https://example.com/report';

@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { createPromptImportsItem } from '../chats/prompt-imports-item';
 import { KnowledgeFilesystemError } from '../knowledge/knowledge-filesystem';
 import { formatMachineLocator } from '../machines/machine-locator';
-import type { PermissionDecision } from '../tools/permissions/types';
 import { readLocatorSchemes } from '../tools/native-files';
 import { type ToolResult } from '../tools/types';
 import {
@@ -11,6 +10,7 @@ import {
   PROMPT_IMPORT_WORK_MS,
   resolvePromptImports,
 } from './prompt-imports';
+import type { PermissionDecision } from '../db/schema';
 
 type HarnessOptions = {
   readonly workspaceRoot?: string | undefined;

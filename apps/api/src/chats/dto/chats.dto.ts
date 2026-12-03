@@ -17,8 +17,12 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
-import { type Chat, type Message, type MessageRole } from '../../db/schema';
-import { type ChatModelSelection } from '../../models/model-selection';
+import {
+  type Chat,
+  type Message,
+  type MessageRole,
+  type ChatModelSelection,
+} from '../../db/schema';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import { checkpointPayload } from '../context-item-producers';
 import {
@@ -26,10 +30,6 @@ import {
   toCheckpointStatsResponse,
 } from './checkpoint-stats.dto';
 import { isTextPart } from '../context-builder';
-import {
-  PERMISSION_MODES,
-  type PermissionMode,
-} from '../../tools/permissions/permission-mode';
 import { ChatLatestRunResponse } from './latest-run.dto';
 import { CreateMessageBodyDto } from './message-parts.dto';
 import {
@@ -42,6 +42,10 @@ import {
   ChatWorkspaceResponse,
   WorkspacePinUpdateDto,
 } from './workspace-pin.dto';
+import {
+  PERMISSION_MODES,
+  type PermissionMode,
+} from '../../db/schema/permission-mode';
 
 // PATCH /api/v1/chats/:id — partial update. Every field optional; only provided fields
 // are applied.

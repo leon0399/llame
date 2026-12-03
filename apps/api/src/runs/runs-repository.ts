@@ -49,7 +49,7 @@ import {
   type MarkStartedOptions,
   type TerminalRunStatus,
 } from './run-status';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /** A completed run paired with the sequence of its triggering user message. */
 export type CompletedRunWithTrigger = {

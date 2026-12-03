@@ -2,9 +2,9 @@ import { type UnknownRecord } from '@workspace/runtime-safety';
 
 import { compileTestPermissionPolicy } from './tool-permission-policy';
 import { nativeReadTool } from '../tools/native-files';
-import { type PermissionDecision } from '../tools/permissions/types';
 import { type Tool, type ToolContext, type ToolResult } from '../tools/types';
 import { SkillCatalog } from '../skills/skill-catalog';
+import type { PermissionDecision } from '../db/schema';
 
 export const STUB_RUN_ID = '11111111-2222-4333-8444-555555555555';
 
