@@ -2103,6 +2103,29 @@ describe('runTool permission gate', () => {
     }
   });
 
+  it.each([
+    ['artifact://grep-1', 'ARTIFACT://grep-1'],
+    ['artifact://grep-1', 'Artifact://grep-1:5-10'],
+    [
+      'media://0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f',
+      'MEDIA://0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f',
+    ],
+    ['ssh://box/etc/hostname', 'SSH://box/etc/hostname'],
+  ])(
+    'matches a reject written for %s against the lower-case scheme of %s',
+    async (rejected, path) => {
+      const map: ToolPermissionMap = {
+        read: { allow: true, reject: [{ field: 'path', literal: rejected }] },
+      };
+
+      expect(await runTool(pathTool, { path }, contextWith(map), 5)).toEqual({
+        status: 'error',
+        type: 'permission_denied',
+        message: EXPLICIT_REJECT,
+      });
+    },
+  );
+
   it('rejects on the submitted spelling even when the request would not', async () => {
     // An operator may reject the encoded spelling itself. Matching only the
     // normalized text would let it through, so both texts are judged.

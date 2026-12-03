@@ -11,6 +11,10 @@ import { describe, expect, it } from 'vitest';
 
 import { parsePathScheme } from '@workspace/native-file-tools';
 
+import {
+  locatorIdentities,
+  locatorIdentityOf,
+} from '../../locators/locator-identity';
 import { createPromptImportsItem } from '../../chats/prompt-imports-item';
 import { resolvePromptImports } from '../../prompt-imports/prompt-imports';
 import { projectGrepScope } from './grep-admission';
@@ -265,8 +269,8 @@ const PROJECTION_ROWS: ReadonlyArray<ProjectionRow> = [
   [
     `MEDIA://${UUID}`,
     'scheme',
-    [`MEDIA://${UUID}`, undefined],
-    [`MEDIA://${UUID}`, undefined],
+    [`media://${UUID}`, undefined],
+    [`media://${UUID}`, undefined],
     `MEDIA://${UUID}`,
     `MEDIA://${UUID}`,
   ],
@@ -337,8 +341,8 @@ const PROJECTION_ROWS: ReadonlyArray<ProjectionRow> = [
   [
     'SSH://BOX/etc/hostname',
     'scheme',
-    ['SSH://BOX/etc/hostname', undefined],
-    ['SSH://BOX/etc/hostname', undefined],
+    ['ssh://BOX/etc/hostname', undefined],
+    ['ssh://BOX/etc/hostname', undefined],
     'SSH://BOX/etc/hostname',
     'SSH://BOX/etc/hostname',
   ],
@@ -361,8 +365,8 @@ const PROJECTION_ROWS: ReadonlyArray<ProjectionRow> = [
   [
     'ARTIFACT://grep-1',
     'scheme',
-    ['ARTIFACT://grep-1', undefined],
-    ['ARTIFACT://grep-1', undefined],
+    ['artifact://grep-1', undefined],
+    ['artifact://grep-1', undefined],
     'ARTIFACT://grep-1',
     'ARTIFACT://grep-1',
   ],
@@ -586,7 +590,7 @@ const GREP_ROWS: ReadonlyArray<GrepRow> = [
   [
     `MEDIA://${UUID}`,
     'A media:// locator holds no text to search.',
-    `MEDIA://${UUID}`,
+    `media://${UUID}`,
     undefined,
   ],
   [
@@ -640,7 +644,7 @@ const GREP_ROWS: ReadonlyArray<GrepRow> = [
   [
     'SSH://BOX/etc/hostname',
     'This path scheme cannot be searched.',
-    'SSH://BOX/etc/hostname',
+    'ssh://BOX/etc/hostname',
     undefined,
   ],
   [
@@ -658,7 +662,7 @@ const GREP_ROWS: ReadonlyArray<GrepRow> = [
   [
     'ARTIFACT://grep-1',
     'This path scheme cannot be searched.',
-    'ARTIFACT://grep-1',
+    'artifact://grep-1',
     undefined,
   ],
   ['job://j1', 'This path scheme cannot be searched.', 'job://j1', undefined],
@@ -1231,6 +1235,35 @@ describe('locator scheme conformance', () => {
       ]).toEqual(mutation);
       expect(withoutReadSelector(input)).toBe(withoutSelector);
       expect(project('stop')('jobs', input).canonical).toBe(stopJobs);
+    });
+  });
+
+  describe('scheme folding', () => {
+    it('gives every installed scheme a lower-case scheme in its canonical texts', () => {
+      const covered = new Set<string>();
+
+      for (const [input] of PROJECTION_ROWS) {
+        const scheme = parsePathScheme(input)?.scheme;
+
+        const identity =
+          scheme === undefined ? undefined : locatorIdentityOf(scheme);
+
+        if (scheme === undefined || identity === undefined) continue;
+        const upper = `${scheme.toUpperCase()}${input.slice(scheme.length)}`;
+        const parsed = identity.parse(upper);
+
+        if (parsed === undefined) continue;
+        covered.add(scheme);
+
+        for (const text of [parsed.resource, parsed.literal])
+          expect(text.startsWith(`${scheme}://`)).toBe(true);
+      }
+
+      expect([...covered].sort()).toEqual(
+        locatorIdentities()
+          .flatMap((identity) => identity.schemes)
+          .sort(),
+      );
     });
   });
 
