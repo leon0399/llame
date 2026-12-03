@@ -17,6 +17,7 @@ import { configureApp } from '../app.setup';
 import { MessagesRepository } from '../chats/chats-repository';
 import { mediaBlobs, mediaObjects } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
+import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { ModelsService } from '../models/models.service';
 import { ScriptedModelsService } from '../testing/scripted-model-client';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
@@ -24,6 +25,7 @@ import {
   cookieOf,
   expectMessageParts,
   expectRegisteredUserId,
+  instanceConfigWithoutKnowledgeSearch,
 } from '../testing/support';
 import { executeMediaRead } from '../tools/media-read';
 import { randomPng } from './media-fixtures';
@@ -129,6 +131,8 @@ describe('/api/v1/media (HTTP)', () => {
       .useValue({ assertReady: () => Promise.resolve() })
       .overrideProvider(ModelsService)
       .useValue(models)
+      .overrideProvider(InstanceConfigService)
+      .useValue(instanceConfigWithoutKnowledgeSearch())
       .compile();
 
     app = moduleRef.createNestApplication();

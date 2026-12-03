@@ -24,6 +24,7 @@ import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
 import { randomPng } from '../media/media-fixtures';
+import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { ModelsService } from '../models/models.service';
 import { ScriptedModelsService } from '../testing/scripted-model-client';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
@@ -31,6 +32,7 @@ import {
   cookieOf,
   expectMessageParts,
   expectRegisteredUserId,
+  instanceConfigWithoutKnowledgeSearch,
 } from '../testing/support';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 
@@ -244,6 +246,8 @@ describe('owner image attachments (HTTP)', () => {
       .useValue({ assertReady: () => Promise.resolve() })
       .overrideProvider(ModelsService)
       .useValue(models)
+      .overrideProvider(InstanceConfigService)
+      .useValue(instanceConfigWithoutKnowledgeSearch())
       .compile();
 
     app = moduleRef.createNestApplication();

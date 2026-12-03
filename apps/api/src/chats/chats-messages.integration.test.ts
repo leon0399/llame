@@ -20,6 +20,7 @@ import { TenantDbService } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
+import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { ModelsService } from '../models/models.service';
 import { turnTelemetryLogger } from '../chats/turn-telemetry';
 import { createCompactionCheckpointPart } from './context-item-producers';
@@ -28,6 +29,7 @@ import {
   FakeModelsService,
   cookieOf,
   expectRegisteredUserId,
+  instanceConfigWithoutKnowledgeSearch,
   parseSseEvents,
   streamedText,
   expectTemporalRow,
@@ -244,6 +246,8 @@ d('POST /api/v1/chats/:id/messages — streaming loop', () => {
       .useValue({ assertReady: () => Promise.resolve() })
       .overrideProvider(ModelsService)
       .useValue(models)
+      .overrideProvider(InstanceConfigService)
+      .useValue(instanceConfigWithoutKnowledgeSearch())
       .compile();
 
     app = mod.createNestApplication();
