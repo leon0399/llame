@@ -1,4 +1,4 @@
-import { DEFAULT_DECISION_LIMITS } from '../instance-config/decision-catalog';
+import { DEFAULT_DECISION_LIMITS } from '../../instance-config/decision-catalog';
 import { fitsLimits, packCards } from './request-packing';
 
 describe('fitsLimits', () => {

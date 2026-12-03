@@ -19,18 +19,25 @@ import {
 import {
   rankProtectionProviders,
   prepareRankProtection,
-} from './decision-protection';
+} from './request-preparation/decision-protection';
 import type { ProviderConfig } from '../instance-config/stead-config';
-import { createAttemptSlots } from './attempt-slots';
+import { createAttemptSlots } from './attempts/attempt-slots';
 import { createDecisionClient, type DecisionClient } from './decision-client';
-import { fitsLimits, packCards, type WireCard } from './request-packing';
+import {
+  fitsLimits,
+  packCards,
+  type WireCard,
+} from './request-preparation/request-packing';
 import {
   createRerankClient,
   type RerankClient,
   type RerankOutcome,
   type RerankRequest,
-} from './rerank-client';
-import { buildRerankRequests, scoresByCardIndex } from './rerank-requests';
+} from './rerank/rerank-client';
+import {
+  buildRerankRequests,
+  scoresByCardIndex,
+} from './rerank/rerank-requests';
 import {
   type DecisionAnswer,
   type DecisionFailureReason,
@@ -38,7 +45,7 @@ import {
   type DecisionRequest,
   type DecisionUsage,
 } from './decision-protocol';
-import { decisionLogger, type DecisionLogger } from './decision-logger';
+import { decisionLogger, type DecisionLogger } from './logging/decision-logger';
 
 /**
  * One request carries at most this many cards with their questions. Published

@@ -27,7 +27,7 @@ import {
   type RerankClient,
   type RerankOutcome,
   type RerankRequest,
-} from './rerank-client';
+} from './rerank/rerank-client';
 import {
   buildJudgeRequest,
   DecisionsService,
@@ -42,7 +42,7 @@ import {
   DEFAULT_DECISION_LIMITS,
   type DecisionModelLimits,
 } from '../instance-config/decision-catalog';
-import { estimatedTokens } from './request-packing';
+import { estimatedTokens } from './request-preparation/request-packing';
 
 const RUBRIC = 'Does this result help answer the objective or query?';
 const SILENT = { info: () => undefined };
