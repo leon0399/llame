@@ -46,12 +46,12 @@ import {
   transportFailure,
   type AttemptResult,
   type DecisionClientDependencies,
-} from '../decision-client';
+} from '../client/decision-client';
 import {
   DECISION_ATTEMPT_TIMEOUT_MS,
   type DecisionFailureReason,
   type DecisionUsage,
-} from '../decision-protocol';
+} from '../client/decision-protocol';
 
 export type RerankRequest = {
   readonly query: string;

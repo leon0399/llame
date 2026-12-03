@@ -8,7 +8,7 @@ import {
   type DecisionQuestion,
   type DecisionQuestions,
   type DecisionState,
-} from '../decision-protocol';
+} from '../client/decision-protocol';
 
 /** A card as the wire sees it: positional key plus protected, final text. */
 export type WireCard = { readonly key: string; readonly text: string };

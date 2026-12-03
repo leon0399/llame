@@ -14,7 +14,10 @@ import { type CohereRerankProviderConfig } from '../instance-config/rerank-confi
 import { recordConfiguredCredentials } from '../instance-config/configured-credentials';
 
 import { type InstanceConfigService } from '../instance-config/instance-config.service';
-import { createDecisionClient, type DecisionClient } from './decision-client';
+import {
+  createDecisionClient,
+  type DecisionClient,
+} from './client/decision-client';
 import {
   type DecisionOutcome,
   type DecisionQuestion,
@@ -22,7 +25,7 @@ import {
   type DecisionRequest,
   type DecisionState,
   type DecisionUsage,
-} from './decision-protocol';
+} from './client/decision-protocol';
 import {
   type RerankClient,
   type RerankOutcome,

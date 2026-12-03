@@ -19,23 +19,23 @@ import {
   createCredentialFetch,
   deferredRenderedHeaders,
   requestCredentialOf,
-} from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-import { ProviderFailure } from '../models/provider-failure';
+} from '../../credential-store/credential-request';
+import type { CredentialResolver } from '../../credential-store/credential-resolver';
+import { CredentialStoreError } from '../../credential-store/credential-refresh-options';
+import { ProviderFailure } from '../../models/provider-failure';
 
-import type { ProviderConfig } from '../instance-config/stead-config';
+import type { ProviderConfig } from '../../instance-config/stead-config';
 import {
   decisionEndpoint,
   nonChatHeaders,
   type ModelWire,
-} from '../instance-config/provider-routing';
+} from '../../instance-config/provider-routing';
 import {
   renderRequestHeaders,
   type RenderedRequestHeaders,
   type RequestHeaders,
-} from '../models/request-headers';
-import { type AttemptSlots } from './attempts/attempt-slots';
+} from '../../models/request-headers';
+import { type AttemptSlots } from '../attempts/attempt-slots';
 import {
   DECISION_ATTEMPT_TIMEOUT_MS,
   DECISION_MAX_ATTEMPTS,

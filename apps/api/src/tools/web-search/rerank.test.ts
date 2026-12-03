@@ -11,11 +11,6 @@ import { z } from 'zod';
 import { isRecord } from '@workspace/runtime-safety';
 
 import { type Db } from '../../db/tenant-db.service';
-import { type DecisionClient } from '../../decisions/decision-client';
-import {
-  type DecisionOutcome,
-  type DecisionRequest,
-} from '../../decisions/decision-protocol';
 import {
   type CandidateJudgement,
   type DecisionJudge,
@@ -39,6 +34,12 @@ import { webSearchTool } from './tool';
 const SEQ = 5;
 const CREATED_AT = new Date('2026-11-02T12:00:00.000Z');
 const KEY = 'sk-decision-secret';
+
+type DecisionClient = Parameters<typeof judgeCandidatesWith>[0];
+
+type DecisionRequest = Parameters<DecisionClient['decide']>[0];
+
+type DecisionOutcome = Awaited<ReturnType<DecisionClient['decide']>>;
 
 type JudgeFn = (input: JudgeCandidatesInput) => Promise<CandidateJudgement>;
 
