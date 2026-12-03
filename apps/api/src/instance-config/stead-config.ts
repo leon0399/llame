@@ -682,7 +682,7 @@ export type SteadConfig = {
   tools: {
     /**
      * The offered-tool rules, DERIVED by the loader and never read from the
-     * file (`tools.allowed` fails startup): every registered tool whose
+     * file: every registered tool whose
      * prerequisite is configured (`web_search` needs `webSearch`, native
      * tools need `machines.default`), `operator:mcp__<server>__*` per configured
      * MCP server (operator-sourced candidates only), MCP ids and namespaces keyed in `tools.permissions`, minus each

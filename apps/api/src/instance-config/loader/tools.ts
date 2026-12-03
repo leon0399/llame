@@ -43,12 +43,6 @@ export function resolveToolsConfig(
     );
   }
 
-  if (readLeaf(raw, 'tools', 'allowed').present) {
-    throw new InstanceConfigError(
-      'tools.allowed was removed. Every tool is offered unless tools.permissions.<id> is false or has a whole-tool reject, and mcp__<server>__* for each configured server is offered too. Delete tools.allowed; key a Workspace-declared MCP server in tools.permissions to offer it.',
-    );
-  }
-
   return {
     permissions: resolveToolPermissions({
       configPath: 'tools.permissions',

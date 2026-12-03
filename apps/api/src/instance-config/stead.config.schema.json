@@ -1164,9 +1164,6 @@
           "type": "string",
           "description": "Removed: see machines.local. The host is now an entry of machines.hosts named by machines.local. A configuration that sets this field in any form fails startup naming this field and the replacement."
         },
-        "allowed": {
-          "description": "Removed: every tool is offered unless fully denied in tools.permissions. A configuration that sets this field in any form fails startup naming this field and the replacement."
-        },
         "permissions": {
           "type": "object",
           "description": "Operator-controlled allow/reject rules keyed by exact tool id, matched at call time. A value of false, or a whole-tool reject, fully denies the tool: it is not offered. An exact MCP id or an mcp__<server>__* key also offers that tool or namespace, which is how a Workspace-declared MCP server is opted in; a key starting with mcp__ must be a valid MCP tool id or namespace. Unknown or no-longer-configured keys (for example after an MCP server change) are accepted and simply never match; they do not fail startup. There is no built-in policy: omitting this key rejects every call, and `stead.config.jsonc.example` ships a recommended portable map to copy. Matching rejects veto; otherwise a whole-tool or field allow grants; otherwise the call is rejected. Values follow the existing single-pass interpolation and doubled-opening-brace escaping (escape an interpolation-looking opening brace by doubling it). Clause shape and pattern syntax are validated before the process serves requests or claims jobs.",

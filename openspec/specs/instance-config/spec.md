@@ -1182,7 +1182,7 @@ The operator-facing surface SHALL state plainly that a configured stdio server e
 
 ### Requirement: The loader derives the offered-tool list
 
-The configuration MUST NOT accept `tools.allowed`. A file that sets it MUST fail startup. The error MUST name the replacement: every tool is offered unless `tools.permissions` fully denies it.
+The configuration MUST NOT accept `tools.allowed`. A file that sets it MUST fail startup as an unknown key.
 
 The loader MUST derive the resolved offered-tool list from the configuration. The list MUST contain:
 
@@ -1201,8 +1201,7 @@ An offered MCP entry MUST be an eligibility predicate over the safely admitted p
 #### Scenario: A file that sets tools.allowed fails startup
 
 - **WHEN** the file sets `tools.allowed`, to any value
-- **THEN** startup fails naming `tools.allowed`
-- **AND** the error names the replacement, which is `tools.permissions.<id>` set to `false`
+- **THEN** startup fails naming `tools.allowed` as an unknown key
 
 #### Scenario: A false permission value hides the tool
 
