@@ -10,7 +10,7 @@ configured_by:
 
 # Web adapters
 
-An operator-configured adapter reads a URL it claims from the site's API and
+An adapter reads a URL it claims from the site's API and
 returns `method: "adapter"`. Ordering, fall-through, and failure notes are in
 [web locators](locators/web.md#behavior); which adapters exist is the
 [operator's choice](../operator/web-adapters.md). A failed secondary request

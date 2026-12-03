@@ -732,7 +732,7 @@ export type SteadConfig = {
     jobs: { readonly maxSeconds: number; readonly allowUnlimited: boolean };
     /** Instance-wide tool description file overrides. Keys are registered Stead-owned tool IDs; null falls through to packaged defaults. */
     promptFiles?: Readonly<Record<string, string | null>>;
-    /** Ordered operator-configured web adapters. Absent means no adapters. */
+    /** Enabled web adapters in match order: declared rewrites, then built-ins. Empty only when the file sets `false`. */
     webAdapters: ReadonlyArray<WebAdapterConfig>;
   };
   /** Operator-managed remote Streamable HTTP servers. Default: empty. */

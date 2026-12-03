@@ -44,7 +44,8 @@ operator who wants to avoid a third party disables them:
 - `luma` reads `api.lu.ma`.
 - `telegram` reads `t.me`, also for `telegram.me` and `telegram.dog` URLs.
 
-Every adapter request is admitted by the `read` group before I/O ([derived
+Every adapter request is admitted by the `read` group before I/O in `default` and `read-only` mode; `bypass` mode
+evaluates no group ([derived
 locators](web-read.md#derived-locators-and-permission-admission)). A domain allowlist must admit
 the hosts in the last column. A refused primary request falls through with `permission`. A refused
 secondary one adds `<section> omitted: permission`.

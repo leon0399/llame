@@ -1807,7 +1807,7 @@ const MACHINE_NAME_ENV_TOKEN_PATTERN = /^\{env:[A-Za-z0-9_]+(?::-[^}]*)?\}$/u;
 
 /**
  * `machines.local` / `machines.default`: a Machine name, or one whole-value
- * `{env:...}` token resolved like `webAdapters[].token`. The resolved value is
+ * `{env:...}` token resolved like `webAdapters.github.token`. The resolved value is
  * trimmed and then held to the same name grammar as a `hosts` key, so a token
  * cannot introduce a name the operator could not write directly. A resolved
  * value never reaches the error: it may be a secret (`{env:}` pointed at the

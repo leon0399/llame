@@ -1377,6 +1377,15 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     expect(message).not.toContain(literalToken);
   });
 
+  it('rejects a literal GitHub token while the adapter is disabled', () => {
+    configure({
+      disabled: ['github'],
+      github: { token: 'literal-github-token' },
+    });
+
+    expect(loadError()).toContain('tools.webAdapters.github.token');
+  });
+
   it('rejects an empty GitHub token resolution', () => {
     process.env.EMPTY_TOKEN = '';
     configure({ github: { token: '{env:EMPTY_TOKEN}' } });

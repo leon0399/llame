@@ -7,12 +7,12 @@ The correct change is the smallest one that fully solves the current task.
 When two rules pull apart, the earlier one wins: **YAGNI > KISS > DRY > SOC**.
 Ask each test before review.
 
-| Rule                                                      | Test                                                 | Gate                               |
-| --------------------------------------------------------- | ---------------------------------------------------- | ---------------------------------- |
-| **YAGNI.** Every line serves a current requirement.       | Which issue or spec requirement needs this line?     | review, `pnpm lint:dead-code`      |
-| **KISS.** The simplest form that passes the gates.        | Would a senior engineer call this overcomplicated?   | Oxlint size and complexity limits  |
-| **DRY.** One authoritative source per fact, not per text. | If this fact changes, how many places change? (One.) | `pnpm lint:duplicates`, generators |
-| **SOC.** Split by reason to change, not by size.          | Do these change for the same reason, together?       | `pnpm lint:boundaries`             |
+| Rule                                                      | Test                                                 | Gate                                               |
+| --------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| **YAGNI.** Every line serves a current requirement.       | Which issue or spec requirement needs this line?     | review, `pnpm lint:dead-code`                      |
+| **KISS.** The simplest form that passes the gates.        | Would a senior engineer call this overcomplicated?   | Oxlint size and complexity limits                  |
+| **DRY.** One authoritative source per fact, not per text. | If this fact changes, how many places change? (One.) | `pnpm lint:duplicates`, generators                 |
+| **SOC.** Split by reason to change, not by size.          | Do these change for the same reason, together?       | `pnpm lint:boundaries` (module boundaries), review |
 
 YAGNI outranks DRY: two blocks that look alike but encode different rules are
 not duplication, and merging them couples what will diverge. KISS outranks SOC:
@@ -93,8 +93,9 @@ Test observable behavior at a real seam. A bug fix includes a test that fails
 without it. Break the implementation when a test may be tautological; if the
 test stays green, rewrite or delete it.
 
-Reject the change if a [priority](#priority) test fails, if no evidence shows
-existing behavior still works, or if it touches unrelated code.
+Reject the change if a [priority](#priority) test fails, if a new layer, file,
+option, or dependency can be removed, if the main path is hard to trace, if no
+evidence shows existing behavior still works, or if it touches unrelated code.
 
 Exceptions belong in the PR evidence. A new rule must replace or delete an old
 one.

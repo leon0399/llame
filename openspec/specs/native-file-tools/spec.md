@@ -2040,64 +2040,56 @@ promise that two reads of the same URL return the same text.
 
 ### Requirement: Web adapter contract is ordered, admitted, and fallible
 
-The web adapter plane SHALL be a static, code-owned ordered list selected by
-`tools.webAdapters`; an absent setting MUST enable every built-in adapter. Every entry
-SHALL provide a pure synchronous `match` over the canonical source URL, a
-stable `id`, and one route kind, `native` or `rewrite`. A native route SHALL
-contact only fixed first-party origins; a rewrite route SHALL contact only its
-operator-declared target origin. Matching SHALL occur only after the source
-locator passes the submitted and normalized `read` permission checks and
-SHALL precede the generic ladder. A URL an adapter's `match` accepts is
-claimed by that adapter; a URL every `match` rejects is unclaimed and SHALL
-reach the generic ladder with no adapter request and no note. `:raw` SHALL
-bypass every adapter; `:outline` SHALL NOT, and is applied to the claiming
-adapter's rendered document.
+The adapter list is code-owned and ordered. With no `tools.webAdapters` setting, the system MUST enable every
+built-in adapter. The Operator can disable built-in adapters, configure the `github` and `discourse`
+adapters, and declare rewrite routes. The Operator can set `tools.webAdapters` to `false` to enable no
+adapter. The system MUST try a declared rewrite route before the built-in adapters.
 
-Every request an adapter derives SHALL pass the same `read`-group admission,
-address resolution and pinning, 10-second header bound, 30-second call bound,
-5 MiB per-response body bound, and redirect rules as the generic web path.
-An adapter request is a `GET` unless the adapter supplies a body, for a GraphQL
-or similar API; such a request SHALL be a `POST` of that body with its
-`Content-Type`, admitted like any adapter request, and SHALL follow no
-redirect: a 3xx answer SHALL fail it as `http_status`.
-There SHALL be no adapter request-count cap; the rendered adapter document
-SHALL be bounded at 5 MiB. The GitHub `token` SHALL be the only adapter
-credential, and the Bluesky, npm, Hugging Face, arXiv, Stack Exchange,
-crates.io, Hacker News, DOI, Discourse, dev.to, Substack, OSV, Wikipedia,
-and Telegram adapters SHALL send none; the GitHub token SHALL be
-sent only to `https://api.github.com` and SHALL be
-removed before any cross-origin hop. An adapter SHALL never widen the source
-permission or bypass address admission.
+Each adapter MUST provide a pure synchronous `match` over the canonical source URL, a stable `id`, and one
+route kind: `native` or `rewrite`. A native route MUST contact only fixed first-party origins. A rewrite
+route MUST contact only its operator-declared target origin. The system MUST test an adapter only after the
+source locator passes the submitted and normalized `read` permission checks. The system MUST test every
+adapter before it runs the generic ladder. An adapter claims a URL that its `match` accepts. A URL that
+every `match` rejects is unclaimed. It MUST reach the generic ladder with no adapter request and no note.
+`:raw` MUST bypass every adapter. `:outline` MUST NOT bypass an adapter. The system applies it to the
+rendered document of the claiming adapter.
 
-A claimed URL whose primary request is refused before I/O, answers a non-2xx
-status, is rate-limited, cannot be parsed, or renders empty SHALL yield a
-bounded note naming the adapter and one failure category — `permission`,
-`address`, `status`, `rate_limit`, `transport`, `parse`, `empty`, `binary`,
-`too_large`, or `content_type` — and SHALL fall through to the next claiming
-adapter, then the generic ladder. A claimed URL whose primary request
-succeeded and whose later request for the same document fails, or whose call
-deadline or document bound is reached, SHALL render the content that arrived
-and attach one note per missing section naming its category. A spent shared
-call bound or caller abort before the primary request SHALL end the call
-under the existing web contract. A native permission error on the submitted
-source request chain SHALL end the call; a permission error on an adapter
-chain SHALL disqualify only that adapter. Adapter failures SHALL NOT return a
-response body to the model. A successful adapter SHALL use the result
-provenance requirement, including the source URL as `finalUrl`. A rendered
-adapter outcome SHALL declare the media type of its document so the
-representation requirements can decide whether a member applies: the GitHub
-adapter labels its issue, pull request, repository, and commit renders
-`text/markdown` and a decoded blob by the same extension table the file
-sources use; the Bluesky, npm, Hugging Face, Stack Exchange, crates.io,
-Hacker News, DOI, Discourse, dev.to, Substack, OSV, Wikipedia, and Telegram
-adapters label their renders `text/markdown` and the arXiv adapter forwards its converter's label; a rewrite
-adapter forwards the media type its inner render
-reports. The label is internal and SHALL NOT be returned as a result field. A successful
-adapter MAY return a directory read instead of text; it SHALL be rendered
-through the host directory-read path with the call's selector and result
-budget, and whatever that path returns, including the host's
-`directory_too_large` refusal, SHALL be the call's result with no adapter
-note and no fall-through.
+Every request that an adapter derives MUST follow the rules of the generic web path. These rules are `read`
+group admission and address resolution and pinning. They also include the 10-second header bound, the
+30-second call bound, the 5 MiB per-response body bound, and the redirect rules. An adapter request is a
+`GET`, unless the adapter supplies a body for a GraphQL or similar API. Such a request MUST be a `POST` of
+that body with its `Content-Type`. The system admits it like any adapter request. A `POST` request MUST
+follow no redirect, and a 3xx answer MUST fail it as `http_status`. The system MUST NOT cap the number of
+adapter requests. The rendered adapter document MUST NOT exceed 5 MiB. The GitHub `token` MUST be the only
+adapter credential. Every adapter other than `github` MUST send no credential. The system MUST send the
+GitHub token only to `https://api.github.com`. The system MUST remove it before any cross-origin hop. An
+adapter MUST NOT widen the source permission or bypass address admission.
+
+A claimed URL fails when its primary request is refused before I/O, answers a non-2xx status, or is
+rate-limited. A claimed URL also fails when its data cannot be parsed or its render is empty. A failed
+claim MUST yield a bounded note that names the adapter and one failure category. The categories are
+`permission`, `address`, `status`, `rate_limit`, `transport`, `parse`, `empty`, `binary`, `too_large`, and
+`content_type`. The system MUST then try the next claiming adapter, and then the generic ladder. If the
+primary request succeeds and a later request for the same document fails, the adapter MUST render the
+content that arrived. The adapter MUST do the same when the call deadline or the document bound is
+reached. It MUST attach one note for each missing section, and the note MUST name its category. A spent
+shared call bound, or a caller abort before the primary request, MUST end the call under the existing web
+contract. A native permission error on the submitted source request chain MUST end the call. A permission
+error on an adapter chain MUST disqualify only that adapter. An adapter failure MUST NOT return a response
+body to the model. A successful adapter MUST use the result provenance requirement, with the source URL as
+`finalUrl`.
+
+A rendered adapter outcome MUST declare the media type of its document, so the representation requirements
+can decide whether a member applies. The GitHub adapter MUST label its issue, pull request, repository, and
+commit renders `text/markdown`. It MUST label a decoded blob by the same extension table that the file
+sources use. The Bluesky, npm, Hugging Face, Stack Exchange, crates.io, Hacker News, DOI, Discourse,
+dev.to, Substack, OSV, Wikipedia, and Telegram adapters MUST label their renders `text/markdown`. The arXiv
+adapter MUST forward the label of its converter. A rewrite adapter MUST forward the media type that its
+inner render reports. The label is internal, and the system MUST NOT return it as a result field. A
+successful adapter can return a directory read instead of text. The system MUST render it through the host
+directory-read path with the call's selector and result budget. The result of that path, including the
+`directory_too_large` refusal of the host, MUST be the call's result. The system MUST add no adapter note
+and MUST NOT fall through to the generic ladder.
 
 #### Scenario: Matching does no network work
 

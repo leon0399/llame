@@ -1352,9 +1352,12 @@ The optional `tools.webAdapters` setting MUST be `false` or an object. An absent
 object with no key, MUST enable every built-in adapter. The value `false` MUST enable no adapter,
 built-in or declared. The object MUST accept only `disabled`, `github`, `discourse`, and `rewrites`.
 An unknown key, or an array, MUST fail startup before the system serves requests.
+An unknown field under `tools.webAdapters`, including one inside `github`, `discourse`, or a rewrite entry, MUST fail
+startup.
 
 The `disabled` key MUST be an array of unique built-in names. A disabled adapter MUST NOT be enabled.
-A setting for a disabled adapter MUST have no effect.
+A setting for a disabled adapter MUST still be valid, and an invalid setting MUST fail startup. The system does not
+use a setting for a disabled adapter.
 
 The `github` key MUST have the shape `{ token? }`. A `token` MUST be a whole-value `{env:...}` or
 `{path:...}` interpolation token. A literal `token` MUST fail startup, because a literal cannot receive redaction.
