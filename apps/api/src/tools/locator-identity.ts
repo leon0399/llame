@@ -1,7 +1,10 @@
 import { CHAT_LOCATOR_IDENTITY } from '../chats/chat-locator';
 import { JOB_LOCATOR_IDENTITY } from '../jobs/job-locator';
 import { KNOWLEDGE_LOCATOR_IDENTITY } from '../knowledge/knowledge-locator';
-import { MACHINE_LOCATOR_IDENTITY } from '../machines/machine-locator';
+import {
+  MACHINE_LOCATOR_IDENTITY,
+  MACHINE_SCHEME,
+} from '../machines/machine-locator';
 import { MEDIA_LOCATOR_IDENTITY } from '../media/media-locator';
 import { PROJECT_LOCATOR_IDENTITY } from '../projects/project-locator';
 import { SKILL_LOCATOR_IDENTITY } from '../skills/skill-locator';
@@ -49,6 +52,9 @@ export function indexLocatorIdentities(
     for (const scheme of identity.schemes) {
       if (scheme !== scheme.toLowerCase() || scheme === RESERVED_SCHEME)
         throw new Error(`Locator scheme "${scheme}" cannot be registered.`);
+
+      if (scheme === MACHINE_SCHEME && identity !== MACHINE_LOCATOR_IDENTITY)
+        throw new Error('The machine scheme belongs to the Machine grammar.');
 
       if (byScheme.has(scheme))
         throw new Error(`Locator scheme "${scheme}" is registered twice.`);
