@@ -120,7 +120,6 @@ import type {
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { deriveOfferedTools } from '../instance-config/loader/offered-tools';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type {
   ModelInput,
@@ -5238,18 +5237,15 @@ describe('RunExecutionService executeRun', () => {
   );
 
   // `bypass` skips policy evaluation, so only the offered-tool list keeps a
-  // fully denied tool out of the model's tool set. The control row proves the
-  // same Run offers the tool when it is not denied.
+  // tool out of the model's tool set. The control row proves the same Run
+  // offers the tool when it is listed. The loader derives that list; its tests
+  // own the fully-denied rule.
   it.each([
-    [
-      'fully denied',
-      { search_conversations: { reject: true as const } },
-      false,
-    ],
-    ['not denied', {}, true],
+    ['absent from the offered list', [], false],
+    ['in the offered list', ['search_conversations'], true],
   ])(
-    'offers a %s built-in to a bypass Run: %s',
-    async (_label, permissions, offered) => {
+    'offers a built-in %s to a bypass Run: %s',
+    async (_label, allowed, offered) => {
       const spies = mockNormalExecutionRepositories();
       spies.markStarted.mockResolvedValue({
         ...run,
@@ -5265,13 +5261,7 @@ describe('RunExecutionService executeRun', () => {
         undefined,
         undefined,
         {
-          allowed: deriveOfferedTools({
-            raw: undefined,
-            permissions,
-            mcpServerNames: [],
-            webSearchConfigured: false,
-            defaultMachineConfigured: false,
-          }),
+          allowed,
           permissionModes: ['default', 'bypass'],
         },
       );
