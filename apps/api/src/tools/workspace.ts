@@ -355,6 +355,7 @@ export const enterWorkspaceTool: Tool<EnterWorkspaceInput> = hostCapabilityTool(
     id: 'enter_workspace',
     classification: 'execute_code',
     description: loadPackagedToolDescription('enter_workspace'),
+    resolvesPathFromWorkspace: true,
     inputSchema: z.strictObject({
       path: z.string().min(1),
       worktree: z

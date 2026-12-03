@@ -15,8 +15,6 @@ import { isCancelledBeforeExecution } from '../tools/cancelled-before-execution'
 
 import { interruptFateOf } from '../tools/registry';
 
-import { isNativeFileTool } from '../tools/native-files';
-
 import { NativeFilesRepository } from './native-files-repository';
 
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
@@ -3617,8 +3615,7 @@ export class RunExecutionService {
       // Live bash and MCP unknowns stay observations; only uncertain native
       // file mutations (edit/write) abort the model loop here.
       if (
-        isNativeFileTool(executor) &&
-        executor.id !== 'read' &&
+        executor.stopsRunOnUnknownOutcome === true &&
         result.status === 'error' &&
         result.type === 'outcome_unknown'
       ) {

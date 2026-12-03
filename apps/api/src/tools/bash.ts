@@ -1,6 +1,6 @@
 import { hostCapabilityTool } from './host-capability';
 import { z } from 'zod';
-import { executeSshBash } from './ssh';
+import { executeSshBash, sshBashResolution } from './ssh';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import { renderBashText } from './bash-contract';
 import { type Tool, type ToolContext, type ToolResult } from './types';
@@ -62,7 +62,7 @@ export const bashTool: Tool<BashInput> = hostCapabilityTool({
     async: z.boolean().optional(),
     unlimited: z.boolean().optional(),
   }),
-  admission: bashAdmission,
+  admission: { ...bashAdmission, resolution: sshBashResolution },
   renderText: renderBashText,
   placement: bashPlacement,
   // A host command yields to an interrupt by moving to a job; every other

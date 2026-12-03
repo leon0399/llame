@@ -14,7 +14,11 @@ import {
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { previewToolPermission, runTool } from '../runner';
-import { admitSshRead } from './ssh-admission';
+import {
+  admitSshRead,
+  sshBashResolution,
+  sshReadResolution,
+} from './ssh-admission';
 import { type Tool, type ToolContext } from '../types';
 import {
   createWorkspaceRootCell,
@@ -91,6 +95,7 @@ function readProbe() {
     description: 'reads a locator',
     classification: 'read_only',
     inputSchema: z.strictObject({ path: z.string() }),
+    admission: { resolution: sshReadResolution },
     execute,
   };
 
@@ -532,6 +537,7 @@ function bashProbe() {
     description: 'runs a command',
     classification: 'execute_code',
     inputSchema: z.strictObject({ command: z.string(), cwd: z.string() }),
+    admission: { resolution: sshBashResolution },
     execute,
   };
 

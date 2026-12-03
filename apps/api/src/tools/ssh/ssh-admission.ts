@@ -35,21 +35,16 @@ import { type SshResolvedDestination } from '../../ssh/ssh-client';
 import { admitPermission } from '../permissions/admit';
 import { withoutReadSelector } from '../permissions/locator-projection';
 import { sshUnavailableResult } from './ssh-results';
-import { type Tool, type ToolContext, type ToolResult } from '../types';
+import {
+  type AdmissionResolution,
+  type Tool,
+  type ToolAdmission,
+  type ToolContext,
+  type ToolResult,
+} from '../types';
 import type { PermissionDecision } from '../../db/schema';
 
 const ENV_KEY_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u;
-
-/** What the runner does with this call after the `ssh://` admission step. */
-export type SshAdmission =
-  | { readonly kind: 'none' }
-  | {
-      readonly kind: 'decided';
-      readonly decision: PermissionDecision;
-      /** The context execution sees, carrying the resolved binding. */
-      readonly context: ToolContext;
-    }
-  | { readonly kind: 'refused'; readonly result: ToolResult };
 
 /** The submitted arguments of an `ssh://` read: only `path` decides. */
 export type SshReadArguments = { readonly path: string };
@@ -64,13 +59,15 @@ export type SshBashArguments = {
   readonly env?: Readonly<Record<string, string>>;
 };
 
-/** Is this call a `read` of an `ssh://` locator? */
-export function isSshRead(
-  tool: Tool,
-  args: UnknownRecord,
-): args is SshReadArguments {
+function isSshReadArguments(args: UnknownRecord): args is SshReadArguments {
+  return isString(args['path']) && isSshLocator(args['path']);
+}
+
+function isSshBashArguments(args: UnknownRecord): args is SshBashArguments {
   return (
-    tool.id === 'read' && isString(args['path']) && isSshLocator(args['path'])
+    isString(args['cwd']) &&
+    isSshLocator(args['cwd']) &&
+    isString(args['command'])
   );
 }
 
@@ -79,12 +76,7 @@ export function isSshBash(
   tool: Tool,
   args: UnknownRecord,
 ): args is SshBashArguments {
-  return (
-    tool.id === 'bash' &&
-    isString(args['cwd']) &&
-    isSshLocator(args['cwd']) &&
-    isString(args['command'])
-  );
+  return tool.id === 'bash' && isSshBashArguments(args);
 }
 
 /** The tool group and argument field one locator call decides. */
@@ -105,14 +97,14 @@ function cancelledResult(toolId: 'read' | 'bash'): ToolResult {
   };
 }
 
-function invalidPathResult(message: string): SshAdmission {
+function invalidPathResult(message: string): AdmissionResolution {
   return {
     kind: 'refused',
     result: { status: 'error', type: 'invalid_path', message },
   };
 }
 
-function unavailableResult(message: string): SshAdmission {
+function unavailableResult(message: string): AdmissionResolution {
   return {
     kind: 'refused',
     result: { status: 'error', type: 'unavailable', message },
@@ -128,7 +120,7 @@ function unavailableResult(message: string): SshAdmission {
  */
 function refusedBashArguments(
   args: SshBashArguments,
-): SshAdmission | undefined {
+): AdmissionResolution | undefined {
   if (args.command.includes('\0'))
     return {
       kind: 'refused',
@@ -188,7 +180,7 @@ async function resolveSshDestination(
   parsed: SshPathLocator,
   signal: AbortSignal | undefined,
   toolId: 'read' | 'bash',
-): Promise<SshResolvedDestination | SshAdmission> {
+): Promise<SshResolvedDestination | AdmissionResolution> {
   const resolution = await client.resolve({
     host: parsed.destination.host,
     ...(parsed.destination.user !== undefined && {
@@ -227,7 +219,7 @@ function decideResolvedSsh(
   context: ToolContext,
   call: SshLocatorCall,
   resolved: SshResolvedDestination,
-): SshAdmission {
+): AdmissionResolution {
   const locator = formatSshLocator(resolved, call.parsed.path);
 
   if (locator === undefined)
@@ -259,7 +251,7 @@ async function admitSshLocator(
   call: SshLocatorCall,
   context: ToolContext,
   client: NonNullable<ToolContext['sshClient']>,
-): Promise<SshAdmission> {
+): Promise<AdmissionResolution> {
   const submittedDecision = evaluateSshLocator(context, call, call.submitted);
 
   if (
@@ -286,7 +278,7 @@ async function admitSshLocator(
 export async function admitSshRead(
   args: SshReadArguments,
   context: ToolContext,
-): Promise<SshAdmission> {
+): Promise<AdmissionResolution> {
   const client = context.sshClient;
 
   // Without the section the scheme stays unknown: the normal path evaluates
@@ -322,7 +314,7 @@ export async function admitSshRead(
 export async function admitSshBash(
   args: SshBashArguments,
   context: ToolContext,
-): Promise<SshAdmission> {
+): Promise<AdmissionResolution> {
   const client = context.sshClient;
 
   if (client === undefined || context.permissionPolicy === undefined)
@@ -353,18 +345,20 @@ export async function admitSshBash(
   );
 }
 
-/**
- * The `ssh://` admission a call needs, or undefined for every other call, so
- * those keep the synchronous permission path without an extra await.
- */
-export function admitSshCall(
-  tool: Tool,
-  args: UnknownRecord,
-  context: ToolContext,
-): Promise<SshAdmission> | undefined {
-  if (isSshRead(tool, args)) return admitSshRead(args, context);
+/** `read`'s admission of an `ssh://` path, declared on the tool. */
+export const sshReadResolution: NonNullable<ToolAdmission['resolution']> = {
+  applies: isSshReadArguments,
+  admit: (args, context) =>
+    isSshReadArguments(args)
+      ? admitSshRead(args, context)
+      : Promise.resolve({ kind: 'none' }),
+};
 
-  if (isSshBash(tool, args)) return admitSshBash(args, context);
-
-  return undefined;
-}
+/** `bash`'s admission of an `ssh://` working directory, declared on the tool. */
+export const sshBashResolution: NonNullable<ToolAdmission['resolution']> = {
+  applies: isSshBashArguments,
+  admit: (args, context) =>
+    isSshBashArguments(args)
+      ? admitSshBash(args, context)
+      : Promise.resolve({ kind: 'none' }),
+};

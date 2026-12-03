@@ -77,9 +77,7 @@ const KNOWN_CORE_TOOL_EDGES = {
     "tools/native-files.ts",
     "tools/web-read.ts",
   ],
-  "tools/admitted-tool-execution.ts": ["tools/native-files.ts"],
   "tools/permissions/locator-projection.ts": ["tools/web-read/locator.ts"],
-  "tools/runner.ts": ["tools/native-files.ts", "tools/ssh.ts"],
 };
 
 const escapePath = (file) => file.replaceAll(".", String.raw`\.`);

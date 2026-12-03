@@ -377,11 +377,39 @@ export type ToolErrorResult = Extract<ToolResult, { status: 'error' }>;
 export type ToolSpill = 'head' | 'tool';
 
 /**
+ * What a tool's asynchronous resolution decides for one call: nothing (the
+ * generic admission continues), a permission decision with the context
+ * execution sees, or a refusal returned as the call's result.
+ */
+export type AdmissionResolution =
+  | { readonly kind: 'none' }
+  | {
+      readonly kind: 'decided';
+      readonly decision: PermissionDecision;
+      /** The context execution sees, carrying what the resolution bound. */
+      readonly context: ToolContext;
+    }
+  | { readonly kind: 'refused'; readonly result: ToolResult };
+
+/**
  * A tool's own steps before and during permission admission, for a tool whose
- * arguments the generic locator evaluation cannot admit. Both run after schema
+ * arguments the generic locator evaluation cannot admit. All run after schema
  * validation, so `args` hold the declared fields.
  */
 export interface ToolAdmission {
+  /**
+   * A call whose destination must resolve before policy can judge it, such as
+   * an `ssh://` path. `applies` is synchronous so the synchronous preview can
+   * refuse such a call; `admit` resolves, decides, and binds the context
+   * execution sees. It decides through `admitPermission` like `evaluate`.
+   */
+  readonly resolution?: {
+    readonly applies: (args: UnknownRecord) => boolean;
+    readonly admit: (
+      args: UnknownRecord,
+      context: ToolContext,
+    ) => Promise<AdmissionResolution>;
+  };
   /**
    * A refusal that needs no policy: the call can never succeed, so it returns
    * this result before any permission decision is evaluated or recorded.
@@ -452,5 +480,17 @@ export interface Tool<TArgs = UnknownRecord> {
    * Absent means a failure is an ordinary one.
    */
   readonly unknownOutcomeMessage?: string;
+  /**
+   * An `outcome_unknown` result of this tool cannot be repeated or resumed, so
+   * it notifies the Run (`onNativeMutationUnknown`) and stops it. Absent means
+   * the unknown outcome is an observation the Run continues past.
+   */
+  readonly stopsRunOnUnknownOutcome?: boolean;
+  /**
+   * The call's `path` is a locator resolved against the entered Workspace, so
+   * policy matches the canonical locator the call will reach, not the
+   * submitted spelling.
+   */
+  readonly resolvesPathFromWorkspace?: boolean;
   execute(context: ToolContext, args: TArgs): ToolResult | Promise<ToolResult>;
 }
