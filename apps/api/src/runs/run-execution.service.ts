@@ -487,8 +487,8 @@ import { startModelStep } from './execution/model-call-step-start';
 import {
   refuseToolCall,
   requestToolCall,
-  type ToolCallRecord,
 } from './execution/model-call-tool-calls';
+import type { ToolCallRecord } from './execution/model-call';
 import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
@@ -5071,7 +5071,7 @@ export class RunExecutionService {
                   ),
             stopWhenExtra,
             onStepStart: (step) =>
-              startModelStep(state, callState, stepStartDeps, step),
+              startModelStep(state, callState, stepStartPorts, step),
             // Fires once, the moment the model client disables tools for
             // the next step because maxStepsPerRun tool-requesting steps
             // already ran (D6) — record it as a distinct run event; the
@@ -5091,8 +5091,7 @@ export class RunExecutionService {
             // or schema-invalid args) — recorded for durability/UI
             // visibility (D3/D6 "recorded, non-fatal tool error"). No
             // 'tool.started' event: the call never genuinely ran.
-            onUnavailableToolCall: (event) =>
-              refuseToolCall(toolCallDeps, event),
+            onUnavailableToolCall: (event) => refuseToolCall(toolsPort, event),
           }),
           // The call's opaque metadata, held before the call can execute or be
           // refused, and copied to its `tool.requested` event and stored part
@@ -5100,16 +5099,15 @@ export class RunExecutionService {
           onToolCallMetadata: (toolCallId, providerMetadata) => {
             pendingToolMetadata.set(toolCallId, providerMetadata);
           },
-          onToolCall: (toolCall) =>
-            requestToolCall(state, toolCallDeps, toolCall),
+          onToolCall: (toolCall) => requestToolCall(state, toolsPort, toolCall),
           onTextDelta: (text, partId, providerMetadata) =>
-            streamTextDelta(state, textDeltaDeps, {
+            streamTextDelta(state, deltaPorts, {
               text,
               partId,
               providerMetadata,
             }),
           onReasoningDelta: (text, partId, providerMetadata) =>
-            streamReasoningDelta(state, reasoningDeltaDeps, {
+            streamReasoningDelta(state, deltaPorts, {
               text,
               partId,
               providerMetadata,
@@ -5163,11 +5161,22 @@ export class RunExecutionService {
       }
     };
 
-    const stepStartDeps = {
+    const progressPort = {
       deltas,
       reasoningDeltas,
       persistDelta,
       persistReasoning,
+    };
+
+    const telemetryPort = { buildAssistantTelemetry, noteOutputDelta };
+
+    const partsPort = {
+      stepOffset,
+      persistTextMetadata,
+      persistReasoningMetadata,
+    };
+
+    const stepContextPort = {
       persistStepStartSequence,
       workspaceRoot,
       inRunProducer,
@@ -5184,20 +5193,11 @@ export class RunExecutionService {
         ),
     };
 
-    const deltaStreamDeps = {
-      deltas,
-      reasoningDeltas,
-      persistDelta,
-      persistReasoning,
-      noteOutputDelta,
-      stepOffset,
-    };
+    const stepStartPorts = { ...progressPort, ...stepContextPort };
 
-    const textDeltaDeps = { ...deltaStreamDeps, persistTextMetadata };
+    const deltaPorts = { ...progressPort, ...telemetryPort, ...partsPort };
 
-    const reasoningDeltaDeps = { ...deltaStreamDeps, persistReasoningMetadata };
-
-    const toolCallDeps = {
+    const toolsPort = {
       persistCutAnchor,
       deferredWaitDeclaration: () => deferredWaitDeclaration,
       deferredWaitCalls,

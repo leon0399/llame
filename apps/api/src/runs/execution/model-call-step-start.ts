@@ -1,39 +1,19 @@
 import type { ModelMessage } from 'ai';
-import type { MessagePart } from '../../chats/context-builder';
 import type { AuthoredContextItemPart } from '../../chats/context-item';
-import type { MediaSizing } from '../../media/epoch-admission';
 import type { ModelStepStart } from '../../models/model-client';
-import type { DeltaBuffer } from '../delta-buffer';
-import type { InRunAttemptProducer } from '../in-run-context-items';
 import type { FailedSendCut } from '../run-execution.service';
-import type { SupersededModelOutput } from '../superseded-output';
 import type { AttemptState } from './attempt-state';
+import type { ProgressPort, StepContextPort } from './model-call';
 import type { CallState } from './step-state';
 
-/** What a model call's step start shares with the attempt that built it. */
-export interface StepStartDeps {
-  readonly deltas: DeltaBuffer;
-  readonly reasoningDeltas: DeltaBuffer;
-  readonly persistDelta: (text: string | null) => void;
-  readonly persistReasoning: (text: string | null) => void;
-  readonly persistStepStartSequence: () => Promise<number>;
-  readonly workspaceRoot: { beginStep: () => void };
-  readonly inRunProducer: InRunAttemptProducer | undefined;
-  readonly storeInRunSnapshot: (
-    parts: Array<MessagePart>,
-    superseded?: SupersededModelOutput,
-  ) => Promise<void>;
-  readonly compactionStartedThisAttempt: boolean;
-  readonly loadProgressCheckMedia: (
-    messages: Array<ModelMessage>,
-  ) => Promise<MediaSizing>;
-}
+/** What a step's start shares with the attempt that built it. */
+type StepStartPorts = ProgressPort & StepContextPort;
 
 /** Drains the delta buffers and opens the step in the attempt's state. */
 async function openStep(
   state: AttemptState,
   call: CallState,
-  deps: StepStartDeps,
+  deps: StepStartPorts,
   { messages, stepNumber }: ModelStepStart,
 ): Promise<void> {
   const {
@@ -65,7 +45,7 @@ async function openStep(
  */
 async function stageStepContext(
   state: AttemptState,
-  deps: StepStartDeps,
+  deps: StepStartPorts,
   { messages, stepNumber }: ModelStepStart,
   cut: FailedSendCut | undefined,
 ): Promise<void> {
@@ -97,7 +77,7 @@ async function stageStepContext(
 export async function startModelStep(
   state: AttemptState,
   call: CallState,
-  deps: StepStartDeps,
+  deps: StepStartPorts,
   step: ModelStepStart,
 ): Promise<Array<ModelMessage> | undefined> {
   const { messages, stepNumber } = step;

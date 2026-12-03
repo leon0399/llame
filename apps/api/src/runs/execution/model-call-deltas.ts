@@ -1,30 +1,14 @@
 import type { ProviderMetadata } from 'ai';
-import type { DeltaBuffer } from '../delta-buffer';
 import type { AttemptState } from './attempt-state';
+import type { PartsPort, ProgressPort, TelemetryPort } from './model-call';
 
-/** What a model call's text and reasoning deliveries share with the attempt. */
-export interface DeltaStreamDeps {
-  readonly deltas: DeltaBuffer;
-  readonly reasoningDeltas: DeltaBuffer;
-  readonly persistDelta: (text: string | null) => void;
-  readonly persistReasoning: (text: string | null) => void;
-  readonly noteOutputDelta: (text: string) => void;
-  readonly stepOffset: number;
-}
+type TextDeltaPorts = ProgressPort &
+  Pick<TelemetryPort, 'noteOutputDelta'> &
+  Pick<PartsPort, 'stepOffset' | 'persistTextMetadata'>;
 
-export interface TextDeltaDeps extends DeltaStreamDeps {
-  readonly persistTextMetadata: (
-    partId: string | undefined,
-    providerMetadata: ProviderMetadata,
-  ) => void;
-}
-
-export interface ReasoningDeltaDeps extends DeltaStreamDeps {
-  readonly persistReasoningMetadata: (
-    partId: string | undefined,
-    providerMetadata: ProviderMetadata,
-  ) => void;
-}
+type ReasoningDeltaPorts = ProgressPort &
+  Pick<TelemetryPort, 'noteOutputDelta'> &
+  Pick<PartsPort, 'stepOffset' | 'persistReasoningMetadata'>;
 
 /** One delivery of a part's text, or of the metadata its start or end carries. */
 export interface PartDelivery {
@@ -41,7 +25,7 @@ export interface PartDelivery {
 // starts a stored part.
 function deliverTextMetadata(
   state: AttemptState,
-  deps: TextDeltaDeps,
+  deps: TextDeltaPorts,
   { partId, providerMetadata }: PartDelivery,
 ): void {
   const {
@@ -73,7 +57,7 @@ function deliverTextMetadata(
 /** The `onTextDelta` of one model call. */
 export function streamTextDelta(
   state: AttemptState,
-  deps: TextDeltaDeps,
+  deps: TextDeltaPorts,
   delivery: PartDelivery,
 ): void {
   const { text, partId, providerMetadata } = delivery;
@@ -144,7 +128,7 @@ export function streamTextDelta(
 // reasoning item has several summaries.
 function deliverReasoningMetadata(
   state: AttemptState,
-  deps: ReasoningDeltaDeps,
+  deps: ReasoningDeltaPorts,
   partId: string | undefined,
   providerMetadata: ProviderMetadata,
 ): void {
@@ -179,7 +163,7 @@ function deliverReasoningMetadata(
 /** The `onReasoningDelta` of one model call. */
 export function streamReasoningDelta(
   state: AttemptState,
-  deps: ReasoningDeltaDeps,
+  deps: ReasoningDeltaPorts,
   delivery: PartDelivery,
 ): void {
   const { text, partId, providerMetadata } = delivery;
