@@ -66,7 +66,10 @@ import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import * as projectSelectionRepository from '../runs/project-selection.repository';
 import { type RunJob } from '../runs/run-queues';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
-import { RunExecutionService } from '../runs/run-execution.service';
+import {
+  AttemptStagedContextService,
+  RunExecutionService,
+} from '../runs/run-execution.service';
 import { type CompactionCapability } from '../compaction/compaction.service';
 import { type TitleCapability } from '../titles/title.service';
 import { type Chat, type Run } from '../db/schema';
@@ -783,6 +786,7 @@ describe('ChatLoopService accept/worker context binding', () => {
       runtime,
       memory,
       recencyDigest,
+      new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
       undefined,
     );
 

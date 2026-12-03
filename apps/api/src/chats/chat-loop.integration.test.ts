@@ -45,7 +45,10 @@ import {
 } from '../models/model-client';
 import { type RunDispatcher } from '../runs/run-dispatch.service';
 import type { RunWaitService } from '../runs/run-wait.service';
-import { RunExecutionService } from '../runs/run-execution.service';
+import {
+  AttemptStagedContextService,
+  RunExecutionService,
+} from '../runs/run-execution.service';
 import { type RunJob } from '../runs/run-queues';
 import { type RunStreamResponder } from '../runs/run-stream-bridge';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
@@ -498,6 +501,9 @@ describeIfDb(
         computeBoundarySummary: () => Promise.resolve(null),
       };
 
+      const memory = new MemoryService(tenantDb);
+      const recencyDigest = new RecencyDigestService(tenantDb);
+
       runExecution = new RunExecutionService(
         tenantDb,
         noopCompaction,
@@ -515,8 +521,9 @@ describeIfDb(
         { resolvePromptUser: () => Promise.resolve(undefined) },
         workerKnowledgeCandidates,
         { snapshotCandidates: () => [] },
-        new MemoryService(tenantDb),
-        new RecencyDigestService(tenantDb),
+        memory,
+        recencyDigest,
+        new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
         workerDynamicToolResolver,
       );
     });

@@ -72,6 +72,7 @@
         "src/chats/messages-repository.ts",
         "src/compaction/compaction.service.ts",
         "src/db/schema/identity.ts",
+        "src/runs/execution/attempt-staged-context.service.ts",
         "src/runs/run-execution.service.ts",
         "src/runs/run-stream-bridge.ts",
         "src/runs/runs-worker.service.ts",

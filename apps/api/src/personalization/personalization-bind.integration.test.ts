@@ -32,7 +32,10 @@ import { createFakeModelClient } from '../models/fake-model-client';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import type { TitleCapability } from '../titles/title.service';
-import { RunExecutionService } from '../runs/run-execution.service';
+import {
+  AttemptStagedContextService,
+  RunExecutionService,
+} from '../runs/run-execution.service';
 import { noopSkillCatalog } from '../skills/skill-catalog.stub';
 import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from '../chats/recency-digest.service';
@@ -200,6 +203,14 @@ describeIfDb('personalization binds per run', () => {
         wakeForChatInTransaction: vi.fn().mockResolvedValue(false),
       } satisfies Pick<RunWaitService, 'wakeForChatInTransaction'>,
     );
+
+    const instanceConfig = {
+      config: BUILT_IN_DEFAULTS,
+    } satisfies InstanceConfigReader;
+
+    const memory = new MemoryService(tenantDb);
+    const recencyDigest = new RecencyDigestService(tenantDb);
+
     runExecution = new RunExecutionService(
       tenantDb,
       // Never exercised by this suite: the seeded turn fits the mock model's
@@ -210,7 +221,7 @@ describeIfDb('personalization binds per run', () => {
         computeBoundarySummary: () => Promise.resolve(null),
       } satisfies CompactionCapability,
       { maybeGenerateTitle: async () => {} } satisfies TitleCapability,
-      { config: BUILT_IN_DEFAULTS } satisfies InstanceConfigReader,
+      instanceConfig,
       new SearchIndexService(tenantDb),
       noopReindexDispatch(),
       knowledgeResolver,
@@ -223,8 +234,9 @@ describeIfDb('personalization binds per run', () => {
       personalization,
       knowledgeCandidates,
       { snapshotCandidates: () => [] },
-      new MemoryService(tenantDb),
-      new RecencyDigestService(tenantDb),
+      memory,
+      recencyDigest,
+      new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
       undefined,
     );
   });

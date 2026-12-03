@@ -101,6 +101,7 @@ import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import type { TitleCapability } from '../titles/title.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import {
+  AttemptStagedContextService,
   type ChatSearchIndexer,
   RunExecutionService,
 } from '../runs/run-execution.service';
@@ -794,6 +795,8 @@ describeIfDb('executeRun tool-loop persistence', () => {
 
     const noopTitles: TitleCapability = { maybeGenerateTitle: async () => {} };
     const resolved = resolveServiceWithTools(overrides);
+    const memory = new MemoryService(tenantDb);
+    const recencyDigest = new RecencyDigestService(tenantDb);
 
     return new RunExecutionService(
       tenantDb,
@@ -812,8 +815,14 @@ describeIfDb('executeRun tool-loop persistence', () => {
       { resolvePromptUser: vi.fn().mockResolvedValue(undefined) },
       knowledgeCandidates,
       { snapshotCandidates: resolved.snapshotCandidates },
-      new MemoryService(tenantDb),
-      new RecencyDigestService(tenantDb),
+      memory,
+      recencyDigest,
+      new AttemptStagedContextService(
+        resolved.instanceConfig,
+        memory,
+        recencyDigest,
+        resolved.machineConnector,
+      ),
       resolved.dynamicToolResolver,
       resolved.workspaceMcp,
       resolved.inRunProducer,

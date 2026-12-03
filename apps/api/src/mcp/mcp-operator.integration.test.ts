@@ -40,7 +40,10 @@ import {
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
 import { resolveBoundExecutableTools } from '../runs/snapshot-tool-execution';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { RunExecutionService } from '../runs/run-execution.service';
+import {
+  AttemptStagedContextService,
+  RunExecutionService,
+} from '../runs/run-execution.service';
 import { noopSkillCatalog } from '../skills/skill-catalog.stub';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type TextPart } from '../chats/context-builder';
@@ -337,19 +340,24 @@ function executionService(
     computeBoundarySummary: () => Promise.resolve(null),
   };
 
+  const instanceConfig = {
+    config: {
+      ...BUILT_IN_DEFAULTS,
+      tools: {
+        ...BUILT_IN_DEFAULTS.tools,
+        allowed: ['mcp__web__*'],
+      },
+    },
+  };
+
+  const memory = new MemoryService(tenantDb);
+  const recencyDigest = new RecencyDigestService(tenantDb);
+
   return new RunExecutionService(
     tenantDb,
     noopCompaction,
     { maybeGenerateTitle: () => Promise.resolve() },
-    {
-      config: {
-        ...BUILT_IN_DEFAULTS,
-        tools: {
-          ...BUILT_IN_DEFAULTS.tools,
-          allowed: ['mcp__web__*'],
-        },
-      },
-    },
+    instanceConfig,
     new SearchIndexService(tenantDb),
     noopReindexDispatch(),
     knowledgeResolver,
@@ -362,8 +370,9 @@ function executionService(
     { resolvePromptUser: () => Promise.resolve(undefined) },
     knowledgeCandidates,
     runtime,
-    new MemoryService(tenantDb),
-    new RecencyDigestService(tenantDb),
+    memory,
+    recencyDigest,
+    new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
     runtime,
   );
 }

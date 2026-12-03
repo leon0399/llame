@@ -45,7 +45,10 @@ import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import type { TitleCapability } from '../titles/title.service';
-import { RunExecutionService } from '../runs/run-execution.service';
+import {
+  AttemptStagedContextService,
+  RunExecutionService,
+} from '../runs/run-execution.service';
 import { noopSkillCatalog } from '../skills/skill-catalog.stub';
 import { type KnowledgeToolResolver } from '../tools/types';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
@@ -228,6 +231,8 @@ describeIfDb('reasoning tokens end-to-end (master, no tool loop)', () => {
     // No tools configured (BUILT_IN_DEFAULTS.tools.allowed is empty) — this
     // suite is master's answer-only loop, no tool loop involved.
     const instanceConfig: InstanceConfigReader = { config: BUILT_IN_DEFAULTS };
+    const memory = new MemoryService(tenantDb);
+    const recencyDigest = new RecencyDigestService(tenantDb);
     service = new RunExecutionService(
       tenantDb,
       noopCompaction,
@@ -245,8 +250,9 @@ describeIfDb('reasoning tokens end-to-end (master, no tool loop)', () => {
       { resolvePromptUser: () => Promise.resolve(undefined) },
       knowledgeCandidates,
       { snapshotCandidates: () => [] },
-      new MemoryService(tenantDb),
-      new RecencyDigestService(tenantDb),
+      memory,
+      recencyDigest,
+      new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
       undefined,
     );
     userId = crypto.randomUUID();
