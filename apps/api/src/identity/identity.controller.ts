@@ -32,7 +32,7 @@ import {
   OrgUnitConflictErrorResponse,
   OrgUnitValidationErrorResponse,
 } from '../common/dto/error-response.dto';
-import { IdentityService } from './identity.service';
+import { IdentityService } from './org-units/identity.service';
 import {
   ChangeMembershipRoleDto,
   CreateOrgUnitDto,

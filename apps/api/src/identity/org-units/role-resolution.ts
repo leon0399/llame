@@ -1,4 +1,4 @@
-import { type Membership, type OrgRole } from '../db/schema';
+import { type Membership, type OrgRole } from '../../db/schema';
 import { pathIds } from './org-path';
 
 /** An effective role and the membership that supplies it. */

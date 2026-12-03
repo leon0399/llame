@@ -7,13 +7,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
 import {
   type Membership,
   type OrgRole,
   type OrgUnit,
   type OrgUnitType,
-} from '../db/schema';
+} from '../../db/schema';
 import {
   ConcurrentTreeChangeError,
   MembershipsRepository,
@@ -25,7 +25,7 @@ import {
 import { pathIds } from './org-path';
 import { resolveEffectiveRole, type EffectiveRole } from './role-resolution';
 import { type UnknownRecord } from '@workspace/runtime-safety';
-import { pgErrorCode } from '../db/pg-error';
+import { pgErrorCode } from '../../db/pg-error';
 
 /**
  * Machine-readable discriminators for the domain 409/422s, carried in the

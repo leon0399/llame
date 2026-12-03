@@ -2,8 +2,8 @@ import { is, SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import type { ExternalIdentity, Membership, OrgUnit } from '../db/schema';
-import type { Db } from '../db/tenant-db.service';
+import type { ExternalIdentity, Membership, OrgUnit } from '../../db/schema';
+import type { Db } from '../../db/tenant-db.service';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import {
   ExternalIdentitiesRepository,

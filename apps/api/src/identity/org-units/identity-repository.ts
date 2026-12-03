@@ -17,8 +17,8 @@ import {
   type OrgRole,
   type OrgUnit,
   type OrgUnitType,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 import { childPath, isDescendantPath, pathIds, rootPath } from './org-path';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 

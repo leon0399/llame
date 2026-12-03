@@ -1,8 +1,8 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import type { Membership, OrgUnit } from '../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import type { Membership, OrgUnit } from '../../db/schema';
 import {
   MembershipsRepository,
   MoveIntoOwnSubtreeError,
