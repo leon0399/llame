@@ -23,7 +23,14 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
    behaviour.
 5. To extend another tool (a locator reader, a web adapter, a search scope),
    contribute to the point that tool exports. A point validates its
-   contributions at install.
+   contributions at install. Example: a module that owns a locator scheme
+   contributes both halves from its own feature, as `knowledge.feature.ts`
+   does for `kb://`: `contribute(LOCATOR_IDENTITY_POINT, KNOWLEDGE_LOCATOR_IDENTITY)`
+   (`locators/locator-identity.ts`, the grammar module) and
+   `contribute(LOCATOR_READER_POINT, { identity: KNOWLEDGE_LOCATOR_IDENTITY, read })`
+   (`tools/locator-reader.ts`), with `dependsOn: ['tools']`. Install refuses a reader
+   whose identity nobody contributed. Web adapters use `WEB_ADAPTER_POINT`
+   (`web-read.ts`). Read a point at call time, never at module load.
 
 ## Rules
 

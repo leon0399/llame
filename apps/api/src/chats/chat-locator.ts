@@ -8,7 +8,7 @@ import {
   type LocatorIdentity,
   refusedLocator,
   suffixSelectorFields,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 
 export const CHAT_SCHEME = 'chat';
 const ROOT = 'chat://';

@@ -17,7 +17,10 @@ import {
   type GitStateResult,
   type GitStateSuccess,
 } from '@workspace/machine-protocol';
-import { formatMachineLocator, parseMachineLocator } from '../machine-locator';
+import {
+  formatMachineLocator,
+  parseMachineLocator,
+} from '../../locators/machine-locator';
 import type { MachineSession } from '../machine-session';
 import type { Handler } from './index';
 

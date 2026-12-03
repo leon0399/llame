@@ -42,6 +42,12 @@ export class ExtensionPoint<T> implements PointLifecycle {
     this.#validate?.(this.#staged);
   }
 
+  /** What is staged so far, for a validator that checks its own contributions
+   * against another point's. Every point is staged before any validates. */
+  staged(): ReadonlyArray<T> {
+    return this.#staged;
+  }
+
   freeze(): void {
     this.#frozen = Object.freeze([...this.#staged]);
   }

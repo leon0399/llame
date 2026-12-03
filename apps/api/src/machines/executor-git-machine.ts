@@ -24,7 +24,10 @@ import {
 
 import { dispatchFailure } from './dispatch-failure';
 import { ExecutorGitError } from './executor-git-error';
-import { formatMachineLocator, MACHINE_SCHEME } from './machine-locator';
+import {
+  formatMachineLocator,
+  MACHINE_SCHEME,
+} from '../locators/machine-locator';
 import { type MachineConnector } from './machine-connector.service';
 import { readFsStatResult } from './machine-results';
 

@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import postgres, { type Sql } from 'postgres';
 
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

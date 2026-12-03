@@ -14,7 +14,7 @@ import {
   machinePrefix,
   parseMachineLocator,
   type MachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import { readPathsListResult } from '../machines/machine-results';
 import { type MachineRequestEnvelope } from '../machines/machine-session';
 import { type MachineConnector } from '../machines/machine-connector.service';

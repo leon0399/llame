@@ -43,7 +43,7 @@ import { type SteadConfig } from '../instance-config/stead-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { MachineConnector } from '../machines/machine-connector.service';
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 import {
   createProtocolPeer,
   type PeerCall,

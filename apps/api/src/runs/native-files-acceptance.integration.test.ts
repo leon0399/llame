@@ -15,7 +15,7 @@ import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { NativeFilesRepository } from './native-files-repository';
 import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-resolver';
 import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 import { waitFor } from '../testing/support';
 
 describe('native files through the model loop and durable worker', () => {

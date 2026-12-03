@@ -465,22 +465,29 @@ describe('composeStepMessages', () => {
       },
     ] as const;
 
-    /** An item whose unstored PDF entry keeps its original. */
-    const item = createPromptImportsItem({
-      retainedBefore: 0,
-      runId,
-      outcomes: [...outcomes],
-      omitted: [],
-      retained: new Map([[promptImportMediaKey(runId, locator), entry]]),
-    });
+    // Built in beforeAll: an item's import labels read the locator points,
+    // which install after collection.
+    let item: ReturnType<typeof createPromptImportsItem>;
+    let legacyItem: ReturnType<typeof createPromptImportsItem>;
 
-    /** An item stored before retention kept any bytes. */
-    const legacyItem = createPromptImportsItem({
-      retainedBefore: 0,
-      runId,
-      outcomes: [...outcomes],
-      omitted: [],
-      retained: new Map(),
+    beforeAll(() => {
+      // An item whose unstored PDF entry keeps its original.
+      item = createPromptImportsItem({
+        retainedBefore: 0,
+        runId,
+        outcomes: [...outcomes],
+        omitted: [],
+        retained: new Map([[promptImportMediaKey(runId, locator), entry]]),
+      });
+
+      // An item stored before retention kept any bytes.
+      legacyItem = createPromptImportsItem({
+        retainedBefore: 0,
+        runId,
+        outcomes: [...outcomes],
+        omitted: [],
+        retained: new Map(),
+      });
     });
 
     const storedMessage = (parts: StoredMessage['parts'], id: string) => ({
@@ -494,15 +501,13 @@ describe('composeStepMessages', () => {
       parts,
     });
 
-    const stored = storedMessage(
-      [item, { type: 'text', text: 'summarize' }],
-      'pdf-1',
-    );
+    const stored = () =>
+      storedMessage([item, { type: 'text', text: 'summarize' }], 'pdf-1');
 
     /** The stored row's messages, with the entries its markers name. */
     const replay = (
       resolver: RunMediaResolver,
-      message: StoredMessage = stored,
+      message: StoredMessage = stored(),
     ) => {
       const built = buildContext([message], {
         systemPrompt: 'system',
@@ -514,7 +519,7 @@ describe('composeStepMessages', () => {
       return built.messages;
     };
 
-    const itemText = { type: 'text', text: item.data.text };
+    const itemText = () => ({ type: 'text', text: item.data.text });
     const paper = () => pdfDescriptor(A, { name: 'archive.pdf', pages: 15 });
 
     const filePart = (data: Uint8Array | string, filename: string) => ({
@@ -534,7 +539,7 @@ describe('composeStepMessages', () => {
 
       // The retained original crosses as the base64 string its entry holds.
       expect(composed[0]?.content).toEqual([
-        itemText,
+        itemText(),
         filePart(bytes.toString('base64'), 'paper.pdf'),
         filePart(new Uint8Array([0x61]), 'archive.pdf'),
         { type: 'text', text: 'summarize' },
@@ -581,7 +586,7 @@ describe('composeStepMessages', () => {
         });
 
         expect(composed[0]?.content.slice(0, 2)).toEqual([
-          itemText,
+          itemText(),
           { type: 'text', text: placeholder },
         ]);
         expect(loads).toEqual(storedAttached ? [A] : []);
@@ -609,7 +614,7 @@ describe('composeStepMessages', () => {
       );
 
       expect(composed[0]?.content).toEqual([
-        itemText,
+        itemText(),
         filePart(new Uint8Array([0x61]), 'archive.pdf'),
         { type: 'text', text: 'summarize' },
       ]);
@@ -660,22 +665,29 @@ describe('composeStepMessages', () => {
       },
     ] as const;
 
-    /** An item whose unstored image entry keeps its model variant. */
-    const item = createPromptImportsItem({
-      retainedBefore: 0,
-      runId: RUN,
-      outcomes: [...outcomes],
-      omitted: [],
-      retained: new Map([[KEY, shotEntry()]]),
-    });
+    // Built in beforeAll: an item's import labels read the locator points,
+    // which install after collection.
+    let item: ReturnType<typeof createPromptImportsItem>;
+    let legacyItem: ReturnType<typeof createPromptImportsItem>;
 
-    /** An item stored before retention kept any bytes. */
-    const legacyItem = createPromptImportsItem({
-      retainedBefore: 0,
-      runId: RUN,
-      outcomes: [...outcomes],
-      omitted: [],
-      retained: new Map(),
+    beforeAll(() => {
+      // An item whose unstored image entry keeps its model variant.
+      item = createPromptImportsItem({
+        retainedBefore: 0,
+        runId: RUN,
+        outcomes: [...outcomes],
+        omitted: [],
+        retained: new Map([[KEY, shotEntry()]]),
+      });
+
+      // An item stored before retention kept any bytes.
+      legacyItem = createPromptImportsItem({
+        retainedBefore: 0,
+        runId: RUN,
+        outcomes: [...outcomes],
+        omitted: [],
+        retained: new Map(),
+      });
     });
 
     const storedMessage = (
@@ -697,19 +709,20 @@ describe('composeStepMessages', () => {
      * A stored user message whose prompt imported `@shot.png` unstored and
      * `@media://A`, beside an owner file B.
      */
-    const stored = storedMessage(
-      [
-        item,
-        { type: 'file', mediaType: 'image/png', url: `media://${B}` },
-        { type: 'text', text: 'compare' },
-      ],
-      'msg-1',
-    );
+    const stored = () =>
+      storedMessage(
+        [
+          item,
+          { type: 'file', mediaType: 'image/png', url: `media://${B}` },
+          { type: 'text', text: 'compare' },
+        ],
+        'msg-1',
+      );
 
     /** `rows` as messages, with the entries their markers name. */
     const replay = (
       resolver: RunMediaResolver,
-      rows: Array<StoredMessage> = [stored],
+      rows: Array<StoredMessage> = [stored()],
     ) => {
       const built = buildContext(rows, {
         systemPrompt: 'system',
@@ -721,7 +734,7 @@ describe('composeStepMessages', () => {
       return built.messages;
     };
 
-    const itemText = { type: 'text', text: item.data.text } as const;
+    const itemText = () => ({ type: 'text', text: item.data.text }) as const;
 
     const shotImage = (bytes: Uint8Array) =>
       ({ type: 'image', image: bytes, mediaType: 'image/png' }) as const;
@@ -743,7 +756,7 @@ describe('composeStepMessages', () => {
       });
 
       expect(composed[0]?.content).toEqual([
-        itemText,
+        itemText(),
         retainedShot(shotBytes),
         shotImage(new Uint8Array([0x61])),
         { type: 'text', text: `Image 1 (media://${B}):` },
@@ -768,7 +781,7 @@ describe('composeStepMessages', () => {
       });
 
       expect(composed[0]?.content.slice(0, 3)).toEqual([
-        itemText,
+        itemText(),
         {
           type: 'text',
           text: '[image "shot.png" 1600×900, omitted: this model has no image input]',

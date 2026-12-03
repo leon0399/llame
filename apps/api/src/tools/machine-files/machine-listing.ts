@@ -7,7 +7,7 @@
  */
 
 import { type MachineConnector } from '../../machines/machine-connector.service';
-import { machinePrefix, MACHINE_SCHEME } from '../../machines/machine-locator';
+import { machinePrefix, MACHINE_SCHEME } from '../../locators/machine-locator';
 import { type MachineStatusView } from '../../machines/machines-status';
 import { type ToolContext, type ToolResult } from '../types';
 

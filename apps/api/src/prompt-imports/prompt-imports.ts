@@ -18,7 +18,7 @@ import { importTargets } from '../import-markers/import-markers';
 import { CHAT_SCHEME } from '../chats/chat-locator';
 import { KNOWLEDGE_LOCATOR_SCHEME } from '../knowledge/knowledge-locator';
 import { JOB_SCHEME } from '../jobs/job-locator';
-import { MACHINE_SCHEME } from '../machines/machine-locator';
+import { MACHINE_SCHEME } from '../locators/machine-locator';
 import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
 import { SSH_SCHEME } from '../ssh/ssh-locator';
 import { readAcceptsScheme } from '../tools/native-files';

@@ -26,7 +26,10 @@ import {
 } from '@workspace/machine-protocol';
 import { z } from 'zod';
 
-import { formatMachineLocator, parseMachineLocator } from './machine-locator';
+import {
+  formatMachineLocator,
+  parseMachineLocator,
+} from '../locators/machine-locator';
 import { isCount, isFlag, isText, isTextList } from './machine-results';
 
 /** One path field of a git result, as the canonical locator of this Machine. */

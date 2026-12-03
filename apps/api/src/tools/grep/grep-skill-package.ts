@@ -13,7 +13,7 @@ import { normalizeHostScope } from '@workspace/native-file-tools';
 import {
   formatMachineLocator,
   parseMachineLocator,
-} from '../../machines/machine-locator';
+} from '../../locators/machine-locator';
 import {
   formatSkillLocator,
   validateSkillResourcePath,

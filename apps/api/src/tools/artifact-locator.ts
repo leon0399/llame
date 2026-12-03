@@ -1,6 +1,9 @@
 import { parsePathScheme } from '@workspace/native-file-tools';
 
-import { type LocatorIdentity, suffixSplitLocator } from './locator-spelling';
+import {
+  type LocatorIdentity,
+  suffixSplitLocator,
+} from '../locators/locator-spelling';
 import { TOOL_ID_PATTERN } from './tool-id';
 
 /**

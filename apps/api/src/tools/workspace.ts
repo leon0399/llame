@@ -10,7 +10,7 @@ import { WorkspaceBindingRepository } from '../chats/workspace-binding.repositor
 import {
   formatMachineLocator,
   isMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import { readFsStatResult } from '../machines/machine-results';
 import { isSshLocator } from '../ssh/ssh-locator';
 import { type MachineConnector } from '../machines/machine-connector.service';

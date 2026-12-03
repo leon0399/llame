@@ -18,7 +18,7 @@ import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import { repositoryFailure } from './failure';
 
 type InventoryAdmission = Pick<WorkspaceEntryAdmission, 'decide'>;

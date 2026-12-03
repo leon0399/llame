@@ -25,12 +25,9 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
-import { decodeFileAlias } from '../tools/file-alias';
-import { encodeLocatorPath } from '../tools/locator-path';
-import {
-  type LocatorIdentity,
-  suffixSplitLocator,
-} from '../tools/locator-spelling';
+import { decodeFileAlias } from './file-alias';
+import { encodeLocatorPath } from './locator-path';
+import { type LocatorIdentity, suffixSplitLocator } from './locator-spelling';
 
 /** The locator scheme. */
 export const MACHINE_SCHEME = 'machine';

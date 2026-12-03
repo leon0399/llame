@@ -3,7 +3,7 @@ import { parsePathScheme } from '@workspace/native-file-tools';
 import {
   type LocatorIdentity,
   suffixSplitLocator,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 
 /** The scheme native `read` routes to the owner's media (vision-media D4). */
 export const MEDIA_LOCATOR_SCHEME = 'media';

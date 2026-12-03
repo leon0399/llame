@@ -6,7 +6,7 @@
  * under test is the production one and no SSH process is ever started.
  */
 
-import { parseMachineLocator } from '../machines/machine-locator';
+import { parseMachineLocator } from '../locators/machine-locator';
 import type {
   InstructionCandidate,
   InstructionScope,

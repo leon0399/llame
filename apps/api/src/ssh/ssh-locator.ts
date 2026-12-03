@@ -28,12 +28,12 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
-import { decodeFileAlias } from '../tools/file-alias';
-import { encodeLocatorPath } from '../tools/locator-path';
+import { decodeFileAlias } from '../locators/file-alias';
+import { encodeLocatorPath } from '../locators/locator-path';
 import {
   type LocatorIdentity,
   selectorFreeText,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 
 export const SSH_SCHEME = 'ssh';
 

@@ -7,7 +7,7 @@ import {
   type LocatorIdentity,
   refusedLocator,
   suffixSelectorFields,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 
 /**
  * The scheme Project discovery resolves. Native `read` dispatches it through

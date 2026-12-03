@@ -40,7 +40,7 @@ import {
 } from '../chats/instructions-item';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachineUnavailableError } from '../machines/machine-session-errors';
-import { parseMachineLocator } from '../machines/machine-locator';
+import { parseMachineLocator } from '../locators/machine-locator';
 import type { MachineRequestOptions } from '../machines/machine-session';
 import { machineEnvelope } from '../runs/machine-attempt';
 import type { InRunToolCall } from '../runs/in-run-context-items';

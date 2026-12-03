@@ -15,7 +15,7 @@ import {
 } from '../machines/machine-session';
 import { type MachineConnector } from '../machines/machine-connector.service';
 import { MachineTransport } from '../machines/machine-mcp-transport';
-import { parseMachineLocator } from '../machines/machine-locator';
+import { parseMachineLocator } from '../locators/machine-locator';
 import { readMcpServersResult } from '../machines/machine-results';
 import {
   type JsonValue,

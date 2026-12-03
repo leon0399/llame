@@ -15,7 +15,7 @@ import {
   formatMachineLocator,
   machinePrefix,
   type MachineLocator,
-} from '../../machines/machine-locator';
+} from '../../locators/machine-locator';
 import { readNativeFailure } from '../../machines/machine-results';
 import {
   isBoolean,

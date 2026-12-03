@@ -3,7 +3,7 @@ import path from 'node:path';
 
 import { type ToolResult } from '@workspace/runtime-safety';
 
-import { isMachineLocator } from '../machines/machine-locator';
+import { isMachineLocator } from '../locators/machine-locator';
 import {
   formatSkillLocator,
   parseSkillLocator,

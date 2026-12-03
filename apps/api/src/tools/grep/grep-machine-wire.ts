@@ -12,7 +12,7 @@ import {
 } from '@workspace/machine-protocol';
 import { GREP_LIMITS, type GrepBudget } from '@workspace/native-file-tools';
 
-import { formatMachineLocator } from '../../machines/machine-locator';
+import { formatMachineLocator } from '../../locators/machine-locator';
 import { type GrepReadAdmission } from './grep-admission';
 import { type MachineGrepScope, type MachineGrepSearch } from './grep-machine';
 

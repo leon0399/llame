@@ -55,7 +55,7 @@ import { spaceInstructionScope } from '../knowledge/knowledge-instruction-probe'
 import {
   MACHINE_SCHEME,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import type {
   InRunAttempt,
   InRunAttemptProducer,
@@ -69,7 +69,7 @@ import {
   nativeReadTool,
   nativeWriteTool,
 } from '../tools/native-files';
-import { isFileAlias } from '../tools/file-alias';
+import { isFileAlias } from '../locators/file-alias';
 import type { ToolResult } from '../tools/types';
 import { enterWorkspaceTool } from '../tools/workspace';
 import {

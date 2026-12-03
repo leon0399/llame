@@ -15,43 +15,16 @@ import { createLobstersAdapter } from './lobsters/adapter';
 import { createLumaAdapter } from './luma/adapter';
 import { createNpmAdapter } from './npm/adapter';
 import { createOsvAdapter } from './osv/adapter';
+import type {
+  NativeWebAdapterName,
+  WebAdapterDefinition,
+  WebAdapterSettingKinds,
+  WebAdapterSettings,
+} from './point';
 import { createStackexchangeAdapter } from './stackexchange/adapter';
 import { createSubstackAdapter } from './substack/adapter';
 import { createTelegramAdapter } from './telegram/adapter';
 import { createWikipediaAdapter } from './wikipedia/adapter';
-
-type NativeWebAdapterName = NativeWebAdapterConfig['use'];
-
-/** What an operator may give a built-in adapter, once the loader resolved it. */
-export type WebAdapterSettings = {
-  /** A credential: a whole-value interpolation token, joined to the
-   *  redaction set. */
-  readonly token?: string;
-  /** Canonical lowercase hostnames without a port. */
-  readonly hosts?: ReadonlyArray<string>;
-};
-
-/** The settings an adapter takes, and how the loader parses each. */
-export type WebAdapterSettingKinds = {
-  readonly token?: 'secret';
-  readonly hosts?: 'hostnames';
-};
-
-/**
- * One built-in web adapter. The table below is the only list of them: the
- * names, the defaults, the settings the loader parses, and the factory all
- * derive from it, and every built-in is on unless the operator turns it off.
- */
-export type WebAdapterDefinition<
-  Name extends NativeWebAdapterName = NativeWebAdapterName,
-> = {
-  /** The adapter's name in `tools.webAdapters`, and its id. */
-  readonly name: Name;
-  readonly settings: WebAdapterSettingKinds;
-  /** The enabled adapter's entry, from its resolved settings. */
-  entry(settings: WebAdapterSettings): NativeWebAdapterConfig;
-  create(config: NativeWebAdapterConfig): WebAdapter;
-};
 
 function define<Config extends NativeWebAdapterConfig>(spec: {
   readonly name: Config['use'];

@@ -3,9 +3,9 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
-import { parseMediaLocator } from '../media/media-locator';
-import type { ToolMediaStore } from '../media/tool-media-store';
-import type { ToolResult } from './types';
+import type { ToolResult } from '../tools/types';
+import { parseMediaLocator } from './media-locator';
+import type { ToolMediaStore } from './tool-media-store';
 
 function refusal(type: string, message: string): ToolResult {
   return { status: 'error', type, message };

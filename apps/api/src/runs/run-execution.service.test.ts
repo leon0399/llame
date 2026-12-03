@@ -44,7 +44,7 @@ import {
 } from '../testing/machine-files-peer';
 import { MachineConnector } from '../machines/machine-connector.service';
 import * as machineWorkspace from './machine-workspace';
-import { parseMachineLocator } from '../machines/machine-locator';
+import { parseMachineLocator } from '../locators/machine-locator';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { createGitProducer } from '../git-state/git-context-producer';
 import { createGitItem } from '../git-state/git-item';

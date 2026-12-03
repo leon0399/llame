@@ -13,7 +13,7 @@ import {
   type LocatorIdentity,
   selectorRefusalMessage,
   type LocatorParseFailure,
-} from '../locator-spelling';
+} from '../../locators/locator-spelling';
 
 /**
  * A web locator the tool will request: the canonical URL text with the

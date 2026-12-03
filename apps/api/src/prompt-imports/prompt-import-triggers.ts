@@ -18,7 +18,7 @@ import { KNOWLEDGE_LOCATOR_SCHEME } from '../knowledge/knowledge-locator';
 import {
   isMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import type { PromptImportTrigger } from '../runs/in-run-context-items';
 
 /** Which worlds the Run may load instruction files in. */

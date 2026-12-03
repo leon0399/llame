@@ -1,7 +1,7 @@
 import { type Db } from '../db/tenant-db.service';
 import { ProjectLinksRepository } from '../projects/project-links.repository';
 import { type StartLocationSource } from '../projects/start-location';
-import { parseMachineLocator } from '../machines/machine-locator';
+import { parseMachineLocator } from '../locators/machine-locator';
 import { type MachineStatusView } from '../machines/machines-status';
 import { type ExecutorTarget } from '../machines/executor-git.service';
 

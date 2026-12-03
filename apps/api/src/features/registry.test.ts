@@ -124,6 +124,51 @@ describe('installFeatures', () => {
     expect(() => defineExtensionPoint<number>('p')).toThrow('already defined');
   });
 
+  it('lets a point validate against another point before either is frozen', async () => {
+    const { contribute, defineExtensionPoint, defineFeature, installFeatures } =
+      await fresh();
+
+    const known = defineExtensionPoint<string>('known');
+
+    const uses = defineExtensionPoint<string>('uses', {
+      validate: (values) => {
+        for (const value of values) {
+          if (!known.staged().includes(value))
+            throw new Error(`unknown ${value}`);
+        }
+      },
+    });
+
+    expect(() =>
+      installFeatures([
+        defineFeature({ id: 'a', contributes: [contribute(uses, 'x')] }),
+        defineFeature({ id: 'b', contributes: [contribute(known, 'x')] }),
+      ]),
+    ).not.toThrow();
+  });
+
+  it('rejects a contribution another point never received', async () => {
+    const { contribute, defineExtensionPoint, defineFeature, installFeatures } =
+      await fresh();
+
+    const known = defineExtensionPoint<string>('known');
+
+    const uses = defineExtensionPoint<string>('uses', {
+      validate: (values) => {
+        for (const value of values) {
+          if (!known.staged().includes(value))
+            throw new Error(`unknown ${value}`);
+        }
+      },
+    });
+
+    expect(() =>
+      installFeatures([
+        defineFeature({ id: 'a', contributes: [contribute(uses, 'x')] }),
+      ]),
+    ).toThrow('unknown x');
+  });
+
   it('lets a point reject its own contributions and stays uninstalled', async () => {
     const {
       contribute,

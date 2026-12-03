@@ -21,7 +21,7 @@ import { KNOWLEDGE_LOCATOR_IDENTITY } from '../../knowledge/knowledge-locator';
 import {
   formatMachineLocator,
   MACHINE_LOCATOR_IDENTITY,
-} from '../../machines/machine-locator';
+} from '../../locators/machine-locator';
 import { SKILL_LOCATOR_IDENTITY } from '../../skills/skill-locator';
 import { MEDIA_LOCATOR_SCHEME } from '../../media/media-locator';
 import { isValidSkillName } from '../../skills/skill-name';
@@ -55,7 +55,7 @@ import {
   resolveMachineScope,
   type MachineGrepScope,
 } from './grep-machine';
-import { decodeFileAlias, isFileAlias } from '../file-alias';
+import { decodeFileAlias, isFileAlias } from '../../locators/file-alias';
 import {
   invalidPathResult,
   selectorColonResult,
@@ -69,7 +69,7 @@ import {
   type ScopeOutcome,
 } from './grep-scope-shape';
 import { resolveSkillPackage } from './grep-skill-package';
-import { type LocatorIdentity } from '../locator-spelling';
+import { type LocatorIdentity } from '../../locators/locator-spelling';
 import { type ToolContext } from '../types';
 import {
   literalTargetPath,

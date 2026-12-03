@@ -8,7 +8,7 @@ import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import { MachineConnector } from '../machines/machine-connector.service';
 import {
   CheckoutRegistrationService,

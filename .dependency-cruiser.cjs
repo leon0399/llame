@@ -43,7 +43,7 @@ const CORE_FILES = [
 
 // Code that belongs to one specific tool: its entry, its helpers, its folder.
 const TOOL_CODE = [
-  `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|web-read|native-files|media-read|stop|wait)(?:[-./]|$)`,
+  `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|web-read|native-files|stop|wait)(?:[-./]|$)`,
   `^${SRC}/knowledge/knowledge-tools[-./]`,
 ];
 

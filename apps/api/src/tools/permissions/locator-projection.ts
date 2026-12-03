@@ -9,9 +9,9 @@ import {
   type LocatorContext,
   resolveMachinePath,
 } from '../../machines/workspace-path';
-import { isFileAlias, decodeFileAlias } from '../file-alias';
-import { locatorIdentityOf } from '../locator-identity';
-import { selectorFreeText } from '../locator-spelling';
+import { isFileAlias, decodeFileAlias } from '../../locators/file-alias';
+import { locatorIdentityOf } from '../../locators/locator-identity';
+import { selectorFreeText } from '../../locators/locator-spelling';
 
 /**
  * Tools whose `path` is a logical resource locator for policy. `enter_workspace`

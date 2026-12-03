@@ -2,7 +2,7 @@ import { ExecutorGitError } from '../../machines/executor-git-error';
 import {
   formatMachineLocator,
   isMachineLocator,
-} from '../../machines/machine-locator';
+} from '../../locators/machine-locator';
 import { type ExecutorTarget } from '../../machines/executor-git.service';
 import { type WorkspaceAuthority } from './workspace-binding';
 import {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import {
   formatMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 
 /**
  * The three Skill sources of a Workspace root, from lowest to highest
