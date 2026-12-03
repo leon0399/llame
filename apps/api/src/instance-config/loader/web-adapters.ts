@@ -14,7 +14,7 @@ import {
 } from '@workspace/config-interpolation';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import { compileRegexMatcher } from '../../tools/permissions';
-import { parseRewriteTarget } from '../../tools/web-read/adapters/rewrite-target';
+import { parseRewriteTarget } from '../../tools/web-read';
 import {
   INTERPOLATION_TOKEN_SYNTAX,
   type LoaderContext,

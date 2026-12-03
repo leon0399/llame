@@ -16,7 +16,7 @@ import { type ToolActivityOrigin } from '../tool-activity-origin';
 import { type PermissionDecision } from '../../db/schema';
 import { RunEventsRepository } from '../runs-repository';
 import { nativeReadTool } from '../../tools/native-files';
-import { type DerivedDecisionRecord } from '../../tools/web-read/admission';
+import { type DerivedDecisionRecord } from '../../tools/web-read';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { KnowledgeToolRuntimeResolver } from '../../knowledge/knowledge-tool-runtime-resolver';

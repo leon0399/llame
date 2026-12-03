@@ -19,8 +19,6 @@ const KNOWN_DEEP_IMPORT_TARGETS = [
   "search/core",
   "search/operations",
   "testing/machine-sshd",
-  "tools/web-read",
-  "tools/web-search",
 ];
 
 // Subfolders of apps/api/src/tools that other tools files still enter

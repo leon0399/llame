@@ -19,7 +19,7 @@ import { type ToolResult } from '../tools/types';
 import {
   isDerivedLocatorKind,
   type DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../tools/web-read';
 import type {
   PermissionClauseReference,
   PermissionDecision,

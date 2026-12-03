@@ -271,7 +271,7 @@ import { type CompiledPolicy } from '../tools/permissions';
 import {
   type DerivedDecision,
   type DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../tools/web-read';
 
 import {
   ORIGIN_INSTRUCTIONS,

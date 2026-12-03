@@ -85,7 +85,7 @@ import {
 import { resolveConfigPath } from '../../instance-config/config-loader';
 import { toContextCheckpoint } from '../../chats/context-item-producers';
 import { toStoredMessages } from '../../compaction/compaction';
-import { webSearchEngineItems } from '../../tools/web-search/catalog';
+import { webSearchEngineItems } from '../../tools/web-search';
 
 /**
  * Resolves everything one execution attempt sends before its first model

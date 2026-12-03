@@ -34,7 +34,7 @@ import { bashTool } from '../tools/bash';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
-import { webSearchTool } from '../tools/web-search/tool';
+import { webSearchTool } from '../tools/web-search';
 import { fakeResolveSelection } from '../testing/fake-model-selection';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { createProtocolPeer } from '../testing/machine-protocol-peer';
@@ -57,7 +57,7 @@ import {
   createAddressAdmission,
   createDerivedAdmission,
   type DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../tools/web-read';
 import {
   nativeEditTool,
   nativeReadTool,

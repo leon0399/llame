@@ -54,7 +54,7 @@ import {
 } from '../skills/skill-locator';
 import { parseSshLocator, SSH_SCHEME } from '../ssh/ssh-locator';
 import { decodeFileAlias, isFileAlias } from '../tools/file-alias';
-import { splitWebSelector, stripFragment } from '../tools/web-read/locator';
+import { splitWebSelector, stripFragment } from '../tools/web-read';
 
 import {
   escapeXmlAttribute,

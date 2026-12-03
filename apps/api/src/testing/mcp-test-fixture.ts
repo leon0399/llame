@@ -8,7 +8,7 @@ import {
 
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { requestUrl, type CapturedRequest } from './web-search-fetch';
-import { type VendorFetch } from '../tools/web-search/http';
+import { type VendorFetch } from '../tools/web-search';
 
 type FixtureResponseBase = {
   readonly status?: number;
