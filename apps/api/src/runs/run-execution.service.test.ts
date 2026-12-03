@@ -30694,13 +30694,17 @@ describe('RunExecutionService compaction completion', () => {
     });
 
     mockCompactionCompletionFence(execution, fenced);
-    Object.defineProperty(execution.service, 'finishRunInTransaction', {
-      value: vi.fn().mockResolvedValue({
-        outcome: 'lost',
-        assistantMessage: undefined,
-        promoted: undefined,
-      }),
-    });
+    Object.defineProperty(
+      execution.service['runSettlement'],
+      'finishRunInTransaction',
+      {
+        value: vi.fn().mockResolvedValue({
+          outcome: 'lost',
+          assistantMessage: undefined,
+          promoted: undefined,
+        }),
+      },
+    );
 
     const result = await execution.service.completeCompactionRun({
       runId,
@@ -30735,13 +30739,17 @@ describe('RunExecutionService compaction completion', () => {
     });
 
     mockCompactionCompletionFence(execution, fenced);
-    Object.defineProperty(execution.service, 'finishRunInTransaction', {
-      value: vi.fn().mockResolvedValue({
-        outcome: 'won',
-        assistantMessage: undefined,
-        promoted: run,
-      }),
-    });
+    Object.defineProperty(
+      execution.service['runSettlement'],
+      'finishRunInTransaction',
+      {
+        value: vi.fn().mockResolvedValue({
+          outcome: 'won',
+          assistantMessage: undefined,
+          promoted: run,
+        }),
+      },
+    );
 
     const result = await execution.service.completeCompactionRun({
       runId,
@@ -31847,7 +31855,7 @@ describe('RunExecutionService quota resume boundaries', () => {
     });
     const reply = { ...assistantMessage, id: 'resumed-final-reply' };
     vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['runSettlement']),
       'finishRun',
     ).mockResolvedValue({ outcome: 'won', assistantMessage: reply });
 
@@ -31889,7 +31897,7 @@ describe('RunExecutionService quota resume boundaries', () => {
       publishCheckpoint: vi.fn(),
     });
     vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['runSettlement']),
       'finishRun',
     ).mockResolvedValue({ outcome: 'errored', assistantMessage: undefined });
 
