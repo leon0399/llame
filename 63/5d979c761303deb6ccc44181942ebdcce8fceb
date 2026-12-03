@@ -1,0 +1,9 @@
+apps/api/src/runs/execution/model-call-step-start.ts
+  8b72a65c2e5f6f97 1-5,7-8,11-15,17-47,49-79,81-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "635d979c761303deb6ccc44181942ebdcce8fceb",
+  "prompts": {}
+}
