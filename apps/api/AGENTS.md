@@ -107,8 +107,8 @@ A family of built-in capabilities is configured as a map keyed by name, as
 `tools.webAdapters` is. `false` turns one built-in off, and `true` or a
 settings object turns it on. A name that is not built in declares a new
 instance and states its kind with `use`. `false` for the whole map turns the
-family off. An unknown name fails startup. No shared helper exists until a
-third family needs one.
+family off. A name that is neither built in nor an object that sets `use` fails
+startup. No shared helper exists until a third family needs one.
 
 Provider accounts own credentials, headers, and destinations. The loader
 resolves each model's `wire` from its explicit override or the account's kind

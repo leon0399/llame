@@ -466,7 +466,7 @@
     },
   },
 
-  // Allowlisting a native tool (read, edit, write, grep, bash) requires this Machine.
+  // read, edit, write, grep, bash, Workspace entry, and stop need this Machine.
   // docs/product/operator/machines.md
   // "machines": { "local": "host", "default": "host", "hosts": { "host": {} } },
 }
