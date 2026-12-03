@@ -66,8 +66,8 @@ Absolute-path access and `bash` need a configured Machine, named in the
 `machines.local` names the Machine this process hosts, and its entry needs no
 `destination`. `machines.default` is the Machine an unbound Chat uses. Startup
 fails when either names no entry, when `default` is not this process's `local`
-and has no `destination`, when `tools.nativeExecutorId` is present, and when a
-native tool is allowlisted without `default`. See [Machines](machines.md) for
+and has no `destination`, and when `tools.nativeExecutorId` is present. Without
+`default`, the native tools are not offered and startup still succeeds. See [Machines](machines.md) for
 the full field list and the child daemon.
 
 A host `read`, `edit`, `write`, or `grep` runs through the host Machine's daemon
@@ -89,16 +89,15 @@ that served every host path. The development API runs
 registers the repository's parent directory and the operating system's
 temporary directory for the development host Machine.
 
-`kb://` locators need only a configured `knowledge.root`; `tools.allowed` still
-gates each tool id. Startup still requires `machines.default` when `read`,
-`edit`, or `write` is allowlisted, so a Knowledge-only deployment declares the
-host Machine too. A `kb://` call never contacts it.
+`kb://` locators need only a configured `knowledge.root`; the native tools
+are offered only when `machines.default` is configured, so a Knowledge-only
+deployment declares the host Machine too. A `kb://` call never contacts it.
 
 `ssh://` locators need the top-level `ssh` section, described in
 [SSH locators](ssh.md), and no Machine. A process with the section and a
-native tool allowlisted still declares `machines.default`, and a bare path then
-runs on that Machine. `tools.allowed` and the `read` and `bash` permission
-groups still decide every `ssh://` call. `read` accepts an `ssh://` path and
+native tool offered still declares `machines.default`, and a bare path then
+runs on that Machine. The `read` and `bash` permission groups still decide
+every `ssh://` call. `read` accepts an `ssh://` path and
 `bash` accepts one as its `cwd`, which runs the
 command on that host; `edit` and `write` refuse it with
 `unsupported_operation`, and `enter_workspace` refuses it with `invalid_path`.
@@ -140,8 +139,8 @@ daemon's job limit.
 ## `grep`
 
 `grep` searches file contents. It is read-only and records no native attempt.
-It needs its own `tools.allowed` entry. Startup requires `machines.default`
-when `grep` is allowlisted, so a Machine backend can always serve. A `kb://`
+It is offered only when `machines.default` is configured, so a Machine backend
+can always serve. A `kb://`
 or `skill://` scope needs no Machine.
 
 A path scope runs on the current Machine's daemon, inside that Machine's
@@ -296,7 +295,8 @@ It starts no Workspace MCP server. It is not an egress or exfiltration control:
 
 Treat `bypass` as a destructive operator choice. A fetched page can steer the
 model into any tool call in the admitted catalog, including calls that the
-normal `tools.permissions` policy rejects. Entering a Workspace whose path would
+normal `tools.permissions` policy rejects. `bypass` evaluates no group, so every
+offered built-in tool is callable. A tool that is not offered stays uncallable. Entering a Workspace whose path would
 normally be rejected also starts its Workspace MCP servers; they run unsandboxed
 as the `stead` user. Enabling `bypass` therefore exposes every authenticated
 user to prompt-injection and Workspace MCP risks; keep it off unless that
@@ -308,9 +308,8 @@ What an effective mode admits and records for one Run is documented in
 ## Workspace entry
 
 `enter_workspace` and `exit_workspace` are Machine capability tools. Both
-require `machines.default`, their own `tools.allowed` entry, and their own
-`tools.permissions` group. Startup fails when either is allowlisted without
-`machines.default`.
+require `machines.default` to be offered, and their own `tools.permissions`
+group. Without `machines.default`, neither is offered.
 
 The recommended policy in `apps/api/stead.config.jsonc.example` uses an
 operator-edited `enter_workspace.path` field allow such as
@@ -361,10 +360,10 @@ A tool result too large for the model-facing bound is stored as a Chat
 resource and read back with `artifact://<toolName>-<n>`; see
 [artifact](../reference/locators/artifact.md). The store is Postgres, so the
 scheme needs no Machine and no `bash`: `read` serves it whenever it
-is allowlisted and its `read` group admits the locator. With a whole-tool allow
+is offered and its `read` group admits the locator. With a whole-tool allow
 on `read` that is every artifact read; a field-allow group must also name
 `^artifact://`, as it must name `^media://`, or the read is rejected as
-`no_allow` before any lookup. The canonical allowlist is in
+`no_allow` before any lookup. The canonical clause list is in
 [tool-call permissions](tool-call-permissions.md).
 
 One byte bound applies to every stored part. It is a positive integer from
@@ -389,7 +388,7 @@ try, never which rows it may see.
 
 ### Host files
 
-When `bash` is in `tools.allowed` and the process has a `machines.local`
+When `bash` is offered and the process has a `machines.local`
 Machine, each artifact part is also a file on that Machine, and the spilled
 result's notice names the directory as a canonical `machine://` locator. The
 layout, the notice wording, and the refusal of
@@ -422,7 +421,7 @@ At worker start and at each attempt start, the worker removes every Chat
 directory on that host that no attempt reconciled for seven days. The
 attempt-start sweep runs in the background, so it never delays the attempt.
 That is how the directory of a deleted Chat goes away; a live Chat gets its
-files back at its next reconcile. A worker that does not allowlist `bash`
+files back at its next reconcile. A worker that does not offer `bash`
 never sweeps.
 
 ## Credential redaction in bash output

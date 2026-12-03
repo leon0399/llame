@@ -363,8 +363,8 @@ cannot be decoded, fails `unsupported_media_type`. Neither falls back to text.
 `machine://` needs no separate Machine configuration beyond the entry it names:
 the operator declares the Machines and
 pins their SSH host keys, and the feature is absent without that configuration;
-see [machine](../locators/machine.md). Startup requires `machines.default` for
-any allowlisted native tool, because a bare path needs a current Machine.
+see [machine](../locators/machine.md). Native tools are offered only when
+`machines.default` is configured, because a bare path needs a current Machine.
 
 A read is gated by the `read` permission group, described in
 [tool-call permissions](../../operator/tool-call-permissions.md#matching). That

@@ -41,7 +41,7 @@ turns. See [PDF reads](../tools/read.md#pdf-result).
 
 The id resolves under tenant enforcement against the Run owner only. A
 `media://` read needs no Machine and no Knowledge root: a process that
-allowlists `read` serves it, gated by the `read` permission group, which matches
+offers `read` serves it, gated by the `read` permission group, which matches
 the locator without its selector. A domain-restricted `read` group admits it
 only with a `^media://` allow; see
 [tool-call permissions](../../operator/tool-call-permissions.md). The locator is

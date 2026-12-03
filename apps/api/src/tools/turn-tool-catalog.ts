@@ -334,7 +334,11 @@ function candidateIsAllowlisted(
 ): boolean {
   return candidate.source.type === 'code_owned'
     ? matchesCodeOwnedToolId(id, allowedRules)
-    : matchesAllowedToolId(id, allowedRules);
+    : matchesAllowedToolId(
+        id,
+        allowedRules,
+        candidate.source.workspace === true,
+      );
 }
 
 function collidingToolEntries(

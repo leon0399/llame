@@ -17,24 +17,28 @@ behavior:
 
 # Tool-call permissions
 
-`tools.permissions` decides, per submitted call, whether an already-admitted
-tool may execute. It is separate from `tools.allowed`: the allowlist controls
-which tools are advertised and executable at all; permission rules never hide
-or expose a tool. This document is the operator reference for the shipped
+`tools.permissions` decides, per submitted call, whether an offered tool may
+execute. Stead offers every tool unless the operator fully denies it or its
+prerequisite is not configured. A group whose value is `false`, or whose
+`reject` is `true`, fully denies the tool: it is not offered and is
+uncallable in every permission mode, including `bypass`. Other rules decide
+each call and never hide a tool. This document is the operator reference for the shipped
 `tool-call-permissions` behavior.
 
 ## Configuration
 
 Add permission groups under `tools.permissions`, keyed by an exact tool id. A
 group is matched only when its key equals the executing tool's canonical id;
-an unknown or no-longer-configured key (for example one left behind after an
-MCP server change) is accepted at startup and simply never matches, so it does
-not fail boot. Keys are not wildcards.
+an unknown or no-longer-configured key (for example one left behind after a
+tool is removed) is accepted at startup and simply never matches. A key that
+starts with `mcp__` must be a valid MCP tool id or an `mcp__<server>__*`
+namespace, or startup fails. Such a key also offers that tool or namespace,
+which is how you opt in a Workspace-declared MCP server. Keys are not
+wildcards: an `mcp__<server>__*` key offers its namespace and matches no call.
 
 ```json
 {
   "tools": {
-    "allowed": ["bash", "read", "write", "mcp__docs__fetch"],
     "permissions": {
       "bash": {
         "allow": true,
@@ -47,7 +51,8 @@ not fail boot. Keys are not wildcards.
         "allow": [{ "field": "path", "regex": "^kb://SPACE/notes/" }],
         "reject": [{ "allFields": true, "literal": "PRIVATE_MARKER" }]
       },
-      "mcp__docs__fetch": { "allow": true }
+      "mcp__docs__fetch": { "allow": true },
+      "web_search": false
     }
   }
 }
@@ -57,7 +62,8 @@ Each group has optional `allow` and `reject`. Each is `true` (whole-tool) or an
 array of clauses. A clause contains exactly one matcher (`literal` or `regex`)
 and exactly one target (`field`, a top-level string argument property, or
 `allFields: true`). `allFields` is valid only under `reject`. An empty array or
-an omitted matcher matches nothing; `false` is invalid.
+an omitted matcher matches nothing; `false` is invalid inside a group. A whole
+group may be `false`, which fully denies the tool and keeps no group.
 
 ## Decision order
 
@@ -171,7 +177,7 @@ the text: `read /srv/.env:raw` on `devl` is matched as
 A worktree entry that creates a worktree copies the files that the source
 checkout's `.worktreeinclude` file selects. The creation decisions authorize
 that copy. The daemon does not call the `read` or `write` groups for each file,
-and the allowlist needs no extra entry. A `read` reject on the source path
+and no extra entry is needed. A `read` reject on the source path
 therefore does not stop the copy. A file such as `.env` can land in the new
 worktree even when `read` rejects it at the source.
 
@@ -191,6 +197,10 @@ copying](../../adr/2026-11-28-worktree-creation-authorizes-environment-copying.m
 for the reason.
 
 ## Bypass
+
+A `bypass` Run evaluates no group, so every offered built-in tool is callable.
+A tool that is not offered, because `tools.permissions` fully denies it or its
+prerequisite is not configured, stays uncallable.
 
 An effective `bypass` mode also admits an instruction import's canonical-path
 `read` evaluation when it differs from the resolved path. The first page read

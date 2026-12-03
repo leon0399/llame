@@ -19,13 +19,16 @@ boundaries, and traps. DB work follows [`src/db/AGENTS.md`](src/db/AGENTS.md).
 
 Each feature owns one Nest module and exports services consumers need; never
 re-provide them. `RunExecutionService` stays transport-neutral. The current
-tool gate admits allowlisted tools, then applies `tools.permissions` per call;
+tool gate admits offered tools (all but those fully denied in
+`tools.permissions`), then applies `tools.permissions` per call;
 code-owned host tools still require the exact configured native file capability,
-and allowlisted alpha host `bash` stays under the same
+and offered alpha host `bash` stays under the same
 `tools.nativeExecutorId` gate. Native mutations require durable pre-effect
 fencing. Native `read` also fetches an absolute `http://` or `https://` locator
-through the API process's own outbound HTTP, so `read` is advertised whenever
-`tools.allowed` names it and a web locator binds no executor identity. Every
+through the API process's own outbound HTTP, and a web locator binds no
+executor identity. `read` is still a native tool, so it is offered only when
+`machines.default` is configured and `tools.permissions.read` is neither
+`false` nor a whole-tool reject. Every
 derived locator — a redirect hop, an announced alternate, a suffix candidate,
 or an `llms.txt` candidate — is admitted through the `read` permission group
 before its request. Every resolved address is also judged against the `read`
@@ -284,8 +287,9 @@ items, read observations, and historical prompt receipts intact.
   invoking the recorded operation again (open calls use durable results where
   present).
 - MCP config supports stdio and Streamable HTTP. MCP tools are classified
-  `unverified`; exact IDs and `mcp__<server>__*` wildcards select allowlisted
-  source identities, and each call needs an applicable `tools.permissions`
+  `unverified`; a configured server offers its operator-sourced tools, and an
+  exact ID or `mcp__<server>__*` key in `tools.permissions` offers any source
+  (the only way to offer a Workspace server's tools), and each call needs an applicable `tools.permissions`
   group. Remote metadata grants no authority.
 - Stdio children receive only the SDK base env plus declared `env`, run
   unsandboxed as Stead, and have bounded/sanitized stderr. Only interpolated
@@ -313,7 +317,7 @@ provider. Removing an embedding model does not delete vectors; prune explicitly.
 `search_conversations` supports two modes (content keyword search with optional
 time ranges, and timeline activity-pointer discovery) and always returns
 canonical results; HTTP admission and every `runs` consumer enforce projection
-coverage. Chat history reads use independently allowlisted `read` with `chat://` locators. See
+coverage. Chat history reads use `read` with `chat://` locators. See
 [the runbook](../../docs/product/operator/conversation-recall.md) and the
 chat-search/search-projection/conversation-read OpenSpecs.
 

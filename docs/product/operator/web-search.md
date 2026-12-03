@@ -17,9 +17,11 @@ Supported operator engines are `brave`, `deepseek`, `exa`, `exa-mcp`,
 
 ## Enabling
 
-Both gates are required:
+Two things are required:
 
-1. Add the exact `web_search` id to `tools.allowed`.
+1. Configure `webSearch`. Without it, `web_search` is not offered and startup
+   still succeeds. Set `tools.permissions.web_search` to `false` to withhold the
+   tool even when `webSearch` is configured.
 2. Add a `web_search` group under `tools.permissions`.
    A whole-tool allow is simplest; reject clauses can veto queries containing data the instance must not send:
 
@@ -40,7 +42,7 @@ Both gates are required:
 }
 ```
 
-Permission is decided before an engine request; rejection is the ordinary permission error and sends no query. See [tool-call permissions](tool-call-permissions.md) for matching/order. Allowlisting without `webSearch.chain` is a startup failure naming that path; configuring `webSearch` without the allowlist loads but does not advertise/expose the tool.
+Permission is decided before an engine request; rejection is the ordinary permission error and sends no query. See [tool-call permissions](tool-call-permissions.md) for matching/order. A `webSearch` section without `webSearch.chain` is a startup failure naming that path.
 
 ## Result removal
 

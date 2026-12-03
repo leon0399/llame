@@ -965,9 +965,10 @@ top-level `models` array. The settings also include `runs.maxOutputTokens`, `run
 `runs.timeoutSeconds` has the default `null`, which means no wall-clock budget. Another value MUST be
 a positive integer of seconds below the Run execution ceiling of `durable-runs`.
 
-In the `tools` namespace, `tools.allowed` has the default empty list, which means no tools. The
-system fails closed. `tools.permissions` has the default explicit portable code-owned policy, and it
-does not change availability. `tools.maxStepsPerRun` has the default `null`, which means no step cap.
+In the `tools` namespace, the loader derives the offered-tool list, as the requirement "The loader
+derives the offered-tool list" defines. `tools.permissions` has the default explicit portable
+code-owned policy, and it decides each call. It changes availability only through a full denial.
+`tools.maxStepsPerRun` has the default `null`, which means no step cap.
 Another value MUST be a positive integer. `tools.callTimeoutSeconds` has the default 120.
 
 An absent `tools.webAdapters` MUST enable every built-in web adapter. The value `false` MUST enable no adapter. An
@@ -976,10 +977,6 @@ object MUST map adapter names to their settings.
 The `mcpServers` object has the default empty object, which means no MCP servers. Its entries have a
 `type` discriminator, and each is a remote Streamable HTTP server or a local stdio server. An absent
 `knowledge.root` means no local Knowledge capability. `knowledge.root` is an absolute path.
-
-`tools.allowed` MUST accept registered code-owned ids, exact canonical MCP ids, and the wildcard form
-`mcp__<server>__*`. The wildcard is valid for any grammar-valid MCP server id, also when no server
-with that id is configured.
 
 The settings of a provider connection MUST be `providers[]` entries. The `OPENAI_BASE_URL` and
 `OPENAI_API_KEY` variables stay valid as interpolation inputs, such as `{env:OPENAI_API_KEY:-}`. The
@@ -1017,12 +1014,6 @@ instance setting.
 - **THEN** it reads them from the `providers[]` entry of the model, whose `key` and `baseUrl` can interpolate `{env:…}` and `{path:…}`
 - **AND** it does not read `OPENAI_API_KEY` or `OPENAI_BASE_URL` as bare variables
 
-#### Scenario: Tools allowlist resolves from the file
-
-- **WHEN** the file sets `tools.allowed` to registered code-owned ids, exact canonical MCP ids, or wildcards for grammar-valid server ids
-- **THEN** the admitted tools that match exactly can become eligible for Runs under the gates of `tool-calling`
-- **AND** each MCP call still needs authorization from `tools.permissions`
-
 #### Scenario: MCP servers resolve from the file
 
 - **WHEN** the file declares entries in the top-level `mcpServers` object
@@ -1034,15 +1025,18 @@ instance setting.
 - **THEN** it is the process-local root for trusted stable-ID child resolution
 - **AND** an absent `knowledge` namespace keeps Knowledge provisioning and tools unavailable
 
-#### Scenario: Absent tools namespace means no tools
+#### Scenario: Absent tools namespace offers the code-owned tools
 
 - **WHEN** the file does not set the `tools` namespace
-- **THEN** the allowlist is empty, and the system advertises and executes no tool
+- **THEN** every code-owned tool whose prerequisite is configured is offered
+- **AND** each call still needs an allowing permission group
 
-#### Scenario: MCP servers without an allowlist expose no tools
+#### Scenario: A configured MCP server needs no tools key
 
-- **WHEN** the file configures `mcpServers` and omits `tools.allowed`
-- **THEN** the servers can connect or start, and the system advertises and executes no discovered tool
+- **WHEN** the file configures `mcpServers` and sets no `tools` key
+- **THEN** the servers can connect or start, and `mcp__<server>__*` is offered for each operator-sourced candidate
+- **AND** a Workspace-declared server with the same id is not offered
+- **AND** each discovered tool call still needs an allowing permission group
 
 #### Scenario: Absent web adapter setting enables every built-in adapter
 
@@ -1057,7 +1051,7 @@ instance setting.
 
 ### Requirement: Operator tool permissions compile before process startup completes
 
-The configuration SHALL accept optional `tools.permissions` under the closed published schema. When omitted, the system SHALL create no permission groups, so every call is rejected; the shipped example documents the recommended portable map. There is no built-in fallback policy. A supplied map SHALL be the complete effective policy without merging; an explicit empty map SHALL reject all calls. Every `tools.permissions` evaluation in this capability governs an attempt whose effective permission mode is `default`; a `bypass` attempt evaluates no permission group, as `tool-call-permissions` defines. It SHALL use the groups, clauses, matching syntax, and bounds defined by `tool-call-permissions`. Unknown or no-longer-configured permission keys SHALL be accepted and simply never match, so an MCP server change does not fail startup; malformed clauses, all-fields allow clauses, and invalid or unsupported regex SHALL fail startup before serving requests or claiming jobs. Diagnostics SHALL identify configuration locations and static reasons without printing patterns, resolved values, or matched input. Permission strings SHALL follow the existing single-pass interpolation and doubled-opening-brace escaping contract.
+The configuration SHALL accept optional `tools.permissions` under the closed published schema. When omitted, the system SHALL create no permission groups, so every call is rejected; the shipped example documents the recommended portable map. There is no built-in fallback policy. A supplied map SHALL be the complete effective policy without merging; an explicit empty map SHALL reject all calls. Every `tools.permissions` evaluation in this capability governs an attempt whose effective permission mode is `default`; a `bypass` attempt evaluates no permission group, as `tool-call-permissions` defines. It SHALL use the groups, clauses, matching syntax, and bounds defined by `tool-call-permissions`. Unknown or no-longer-configured permission keys SHALL be accepted and simply never match, so an MCP server change does not fail startup, except that a key beginning with `mcp__` SHALL be a valid MCP tool id or namespace key as the requirement "The loader derives the offered-tool list" defines; malformed clauses, all-fields allow clauses, and invalid or unsupported regex SHALL fail startup before serving requests or claiming jobs. Diagnostics SHALL identify configuration locations and static reasons without printing patterns, resolved values, or matched input. Permission strings SHALL follow the existing single-pass interpolation and doubled-opening-brace escaping contract.
 
 #### Scenario: A no-longer-configured permission key does not fail startup
 
@@ -1067,16 +1061,16 @@ The configuration SHALL accept optional `tools.permissions` under the closed pub
 
 #### Scenario: Omitted permissions reject calls
 
-- **WHEN** an otherwise valid configuration lists a tool in `tools.allowed` and omits `tools.permissions`
+- **WHEN** an otherwise valid configuration omits `tools.permissions`
 - **THEN** startup succeeds and the existing catalog remains available
-- **AND** a call to any advertised tool is rejected because no group exists
+- **AND** a call to any offered tool is rejected because no group exists
 - **AND** an MCP tool is likewise rejected
 
 #### Scenario: Explicit empty policy disables execution
 
 - **WHEN** an operator supplies `tools.permissions: {}`
 - **THEN** no built-in permission groups are inherited
-- **AND** available tools remain visible but all calls are rejected
+- **AND** offered tools remain visible but all calls are rejected
 
 #### Scenario: Invalid regex is not silently ignored
 
@@ -1186,50 +1180,104 @@ The operator-facing surface SHALL state plainly that a configured stdio server e
 - **WHEN** a stdio entry's `env` interpolation references a missing secret
 - **THEN** startup fails naming the configuration path without printing any resolved or partial value
 
-### Requirement: Tool allowlist validation distinguishes code-owned and declared dynamic ids
+### Requirement: The loader derives the offered-tool list
 
-At startup, every code-owned id in `tools.allowed` SHALL still be required to exist in the code-owned registry. An exact entry beginning with `mcp__` SHALL instead be parsed with `mcp-tool-id-v1`'s exact namespace grammar, 64-character bound, and canonical tool-segment rules, without looking up the server id in the currently configured MCP servers. The only wildcard entry SHALL be exactly `mcp__<server>__*`, where `<server>` satisfies the MCP server-id grammar and bound (1–56 ASCII letters, digits, `_`, or `-`, excluding `__`) and `*` is the entire tool segment. Startup SHALL accept an otherwise valid exact id or wildcard whether or not a matching MCP server is currently configured or discovered. It SHALL reject bare `*`, partial or mid-string globs, multiple wildcards, wildcard server names, malformed separators, noncanonical or malformed server ids, and noncanonical exact tool segments. Validation of either MCP entry form SHALL NOT depend on connecting to a server or discovering a remote tool. Any other unknown entry SHALL fail startup.
+The configuration MUST NOT accept `tools.allowed`. A file that sets it MUST fail startup. The error MUST name the replacement: every tool is offered unless `tools.permissions` fully denies it.
 
-Both exact and namespace MCP entries SHALL be eligibility predicates over the safely admitted process-local inventory supplied by a matching server. Neither form SHALL create an eligible identity when that inventory does not contain or remember one. Runtime admission and source ownership therefore remain authoritative: a matching exact id becomes available only after fresh discovery and admission. `tools.permissions` SHALL independently authorize each call, and neither allowlist entries nor MCP metadata SHALL bypass a rejecting or absent permission group.
+The loader MUST derive the resolved offered-tool list from the configuration. The list MUST contain:
 
-#### Scenario: Unknown code-owned id still fails boot
+- every registered code-owned tool, except `web_search` when `webSearch` is not configured, except `knowledge_search` when `knowledge.root` is not configured, and except the native tools (`read`, `edit`, `write`, `grep`, `bash`, `enter_workspace`, `exit_workspace`, `stop`) when `machines.default` is not configured;
+- `mcp__<server>__*` for every configured `mcpServers` entry, admitting operator-sourced candidates only;
+- every exact MCP tool id and every `mcp__<server>__*` key present in `tools.permissions`.
 
-- **WHEN** `tools.allowed` contains `not_a_real_tool`
-- **THEN** startup fails naming `tools.allowed` and the unknown id
+A missing prerequisite MUST NOT fail startup. The tool MUST NOT be offered.
 
-#### Scenario: Offline MCP tool id does not fail boot
+A tool is fully denied when its `tools.permissions.<id>` value is the literal `false`, or when its group has a whole-tool reject (`reject: true`). The loader MUST NOT offer a fully denied tool. A `false` value MUST NOT keep a permission group. A fully denied exact MCP id MUST stay hidden under an offered namespace.
 
-- **WHEN** `tools.allowed` contains `mcp__web__search`, server `web` is configured, and that server is offline
-- **THEN** startup succeeds
-- **AND** the allowlist does not fabricate an eligible or unavailable tool identity
+A key in `tools.permissions` that begins with `mcp__` MUST be an exact canonical MCP tool id or exactly `mcp__<server>__*`. Otherwise startup MUST fail naming the key. An exact id MUST follow the `mcp-tool-id-v1` grammar, 64-character bound, and canonical tool-segment rules. The `<server>` segment MUST follow the server-id grammar (1-56 ASCII letters, digits, `_`, or `-`, excluding `__`). The `*` MUST be the whole tool segment. Validation MUST NOT depend on a configured server or on discovery. A key MAY name a server that is not configured. This is how an operator offers a Workspace-declared MCP server, whose name is unknown at startup.
 
-#### Scenario: Offline MCP namespace wildcard does not fail boot
+An offered MCP entry MUST be an eligibility predicate over the safely admitted process-local inventory of a matching server. It MUST NOT create an identity that the inventory does not contain. Runtime admission and source ownership remain authoritative. `tools.permissions` MUST still authorize each call. Offering a tool MUST NOT bypass a rejecting or absent permission group.
 
-- **WHEN** `tools.allowed` contains `mcp__web__*`, server `web` is configured, and a fresh process has not successfully discovered that server
-- **THEN** startup succeeds without waiting for discovery
-- **AND** the allowlist does not fabricate any exact tool identity
+#### Scenario: A file that sets tools.allowed fails startup
 
-#### Scenario: MCP id names an undeclared server
+- **WHEN** the file sets `tools.allowed`, to any value
+- **THEN** startup fails naming `tools.allowed`
+- **AND** the error names the replacement, which is `tools.permissions.<id>` set to `false`
 
-- **WHEN** `tools.allowed` contains `mcp__playwright__search` or `mcp__playwright__*` and no MCP server named `playwright` is configured
+#### Scenario: A false permission value hides the tool
+
+- **WHEN** the file sets `tools.permissions.bash` to `false`
+- **THEN** the offered-tool list omits `bash`
+- **AND** no permission group for `bash` is kept
+
+#### Scenario: A whole-tool reject hides the tool
+
+- **WHEN** the `grep` group in `tools.permissions` has `reject: true`
+- **THEN** the offered-tool list omits `grep`
+
+#### Scenario: A missing webSearch omits web_search
+
+- **WHEN** the file has no `webSearch` section
+- **THEN** startup succeeds and `web_search` is not offered
+- **AND** every other registered tool whose prerequisite is configured is offered
+
+#### Scenario: A missing knowledge.root omits knowledge_search
+
+- **WHEN** the file has no `knowledge.root`
+- **THEN** startup succeeds and `knowledge_search` is not offered
+
+#### Scenario: A missing machines.default omits the native tools
+
+- **WHEN** the file has no `machines.default`
+- **THEN** startup succeeds and no native tool is offered
+- **AND** `web_search` and the other code-owned tools remain offered
+
+#### Scenario: A configured MCP server offers its namespace
+
+- **WHEN** the file configures the `mcpServers` entry `web`
+- **THEN** the offered-tool list contains `mcp__web__*`
+- **AND** a call to a discovered `web` tool still needs an allowing permission group
+
+#### Scenario: A permission key opts in an undeclared MCP server
+
+- **WHEN** `tools.permissions` contains `mcp__playwright__search` or `mcp__playwright__*` and no MCP server named `playwright` is configured
 - **THEN** startup succeeds without waiting for server discovery
-- **AND** neither entry fabricates an eligible or unavailable tool identity
+- **AND** the offered-tool list contains that key
+- **AND** the key creates no tool identity that discovery has not admitted
 
-#### Scenario: Malformed MCP id fails boot
+#### Scenario: A denied MCP tool is hidden under an offered namespace
 
-- **WHEN** an allowlist entry begins with `mcp__` but is neither an exact canonical MCP tool id nor the exact namespace wildcard form, including an id with an invalid server-id segment
-- **THEN** startup fails naming the malformed entry
+- **WHEN** server `web` is configured and `tools.permissions.mcp__web__delete` is `false`
+- **THEN** `mcp__web__*` is offered
+- **AND** the tool `mcp__web__delete` is not offered
 
-#### Scenario: Broad and partial wildcard forms fail boot
+#### Scenario: Offline MCP server does not fail boot
 
-- **WHEN** `tools.allowed` contains bare `*`, a wildcard server segment, a partial tool-name glob, a mid-string wildcard, or multiple wildcards
-- **THEN** startup fails naming the unsupported entry
+- **WHEN** server `web` is configured and offline
+- **THEN** startup succeeds without waiting for discovery
+- **AND** no eligible or unavailable tool identity is fabricated
+
+#### Scenario: A malformed MCP permission key fails boot
+
+- **WHEN** a `tools.permissions` key begins with `mcp__` but is neither an exact canonical MCP tool id nor the exact namespace form
+- **THEN** startup fails naming the key
+
+#### Scenario: Broad and partial wildcard keys fail boot
+
+- **WHEN** a `tools.permissions` key is `mcp__web__se*`, has a wildcard server segment, or has multiple wildcards
+- **THEN** startup fails naming the unsupported key
 
 #### Scenario: Similar server prefix does not match
 
-- **WHEN** `mcp__web__*` is configured alongside servers `web` and `webExtra`
-- **THEN** the pattern names only the canonical `web` namespace
+- **WHEN** `mcp__web__*` is offered alongside servers `web` and `webExtra`
+- **THEN** the namespace names only the canonical `web` server
 - **AND** startup validation does not treat `webExtra` as a match
+
+#### Scenario: A denied tool is uncallable under bypass
+
+- **WHEN** a tool is fully denied and a Run uses `bypass` mode
+- **THEN** the tool is not offered and no call to it can run
+- **AND** every offered built-in remains callable, because `bypass` evaluates no group
 
 ### Requirement: Embedding model catalog configuration
 
@@ -1534,7 +1582,7 @@ field MUST fail startup. The error MUST name the field.
 
 The configuration MUST accept an optional `tools.permissionModes` array under the closed published schema. Its built-in default MUST be `["default"]`. Each item MUST be one of the known mode values `"default"`, `"bypass"`, and `"read-only"`. A supplied array MUST be non-empty, MUST contain no duplicate, and MUST contain `"default"`. These cases MUST fail startup with a diagnostic that names `tools.permissionModes`. The cases are an empty array, an unknown value, a non-string item, a duplicate, and an array without `"default"`. The failure MUST occur before the process serves requests or claims jobs. Item values are literal, and the configuration MUST NOT accept interpolation tokens in them. The system MUST keep the array order as the publication order of the enabled modes.
 
-When the operator enables a mode other than `"default"`, every authenticated user can select it for their own Runs. The configuration MUST NOT provide a per-user restriction. `tools.permissionModes` MUST NOT change the meaning of `tools.allowed`, `tools.permissions`, or any other setting.
+When the operator enables a mode other than `"default"`, every authenticated user can select it for their own Runs. The configuration MUST NOT provide a per-user restriction. `tools.permissionModes` MUST NOT change the meaning of `tools.permissions` or any other setting. A tool that is not offered MUST stay uncallable in every mode.
 
 #### Scenario: Omitted modes enable only default
 
@@ -1649,19 +1697,24 @@ Each id in `webSearch.chain` and in the `engines` of an `aggregate` entry MUST n
 - **WHEN** an `aggregate` entry lists a `model-hosted` engine on a supported provider type and a `brave` engine
 - **THEN** startup succeeds
 
-### Requirement: Allowlisting web search requires a configured chain
+### Requirement: Web search requires a configured chain
 
-When `tools.allowed` contains `web_search`, startup SHALL fail unless `webSearch.chain` is configured, naming `webSearch.chain`. A configured `webSearch` without that allowlist entry SHALL load and SHALL NOT expose the tool.
+A configured `webSearch` section MUST set `webSearch.chain`. Otherwise startup MUST fail naming `webSearch.chain`. Without a `webSearch` section, `web_search` MUST NOT be offered, and startup MUST succeed. A `false` value in `tools.permissions.web_search` MUST withhold the tool when `webSearch` is configured.
 
-#### Scenario: Allowlisted without configuration
+#### Scenario: Chain missing from a configured section
 
-- **WHEN** `tools.allowed` contains `web_search` and the file has no `webSearch`
+- **WHEN** the file has a `webSearch` section without `webSearch.chain`
 - **THEN** startup fails naming `webSearch.chain`
 
-#### Scenario: Configured but not allowlisted
+#### Scenario: No webSearch section
 
-- **WHEN** `webSearch` is configured and `tools.allowed` omits `web_search`
+- **WHEN** the file has no `webSearch` section
 - **THEN** startup succeeds and no attempt declares `web_search`
+
+#### Scenario: Configured and not denied
+
+- **WHEN** `webSearch` is configured and `tools.permissions.web_search` is not `false`
+- **THEN** startup succeeds and attempts can declare `web_search`
 
 ### Requirement: New web search engine types have fixed shapes
 
@@ -2241,12 +2294,7 @@ the model id and the field. The field is server-only, and `GET /api/v1/models` M
 
 ### Requirement: The retired conversation reader is not a configuration target
 
-Startup MUST reject `conversation_read` in `tools.allowed`, `tools.promptFiles`, and `models[].toolPromptFiles`. Its error MUST identify the field and direct the operator to `read` with `chat://`. A stale permission-group key MUST remain inert under exact-id matching. It MUST NOT restore a declaration, executor, or authority.
-
-#### Scenario: Old reader allowlist fails closed
-
-- **WHEN** configuration allowlists `conversation_read`
-- **THEN** startup fails with a migration diagnostic rather than a compatibility executor
+Startup MUST reject `conversation_read` in `tools.promptFiles` and `models[].toolPromptFiles`. Its error MUST identify the field and direct the operator to `read` with `chat://`. A stale permission-group key MUST remain inert under exact-id matching. It MUST NOT restore a declaration, executor, or authority.
 
 #### Scenario: An old prompt override cannot survive retirement
 

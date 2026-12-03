@@ -26,7 +26,7 @@ The system SHALL scan the owner's stored, neutralized prompt text using the shar
 
 Each target MUST resolve as native `read` resolves it, with its selector. This includes absolute host paths, `file:` aliases, and paths relative to the bound Workspace. It includes native locator schemes except `artifact://`, `job://`, and `chat://`. Those excluded markers MUST remain prose.
 
-An unbound relative target MUST stay prose. An absolute or `file:` host target can run unbound only with `read` in `tools.allowed` and a native executor. A `kb://` target can run unbound only with `read` in `tools.allowed` and a Knowledge root.
+An unbound relative target MUST stay prose. An absolute or `file:` host target can run unbound only with `read` offered and a native executor. A `kb://` target can run unbound only with `read` offered and a Knowledge root.
 
 #### Scenario: A Workspace-relative target uses the bound Workspace
 
@@ -147,13 +147,13 @@ Each target surviving a probe or needing none (`skill://`/web) SHALL be read onc
 
 #### Scenario: Read is unavailable to prompt imports
 
-- **WHEN** `read` is absent from `tools.allowed`
+- **WHEN** `read` is not offered
 - **THEN** no prompt target is read or imported
 - **AND** no prompt-import audit event is recorded
 
 #### Scenario: Bypass admits a prompt read
 
-- **WHEN** `read` is allowlisted, a target exists, and the Run's effective permission mode is `bypass`
+- **WHEN** `read` is offered, a target exists, and the Run's effective permission mode is `bypass`
 - **THEN** the prompt-import read is admitted without evaluating the `read` group
 - **AND** its decision is recorded as bypass
 - **AND** the target is probed after bypass admission
@@ -318,13 +318,13 @@ Prompt imports SHALL run after the attempt's Workspace binding re-check and any 
 
 #### Scenario: An unbound Chat imports an absolute host file
 
-- **WHEN** an unbound Chat imports an existing absolute host file while `read` is allowlisted and a native executor is available
+- **WHEN** an unbound Chat imports an existing absolute host file while `read` is offered and a native executor is available
 - **THEN** that file's directory instruction chain loads on that accepted turn
 - **AND** no Workspace binding is required
 
 #### Scenario: An unbound Chat imports a Knowledge file without a native executor
 
-- **WHEN** an unbound Chat imports an existing `kb://` file on a process with a Knowledge root, with `read` allowlisted and no native executor
+- **WHEN** an unbound Chat imports an existing `kb://` file on a process with a Knowledge root, with `read` offered and no native executor
 - **THEN** that Space's instruction chain loads on that accepted turn
 - **AND** no native executor is required for the Knowledge trigger
 

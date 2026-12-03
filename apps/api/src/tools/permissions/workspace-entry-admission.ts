@@ -37,7 +37,7 @@ export class WorkspaceEntryAdmission {
     private readonly policy: CompiledPolicy,
   ) {}
 
-  /** Whether the operator put `enter_workspace` in `tools.allowed`. */
+  /** Whether `enter_workspace` is offered (not fully denied). */
   allowsTool(): boolean {
     return this.config.config.tools.allowed.includes(WORKSPACE_TOOL_ID);
   }

@@ -13,7 +13,7 @@ behavior:
 
 ## Enable host execution
 
-Configure `machines.default`, allowlist `bash`, and admit the command through
+Configure `machines.default`, keep `bash` offered, and admit the command through
 its permission group as described in [native files](native-files.md). The same
 permissions apply to a background command; `async` grants no extra authority.
 A host command with `async: true` returns a `job://bash-<n>` locator while the
@@ -51,13 +51,13 @@ every API and worker process on the same file.
 ## Read, wait for, and stop work
 
 The model stops jobs with the [`stop`](../reference/tools/stop.md) tool. It needs
-`stop` in `tools.allowed` beside `bash`, and its own `stop` group in
+`stop` offered beside `bash`, and its own `stop` group in
 `tools.permissions`; the recommended portable map allows it. A `read-only` Run
 refuses it.
 
 The [`wait`](../reference/tools/wait.md) tool accepts 1–16 record locators from
 the current Chat and an optional timeout from 1 to 3,600 seconds (default one
-hour). Add `wait` to `tools.allowed` and its own `wait` permission group to
+hour). Add its own `wait` permission group to
 `tools.permissions`. It returns on the first settlement, timeout, or
 interruption; jobs continue running after the wait ends.
 

@@ -44,9 +44,9 @@ settings decide that, and none of them has a default that admits anything:
 - A Machine must serve the checkout. An absolute path uses `machines.default`,
   and a locator must name a Machine the configuration declares. A process that
   cannot reach the resolved Machine answers `executor_unavailable` and starts no
-  git. Startup requires `machines.default` whenever `enter_workspace` is
-  allowlisted.
-- `enter_workspace` must be listed in `tools.allowed`. Otherwise registration
+  git. Without `machines.default`, `enter_workspace` is not offered.
+- `enter_workspace` must be offered: `tools.permissions.enter_workspace` is not
+  `false` and `machines.default` is configured. Otherwise registration
   answers `tool_not_allowed` before any git call.
 - The `enter_workspace` group in `tools.permissions` must allow the path. The
   submitted path, its canonical form, the toplevel git reports (the path the
@@ -185,7 +185,7 @@ repository:
 One owner, Machine, and path triple holds at most one checkout, so a repeated
 registration of one path is a conflict, not a second row.
 
-Failures answer with a typed `code`: `403` `tool_not_allowed` or
+Failures answer with a typed `code`: `403` `tool_not_allowed` (the message says `enter_workspace` is not offered on this installation) or
 `permission_denied`; `404` for a missing or foreign identifier; `409`
 `path_taken`, `worktree_not_clean`, `remote_taken`, or `alias_taken`; `422` `invalid_display_name`,
 `invalid_path`, `invalid_remote`, `invalid_selector`, `invalid_worktree_base`,

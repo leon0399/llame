@@ -12,6 +12,7 @@ import { InstanceConfigError } from '@workspace/config-interpolation';
 import type { UnknownRecord } from '@workspace/runtime-safety';
 
 import { loadInstanceConfig } from './config-loader';
+import { NATIVE_TOOL_IDS } from './loader/machines';
 
 let cwd: string;
 
@@ -412,25 +413,42 @@ describe('machines.local and machines.default (host-as-machine D3)', () => {
     expect(message).toContain('no destination');
   });
 
-  it('fails startup naming machines.default when a native tool is allowlisted and it is absent', () => {
-    writeConfig({ tools: { allowed: ['read'] } });
+  it('omits the native tools, without failing startup, when machines.default is absent', () => {
+    writeConfig({});
 
-    expect(loadError()).toContain(
-      'machines.default: required because tools.allowed lists the native tool "read"',
+    const { allowed } = load().tools;
+
+    for (const id of Object.keys(NATIVE_TOOL_IDS)) {
+      expect(allowed).not.toContain(id);
+    }
+
+    expect(allowed).toContain('search_conversations');
+  });
+
+  it('offers the native tools once machines.default names a Machine', () => {
+    writeConfig({
+      machines: { local: 'host', default: 'host', hosts: { host: {} } },
+    });
+
+    expect(load().tools.allowed).toEqual(
+      expect.arrayContaining(Object.keys(NATIVE_TOOL_IDS)),
     );
   });
 
-  it('fails startup for a Knowledge root and read but no machines.default (H4 A)', () => {
+  it('hides a fully denied native tool even when machines.default is set', () => {
     writeConfig({
-      knowledge: { root: '/srv/knowledge' },
-      tools: { allowed: ['read'] },
+      machines: { local: 'host', default: 'host', hosts: { host: {} } },
+      tools: { permissions: { bash: false } },
     });
 
-    expect(loadError()).toContain('machines.default');
+    const { allowed } = load().tools;
+
+    expect(allowed).not.toContain('bash');
+    expect(allowed).toContain('read');
   });
 
   it('leaves a process with only installation-backed tools and no Machine loadable', () => {
-    writeConfig({ tools: { allowed: ['search_conversations'] } });
+    writeConfig({});
 
     expect(load().machines).toBeUndefined();
   });

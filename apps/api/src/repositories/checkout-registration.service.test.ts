@@ -383,7 +383,7 @@ describe('CheckoutRegistrationService gates', () => {
       statusCode: 403,
       error: 'Forbidden',
       message:
-        'enter_workspace is not in tools.allowed, so this path may not be inspected.',
+        'enter_workspace is not offered on this installation, so this path may not be inspected.',
       code: 'tool_not_allowed',
     });
     expect(peer.sessions).toHaveLength(0);

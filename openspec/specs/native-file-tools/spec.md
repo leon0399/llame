@@ -44,7 +44,7 @@ A `read` that misses a regular file MUST offer bounded sibling-name suggestions 
 
 A web locator MUST NOT give sibling suggestions, because a failed web read has no directory to list. The tools MUST accept a trailing path separator on a directory path. A trailing separator on any other target MUST fail as `not_found`. In a web locator, a trailing separator MUST stay part of the URL, and the tool MUST NOT read it as a directory request.
 
-Only the path can select a Machine. A model argument MUST NOT select a different owner, tenant, permission mode, or remote authority. The candidate resolver MUST advertise `edit` and `write` whenever `tools.allowed` names them, as `tool-calling` states. `read` MUST be eligible for advertisement whenever `tools.allowed` names it. When the current Machine is unreachable, an absolute path or a valid `file:` locator on it MUST fail closed with `machine_unavailable`.
+Only the path can select a Machine. A model argument MUST NOT select a different owner, tenant, permission mode, or remote authority. The candidate resolver MUST advertise `edit` and `write` whenever they are offered, as `tool-calling` states. `read` MUST be eligible for advertisement whenever it is offered. When the current Machine is unreachable, an absolute path or a valid `file:` locator on it MUST fail closed with `machine_unavailable`.
 
 It MUST NOT resolve through Knowledge, another Machine, or the worker process. A path operation MUST target the current Machine of its attempt. A `kb://` or web operation MUST NOT need a Machine. A successful `file:` result MUST report the canonical `machine://` locator of the decoded path, not the submitted URL.
 
@@ -100,7 +100,7 @@ It MUST NOT resolve through Knowledge, another Machine, or the worker process. A
 
 #### Scenario: A web locator is read without host authority
 
-- **WHEN** the current Machine is unreachable, `read` is allowlisted, and the model calls `read` with `https://example.test/guide`
+- **WHEN** the current Machine is unreachable, `read` is offered, and the model calls `read` with `https://example.test/guide`
 - **THEN** the API process fetches the URL and returns the page content
 - **AND** the read does not return `machine_unavailable` and uses no Machine, while an absolute path in the same Run returns `machine_unavailable`
 
@@ -1272,7 +1272,7 @@ An allow names the resource that the call reaches, and the two texts are one res
 
 Only the `path` clauses of the `read` permission group MUST control the availability and restriction of web locators through `read`. A prefix allow admits the web, and a prefix or domain reject removes a host. This rule governs an attempt in `default` mode. Under `bypass`, the web is reachable without a `path` allow, as the Purpose of this capability states.
 
-The system MUST NOT add a web tool id, a `tools.allowed` entry, a configuration block, or an advertisement condition for a web locator. `web_search`, which `web-search` specifies, is a separate tool with its own allowlist entry, configuration, and permission group. The `path` clauses of the `read` group do not restrict it. A process that does not advertise `read` MUST NOT reach a URL through it.
+The system MUST NOT add a web tool id, an offer rule, a configuration block, or an advertisement condition for a web locator. `web_search`, which `web-search` specifies, is a separate tool with its own offer rule, configuration, and permission group. The `path` clauses of the `read` group do not restrict it. A process that does not advertise `read` MUST NOT reach a URL through it.
 
 Each call MUST fetch again. The tool MUST NOT cache a response or a render, and a later selector read of the same locator MUST send a new request. The tool MUST NOT consult `robots.txt` or any publisher signal such as `content-signal`. The tool MUST NOT present a fetch as permission from the publisher.
 
@@ -1379,7 +1379,7 @@ Each other refusal MUST name the spelling that works, not the rule that the loca
 
 #### Scenario: Read path clauses do not govern web search
 
-- **WHEN** the `read` group has no allow for `^https://` and `tools.allowed`, `webSearch`, and `tools.permissions.web_search` admit `web_search`
+- **WHEN** the `read` group has no allow for `^https://` and `webSearch` and `tools.permissions.web_search` admit `web_search`
 - **THEN** a `web_search` call runs its engines and returns results
 - **AND** a `read` of any returned `https://` URL is still rejected as `no_allow` before any request
 
@@ -4169,7 +4169,7 @@ Workspace root, and `read` SHALL accept it on a process without a native executo
 
 #### Scenario: A media locator is read without host authority
 
-- **WHEN** a process with no `tools.nativeExecutorId` allowlists `read`, and the model calls `read` with `media://<id>` naming an image the Run owner stored
+- **WHEN** a process with no `tools.nativeExecutorId` offers `read`, and the model calls `read` with `media://<id>` naming an image the Run owner stored
 - **THEN** the read returns that image result without returning `executor_unavailable`
 - **AND** it binds no native executor identity and is not projected from an entered Workspace root
 

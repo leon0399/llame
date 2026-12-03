@@ -525,7 +525,7 @@ Native attempts, results, and events for `ssh://` operations MUST have the same 
 
 ### Requirement: ssh locators are prompt-import targets
 
-If the configuration has the `ssh` section and `read` in `tools.allowed`, an `ssh://` marker in a user prompt MUST be a prompt-import target. Such a target needs no Machine and no Knowledge root. The hub MUST read it once through `read` with system origin `prompt-import`, as for a web target, with no probe and no separate pre-evaluation. The read MUST use the same admission as a model call, and it MUST count toward the read and output bounds of prompt imports.
+If the configuration has the `ssh` section and `read` is offered, an `ssh://` marker in a user prompt MUST be a prompt-import target. Such a target needs no Machine and no Knowledge root. The hub MUST read it once through `read` with system origin `prompt-import`, as for a web target, with no probe and no separate pre-evaluation. The read MUST use the same admission as a model call, and it MUST count toward the read and output bounds of prompt imports.
 
 #### Scenario: ssh marker is imported
 
@@ -534,7 +534,7 @@ If the configuration has the `ssh` section and `read` in `tools.allowed`, an `ss
 
 #### Scenario: ssh marker needs no native executor
 
-- **WHEN** the configuration has the `ssh` section and `read` in `tools.allowed`,
+- **WHEN** the configuration has the `ssh` section and `read` is offered,
   the current Machine is unreachable, and the user writes an `ssh://` marker
 - **THEN** the turn gets a `prompt-imports` item before the model request
 
@@ -554,7 +554,7 @@ The `native-file-tools`, `bash-execution`, `tool-call-permissions`, `workspace-e
 
 #### Scenario: Bash is offered without a local executor
 
-- **WHEN** the configuration has the `ssh` section, the worker has no `machines.local`, `machines.default` is `devl` with a `destination`, and `bash` is in `tools.allowed`
+- **WHEN** the configuration has the `ssh` section, the worker has no `machines.local`, `machines.default` is `devl` with a `destination`, and `bash` is offered
 - **THEN** `bash` is available to the model, and a command with an `ssh://` `cwd` runs on the remote host
 - **AND** a bare `cwd` runs on `devl`
 

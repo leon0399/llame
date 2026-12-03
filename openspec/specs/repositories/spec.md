@@ -259,7 +259,7 @@ and the system MUST store no row.
 
 ### Requirement: Registration and removal obey the host access policy
 
-`enter_workspace` MUST be present in `tools.allowed`. A missing allow MUST fail
+`enter_workspace` MUST be offered. A tool that is not offered MUST fail
 with status 403 and `tool_not_allowed` before any git call. The
 `enter_workspace` group MUST evaluate the submitted `path` and its canonical
 form in `default` mode. A rejected value, or no allow, MUST fail with status 403
@@ -267,9 +267,9 @@ and `permission_denied`. The group MUST evaluate a locator in its `machine://`
 form. After `git.inspect`, the group MUST evaluate the inspected main clone the
 same way, as a `main_clone` decision.
 
-#### Scenario: A missing allowlist entry is refused before any git call
+#### Scenario: A tool that is not offered is refused before any git call
 
-- **WHEN** `enter_workspace` is absent from `tools.allowed` and the owner
+- **WHEN** `enter_workspace` is not offered and the owner
   registers a path
 - **THEN** the request fails with status 403 and `tool_not_allowed`
 - **AND** the executor starts no git method
@@ -308,7 +308,7 @@ An unknown or foreign identifier MUST answer 404. A duplicate owner path MUST
 answer 409. A validation failure MUST answer 422. A path without a repository
 MUST answer 422 `not_a_repository`.
 
-A missing allow MUST answer 403 `tool_not_allowed`. A refused path MUST answer
+A tool that is not offered MUST answer 403 `tool_not_allowed`. The message MUST say that `enter_workspace` is not offered on this installation. A refused path MUST answer
 403 `permission_denied`. An executor failure MUST answer 503. Another git
 failure or a timeout MUST answer 502 `git_failed` with the redacted standard
 error.
@@ -844,7 +844,7 @@ A denied main root MUST clear all live observations in its subtree, including di
 
 #### Scenario: Policy revokes access to the main root
 
-- **WHEN** current policy or the tool allowlist denies the main checkout read after a successful snapshot
+- **WHEN** current policy or a full denial of the tool denies the main checkout read after a successful snapshot
 - **THEN** the UI clears main and child observations and removes discovered entries
 - **AND** only the owner's stored catalog metadata remains with a denied state
 

@@ -18,7 +18,7 @@ import {
  * they take resolves on a Machine before execution, so a process that can
  * admit one must name the Machine that serves an unbound Chat.
  */
-const NATIVE_TOOL_IDS = {
+export const NATIVE_TOOL_IDS = {
   read: true,
   edit: true,
   write: true,
@@ -61,18 +61,6 @@ export function assertMachineConfiguration(config: SteadConfig): void {
   ) {
     throw new InstanceConfigError(
       `machines.default: "${defaultMachine}" is not this process's machines.local and its entry has no destination, so this process cannot reach it`,
-    );
-  }
-
-  if (defaultMachine !== undefined) return;
-
-  const nativeTool = config.tools.allowed.find((id) =>
-    Object.hasOwn(NATIVE_TOOL_IDS, id),
-  );
-
-  if (nativeTool !== undefined) {
-    throw new InstanceConfigError(
-      `machines.default: required because tools.allowed lists the native tool "${nativeTool}"; it names the Machine that serves an unbound Chat`,
     );
   }
 }

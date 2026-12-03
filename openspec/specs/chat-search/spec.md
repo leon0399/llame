@@ -56,7 +56,7 @@ The web result MUST retain `id`, nullable `title`, nullable `snippet`, and `upda
 
 Model search MUST use canonical evidence, not presentation snippets or a legacy preview mode. `search.chats.canonicalModelExcerpts` MUST NOT exist. The input MUST use the strict content/timeline union below, without the former query-only alias.
 
-Before Run admission, every potentially search-enabled HTTP process MUST verify discovery provisioning and complete current-version source coverage. Every Runs consumer MUST pass the same gate before it registers, regardless of its local allowlist. Register any co-located reindex consumer before the gate. A process without Run admission or execution MUST require no search-coverage gate.
+Before Run admission, every potentially search-enabled HTTP process MUST verify discovery provisioning and complete current-version source coverage. Every Runs consumer MUST pass the same gate before it registers, regardless of whether its local configuration offers search. Register any co-located reindex consumer before the gate. A process without Run admission or execution MUST require no search-coverage gate.
 
 For incomplete coverage, the gate MUST enqueue a bounded stale-Chat batch through the coalesced reindex queue. It MUST wait a bounded time for workers and MUST NOT rebuild projections itself. Missing provisioning, rejected enqueue, or incomplete coverage without discoverable stale Chats MUST fail startup immediately. Remaining stale versions or incomplete locators after the wait MUST fail startup. Diagnostics MUST contain aggregate counts and provisioning state only. They MUST disclose no tenant identity, Chat/message/document identity, snippet, or content-derived value.
 
@@ -108,9 +108,9 @@ Every success MUST echo exactly the supplied bounds and constraint in `appliedRa
 - **THEN** both begin from the same shared pre-hydration ranked Chat ordering
 - **AND** surface-specific shaping does not duplicate the candidate query
 
-#### Scenario: Allowlisted model search has one result contract
+#### Scenario: Offered model search has one result contract
 
-- **WHEN** current locator coverage is complete and `search_conversations` is allowlisted for a process
+- **WHEN** current locator coverage is complete and `search_conversations` is offered to a process
 - **THEN** model search returns the canonical content/metadata union without another activation setting
 - **AND** no projection snippet is returned as a legacy model preview
 
@@ -132,9 +132,9 @@ Every success MUST echo exactly the supplied bounds and constraint in `appliedRa
 - **THEN** absence of canonical projection coverage does not by itself prevent that process from starting
 - **AND** that process does not execute a conversation-search declaration
 
-#### Scenario: Runs worker ignores its current allowlist for coverage admission
+#### Scenario: Runs worker ignores its current tool offer for coverage admission
 
-- **WHEN** a Runs consumer starts with search absent from its local allowlist
+- **WHEN** a Runs consumer starts with search not offered
 - **THEN** it still verifies complete canonical coverage before consumer registration
 
 #### Scenario: Lexical model result carries reusable line coordinates

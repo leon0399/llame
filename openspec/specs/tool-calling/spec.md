@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The durable tool loop interleaves model output with operator-allowlisted tools
+The durable tool loop interleaves model output with offered tools
 and the exact configured native file capability. Datastore operations stay
 owner-scoped under RLS; native file operations use explicitly accepted host OS
 authority. Tool activity persists for replay. Native mutations have durable
@@ -82,16 +82,16 @@ durable.
 Every registered tool MUST declare a safety classification from the SPEC section 13.5
 set. That set contains `read_only`, `write_low_risk`, `write_high_risk`,
 `execute_code`, `external_send`, `financial_or_sensitive`, `admin`, and
-`unverified`. The loop MUST execute an allowlisted `read_only` tool only when
+`unverified`. The loop MUST execute an offered `read_only` tool only when
 the `tools.permissions` policy of that process also allows the invocation. The
 loop MUST execute an exact code-owned tool that an approved alpha-native
 capability registers only under the same condition.
 
 An MCP tool MUST declare `unverified`. The system MUST determine its eligibility
 by an admitted MCP declaration. The exact id of that declaration MUST match an
-exact `tools.allowed` entry or a validated namespace rule. A `read_only`
+exact entry or a validated namespace rule of the offered-tool list. A `read_only`
 classification MUST NOT determine that eligibility. An MCP invocation MUST
-execute only when its source is allowlisted. The `tools.permissions` policy of
+execute only when its tool is offered. The `tools.permissions` policy of
 the process that executes it MUST also allow that invocation.
 
 The initial native set is `read` and `grep` with `read_only`, plus `edit` and
@@ -106,7 +106,7 @@ authority resolves only the media of the Run owner. These tools are not a
 general permission engine. Their Machine authority MUST NOT grant authority to
 MCP tools.
 
-The candidate resolver MUST admit `read`, `grep`, `edit`, and `write` whenever `tools.allowed` names them. Startup MUST fail when `tools.allowed` names a native tool and `machines.default` is absent, so a Machine can always serve a path. Skill, web, `media://`, and `kb://` locators need no Machine. When the current Machine is unreachable, a path on it MUST still fail closed with `machine_unavailable`.
+The candidate resolver MUST admit `read`, `grep`, `edit`, and `write` whenever they are offered. A native tool MUST NOT be offered when `machines.default` is absent, so a Machine can always serve a path. That absence MUST NOT fail startup. Skill, web, `media://`, and `kb://` locators need no Machine. When the current Machine is unreachable, a path on it MUST still fail closed with `machine_unavailable`.
 
 The `grep-tool` capability owns the scope and the admission rules of `grep`. A configured Knowledge root alone admits no host-capability tool. `bash`, `enter_workspace`, `exit_workspace`, and every other host-capability tool MUST need `machines.default`.
 
@@ -136,7 +136,7 @@ MUST NOT record a `native.attempt`. An `enter_workspace` call without a
 over Chat state when a retry follows the commit of their state change.
 
 Every MCP gate for source inventory, advertisement, executable bind, and
-unavailable state MUST use source admission, `tools.allowed`, and per-call
+unavailable state MUST use source admission, the offered-tool list, and per-call
 `tools.permissions` as applicable. An MCP gate MUST NOT require or infer a
 `read_only` classification or attestation. An unavailable MCP declaration MUST
 retain at most its exact identity for availability disclosure, without an
@@ -149,14 +149,14 @@ across source kinds.
 
 #### Scenario: Read-only tool executes
 
-- **WHEN** the model calls an allowlisted tool with the `read_only`
+- **WHEN** the model calls an offered tool with the `read_only`
   classification, and the invocation passes the execution permission policy
 - **THEN** the tool executes
 
 #### Scenario: Alpha native file tool executes only in its host capability
 
-- **WHEN** `tools.allowed` names an exact code-owned native host tool, such as
-  `enter_workspace` or `exit_workspace`, and `machines.default` is configured
+- **WHEN** an exact code-owned native host tool, such as
+  `enter_workspace` or `exit_workspace`, is offered, and `machines.default` is configured
 - **AND** the invocation passes the execution permission checks
 - **THEN** the tool executes with the Machine authority that the capability declares
 - **AND** the system does not replace it with a hosted path or a remote MCP
@@ -164,34 +164,32 @@ across source kinds.
 
 #### Scenario: Native tools are admitted by Knowledge root alone
 
-- **WHEN** a process has a configured Knowledge root and `tools.allowed` with
-  `read`, `edit`, and `write`, and its current Machine is unreachable
+- **WHEN** a process has a configured Knowledge root, `read`, `edit`, and `write` are offered, and its
+  current Machine is unreachable
 - **THEN** the Knowledge root alone serves the three tools for `kb://` locators
 - **AND** each call executes only when its `tools.permissions` policy allows it
 - **AND** a call without an allow match receives `permission_denied`
 - **AND** an absolute path fails closed with `machine_unavailable`
 
-#### Scenario: Read is admitted by the allowlist alone
+#### Scenario: Read is admitted when it is offered alone
 
 - **WHEN** a process has no configured Knowledge root, `machines.default` is
-  configured, and `tools.allowed` names `read` and no other native tool
+  configured, and `tools.permissions` sets `edit` and `write` to `false`
 - **THEN** the system advertises `read`, and `read` serves web locators under its
   permission policy
-- **AND** the system does not advertise `edit` or `write`, because the allowlist
-  does not name them
+- **AND** the system does not advertise `edit` or `write`, because they are fully denied
 
 #### Scenario: Knowledge root does not admit bash
 
-- **WHEN** a process has a configured Knowledge root, no `machines.default`,
-  and `tools.allowed` with `bash`
-- **THEN** startup fails naming `machines.default`
+- **WHEN** a process has a configured Knowledge root and no `machines.default`
+- **THEN** startup succeeds and `bash` is not offered
 - **AND** no Run advertises or executes `bash`
 
-#### Scenario: Non-read-only tool is refused even when allowlisted
+#### Scenario: Non-read-only tool is refused even when offered
 
 - **WHEN** a non-MCP tool has a classification other than `read_only`, and it is
   outside the exact approved host-capability set
-- **AND** the tool is registered and allowlisted, and the model requests it
+- **AND** the tool is registered, and the model requests it
 - **THEN** the system does not advertise the tool and does not execute it
 - **AND** a direct request receives a recorded non-fatal refusal
 
@@ -213,7 +211,7 @@ across source kinds.
 #### Scenario: Write-capable MCP tool executes under both gates
 
 - **WHEN** an MCP source supplies an admitted write-capable declaration, and its
-  exact id matches `tools.allowed`
+  exact id matches an offered entry
 - **AND** the invocation passes the `tools.permissions` policy of the process
   that executes it
 - **THEN** the tool executes despite its `unverified` classification
@@ -221,7 +219,7 @@ across source kinds.
 #### Scenario: Read serves media locators without host or Knowledge authority
 
 - **WHEN** a process has no configured Knowledge root, its current Machine is
-  unreachable, and `tools.allowed` names `read`
+  unreachable, and `read` is offered
 - **AND** the Run owner reads `media://<id>` of an image that the owner holds
 - **THEN** `read` returns the image result when its permission policy allows the
   call
@@ -242,7 +240,7 @@ across source kinds.
 
 #### Scenario: Grep is admitted by any serving backend
 
-- **WHEN** `tools.allowed` names `grep`, the process has a configured skill
+- **WHEN** `grep` is offered, the process has a configured skill
   source and no Knowledge root, and its current Machine is unreachable
 - **THEN** the system advertises `grep`
 - **AND** a host scope returns `machine_unavailable`
@@ -276,11 +274,11 @@ across source kinds.
 
 ### Requirement: Each execution attempt applies the operator availability gate and per-call permission
 
-Tool eligibility SHALL be governed by the operator allowlist in `stead.config.jsonc` (`tools.allowed`). The default SHALL be an empty allowlist — an instance with no tools configured runs exactly as before this change (no tools advertised, none executable). The system SHALL first construct its source-owned inventory from registered code-owned tools and the safely admitted current or remembered-unavailable MCP inventory, then apply `tools.allowed` strictly as a boolean permission predicate over each candidate's canonical `tool.id`. Code-owned ids SHALL require exact entries. A canonical MCP id SHALL match either the same exact entry or a validated namespace rule `mcp__<server>__*` whose terminal `*` is removed for literal ID-prefix comparison. Matching SHALL be case-sensitive. The validated trailing separator SHALL prevent one server prefix from matching a longer server id, and the reserved `mcp__` namespace SHALL prevent matching code-owned tools. Permission rules SHALL NOT create, copy, expand, or deduplicate candidates. A tool that matches no rule SHALL be neither advertised to the model nor executed if requested. Every per-call `tools.permissions` evaluation in this capability governs an attempt whose effective permission mode is `default`; an attempt whose effective mode is `bypass` admits the invocation without evaluating any `tools.permissions` group, as `tool-call-permissions` defines, while the `tools.allowed` eligibility gate applies unchanged.
+Tool eligibility SHALL be governed by the offered-tool list that the instance-config loader derives from `stead.config.jsonc`, as `instance-config` defines. A tool is offered unless the operator fully denies it in `tools.permissions` or its prerequisite is not configured. The system SHALL first construct its source-owned inventory from registered code-owned tools and the safely admitted current or remembered-unavailable MCP inventory, then apply the offered-tool list strictly as a boolean predicate over each candidate's canonical `tool.id`. Code-owned ids SHALL require exact entries. A canonical MCP id SHALL match either the same exact entry or a validated namespace rule `mcp__<server>__*` whose terminal `*` is removed for literal ID-prefix comparison. A fully denied exact MCP id SHALL NOT match, also under an offered namespace. Matching SHALL be case-sensitive. The validated trailing separator SHALL prevent one server prefix from matching a longer server id, and the reserved `mcp__` namespace SHALL prevent matching code-owned tools. Offer rules SHALL NOT create, copy, expand, or deduplicate candidates. A tool that matches no rule SHALL be neither advertised to the model nor executed if requested. Every per-call `tools.permissions` evaluation in this capability governs an attempt whose effective permission mode is `default`. An attempt whose effective mode is `bypass` admits the invocation without evaluating any `tools.permissions` group, as `tool-call-permissions` defines. Every offered built-in is then callable. The offer gate applies unchanged in every mode, so a tool that is not offered stays uncallable.
 
-Exact and namespace MCP entries SHALL grant eligibility only to exact identities learned from safely admitted declarations for that source. A valid MCP id or namespace rule SHALL NOT require a configured server to exist when the allowlist is validated. When a live process loses the server transport, the last completely admitted identity set SHALL remain source inventory in an unavailable state; when complete discovery succeeds, its newly admitted identity set SHALL replace the prior set authoritatively. Neither permission form SHALL fabricate identities before first successful discovery or expose refused declarations. An eligible dynamic tool SHALL become advertisable only while the source supplies a currently admitted declaration for that exact id matching the allowlist. Its invocation SHALL execute only when the executing process's `tools.permissions` policy allows it; MCP classification, including `unverified`, SHALL neither replace nor bypass either gate.
+Exact and namespace MCP entries SHALL grant eligibility only to exact identities learned from safely admitted declarations for that source. A valid MCP id or namespace rule SHALL NOT require a configured server to exist when the offered-tool list is derived. When a live process loses the server transport, the last completely admitted identity set SHALL remain source inventory in an unavailable state; when complete discovery succeeds, its newly admitted identity set SHALL replace the prior set authoritatively. Neither offer form SHALL fabricate identities before first successful discovery or expose refused declarations. An eligible dynamic tool SHALL become advertisable only while the source supplies a currently admitted declaration for that exact id matching the offered-tool list. Its invocation SHALL execute only when the executing process's `tools.permissions` policy allows it; MCP classification, including `unverified`, SHALL neither replace nor bypass either gate.
 
-The executing worker's restart-applied allowlist SHALL filter exact ids and declarations into attempt-local memory when each execution attempt is prepared; wildcard patterns SHALL NOT enter provider requests, manifests, receipts, persistence, or execution binding. After a worker restart, changed exact or namespace rules SHALL apply to its next attempt, including a retry of an already scheduled Run. Declarations SHALL remain fixed within that attempt except that a trusted in-Run Workspace entry action SHALL add each Workspace declaration that passes the same source, allowlist, classification, and schema checks as attempt composition; a Workspace exit, switch, or detach SHALL retain those declarations in the attempt-local catalog while making their executors unavailable, as required by the dynamic-tool failure behavior. The executing process SHALL additionally apply its startup-loaded `tools.permissions` policy to each new invocation, including calls from older Runs. Hot policy reload remains outside this capability; operator changes require a restart. Remote MCP tools SHALL be executable only for a currently admitted declaration selected by the allowlist and only when `tools.permissions` allows the invocation. No `read_only` attestation or idempotence claim SHALL substitute for either gate.
+The executing worker's restart-applied offered-tool list SHALL filter exact ids and declarations into attempt-local memory when each execution attempt is prepared; wildcard patterns SHALL NOT enter provider requests, manifests, receipts, persistence, or execution binding. After a worker restart, changed exact or namespace rules SHALL apply to its next attempt, including a retry of an already scheduled Run. Declarations SHALL remain fixed within that attempt except that a trusted in-Run Workspace entry action SHALL add each Workspace declaration that passes the same source, offer, classification, and schema checks as attempt composition; a Workspace exit, switch, or detach SHALL retain those declarations in the attempt-local catalog while making their executors unavailable, as required by the dynamic-tool failure behavior. The executing process SHALL additionally apply its startup-loaded `tools.permissions` policy to each new invocation, including calls from older Runs. Hot policy reload remains outside this capability; operator changes require a restart. Remote MCP tools SHALL be executable only for a currently admitted declaration selected by the offered-tool list and only when `tools.permissions` allows the invocation. No `read_only` attestation or idempotence claim SHALL substitute for either gate.
 
 Before invoking an MCP operation, the executing worker SHALL durably append a `native.attempt`
 event through the same owner-scoped recovery path used for native mutation attempts, with
@@ -291,26 +289,33 @@ the Run SHALL stop rather than continue its loop. On redelivery, any Run carryin
 native-executor or `workerId` precondition. Any open call with a matching durable `native.result`
 SHALL be settled from that result regardless of tool source.
 
-#### Scenario: Default is no tools
+#### Scenario: Default offers the code-owned tools
 
-- **WHEN** the operator config does not set `tools.allowed`
-- **THEN** runs never advertise or execute any tool
+- **WHEN** the operator config does not set the `tools` namespace
+- **THEN** every code-owned tool whose prerequisite is configured is offered
+- **AND** each call is rejected unless an allowing permission group exists
 
 #### Scenario: Unlisted tool is not advertised
 
-- **WHEN** a registered code-owned tool or discovered dynamic tool matches neither an exact entry nor an MCP namespace wildcard
+- **WHEN** a registered code-owned tool or discovered dynamic tool matches neither an exact entry nor an MCP namespace wildcard of the offered-tool list
 - **THEN** it does not appear in the toolset offered to the model
 
 #### Scenario: Unlisted tool is refused
 
-- **WHEN** the model requests a tool that matches neither an exact entry nor an MCP namespace wildcard in the current attempt's validated allowlist
+- **WHEN** the model requests a tool that matches neither an exact entry nor an MCP namespace wildcard in the current attempt's offered-tool list
 - **THEN** the call is refused with a recorded, non-fatal tool error and the run continues
 
-#### Scenario: Unknown tool id in the allowlist fails boot
+#### Scenario: A fully denied tool is not offered
 
-- **WHEN** `tools.allowed` names an id that is neither registered in code nor a grammar-valid MCP exact id or namespace wildcard
-- **THEN** startup fails naming the offending config path and id
-- **AND** a grammar-valid MCP id or namespace wildcard does not need to name a configured server
+- **WHEN** `tools.permissions.<id>` is `false`, or the group of the tool has a whole-tool reject
+- **THEN** the tool is neither advertised nor executed
+- **AND** a grammar-valid MCP id or namespace key does not need to name a configured server
+
+#### Scenario: A denied tool is uncallable under bypass
+
+- **WHEN** a Run uses `bypass` mode and the model requests a tool that is not offered
+- **THEN** the call is refused with a recorded, non-fatal tool error
+- **AND** every offered built-in tool is callable without a group evaluation
 
 #### Scenario: Eligible dynamic tool can remain unavailable
 
@@ -318,20 +323,20 @@ SHALL be settled from that result regardless of tool source.
 - **THEN** unrelated Runs remain usable and the filtered identity is recorded as unavailable
 - **AND** that tool is not advertised or executable for newly prepared attempts
 
-#### Scenario: Permission does not create a fresh-offline identity
+#### Scenario: An offer does not create a fresh-offline identity
 
-- **WHEN** a fresh process has no admitted or remembered MCP inventory and `tools.allowed` names an exact id or namespace from that source
-- **THEN** the permission produces no runtime candidate or availability-state entry
+- **WHEN** a fresh process has no admitted or remembered MCP inventory and the offered-tool list names an exact id or namespace from that source
+- **THEN** the offer produces no runtime candidate or availability-state entry
 
 #### Scenario: Complete discovery removes omitted identities
 
 - **WHEN** successful complete discovery omits or refuses a previously admitted exact identity
 - **THEN** the new source inventory no longer contains that identity
-- **AND** the next execution attempt treats it as absent even when an exact or namespace permission would match it
+- **AND** the next execution attempt treats it as absent even when an exact or namespace entry would match it
 
 #### Scenario: Namespace wildcard admits future exact ids
 
-- **WHEN** an MCP source later supplies a safely admitted canonical tool id within its allowlisted namespace
+- **WHEN** an MCP source later supplies a safely admitted canonical tool id within its offered namespace
 - **THEN** the next execution attempt may bind and advertise that exact id without an instance-config change
 - **AND** no wildcard pattern appears in the database or provider request
 
@@ -340,14 +345,14 @@ SHALL be settled from that result regardless of tool source.
 - **WHEN** one exact MCP id is selected by both its exact entry and its server namespace wildcard
 - **THEN** filtering retains the original inventory candidate once without creating another candidate
 
-#### Scenario: Permission filtering does not hide source collisions
+#### Scenario: Offer filtering does not hide source collisions
 
-- **WHEN** distinct source candidates collide and both match one or more permission rules
-- **THEN** both candidates reach the existing collision refusal unchanged rather than being deduplicated by permission matching
+- **WHEN** distinct source candidates collide and both match one or more offer rules
+- **THEN** both candidates reach the existing collision refusal unchanged rather than being deduplicated by offer matching
 
-#### Scenario: Later allowlist removal applies to the next execution attempt
+#### Scenario: Later offer removal applies to the next execution attempt
 
-- **WHEN** an exact entry or namespace rule is removed from a worker's restart-applied configuration after a Run was scheduled
+- **WHEN** an exact entry or namespace rule leaves a worker's restart-applied offered-tool list after a Run was scheduled
 - **THEN** its next attempt, including a retry, omits tools no longer admitted
 - **AND** the earlier attempt's catalog is never recovered from the database
 
@@ -360,13 +365,13 @@ SHALL be settled from that result regardless of tool source.
 
 #### Scenario: Permission reject does not hide a tool
 
-- **WHEN** a tool remains admitted by `tools.allowed` and its execution permission group rejects every call
+- **WHEN** a tool remains offered and its execution permission group rejects every call through clauses, with no whole-tool reject
 - **THEN** permission evaluation does not remove it from the attempt-local catalog or availability state
 - **AND** attempted calls receive a non-fatal `permission_denied` observation
 
-#### Scenario: Missing permission does not hide an allowlisted MCP tool
+#### Scenario: Missing permission does not hide an offered MCP tool
 
-- **WHEN** an MCP tool remains admitted by `tools.allowed` but no applicable `tools.permissions` group allows its invocation
+- **WHEN** an MCP tool remains offered but no applicable `tools.permissions` group allows its invocation
 - **THEN** permission evaluation does not remove it from the attempt-local catalog or availability state
 - **AND** an attempted call receives a non-fatal `permission_denied` observation and does not execute
 
@@ -393,7 +398,7 @@ Every datastore access a tool performs SHALL run inside the run owner's tenant t
 
 The first code-owned tool SHALL remain conversation search over the requesting user's own chats, implemented against the **same server-side search service the web chat search uses**. Code-owned tools SHALL take authorization identity only from trusted Run context and SHALL remain tenant-scoped by datastore enforcement.
 
-MCP tools MAY perform reads or other operations on external systems only through the `mcp-tools` capability, on either transport: a remote Streamable HTTP endpoint, or a local server Stead runs as a child process. The operator SHALL explicitly configure the source, or permit entry into a Workspace whose MCP configuration supplies it, and SHALL allowlist each executable namespaced tool exactly or allowlist that server's namespace. An exact entry or namespace wildcard SHALL determine eligibility for matching, safely admitted MCP declarations; neither SHALL attest that an operation is read-only. The executing process's `tools.permissions` policy SHALL authorize each invocation. MCP execution SHALL receive no Stead tenant authorization context, and an operator-configured server SHALL receive no credential beyond what the operator configured for that server — request headers for a remote server, declared environment values and arguments for a local one. A Workspace MCP server is an explicit exception to that source-bound credential statement: its configuration MAY interpolate values from the executing process's environment and filesystem, including Stead's own process environment; this is an accepted risk of permitting entry into an audited repository, and the resolved values remain subject to the protections of `mcp-tools`. A local server additionally executes with the host privileges of the Stead process itself, which the operator accepts by configuring it; Stead bounds the protocol it speaks, not what the program does. The operator MAY allowlist write, send, delete, execute, financial, or administrative MCP operations, but each such invocation still requires an applicable `tools.permissions` allow; Stead does not infer or verify semantic effects from MCP metadata.
+MCP tools MAY perform reads or other operations on external systems only through the `mcp-tools` capability, on either transport: a remote Streamable HTTP endpoint, or a local server Stead runs as a child process. The operator SHALL explicitly configure the source, or permit entry into a Workspace whose MCP configuration supplies it, and the loader offers that server's namespace. An exact entry or namespace wildcard of the offered-tool list SHALL determine eligibility for matching, safely admitted MCP declarations; neither SHALL attest that an operation is read-only. The executing process's `tools.permissions` policy SHALL authorize each invocation. MCP execution SHALL receive no Stead tenant authorization context, and an operator-configured server SHALL receive no credential beyond what the operator configured for that server — request headers for a remote server, declared environment values and arguments for a local one. A Workspace MCP server is an explicit exception to that source-bound credential statement: its configuration MAY interpolate values from the executing process's environment and filesystem, including Stead's own process environment; this is an accepted risk of permitting entry into an audited repository, and the resolved values remain subject to the protections of `mcp-tools`. A local server additionally executes with the host privileges of the Stead process itself, which the operator accepts by configuring it; Stead bounds the protocol it speaks, not what the program does. The operator MAY offer write, send, delete, execute, financial, or administrative MCP operations, but each such invocation still requires an applicable `tools.permissions` allow; Stead does not infer or verify semantic effects from MCP metadata.
 
 Code-owned tools MAY reach external networks only as their own capabilities define. Two of them are dedicated web tools, fetching or searching external content on the model's behalf: native `read` on an `http:` or `https:` locator, including its operator-declared adapter targets, under `native-file-tools`, and `web_search`, through operator-configured engines, under `web-search`. Each SHALL be authorized per call by `tools.permissions` before any request and SHALL receive no Stead tenant datastore context. Host `bash` executes with the Stead process's own network access under `bash-execution`, and a search tool that embeds its query sends it to the operator's embedding provider under `search-embeddings`. A `web-search` engine MAY call a vendor MCP tool as its internal transport under `web-search`; that tool is never declared to the model and is not an MCP tool of `mcp-tools`.
 
@@ -417,7 +422,7 @@ Code-owned tools MAY reach external networks only as their own capabilities defi
 #### Scenario: Explicit MCP tools are the only external-tool exception
 
 - **WHEN** the shipped toolset is enumerated
-- **THEN** external network tools are limited to explicitly configured operator MCP ids or MCP ids supplied by a successfully entered Workspace, matching the operator's exact or namespace allowlist and authorized by `tools.permissions`, plus the code-owned native `read` and `web_search` tools when allowlisted and authorized by `tools.permissions`
+- **THEN** external network tools are limited to explicitly configured operator MCP ids or MCP ids supplied by a successfully entered Workspace, matching the offered-tool list and authorized by `tools.permissions`, plus the code-owned native `read` and `web_search` tools when offered and authorized by `tools.permissions`
 - **AND** no remote tool receives Stead's trusted tenant datastore context
 
 ### Requirement: Durable, replayable tool activity
@@ -663,7 +668,7 @@ reminder text may retain its rendered explanation.
 
 The worker SHALL derive availability disclosure from its current attempt's admitted runtime state and a baseline minimal id/state record: the record its own Run already stored when an earlier attempt of the Run dispatched, and otherwise the record of the most recent prior dispatched Run. A Run counts as dispatched when it has a stored id/state record, which every dispatch transaction writes even when the observed state is empty, or, for a Run that predates dispatch-time records, when it completed. It SHALL prepare canonical `tool-availability` context text for this attempt's model request and persist that text on the triggering user message in the transaction that dispatches the attempt's first model request, whatever the Run's later outcome. The persisted text SHALL include the envelope, provenance, disclosure body, and closing delimiter and SHALL be the sole replay authority. The metadata SHALL retain ids, closed reason codes, and the Run/attempt id for machine behavior and provenance; it SHALL NOT retain remote-authored text, URLs, raw errors, or prompt contents. Client-authored availability parts MUST be rejected or discarded under the `context-injection` boundary contract.
 
-For a configured MCP source that is not ready on the executing worker, previously committed exact ids that still match the current allowlist SHALL supplement availability-comparison input, even when the worker has never discovered that source. This SHALL be a separate non-admissible state-only input, never a `TurnToolCandidate` or an input to schema/classification/catalog admission. They SHALL carry only state and the current source's closed unavailable reason, never reconstructed declarations/classifications/executors, and SHALL not make `tools.<id>` true. Removed/disallowed/unconfigured ids are absent; a ready source's complete fresh discovery is authoritative about removal. No never-observed wildcard tool id SHALL be invented.
+For a configured MCP source that is not ready on the executing worker, previously committed exact ids that still match the current offered-tool list SHALL supplement availability-comparison input, even when the worker has never discovered that source. This SHALL be a separate non-admissible state-only input, never a `TurnToolCandidate` or an input to schema/classification/catalog admission. They SHALL carry only state and the current source's closed unavailable reason, never reconstructed declarations/classifications/executors, and SHALL not make `tools.<id>` true. Removed/disallowed/unconfigured ids are absent; a ready source's complete fresh discovery is authoritative about removal. No never-observed wildcard tool id SHALL be invented.
 
 On the first turn of a model-facing availability disclosure epoch, the reminder SHALL identify only eligible tools that are currently unavailable under the exact heading `Unavailable tools:`; callable tools are already advertised through the provider's native tool declarations on every request and SHALL NOT be duplicated in an initial prose inventory. A fresh conversation SHALL start the first disclosure epoch, and every published checkpoint message SHALL start another under the rail epoch rule that `context-injection` states once. That epoch start stands even when the attempt it preceded later fails. On later turns within the epoch, the system SHALL compare each id's `absent`, `available`, or `unavailable` state between the current attempt's runtime state and that baseline record in that epoch. Each changed id SHALL appear in exactly one group: absent to available as Added tools, available or unavailable to absent as Removed tools, absent to unavailable as Unavailable tools, available to unavailable as Became unavailable, and unavailable to available as Now available. Empty groups SHALL be omitted. `Added tools` SHALL contain only tools callable in the current Run. If availability is unchanged, no availability reminder SHALL be emitted, including while an outage persists.
 
@@ -774,7 +779,7 @@ At authoring time, the reminder SHALL instruct the model not to simulate removed
 
 #### Scenario: Retry reaches a fresh worker while an MCP source is offline
 
-- **WHEN** the most recent prior dispatched Run recorded an MCP id, no attempt of the current Run has dispatched, the new worker has no remembered inventory, and that source remains configured and allowlisted but not ready
+- **WHEN** the most recent prior dispatched Run recorded an MCP id, no attempt of the current Run has dispatched, the new worker has no remembered inventory, and that source remains configured and offered but not ready
 - **THEN** the id is an unavailable comparison record outside tool admission with its predicate false
 - **AND** the notice reports unavailability rather than removal without reconstructing a tool definition
 
@@ -805,7 +810,7 @@ At authoring time, the reminder SHALL instruct the model not to simulate removed
 
 ### Requirement: Tool input schemas may be declared as JSON Schema
 
-A tool SHALL be able to declare its input schema directly as JSON Schema, not only in code. Both forms SHALL receive the same argument validation, the same safety classification gate, the same operator allowlist gate, and the same tenant-scoped execution — neither form SHALL be privileged or exempted.
+A tool SHALL be able to declare its input schema directly as JSON Schema, not only in code. Both forms SHALL receive the same argument validation, the same safety classification gate, the same offer gate, and the same tenant-scoped execution — neither form SHALL be privileged or exempted.
 
 Argument validation SHALL be **effective**, not merely declared: a schema whose constraints are advertised to the provider but never checked against the returned arguments does not satisfy this requirement. Where the model SDK validates only when a validator is present, one SHALL be supplied, and a failure SHALL surface through the same non-fatal refusal path as any other invalid tool call rather than through a separate error shape.
 
@@ -859,7 +864,7 @@ Comparing an attempt-local MCP source declaration against its current source SHA
 
 #### Scenario: A JSON-Schema tool is advertised, validated, and executed
 
-- **WHEN** an allowlisted tool classified `read_only` declares its input schema as JSON Schema, and the model calls it with valid arguments
+- **WHEN** an offered tool classified `read_only` declares its input schema as JSON Schema, and the model calls it with valid arguments
 - **THEN** it is advertised, its arguments are validated against that schema, and it executes through the same path as a code-authored tool
 
 #### Scenario: Invalid arguments for a JSON-Schema tool are refused
@@ -1436,12 +1441,12 @@ state. `wait` MUST have the `read_only` classification.
 
 #### Scenario: Stop is advertised with bash
 
-- **WHEN** `tools.allowed` names `bash` and `stop`, and `machines.default` is configured
+- **WHEN** `bash` and `stop` are offered, and `machines.default` is configured
 - **THEN** the system advertises `stop`
 
 #### Scenario: Stop without host authority is not advertised
 
-- **WHEN** `tools.allowed` names `stop` and does not name `bash`
+- **WHEN** `stop` is offered and `bash` is not offered
 - **THEN** the system does not advertise `stop` and does not execute it
 
 ### Requirement: Tool activity is rendered in the chat UI
@@ -1467,8 +1472,8 @@ The web chat SHALL render tool activity inline in the message stream — the cal
 
 The code-owned tool inventory MUST include `knowledge_search` and
 `search_conversations`. Knowledge file access is the `kb://` locator of the
-native file tools. `knowledge_search` MUST declare `read_only` and MUST require
-its own exact entry in `tools.allowed`. It MUST follow the same contracts as each
+native file tools. `knowledge_search` MUST declare `read_only` and MUST be
+offered. It MUST follow the same contracts as each
 other code-owned tool. These contracts are declaration admission, the
 attempt-local tool catalog, trusted executor binding, timeout, abort, and
 settlement. They also include persistence, replay, compaction, result
@@ -1476,7 +1481,7 @@ neutralization, truncation, and browser rendering. The runtime
 catalog MUST describe operation eligibility and declarations, not a Knowledge
 resource inventory. The system MUST NOT persist the catalog.
 
-The operator allowlist controls only whether these fixed operations are eligible.
+The offer rules control only whether these fixed operations are eligible.
 It MUST NOT choose an owner, a configured root, a child directory, a path root, or
 an execution location. A permitted Knowledge tool can accept a stable Knowledge
 Space selector as its code-owned schema defines. The current authority for that
@@ -1485,7 +1490,7 @@ NOT supply or expand ownership or local filesystem authority.
 
 For each new execution attempt, the candidate resolver of the worker MUST find
 Knowledge tool availability from four inputs. These are the source declaration,
-the safety classification, the exact allowlist entry, and the configured
+the safety classification, the offer status, and the configured
 Knowledge root. It MUST NOT query
 or snapshot the Knowledge Space inventory of the owner. With a configured root, an
 owner with no current resources MUST still receive the callable tool
@@ -1536,20 +1541,20 @@ system MUST use the safe `knowledge_space_unavailable` label. A recovery notice
 MUST name the restored tool and MUST NOT state a prior cause. The previous
 committed record stores only the id and the state.
 
-#### Scenario: Knowledge tool is not allowlisted
+#### Scenario: Knowledge tool is not offered
 
-- **WHEN** a Knowledge tool is registered but its exact id is not in `tools.allowed`
+- **WHEN** a Knowledge tool is registered but `tools.permissions` fully denies it
 - **THEN** a new execution attempt does not advertise or execute it
 
-#### Scenario: Allowlisted Knowledge tool is admitted at runtime
+#### Scenario: Offered Knowledge tool is admitted at runtime
 
-- **WHEN** an exact Knowledge tool id is allowlisted for a new execution attempt with a configured Knowledge root
+- **WHEN** an exact Knowledge tool id is offered for a new execution attempt with a configured Knowledge root
 - **THEN** the in-memory tool catalog of that Run includes its exact declaration, whatever the current owner inventory is
 - **AND** execution requires the matching code-owned read-only executor
 
 #### Scenario: Eligible Knowledge tool starts unavailable
 
-- **WHEN** a Knowledge tool is allowlisted but the worker of the attempt has no configured Knowledge root
+- **WHEN** a Knowledge tool is offered but the worker of the attempt has no configured Knowledge root
 - **THEN** the runtime availability of the attempt records `knowledge_space_unavailable`
 - **AND** the Run does not advertise the tool as callable
 
@@ -1561,7 +1566,7 @@ committed record stores only the id and the state.
 
 #### Scenario: Knowledge observation persists through reload and replay
 
-- **WHEN** an allowlisted Knowledge tool completes with passage and range attribution and no content hash
+- **WHEN** an offered Knowledge tool completes with passage and range attribution and no content hash
 - **THEN** its call and structured result persist and render after a browser reload
 - **AND** later model replay carries the complete matched pair as the live loop sent it
 
@@ -1579,8 +1584,8 @@ committed record stores only the id and the state.
 
 #### Scenario: Tool permission cannot alter filesystem authority
 
-- **WHEN** an operator allowlists `knowledge_search`
-- **THEN** the permission makes only that fixed operation eligible
+- **WHEN** `knowledge_search` is offered
+- **THEN** the offer makes only that fixed operation eligible
 - **AND** a supplied space selector still resolves only through the current trusted owner authority
 
 #### Scenario: Zero inventory remains model-visible
@@ -1611,7 +1616,7 @@ committed record stores only the id and the state.
 
 Only a trusted harness action entering a Workspace SHALL add tool declarations to the active
 attempt; model output or an untrusted tool source SHALL NOT add declarations directly. Each
-addition SHALL pass the same source admission, `tools.allowed`, safety-classification, and
+addition SHALL pass the same source admission, offer, safety-classification, and
 schema-admission checks as declarations composed at attempt start, and each invocation SHALL
 independently pass the executing process's `tools.permissions` policy. An admitted addition SHALL
 become callable beginning with the next model step in that Run. The active attempt's model-facing
@@ -1688,16 +1693,16 @@ prior attempt or Run state.
 
 ### Requirement: Code-owned web search uses the attempt-local read-only loop
 
-The code-owned tool inventory SHALL include `web_search`. It SHALL declare `read_only`, require its own exact `tools.allowed` entry, and participate in the existing declaration admission, attempt-local runtime catalog, trusted executor binding, timeout, cooperative cancellation, settlement, persistence, replay, compaction, neutralization, and truncation contracts. Its engine behavior and its dedicated browser rendering are owned by `web-search`.
+The code-owned tool inventory SHALL include `web_search`. It SHALL declare `read_only`, be offered only when `webSearch` is configured and the tool is not fully denied, and participate in the existing declaration admission, attempt-local runtime catalog, trusted executor binding, timeout, cooperative cancellation, settlement, persistence, replay, compaction, neutralization, and truncation contracts. Its engine behavior and its dedicated browser rendering are owned by `web-search`.
 
-#### Scenario: Allowlisted web search is declared
+#### Scenario: Configured web search is declared
 
-- **WHEN** `tools.allowed` contains `web_search`, `webSearch.chain` is configured, and an attempt composes its catalog
+- **WHEN** `webSearch.chain` is configured, `tools.permissions.web_search` is not `false`, and an attempt composes its catalog
 - **THEN** the model receives a `web_search` declaration with the `web-search` input schema
 
-#### Scenario: Unlisted web search is absent
+#### Scenario: Unconfigured or denied web search is absent
 
-- **WHEN** `tools.allowed` omits `web_search`
+- **WHEN** `webSearch` is not configured, or `tools.permissions.web_search` is `false`
 - **THEN** no attempt declares `web_search`, and a model call naming it is refused with a recorded, non-fatal tool error and the run continues
 
 ### Requirement: PDF results are carried without bytes and their media locator survives the cap
@@ -1845,7 +1850,7 @@ the field. Model replay, public shares, exports, and search MUST NOT carry it.
 
 #### Scenario: An MCP call records unverified
 
-- **WHEN** an allowlisted MCP tool call starts
+- **WHEN** an offered MCP tool call starts
 - **THEN** its stored tool part records `classification: "unverified"`
 
 ### Requirement: Model-authored tool intent is presentation metadata

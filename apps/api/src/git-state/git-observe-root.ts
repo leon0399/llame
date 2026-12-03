@@ -10,7 +10,7 @@ type GitObserveDeps = {
   readonly snapshots: Pick<GitSnapshotService, 'observe'>;
   /** Absent in a worker that serves no git. */
   readonly executors: Pick<ExecutorGit, 'locate'> | undefined;
-  /** `read` is in `tools.allowed`; without it the model may read no git state. */
+  /** `read` is offered; without it the model may read no git state. */
   readonly readAllowlisted: boolean;
 };
 

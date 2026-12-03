@@ -549,19 +549,19 @@ An unreachable or unknown Machine MUST fail the call with the Machine failure re
 - **THEN** the `devl` Machine daemon does the walk and the match
 - **AND** each hit locator starts with `machine://devl/`
 
-### Requirement: The tool is advertised whenever it is allowlisted
+### Requirement: The tool is advertised whenever it is offered
 
-The candidate resolver MUST admit `grep` when `tools.allowed` names it. Startup MUST fail when `tools.allowed` names `grep` and `machines.default` is absent, so a Machine backend can always serve. The packaged description MUST be a complete template under the tool-prompt-templates rules. `tools.grep` MUST be a true predicate when the tool is admitted.
+The candidate resolver MUST admit `grep` when it is offered. `grep` is not offered when `machines.default` is absent, so a Machine backend can always serve. It is not offered when `tools.permissions.grep` is `false` or its group has a whole-tool reject. A missing `machines.default` MUST NOT fail startup. The packaged description MUST be a complete template under the tool-prompt-templates rules. `tools.grep` MUST be a true predicate when the tool is admitted.
 
-#### Scenario: An allowlisted grep is advertised
+#### Scenario: An offered grep is advertised
 
-- **WHEN** `tools.allowed` names `grep` and `machines.default` is `devl`
+- **WHEN** `grep` is not denied and `machines.default` is `devl`
 - **THEN** `grep` is advertised
 
-#### Scenario: Grep without a default Machine fails startup
+#### Scenario: Grep without a default Machine is not offered
 
-- **WHEN** `tools.allowed` names `grep`, a Knowledge root is configured, and `machines.default` is absent
-- **THEN** startup fails naming `machines.default`
+- **WHEN** a Knowledge root is configured and `machines.default` is absent
+- **THEN** startup succeeds and `grep` is not offered
 
 ### Requirement: Operator bounds limit a grep walk only when configured
 

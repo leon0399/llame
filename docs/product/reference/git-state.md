@@ -77,25 +77,25 @@ last local copy of the upstream.
 
 When no state can be shown, the item holds one line instead:
 
-| Line                                                              | Cause                                                                       |
-| ----------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `git state unavailable: not permitted`                            | `read` is not allowlisted, or the `read` group does not admit the git entry |
-| `git state unavailable: timeout`                                  | the read passed its deadline                                                |
-| `git state unavailable: Machine unavailable`                      | the Machine did not answer in this turn                                     |
-| `git state unavailable: Machine daemon update required`           | the Machine's daemon predates the git state call                            |
-| `git state unavailable: executor unavailable`                     | this worker has no executor for the binding                                 |
-| `git state unavailable: Workspace root not found`                 | the root no longer exists                                                   |
-| `git state unavailable: too many changes`                         | the repository state exceeded the read bound                                |
-| `git state unavailable: no repository inside the registered root` | the root holds no `.git` entry at or above it inside the registered root    |
-| `git state unavailable: repository outside the registered root`   | on a Machine, git data lies outside every registered root                   |
-| `git state unavailable: git failed`                               | any other failure; the item never carries git's error text                  |
+| Line                                                              | Cause                                                                    |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| `git state unavailable: not permitted`                            | `read` is not offered, or the `read` group does not admit the git entry  |
+| `git state unavailable: timeout`                                  | the read passed its deadline                                             |
+| `git state unavailable: Machine unavailable`                      | the Machine did not answer in this turn                                  |
+| `git state unavailable: Machine daemon update required`           | the Machine's daemon predates the git state call                         |
+| `git state unavailable: executor unavailable`                     | this worker has no executor for the binding                              |
+| `git state unavailable: Workspace root not found`                 | the root no longer exists                                                |
+| `git state unavailable: too many changes`                         | the repository state exceeded the read bound                             |
+| `git state unavailable: no repository inside the registered root` | the root holds no `.git` entry at or above it inside the registered root |
+| `git state unavailable: repository outside the registered root`   | on a Machine, git data lies outside every registered root                |
+| `git state unavailable: git failed`                               | any other failure; the item never carries git's error text               |
 
 A failed read never fails the turn or an entry; it tells one of these lines.
 
 ## Admission
 
 The `read` group decides whether Stead reads the repository for the assistant:
-`read` must be in `tools.allowed`, and the group must admit the git entry, the
+`read` must be offered, and the group must admit the git entry, the
 `.git` directory or file that the read starts from. The `bash` group plays no
 part, in either direction. The permission mode is never named: the one
 mode-dependent difference is the `not permitted` line, because a `bypass` turn

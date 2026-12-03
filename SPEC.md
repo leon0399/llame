@@ -85,7 +85,7 @@ Current roles are `owner`, `admin`, `maintainer`, `member`, `viewer`, `guest`, a
 
 ### 7.5 Approvals
 
-Operator allow/reject tool-call permissions ship: a startup-loaded `tools.permissions` policy is evaluated at the shared execution gate and a rejection is a non-fatal `permission_denied` observation. A per-Run `default | read-only | bypass` permission mode also ships, gated by `tools.permissionModes` (default `["default"]`); `bypass` skips `tools.permissions` evaluation while the other mandatory controls remain, and `read-only` caps admission to reads and plain Workspace transitions before the policy is evaluated. An interactive approval workflow does not ship (#778). Authentication, RLS, tool classification, the static `tools.allowed` availability gate, and native effect fencing remain mandatory.
+Operator allow/reject tool-call permissions ship: a startup-loaded `tools.permissions` policy is evaluated at the shared execution gate and a rejection is a non-fatal `permission_denied` observation. A per-Run `default | read-only | bypass` permission mode also ships, gated by `tools.permissionModes` (default `["default"]`); `bypass` skips `tools.permissions` evaluation, so every offered built-in is callable, while the other mandatory controls remain, and a tool that is not offered stays uncallable, and `read-only` caps admission to reads and plain Workspace transitions before the policy is evaluated. An interactive approval workflow does not ship (#778). Authentication, RLS, tool classification, the derived tool offer, and native effect fencing remain mandatory.
 
 ## 9. Chats and durable Runs
 
@@ -252,7 +252,7 @@ The current Run loop interleaves model output with tool calls within an operator
 
 Native `read` on an `http:` or `https:` locator and `web_search` are the only code-owned web tools; `model-hosted` search requests use only the referenced, operator-configured provider endpoint. Host `bash` retains the Stead process's network access. Other external network operations stay on the operator-configured MCP path, through the restart-applied top-level `mcpServers` map.
 
-Remote ids are stable `mcp__<server>__<tool>` names. Only exact ids in `tools.allowed`, or exact ids matched by a validated MCP namespace wildcard, may be advertised or executed. An MCP allowlist entry selects eligibility; it is not an attestation about an operation's effects. MCP tools are classified `unverified`, and every call also requires an applicable `tools.permissions` group. Write, send, delete, execute, financial, and administrative MCP operations are permitted only when both gates accept them. Two transports ship: remote Streamable HTTP, and local stdio servers Stead runs as child processes. Supported protocol revisions are the session-capable `2025-03-26`, `2025-06-18`, and `2025-11-25` on both; sessionless MCP `2026-07-28` and deprecated HTTP+SSE do not ship. A stdio child receives only its declared `env` over the MCP SDK's base allowlist — Stead's own environment is not passed through — and executes unsandboxed as the Stead user.
+Remote ids are stable `mcp__<server>__<tool>` names. The loader offers `mcp__<server>__*` for every configured `mcpServers` entry and every exact id or namespace key present in `tools.permissions`; the last is how an operator opts in a Workspace-declared server. A tool whose `tools.permissions` value is `false`, or whose group rejects the whole tool, is not offered. Offering a tool is not an attestation about an operation's effects. MCP tools are classified `unverified`, and every call also requires an applicable `tools.permissions` group. Write, send, delete, execute, financial, and administrative MCP operations are permitted only when the tool is offered and a group allows the call. Two transports ship: remote Streamable HTTP, and local stdio servers Stead runs as child processes. Supported protocol revisions are the session-capable `2025-03-26`, `2025-06-18`, and `2025-11-25` on both; sessionless MCP `2026-07-28` and deprecated HTTP+SSE do not ship. A stdio child receives only its declared `env` over the MCP SDK's base allowlist — Stead's own environment is not passed through — and executes unsandboxed as the Stead user.
 
 Each API or worker process eagerly owns independent clients and sessions for
 each operator-configured server. Workspace MCP clients are separate per-Chat
@@ -280,15 +280,14 @@ The worker records each native or MCP dispatch attempt before invoking it. On qu
 
 ### 13.5 Tool safety classification
 
-Every tool declares one classification: `read_only`, `write_low_risk`, `write_high_risk`, `execute_code`, `external_send`, `financial_or_sensitive`, `admin`, or `unverified`. The runtime executes operator-allowlisted `read_only` tools and code-owned tools admitted by their exact capability gates; MCP tools are `unverified` and require an allowlisted source plus an applicable `tools.permissions` group. Classification alone never grants execution. See [`tool-calling`](openspec/specs/tool-calling/spec.md).
+Every tool declares one classification: `read_only`, `write_low_risk`, `write_high_risk`, `execute_code`, `external_send`, `financial_or_sensitive`, `admin`, or `unverified`. The runtime executes offered code-owned tools admitted by their exact capability gates; MCP tools are `unverified` and require an offered source plus an applicable `tools.permissions` group. Classification alone never grants execution. See [`tool-calling`](openspec/specs/tool-calling/spec.md).
 
 ### 13.6 Personal Knowledge reads
 
-The code-owned `knowledge_search` tool is an optional, operator-allowlisted
+The code-owned `knowledge_search` tool is an code-owned
 `read_only` tool; Knowledge file reads, edits, and writes are the `kb://`
 locator of the native file tools (§13.7), not a separate Knowledge-owned
-reader. `knowledge_read` is deleted: a `tools.allowed` entry naming it fails
-boot, and no attempt admits it. The executing worker resolves
+reader. `knowledge_read` is deleted, and no attempt admits it. The executing worker resolves
 `knowledge_search` availability for the authenticated owner inside the attempt's
 RLS transaction, without probing the API process filesystem. Workers resolve
 the binding from trusted Run context, revalidate their local mount at
@@ -317,8 +316,8 @@ external editors are outside that guarantee. A `file://` or minimal `file:` URL 
 `kb://<space-id>/<path>[:selector]` locator instead resolves through the
 trusted Run owner's current Knowledge Space access on every call, under RLS,
 outside Machine authority. A `machine://<name><path>` locator resolves on a configured Machine through its `stead-machine` daemon, the host Machine included, and a bare path and `machine://<machines.local>/...` share one authority (see [docs/product/operator/machines.md](docs/product/operator/machines.md)). An `ssh://[user@]host[:port]/<path>[:selector]` locator reads a file or one directory level on a host the operator's SSH configuration reaches, without a Machine and with nothing installed on that host; it exists only when the instance configuration has a top-level `ssh` section, and without that section the scheme stays unknown. Its destination resolves locally through the SSH configuration before permission is evaluated, the group decides on the resolved locator `ssh://<user>@<hostname>:<port><path>`, and the connection uses exactly that user, hostname, and port under the generated safety block shared with Machines. A read transfers at most 1 MiB of UTF-8 text with the local selectors and result bound, or one level of a directory in the local listing form capped at 1,000 entries; a larger file, bytes outside UTF-8, and a FIFO, socket, or device are typed refusals, a missing path is `not_found`, and an unreadable one is the local `executor_unavailable` result. Missing prerequisites and refused connections are `ssh_unsupported_host` and `ssh_unavailable` with a reason. `edit` and `write` refuse an `ssh://` locator as `unsupported_operation`, `enter_workspace` refuses it, and no Workspace is ever bound to one. A `bash` call with an `ssh://` `cwd` runs its command with `bash -s` on that host as the login user, inside the directory the locator names, bounded like a local command; its `env` keys are identifiers and travel inside the script, an unenterable directory is refused before the command runs, and a session that ends after the command started is `outcome_unknown` and is never replayed (see [docs/product/operator/ssh.md](docs/product/operator/ssh.md)). A `projects://` locator reads the Run owner's Projects through the datastore with no executor or Workspace binding. The bare form lists active Projects, `archived` lists archived Projects, and `<uuid>` returns one Project with its literal instructions, linked repositories, and registered checkout locators. It is read-only, so `edit` and `write` refuse it as `unsupported_operation`. See [Project locators](docs/product/reference/locators/projects.md). The three tools are advertised
-whenever they are allowlisted, because startup requires `machines.default` for
-every allowlisted native tool. An absolute path fails closed with
+whenever they are offered; the loader omits every native tool when `machines.default`
+is not configured. An absolute path fails closed with
 `path_not_registered` when it lies outside the current Machine's registered
 roots, and with `machine_unavailable` when that Machine is unreachable, while
 `kb://`, skill, media, Project, and web locators still run. A `read` of an absolute path,
@@ -340,7 +339,7 @@ without a Machine and can replay it across attempts; it is read-only, takes no
 selector, and another owner's id is `not_found`.
 
 The native tools also expose `enter_workspace({ path, worktree? })` and
-`exit_workspace({})` when both tools are allowlisted with their own permission
+`exit_workspace({})` when both tools are offered and have their own permission
 groups. Entry accepts an absolute path on the current Machine or a
 `machine://` locator, evaluates the submitted spelling
 before any filesystem probe, canonicalizes it, and independently evaluates the
@@ -348,7 +347,7 @@ canonical path; both must obtain an allow and avoid rejects. A successful entry
 binds the Chat to that canonical root and its Machine across Runs until
 exit, switch, or a failed preparation re-check. Preparation detaches on
 Machine absence or mismatch, a missing/non-directory or moved root, current
-permission rejection, or removal of `enter_workspace` from the allowlist.
+permission rejection, or `enter_workspace` no longer being offered.
 Relative native paths and Bash `cwd` values project lexically from the root,
 preserving trailing separators; `..` may leave it, and an omitted Bash `cwd`
 defaults to the root. With `worktree`, the call instead creates a git worktree of
@@ -438,7 +437,7 @@ aggregate work.
 
 Skills never widen authority: they cannot grant tools, expose server
 credentials, mutate through a `skill://` locator, or reach another owner's
-Knowledge. `tools.allowed` alone decides availability, and operator skill
+Knowledge. Tool eligibility alone decides availability, and operator skill
 sources admit `read` without admitting absolute-path host authority. See
 [agent skills](openspec/specs/agent-skills/spec.md) and
 [operator setup](docs/product/operator/skills.md).
@@ -446,7 +445,7 @@ sources admit `read` without admitting absolute-path host authority. See
 ### 13.9 Managed bash contract
 
 The API exposes the model-facing `bash` tool through the Rust Machine daemon's
-`proc.bash`/`JobService` path when `bash` is allowlisted and
+`proc.bash`/`JobService` path when `bash` is offered and
 `machines.default` is configured. The shared API contract and model-facing text
 live in `apps/api/src/tools/bash-contract.ts`. A command whose working directory
 resolves on the process's `machines.local` Machine runs in the worker
@@ -566,7 +565,7 @@ while every `runs` consumer needs read access to all children it may execute.
 Missing or unusable mounts fail closed, with no fallback to another owner or
 host path.
 
-When configured and allowlisted, `knowledge_search` remains callable even when
+When configured and offered, `knowledge_search` remains callable even when
 the owner has no current space. Every invocation resolves the owner's current
 access under RLS. Search accepts an optional stable ID and an opaque live
 cursor; without an ID it traverses every current space in deterministic

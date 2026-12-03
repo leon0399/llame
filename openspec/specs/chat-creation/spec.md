@@ -332,11 +332,11 @@ step MUST record each decision in the creation record of the chat.
 
 ### Requirement: The Workspace step requires the entry gates
 
-The step MUST require `enter_workspace` in `tools.allowed`. The process MUST be able to reach the resolved Machine: it is the `machines.local` of the process, or its entry has a `destination`. A missing allowlist entry MUST answer `bind_failed` with `code` `tool_not_allowed`. A Machine that this process cannot reach MUST answer `bind_failed` with `code` `executor_unavailable`.
+The step MUST require `enter_workspace` to be offered. The tool is not offered when `tools.permissions.enter_workspace` is `false`, when its group has a whole-tool reject, or when `machines.default` is not configured. The process MUST be able to reach the resolved Machine: it is the `machines.local` of the process, or its entry has a `destination`. A tool that is not offered MUST answer `bind_failed` with `code` `tool_not_allowed`. A Machine that this process cannot reach MUST answer `bind_failed` with `code` `executor_unavailable`.
 
-#### Scenario: Workspace entry is not allowlisted
+#### Scenario: Workspace entry is not offered
 
-- **WHEN** `enter_workspace` is absent from `tools.allowed` and the location resolves
+- **WHEN** `enter_workspace` is not offered and the location resolves
 - **THEN** the response is 201 with `workspace.status` `bind_failed` and `code` `tool_not_allowed`
 - **AND** the chat stays filed and unbound and the message is not stored
 

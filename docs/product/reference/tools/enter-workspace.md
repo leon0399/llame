@@ -181,7 +181,7 @@ Run-preparation re-check. Re-entry at the same canonical root is a no-op.
 Preparation detaches a binding when its Machine is absent or differs, the root
 is missing or no longer a directory, its `realpath` moved, the current entry
 permission no longer allows it without a reject, or `enter_workspace` is no
-longer allowlisted; a Machine binding detaches only when the Machine is no longer
+longer offered; a Machine binding detaches only when the Machine is no longer
 configured, because [an unreachable Machine does not detach
 it](../locators/machine.md#behavior). A detached binding is not restored
 automatically; a later successful entry is required.

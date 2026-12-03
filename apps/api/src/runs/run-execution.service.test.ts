@@ -5172,6 +5172,44 @@ describe('RunExecutionService executeRun', () => {
     },
   );
 
+  // `bypass` skips policy evaluation, so only the offered-tool list keeps a
+  // tool out of the model's tool set. The control row proves the same Run
+  // offers the tool when it is listed. The loader derives that list; its tests
+  // own the fully-denied rule.
+  it.each([
+    ['absent from the offered list', [], false],
+    ['in the offered list', ['search_conversations'], true],
+  ])(
+    'offers a built-in %s to a bypass Run: %s',
+    async (_label, allowed, offered) => {
+      const spies = mockNormalExecutionRepositories();
+      spies.markStarted.mockResolvedValue({
+        ...run,
+        activeAttemptId: testAttemptId,
+        permissionMode: 'bypass',
+        followUpAction: null,
+        sourceRunId: null,
+      });
+      const capturing = makeCapturingClient();
+
+      const execution = makeExecutionService(
+        capturing.client,
+        undefined,
+        undefined,
+        {
+          allowed,
+          permissionModes: ['default', 'bypass'],
+        },
+      );
+
+      await execution.service.executeRun(executionInput(capturing.client));
+
+      expect(
+        capturing.streamOptions().tools?.search_conversations !== undefined,
+      ).toBe(offered);
+    },
+  );
+
   it('does not attempt explicit activation when no skill source is configured', async () => {
     mockNormalExecutionRepositories();
     vi.spyOn(

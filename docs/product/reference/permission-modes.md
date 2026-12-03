@@ -62,7 +62,8 @@ admitted without evaluating the policy: the per-call gate, web-read derived
 locators and resolved addresses, both submitted and canonical `enter_workspace`
 paths, the per-attempt Workspace re-check, and an instruction import's canonical
 path evaluation when it differs from its resolved path. This includes paths and
-addresses that the configured rejects would otherwise refuse.
+addresses that the configured rejects would otherwise refuse. Every offered
+built-in tool is therefore callable. A tool that is not offered stays uncallable.
 
 ## Unchanged by bypass
 

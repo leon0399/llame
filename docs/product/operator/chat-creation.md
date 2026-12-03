@@ -31,8 +31,9 @@ The Workspace step needs the same three settings that `enter_workspace` needs:
   `machines.local` entry, or an entry with a `destination`. An entry this
   process cannot reach answers `bind_failed` with `executor_unavailable`, and
   `machines.default` must be configured.
-- `enter_workspace` must be listed in `tools.allowed`; otherwise the start
-  answers `bind_failed` with `tool_not_allowed`.
+- `enter_workspace` must be offered: `tools.permissions.enter_workspace` is not
+  `false` and `machines.default` is configured. Otherwise the start answers
+  `bind_failed` with `tool_not_allowed`.
 - The `enter_workspace` group in `tools.permissions` must allow each decided
   path in canonical form: the submitted checkout path, its canonical form, the
   main tree git reports when it differs, and the canonical worktree directory. A

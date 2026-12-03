@@ -105,7 +105,7 @@
     }
   },
   // Tool-calling loop and conversation recall acceptance tests both drive
-  // search_conversations through the mock model server; it must be allowlisted.
+  // search_conversations through the mock model server; every tool is offered.
   // One declared Machine that never answers: chat-start-location.spec.ts proves
   // the composer disables an offline Machine with its reason and that a create
   // naming it answers `machine_unavailable` instead of guessing a fallback.
@@ -120,16 +120,7 @@
     }
   },
   "tools": {
-    "allowed": [
-      "bash",
-      "search_conversations",
-      "knowledge_search",
-      "read",
-      "enter_workspace",
-      "mcp__fixture_search__search",
-      "mcp__fixture_local__lookup"
-    ],
-    // Explicit whole-map replacement: every allowed tool needs its own group
+    // Explicit whole-map replacement: every tool that must run needs its own group
     // (MCP tools never receive an implicit one). Bash rejects one literal so the
     // permission-gate e2e can prove a rejected call continues the Run.
     "permissions": {

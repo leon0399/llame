@@ -232,10 +232,6 @@ an unrecorded result fails the Run. Stead never repeats the call.
 The tools one attempt offers the model, each with its declaration.
 _Avoid_: tool list, registry
 
-**Tool allowlist**:
-The operator's list of tools an installation offers at all.
-_Avoid_: whitelist, enabled tools
-
 **Tool classification**:
 The effect class every tool declares, such as read-only, low-risk write,
 high-risk write, or code execution. MCP tools are unverified.
@@ -356,8 +352,11 @@ The recorded allow or reject for one call or derived locator, with its reason.
 _Avoid_: audit event
 
 **Eligibility**:
-Whether a tool is offered to the model at all, set by the tool allowlist.
-Distinct from authorization, which a permission group decides per call.
+Whether a tool is offered to the model at all. A tool is offered unless the
+operator fully denies it or its prerequisite is not configured. A tool that is
+not offered is uncallable in every permission mode. Distinct from authorization,
+which a permission group decides per call.
+_Avoid_: allowlist, whitelist, enabled tools
 
 ## Location
 

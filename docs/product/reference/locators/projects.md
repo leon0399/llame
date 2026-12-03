@@ -171,4 +171,4 @@ or a missing Project. Missing Run identity returns no Project content.
   group admits `projects://` only with a `^projects://` allow.
 
 The scheme needs no Machine and no separate operator enablement. It is served
-wherever `read` is allowlisted and the owner has Projects.
+wherever `read` is offered and the owner has Projects.

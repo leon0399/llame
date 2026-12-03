@@ -435,7 +435,7 @@ an unattached reference for the overflow trigger.
 ### Requirement: No placeholder directs the model to read an image again
 
 An image placeholder MUST NOT direct the model to read the image again. A compaction request, the
-step at the step cap, and a Run whose `tools.allowed` omits `read` cannot act on such a directive.
+step at the step cap, and a Run that is not offered `read` cannot act on such a directive.
 The placeholder of an unstored image MUST name the exact locator of a later `read`.
 
 #### Scenario: A compaction request carries no re-read directive

@@ -31,11 +31,11 @@ Each `directory` MUST identify the registered directory. Responses MUST NOT impl
 
 ### Requirement: Machines exist only when the operator configures them
 
-The configuration can contain a `machines` section under the closed published schema. When the section is absent, no Machine exists. No Machine tool argument, route, status read, or UI surface then exists, and `machine://` is an unknown scheme. The host is a Machine only when `machines.hosts` declares it. Machines are operator-wide: every authenticated user whose Run passes tool eligibility and permissions can address them. These rules MUST apply to every Machine, the host Machine included.
+The configuration can contain a `machines` section under the closed published schema. When the section is absent, no Machine exists. No Machine tool argument, route, status read, or UI surface then exists, and `machine://` is an unknown scheme. The host is a Machine only when `machines.hosts` declares it. Machines are operator-wide: every authenticated user whose Run is offered a native tool and passes permissions can address them. These rules MUST apply to every Machine, the host Machine included.
 
 #### Scenario: Feature absent without configuration
 
-- **WHEN** the configuration has no `machines` section and allowlists no native tool
+- **WHEN** the configuration has no `machines` section
 - **THEN** `GET /api/v1/machines` returns no Machine and the settings Machines list is not offered
 - **AND** no SSH process or daemon child starts
 
@@ -48,12 +48,11 @@ The configuration can contain a `machines` section under the closed published sc
 
 `machines.hosts` MUST map each Machine name to an entry. An entry can have a `destination`: an SSH host alias or `[user@]host[:port]`, without a leading `-`, whitespace, `%`, a shell metacharacter, or interpolation. `machines.local` and `machines.default` can each be a Machine name or one whole-value `{env:...}` token, and the token MUST resolve to a name. The optional `machines.ssh.knownHostsFile` (default the worker user's `~/.ssh/known_hosts`), `identityFile`, and `configFile` name the pinned host keys, a Stead identity, and the SSH configuration to include. Names MUST match `[a-z0-9-]{1,63}`.
 
-Startup MUST fail and name the field in each of these cases:
+Startup MUST fail and name the field in each of these cases. A missing `machines.default` is not one of them: the native tools are then not offered.
 
 - A field is not valid.
 - `machines.local` or `machines.default` names no entry.
 - `machines.default` is not the `machines.local` of this process and has no `destination`.
-- A native tool is allowlisted and `machines.default` is absent.
 - `tools.nativeExecutorId` is present.
 
 #### Scenario: Invalid Machine name fails startup
@@ -91,10 +90,10 @@ Startup MUST fail and name the field in each of these cases:
 - **WHEN** `machines.default` is `devl`, the entry `devl` has no `destination`, and this process sets `machines.local` to `gpu`
 - **THEN** startup fails naming `machines.default`
 
-#### Scenario: A native tool needs a default Machine
+#### Scenario: Native tools are not offered without a default Machine
 
-- **WHEN** `read` is allowlisted and `machines.default` is absent
-- **THEN** startup fails naming `machines.default`
+- **WHEN** `machines.default` is absent
+- **THEN** startup succeeds and no native tool is offered
 
 ### Requirement: Stead's SSH safety options override the included SSH configuration
 
@@ -204,7 +203,7 @@ Every path that a Machine operation returns MUST be a canonical Machine locator.
 
 #### Scenario: Machine tools on a worker without a local executor
 
-- **WHEN** a worker has no `machines.local`, `machines.default` is `devl` with a `destination`, and `read`, `edit`, `write`, `bash`, and `enter_workspace` are allowlisted
+- **WHEN** a worker has no `machines.local`, `machines.default` is `devl` with a `destination`, and `read`, `edit`, `write`, `bash`, and `enter_workspace` are offered
 - **THEN** those tools are offered, and bare paths in an unbound Chat operate on `devl`
 
 ### Requirement: Machine mutations use the native effect fence
