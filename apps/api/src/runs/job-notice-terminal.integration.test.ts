@@ -6,7 +6,7 @@ import {
 } from '../testing/run-segments.test-fixture';
 import { deliverPendingSteering } from './segment-delivery';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { createUser } from './worker-harness';
+import { createUser } from '../testing/worker-harness';
 import { newChatJob } from '../testing/chat-job-rows';
 
 if (!process.env['TEST_DATABASE_URL']) {

@@ -23,7 +23,7 @@ import { applyRequestUsageCallback } from '../models/request-usage';
 import { forwardChunk } from '../models/stream-parts';
 import { installStepPreparation } from '../models/step-composer';
 import { TITLE_SYSTEM_PROMPT } from '../titles/title';
-import { PROVIDER_ZERO_USAGE } from '../runs/scripted-model-step';
+import { PROVIDER_ZERO_USAGE } from './scripted-model-step';
 import {
   MissingModelCredentialError,
   type ChatIdentity,

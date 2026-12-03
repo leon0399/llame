@@ -10,7 +10,7 @@ import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { streamText } from 'ai';
 import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 import { z } from 'zod';
-import { scriptedToolInput as encodeScriptedToolInput } from '../runs/scripted-model-step';
+import { scriptedToolInput as encodeScriptedToolInput } from './scripted-model-step';
 
 import { TenantDbService } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';

@@ -47,7 +47,7 @@ import { runningReplyUsage } from './run-reply-finalizer';
 import { RunWaitService } from './run-wait.service';
 import { RunsController } from './runs.controller';
 import { RunsRepository } from './runs-repository';
-import { createUser } from './worker-harness';
+import { createUser } from '../testing/worker-harness';
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error(

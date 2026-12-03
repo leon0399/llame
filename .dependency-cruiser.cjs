@@ -63,6 +63,17 @@ module.exports = {
       },
       to: { path: `^${SRC}/[^/]+/`, pathNot: `^${SRC}/$1/` },
     },
+    {
+      name: "production-imports-no-test-support",
+      comment:
+        "Test support lives in src/testing and is imported only by tests, so it stays out of the production build.",
+      severity: "error",
+      from: {
+        path: `^${SRC}/`,
+        pathNot: [`^${SRC}/testing/`, String.raw`\.test\.ts$`],
+      },
+      to: { path: `^${SRC}/testing/` },
+    },
   ],
   options: {
     doNotFollow: { path: "node_modules" },

@@ -77,7 +77,7 @@ import {
 import {
   ScriptedModelsService,
   type ScriptedBehavior,
-} from '../runs/scripted-model-client';
+} from '../testing/scripted-model-client';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { COMPACTION_INSTRUCTION } from './compaction';

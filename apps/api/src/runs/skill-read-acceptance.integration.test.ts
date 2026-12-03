@@ -14,7 +14,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
 import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { waitFor } from '../testing/support';

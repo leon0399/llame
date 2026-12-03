@@ -17,7 +17,7 @@ import {
   dispatchRun,
   seedRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error(

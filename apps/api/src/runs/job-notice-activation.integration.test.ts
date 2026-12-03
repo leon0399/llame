@@ -14,7 +14,7 @@ import {
   call,
   useSegmentsFixture,
 } from '../testing/run-segments.test-fixture';
-import { dispatchRun, seedRun } from './worker-harness';
+import { dispatchRun, seedRun } from '../testing/worker-harness';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { RunWaitService } from './run-wait.service';
 

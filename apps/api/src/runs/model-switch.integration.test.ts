@@ -18,7 +18,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { useSegmentsFixture } from '../testing/run-segments.test-fixture';
 import { type Db } from '../db/tenant-db.service';
-import { dispatchRun } from './worker-harness';
+import { dispatchRun } from '../testing/worker-harness';
 import { deliverModelSwitch, type ModelSwitchResult } from './model-switch';
 import { runningReplyUsage } from './run-reply-finalizer';
 import { RunEventsRepository, RunsRepository } from './runs-repository';

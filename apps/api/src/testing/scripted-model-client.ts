@@ -40,7 +40,7 @@ import {
 import {
   awaitSettlementAfter,
   trackAbortSettlement,
-} from '../testing/fake-streaming-model-client';
+} from './fake-streaming-model-client';
 import {
   applyToolCallingOptions,
   runStreamChannel,

@@ -59,6 +59,9 @@ enforces this, with two lists in that file:
 root file to a module, ask whether callers need it: a helper only the module
 uses belongs in a subfolder.
 
+Test support lives in `src/testing/`; only tests and other `src/testing/` files
+may import it, so it stays out of the production build.
+
 ## Commands
 
 ```bash

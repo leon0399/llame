@@ -7,7 +7,7 @@ import {
   routedMcpFetch as routedFetch,
   type McpFixtureResponse,
   type McpTestFixture,
-} from '../../mcp/mcp-test-fixture';
+} from '../../testing/mcp-test-fixture';
 
 import { type EngineRequest } from './chain';
 import { removalFor } from '../../testing/web-search-removal';

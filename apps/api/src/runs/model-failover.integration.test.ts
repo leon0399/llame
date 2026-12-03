@@ -4,7 +4,7 @@ import { ProviderFailure } from '../models/provider-failure/provider-failure';
 import type { RunKind, RunOrigin } from '../db/schema';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { useSegmentsFixture as setupSegmentsFixture } from '../testing/run-segments.test-fixture';
-import { dispatchRun, seedRun } from './worker-harness';
+import { dispatchRun, seedRun } from '../testing/worker-harness';
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error(

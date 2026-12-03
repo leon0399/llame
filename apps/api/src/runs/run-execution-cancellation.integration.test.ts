@@ -19,7 +19,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { MessagesRepository } from '../chats/chats-repository';
 import { PersonalizationService } from '../personalization/personalization.service';
 import { waitFor } from '../testing/support';

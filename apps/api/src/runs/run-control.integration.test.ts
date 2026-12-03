@@ -24,7 +24,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 
 const TERMINAL_STATUSES = ['completed', 'failed', 'cancelled', 'expired'];
 

@@ -22,7 +22,7 @@ import {
   createUser,
   seedRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { startItemRun } from './queue-promotion';
 
 async function completeSourceTurn(

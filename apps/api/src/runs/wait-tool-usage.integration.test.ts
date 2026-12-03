@@ -7,7 +7,7 @@ import {
   useSegmentsFixture,
   type SeededRun,
 } from '../testing/run-segments.test-fixture';
-import { dispatchRun, seedLiveChatJob } from './worker-harness';
+import { dispatchRun, seedLiveChatJob } from '../testing/worker-harness';
 import { RunWaitService } from './run-wait.service';
 
 if (!process.env['TEST_DATABASE_URL']) {

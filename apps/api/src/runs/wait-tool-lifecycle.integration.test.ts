@@ -10,7 +10,11 @@ import { eventPayloadString } from './run-event-payload';
 
 import { JobNoticeRunService } from './job-notice-run.service';
 import { settleBashJob } from '../jobs/bash-job-store';
-import { createUser, seedLiveChatJob, seedRun } from './worker-harness';
+import {
+  createUser,
+  seedLiveChatJob,
+  seedRun,
+} from '../testing/worker-harness';
 import { waitFor } from '../testing/support';
 import {
   answer,

@@ -13,7 +13,7 @@ import {
   call,
   useSegmentsFixture,
 } from '../testing/run-segments.test-fixture';
-import { seedLiveChatJob } from './worker-harness';
+import { seedLiveChatJob } from '../testing/worker-harness';
 import { RunsRepository } from './runs-repository';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 

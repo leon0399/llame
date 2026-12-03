@@ -11,7 +11,7 @@ import {
   call,
   useSegmentsFixture,
 } from '../testing/run-segments.test-fixture';
-import { seedRun } from './worker-harness';
+import { seedRun } from '../testing/worker-harness';
 import { RunWaitService } from './run-wait.service';
 
 if (!process.env['TEST_DATABASE_URL']) {

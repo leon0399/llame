@@ -24,7 +24,7 @@ import {
   bootWorkerHarness,
   createUser,
   seedAndDispatchRun,
-} from '../../runs/worker-harness';
+} from '../../testing/worker-harness';
 import { waitFor } from '../../testing/support';
 
 const databaseUrl = z.string().url().parse(process.env.POSTGRES_URL);

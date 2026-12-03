@@ -7,7 +7,7 @@ import {
 } from 'node:http';
 
 import { isRecord, isString } from '@workspace/runtime-safety';
-import { requestUrl, type CapturedRequest } from '../testing/web-search-fetch';
+import { requestUrl, type CapturedRequest } from './web-search-fetch';
 import { type VendorFetch } from '../tools/web-search/http';
 
 type FixtureResponseBase = {

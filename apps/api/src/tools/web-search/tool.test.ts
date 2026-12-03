@@ -13,7 +13,7 @@ import { type ToolContext } from '../types';
 import {
   createMcpTestFixture,
   mcpStreamableHttpInitialize,
-} from '../../mcp/mcp-test-fixture';
+} from '../../testing/mcp-test-fixture';
 import { webSearchInputSchema, webSearchTool } from './tool';
 import { type VendorFetch } from './http';
 import { requestUrl } from '../../testing/web-search-fetch';

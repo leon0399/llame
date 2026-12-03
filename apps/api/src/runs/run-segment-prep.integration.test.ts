@@ -36,7 +36,7 @@ import {
   currentSegmentState,
   findEarlierSegmentBaseline,
 } from './run-segment-queries';
-import { type ScriptedStep } from './scripted-model-step';
+import { type ScriptedStep } from '../testing/scripted-model-step';
 import { deliverPendingSteering } from './segment-delivery';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
 import {
@@ -45,7 +45,7 @@ import {
   dispatchRun,
   seedRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 
