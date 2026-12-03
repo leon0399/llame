@@ -23,10 +23,7 @@ import { TenantDbService } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunsRepository, RunEventsRepository } from '../runs/runs-repository';
-import {
-  startMachineSshd,
-  type MachineSshd,
-} from '../testing/machine-sshd/machine-sshd';
+import { startMachineSshd, type MachineSshd } from '../testing/machine-sshd';
 import { createSshClient, type SshClient } from './ssh-client';
 import { bashTool } from '../tools/bash';
 import { compileToolPermissionMap } from '../tools/permissions';

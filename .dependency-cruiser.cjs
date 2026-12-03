@@ -14,7 +14,6 @@ const PUBLIC_SUBFOLDERS = ["db/schema", "[^/]+/dto", "queue/generated"];
 // add one. A new subfolder is private from its first commit.
 const KNOWN_DEEP_IMPORT_TARGETS = [
   "search/chat",
-  "testing/machine-sshd",
 ];
 
 // Subfolders of apps/api/src/tools that other tools files still enter

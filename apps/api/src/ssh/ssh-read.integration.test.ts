@@ -21,7 +21,7 @@ import {
   MACHINE_SSHD_NOTES_CONTENT,
   startMachineSshd,
   type MachineSshd,
-} from '../testing/machine-sshd/machine-sshd';
+} from '../testing/machine-sshd';
 import { createSshClient, type SshClient } from './ssh-client';
 
 import { type TenantRunner } from '../db/tenant-db.service';
