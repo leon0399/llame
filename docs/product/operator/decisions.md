@@ -75,14 +75,19 @@ decision model.
 {
   "providers": [
     {
-      "id": "openrouter-decisions",
+      "id": "typesafe",
       "type": "system-one",
-      "key": "{env:OPENROUTER_API_KEY}",
-      "baseUrl": "https://openrouter.ai/api/v1",
+      "key": "{env:TYPESAFE_API_KEY}",
+      "baseUrl": "https://api.typesafe.ai/v1",
     },
   ],
 }
 ```
+
+An OpenRouter account needs no second entry. Its `openrouter` entry serves
+decisions with the default `openrouter-decisions` wire, and a model's
+`"wire": "system-one"` selects the `/systemone` route from that same account,
+as the fragment above shows.
 
 Routes verified on 2026-11-05 (same request and response JSON on each):
 
@@ -103,7 +108,7 @@ results over time.
   "decisionModels": [
     {
       "id": "jev-openrouter",
-      "provider": "openrouter-decisions",
+      "provider": "openrouter",
       "providerModelId": "~typesafe/jev-latest",
     },
   ],
@@ -147,7 +152,7 @@ names follow TypeSafe's `per_question_context` and `per_request_context`.
   "decisionModels": [
     {
       "id": "jev",
-      "provider": "openrouter-decisions",
+      "provider": "openrouter",
       "providerModelId": "typesafe/jev-1.14",
       "limits": {
         "perQuestionContextTokens": 32768,
@@ -243,21 +248,25 @@ explicit model `wire` override. `providerModelId` is sent verbatim as the wire
 {
   "providers": [
     {
-      "id": "openrouter-rerank",
-      "type": "cohere-rerank",
+      "id": "openrouter",
+      "type": "openrouter",
       "key": "{env:OPENROUTER_API_KEY}",
-      "baseUrl": "https://openrouter.ai/api/v1",
     },
   ],
   "rerankModels": [
     {
       "id": "rr-fast",
-      "provider": "openrouter-rerank",
+      "provider": "openrouter",
       "providerModelId": "cohere/rerank-5-fast",
     },
   ],
 }
 ```
+
+An OpenRouter account needs no `cohere-rerank` entry. The `openrouter` entry
+resolves the rerank wire by default, and one key serves chat, embeddings,
+decisions, and rerankers. A self-hosted server keeps the `cohere-rerank` type
+above, or takes a generic entry with `"wire": "cohere-rerank"` on the model.
 
 The probability a decision model returns and the relevance score a reranker
 returns are different quantities. Both are stored as `display.rerank.scores`;

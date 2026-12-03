@@ -928,7 +928,7 @@
     },
     "rerankModels": {
       "type": "array",
-      "description": "Optional conventional-reranker catalogue (experimental). Each entry names one `providers[]` entry of `type: \"cohere-rerank\"` and the model it scores with. A tool's `rerank.model` may name an entry of either this array or `decisionModels[]`; the stored record (`display.rerank.scores`) is the same. Absent means no reranker exists.",
+      "description": "Optional conventional-reranker catalogue (experimental). Each entry references an account and resolves the cohere-rerank wire by default or explicit override. A tool's `rerank.model` may name an entry of either this array or `decisionModels[]`; the stored record (`display.rerank.scores`) is the same. Absent means no reranker exists. See docs/product/operator/decisions.md.",
       "items": { "$ref": "#/$defs/rerankModel" }
     },
     "search": {
