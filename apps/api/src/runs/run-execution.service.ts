@@ -240,7 +240,7 @@ import { type ProductIdentityReader } from '../instance-config/product-identity'
 
 import { configuredCredentials } from '../instance-config/configured-credentials';
 
-import { invalidCallResult, refusalResult, runTool } from '../tools/runner';
+import { runTool } from '../tools/runner';
 import { previewCall } from '../tools/permissions';
 
 import { toFlexibleSchema } from '../tools/schema-utils';
@@ -484,6 +484,11 @@ import {
   streamTextDelta,
 } from './execution/model-call-deltas';
 import { startModelStep } from './execution/model-call-step-start';
+import {
+  refuseToolCall,
+  requestToolCall,
+  type ToolCallRecord,
+} from './execution/model-call-tool-calls';
 import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
@@ -5086,35 +5091,8 @@ export class RunExecutionService {
             // or schema-invalid args) — recorded for durability/UI
             // visibility (D3/D6 "recorded, non-fatal tool error"). No
             // 'tool.started' event: the call never genuinely ran.
-            onUnavailableToolCall: ({
-              toolCallId,
-              toolName,
-              input: callInput,
-              reason,
-              sdkRefusal,
-            }) => {
-              // A refused call is a complete tool-call part of this send too,
-              // so it ends the kept output the same way (D3).
-              persistCutAnchor();
-
-              const { intent } = splitToolIntent(toolName, callInput);
-
-              const result =
-                reason === 'not_available'
-                  ? refusalResult(toolName)
-                  : invalidCallResult(toolName);
-
-              // No 'tool.started': the call never genuinely ran (a refusal
-              // is distinguished downstream by requested+completed with no
-              // started in between). No permission decision: an unavailable or
-              // invalid call is not a permission rejection.
-              reserveToolRequest(toolCallId, toolName, callInput, {
-                sdkRefusal,
-                intent,
-              });
-              emitToolRequested(toolCallId, toolName, callInput, undefined);
-              recordToolCompleted(toolCallId, toolName, callInput, result);
-            },
+            onUnavailableToolCall: (event) =>
+              refuseToolCall(toolCallDeps, event),
           }),
           // The call's opaque metadata, held before the call can execute or be
           // refused, and copied to its `tool.requested` event and stored part
@@ -5122,35 +5100,8 @@ export class RunExecutionService {
           onToolCallMetadata: (toolCallId, providerMetadata) => {
             pendingToolMetadata.set(toolCallId, providerMetadata);
           },
-          onToolCall: (call) => {
-            // Every complete tool-call part ends the output a failed send
-            // keeps, before the call's own part exists (D3).
-            persistCutAnchor();
-
-            if (
-              call.toolName !== 'wait' ||
-              deferredWaitDeclaration === undefined
-            )
-              return;
-
-            state.markDeferredWaitStep();
-            deferredWaitCalls.push(
-              executeDeclaredTool(
-                deferredWaitDeclaration,
-                call.input,
-                call.toolCallId,
-              ).then(
-                (): PromiseFulfilledResult<void> => ({
-                  status: 'fulfilled',
-                  value: undefined,
-                }),
-                (error: unknown): PromiseRejectedResult => ({
-                  status: 'rejected',
-                  reason: error,
-                }),
-              ),
-            );
-          },
+          onToolCall: (toolCall) =>
+            requestToolCall(state, toolCallDeps, toolCall),
           onTextDelta: (text, partId, providerMetadata) =>
             streamTextDelta(state, textDeltaDeps, {
               text,
@@ -5245,6 +5196,34 @@ export class RunExecutionService {
     const textDeltaDeps = { ...deltaStreamDeps, persistTextMetadata };
 
     const reasoningDeltaDeps = { ...deltaStreamDeps, persistReasoningMetadata };
+
+    const toolCallDeps = {
+      persistCutAnchor,
+      deferredWaitDeclaration: () => deferredWaitDeclaration,
+      deferredWaitCalls,
+      executeDeclaredTool: (
+        declaration: ModelToolDeclaration,
+        { input: toolInput, toolCallId }: ToolCallRecord,
+      ) => executeDeclaredTool(declaration, toolInput, toolCallId),
+      reserveToolRequest: (
+        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+        options: { sdkRefusal?: SdkRefusal; intent?: string },
+      ) => {
+        reserveToolRequest(toolCallId, toolName, toolInput, options);
+      },
+      emitToolRequested: (
+        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+        permission: PermissionDecision | undefined,
+      ) => {
+        emitToolRequested(toolCallId, toolName, toolInput, permission);
+      },
+      recordToolCompleted: (
+        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+        result: ToolResult,
+      ) => {
+        recordToolCompleted(toolCallId, toolName, toolInput, result);
+      },
+    };
 
     const callbackDeps = {
       input,
