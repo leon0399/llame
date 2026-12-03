@@ -17,7 +17,7 @@ import {
 } from '../machine-workspace';
 import { type WorkspaceDetachReason } from '../../chats/workspace-binding';
 import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
-import { RunNotRunnableError } from '../run-not-runnable.error';
+import { RunNotRunnableError } from './run-not-runnable.error';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { TOOL_PERMISSION_POLICY } from '../../tools/permissions/permission-policy.module';

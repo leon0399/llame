@@ -1,4 +1,4 @@
-import { pgErrorCode } from '../db/pg-error';
+import { pgErrorCode } from '../../db/pg-error';
 
 /**
  * Retry a complete transaction only when Postgres guarantees that it aborted.

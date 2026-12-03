@@ -41,7 +41,7 @@ import type {
   RunModelCapability,
   SkillCatalogFreeze,
 } from '../run-execution.service';
-import { retryAbortedTransaction } from '../retry-aborted-transaction';
+import { retryAbortedTransaction } from './retry-aborted-transaction';
 
 export type FinishRunInput = {
   userId: string;

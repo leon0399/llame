@@ -1,11 +1,11 @@
 import type {
   DerivedDecision,
   DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../../tools/web-read/admission';
 import {
   MAX_ADDRESS_DECISIONS,
   MAX_DERIVED_DECISIONS,
-} from './run-event-payload';
+} from '../run-event-payload';
 
 /** Adapter locator decisions have their own cap and cannot crowd out hops or probes. */
 const MAX_ADAPTER_DECISIONS = 16;

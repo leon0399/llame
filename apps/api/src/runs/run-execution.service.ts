@@ -265,7 +265,7 @@ import {
   toolActivityPart,
 } from './assistant-transcript';
 
-import { appendDerivedDecision } from './append-derived-decision';
+import { appendDerivedDecision } from './execution/append-derived-decision';
 
 import {
   finalizeRunReply,
@@ -518,9 +518,9 @@ import {
   type FinishRunResult,
 } from './execution/run-settlement.service';
 
-import { retryAbortedTransaction } from './retry-aborted-transaction';
+import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
 
-import { RunNotRunnableError } from './run-not-runnable.error';
+import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
@@ -545,7 +545,7 @@ export { AttemptSkillActivation } from './execution/attempt-skill-activation.ser
 
 export { AttemptGitObservation } from './execution/attempt-git-observation.service';
 
-export { RunNotRunnableError } from './run-not-runnable.error';
+export { RunNotRunnableError } from './execution/run-not-runnable.error';
 
 export const RUN_MODEL_SWITCH_DECISION = Symbol('RUN_MODEL_SWITCH_DECISION');
 
