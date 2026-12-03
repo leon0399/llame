@@ -6,10 +6,8 @@ Contributor documentation. Not served to the assistant.
   the CI job graph.
 - [Compaction eval](compaction-eval.md): provider-backed model eval and
   fixture runbook for the production compaction request.
-- [Code quality gates](code-quality-targets.md): enforced ceilings and the
-  command that owns each.
-- [Code quality rules](code-quality-tracker.md): how lint, mutation, and
-  dead-code findings are handled.
+- [Code quality gates](code-quality-targets.md): enforced ceilings, the
+  command that owns each, and how their findings are handled.
 - [Runtime and package manager](runtime-and-package-manager.md): why Node and
   pnpm, and the pnpm workspace contracts.
 - [Mutation gate redesign](mutation-gate-redesign.md): design record for the
