@@ -1,7 +1,5 @@
 import { hostCapabilityTool } from './host-capability';
 import { NATIVE_MUTATION_TRAITS } from './native-mutation-traits';
-import { CHAT_LOCATOR_IDENTITY } from '../chats/chat-locator';
-import { readChatResource } from './chat-read';
 import { isString } from '@workspace/runtime-safety';
 import { z } from 'zod';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
@@ -52,9 +50,7 @@ import {
   type LocatorReader,
   type NativeCall,
 } from './locator-reader';
-import { executeMediaRead } from './media-read';
 import { readAttributionReserve } from './model-text';
-import { MEDIA_LOCATOR_IDENTITY } from '../media/media-locator';
 import {
   executeMachineNative,
   performMutation,
@@ -67,14 +63,9 @@ import {
   MACHINE_LOCATOR_IDENTITY,
   parseMachineLocator,
 } from '../machines/machine-locator';
-import { executeSshNative, sshReadResolution } from './ssh';
-import { SSH_LOCATOR_IDENTITY } from '../ssh/ssh-locator';
+import { sshReadResolution } from './ssh';
 import { readArtifact } from './artifacts/artifact-reader';
 import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';
-import { JOB_LOCATOR_IDENTITY } from '../jobs/job-locator';
-import { readJob } from '../jobs/job-reader';
-import { PROJECT_LOCATOR_IDENTITY } from '../projects/project-locator';
-import { readProjectResource } from '../projects/project-reader';
 import {
   BARE_NUMBER_NOTE,
   LISTING_RANGE_FORMS,
@@ -146,13 +137,6 @@ export const LOCATOR_READERS: ReadonlyArray<LocatorReader> = [
   },
   { identity: KNOWLEDGE_LOCATOR_IDENTITY, read: executeKnowledge },
   { identity: SKILL_LOCATOR_IDENTITY, read: executeSkill },
-  {
-    identity: MEDIA_LOCATOR_IDENTITY,
-    read: ({ media, abortSignal }, call) =>
-      media === undefined
-        ? Promise.resolve(unknownSchemeResult())
-        : executeMediaRead(media, call.operation, call.input.path, abortSignal),
-  },
   // The lower-cased scheme selects the branch; the branch re-parses the
   // submitted text, which policy matched, and requests its canonical form.
   {
@@ -160,32 +144,9 @@ export const LOCATOR_READERS: ReadonlyArray<LocatorReader> = [
     read: (context, call) => executeWebRead(context, call),
   },
   {
-    identity: SSH_LOCATOR_IDENTITY,
-    read: (context, call) =>
-      context.sshClient === undefined
-        ? Promise.resolve(unknownSchemeResult())
-        : executeSshNative(context, call.operation, call.input.path),
-  },
-  {
     identity: ARTIFACT_LOCATOR_IDENTITY,
     read: (context, call) =>
       readArtifact(context, call.operation, call.input.path),
-  },
-  {
-    identity: JOB_LOCATOR_IDENTITY,
-    read: (context, call) => readJob(context, call.operation, call.input.path),
-  },
-  {
-    identity: CHAT_LOCATOR_IDENTITY,
-    read: (context, call) =>
-      readChatResource(context, call.operation, call.input.path),
-  },
-  // The reader re-parses the submitted locator, which policy admitted in its
-  // canonical form; it needs the whole text, selector included.
-  {
-    identity: PROJECT_LOCATOR_IDENTITY,
-    read: (context, call) =>
-      readProjectResource(context, call.operation, call.input.path),
   },
 ];
 

@@ -1,12 +1,7 @@
-import { CHAT_LOCATOR_IDENTITY } from '../chats/chat-locator';
 import { contribute } from '../features/extension-point';
 import { defineFeature } from '../features/feature';
-import { JOB_LOCATOR_IDENTITY } from '../jobs/job-locator';
 import { MACHINE_LOCATOR_IDENTITY } from '../machines/machine-locator';
-import { MEDIA_LOCATOR_IDENTITY } from '../media/media-locator';
-import { PROJECT_LOCATOR_IDENTITY } from '../projects/project-locator';
 import { SKILL_LOCATOR_IDENTITY } from '../skills/skill-locator';
-import { SSH_LOCATOR_IDENTITY } from '../ssh/ssh-locator';
 import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';
 import { bashTool } from './bash';
 import { nativeGrepTool } from './grep';
@@ -52,12 +47,7 @@ export const toolsFeature = defineFeature({
     ...[
       MACHINE_LOCATOR_IDENTITY,
       SKILL_LOCATOR_IDENTITY,
-      MEDIA_LOCATOR_IDENTITY,
-      JOB_LOCATOR_IDENTITY,
-      PROJECT_LOCATOR_IDENTITY,
       ARTIFACT_LOCATOR_IDENTITY,
-      CHAT_LOCATOR_IDENTITY,
-      SSH_LOCATOR_IDENTITY,
       WEB_LOCATOR_IDENTITY,
     ].map((identity) => contribute(LOCATOR_IDENTITY_POINT, identity)),
     ...LOCATOR_READERS.map((reader) =>
