@@ -3,11 +3,15 @@ import './instrument';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { BUILT_IN_FEATURES } from './features';
+import { installFeatures } from './features/registry';
 import { configureApp, setupOpenApi } from './app.setup';
 import { rejectUndeclaredMethods, secureResponses } from './http-hardening';
 import { InstanceConfigService } from './instance-config/instance-config.service';
 
 async function bootstrap() {
+  installFeatures(BUILT_IN_FEATURES);
+
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const instanceConfig = app.get(InstanceConfigService);
   configureApp(app, instanceConfig.config.http.trustProxy);

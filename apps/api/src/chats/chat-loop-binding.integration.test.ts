@@ -76,7 +76,7 @@ import {
   type KnowledgeToolCandidateResolverPort,
 } from '../knowledge/knowledge-tool-candidate-resolver';
 import { type KnowledgeToolResolver } from '../tools/types';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { type PromptUserResolver } from '../personalization/personalization.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
@@ -721,7 +721,7 @@ describe('ChatLoopService accept/worker context binding', () => {
       knowledgeCandidatesOverride ?? {
         resolve: vi.fn(() =>
           Promise.resolve(
-            [...TOOL_REGISTRY.values()].map((tool) => ({
+            [...toolRegistry().values()].map((tool) => ({
               source: { type: 'code_owned' as const },
               state: 'available' as const,
               tool,
@@ -921,7 +921,7 @@ describe('ChatLoopService accept/worker context binding', () => {
         expect(ownerUserId).toBe('user-id');
         expect(allowedToolRules).toEqual(['knowledge_search']);
 
-        return [...TOOL_REGISTRY.values()].map((tool) =>
+        return [...toolRegistry().values()].map((tool) =>
           tool.id === 'knowledge_search'
             ? {
                 source: { type: 'code_owned' as const },

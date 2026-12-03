@@ -5,7 +5,7 @@ import {
   buildRegistry,
   interruptFateOf,
   resolveAdvertisedTools,
-  TOOL_REGISTRY,
+  toolRegistry,
 } from './registry';
 import { matchesAllowedToolId } from './tool-id';
 import { type Tool, type ToolContext } from './types';
@@ -13,17 +13,17 @@ import { createWorkspaceRootCell } from './workspace-path';
 
 describe('tool registry', () => {
   it('registers all code-owned read-only tools', () => {
-    expect(TOOL_REGISTRY.get('search_conversations')).toBe(
+    expect(toolRegistry().get('search_conversations')).toBe(
       searchConversationsTool,
     );
-    expect(TOOL_REGISTRY.get('web_search')).toBe(webSearchTool);
-    expect(TOOL_REGISTRY.get('knowledge_search')).toBe(knowledgeSearchTool);
+    expect(toolRegistry().get('web_search')).toBe(webSearchTool);
+    expect(toolRegistry().get('knowledge_search')).toBe(knowledgeSearchTool);
     expect(searchConversationsTool.classification).toBe('read_only');
     expect(webSearchTool.classification).toBe('read_only');
     expect(knowledgeSearchTool.classification).toBe('read_only');
   });
   it('does not register or advertise the retired conversation_read id', () => {
-    expect(TOOL_REGISTRY.has('conversation_read')).toBe(false);
+    expect(toolRegistry().has('conversation_read')).toBe(false);
     expect(resolveAdvertisedTools(new Set(['conversation_read']))).toEqual([]);
     expect(resolveAdvertisedTools(['conversation_*'])).toEqual([]);
   });
@@ -47,7 +47,7 @@ describe('tool registry', () => {
     expect(resolveAdvertisedTools(new Set(['knowledge_search']))).toEqual([
       knowledgeSearchTool,
     ]);
-    expect(TOOL_REGISTRY.get('knowledge_search')).toBe(knowledgeSearchTool);
+    expect(toolRegistry().get('knowledge_search')).toBe(knowledgeSearchTool);
   });
 });
 
@@ -244,7 +244,7 @@ describe('interrupt fate (run-steering D7)', () => {
   };
 
   const fateOfId = (id: string, target: ToolContext = hostContext) => {
-    const tool = TOOL_REGISTRY.get(id);
+    const tool = toolRegistry().get(id);
 
     if (tool === undefined) throw new Error(`Tool "${id}" is not registered.`);
 
@@ -269,7 +269,7 @@ describe('interrupt fate (run-steering D7)', () => {
     { cwd: 'machine://build/work', root: undefined },
     { cwd: undefined, root: 'machine://build/work' },
   ])('cancels remote bash at $cwd with Workspace $root', ({ cwd, root }) => {
-    const bash = TOOL_REGISTRY.get('bash');
+    const bash = toolRegistry().get('bash');
 
     if (bash === undefined) throw new Error('Bash is not registered');
     expect(

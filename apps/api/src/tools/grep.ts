@@ -12,6 +12,7 @@ import {
   decodeGrepCursor,
   GREP_LIMITS,
   measureGrepRendering,
+  renderGrepText,
   runGrepScan,
   type CompiledGrepPatterns,
   type DecodedGrepCursor,
@@ -82,6 +83,7 @@ export const nativeGrepTool: Tool<GrepArguments> = {
   spill: 'tool',
   description: loadPackagedToolDescription('grep'),
   inputSchema: grepInputSchema,
+  renderText: renderGrepText,
   admission: {
     refuse: refuseUnsearchableGrepScopes,
     evaluate: evaluateGrepPermission,

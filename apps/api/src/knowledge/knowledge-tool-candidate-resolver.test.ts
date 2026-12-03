@@ -15,7 +15,7 @@ import {
 import { KnowledgeSpaceRepository } from './knowledge-space.repository';
 import { bashTool } from '../tools/bash';
 import { stopTool } from '../tools/stop';
-import { TOOL_REGISTRY, resolveAdvertisedTools } from '../tools/registry';
+import { toolRegistry, resolveAdvertisedTools } from '../tools/registry';
 
 const OWNER_ID = 'owner-a';
 
@@ -486,7 +486,7 @@ describe('KnowledgeToolCandidateResolver', () => {
   });
 
   it('does not mutate the static registry while resolving candidates', async () => {
-    const before = [...TOOL_REGISTRY.entries()];
+    const before = [...toolRegistry().entries()];
 
     const resolver = new KnowledgeToolCandidateResolver(
       makeConfig('/srv/knowledge'),
@@ -496,6 +496,6 @@ describe('KnowledgeToolCandidateResolver', () => {
       allowedToolRules: ['knowledge_search'],
     });
 
-    expect([...TOOL_REGISTRY.entries()]).toEqual(before);
+    expect([...toolRegistry().entries()]).toEqual(before);
   });
 });

@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     globals: true,
+    setupFiles: ['./src/testing/install-built-in-features.ts'],
     include: ['src/**/*.test.ts'],
     exclude: [
       'src/**/*.integration.test.ts',

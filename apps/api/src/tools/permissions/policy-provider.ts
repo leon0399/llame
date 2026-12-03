@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { Logger } from '@nestjs/common';
 
-import { TOOL_REGISTRY } from '../registry';
+import { toolRegistry } from '../registry';
 import { resolveJsonSchema } from '../schema-utils';
 import { compileToolPermissionMap } from './compile-permissions';
 import { declaredStringProperties, GREP_SCOPES_FIELD } from './declared-fields';
@@ -51,7 +51,7 @@ async function validateCodeOwnedFields(
 ): Promise<void> {
   for (const [toolId, group] of Object.entries(permissions)) {
     if (toolId.startsWith('mcp__')) continue;
-    const tool = TOOL_REGISTRY.get(toolId);
+    const tool = toolRegistry().get(toolId);
 
     if (tool === undefined) continue;
     const document = await resolveJsonSchema(tool.inputSchema);

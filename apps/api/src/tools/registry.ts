@@ -1,16 +1,6 @@
-import {
-  nativeReadTool,
-  nativeEditTool,
-  nativeWriteTool,
-} from './native-files';
-import { bashTool, isBashTool, isHostCapabilityTool } from './bash';
-import { enterWorkspaceTool, exitWorkspaceTool } from './workspace';
-import { knowledgeSearchTool } from '../knowledge/knowledge-tools';
-import { nativeGrepTool } from './grep';
-import { stopTool } from './stop';
-import { waitTool } from './wait';
-import { searchConversationsTool } from './search-conversations';
-import { webSearchTool } from './web-search/tool';
+import { defineExtensionPoint } from '../features/extension-point';
+import { contributionsTo } from '../features/registry';
+import { isBashTool, isHostCapabilityTool } from './bash';
 import {
   isToolId,
   matchesAllowedToolId,
@@ -24,22 +14,6 @@ import {
   isToolClassification,
 } from './types';
 import { isRecord, isString } from '@workspace/runtime-safety';
-
-/** Every tool the harness knows about (design D2: in-code registry). */
-export const TOOLS: ReadonlyArray<Tool> = [
-  nativeReadTool,
-  nativeEditTool,
-  nativeWriteTool,
-  nativeGrepTool,
-  bashTool,
-  stopTool,
-  waitTool,
-  enterWorkspaceTool,
-  exitWorkspaceTool,
-  searchConversationsTool,
-  knowledgeSearchTool,
-  webSearchTool,
-];
 
 /**
  * The fate of one call. A `bash` call on the Stead host is `background`: it
@@ -74,15 +48,15 @@ function isClassifiedTool(
 }
 
 /**
- * Build the id-keyed registry, validating at import time (fail loud, not at
+ * Validate the tools, as the tool point does at install (fail loud, not at
  * call time — spec scenarios "Unclassified tool cannot register" / "Duplicate
  * tool id cannot register"). An unclassified tool is already unrepresentable
  * in the `Tool` type, but this guard also catches a value that bypassed the
  * type (a future dynamic source, e.g. an MCP-backed adapter per D2). The input
  * type permits the missing field this runtime boundary validates without
- * weakening the registered `Tool` type. Exported (not just used
- * to build `TOOL_REGISTRY` below) so `registry.test.ts` tests this exact
- * function rather than a hand-copy that could silently drift from it.
+ * weakening the registered `Tool` type. Exported so `registry.test.ts`
+ * tests this exact function rather than a hand-copy that could silently drift
+ * from it.
  */
 export function buildRegistry(
   tools: ReadonlyArray<ToolRegistrationCandidate>,
@@ -118,32 +92,59 @@ export function buildRegistry(
   return registry;
 }
 
-const registryStore: Map<string, Tool> = new Map(buildRegistry(TOOLS));
+/**
+ * Where features add tools. The tool runtime owns it, so a contributed tool
+ * fails the install, not its first use, when it breaks the registration rules.
+ */
+export const TOOL_POINT = defineExtensionPoint<Tool>('tools', {
+  validate: (tools) => void buildRegistry(tools),
+});
 
-/** Read-only to production code by design (design D2): the registered
- * toolset is fixed in-code, not runtime-mutable. `Map<string, Tool>` is
- * assignable to `ReadonlyMap<string, Tool>` without a cast. */
-export const TOOL_REGISTRY: ReadonlyMap<string, Tool> = registryStore;
+/** Every installed tool, in the order the features list them. */
+export function registeredTools(): ReadonlyArray<Tool> {
+  return contributionsTo(TOOL_POINT);
+}
+
+export function registeredTool(id: string): Tool | undefined {
+  return registeredTools().find((tool) => tool.id === id);
+}
+
+let registryStore: Map<string, Tool> | undefined;
+
+function liveRegistry(): Map<string, Tool> {
+  registryStore ??= new Map(registeredTools().map((tool) => [tool.id, tool]));
+
+  return registryStore;
+}
+
+/** The id-keyed view of the installed features' tools, built on first use
+ * because the features install at the process entry, after this module loads.
+ * Read-only to production code by design (design D2): the registered toolset
+ * is fixed in-code, not runtime-mutable. `Map<string, Tool>` is assignable to
+ * `ReadonlyMap<string, Tool>` without a cast. */
+export function toolRegistry(): ReadonlyMap<string, Tool> {
+  return liveRegistry();
+}
 
 /**
- * Test-only mutation seam for `TOOL_REGISTRY`. Production code must never
+ * Test-only mutation seam for `toolRegistry()`. Production code must never
  * call this — the exported registry stays read-only to keep that boundary
  * explicit and enforced by the type system; only integration tests that
  * need a throwaway tool for one scenario reach for it. Never widen
- * `TOOL_REGISTRY` itself to `Map<string, Tool>` to avoid this seam.
+ * `toolRegistry()` itself to `Map<string, Tool>` to avoid this seam.
  */
 export function registerTestOnlyTool(tool: Tool): void {
-  registryStore.set(tool.id, tool);
+  liveRegistry().set(tool.id, tool);
 }
 
 /** Companion to {@link registerTestOnlyTool}; test-only. */
 export function unregisterTestOnlyTool(id: string): void {
-  registryStore.delete(id);
+  liveRegistry().delete(id);
 }
 
 /** Every registered tool id — instance-config boot validation reads this. */
 export function getRegisteredToolIds(): ReadonlyArray<string> {
-  return [...TOOL_REGISTRY.keys()];
+  return [...toolRegistry().keys()];
 }
 
 /** Operator allowlist intersected with source-safe executors. Code-owned tools
@@ -151,7 +152,7 @@ export function getRegisteredToolIds(): ReadonlyArray<string> {
  * `unverified` classification and remain allowlist-gated. */
 export function resolveAdvertisedTools(
   allowed: ReadonlySet<string> | ReadonlyArray<string>,
-  candidates: Iterable<Tool> = TOOL_REGISTRY.values(),
+  candidates: Iterable<Tool> = toolRegistry().values(),
 ): Array<Tool> {
   const allowedRules = Array.isArray(allowed) ? allowed : [...allowed];
 

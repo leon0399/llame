@@ -86,7 +86,7 @@ import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { CompactionService } from './compaction.service';
 import { type KnowledgeToolResolver } from '../tools/types';
 import type { KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { contentText } from '../testing/support';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
@@ -165,7 +165,7 @@ const executionModels: RunModelCapability = {
 const knowledgeCandidates: KnowledgeToolCandidateResolverPort = {
   resolve: () =>
     Promise.resolve(
-      [...TOOL_REGISTRY.values()].map((tool) => ({
+      [...toolRegistry().values()].map((tool) => ({
         source: { type: 'code_owned' as const },
         state: 'available' as const,
         tool,
@@ -179,7 +179,7 @@ const DEGRADED_KNOWLEDGE = {
   knowledgeCandidates: {
     resolve: () =>
       Promise.resolve(
-        [...TOOL_REGISTRY.values()].map((tool) =>
+        [...toolRegistry().values()].map((tool) =>
           tool.id === 'knowledge_search'
             ? {
                 source: { type: 'code_owned' as const },

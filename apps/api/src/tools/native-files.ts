@@ -1,10 +1,14 @@
 import { CHAT_LOCATOR_IDENTITY } from '../chats/chat-locator';
 import { readChatResource } from './chat-read';
+import { isString } from '@workspace/runtime-safety';
 import { z } from 'zod';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import {
   parsePathScheme,
   readResolvedFile,
+  renderEditText,
+  renderReadText,
+  renderWriteText,
   REPLACE_TARGET_MISSING_MESSAGE,
   serializeNativeModelOutput,
   type NativeReadOptions,
@@ -600,11 +604,24 @@ function selectorOnMutationResult(): ToolResult {
   };
 }
 
+/** Read successes with source text render as text; image, PDF, and skill
+ * catalog results carry none and retain their JSON rendering. */
+function renderReadResultText(result: ToolResult): string | undefined {
+  return result.status === 'success' &&
+    (result.kind === 'file' ||
+      result.kind === 'directory' ||
+      result.kind === 'chat-index') &&
+    isString(result.content)
+    ? renderReadText(result)
+    : undefined;
+}
+
 export const nativeReadTool: Tool<{ path: string }> = {
   id: 'read',
   classification: 'read_only',
   description: loadPackagedToolDescription('read'),
   inputSchema: z.strictObject({ path: z.string().min(1) }),
+  renderText: renderReadResultText,
   execute: (context, input) =>
     executeNative(context, { operation: 'read', input }),
 };
@@ -622,6 +639,7 @@ export const nativeEditTool: Tool<{
     oldText: z.string().min(1),
     newText: z.string(),
   }),
+  renderText: renderEditText,
   execute: (context, input) =>
     executeNative(context, { operation: 'edit', input }),
 };
@@ -639,6 +657,7 @@ export const nativeWriteTool: Tool<{
     content: z.string(),
     replace: z.boolean().optional(),
   }),
+  renderText: renderWriteText,
   execute: (context, input) =>
     executeNative(context, { operation: 'write', input }),
 };

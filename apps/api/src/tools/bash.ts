@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { executeSshBash } from './ssh';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
+import { renderBashText } from './bash-contract';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { isNativeFileTool } from './native-files';
 import {
@@ -59,6 +60,7 @@ export const bashTool: Tool<BashInput> = {
     async: z.boolean().optional(),
     unlimited: z.boolean().optional(),
   }),
+  renderText: renderBashText,
   execute: async (context, input): Promise<ToolResult> => {
     const routed = bashTarget(context, input);
 

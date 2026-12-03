@@ -21,18 +21,12 @@
 
 import { z } from 'zod';
 
-import { renderBashText } from './bash-contract';
 import {
   measureReadRendering,
-  renderEditText,
-  renderGrepText,
-  renderReadText,
-  renderWriteText,
   serializeNativeModelOutput,
 } from '@workspace/native-file-tools';
 import {
   hasEscapedKeyCollision,
-  isString,
   modelVisibleResult,
   neutralizeReservedDelimiters,
   type UnknownRecord,
@@ -43,42 +37,17 @@ import {
   type ToolResultOutput,
   toolResultOutput,
 } from '../media/epoch-admission';
-import { type ToolResult } from './types';
-import { renderWebSearchText } from './web-search/text';
-
-/** The text shape a tool result renders in, or `undefined` to keep its JSON. */
-type TextResultRenderer = (result: ToolResult) => string | undefined;
+import { registeredTool } from './registry';
+import { type Tool, type ToolResult } from './types';
 
 /**
- * The text renderers, one per tool whose result reaches the model as text; a
- * Machine variant shares its host counterpart's name. A key marks the tool as
- * one whose failure keeps the SDK output type `text`, with its JSON body. The
- * value renders a success, and `undefined` keeps that result's JSON rendering.
+ * Whether the tool declares a text rendering, so its failure keeps the SDK
+ * output type `text` with its JSON body. A name no tool registered, such as a
+ * replayed MCP result, keeps the JSON rendering. A Machine variant shares its
+ * host counterpart's name.
  */
-const TEXT_RESULT_RENDERERS = {
-  // Read successes with source text render as text; image, PDF, and skill
-  // catalog results carry none and retain their JSON rendering.
-  read: (result: ToolResult) =>
-    result.status === 'success' &&
-    (result.kind === 'file' ||
-      result.kind === 'directory' ||
-      result.kind === 'chat-index') &&
-    isString(result.content)
-      ? renderReadText(result)
-      : undefined,
-  edit: renderEditText,
-  write: renderWriteText,
-  grep: renderGrepText,
-  bash: renderBashText,
-  web_search: renderWebSearchText,
-} satisfies Record<string, TextResultRenderer>;
-
-/** The tools whose result reaches the model as text. */
-type TextResultToolName = keyof typeof TEXT_RESULT_RENDERERS;
-
-/** Whether this build renders a tool's result as text, failures included. */
-function isTextResultTool(toolName: string): toolName is TextResultToolName {
-  return Object.hasOwn(TEXT_RESULT_RENDERERS, toolName);
+function textRendererOf(toolName: string): Tool['renderText'] {
+  return registeredTool(toolName)?.renderText;
 }
 
 /** The JSON value the SDK's `json` tool output accepts, validated here. */
@@ -125,8 +94,10 @@ interface ModelView {
 function modelView(toolName: string, result: ToolResult): ModelView {
   const normalized = normalizedResult(result);
 
-  if (normalized.status === 'success' && isTextResultTool(toolName)) {
-    const text = TEXT_RESULT_RENDERERS[toolName](normalized);
+  const renderText = textRendererOf(toolName);
+
+  if (normalized.status === 'success' && renderText !== undefined) {
+    const text = renderText(normalized);
 
     if (text !== undefined)
       return {
@@ -153,7 +124,7 @@ function modelView(toolName: string, result: ToolResult): ModelView {
 
 /**
  * The text rendering of a result, for every tool and both outcomes. A tool in
- * `TEXT_RESULT_RENDERERS` renders a success in its own text shape and a failure
+ * `renderText` renders a success in its own text shape and a failure
  * as its JSON body; every other result renders its serialized form.
  */
 export function renderToolResultText(
@@ -197,7 +168,7 @@ export function renderToolResultForModel(
 ): ToolResultRendering {
   const { text, escapedAsText } = modelView(toolName, result);
 
-  if (isTextResultTool(toolName)) return { kind: 'text', text };
+  if (textRendererOf(toolName) !== undefined) return { kind: 'text', text };
 
   // Escaping the text as a whole leaves two members with the same spelling,
   // and a JSON value would keep one; its text keeps both values visible.
@@ -231,7 +202,7 @@ export function renderToolResultForSpill(
 ): SpillRendering {
   const { text, escapedAsText } = modelView(toolName, result);
 
-  if (isTextResultTool(toolName) || escapedAsText) {
+  if (textRendererOf(toolName) !== undefined || escapedAsText) {
     return { text, contentType: 'text/plain', content: text };
   }
 

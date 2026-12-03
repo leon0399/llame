@@ -38,8 +38,13 @@ const underStryker = process.env.STRYKER_MUTATOR_WORKER !== undefined;
 // worker, and only that path may run files in parallel.
 const externalTestDatabase = process.env.TEST_DATABASE_URL !== undefined;
 
+// Every test file installs the built-in features its process entry would, so
+// no test silently runs without tools.
+const installBuiltInFeatures = './src/testing/install-built-in-features.ts';
+
 const unitTest = {
   name: 'unit',
+  setupFiles: [installBuiltInFeatures],
   include: ['src/**/*.test.ts'],
   exclude: [
     'src/**/*.integration.test.ts',
@@ -154,7 +159,10 @@ export default defineConfig({
               // never share a database. TEST_DATABASE_URL overrides that (no
               // container, and the caller's single database is shared).
               globalSetup: ['./vitest.integration.global-setup.mts'],
-              setupFiles: ['./vitest.integration.setup.ts'],
+              setupFiles: [
+                './vitest.integration.setup.ts',
+                installBuiltInFeatures,
+              ],
               // Parallel only when Vitest provisions the cluster: its global
               // setup clones one database per worker, which is what makes
               // parallel files safe. A caller-supplied TEST_DATABASE_URL is one
@@ -169,6 +177,7 @@ export default defineConfig({
             extends: true,
             test: {
               name: 'mcp-live-eval',
+              setupFiles: [installBuiltInFeatures],
               include: ['evals/mcp-web-search-eval.test.ts'],
               fileParallelism: false,
               testTimeout: 120_000,

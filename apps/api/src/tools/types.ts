@@ -413,5 +413,11 @@ export interface Tool<TArgs = UnknownRecord> {
   readonly spill?: ToolSpill;
   readonly inputSchema: z.ZodType | JsonSchemaDocument;
   readonly admission?: ToolAdmission;
+  /**
+   * The text a successful result reads as in the model's history, or
+   * `undefined` to keep its JSON rendering. A tool that declares this also
+   * keeps the SDK output type `text` on failure, with the JSON body.
+   */
+  readonly renderText?: (result: ToolResult) => string | undefined;
   execute(context: ToolContext, args: TArgs): ToolResult | Promise<ToolResult>;
 }

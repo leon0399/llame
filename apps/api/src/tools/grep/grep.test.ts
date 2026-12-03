@@ -42,7 +42,7 @@ import { grepInputSchema, nativeGrepTool, pageFixedReserve } from '../grep';
 import { nativeReadTool } from '../native-files';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
-import { TOOL_REGISTRY } from '../registry';
+import { toolRegistry } from '../registry';
 import { type DerivedDecision } from '../web-read/admission';
 
 const SPACE_A = '11111111-1111-4111-8111-111111111111';
@@ -240,7 +240,7 @@ async function withRoot<T>(callback: (root: string) => Promise<T>): Promise<T> {
 
 describe('registration', () => {
   it('registers the tool as read-only with its packaged description', () => {
-    expect(TOOL_REGISTRY.get('grep')).toBe(nativeGrepTool);
+    expect(toolRegistry().get('grep')).toBe(nativeGrepTool);
     expect(nativeGrepTool.classification).toBe('read_only');
     expect(nativeGrepTool.description).toBe(
       loadPackagedToolDescription('grep'),

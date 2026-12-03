@@ -296,7 +296,7 @@ import {
   KnowledgeFilesystemError,
 } from '../knowledge/knowledge-filesystem';
 import {
-  TOOL_REGISTRY,
+  toolRegistry,
   registerTestOnlyTool,
   unregisterTestOnlyTool,
 } from '../tools/registry';
@@ -526,7 +526,7 @@ const testModelEntry: SystemModelCatalogEntry = {
 const knowledgeCandidates: KnowledgeToolCandidateResolverPort = {
   resolve: () =>
     Promise.resolve(
-      [...TOOL_REGISTRY.values()].map((tool) => ({
+      [...toolRegistry().values()].map((tool) => ({
         source: { type: 'code_owned' as const },
         state: 'available' as const,
         tool,

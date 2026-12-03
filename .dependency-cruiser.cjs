@@ -32,6 +32,106 @@ const KNOWN_INNER_DEEP_IMPORT_TARGETS = [
 // once its last outward import is gone. Their tests may still cross modules.
 const LEAF_MODULES = ["common", "db", "import-markers", "prompts"];
 
+// Files that must work only through the Tool contract and the feature
+// registry, never a specific tool: deleting a tool's code and its line in
+// src/features.ts should leave them compiling.
+const CORE_FILES = [
+  `^${SRC}/tools/(?:runner|turn-tool-catalog|attempt-tool-additions|registry|model-text|admitted-tool-execution|tool-intent)\\.ts$`,
+  `^${SRC}/tools/permissions/`,
+  `^${SRC}/runs/`,
+];
+
+// Code that belongs to one specific tool: its entry, its helpers, its folder.
+const TOOL_CODE = [
+  `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|web-read|native-files|media-read|stop|wait)(?:[-./]|$)`,
+  `^${SRC}/knowledge/knowledge-tools[-./]`,
+];
+
+// The core -> tool imports that exist today, by importing file. This list
+// only shrinks: remove an edge when it is gone, and never add one. Move what
+// the core needs into the Tool contract instead.
+const KNOWN_CORE_TOOL_EDGES = {
+  "runs/assistant-transcript.ts": ["tools/web-read.ts"],
+  "runs/execution/append-derived-decision.ts": ["tools/web-read.ts"],
+  "runs/execution/attempt-context-preparation.service.ts": [
+    "tools/web-search.ts",
+  ],
+  "runs/execution/attempt-git-observation.service.ts": [
+    "tools/native-files.ts",
+    "tools/workspace-path.ts",
+  ],
+  "runs/execution/attempt-instruction-files.service.ts": [
+    "tools/native-files.ts",
+    "tools/web-read.ts",
+    "tools/workspace-path.ts",
+  ],
+  "runs/execution/attempt-skill-activation.service.ts": [
+    "tools/native-files.ts",
+    "tools/workspace-path.ts",
+  ],
+  "runs/execution/attempt-skill-catalogs.service.ts": [
+    "tools/workspace-path.ts",
+  ],
+  "runs/execution/attempt-staged-context.service.ts": [
+    "tools/workspace-path.ts",
+  ],
+  "runs/execution/attempt-system-reads.service.ts": [
+    "tools/native-files.ts",
+    "tools/web-read.ts",
+    "tools/workspace-path.ts",
+  ],
+  "runs/execution/compaction-boundary.service.ts": ["tools/workspace-path.ts"],
+  "runs/execution/wake-boundary.service.ts": ["tools/workspace-path.ts"],
+  "runs/machine-workspace.ts": ["tools/workspace-path.ts"],
+  "runs/run-event-payload.ts": ["tools/web-read.ts"],
+  "runs/run-execution.service.ts": [
+    "tools/bash-limits.ts",
+    "tools/bash-target.ts",
+    "tools/bash.ts",
+    "tools/native-files.ts",
+    "tools/wait-suspension.ts",
+    "tools/wait.ts",
+    "tools/web-read.ts",
+    "tools/workspace-path.ts",
+  ],
+  "runs/run-wait-completion.ts": ["tools/wait.ts"],
+  "runs/snapshot-tool-execution.ts": ["tools/bash.ts"],
+  "tools/admitted-tool-execution.ts": [
+    "tools/bash-limits.ts",
+    "tools/bash-target.ts",
+    "tools/bash.ts",
+    "tools/native-files.ts",
+  ],
+  "tools/permissions/locator-projection.ts": [
+    "tools/web-read/locator.ts",
+    "tools/workspace-path.ts",
+  ],
+  "tools/registry.ts": ["tools/bash-target.ts", "tools/bash.ts"],
+  "tools/runner.ts": [
+    "tools/bash.ts",
+    "tools/native-files.ts",
+    "tools/ssh.ts",
+    "tools/workspace-path.ts",
+  ],
+  "tools/turn-tool-catalog.ts": ["tools/bash.ts"],
+};
+
+const escapePath = (file) => file.replaceAll(".", String.raw`\.`);
+const edgeOwners = Object.keys(KNOWN_CORE_TOOL_EDGES);
+const knownEdgeRules = edgeOwners.map((file) => ({
+  name: "core-imports-no-tool",
+  comment:
+    "Core code works through the Tool contract and the feature registry. This file's remaining tool imports are listed in KNOWN_CORE_TOOL_EDGES; never add one.",
+  severity: "error",
+  from: { path: `^${SRC}/${escapePath(file)}$` },
+  to: {
+    path: TOOL_CODE,
+    pathNot: KNOWN_CORE_TOOL_EDGES[file].map(
+      (target) => `^${SRC}/${escapePath(target)}$`,
+    ),
+  },
+}));
+
 const group = (names) => `(?:${names.join("|")})`;
 const subfolder = `^${SRC}/[^/]+/[^/]+/`;
 const toolsSubfolder = `^${SRC}/tools/[^/]+/`;
@@ -89,6 +189,49 @@ module.exports = {
         pathNot: String.raw`\.test\.ts$`,
       },
       to: { path: `^${SRC}/[^/]+/`, pathNot: `^${SRC}/$1/` },
+    },
+    {
+      name: "core-imports-no-tool",
+      comment:
+        "Core code works through the Tool contract and the feature registry. Add the field it needs to Tool instead of importing a specific tool.",
+      severity: "error",
+      from: {
+        path: CORE_FILES,
+        pathNot: [
+          String.raw`\.test\.ts$`,
+          ...edgeOwners.map((file) => `^${SRC}/${escapePath(file)}$`),
+        ],
+      },
+      to: { path: TOOL_CODE },
+    },
+    ...knownEdgeRules,
+    {
+      name: "features-import-nothing-specific",
+      comment:
+        "features/ is a generic plugin SDK: it imports platform and leaf modules only, never the tool runtime or a capability module. A tool owns its own extension points.",
+      severity: "error",
+      from: { path: `^${SRC}/features/`, pathNot: String.raw`\.test\.ts$` },
+      to: {
+        path: `^${SRC}/[^/]+`,
+        pathNot: [`^${SRC}/features/`, `^${SRC}/${group(LEAF_MODULES)}/`],
+      },
+    },
+    {
+      name: "built-in-features-entry-layer-only",
+      comment:
+        "src/features.ts lists every capability module's feature, so only a process entry, test support, or a test imports it.",
+      severity: "error",
+      from: {
+        path: `^${SRC}/`,
+        pathNot: [
+          `^${SRC}/(?:main|worker|generate-openapi)\\.ts$`,
+          `^${SRC}/features\\.ts$`,
+          `^${SRC}/[^/]+/operations/cli\\.ts$`,
+          `^${SRC}/testing/`,
+          String.raw`\.test\.ts$`,
+        ],
+      },
+      to: { path: `^${SRC}/features\\.ts$` },
     },
     {
       name: "production-imports-no-test-support",

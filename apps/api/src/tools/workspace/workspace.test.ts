@@ -46,7 +46,7 @@ import {
   type WorkspaceMcpListingCell,
 } from '../../mcp/workspace-mcp-clients';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
-import { resolveAdvertisedTools, TOOL_REGISTRY } from '../registry';
+import { resolveAdvertisedTools, toolRegistry } from '../registry';
 import { runTool } from '../runner';
 import { AttemptToolAdditions } from '../attempt-tool-additions';
 import type { ToolContext } from '../types';
@@ -550,8 +550,8 @@ describe('Workspace host tools', () => {
   });
 
   it('registers and advertises both host-capability tools by exact id', () => {
-    expect(TOOL_REGISTRY.get('enter_workspace')).toBe(enterWorkspaceTool);
-    expect(TOOL_REGISTRY.get('exit_workspace')).toBe(exitWorkspaceTool);
+    expect(toolRegistry().get('enter_workspace')).toBe(enterWorkspaceTool);
+    expect(toolRegistry().get('exit_workspace')).toBe(exitWorkspaceTool);
     expect(resolveAdvertisedTools(['enter_workspace'])).toContain(
       enterWorkspaceTool,
     );

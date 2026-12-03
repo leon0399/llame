@@ -9,6 +9,9 @@
 import { config } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 
+import { BUILT_IN_FEATURES } from '../../features';
+import { installFeatures } from '../../features/registry';
+
 import { MachineBindingsRepository } from '../machine-bindings.repository';
 import { runMachinesCommand } from './cli-commands';
 import { OperationsModule } from './operations.module';
@@ -16,6 +19,8 @@ import { OperationsModule } from './operations.module';
 config({ path: '.env.local' });
 
 async function main(): Promise<number> {
+  installFeatures(BUILT_IN_FEATURES);
+
   const app = await NestFactory.createApplicationContext(OperationsModule);
 
   try {

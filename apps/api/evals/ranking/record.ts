@@ -10,6 +10,8 @@
 import { config } from 'dotenv';
 
 import { DecisionsService } from '../../src/decisions/decisions.service';
+import { BUILT_IN_FEATURES } from '../../src/features';
+import { installFeatures } from '../../src/features/registry';
 import { loadInstanceConfig } from '../../src/instance-config/config-loader';
 import {
   loadRankingCases,
@@ -25,6 +27,8 @@ import {
 config({ path: '.env.local' });
 
 async function main(): Promise<void> {
+  // The config loader derives the offered tools from the installed features.
+  installFeatures(BUILT_IN_FEATURES);
   const instanceConfig = { config: loadInstanceConfig() };
 
   const catalogue = [
