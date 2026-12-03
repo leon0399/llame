@@ -17,8 +17,6 @@ import { interruptFateOf, systemReadTool } from '../tools/registry';
 
 import { NativeFilesRepository } from './native-files-repository';
 
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-
 import {
   INTERRUPT_ABORT_REASON,
   newSegmentControl,
@@ -95,10 +93,7 @@ import {
   type MessagePart,
 } from '../chats/context-builder';
 
-import {
-  normalizeStepToolCallIds,
-  type ToolCallIdMap,
-} from '../chats/tool-call-ids';
+import { type ToolCallIdMap } from '../chats/tool-call-ids';
 
 import {
   type PromptUserInput,
@@ -311,7 +306,6 @@ import { RunRowFenceRepository } from './run-row-fence.repository';
 
 import {
   IN_RUN_CONTEXT_PRODUCER,
-  createInRunContextItems,
   composeAttemptProducers,
   type InRunAttemptProducer,
   type InRunAttempt,
@@ -426,8 +420,6 @@ import {
   type QuotaRequestState,
 } from './quota-wake-projection';
 
-import { quotaWaitForFailure } from './quota-wait';
-
 import { MAX_SENDS, retryable } from '../models/request-retry-policy';
 
 import {
@@ -471,10 +463,7 @@ import { CompactionTrigger } from './execution/compaction-trigger.service';
 import { CompactionCompletion } from './execution/compaction-completion.service';
 import { AttemptSettlement } from './execution/attempt-settlement.service';
 
-import {
-  RunSettlement,
-  hasNoCommittedAssistantTurn,
-} from './execution/run-settlement.service';
+import { RunSettlement } from './execution/run-settlement.service';
 
 import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
 
@@ -488,6 +477,12 @@ import {
   expiredRunMessage,
   classifyAbortedRun,
 } from './execution/run-abort-classification';
+import { AttemptState, type CutAnchor } from './execution/attempt-state';
+import {
+  handleModelCallError,
+  rethrowCredentialStoreError,
+} from './execution/model-call-error';
+import { finishModelCall } from './execution/model-call-finish';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -871,30 +866,6 @@ type FailedStepCause = StepEndSignal | 'compact';
 /** The status a failed send's Run ends with: a completed Run never failed. */
 type FailedSendStatus = Exclude<TerminalRunStatus, 'completed'>;
 
-/**
- * Where a send's kept output ends, captured at its last complete tool-call
- * part (continue-after-broken-send D3): the sequence a `model.superseded`
- * event names, and how many text and reasoning parts the reply held through
- * that part.
- *
- * The count, never an array index: a call's part is a `pending-tool` slot that
- * `parts()` hides until the call settles, and settling replaces it in place —
- * so an index taken before that shifts every part after it, while text and
- * reasoning parts are only ever appended and keep their order.
- */
-type CutAnchor = {
-  readonly sequence: Promise<number>;
-  readonly keptOutput: number;
-};
-
-/** A send that failed after it streamed a complete tool-call part (D1). */
-type FailedSend = {
-  readonly failure: ProviderFailure;
-  /** The reply-wide step that failed, in the call's own numbering. */
-  readonly step: number;
-  readonly anchor: CutAnchor;
-};
-
 /** The cut a failed send leaves: its window, and the notice to store (D3). */
 export type FailedSendCut = {
   readonly superseded: SupersededModelOutput;
@@ -972,20 +943,6 @@ function callAbortSignal(
 }
 
 const noNextCall: AttemptRun['nextCall'] = () => undefined;
-
-function terminalStatus(
-  signal: AbortSignal | undefined,
-  finishReason: string,
-  stopped: string | undefined,
-): TerminalRunStatus {
-  if (signal?.aborted) return classifyAbortedRun(signal);
-
-  if (finishReason === 'error') return 'failed';
-
-  if (stopped === 'cancel') return 'cancelled';
-
-  return 'completed';
-}
 
 /**
  * Resolve the permission mode accepted on a Run against the modes available
@@ -2008,7 +1965,7 @@ export class RunExecutionService {
       turnGit,
     } = execution;
 
-    let quotaRequest = preparedQuotaRequest;
+    const state = new AttemptState(preparedQuotaRequest);
 
     const {
       input,
@@ -2091,13 +2048,11 @@ export class RunExecutionService {
       return { ...telemetry, runId: input.runId, attemptId };
     };
 
-    let assistantPartCollector = createAssistantPartCollector();
-
     // The kept parts are the transcript's prefix, so every terminal writer of
     // this attempt persists them once, ahead of its own parts (D5). The kept
     // boundary ends on a settled tool part or an in-Run item, which is why no
     // live delta can merge into a kept part.
-    if (continued !== undefined) assistantPartCollector.seed(continued.parts);
+    if (continued !== undefined) state.collector.seed(continued.parts);
 
     // The step numbers this Run's own parts use. A Continue Run's parts
     // continue after the steps it kept (design D5), so the kept steps and the
@@ -2107,11 +2062,11 @@ export class RunExecutionService {
     const wakeBoundary = await this.wakeBoundary.deliverWakeBoundary({
       attempt,
       execution,
-      replyParts: () => assistantPartCollector.parts(),
+      replyParts: () => state.collector.parts(),
     });
 
-    if (wakeCompaction && quotaRequest?.resumeAt === 'preDispatch')
-      quotaRequest = undefined;
+    if (wakeCompaction && state.quotaRequest?.resumeAt === 'preDispatch')
+      state.clearQuotaRequest();
 
     if (wakeCompaction) {
       const resumedWake = await this.wakeBoundary.finishWakeCompactionBoundary({
@@ -2131,7 +2086,7 @@ export class RunExecutionService {
         wakeBoundary.compactionFailed
           ? 'manual'
           : undefined,
-      assistantPartCollector,
+      assistantPartCollector: state.collector,
       disableAutomaticCompaction: () => disableAutomaticCompaction(),
     });
 
@@ -2145,11 +2100,11 @@ export class RunExecutionService {
     let quotaResumeFailure: 'automatic' | 'manual' | undefined;
 
     if (
-      quotaRequest?.resumeAt === 'boundary' ||
-      quotaRequest?.resumeAt === 'finalAnswer'
+      state.quotaRequest?.resumeAt === 'boundary' ||
+      state.quotaRequest?.resumeAt === 'finalAnswer'
     ) {
       const closingStatus =
-        quotaRequest.stoppedCalls === undefined ? 'completed' : 'aborted';
+        state.quotaRequest.stoppedCalls === undefined ? 'completed' : 'aborted';
 
       const resumed = await this.wakeBoundary.resumeQuotaAttempt({
         run: input,
@@ -2162,19 +2117,19 @@ export class RunExecutionService {
         replyParts: [],
         keptPartCount: continued?.parts.length ?? 0,
         stepBudgetUsed: stepBudgetOffset + wakeStepOffset,
-        quotaRequest,
-        resumeAt: quotaRequest.resumeAt,
-        quotaParts: () => assistantPartCollector.parts(),
+        quotaRequest: state.quotaRequest,
+        resumeAt: state.quotaRequest.resumeAt,
+        quotaParts: () => state.collector.parts(),
         telemetry: buildAssistantTelemetry(null, closingStatus),
         createdMessage,
         quotaAssistantTurn: () => ({
           chatId: input.chatId,
           inReplyTo: input.userMessage.id,
-          parts: assistantPartCollector.parts(),
+          parts: state.collector.parts(),
           telemetry: buildAssistantTelemetry(null, closingStatus),
         }),
-        ...(quotaRequest.stoppedCalls !== undefined && {
-          quotaStoppedCalls: quotaRequest.stoppedCalls,
+        ...(state.quotaRequest.stoppedCalls !== undefined && {
+          quotaStoppedCalls: state.quotaRequest.stoppedCalls,
         }),
         userId: input.userId,
         runId: input.runId,
@@ -2187,7 +2142,7 @@ export class RunExecutionService {
       // target call this summary failure did not prevent.
       quotaResumeFailure = resumed.compactionFailure;
 
-      quotaRequest = undefined;
+      state.clearQuotaRequest();
     }
 
     // One fenced transaction stores the accepted-turn items this request
@@ -2220,7 +2175,6 @@ export class RunExecutionService {
     // Everything streamed so far — if the stream dies mid-flight, the failed
     // turn persists the partial text instead of a blank reply (honest and
     // consistent: a failed run whose turn shows what the user actually saw).
-    let streamedText = '';
     // The retained base64 this reply's message already holds: the kept parts
     // of a Continue Run, which the settled reads below add to. A read past the
     // rest of the bound keeps no bytes and records that instead (D5).
@@ -2229,16 +2183,13 @@ export class RunExecutionService {
     // onto the running reply with the collector's snapshot before the step's
     // request, and spliced into every later step by the model client's step
     // callback (design D3).
-    let inRunItems = createInRunContextItems();
-    let deltaWrites: Promise<void> = Promise.resolve();
-    let progressWriteFailed = false;
 
     const enqueueEvent = <Payload extends object>(
       eventType: RunEventType,
       payload: Payload,
       payloadInTransaction?: (tx: Db) => Promise<Payload>,
     ) => {
-      deltaWrites = deltaWrites.then(async () => {
+      void state.chainDeltaWrite(async () => {
         const append = async (tx: Db) => {
           const storedPayload = payloadInTransaction
             ? await payloadInTransaction(tx)
@@ -2274,7 +2225,7 @@ export class RunExecutionService {
           );
         }
 
-        if (!recorded) progressWriteFailed = true;
+        if (!recorded) state.recordProgressWriteFailed();
       });
     };
 
@@ -2286,7 +2237,7 @@ export class RunExecutionService {
         | Pick<QuotaRequestState, 'generation' | 'resumeAt'>,
     ): void => {
       enqueueEvent(eventType, payload, async (tx) => {
-        if (progressWriteFailed)
+        if (state.progressWriteFailed)
           throw new Error('A preceding model progress write failed.');
 
         if (
@@ -2311,15 +2262,15 @@ export class RunExecutionService {
       if (
         status !== 'completed' ||
         input.abortSignal?.aborted ||
-        quotaRequest === undefined
+        state.quotaRequest === undefined
       )
         return;
-      const { generation, resumeAt } = quotaRequest;
-      quotaRequest = undefined;
+      const { generation, resumeAt } = state.quotaRequest;
+      state.clearQuotaRequest();
       persistFencedModelEvent('run.quota_recovered', { generation, resumeAt });
-      await deltaWrites;
+      await state.deltaWrites;
 
-      if (progressWriteFailed)
+      if (state.progressWriteFailed)
         throw new Error('The quota recovery could not be recorded.');
     };
 
@@ -2333,7 +2284,7 @@ export class RunExecutionService {
       label: string,
       record: (sequence: number) => void,
     ): Promise<void> =>
-      (deltaWrites = deltaWrites.then(async () => {
+      state.chainDeltaWrite(async () => {
         try {
           record(
             await retryRunTransaction(() =>
@@ -2348,20 +2299,20 @@ export class RunExecutionService {
             ),
           );
         } catch (error) {
-          progressWriteFailed = true;
+          state.recordProgressWriteFailed();
           this.logger.error(
             `Failed to record the ${label} for run ${input.runId}`,
             loggableError(error),
           );
         }
-      }));
+      });
 
     const persistStepStartSequence = async (): Promise<number> => {
       await queueNextSequence('model request boundary', (sequence) => {
         stepStartSequence = sequence;
       });
 
-      if (progressWriteFailed)
+      if (state.progressWriteFailed)
         throw new Error('Failed to record the model request boundary.');
 
       return stepStartSequence;
@@ -2373,7 +2324,7 @@ export class RunExecutionService {
       if (automaticCompactionDisabled) return false;
 
       automaticCompactionDisabled = true;
-      assistantPartCollector.compactionNote({
+      state.collector.compactionNote({
         type: 'data-compaction-disabled',
         data: {},
       });
@@ -2392,7 +2343,7 @@ export class RunExecutionService {
     // original request carried.
     this.applyCompactionFailure({
       failure: quotaResumeFailure,
-      assistantPartCollector,
+      assistantPartCollector: state.collector,
       disableAutomaticCompaction,
     });
 
@@ -2420,7 +2371,7 @@ export class RunExecutionService {
         enqueueEvent('model.delta', {
           text,
           ...(textPartId !== undefined && { partId: textPartId }),
-          stepNumber: currentStepNumber,
+          stepNumber: state.currentStepNumber,
         });
       }
     };
@@ -2436,7 +2387,7 @@ export class RunExecutionService {
       enqueueEvent('model.delta', {
         ...(partId !== undefined && { partId }),
         providerMetadata,
-        stepNumber: currentStepNumber,
+        stepNumber: state.currentStepNumber,
       });
     };
 
@@ -2474,7 +2425,7 @@ export class RunExecutionService {
         enqueueEvent('reasoning.delta', {
           text,
           ...(reasoningPartId !== undefined && { partId: reasoningPartId }),
-          stepNumber: currentStepNumber,
+          stepNumber: state.currentStepNumber,
         });
       }
     };
@@ -2486,14 +2437,11 @@ export class RunExecutionService {
       enqueueEvent('reasoning.delta', {
         ...(partId !== undefined && { partId }),
         providerMetadata,
-        stepNumber: currentStepNumber,
+        stepNumber: state.currentStepNumber,
       });
     };
 
     let waitCallIdInStep: string | undefined;
-    let waitRequest: WaitRequest | undefined;
-    let pendingWait = false;
-    let deferredWaitStep = false;
     let deferredWaitDeclaration: ModelToolDeclaration | undefined;
     const deferredWaitCalls: Array<Promise<PromiseSettledResult<void>>> = [];
 
@@ -2577,7 +2525,7 @@ export class RunExecutionService {
         return undefined;
       },
       onWaitRequested: (request) => {
-        waitRequest = request;
+        state.recordWaitRequest(request);
       },
     };
 
@@ -2587,7 +2535,6 @@ export class RunExecutionService {
     // The step cap actually reached, or `null` when no cap is configured (the
     // opt-in default) or none was reached — the value both cap reporting paths
     // publish, so neither can ever name a cap the operator did not set.
-    let cappedAt: number | null = null;
 
     // Tool activity accumulated in occurrence order, for persistence on the
     // assistant message (design D5) — both genuinely-executed calls and
@@ -2609,7 +2556,6 @@ export class RunExecutionService {
     // Continue Run's own parts continue after the steps it kept (design D5)
     // and a run with no tool step at all still numbers its parts from the
     // offset.
-    let currentStepNumber = 0;
 
     const openToolCalls = new Map<
       string,
@@ -2683,13 +2629,12 @@ export class RunExecutionService {
         toolName,
         toolInput,
         ...(intent !== undefined && { intent }),
-        step: stepOffset + currentStepNumber,
+        step: stepOffset + state.currentStepNumber,
         ...(origin !== undefined && { origin }),
         ...(sdkRefusal !== undefined && { sdkRefusal }),
       });
 
-      if (origin === undefined)
-        assistantPartCollector.toolRequested(toolCallId);
+      if (origin === undefined) state.collector.toolRequested(toolCallId);
     };
 
     // Emit `tool.requested` with the trusted decision once admission resolves.
@@ -2714,7 +2659,7 @@ export class RunExecutionService {
         // SDK's own numbering (it restarts at 0 in every request). A call
         // outside any step (the step cap's forced answer) keeps the last one.
         // The stored part carries the reply-wide number instead (design D5).
-        stepNumber: currentStepNumber,
+        stepNumber: state.currentStepNumber,
       };
 
       if (permission !== undefined) payload.permission = permission;
@@ -2901,14 +2846,14 @@ export class RunExecutionService {
 
       // A system-origin call is durable audit, not assistant activity.
       if (open?.origin !== undefined) return;
-      assistantPartCollector.tool(
+      state.collector.tool(
         toolActivityPart({
           toolCallId,
           toolName,
           input: toolInput,
           intent,
           result,
-          step: open?.step ?? stepOffset + currentStepNumber,
+          step: open?.step ?? stepOffset + state.currentStepNumber,
           sdkRefusal: open?.sdkRefusal,
           providerMetadata,
           permission,
@@ -2947,14 +2892,14 @@ export class RunExecutionService {
       openToolCalls.delete(request.toolCallId);
       const providerMetadata = pendingToolMetadata.get(request.toolCallId);
       pendingToolMetadata.delete(request.toolCallId);
-      assistantPartCollector.tool(
+      state.collector.tool(
         toolActivityPart({
           toolCallId: request.toolCallId,
           toolName: 'wait',
           input: open?.toolInput ?? request.toolInput,
           intent: open?.intent,
           result,
-          step: open?.step ?? stepOffset + currentStepNumber,
+          step: open?.step ?? stepOffset + state.currentStepNumber,
           providerMetadata,
           permission: open?.permission,
           classification: 'read_only',
@@ -2993,7 +2938,7 @@ export class RunExecutionService {
           isRecord(toolInput) &&
           isHostBashCall(toolInput, toolContext)
         ) {
-          await deltaWrites;
+          await state.deltaWrites;
           result = await recoverHostPromotionWithRetry(this.tenantDb, {
             runId: input.runId,
             userId: input.userId,
@@ -3015,9 +2960,9 @@ export class RunExecutionService {
       // settleOpenToolCalls enqueued new events via recordToolCompleted.
       // Without this await, finishRun's terminal event can commit before the
       // settlement events, and a process kill in that window permanently loses them.
-      await deltaWrites;
+      await state.deltaWrites;
 
-      if (!progressWriteFailed) return true;
+      if (!state.progressWriteFailed) return true;
       await this.attemptSettlement.settleProgressWriteFailure({
         userId: input.userId,
         runId: input.runId,
@@ -3032,7 +2977,6 @@ export class RunExecutionService {
     // `callStream` resets these per call. The cut is applied once per failed
     // send, so the abort and finish writers cannot cut twice.
     let cutAnchor: CutAnchor | undefined;
-    let sendFailure: FailedSend | undefined;
     let failedSendCut: FailedSendCut | undefined;
     // The cut a call owes the next one: a step-start snapshot carries it, and
     // it stays owed until that write commits (D4/D6).
@@ -3049,11 +2993,11 @@ export class RunExecutionService {
 
       if (cutAnchor === undefined) return;
 
-      sendFailure = {
+      state.recordSendFailure({
         failure: error,
-        step: currentStepNumber,
+        step: state.currentStepNumber,
         anchor: cutAnchor,
-      };
+      });
     };
 
     /**
@@ -3071,7 +3015,7 @@ export class RunExecutionService {
 
       // Only the output parts the reply held: a call settled later takes its
       // placeholder's slot in place, so a full count would move the boundary.
-      const keptOutput = assistantPartCollector
+      const keptOutput = state.collector
         .parts()
         .filter((part) => isTextPart(part) || isReasoningPart(part)).length;
 
@@ -3094,15 +3038,15 @@ export class RunExecutionService {
     const applyFailedSendCut = async (): Promise<FailedSendCut | undefined> => {
       // No failure of this call: a cut an earlier call still owes is the one
       // every writer of this reply names.
-      if (sendFailure === undefined) return owedCut;
+      if (state.sendFailure === undefined) return owedCut;
 
       if (failedSendCut !== undefined) return failedSendCut;
 
-      const { failure, step, anchor } = sendFailure;
+      const { failure, step, anchor } = state.sendFailure;
       const fromSequence = await anchor.sequence;
 
       // A failed progress write settles the Run through its shipped path.
-      if (progressWriteFailed) return undefined;
+      if (state.progressWriteFailed) return undefined;
 
       // Keep the output the send streamed through its last complete call: the
       // first parts its anchor counted, since text and reasoning only ever
@@ -3110,7 +3054,7 @@ export class RunExecutionService {
       // of where a later settled call placed it.
       let outputSeen = 0;
 
-      const kept = assistantPartCollector.parts().filter((part) => {
+      const kept = state.collector.parts().filter((part) => {
         if (!isTextPart(part) && !isReasoningPart(part)) return true;
         outputSeen += 1;
 
@@ -3124,8 +3068,8 @@ export class RunExecutionService {
 
       const toolEnd = afterLastToolPart(kept);
 
-      assistantPartCollector = createAssistantPartCollector();
-      assistantPartCollector.seed([
+      state.resetCollector();
+      state.collector.seed([
         ...kept.slice(0, toolEnd),
         notice,
         ...kept.slice(toolEnd),
@@ -3193,7 +3137,7 @@ export class RunExecutionService {
         // abort/error are kept too, not silently dropped while the partial
         // answer survives. No cap notice here — the run didn't complete (see
         // onFinish), so it can't claim "answered at cap".
-        parts: assistantPartCollector.parts(),
+        parts: state.collector.parts(),
         telemetry: assistantTelemetry,
       };
 
@@ -3222,7 +3166,6 @@ export class RunExecutionService {
     // Set only when a parent abort lands while at least one tool call is open.
     // The tool continuation awaits it, so a failed durable terminal write is
     // surfaced to the stream/worker instead of becoming a detached rejection.
-    let parentAbortSettlement: Promise<void> | undefined;
 
     // The admission outcome every tool call commits — the model's own calls
     // and the system-origin instruction reads alike: record the trusted
@@ -3262,9 +3205,9 @@ export class RunExecutionService {
         enqueueEvent('tool.started', { toolCallId, toolName, classification });
       }
 
-      await deltaWrites;
+      await state.deltaWrites;
 
-      if (progressWriteFailed) {
+      if (state.progressWriteFailed) {
         throw new Error('Tool activity could not be recorded.');
       }
     };
@@ -3337,7 +3280,6 @@ export class RunExecutionService {
     // step the SDK already recorded waits for it instead of deciding the Run
     // again, and a Stop that lands during the delivery is not mistaken for a
     // delivery that never happened (D2/D6).
-    let interruptOutcome: Promise<boolean> | undefined;
     // The `bash` and MCP calls that started and that the interrupt stopped.
     const stoppedCalls: Array<StoppedCall> = [];
     // `native.result` writes of MCP calls whose attempt committed mid-interrupt.
@@ -3439,7 +3381,7 @@ export class RunExecutionService {
         }
 
         await Promise.all(mcpWrites);
-        await deltaWrites;
+        await state.deltaWrites;
       })());
 
     const executeBoundTool = async (
@@ -3603,7 +3545,7 @@ export class RunExecutionService {
         if (settledAfterAbort) {
           recordToolCompleted(toolCallId, declaration.id, submitted, result);
         } else {
-          await parentAbortSettlement;
+          await state.parentAbortSettlement;
         }
       } else {
         recordToolCompleted(toolCallId, declaration.id, submitted, result);
@@ -3616,7 +3558,7 @@ export class RunExecutionService {
         result.status === 'error' &&
         result.type === 'outcome_unknown'
       ) {
-        await deltaWrites;
+        await state.deltaWrites;
         throw new Error(
           'Host command or mutation outcome is unknown; the Run cannot continue.',
         );
@@ -3648,12 +3590,12 @@ export class RunExecutionService {
           if (
             declaration.id === 'wait' &&
             result === WAIT_SUSPENSION &&
-            waitRequest?.toolCallId === toolCallId &&
+            state.waitRequest?.toolCallId === toolCallId &&
             !input.abortSignal?.aborted &&
             !open?.interruptSignal?.aborted &&
             !settledToolCallIds.has(toolCallId)
           ) {
-            pendingWait = true;
+            state.markWaitPending();
 
             return WAIT_SUSPENSION;
           }
@@ -3754,7 +3696,7 @@ export class RunExecutionService {
     // never reaches this listener, so ordinary timeout completions are
     // unchanged.
     const settleToolsOnParentAbort = () => {
-      if (openToolCalls.size === 0 || parentAbortSettlement) {
+      if (openToolCalls.size === 0 || state.parentAbortSettlement) {
         return;
       }
 
@@ -3772,67 +3714,69 @@ export class RunExecutionService {
         ({ toolName }) => toolName === 'bash',
       );
 
-      parentAbortSettlement = (async () => {
-        await settleOpenToolCalls(status, (toolName) => toolName !== 'bash');
+      state.trackParentAbortSettlement(
+        (async () => {
+          await settleOpenToolCalls(status, (toolName) => toolName !== 'bash');
 
-        if (hasBashCall) {
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, BASH_SETTLEMENT_GRACE_MS);
-          });
-        }
+          if (hasBashCall) {
+            await new Promise<void>((resolve) => {
+              setTimeout(resolve, BASH_SETTLEMENT_GRACE_MS);
+            });
+          }
 
-        await settleOpenToolCalls(status);
+          await settleOpenToolCalls(status);
 
-        await deltaWrites;
+          await state.deltaWrites;
 
-        if (progressWriteFailed) {
-          await this.attemptSettlement.failRunProgressPersistence({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error'),
-          });
+          if (state.progressWriteFailed) {
+            await this.attemptSettlement.failRunProgressPersistence({
+              userId: input.userId,
+              runId: input.runId,
+              attemptId,
+              telemetry: buildAssistantTelemetry(null, 'error'),
+            });
 
-          return;
-        }
+            return;
+          }
 
-        // A Stop or expiry during the wait for a failed send's calls keeps the
-        // cut and the notice, and names the cut in the terminal write (D6).
-        // The cut performs no write, and `await deltaWrites` above already
-        // covered the anchor read, so no new progress failure can appear here.
-        const cut = await applyFailedSendCut();
+          // A Stop or expiry during the wait for a failed send's calls keeps the
+          // cut and the notice, and names the cut in the terminal write (D6).
+          // The cut performs no write, and `await deltaWrites` above already
+          // covered the anchor read, so no new progress failure can appear here.
+          const cut = await applyFailedSendCut();
 
-        const assistantTelemetry = buildAssistantTelemetry(
-          null,
-          turnStatusForTerminalRun(status),
-        );
+          const assistantTelemetry = buildAssistantTelemetry(
+            null,
+            turnStatusForTerminalRun(status),
+          );
 
-        try {
-          await this.settleTerminalRun({
-            userId: input.userId,
-            runId: input.runId,
-            status,
-            attemptId,
-            telemetry: assistantTelemetry,
-            assistantTurn: {
-              chatId: input.chatId,
-              inReplyTo: input.userMessage.id,
-              parts: assistantPartCollector.parts(),
+          try {
+            await this.settleTerminalRun({
+              userId: input.userId,
+              runId: input.runId,
+              status,
+              attemptId,
               telemetry: assistantTelemetry,
-            },
-            runPayload: { status, message },
-            error: { message },
-            superseded: cut?.superseded,
-          });
-        } catch {
-          await this.attemptSettlement.failRunProgressPersistence({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error'),
-          });
-        }
-      })();
+              assistantTurn: {
+                chatId: input.chatId,
+                inReplyTo: input.userMessage.id,
+                parts: state.collector.parts(),
+                telemetry: assistantTelemetry,
+              },
+              runPayload: { status, message },
+              error: { message },
+              superseded: cut?.superseded,
+            });
+          } catch {
+            await this.attemptSettlement.failRunProgressPersistence({
+              userId: input.userId,
+              runId: input.runId,
+              attemptId,
+              telemetry: buildAssistantTelemetry(null, 'error'),
+            });
+          }
+        })(),
+      );
     };
 
     const removeParentAbortListener = () => {
@@ -3842,17 +3786,6 @@ export class RunExecutionService {
     // Each model call of the attempt is one `streamText` (the segment's first,
     // and one more whenever a step end found nothing left to deliver), so the
     // abort listener and the workspace hold belong to the call.
-    let endWorkspaceAttempt = noop;
-
-    let stopCause:
-      | 'cancel'
-      | 'delivery'
-      | 'suspend'
-      | 'compact'
-      | 'superseded'
-      | 'quota'
-      | undefined;
-
     let automaticCompactionAtBoundary = false;
     let boundaryCallMessages: typeof messages = messages;
     let stepStartSequence = 1;
@@ -3868,9 +3801,7 @@ export class RunExecutionService {
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
     const automaticCompactionDueAtBoundary = async (): Promise<boolean> => {
-      const projectedParts = assistantPartCollector
-        .parts()
-        .slice(stepResultStart);
+      const projectedParts = state.collector.parts().slice(stepResultStart);
 
       return this.compactionTrigger.automaticCompactionDueAtBoundary({
         hasBoundary:
@@ -3881,7 +3812,7 @@ export class RunExecutionService {
         // A failed send reports no usage, so the last receipt is an earlier
         // request's and cannot measure this step's request (D4).
         latestRequestContextTokens:
-          sendFailure === undefined
+          state.sendFailure === undefined
             ? requestUsageReceipts.at(-1)?.inputTokens
             : undefined,
         requestMessages: boundaryCallMessages,
@@ -3958,29 +3889,29 @@ export class RunExecutionService {
       // cancellation, suspension, and compaction checks keep their shipped
       // meaning, `stopCause` is left alone, and no quota recovery is recorded
       // (the counts carry over, D1).
-      if (sendFailure !== undefined) {
+      if (state.sendFailure !== undefined) {
         failedStepBoundary = { cause: await resolveBoundaryCause() };
 
         return true;
       }
 
       await recordQuotaRecovery('completed');
-      stopCause = await resolveBoundaryCause();
+      state.recordStopCause(await resolveBoundaryCause());
 
-      return stopCause !== undefined;
+      return state.stopCause !== undefined;
     };
 
     const suspendPendingWait = async (
       telemetry: AssistantTurnTelemetry,
     ): Promise<'suspended' | 'cancelled' | 'ready'> => {
       if (
-        !pendingWait ||
-        waitRequest === undefined ||
-        settledToolCallIds.has(waitRequest.toolCallId)
+        !state.pendingWait ||
+        state.waitRequest === undefined ||
+        settledToolCallIds.has(state.waitRequest.toolCallId)
       )
         return 'ready';
 
-      const request = waitRequest;
+      const request = state.waitRequest;
       const open = openToolCalls.get(request.toolCallId);
 
       const suspension = await this.runSuspension.waitService().suspend({
@@ -3989,9 +3920,10 @@ export class RunExecutionService {
         userId: input.userId,
         attemptId,
         ...request,
-        parts: assistantPartCollector.parts(),
+        parts: state.collector.parts(),
         steps: {
-          [request.toolCallId]: open?.step ?? stepOffset + currentStepNumber,
+          [request.toolCallId]:
+            open?.step ?? stepOffset + state.currentStepNumber,
         },
         telemetry,
       });
@@ -4074,10 +4006,10 @@ export class RunExecutionService {
     ): Promise<boolean> => {
       if (owedCut !== undefined && superseded !== owedCut.superseded) {
         persistFencedModelEvent('model.superseded', owedCut.superseded);
-        await deltaWrites;
+        await state.deltaWrites;
       }
 
-      return !progressWriteFailed;
+      return !state.progressWriteFailed;
     };
 
     const switchProviderFailure = async (
@@ -4093,7 +4025,7 @@ export class RunExecutionService {
         modelId,
         origin,
         failure,
-        quotaRequest,
+        quotaRequest: state.quotaRequest,
         afterCut,
       });
 
@@ -4132,12 +4064,12 @@ export class RunExecutionService {
 
       persistReasoning(reasoningDeltas.flush());
       persistDelta(deltas.flush());
-      await deltaWrites;
+      await state.deltaWrites;
 
-      if (progressWriteFailed) return undefined;
+      if (state.progressWriteFailed) return undefined;
 
       const retained = partsKeptBySwitch(
-        assistantPartCollector.parts(),
+        state.collector.parts(),
         stepModelOutputStart,
       );
 
@@ -4145,7 +4077,7 @@ export class RunExecutionService {
 
       return switchProviderFailure(error, retained, {
         fromSequence: stepStartSequence,
-        step: currentStepNumber,
+        step: state.currentStepNumber,
       });
     };
 
@@ -4179,13 +4111,13 @@ export class RunExecutionService {
         return true;
       };
 
-      const partsBefore = assistantPartCollector.parts().length;
+      const partsBefore = state.collector.parts().length;
 
       // A new call is a new send: the anchor of its first step, its failure,
       // and its cut all start over, while the collector keeps the cut the
       // previous call left.
       cutAnchor = undefined;
-      sendFailure = undefined;
+      state.clearSendFailure();
       failedSendCut = undefined;
       failedStepBoundary = undefined;
       owedCut = pendingFailedSend?.cut;
@@ -4198,9 +4130,11 @@ export class RunExecutionService {
         });
       }
 
-      endWorkspaceAttempt = this.attemptWorkspace.beginWorkspaceAttempt(
-        input.chatId,
-        workspaceMcpKey,
+      state.holdWorkspaceAttempt(
+        this.attemptWorkspace.beginWorkspaceAttempt(
+          input.chatId,
+          workspaceMcpKey,
+        ),
       );
 
       // This call's segment controller: the run-control listener aborts it on an
@@ -4213,7 +4147,7 @@ export class RunExecutionService {
       segment = callSegment;
       segmentYield = callControl.yield.signal;
       interruptSettlement = undefined;
-      interruptOutcome = undefined;
+      state.clearInterruptOutcome();
       stoppedCalls.length = 0;
       const callSignal = callAbortSignal(input.abortSignal, callSegment.signal);
 
@@ -4260,23 +4194,23 @@ export class RunExecutionService {
         const { telemetry } = modelCompleted;
 
         const boundaryCompaction =
-          stopCause === 'delivery' ||
-          stopCause === 'compact' ||
+          state.stopCause === 'delivery' ||
+          state.stopCause === 'compact' ||
           automaticCompactionAtBoundary ||
           extra.stoppedCalls !== undefined
             ? await this.compactionBoundary.prepareQuotaBoundary({
                 resumeAt: 'boundary',
-                quotaParts: () => assistantPartCollector.parts(),
+                quotaParts: () => state.collector.parts(),
                 quotaAssistantTurn: () => ({
                   chatId: input.chatId,
                   inReplyTo: input.userMessage.id,
-                  parts: assistantPartCollector.parts(),
+                  parts: state.collector.parts(),
                   telemetry,
                 }),
                 ...(extra.stoppedCalls !== undefined && {
                   quotaStoppedCalls: extra.stoppedCalls,
                 }),
-                quotaRequest,
+                quotaRequest: state.quotaRequest,
                 run: input,
                 attemptId,
                 context: attemptContext,
@@ -4284,7 +4218,7 @@ export class RunExecutionService {
                 effort,
                 media,
                 workspaceRoot,
-                replyParts: assistantPartCollector
+                replyParts: state.collector
                   .parts()
                   .slice(continued?.parts.length ?? 0),
                 keptPartCount: continued?.parts.length ?? 0,
@@ -4294,9 +4228,9 @@ export class RunExecutionService {
                   stepsStarted,
                   wakeStepOffset,
                 }),
-                ...((stopCause === 'compact' ||
+                ...((state.stopCause === 'compact' ||
                   automaticCompactionAtBoundary) && {
-                  ...(stopCause !== 'delivery' && {
+                  ...(state.stopCause !== 'delivery' && {
                     compactionSet: { ids: [], focus: null },
                   }),
                   automatic: true as const,
@@ -4306,7 +4240,7 @@ export class RunExecutionService {
             : undefined;
 
         if (boundaryCompaction === 'quota') {
-          stopCause = 'quota';
+          state.recordStopCause('quota');
 
           return 'quota';
         }
@@ -4322,7 +4256,7 @@ export class RunExecutionService {
               live: {
                 chatId: input.chatId,
                 inReplyTo: input.userMessage.id,
-                parts: assistantPartCollector.parts(),
+                parts: state.collector.parts(),
                 telemetry,
               },
               models: this.instanceConfig.config.models,
@@ -4337,7 +4271,7 @@ export class RunExecutionService {
 
         if (
           boundary.kind === 'nothing-pending' &&
-          (stopCause === 'compact' || automaticCompactionAtBoundary)
+          (state.stopCause === 'compact' || automaticCompactionAtBoundary)
         ) {
           markCompactionDisabled();
         }
@@ -4346,11 +4280,11 @@ export class RunExecutionService {
           failure:
             boundary.kind === 'nothing-pending' &&
             boundary.compactionFailed === true &&
-            stopCause !== 'compact' &&
+            state.stopCause !== 'compact' &&
             !automaticCompactionAtBoundary
               ? 'manual'
               : undefined,
-          assistantPartCollector,
+          assistantPartCollector: state.collector,
           disableAutomaticCompaction,
         });
 
@@ -4391,7 +4325,7 @@ export class RunExecutionService {
         if (boundary === 'fenced') throw new RunNotRunnableError(input.runId);
 
         const produced = projectStoredReplyParts(
-          assistantPartCollector.parts().slice(partsBefore),
+          state.collector.parts().slice(partsBefore),
           {
             privateParts: true,
             toolCallIds: attemptContext.toolCallIds,
@@ -4400,7 +4334,7 @@ export class RunExecutionService {
         );
 
         mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-        inRunItems = createInRunContextItems();
+        state.resetInRunItems();
         nextCall = () =>
           callStream([...callMessages, ...produced.messages], segmentSteps);
 
@@ -4414,7 +4348,7 @@ export class RunExecutionService {
        * termination terms. Calls of another step are untouched.
        */
       const settleFailedStepCalls = async (): Promise<void> => {
-        const failure = sendFailure;
+        const failure = state.sendFailure;
 
         if (failure === undefined) return;
         const step = stepOffset + failure.step;
@@ -4434,10 +4368,9 @@ export class RunExecutionService {
 
         // A settled `wait` reads as 'ready' in `suspendPendingWait` either
         // way, so the failed step never enters `awaiting_jobs` (D2).
-        pendingWait = false;
-        waitRequest = undefined;
+        state.clearPendingWait();
 
-        await deltaWrites;
+        await state.deltaWrites;
       };
 
       /** The status a failed send's Run ends with: an abort that landed first
@@ -4473,7 +4406,7 @@ export class RunExecutionService {
         finishReason: TurnTelemetry['finishReason'],
         status: FailedSendStatus = failedSendStatus(),
       ): Promise<void> => {
-        const failure = sendFailure?.failure;
+        const failure = state.sendFailure?.failure;
 
         if (failure === undefined) return;
 
@@ -4484,7 +4417,7 @@ export class RunExecutionService {
 
         persistReasoning(reasoningDeltas.flush());
         persistDelta(deltas.flush());
-        await deltaWrites;
+        await state.deltaWrites;
 
         // `settleOpenToolsAndDrain` settles the calls, drains their writes, and
         // settles the progress failure itself, so no separate pre-check here.
@@ -4506,7 +4439,7 @@ export class RunExecutionService {
         const turn: AssistantTurnWrite = {
           chatId: input.chatId,
           inReplyTo: input.userMessage.id,
-          parts: assistantPartCollector.parts(),
+          parts: state.collector.parts(),
           telemetry: assistantTelemetry,
         };
 
@@ -4545,12 +4478,12 @@ export class RunExecutionService {
         cause: FailedStepCause,
         finishReason: TurnTelemetry['finishReason'],
       ): Promise<void> => {
-        const failure = sendFailure;
+        const failure = state.sendFailure;
 
         if (failure === undefined) return;
 
         if (cause === 'delivery' || automaticCompactionAtBoundary) {
-          stopCause = cause;
+          state.recordStopCause(cause);
 
           const boundaryKind = await deliverAtBoundary(
             {
@@ -4592,7 +4525,7 @@ export class RunExecutionService {
         // The notice is part of the reply like any stored context item, so the
         // request projects it directly after its last tool result (D4).
         const produced = projectStoredReplyParts(
-          assistantPartCollector.parts().slice(partsBefore),
+          state.collector.parts().slice(partsBefore),
           {
             privateParts: true,
             toolCallIds: attemptContext.toolCallIds,
@@ -4601,7 +4534,7 @@ export class RunExecutionService {
         );
 
         mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-        inRunItems = createInRunContextItems();
+        state.resetInRunItems();
         nextCall = () =>
           callStream(
             [...callMessages, ...produced.messages],
@@ -4616,7 +4549,7 @@ export class RunExecutionService {
       const decideFailedSend = async (
         finishReason: TurnTelemetry['finishReason'],
       ): Promise<void> => {
-        const failure = sendFailure;
+        const failure = state.sendFailure;
 
         if (failure === undefined) return;
         const cause = await resolveFailedStepBoundary();
@@ -4628,7 +4561,7 @@ export class RunExecutionService {
         await settleFailedStepCalls();
         const cut = await applyFailedSendCut();
 
-        if (cut === undefined || progressWriteFailed) {
+        if (cut === undefined || state.progressWriteFailed) {
           await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
@@ -4658,7 +4591,7 @@ export class RunExecutionService {
         if (
           await switchedSend(
             failure.failure,
-            assistantPartCollector.parts(),
+            state.collector.parts(),
             cut.superseded,
           )
         ) {
@@ -4669,19 +4602,19 @@ export class RunExecutionService {
         // its started calls settled (D6).
         const awaiting = this.runSuspension.failedSendQuotaWait(
           failure.failure,
-          quotaRequest,
+          state.quotaRequest,
         );
 
         if (awaiting !== undefined) {
           await this.runSuspension.suspendCutForQuota({
             attempt,
-            request: quotaRequest,
+            request: state.quotaRequest,
             execution,
             awaiting,
             ...(automaticCompactionAtBoundary && {
               owedCompaction: OWED_AUTOMATIC_COMPACTION,
             }),
-            parts: assistantPartCollector.parts(),
+            parts: state.collector.parts(),
             cut,
             // A cancellation that wins the entry settles this reply with the
             // tokens the steps the failed send did measure.
@@ -4701,11 +4634,11 @@ export class RunExecutionService {
       const deliverInterrupt = async (): Promise<void> => {
         persistReasoning(reasoningDeltas.flush());
         persistDelta(deltas.flush());
-        await deltaWrites;
+        await state.deltaWrites;
         await Promise.all(lateMcpWrites);
         const segmentSteps = stepBase + Math.max(stepsStarted, 1);
 
-        if (progressWriteFailed) {
+        if (state.progressWriteFailed) {
           await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
@@ -4720,7 +4653,7 @@ export class RunExecutionService {
         // delivery closes keeps the cut and the notice, and names the cut (D6).
         const cut = await applyFailedSendCut();
 
-        assistantPartCollector.markInterrupted();
+        state.collector.markInterrupted();
 
         const closing = abortedByInterrupt(
           buildAssistantTelemetry(null, 'aborted', segmentSteps),
@@ -4741,7 +4674,7 @@ export class RunExecutionService {
             // so the cut this call ended still owes its event to the next
             // request's first step (D4/D6).
             const produced = projectStoredReplyParts(
-              assistantPartCollector.parts().slice(partsBefore),
+              state.collector.parts().slice(partsBefore),
               {
                 privateParts: true,
                 toolCallIds: attemptContext.toolCallIds,
@@ -4751,7 +4684,7 @@ export class RunExecutionService {
             );
 
             mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-            inRunItems = createInRunContextItems();
+            state.resetInRunItems();
 
             return callStream(
               [...callMessages, ...produced.messages],
@@ -4786,7 +4719,7 @@ export class RunExecutionService {
             assistantTurn: {
               chatId: input.chatId,
               inReplyTo: input.userMessage.id,
-              parts: assistantPartCollector.parts(),
+              parts: state.collector.parts(),
               telemetry,
             },
             runPayload: { status, message },
@@ -4803,20 +4736,20 @@ export class RunExecutionService {
           // The delivery is recorded once: it reports whether it ran, so a
           // Stop that lands while it is in flight cannot make the caller
           // settle the same step a second time.
-          const delivered = await (interruptOutcome ??= (async () => {
+          const delivered = await state.settleInterruptOnce(async () => {
             await settleOnInterrupt();
 
             if (input.abortSignal?.aborted) return false;
             await deliverInterrupt();
 
             return true;
-          })());
+          });
 
           if (delivered) return true;
         }
 
-        if (parentAbortSettlement) {
-          await parentAbortSettlement;
+        if (state.parentAbortSettlement) {
+          await state.parentAbortSettlement;
 
           return true;
         }
@@ -4844,7 +4777,7 @@ export class RunExecutionService {
             assistantTurn: {
               chatId: input.chatId,
               inReplyTo: input.userMessage.id,
-              parts: assistantPartCollector.parts(),
+              parts: state.collector.parts(),
               telemetry,
             },
             runPayload: { status, message },
@@ -4858,12 +4791,12 @@ export class RunExecutionService {
         superseded: ProviderFailureSuperseded,
       ): Promise<void> => {
         try {
-          stopCause = 'superseded';
+          state.recordStopCause('superseded');
           persistReasoning(reasoningDeltas.flush());
           persistDelta(deltas.flush());
-          await deltaWrites;
+          await state.deltaWrites;
 
-          if (progressWriteFailed) {
+          if (state.progressWriteFailed) {
             await this.attemptSettlement.settleProgressWriteFailure({
               userId: input.userId,
               runId: input.runId,
@@ -4876,32 +4809,32 @@ export class RunExecutionService {
 
           discardedSend = true;
 
-          const retainedParts = assistantPartCollector
+          const retainedParts = state.collector
             .parts()
             .slice(0, stepModelOutputStart);
 
-          assistantPartCollector = createAssistantPartCollector();
-          assistantPartCollector.seed(retainedParts);
-          streamedText = stepStreamedText;
+          state.resetCollector();
+          state.collector.seed(retainedParts);
+          state.restoreStreamedText(stepStreamedText);
           firstOutputDeltaMs = stepFirstOutputDeltaMs;
           outputDeltaCount = stepOutputDeltaCount;
           reasoningPartId = undefined;
           textPartId = undefined;
           wireTextPartId = undefined;
-          inRunItems = createInRunContextItems();
+          state.resetInRunItems();
 
           persistFencedModelEvent('model.superseded', {
             fromSequence: stepStartSequence,
-            step: currentStepNumber,
+            step: state.currentStepNumber,
           });
           persistFencedModelEvent('model.retrying', {
             code: failure.code,
             retry: superseded.retry,
             delayMs: superseded.delayMs,
           });
-          await deltaWrites;
+          await state.deltaWrites;
 
-          if (progressWriteFailed) {
+          if (state.progressWriteFailed) {
             await this.attemptSettlement.settleProgressWriteFailure({
               userId: input.userId,
               runId: input.runId,
@@ -4936,7 +4869,7 @@ export class RunExecutionService {
 
           nextCall = async () => {
             const produced = projectStoredReplyParts(
-              assistantPartCollector.parts().slice(partsBefore),
+              state.collector.parts().slice(partsBefore),
               {
                 privateParts: true,
                 toolCallIds: attemptContext.toolCallIds,
@@ -4948,7 +4881,7 @@ export class RunExecutionService {
 
             return callStream(
               [...callMessages, ...produced.messages],
-              currentStepNumber,
+              state.currentStepNumber,
               superseded.retry,
               true,
             );
@@ -4956,7 +4889,7 @@ export class RunExecutionService {
 
           return;
         } finally {
-          endWorkspaceAttempt();
+          state.endWorkspaceAttempt();
           removeParentAbortListener();
           closeSegment();
         }
@@ -4965,12 +4898,12 @@ export class RunExecutionService {
       const suspendQuotaSend = async (
         awaiting: AwaitingQuota,
       ): Promise<void> => {
-        stopCause = 'quota';
+        state.recordStopCause('quota');
         persistReasoning(reasoningDeltas.flush());
         persistDelta(deltas.flush());
-        await deltaWrites;
+        await state.deltaWrites;
 
-        if (progressWriteFailed) {
+        if (state.progressWriteFailed) {
           await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
@@ -4981,24 +4914,24 @@ export class RunExecutionService {
           return;
         }
 
-        const parts = assistantPartCollector.parts();
+        const parts = state.collector.parts();
         const retainedParts = parts.slice(0, stepModelOutputStart);
 
         if (parts.length > retainedParts.length) {
           discardedSend = true;
           persistFencedModelEvent('model.superseded', {
             fromSequence: stepStartSequence,
-            step: currentStepNumber,
+            step: state.currentStepNumber,
           });
-          await deltaWrites;
+          await state.deltaWrites;
 
-          if (progressWriteFailed)
+          if (state.progressWriteFailed)
             throw new Error('The quota supersession could not be recorded.');
         }
 
-        assistantPartCollector = createAssistantPartCollector();
-        assistantPartCollector.seed(retainedParts);
-        streamedText = stepStreamedText;
+        state.resetCollector();
+        state.collector.seed(retainedParts);
+        state.restoreStreamedText(stepStreamedText);
         firstOutputDeltaMs = stepFirstOutputDeltaMs;
         outputDeltaCount = stepOutputDeltaCount;
 
@@ -5041,12 +4974,15 @@ export class RunExecutionService {
         }
       };
 
-      stopCause = undefined;
+      state.recordStopCause(undefined);
 
       try {
         // A steer that was admitted before this call began has no segment to
         // signal, so the call reads the pending item itself (level trigger).
-        if (this.segmentAborts !== undefined && quotaRequest === undefined) {
+        if (
+          this.segmentAborts !== undefined &&
+          state.quotaRequest === undefined
+        ) {
           const pending = await this.tenantDb.runAs(input.userId, (tx) =>
             new ChatDeliveriesRepository(tx).hasPendingSteering(
               input.chatId,
@@ -5060,14 +4996,32 @@ export class RunExecutionService {
         if (!hasTools) {
           persistReasoning(reasoningDeltas.flush());
           persistDelta(deltas.flush());
-          currentStepNumber = stepBase;
+          state.setStepNumber(stepBase);
           stepStartSequence = await persistStepStartSequence();
           stepResultStart = partsBefore;
           stepModelOutputStart = partsBefore;
-          stepStreamedText = streamedText;
+          stepStreamedText = state.streamedText;
           stepFirstOutputDeltaMs = firstOutputDeltaMs;
           stepOutputDeltaCount = outputDeltaCount;
         }
+
+        const call = {
+          messages: callMessages,
+          stepBase,
+          signal: callSignal,
+          stepsStarted: () => stepsStarted,
+          closeSegment,
+          setNextCall: (next: AttemptRun['nextCall']) => {
+            nextCall = next;
+          },
+          responseMessages: async () => (await result.response).messages,
+          deliverAtBoundary,
+          continueAfterWait,
+          decideFailedSend,
+          settlePendingAbort,
+          recoverSupersededSend,
+          suspendQuotaSend,
+        };
 
         const result = client.streamText({
           onRetry: async (retry) => {
@@ -5075,9 +5029,9 @@ export class RunExecutionService {
             discardedSend = true;
             persistDelta(deltas.flush());
             persistFencedModelEvent('model.retrying', retry);
-            await deltaWrites;
+            await state.deltaWrites;
 
-            if (progressWriteFailed) {
+            if (state.progressWriteFailed) {
               throw new Error(
                 'Failed to persist the model retry before its delay.',
               );
@@ -5143,20 +5097,20 @@ export class RunExecutionService {
             onStepStart: async ({ messages, stepNumber }) => {
               persistReasoning(reasoningDeltas.flush());
               persistDelta(deltas.flush());
-              currentStepNumber = stepBase + stepNumber;
+              state.setStepNumber(stepBase + stepNumber);
               // A new step's first tool-call part starts its own cut anchor.
               cutAnchor = undefined;
               stepStartSequence = await persistStepStartSequence();
-              stepResultStart = assistantPartCollector.parts().length;
-              stepStreamedText = streamedText;
+              stepResultStart = state.collector.parts().length;
+              stepStreamedText = state.streamedText;
               stepFirstOutputDeltaMs = firstOutputDeltaMs;
               stepOutputDeltaCount = outputDeltaCount;
               stepToolsCompleted = 0;
               waitCallIdInStep = undefined;
-              deferredWaitStep = false;
+              state.clearDeferredWaitStep();
               stepsStarted += 1;
               workspaceRoot.beginStep();
-              inRunItems.beginStep(messages);
+              state.inRunItems.beginStep(messages);
 
               // The failed send's cut is stored in ONE fenced write before
               // this step's first send, even when that send waits a retry
@@ -5166,7 +5120,7 @@ export class RunExecutionService {
               if (skipInitialContextPreparation && stepNumber === 0) {
                 skipInitialContextPreparation = false;
                 boundaryCallMessages = messages;
-                stepModelOutputStart = assistantPartCollector.parts().length;
+                stepModelOutputStart = state.collector.parts().length;
 
                 return messages;
               }
@@ -5186,7 +5140,7 @@ export class RunExecutionService {
                 await this.storeInRunSnapshot(
                   input,
                   attemptId,
-                  [...assistantPartCollector.parts(), ...staged],
+                  [...state.collector.parts(), ...staged],
                   cut?.superseded,
                 );
                 // The write committed: the cut is no longer owed.
@@ -5194,15 +5148,15 @@ export class RunExecutionService {
               }
 
               for (const part of staged) {
-                inRunItems.stage(part);
-                assistantPartCollector.contextItem(part);
+                state.inRunItems.stage(part);
+                state.collector.contextItem(part);
               }
 
               // This boundary includes context committed for the step above,
               // but no provider output from its request.
-              stepModelOutputStart = assistantPartCollector.parts().length;
+              stepModelOutputStart = state.collector.parts().length;
 
-              const preparedMessages = inRunItems.applyToStep(messages);
+              const preparedMessages = state.inRunItems.applyToStep(messages);
               boundaryCallMessages = preparedMessages ?? messages;
 
               if (
@@ -5225,8 +5179,8 @@ export class RunExecutionService {
             // actually completes (a run that errors mid-loop after
             // capping does not claim to have "completed with the cap").
             onCapReached: () => {
-              if (cappedAt !== null) return;
-              cappedAt = maxStepsPerRun;
+              if (state.cappedAt !== null) return;
+              state.recordStepCap(maxStepsPerRun);
               enqueueEvent('run.step_cap_reached', {
                 stepsUsed: maxStepsPerRun,
                 maxSteps: maxStepsPerRun,
@@ -5284,7 +5238,7 @@ export class RunExecutionService {
             )
               return;
 
-            deferredWaitStep = true;
+            state.markDeferredWaitStep();
             deferredWaitCalls.push(
               executeDeclaredTool(
                 deferredWaitDeclaration,
@@ -5317,11 +5271,11 @@ export class RunExecutionService {
               // Only a delivery that binds to a stored part is durable: an id
               // that has produced no text yet holds its metadata in the
               // collector, and a part that never produces text keeps none (A7).
-              const bound = assistantPartCollector.text(
+              const bound = state.collector.text(
                 '',
                 partId,
                 providerMetadata,
-                stepOffset + currentStepNumber,
+                stepOffset + state.currentStepNumber,
               );
 
               if (bound !== undefined) persistTextMetadata(partId, bound);
@@ -5330,13 +5284,13 @@ export class RunExecutionService {
             }
 
             noteOutputDelta(text);
-            streamedText += text;
+            state.appendStreamedText(text);
 
-            const bound = assistantPartCollector.text(
+            const bound = state.collector.text(
               text,
               partId,
               providerMetadata,
-              stepOffset + currentStepNumber,
+              stepOffset + state.currentStepNumber,
             );
 
             // Time-injected push: age-based flushes (#50 live-channel
@@ -5395,21 +5349,18 @@ export class RunExecutionService {
               // land first — else the durable replay would place the empty part
               // ahead of text the live collector already recorded in order.
               if (
-                assistantPartCollector.startsReasoningPart(
-                  partId,
-                  providerMetadata,
-                )
+                state.collector.startsReasoningPart(partId, providerMetadata)
               ) {
                 persistDelta(deltas.flush());
               }
 
               persistReasoning(reasoningDeltas.flush());
               persistReasoningMetadata(partId, providerMetadata);
-              assistantPartCollector.reasoning(
+              state.collector.reasoning(
                 '',
                 partId,
                 providerMetadata,
-                stepOffset + currentStepNumber,
+                stepOffset + state.currentStepNumber,
               );
 
               return;
@@ -5431,11 +5382,11 @@ export class RunExecutionService {
             // block's empty signature delta or redacted start — so binding it
             // here would only duplicate plumbing, and buffering stays coalesced
             // exactly as the live collector's part does.
-            assistantPartCollector.reasoning(
+            state.collector.reasoning(
               text,
               partId,
               undefined,
-              stepOffset + currentStepNumber,
+              stepOffset + state.currentStepNumber,
             );
             persistDelta(deltas.flush());
             // Reasoning intervened: the next text delta opens a new part, so
@@ -5444,484 +5395,15 @@ export class RunExecutionService {
             wireTextPartId = undefined;
             persistReasoning(reasoningDeltas.push(text, Date.now()));
           },
-          onError: async ({ error }) => {
-            // The send failure itself is not an outcome: the Run has already
-            // recorded it, its calls still settle, and `onFinish` decides
-            // (D2). Any other error — an abort reason, a later failure — takes
-            // the shipped path below.
-            if (sendFailure !== undefined && error === sendFailure.failure)
-              return;
-
-            const restarting =
-              error instanceof ProviderFailure &&
-              error.superseded !== undefined &&
-              !callSignal?.aborted &&
-              !input.abortSignal?.aborted;
-
-            if (!restarting) {
-              endWorkspaceAttempt();
-              removeParentAbortListener();
-              closeSegment();
-            }
-
-            if (await settlePendingAbort(false)) return;
-
-            if (restarting) {
-              await recoverSupersededSend(error, error.superseded);
-
-              return;
-            }
-
-            const switched = await trySwitchStreamFailure(error, callSignal);
-
-            if (switched !== undefined) {
-              nextCall = () => Promise.resolve(switched);
-
-              return;
-            }
-
-            rethrowCredentialStoreError(error);
-
-            if (error instanceof ProviderFailure && !callSignal?.aborted) {
-              const awaiting = quotaWaitForFailure(
-                error,
-                this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-                quotaRequest,
-              );
-
-              if (awaiting !== undefined) {
-                await suspendQuotaSend(awaiting);
-
-                return;
-              }
-            }
-
-            // On the request thread the stream has already sent HTTP headers, so
-            // this error can't reach an exception filter — log + record it.
-            this.logger.error(
-              `Stream error for chat ${input.chatId}`,
-              loggableError(error),
-            );
-
-            const status = input.abortSignal?.aborted
-              ? classifyAbortedRun(input.abortSignal)
-              : 'failed';
-
-            // A cancelled or superseded Run is not a fault.
-            if (status === 'failed') {
-              Sentry.captureException(error, {
-                tags: {
-                  'stead.run_id': input.runId,
-                  'stead.chat_id': input.chatId,
-                },
-              });
-            }
-
-            const assistantTelemetry = buildAssistantTelemetry(
-              null,
-              turnStatusForTerminalRun(status),
-            );
-
-            const progressFailureTelemetry =
-              status === 'failed'
-                ? assistantTelemetry
-                : buildAssistantTelemetry(null, 'error');
-
-            persistReasoning(reasoningDeltas.flush());
-            persistDelta(deltas.flush());
-            await deltaWrites;
-
-            if (progressWriteFailed) {
-              await this.attemptSettlement.settleProgressWriteFailure({
-                userId: input.userId,
-                runId: input.runId,
-                attemptId,
-                telemetry: progressFailureTelemetry,
-              });
-
-              return;
-            }
-
-            await settleErrorOutcome(
-              error,
-              status,
-              assistantTelemetry,
-              progressFailureTelemetry,
-            );
-          },
-          onFinish: async ({ text, usage, finishReason, stepCount }) => {
-            const deferred = await Promise.all(deferredWaitCalls);
-            deferredWaitCalls.length = 0;
-
-            const failed = deferred.find(
-              (result) => result.status === 'rejected',
-            );
-
-            endWorkspaceAttempt();
-            removeParentAbortListener();
-            closeSegment();
-
-            if (stopCause === 'superseded' || stopCause === 'quota') return;
-
-            if (failed?.status === 'rejected') throw failed.reason;
-
-            if (parentAbortSettlement) {
-              await parentAbortSettlement;
-
-              return;
-            }
-
-            // An owner interrupt already cut and delivered this step: the
-            // aborted step's `onFinish` must not decide the Run again (D2/D6).
-            if (interruptOutcome !== undefined) {
-              await interruptOutcome;
-
-              return;
-            }
-
-            // A send that broke after a started call: settle its wait, cut its
-            // output, and continue or fail — before any terminal status (D2).
-            if (sendFailure !== undefined) {
-              await decideFailedSend(finishReason);
-
-              return;
-            }
-
-            // The segment's steps so far: a withdrawal continues the segment in
-            // another call, whose own count restarts at zero.
-            const segmentSteps = stepBase + stepCount;
-
-            // `streamedText === ''` makes the `startsWith` check vacuously true
-            // (every string starts with the empty string), so that case is
-            // already covered by this branch — there is no second case to guard.
-            if (text.startsWith(streamedText)) {
-              assistantPartCollector.text(
-                text.slice(streamedText.length),
-                undefined,
-                undefined,
-                stepOffset + currentStepNumber,
-              );
-            }
-
-            // A `tool-calls` finish that only our step-end check caused ends the
-            // call at a step boundary, not the Run (run-steering D3).
-            const stopped =
-              finishReason === 'tool-calls' ? stopCause : undefined;
-
-            let status = terminalStatus(
-              input.abortSignal,
-              finishReason,
-              stopped,
-            );
-
-            // Drain buffered reasoning + deltas BEFORE the terminal events so the
-            // log reads in stream order: …model.delta, model.completed, run.completed.
-            persistReasoning(reasoningDeltas.flush());
-            persistDelta(deltas.flush());
-            await deltaWrites;
-            await Promise.all(lateMcpWrites);
-
-            if (
-              await this.tenantDb.runAs(input.userId, (tx) =>
-                suspendedByThisAttempt(tx),
-              )
-            ) {
-              stopCause = 'suspend';
-            }
-
-            // The wait service has already committed the attempt-fenced
-            // suspension and its deadline job. Drain this stream without
-            // writing a terminal result for an attempt that may already have
-            // been woken and reclaimed by another worker.
-            if (stopCause === 'suspend') return;
-
-            if (progressWriteFailed) {
-              await this.attemptSettlement.settleProgressWriteFailure({
-                userId: input.userId,
-                runId: input.runId,
-                attemptId,
-                telemetry: buildAssistantTelemetry(
-                  finishReason,
-                  'error',
-                  segmentSteps,
-                ),
-              });
-
-              return;
-            }
-
-            if (deferredWaitStep && status === 'completed') {
-              await recordQuotaRecovery(status);
-
-              const suspension = await suspendPendingWait(
-                buildAssistantTelemetry(
-                  finishReason,
-                  turnStatusForTerminalRun('completed'),
-                  segmentSteps,
-                ),
-              );
-
-              if (suspension === 'suspended') {
-                stopCause = 'suspend';
-
-                return;
-              }
-
-              pendingWait = false;
-              waitRequest = undefined;
-
-              if (
-                suspension !== 'cancelled' &&
-                (await continueAfterWait(finishReason, segmentSteps))
-              )
-                return;
-
-              status = 'cancelled';
-            }
-
-            // Persist the collected thinking as reasoning parts in occurrence
-            // order: displayed on reload, and replayed to the reply's own model
-            // under the model rule (D7) — a summarization request included
-            // (D9) — while `partsToText` keeps it out of text-only surfaces.
-            // Only turns reaching onFinish (normal completion + the narrow
-            // finish-races-abort case) get this; the common event-driven abort
-            // goes through onError → the streamedText-only parts above (reasoning
-            // dropped, like text-in-progress today).
-            if (cappedAt !== null) {
-              assistantPartCollector.capNotice({
-                type: 'data-cap-notice',
-                data: { stepsUsed: cappedAt, maxSteps: cappedAt },
-              });
-            }
-
-            const settleRun = async (
-              requestedStatus: TerminalRunStatus,
-            ): Promise<void> => {
-              await recordQuotaRecovery(requestedStatus);
-
-              const initialStatus = input.abortSignal?.aborted
-                ? classifyAbortedRun(input.abortSignal)
-                : requestedStatus;
-
-              const terminalBoundary =
-                await this.compactionBoundary.prepareTerminalQuotaBoundary({
-                  status: initialStatus,
-                  wakeCompaction,
-                  quotaParts: () => assistantPartCollector.parts(),
-                  quotaAssistantTurn: () => ({
-                    chatId: input.chatId,
-                    inReplyTo: input.userMessage.id,
-                    parts: assistantPartCollector.parts(),
-                    telemetry: buildAssistantTelemetry(
-                      finishReason,
-                      'aborted',
-                      segmentSteps,
-                    ),
-                  }),
-                  quotaRequest,
-                  run: input,
-                  attemptId,
-                  context: attemptContext,
-                  prepared,
-                  effort,
-                  media,
-                  workspaceRoot,
-                  replyParts: assistantPartCollector
-                    .parts()
-                    .slice(continued?.parts.length ?? 0),
-                  keptPartCount: continued?.parts.length ?? 0,
-                  stepBudgetUsed: boundaryStepBudgetUsed({
-                    stepBudgetOffset,
-                    stepBase,
-                    stepsStarted,
-                    wakeStepOffset,
-                  }),
-                });
-
-              if (terminalBoundary === 'quota') {
-                stopCause = 'quota';
-
-                return;
-              }
-
-              const settling = terminalBoundary.status;
-              const boundaryCompaction = terminalBoundary.boundaryCompaction;
-
-              const assistantTelemetry = buildAssistantTelemetry(
-                finishReason,
-                turnStatusForTerminalRun(settling),
-                segmentSteps,
-              );
-
-              const progressFailureTelemetry =
-                settling === 'failed'
-                  ? assistantTelemetry
-                  : buildAssistantTelemetry(
-                      finishReason,
-                      'error',
-                      segmentSteps,
-                    );
-
-              // Normally a no-op — a completed run settled every call through the
-              // toolSet wrapper. It fires for the narrow finish-races-abort case,
-              // where a call can still be open when this path wins.
-              if (
-                settling !== 'completed' &&
-                !(await settleOpenToolsAndDrain(
-                  settling,
-                  progressFailureTelemetry,
-                ))
-              ) {
-                return;
-              }
-
-              const turn: AssistantTurnWrite = {
-                chatId: input.chatId,
-                inReplyTo: input.userMessage.id,
-                parts: assistantPartCollector.parts(),
-                telemetry: assistantTelemetry,
-              };
-
-              // A cancellation that only the step-end check found: no abort
-              // reached this worker, so the settlement names its own cause.
-              const recorded =
-                settling === 'cancelled' && !input.abortSignal?.aborted
-                  ? { message: 'Run was cancelled.' }
-                  : undefined;
-
-              const finish = await this.runSettlement.finishRun({
-                userId: input.userId,
-                runId: input.runId,
-                status: settling,
-                stepBudgetUsed: boundaryStepBudgetUsed({
-                  stepBudgetOffset,
-                  stepBase,
-                  stepsStarted,
-                  wakeStepOffset,
-                }),
-                ...(boundaryCompaction !== undefined && { boundaryCompaction }),
-                attemptId,
-                modelCompleted: {
-                  usage,
-                  finishReason,
-                  // Carry the FULL turn telemetry (tokens + cost + latency + model) so
-                  // the stream bridge can surface per-turn usage as message metadata
-                  // live and on resume — the same object persisted on the message.
-                  telemetry: assistantTelemetry,
-                },
-                assistantTurn: turn,
-                ...(recorded !== undefined && {
-                  runPayload: { status: settling, ...recorded },
-                  error: recorded,
-                }),
-                ...(settling === 'completed' &&
-                  attemptContext.skillCatalogFreeze !== undefined && {
-                    skillCatalogFreeze: attemptContext.skillCatalogFreeze,
-                  }),
-              });
-
-              await this.postTurnWork.afterAssistantTurn(
-                finish.assistantMessage,
-                input.userId,
-                finish.outcome === 'delivered'
-                  ? closedTelemetry(finish.delivery, turn.telemetry)
-                  : turn.telemetry,
-              );
-
-              // The final answer met a pending item: the Run stays live on the
-              // delivered message (run-steering D5).
-              if (finish.outcome === 'delivered') {
-                const { delivery } = finish;
-                nextCall = () => startDelivered(delivery);
-
-                return;
-              }
-
-              // Post-work needs a committed turn to act on, and needs to own it.
-              // Two cases have neither. An intentional terminal state written by
-              // someone else (cancel/supersede): the newer attempt owns the turn.
-              // And a terminal transaction that rolled back with nothing salvaged:
-              // there is no stored turn to title after or compact around, so
-              // running either would spend a title model call on a turn that does
-              // not exist. The gate is the committed message rather than the
-              // outcome, because 'errored' no longer implies nothing committed —
-              // the catch salvages the answer in its own transaction, and a chat
-              // whose first turn landed that way still needs a title.
-              if (hasNoCommittedAssistantTurn(finish)) {
-                return;
-              }
-
-              if (assistantTelemetry.status === 'completed') {
-                await this.postTurnWork.postCompletedRunWork({
-                  chatId: input.chatId,
-                  userId: input.userId,
-                  untitled,
-                  // The message `run.created` names, not the delivered one.
-                  userMessage: createdMessage,
-                });
-              }
-            };
-
-            if (
-              (stopped !== 'delivery' && stopped !== 'compact') ||
-              status !== 'completed'
-            ) {
-              await settleRun(status);
-
-              return;
-            }
-
-            // The step-end check saw a pending item: deliver it, or continue.
-            const closingTelemetry = buildAssistantTelemetry(
-              finishReason,
-              'completed',
-              segmentSteps,
-            );
-
-            const boundaryKind = await deliverAtBoundary(
-              { usage, finishReason, telemetry: closingTelemetry },
-              {
-                baselines: attemptContext,
-              },
-            );
-
-            if (boundaryKind === 'nothing-pending') {
-              // Another call over the same reply: the request carries what the
-              // segment produced so far, and the step count restarts at zero.
-              nextCall = async () => {
-                // The step's own ids stay unless an earlier part of this
-                // request already used them (D13).
-                const produced = (await result.response).messages;
-
-                const carried = [...callMessages, ...produced];
-                // Apply staged items before normalizing this live step: their
-                // anchors use the stored ids, while the request map may rename
-                // a repeated id. Normalize only this new step; callMessages
-                // already crossed the map and resolving it again is not safe.
-                const next = inRunItems.applyToStep(carried) ?? carried;
-
-                const normalized = [
-                  ...callMessages,
-                  ...normalizeStepToolCallIds(
-                    next.slice(callMessages.length),
-                    attemptContext.toolCallIds,
-                  ),
-                ];
-
-                inRunItems = createInRunContextItems();
-
-                return callStream(normalized, segmentSteps);
-              };
-            } else if (boundaryKind === 'cancelled') {
-              // The items stay pending and the Run settles cancelled.
-              await settleRun('cancelled');
-            }
-          },
+          onError: (event) =>
+            handleModelCallError(state, callbackDeps, call, event),
+          onFinish: (event) =>
+            finishModelCall(state, callbackDeps, call, event),
         });
 
         return { result, nextCall: () => nextCall() };
       } catch (error) {
-        endWorkspaceAttempt();
+        state.endWorkspaceAttempt();
         removeParentAbortListener();
         closeSegment();
 
@@ -5929,7 +5411,7 @@ export class RunExecutionService {
         // settle the Run here rather than leave it for the deadman sweep.
         await this.attemptSettlement.settleIfAborted(input, attemptId);
 
-        if (progressWriteFailed) {
+        if (state.progressWriteFailed) {
           await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
@@ -5943,7 +5425,7 @@ export class RunExecutionService {
         if (error instanceof ProviderFailure && !callSignal?.aborted) {
           const switched = await switchProviderFailure(
             error,
-            assistantPartCollector.parts(),
+            state.collector.parts(),
             owedCut?.superseded,
           );
 
@@ -5960,6 +5442,46 @@ export class RunExecutionService {
 
         throw error;
       }
+    };
+
+    const callbackDeps = {
+      input,
+      attemptId,
+      effort,
+      createdMessage,
+      startDelivered,
+      stepBudgetOffset,
+      wakeStepOffset,
+      continued,
+      wakeCompaction,
+      workspaceRoot,
+      media,
+      prepared,
+      attemptContext,
+      tenantDb: this.tenantDb,
+      runSettlement: this.runSettlement,
+      postTurnWork: this.postTurnWork,
+      compactionBoundary: this.compactionBoundary,
+      attemptSettlement: this.attemptSettlement,
+      logger: this.logger,
+      quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
+      untitled,
+      stepOffset,
+      deferredWaitCalls,
+      lateMcpWrites,
+      deltas,
+      reasoningDeltas,
+      buildAssistantTelemetry,
+      persistDelta,
+      persistReasoning,
+      recordQuotaRecovery,
+      settleOpenToolsAndDrain,
+      suspendedByThisAttempt,
+      suspendPendingWait,
+      removeParentAbortListener,
+      trySwitchStreamFailure,
+      settleErrorOutcome,
+      callStream,
     };
 
     return callStream(messages, 0, 0, attempt.quotaWake);
@@ -6806,8 +6328,4 @@ function projectKeptReplyParts(
     toolCallIds,
     mediaKey: continuedMediaKey,
   });
-}
-
-function rethrowCredentialStoreError(error: unknown): void {
-  if (error instanceof CredentialStoreError) throw error;
 }
