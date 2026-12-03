@@ -13,7 +13,7 @@ import {
   rootResult,
   scriptedReadTool,
   STUB_RUN_ID,
-} from './skill-read.stub';
+} from '../testing/skill-read.stub';
 
 /** A read result stays under the shared 16 KB cap, so fill with many files. */
 const FULL_FILE = 15_000;

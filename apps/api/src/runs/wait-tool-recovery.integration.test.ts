@@ -22,7 +22,7 @@ import {
   seedLiveChatJob,
   seedRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunWaitService } from './run-wait.service';
 

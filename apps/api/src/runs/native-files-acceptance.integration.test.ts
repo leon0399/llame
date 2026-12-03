@@ -10,7 +10,7 @@ import {
   seedAndDispatchRun,
   seedRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { NativeFilesRepository } from './native-files-repository';
 import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-resolver';

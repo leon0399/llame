@@ -21,7 +21,7 @@ import { RunsController } from './runs.controller';
 import { RUNS_QUEUE } from './run-queues';
 import { RunWaitService } from './run-wait.service';
 import { retryRunTransaction } from './run-transaction';
-import { createUser, seedLiveChatJob } from './worker-harness';
+import { createUser, seedLiveChatJob } from '../testing/worker-harness';
 
 if (!process.env.TEST_DATABASE_URL) {
   throw new Error(

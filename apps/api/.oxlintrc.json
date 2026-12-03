@@ -76,8 +76,8 @@
         "src/runs/run-stream-bridge.ts",
         "src/runs/runs-worker.service.ts",
         "src/runs/runs.controller.ts",
-        "src/runs/scripted-model-client.ts",
-        "src/runs/worker-harness.ts"
+        "src/testing/scripted-model-client.ts",
+        "src/testing/worker-harness.ts"
       ],
       "rules": {
         "max-lines-per-function": "off"

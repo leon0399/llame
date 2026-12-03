@@ -9,7 +9,7 @@ import {
   notFoundResult,
   scriptedReadTool,
   STUB_RUN_ID,
-} from './skill-read.stub';
+} from '../testing/skill-read.stub';
 import { type Tool, type ToolResult } from '../tools/types';
 
 const DEADLINE = 10_000;

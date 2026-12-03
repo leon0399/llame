@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createMcpTestFixture,
   mcpStreamableHttpInitialize,
-} from './mcp-test-fixture';
+} from '../testing/mcp-test-fixture';
 
 describe('@ai-sdk/mcp public API contract', () => {
   it('initializes over Streamable HTTP, lists definitions, and executes a converted public tool', async () => {

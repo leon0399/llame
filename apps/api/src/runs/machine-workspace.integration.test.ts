@@ -40,7 +40,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { MachineConnector } from '../machines/machine-connector.service';
@@ -64,8 +64,8 @@ import {
   openedMachineMcpSession,
 } from '../testing/machine-mcp-session';
 import { waitFor } from '../testing/support';
-import { type ScriptedBehavior } from './scripted-model-client';
-import { type DeclarationRecord } from './scripted-model-records';
+import { type ScriptedBehavior } from '../testing/scripted-model-client';
+import { type DeclarationRecord } from '../testing/scripted-model-records';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
 import { type PermissionMode } from '../tools/permissions/permission-mode';
 

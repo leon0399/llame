@@ -21,7 +21,7 @@ import {
   createUser,
   seedRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { waitFor } from '../testing/support';
 import { newChatJob } from '../testing/chat-job-rows';
 

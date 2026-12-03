@@ -20,7 +20,10 @@ import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { settleBashJob } from '../jobs/bash-job-store';
 import { JobNoticeRunService } from '../runs/job-notice-run.service';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
-import { bootWorkerHarness, type WorkerHarness } from '../runs/worker-harness';
+import {
+  bootWorkerHarness,
+  type WorkerHarness,
+} from '../testing/worker-harness';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { SearchIndexService } from '../search/search-index.service';
 import {

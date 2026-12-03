@@ -24,13 +24,13 @@ import { waitFor } from '../testing/support';
 import { reconstructDurableAssistant } from './assistant-transcript';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { isTerminalRunStatus } from './run-status';
-import { type ScriptedBehavior } from './scripted-model-client';
+import { type ScriptedBehavior } from '../testing/scripted-model-client';
 import {
   bootWorkerHarness,
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

@@ -35,7 +35,7 @@ import type { SteadConfig } from '../instance-config/stead-config';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { QUEUE, type Queue } from '../queue/queue';
-import { createUser, dispatchRun, seedRun } from './worker-harness';
+import { createUser, dispatchRun, seedRun } from '../testing/worker-harness';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RUNS_QUEUE } from './run-queues';
 import { CREDENTIAL_REFRESH_OPTIONS } from '../credential-store/credential-refresh-options';

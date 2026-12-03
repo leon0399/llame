@@ -5,7 +5,7 @@ import {
   routedMcpFetch as routedFetch,
   type McpFixtureResponse,
   type McpTestFixture,
-} from '../../mcp/mcp-test-fixture';
+} from '../../testing/mcp-test-fixture';
 
 import { createHostedMcp, mcpTextParts } from './hosted-mcp';
 

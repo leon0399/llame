@@ -18,7 +18,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from '../runs/worker-harness';
+} from '../testing/worker-harness';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { nativeReadTool } from '../tools/native-files';

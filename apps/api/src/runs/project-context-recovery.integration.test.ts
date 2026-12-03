@@ -21,7 +21,7 @@ import {
   type ProjectSelection,
 } from './project-selection';
 import { RunWaitService } from './run-wait.service';
-import { dispatchRun, seedRun } from './worker-harness';
+import { dispatchRun, seedRun } from '../testing/worker-harness';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

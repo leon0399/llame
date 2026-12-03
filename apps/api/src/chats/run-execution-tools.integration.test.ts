@@ -115,7 +115,7 @@ import {
   createMcpTestFixture,
   mcpStreamableHttpInitialize,
   type McpTestFixture,
-} from '../mcp/mcp-test-fixture';
+} from '../testing/mcp-test-fixture';
 import { createRunEventTranslator } from '../runs/run-stream-bridge';
 import { SearchIndexService } from '../search/search-index.service';
 import {

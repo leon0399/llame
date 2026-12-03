@@ -22,13 +22,13 @@ import { WorkspaceBindingRepository } from '../chats/workspace-binding.repositor
 import { isContextItemPart } from '../chats/context-item';
 import { RepositoriesRepository } from '../repositories/repositories.repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type ScriptedBehavior } from '../runs/scripted-model-client';
+import { type ScriptedBehavior } from '../testing/scripted-model-client';
 import {
   bootWorkerHarness,
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from '../runs/worker-harness';
+} from '../testing/worker-harness';
 import { waitFor } from '../testing/support';
 
 /**

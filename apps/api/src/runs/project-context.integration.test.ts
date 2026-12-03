@@ -22,7 +22,7 @@ import {
   type ProjectSelection,
 } from './project-selection';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { dispatchRun, seedRun } from './worker-harness';
+import { dispatchRun, seedRun } from '../testing/worker-harness';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

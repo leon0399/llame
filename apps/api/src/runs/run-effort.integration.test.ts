@@ -22,7 +22,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

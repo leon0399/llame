@@ -37,7 +37,7 @@ import { ModelsService } from '../models/models.service';
 import {
   RUN_MODEL_SWITCH_DECISION,
   type ModelSwitchDecision,
-} from './run-execution.service';
+} from '../runs/run-execution.service';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { getRegisteredToolIds } from '../tools/registry';
 import { type PermissionGroup } from '../tools/permissions/types';
@@ -49,17 +49,17 @@ import { type ChatJob, type RunKind, type RunOrigin } from '../db/schema';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type TextPart } from '../chats/context-builder';
-import { RunDispatchService } from './run-dispatch.service';
-import { type RunUserMessage } from './run-execution.service';
-import { RUNS_QUEUE, type RunJob } from './run-queues';
-import { RunsRepository } from './runs-repository';
+import { RunDispatchService } from '../runs/run-dispatch.service';
+import { type RunUserMessage } from '../runs/run-execution.service';
+import { RUNS_QUEUE, type RunJob } from '../runs/run-queues';
+import { RunsRepository } from '../runs/runs-repository';
 import { ScriptedModelsService } from './scripted-model-client';
 
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachinesService } from '../machines/machines.service';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import { type MachineTransportFactory } from '../machines/machine-transport';
-import { machineFilesConnector } from '../testing/machine-files-peer';
+import { machineFilesConnector } from './machine-files-peer';
 // ---- Harness boot ----------------------------------------------------------
 
 export type WorkerHarness = {

@@ -19,7 +19,7 @@ import { type UiChunk } from './run-event-chunks';
 import { createRunEventTranslator } from './run-stream-bridge';
 import { RunEventsRepository } from './runs-repository';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
-import { createUser, seedRun } from './worker-harness';
+import { createUser, seedRun } from '../testing/worker-harness';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

@@ -5,7 +5,7 @@ import {
   type ModelStreamInput,
 } from '../models/model-client';
 import { forwardChunk } from '../models/stream-parts';
-import type { AbortSettlement } from '../testing/fake-streaming-model-client';
+import type { AbortSettlement } from './fake-streaming-model-client';
 
 /**
  * The streamText event handlers backing a scripted turn. A whole-step script

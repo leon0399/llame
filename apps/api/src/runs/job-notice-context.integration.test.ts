@@ -12,7 +12,7 @@ import { isContextItemPart } from '../chats/context-item';
 import { type ChatJob } from '../db/schema';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { createJobNoticeContext } from './job-notice-context';
-import { createUser, seedRun } from './worker-harness';
+import { createUser, seedRun } from '../testing/worker-harness';
 import { useSegmentsFixture } from '../testing/run-segments.test-fixture';
 import { newChatJob } from '../testing/chat-job-rows';
 

@@ -10,7 +10,7 @@ import { RunWaitService } from './run-wait.service';
 import { RunExecutionService } from './run-execution.service';
 import { RunsWorkerService } from './runs-worker.service';
 import { type RunJob } from './run-queues';
-import { createUser } from './worker-harness';
+import { createUser } from '../testing/worker-harness';
 import {
   useSegmentsFixture,
   type SeededRun,

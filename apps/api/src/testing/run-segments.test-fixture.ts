@@ -26,15 +26,15 @@ import { waitFor } from './support';
 import { notifyRunControl } from '../runs/run-control';
 import { isTerminalRunStatus } from '../runs/run-status';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type ScriptedStep } from '../runs/scripted-model-step';
-import { type ScriptedBehavior } from '../runs/scripted-model-client';
+import { type ScriptedStep } from './scripted-model-step';
+import { type ScriptedBehavior } from './scripted-model-client';
 import {
   bootWorkerHarness,
   createUser,
   dispatchRun,
   seedRun,
   type WorkerHarness,
-} from '../runs/worker-harness';
+} from './worker-harness';
 
 export const answer = (text: string): ScriptedStep => [
   { type: 'text', id: 't', text },

@@ -14,7 +14,7 @@ import {
   createUser,
   seedAndDispatchRun,
   type WorkerHarness,
-} from './worker-harness';
+} from '../testing/worker-harness';
 import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
 import { type PermissionGroup } from '../tools/permissions/types';

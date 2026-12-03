@@ -18,7 +18,7 @@ import { MessagesRepository } from '../chats/chats-repository';
 import { mediaBlobs, mediaObjects } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
 import { ModelsService } from '../models/models.service';
-import { ScriptedModelsService } from '../runs/scripted-model-client';
+import { ScriptedModelsService } from '../testing/scripted-model-client';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import {
   cookieOf,

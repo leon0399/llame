@@ -21,7 +21,7 @@ import {
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
 import { RunsRepository } from '../runs/runs-repository';
 import { ContextIncompatibleError } from '../runs/model-context-errors';
-import { ScriptedModelsService } from '../runs/scripted-model-client';
+import { ScriptedModelsService } from '../testing/scripted-model-client';
 import {
   descriptor,
   fakeResolver,

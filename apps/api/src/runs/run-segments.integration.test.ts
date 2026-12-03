@@ -31,7 +31,7 @@ import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { deliverPendingSteering } from './segment-delivery';
 import { RunRowFenceRepository } from './run-row-fence.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { createUser } from './worker-harness';
+import { createUser } from '../testing/worker-harness';
 import { notifyRunControl } from './run-control';
 
 if (!process.env['TEST_DATABASE_URL']) {

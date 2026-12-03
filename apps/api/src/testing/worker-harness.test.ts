@@ -21,9 +21,9 @@ import {
   seedAndDispatchRun,
   seedRun,
 } from './worker-harness';
-import { RunDispatchService } from './run-dispatch.service';
-import { RUNS_QUEUE } from './run-queues';
-import { RunsRepository } from './runs-repository';
+import { RunDispatchService } from '../runs/run-dispatch.service';
+import { RUNS_QUEUE } from '../runs/run-queues';
+import { RunsRepository } from '../runs/runs-repository';
 import { ScriptedModelsService } from './scripted-model-client';
 import { type Queue } from '../queue/queue';
 

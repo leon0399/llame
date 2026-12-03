@@ -29,7 +29,7 @@ import {
   mcpStreamableHttpInitialize,
   type McpFixtureResponse,
   type McpTestFixture,
-} from './mcp-test-fixture';
+} from '../testing/mcp-test-fixture';
 
 const searchDeclaration = {
   name: 'search',

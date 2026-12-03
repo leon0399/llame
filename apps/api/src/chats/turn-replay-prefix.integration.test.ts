@@ -31,15 +31,15 @@ import { continueKeptParts } from './continue-kept-parts';
 import { continuedCallSteps, withKeptSteps } from './continue-projection';
 import { createRunForMessage } from './run-creation';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type ScriptedBehavior } from '../runs/scripted-model-client';
-import { type ScriptedStep } from '../runs/scripted-model-step';
+import { type ScriptedBehavior } from '../testing/scripted-model-client';
+import { type ScriptedStep } from '../testing/scripted-model-step';
 import {
   bootWorkerHarness,
   createUser,
   dispatchRun,
   seedAndDispatchRun,
   type WorkerHarness,
-} from '../runs/worker-harness';
+} from '../testing/worker-harness';
 import {
   registerTestOnlyTool,
   unregisterTestOnlyTool,

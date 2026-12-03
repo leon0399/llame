@@ -29,7 +29,7 @@ import {
   useSegmentsFixture,
   type SeededRun,
 } from '../testing/run-segments.test-fixture';
-import { createUser, seedLiveChatJob } from './worker-harness';
+import { createUser, seedLiveChatJob } from '../testing/worker-harness';
 import { RunWaitService } from './run-wait.service';
 import { RUNS_QUEUE } from './run-queues';
 
