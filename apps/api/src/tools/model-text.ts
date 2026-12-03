@@ -37,7 +37,7 @@ import {
   type ToolResultOutput,
   toolResultOutput,
 } from '../media/epoch-admission';
-import { registeredTool } from '../features/registry';
+import { registeredTool } from './registry';
 import { type Tool, type ToolResult } from './types';
 
 /**

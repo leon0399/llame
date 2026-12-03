@@ -1,15 +1,16 @@
-import type { Tool } from '../tools/types';
+import type { Contribution } from './extension-point';
 
 /**
- * One capability module's contribution to the harness. Each module that owns
- * built-ins exports one feature from one root file; the entry layer lists them
- * in `src/features.ts`. A later family of contributions adds its member here
- * when its step lands.
+ * One capability module's contribution to the harness: the values it adds to
+ * extension points other code defined. Each module exports one feature from
+ * one root file; the entry layer lists them in `src/features.ts`.
  */
 export interface Feature {
   readonly id: string;
-  /** Tools the module owns. Their order is the advertised order. */
-  readonly tools?: ReadonlyArray<Tool>;
+  /** Feature ids that must be installed alongside this one. */
+  readonly dependsOn?: ReadonlyArray<string>;
+  /** Contributions keep this order within the feature. */
+  readonly contributes: ReadonlyArray<Contribution>;
 }
 
 export function defineFeature(feature: Feature): Feature {

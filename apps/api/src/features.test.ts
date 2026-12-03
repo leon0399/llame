@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { BUILT_IN_FEATURES } from './features';
-import { registeredTools } from './features/registry';
+import { registeredTools } from './tools/registry';
 
 describe('BUILT_IN_FEATURES', () => {
   it('advertises the built-in tools in the order the harness always has', () => {

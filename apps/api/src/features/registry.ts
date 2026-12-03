@@ -1,24 +1,22 @@
+import { type ExtensionPoint, allDefinedPoints } from './extension-point';
 import type { Feature } from './feature';
-import type { Tool } from '../tools/types';
 
-const RESERVED_TOOL_PREFIX = 'mcp__';
-
-let installedTools: ReadonlyArray<Tool> | undefined;
-let installedById: ReadonlyMap<string, Tool> | undefined;
+let installed = false;
 
 /**
- * Installs the built-in features once, before Nest initializes: validates
- * duplicate feature ids, duplicate tool ids, and reserved names, then freezes.
- * The accessors read what this stored, never an import-time constant, so a
- * module that tool code imports can call them without a load-order cycle.
+ * Installs the features once, before Nest initializes: validates duplicate
+ * feature ids and unknown dependencies, stages every contribution in feature
+ * order, runs each point's own validation, then freezes. A failed install
+ * leaves nothing installed. `contributionsTo` reads what this stored, never an
+ * import-time constant, so a module that tool code imports can read a point
+ * without a load-order cycle.
  */
 export function installFeatures(features: ReadonlyArray<Feature>): void {
-  if (installedTools !== undefined) {
+  if (installed) {
     throw new Error('Features are already installed; install them once.');
   }
 
   const featureIds = new Set<string>();
-  const tools = new Map<string, Tool>();
 
   for (const feature of features) {
     if (featureIds.has(feature.id)) {
@@ -26,45 +24,40 @@ export function installFeatures(features: ReadonlyArray<Feature>): void {
     }
 
     featureIds.add(feature.id);
+  }
 
-    for (const tool of feature.tools ?? []) {
-      if (tool.id.startsWith(RESERVED_TOOL_PREFIX)) {
+  for (const feature of features) {
+    for (const dependency of feature.dependsOn ?? []) {
+      if (!featureIds.has(dependency)) {
         throw new Error(
-          `Feature install failed: tool "${tool.id}" of "${feature.id}" uses the reserved ${RESERVED_TOOL_PREFIX} namespace.`,
+          `Feature install failed: "${feature.id}" depends on unknown feature "${dependency}".`,
         );
       }
-
-      if (tools.has(tool.id)) {
-        throw new Error(
-          `Feature install failed: duplicate tool id "${tool.id}" in "${feature.id}".`,
-        );
-      }
-
-      tools.set(tool.id, tool);
     }
   }
 
-  installedById = tools;
-  installedTools = Object.freeze([...tools.values()]);
-}
+  const points = allDefinedPoints();
 
-function requireInstalled(): ReadonlyArray<Tool> {
-  if (installedTools === undefined) {
-    throw new Error(
-      'Features are not installed: call installFeatures(BUILT_IN_FEATURES) at the process entry before using the tool registry.',
-    );
+  try {
+    for (const feature of features) {
+      for (const contribution of feature.contributes) {
+        contribution.stage();
+      }
+    }
+
+    for (const point of points) point.validate();
+  } catch (error) {
+    for (const point of points) point.discard();
+
+    throw error;
   }
 
-  return installedTools;
+  for (const point of points) point.freeze();
+
+  installed = true;
 }
 
-/** Every installed built-in tool, in the order the features list them. */
-export function registeredTools(): ReadonlyArray<Tool> {
-  return requireInstalled();
-}
-
-export function registeredTool(id: string): Tool | undefined {
-  requireInstalled();
-
-  return installedById?.get(id);
+/** Everything contributed to a point, in feature order, then declaration order. */
+export function contributionsTo<T>(point: ExtensionPoint<T>): ReadonlyArray<T> {
+  return point.read();
 }

@@ -206,18 +206,14 @@ module.exports = {
     },
     ...knownEdgeRules,
     {
-      name: "features-import-only-tool-types",
+      name: "features-import-nothing-specific",
       comment:
-        "features/ sits at the bottom of the capability layer: it imports platform and leaf modules and the Tool type, never a capability module.",
+        "features/ is a generic plugin SDK: it imports platform and leaf modules only, never the tool runtime or a capability module. A tool owns its own extension points.",
       severity: "error",
       from: { path: `^${SRC}/features/`, pathNot: String.raw`\.test\.ts$` },
       to: {
         path: `^${SRC}/[^/]+`,
-        pathNot: [
-          `^${SRC}/features/`,
-          `^${SRC}/tools/types\\.ts$`,
-          `^${SRC}/${group(LEAF_MODULES)}/`,
-        ],
+        pathNot: [`^${SRC}/features/`, `^${SRC}/${group(LEAF_MODULES)}/`],
       },
     },
     {

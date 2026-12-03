@@ -1,4 +1,5 @@
-import { registeredTools } from '../features/registry';
+import { defineExtensionPoint } from '../features/extension-point';
+import { contributionsTo } from '../features/registry';
 import { isBashTool, isHostCapabilityTool } from './bash';
 import {
   isToolId,
@@ -47,15 +48,15 @@ function isClassifiedTool(
 }
 
 /**
- * Build the id-keyed registry, validating at import time (fail loud, not at
+ * Validate the tools, as the tool point does at install (fail loud, not at
  * call time — spec scenarios "Unclassified tool cannot register" / "Duplicate
  * tool id cannot register"). An unclassified tool is already unrepresentable
  * in the `Tool` type, but this guard also catches a value that bypassed the
  * type (a future dynamic source, e.g. an MCP-backed adapter per D2). The input
  * type permits the missing field this runtime boundary validates without
- * weakening the registered `Tool` type. Exported (not just used
- * to build `toolRegistry()` below) so `registry.test.ts` tests this exact
- * function rather than a hand-copy that could silently drift from it.
+ * weakening the registered `Tool` type. Exported so `registry.test.ts`
+ * tests this exact function rather than a hand-copy that could silently drift
+ * from it.
  */
 export function buildRegistry(
   tools: ReadonlyArray<ToolRegistrationCandidate>,
@@ -91,10 +92,27 @@ export function buildRegistry(
   return registry;
 }
 
+/**
+ * Where features add tools. The tool runtime owns it, so a contributed tool
+ * fails the install, not its first use, when it breaks the registration rules.
+ */
+export const TOOL_POINT = defineExtensionPoint<Tool>('tools', {
+  validate: (tools) => void buildRegistry(tools),
+});
+
+/** Every installed tool, in the order the features list them. */
+export function registeredTools(): ReadonlyArray<Tool> {
+  return contributionsTo(TOOL_POINT);
+}
+
+export function registeredTool(id: string): Tool | undefined {
+  return registeredTools().find((tool) => tool.id === id);
+}
+
 let registryStore: Map<string, Tool> | undefined;
 
 function liveRegistry(): Map<string, Tool> {
-  registryStore ??= new Map(buildRegistry(registeredTools()));
+  registryStore ??= new Map(registeredTools().map((tool) => [tool.id, tool]));
 
   return registryStore;
 }
