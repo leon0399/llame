@@ -1,0 +1,28 @@
+CONTRIBUTING.md
+  db0006f70dec1a22 80-85,97-98,143-144
+.agents/skills/pull-requests/references/drafting.md
+  db0006f70dec1a22 9,11-16,19-115,118-182,189-197
+.github/pull_request_template.md
+  db0006f70dec1a22 11,13,15-19,22,24-39,41-44,69
+.agents/skills/pull-requests/references/opening.md
+  db0006f70dec1a22 28-29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "e9976046521748c73bfb787e5fc15c3833d7dc53",
+  "prompts": {
+    "db0006f70dec1a22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e18f7e62-95ff-49a0-b90d-43569aed0e49",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 229,
+      "total_deletions": 48,
+      "accepted_lines": 227,
+      "overriden_lines": 0
+    }
+  }
+}

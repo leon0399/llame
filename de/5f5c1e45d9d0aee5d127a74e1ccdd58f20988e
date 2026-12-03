@@ -21,6 +21,18 @@ apps/api/src/runs/turn-git.ts
       "total_deletions": 11,
       "accepted_lines": 40,
       "overriden_lines": 0
+    },
+    "db0006f70dec1a22": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e18f7e62-95ff-49a0-b90d-43569aed0e49",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 6,
+      "total_deletions": 5,
+      "accepted_lines": 5,
+      "overriden_lines": 0
     }
   }
 }
