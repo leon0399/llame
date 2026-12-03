@@ -144,6 +144,7 @@ export default defineConfig({
               include: [
                 'src/**/*.integration.test.ts',
                 'src/db/*.query.unit.test.ts',
+                'src/chats/recency-digest-upgrade/recency-digest-upgrade.query.unit.test.ts',
                 'src/chats/chat-read.query.unit.test.ts',
                 'evals/**/*.test.ts',
               ],
