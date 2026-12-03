@@ -16,7 +16,6 @@ import {
 } from 'node:http';
 
 import { isContextItemPart } from '../chats/context-item';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
 import { isTemporalPayload } from '../chats/context-item-producers';
 import type request from 'supertest';
@@ -33,20 +32,6 @@ export {
   FakeModelsService,
   type FakeTurn,
 } from './fake-streaming-model-client';
-
-/**
- * The loaded instance configuration without `knowledge_search` offered. With
- * no `knowledge.root`, an offered `knowledge_search` is unavailable, and its
- * first-turn tool-availability notice would join the stored parts of suites
- * that assert them exactly.
- */
-export function instanceConfigWithoutKnowledgeSearch(): InstanceConfigService {
-  const instanceConfig = new InstanceConfigService();
-  const { tools } = instanceConfig.config;
-  tools.allowed = tools.allowed.filter((id) => id !== 'knowledge_search');
-
-  return instanceConfig;
-}
 
 /**
  * Asserts a register (or any auth) response body carries `user.id` as a
