@@ -40,6 +40,24 @@
     //   "key": "{env:OPENCODE_GO_API_KEY}"
     // },
     // --- opencode-go block: end ---
+    // One vendor entry serves every model kind: chat, embeddings, decisions,
+    // and rerankers behind one key. Ships commented out because its key is
+    // required. Uncomment here and the rank block after models[], then set
+    // OPENROUTER_API_KEY. docs/product/operator/providers/routing.md
+    // --- openrouter block: start ---
+    // {
+    //   "id": "openrouter",
+    //   "type": "openrouter",
+    //   "key": "{env:OPENROUTER_API_KEY}"
+    // },
+    // A self-hosted rerank gateway takes a generic entry and an explicit model
+    // wire (see the rank block after models[]). Keyless is valid with a baseUrl.
+    // {
+    //   "id": "local-rerank",
+    //   "type": "openai-completions",
+    //   "baseUrl": "http://infinity:7997",
+    // },
+    // --- openrouter block: end ---
   ],
 
   "models": [
@@ -248,6 +266,30 @@
     // },
     // --- opencode-go block: end ---
   ],
+
+  // Rank models share the openrouter entry in providers[] through its default
+  // wires, so one key serves them beside chat and embeddings. A tool opts in
+  // per catalogue id through its own rerank block. Uncomment together with the
+  // openrouter block and set OPENROUTER_API_KEY.
+  // docs/product/operator/decisions.md
+  // --- rank block: start ---
+  // "decisionModels": [
+  //   {
+  //     "id": "jev",
+  //     "provider": "openrouter",
+  //     "providerModelId": "typesafe/jev-1.14",
+  //   },
+  // ],
+  // "rerankModels": [
+  //   {
+  //     "id": "rr-fast",
+  //     "provider": "openrouter",
+  //     "providerModelId": "cohere/rerank-5-fast",
+  //   },
+  //   // The self-hosted gateway in providers[] declares its wire explicitly:
+  //   // { "id": "rr-local", "provider": "local-rerank", "providerModelId": "bge-reranker-v2-m3", "wire": "cohere-rerank" },
+  // ],
+  // --- rank block: end ---
 
   "runs": {
     "heartbeatSeconds": "{env:RUN_HEARTBEAT_SECONDS:-15}",
