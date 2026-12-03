@@ -1,0 +1,15 @@
+Base model-1.
+
+Search engines:
+- brave [brave] results; runs in the default chain through mix; recency applied as a freshness filter; 600 characters and 75 words
+- ds [deepseek] results; position 2 in the default chain; recency applied by adding a date filter to the query, dropped with a note when the query is near its limit; 128 characters; objective used for ranking, first 128 characters; General web sources
+- exa [exa] results; runs in the default chain through mix; recency applied as a start date; 1000 characters; objective used for ranking
+- exam [exa-mcp] results; not in the default chain; recency ignored with a note; 1000 characters; objective used for ranking
+- par [parallel] results; not in the default chain; recency applied as a start date; 200 characters; objective used for ranking
+- parm [parallel-mcp] results; not in the default chain; recency ignored with a note; 200 characters; objective used for ranking
+- pplx [perplexity] results; not in the default chain; recency applied as a date filter; 1000 characters
+- sx [searxng] results; not in the default chain; recency applied, with a week sent as a month; 1000 characters
+- ddg [duckduckgo] results; not in the default chain; recency applied as a date filter; 1000 characters
+- ya [yandex] results; not in the default chain; recency mapped, with a week sent as two weeks and a year not applied; 400 characters and 40 words; Russian &lt;engines>web&lt;/engines> sources
+- host [model-hosted] answer; runs in the default chain through mix; recency stated in the hosted request; 1000 characters; objective stated in the hosted request as a goal
+- mix [aggregate] results with answers; position 1 in the default chain; recency passed to each child; 600 characters and 75 words, under which no child is skipped; objective passed to each child that accepts one
