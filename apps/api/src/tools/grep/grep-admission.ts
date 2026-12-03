@@ -21,26 +21,20 @@ import {
 } from '@workspace/native-file-tools';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { KNOWLEDGE_LOCATOR_SCHEME } from '../../knowledge/knowledge-locator';
-import {
-  formatMachineLocator,
-  MACHINE_SCHEME,
-} from '../../machines/machine-locator';
-import { SKILL_LOCATOR_SCHEME } from '../../skills/skill-locator';
+import { formatMachineLocator } from '../../machines/machine-locator';
 import {
   admitPermission,
   type CanonicalEvaluation,
   evaluateCanonicalWithRejectTexts,
-  readDecision,
+  admitDerivedCall,
 } from '../permissions/admit';
 import { GREP_SCOPES_FIELD } from '../permissions/declared-fields';
 import { isFileAlias } from '../file-alias';
-import {
-  nativeFileProjection,
-  projectNativeFilePath,
-} from '../permissions/locator-projection';
+import { projectNativeFilePath } from '../permissions/locator-projection';
 import { type EvaluatePermissionOptions } from '../permissions/types';
+import { grepScopeSourceOf } from './grep-scopes';
 import { hostLiteralStart } from './grep-scope-shape';
+import { authorityOf, type LocatorIdentity } from '../locator-spelling';
 import { type ToolContext } from '../types';
 import {
   literalTargetPath,
@@ -94,28 +88,34 @@ export function projectGrepScope(
   const alias = isFileAlias(scope);
   const scheme = alias ? undefined : parsePathScheme(scope);
 
-  if (scheme === undefined || scheme.scheme === MACHINE_SCHEME)
-    return projectMachineScope(scope, context, scheme !== undefined, alias);
+  if (scheme === undefined)
+    return projectMachineScope(scope, context, false, alias);
+  const source = grepScopeSourceOf(scheme.scheme);
 
-  if (
-    scheme.scheme !== KNOWLEDGE_LOCATOR_SCHEME &&
-    scheme.scheme !== SKILL_LOCATOR_SCHEME
-  )
-    return {
-      submitted: scope,
-      prefix: projectNativeFilePath(prefixOf(scope), context).canonical,
-    };
+  if (source !== undefined) return source.project(scope, context);
 
-  // The logical authority is never cut: a glob in it is the reader's to
-  // refuse, and only the path part holds the literal prefix.
-  const head = scope.slice(0, scope.length - scheme.rest.length);
-  const authorityEnd = scheme.rest.indexOf('/');
+  return {
+    submitted: scope,
+    prefix: projectNativeFilePath(prefixOf(scope), context).canonical,
+  };
+}
+
+/**
+ * A `kb://` or `skill://` scope's prefix. The grammar's logical authority is
+ * never cut: a glob in it is the reader's to refuse, and only the path part
+ * holds the literal prefix. A scope the grammar refuses has no parsed
+ * authority, so its text is cut the same way.
+ */
+export function projectAuthorityScope(
+  scope: string,
+  identity: LocatorIdentity,
+): ProjectedGrepScope {
+  const head = scope.slice(0, scope.indexOf('://') + 3);
 
   const authority =
-    authorityEnd === -1 ? scheme.rest : scheme.rest.slice(0, authorityEnd + 1);
+    identity.parse(scope)?.authority ?? authorityOf(scope.slice(head.length));
 
-  const pathPart =
-    authorityEnd === -1 ? '' : scheme.rest.slice(authorityEnd + 1);
+  const pathPart = scope.slice(head.length + authority.length);
 
   const prefix = `${head}${authority}${prefixOf(pathPart)}`;
 
@@ -130,7 +130,7 @@ export function projectGrepScope(
  * decode in the model's part only: a Workspace root is a real path, and a
  * `file:` alias is already decoded once by its own grammar.
  */
-function projectMachineScope(
+export function projectMachineScope(
   scope: string,
   context: LocatorContext,
   machine: boolean,
@@ -371,10 +371,12 @@ function recordRefusal(context: ToolContext, state: ReadAdmissionState): void {
 export function createGrepReadAdmission(
   context: ToolContext,
 ): GrepReadAdmission {
-  const project = nativeFileProjection('read', locatorContext(context));
-
   const judge = (locator: string, rejectTexts?: ReadonlyArray<string>) =>
-    readDecision(context, project, locator, rejectTexts);
+    admitDerivedCall(context, {
+      tool: 'read',
+      args: { path: locator },
+      rejectTexts,
+    });
 
   // One verdict per file for the whole call: overlapping scopes and a file a
   // Machine returns on two pages count one refused file once. Directory

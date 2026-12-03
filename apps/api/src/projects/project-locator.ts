@@ -3,6 +3,12 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
+import {
+  type LocatorIdentity,
+  refusedLocator,
+  suffixSelectorFields,
+} from '../tools/locator-spelling';
+
 /**
  * The scheme Project discovery resolves. Native `read` dispatches it through
  * the locator registry, and permission projection shares this parser rather
@@ -95,3 +101,27 @@ export function parseProjectLocator(
     selector,
   };
 }
+
+/**
+ * The `projects://` grammar as a locator identity. The canonical resource
+ * ignores every trailing suffix; a mutation keeps the suffix as written.
+ */
+export const PROJECT_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [PROJECT_SCHEME],
+  parse(value) {
+    if (parsePathScheme(value)?.scheme !== PROJECT_SCHEME) return undefined;
+    const parsed = parseProjectLocator(value);
+
+    if (parsed === undefined) return refusedLocator(value);
+
+    return {
+      resource: parsed.canonical,
+      literal:
+        parsed.selector === undefined
+          ? parsed.canonical
+          : `${parsed.canonical}:${parsed.selector}`,
+      withoutSelector: parsed.canonical,
+      ...suffixSelectorFields(value),
+    };
+  },
+};

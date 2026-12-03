@@ -1,10 +1,15 @@
-import { isSelectorSuffix } from '@workspace/native-file-tools';
+import {
+  isSelectorSuffix,
+  parsePathScheme,
+} from '@workspace/native-file-tools';
 
 import { isValidSkillName } from './skill-name';
 import {
+  authorityLocator,
   decodeRelativePath,
   encodeRelativePath,
   encodeSelectorSuffix,
+  type LocatorIdentity,
   selectorRefusalMessage,
   type LocatorParseFailure,
 } from '../tools/locator-spelling';
@@ -247,3 +252,23 @@ export function formatSkillLocator(parsed: ParsedSkillLocator): string {
     ? `${base}/${encoded}/`
     : `${base}/${encoded}`;
 }
+
+/** The `skill://` grammar as a locator identity; a refused locator is matched as written. */
+export const SKILL_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [SKILL_LOCATOR_SCHEME],
+  parse(value) {
+    const scheme = parsePathScheme(value);
+
+    if (scheme?.scheme !== SKILL_LOCATOR_SCHEME) return undefined;
+    const parsed = parseSkillLocator(scheme.rest);
+
+    if ('type' in parsed) return undefined;
+
+    return authorityLocator(
+      value,
+      scheme.rest,
+      formatSkillLocator(parsed),
+      parsed.selector,
+    );
+  },
+};

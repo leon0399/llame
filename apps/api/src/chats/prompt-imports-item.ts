@@ -24,10 +24,6 @@ import {
 import { z } from 'zod';
 
 import {
-  KNOWLEDGE_LOCATOR_SCHEME,
-  parseKnowledgeLocator,
-} from '../knowledge/knowledge-locator';
-import {
   boundRetained,
   retainedEntry,
   type RetainedMedia,
@@ -48,13 +44,8 @@ import {
   retainedImageRecordSchema,
   retainedPdfRecordSchema,
 } from '../media/retained-media';
-import {
-  parseSkillLocator,
-  SKILL_LOCATOR_SCHEME,
-} from '../skills/skill-locator';
-import { parseSshLocator, SSH_SCHEME } from '../ssh/ssh-locator';
 import { decodeFileAlias, isFileAlias } from '../tools/file-alias';
-import { splitWebSelector, stripFragment } from '../tools/web-read';
+import { readLocatorIdentity } from '../tools/native-files';
 
 import {
   escapeXmlAttribute,
@@ -448,42 +439,25 @@ function importLabel(locator: string, literal = false): string {
   return canonical === undefined ? locator : `${split.path}:${canonical}`;
 }
 
-/** Split one target the way its scheme's `read` locator does. */
+/**
+ * Split one target the way its scheme's `read` locator does: the grammar of
+ * the reader that dispatches the scheme reports where its selector opens. A
+ * scheme no reader dispatches splits like a path.
+ */
 function splitImportTarget(locator: string): ImportLabelSplit | undefined {
   if (isFileAlias(locator)) return fileAliasSplit(locator);
 
   const scheme = parsePathScheme(locator);
 
   if (scheme === undefined) return localSplit(locator);
+  const identity = readLocatorIdentity(scheme.scheme);
 
-  const parse =
-    scheme.scheme === KNOWLEDGE_LOCATOR_SCHEME
-      ? parseKnowledgeLocator
-      : scheme.scheme === SKILL_LOCATOR_SCHEME
-        ? parseSkillLocator
-        : undefined;
+  if (identity === undefined) return localSplit(locator);
+  const { selector, selectorAt } = identity.parse(locator) ?? {};
 
-  if (parse !== undefined) {
-    const parsed = parse(scheme.rest);
-
-    return 'type' in parsed ? undefined : tailSplit(locator, parsed.selector);
-  }
-
-  switch (scheme.scheme) {
-    case SSH_SCHEME: {
-      const parsed = parseSshLocator(locator);
-
-      return parsed.kind === 'path'
-        ? tailSplit(locator, parsed.selector)
-        : undefined;
-    }
-
-    case 'http':
-    case 'https':
-      return webSplit(locator);
-    default:
-      return localSplit(locator);
-  }
+  return selector === undefined || selectorAt === undefined
+    ? undefined
+    : { path: locator.slice(0, selectorAt), selector };
 }
 
 /** A host, media, Project, or relative target's own split. */
@@ -538,28 +512,6 @@ function writtenAliasPath(
   }
 
   return undefined;
-}
-
-/**
- * The split the Knowledge, skill, and `ssh://` parsers report: each separates
- * the selector at a colon, so the selector they return is a tail of the text
- * and the path is what precedes its colon.
- */
-function tailSplit(
-  locator: string,
-  selector: string | undefined,
-): ImportLabelSplit | undefined {
-  if (selector === undefined) return undefined;
-  const at = locator.length - selector.length - 1;
-
-  return { path: locator.slice(0, at), selector };
-}
-
-/** A web target splits after its fragment, which the request never sends. */
-function webSplit(locator: string): ImportLabelSplit | undefined {
-  const { url, selector } = splitWebSelector(stripFragment(locator));
-
-  return selector === undefined ? undefined : { path: url, selector };
 }
 
 function renderPromptImports(

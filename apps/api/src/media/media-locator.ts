@@ -1,3 +1,10 @@
+import { parsePathScheme } from '@workspace/native-file-tools';
+
+import {
+  type LocatorIdentity,
+  suffixSplitLocator,
+} from '../tools/locator-spelling';
+
 /** The scheme native `read` routes to the owner's media (vision-media D4). */
 export const MEDIA_LOCATOR_SCHEME = 'media';
 const MEDIA_SCHEME = `${MEDIA_LOCATOR_SCHEME}://`;
@@ -30,3 +37,12 @@ export function parseMediaLocator(locator: string): string | undefined {
 
   return isCanonicalMediaId(id) ? id : undefined;
 }
+
+/** The `media://` locator as an identity: the text as written, minus its suffix. */
+export const MEDIA_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [MEDIA_LOCATOR_SCHEME],
+  parse: (value) =>
+    parsePathScheme(value)?.scheme === MEDIA_LOCATOR_SCHEME
+      ? suffixSplitLocator(value)
+      : undefined,
+};

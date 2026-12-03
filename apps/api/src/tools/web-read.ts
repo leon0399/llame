@@ -24,8 +24,4 @@ export type {
   WebResponse,
 } from './web-read/http-client';
 
-export {
-  parseWebLocator,
-  splitWebSelector,
-  stripFragment,
-} from './web-read/locator';
+export { parseWebLocator } from './web-read/locator';

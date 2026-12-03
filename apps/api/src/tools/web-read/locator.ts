@@ -1,4 +1,5 @@
 import {
+  parsePathScheme,
   canonicalSelector,
   formatLineRange,
   isSelectorSuffix,
@@ -9,6 +10,7 @@ import {
 
 import {
   encodeSelectorSuffix,
+  type LocatorIdentity,
   selectorRefusalMessage,
   type LocatorParseFailure,
 } from '../locator-spelling';
@@ -369,3 +371,51 @@ export function parseWebLocator(
     ...(lineAnchor !== undefined && { lineAnchor }),
   };
 }
+
+/**
+ * The `http://` and `https://` grammar as a locator identity. A valid read's
+ * resource is exactly the URL the request sends: a second split of its
+ * canonical text could read a decoded colon as a selector. A locator the URL
+ * parser refuses keeps the text as written, minus its valid selector.
+ */
+export const WEB_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: ['http', 'https'],
+  parse(value) {
+    const scheme = parsePathScheme(value)?.scheme;
+
+    if (scheme !== 'http' && scheme !== 'https') return undefined;
+    const fragmentFree = stripFragment(value);
+    const split = splitWebSelector(fragmentFree);
+    const parsed = parseWebLocator(value);
+
+    const withoutSelector =
+      split.selector !== undefined && isSelectorSuffix(split.selector)
+        ? `${split.url}${value.slice(fragmentFree.length)}`
+        : value;
+
+    const selectorFields =
+      split.selector === undefined
+        ? {}
+        : { selector: split.selector, selectorAt: split.url.length };
+
+    if ('type' in parsed)
+      return {
+        resource: withoutSelector,
+        literal: value,
+        withoutSelector,
+        ...selectorFields,
+      };
+
+    return {
+      resource: parsed.url,
+      // The selector trails the URL exactly as written, so a fragment the
+      // request drops cannot smuggle clause-matching text past an allow.
+      literal:
+        split.selector === undefined
+          ? parsed.url
+          : `${parsed.url}${fragmentFree.slice(split.url.length)}`,
+      withoutSelector,
+      ...selectorFields,
+    };
+  },
+};

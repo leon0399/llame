@@ -21,11 +21,16 @@
 
 import {
   isSelectorSuffix,
+  parsePathScheme,
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
 import { decodeFileAlias } from '../tools/file-alias';
 import { encodeLocatorPath } from '../tools/locator-path';
+import {
+  type LocatorIdentity,
+  suffixSplitLocator,
+} from '../tools/locator-spelling';
 
 /** The locator scheme. */
 export const MACHINE_SCHEME = 'machine';
@@ -165,3 +170,33 @@ export function formatMachineLocator(
 
   return selector === undefined ? locator : `${locator}:${selector}`;
 }
+
+/**
+ * The canonical locator text of a `machine://` address: scheme and name
+ * lowercase, the path decoded and re-encoded once, a valid read selector kept
+ * as a selector. A listing or malformed locator has no canonical path form and
+ * is returned as written, so it is matched as the model wrote it.
+ */
+export function canonicalMachineLocator(value: string): string {
+  if (!isMachineLocator(value)) return value;
+  const parsed = parseMachineLocator(value);
+
+  if (parsed.kind !== 'path') return value;
+
+  return (
+    formatMachineLocator(parsed.name, parsed.path, parsed.selector) ?? value
+  );
+}
+
+/**
+ * The `machine://` grammar as a locator identity. A path locator's text is its
+ * canonical form; a listing or malformed locator is its own text.
+ */
+export const MACHINE_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [MACHINE_SCHEME],
+  parse(value) {
+    if (parsePathScheme(value)?.scheme !== MACHINE_SCHEME) return undefined;
+
+    return suffixSplitLocator(value, canonicalMachineLocator(value));
+  },
+};

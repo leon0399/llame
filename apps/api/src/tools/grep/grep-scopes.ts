@@ -17,10 +17,12 @@ import {
 } from '@workspace/native-file-tools';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 
+import { KNOWLEDGE_LOCATOR_IDENTITY } from '../../knowledge/knowledge-locator';
 import {
   formatMachineLocator,
-  MACHINE_SCHEME,
+  MACHINE_LOCATOR_IDENTITY,
 } from '../../machines/machine-locator';
+import { SKILL_LOCATOR_IDENTITY } from '../../skills/skill-locator';
 import { MEDIA_LOCATOR_SCHEME } from '../../media/media-locator';
 import { isValidSkillName } from '../../skills/skill-name';
 import {
@@ -36,7 +38,13 @@ import {
   type SkillSelection,
 } from '../../skills/skill-target';
 import { workspaceSkillSources } from '../../skills/workspace-skill-sources';
-import { type GrepReadAdmission, grepScopeStrings } from './grep-admission';
+import {
+  type GrepReadAdmission,
+  grepScopeStrings,
+  type ProjectedGrepScope,
+  projectAuthorityScope,
+  projectMachineScope,
+} from './grep-admission';
 import {
   resolveKnowledgeScope,
   refuseUnsearchableKnowledgeScope,
@@ -61,16 +69,74 @@ import {
   type ScopeOutcome,
 } from './grep-scope-shape';
 import { resolveSkillPackage } from './grep-skill-package';
+import { type LocatorIdentity } from '../locator-spelling';
 import { type ToolContext } from '../types';
 import {
   literalTargetPath,
+  type LocatorContext,
   locatorContext,
   resolveMachinePath,
   type MachineTarget,
 } from '../workspace-path';
 
-const KNOWLEDGE_SCHEME = 'kb';
-const SKILL_SCHEME = 'skill';
+/**
+ * One scheme a grep scope can search: its grammar, the text checks it passes
+ * before policy, how it resolves into engine scopes, and the prefix policy
+ * matches. A scheme with no source has no backend on this process. Source
+ * availability stays inside `resolve`: grep refuses an unconfigured source
+ * with the source's own closed result, after policy.
+ */
+type GrepScopeSource = {
+  readonly identity: LocatorIdentity;
+  readonly refuse: (scope: string, rest: string) => GrepToolError | undefined;
+  readonly resolve: (
+    request: ScopeRequest,
+    rest: string,
+  ) => Promise<ScopeOutcome>;
+  readonly project: (
+    scope: string,
+    context: LocatorContext,
+  ) => ProjectedGrepScope;
+};
+
+const GREP_SCOPE_SOURCES: ReadonlyArray<GrepScopeSource> = [
+  {
+    identity: KNOWLEDGE_LOCATOR_IDENTITY,
+    refuse: (_scope, rest) => refuseUnsearchableKnowledgeScope(rest),
+    resolve: ({ context, index, admission }, rest) =>
+      resolveKnowledgeScope(context, rest, index, admission),
+    project: (scope) =>
+      projectAuthorityScope(scope, KNOWLEDGE_LOCATOR_IDENTITY),
+  },
+  {
+    identity: SKILL_LOCATOR_IDENTITY,
+    refuse: (_scope, rest) => refuseUnsearchableSkillScope(rest),
+    resolve: (request, rest) => resolveSkillScope(request, rest),
+    project: (scope) => projectAuthorityScope(scope, SKILL_LOCATOR_IDENTITY),
+  },
+  {
+    identity: MACHINE_LOCATOR_IDENTITY,
+    refuse: (scope) => {
+      const parsed = machineScopeOf(scope, 0);
+
+      return 'status' in parsed ? parsed : undefined;
+    },
+    resolve: (request) => resolveMachineScope(request),
+    project: (scope, context) =>
+      projectMachineScope(scope, context, true, false),
+  },
+];
+
+const SOURCE_BY_SCHEME: ReadonlyMap<string, GrepScopeSource> = new Map(
+  GREP_SCOPE_SOURCES.flatMap((source) =>
+    source.identity.schemes.map((scheme) => [scheme, source] as const),
+  ),
+);
+
+/** The source that searches a parsed, lower-cased scheme. */
+export function grepScopeSourceOf(scheme: string): GrepScopeSource | undefined {
+  return SOURCE_BY_SCHEME.get(scheme);
+}
 
 /**
  * The shape checks every scope passes before the runner asks policy: a scheme
@@ -119,20 +185,11 @@ function refuseUnsearchableScope(scope: string): GrepToolError | undefined {
     return 'error' in split ? unsupportedGlobResult(split.operator) : undefined;
   }
 
-  switch (scheme.scheme) {
-    case KNOWLEDGE_SCHEME:
-      return refuseUnsearchableKnowledgeScope(scheme.rest);
-    case SKILL_SCHEME:
-      return refuseUnsearchableSkillScope(scheme.rest);
-    case MACHINE_SCHEME: {
-      const parsed = machineScopeOf(scope, 0);
+  const source = grepScopeSourceOf(scheme.scheme);
 
-      return 'status' in parsed ? parsed : undefined;
-    }
-
-    default:
-      return unsearchableSchemeResult(scheme.scheme);
-  }
+  return source === undefined
+    ? unsearchableSchemeResult(scheme.scheme)
+    : source.refuse(scope, scheme.rest);
 }
 
 /** The closed result a scheme without a backend on this process returns. */
@@ -222,7 +279,7 @@ function orderedExpansion(
 }
 
 async function resolveScope(request: ScopeRequest): Promise<ScopeOutcome> {
-  const { context, scope, index, admission } = request;
+  const { scope } = request;
   const scheme = parsePathScheme(scope);
 
   // A `file:` alias is a host path (design D6), placed by the locator rule
@@ -230,16 +287,11 @@ async function resolveScope(request: ScopeRequest): Promise<ScopeOutcome> {
   if (isFileAlias(scope) || scheme === undefined)
     return resolveHostScope(request);
 
-  switch (scheme.scheme) {
-    case KNOWLEDGE_SCHEME:
-      return resolveKnowledgeScope(context, scheme.rest, index, admission);
-    case SKILL_SCHEME:
-      return resolveSkillScope(request, scheme.rest);
-    case MACHINE_SCHEME:
-      return resolveMachineScope(request);
-    default:
-      return { result: unsearchableSchemeResult(scheme.scheme) };
-  }
+  const source = grepScopeSourceOf(scheme.scheme);
+
+  return source === undefined
+    ? { result: unsearchableSchemeResult(scheme.scheme) }
+    : source.resolve(request, scheme.rest);
 }
 
 /** The text checks a `skill://` scope passes before any catalog lookup. */

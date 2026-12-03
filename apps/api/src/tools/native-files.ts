@@ -1,4 +1,4 @@
-import { CHAT_SCHEME } from '../chats/chat-locator';
+import { CHAT_LOCATOR_IDENTITY } from '../chats/chat-locator';
 import { readChatResource } from './chat-read';
 import { z } from 'zod';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
@@ -10,7 +10,7 @@ import {
   type NativeReadOptions,
 } from '@workspace/native-file-tools';
 import {
-  KNOWLEDGE_LOCATOR_SCHEME,
+  KNOWLEDGE_LOCATOR_IDENTITY,
   knowledgeResultEnvelope,
   resolveKnowledgeLocator,
   type ResolvedKnowledgeTarget,
@@ -21,7 +21,7 @@ import {
   skillCatalogEnvelope,
   skillResultEnvelope,
 } from '../skills/skill-results';
-import { SKILL_LOCATOR_SCHEME } from '../skills/skill-locator';
+import { SKILL_LOCATOR_IDENTITY } from '../skills/skill-locator';
 import { workspaceSkillSources } from '../skills/workspace-skill-sources';
 import {
   NO_SKILL_SELECTION,
@@ -38,9 +38,12 @@ import {
 } from './permissions/admit';
 import { permissionDeniedResult } from './permissions/messages';
 import { executeWebRead } from './web-read/execute';
+import { WEB_LOCATOR_IDENTITY } from './web-read/locator';
+import { LOCATOR_IDENTITIES } from './locator-identity';
+import { type LocatorIdentity } from './locator-spelling';
 import { executeMediaRead } from './media-read';
 import { readAttributionReserve } from './model-text';
-import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
+import { MEDIA_LOCATOR_IDENTITY } from '../media/media-locator';
 import {
   executeMachineNative,
   performMutation,
@@ -50,16 +53,16 @@ import {
 import {
   formatMachineLocator,
   isMachineLocator,
-  MACHINE_SCHEME,
+  MACHINE_LOCATOR_IDENTITY,
   parseMachineLocator,
 } from '../machines/machine-locator';
 import { executeSshNative } from './ssh';
-import { SSH_SCHEME } from '../ssh/ssh-locator';
+import { SSH_LOCATOR_IDENTITY } from '../ssh/ssh-locator';
 import { readArtifact } from './artifacts/artifact-reader';
-import { ARTIFACT_SCHEME } from './artifact-locator';
-import { JOB_SCHEME } from '../jobs/job-locator';
+import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';
+import { JOB_LOCATOR_IDENTITY } from '../jobs/job-locator';
 import { readJob } from '../jobs/job-reader';
-import { PROJECT_SCHEME } from '../projects/project-locator';
+import { PROJECT_LOCATOR_IDENTITY } from '../projects/project-locator';
 import { readProjectResource } from '../projects/project-reader';
 import {
   BARE_NUMBER_NOTE,
@@ -131,54 +134,113 @@ function executeNative(
 
   return reader === undefined
     ? Promise.resolve(unknownSchemeResult())
-    : reader(context, call, scheme.rest);
+    : reader.read(context, call, scheme.rest);
 }
 
-type LocatorReader = (
+type LocatorRead = (
   context: ToolContext,
   call: NativeCall,
   rest: string,
 ) => Promise<ToolResult>;
 
-/**
- * The locator schemes native file tools dispatch, keyed by the parsed,
- * lower-cased scheme. Consumers query {@link readAcceptsScheme} instead of
- * keeping their own scheme list, so a scheme added here reaches them too.
- */
-const LOCATOR_READERS: ReadonlyMap<string, LocatorReader> = new Map(
-  Object.entries({
-    [MACHINE_SCHEME]: (context, call) =>
+/** One grammar's reader: it dispatches every scheme its identity owns. */
+type LocatorReader = {
+  readonly identity: LocatorIdentity;
+  readonly read: LocatorRead;
+};
+
+const READERS: ReadonlyArray<LocatorReader> = [
+  {
+    identity: MACHINE_LOCATOR_IDENTITY,
+    read: (context, call) =>
       executeMachineNative(context, call, call.input.path),
-    [KNOWLEDGE_LOCATOR_SCHEME]: executeKnowledge,
-    [SKILL_LOCATOR_SCHEME]: executeSkill,
-    [MEDIA_LOCATOR_SCHEME]: ({ media, abortSignal }, call) =>
+  },
+  { identity: KNOWLEDGE_LOCATOR_IDENTITY, read: executeKnowledge },
+  { identity: SKILL_LOCATOR_IDENTITY, read: executeSkill },
+  {
+    identity: MEDIA_LOCATOR_IDENTITY,
+    read: ({ media, abortSignal }, call) =>
       media === undefined
         ? Promise.resolve(unknownSchemeResult())
         : executeMediaRead(media, call.operation, call.input.path, abortSignal),
-    // The lower-cased scheme selects the branch; the branch re-parses the
-    // submitted text, which policy matched, and requests its canonical form.
-    http: (context, call) => executeWebRead(context, call),
-    https: (context, call) => executeWebRead(context, call),
-    [SSH_SCHEME]: (context, call) =>
+  },
+  // The lower-cased scheme selects the branch; the branch re-parses the
+  // submitted text, which policy matched, and requests its canonical form.
+  {
+    identity: WEB_LOCATOR_IDENTITY,
+    read: (context, call) => executeWebRead(context, call),
+  },
+  {
+    identity: SSH_LOCATOR_IDENTITY,
+    read: (context, call) =>
       context.sshClient === undefined
         ? Promise.resolve(unknownSchemeResult())
         : executeSshNative(context, call.operation, call.input.path),
-    [ARTIFACT_SCHEME]: (context, call) =>
+  },
+  {
+    identity: ARTIFACT_LOCATOR_IDENTITY,
+    read: (context, call) =>
       readArtifact(context, call.operation, call.input.path),
-    [JOB_SCHEME]: (context, call) =>
-      readJob(context, call.operation, call.input.path),
-    [CHAT_SCHEME]: (context, call) =>
+  },
+  {
+    identity: JOB_LOCATOR_IDENTITY,
+    read: (context, call) => readJob(context, call.operation, call.input.path),
+  },
+  {
+    identity: CHAT_LOCATOR_IDENTITY,
+    read: (context, call) =>
       readChatResource(context, call.operation, call.input.path),
-    // The reader re-parses the submitted locator, which policy admitted in its
-    // canonical form; it needs the whole text, selector included.
-    [PROJECT_SCHEME]: (context, call) =>
+  },
+  // The reader re-parses the submitted locator, which policy admitted in its
+  // canonical form; it needs the whole text, selector included.
+  {
+    identity: PROJECT_LOCATOR_IDENTITY,
+    read: (context, call) =>
       readProjectResource(context, call.operation, call.input.path),
-  } satisfies Record<string, LocatorReader>),
-);
+  },
+];
+
+/**
+ * The locator readers native file tools dispatch, keyed by the parsed,
+ * lower-cased scheme. Every reader names a registered identity, and no scheme
+ * has two readers, so a mistaken registration fails at module load. Consumers
+ * query {@link readAcceptsScheme} instead of keeping their own scheme list, so
+ * a scheme added here reaches them too.
+ */
+const LOCATOR_READERS: ReadonlyMap<string, LocatorReader> =
+  indexLocatorReaders(READERS);
+
+function indexLocatorReaders(
+  readers: ReadonlyArray<LocatorReader>,
+): ReadonlyMap<string, LocatorReader> {
+  const byScheme = new Map<string, LocatorReader>();
+
+  for (const reader of readers) {
+    if (!LOCATOR_IDENTITIES.includes(reader.identity))
+      throw new Error(
+        `A locator reader names the unregistered scheme "${reader.identity.schemes[0]}".`,
+      );
+
+    for (const scheme of reader.identity.schemes) {
+      if (byScheme.has(scheme))
+        throw new Error(`Locator scheme "${scheme}" has two readers.`);
+      byScheme.set(scheme, reader);
+    }
+  }
+
+  return byScheme;
+}
 
 /** Whether native `read` dispatches this parsed, lower-cased scheme now. */
 export function readAcceptsScheme(scheme: string): boolean {
   return LOCATOR_READERS.has(scheme);
+}
+
+/** The grammar of the reader that dispatches this parsed, lower-cased scheme. */
+export function readLocatorIdentity(
+  scheme: string,
+): LocatorIdentity | undefined {
+  return LOCATOR_READERS.get(scheme)?.identity;
 }
 
 /** Every parsed, lower-cased scheme native `read` dispatches now. */

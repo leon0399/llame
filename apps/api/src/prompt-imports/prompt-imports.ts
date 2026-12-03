@@ -223,52 +223,68 @@ function planMachineTarget(
   };
 }
 
+type SchemePlanner = (
+  request: PromptImportRequest,
+  target: string,
+) => ImportPlan | undefined;
+
+const DIRECT: SchemePlanner = (_request, target) => ({
+  kind: 'direct',
+  readPath: target,
+});
+
+const PROSE: SchemePlanner = () => undefined;
+
 /**
- * Sources with a probe or an availability gate plan here. Every other scheme
- * native `read` accepts imports through one direct read, so a scheme `read`
- * gains never stays silent prose; one `read` refuses stays prose.
+ * The schemes that plan other than the default, each with its reason. The
+ * default is a direct read for every scheme native `read` dispatches, so a
+ * scheme `read` gains never stays silent prose; an unregistered one stays
+ * prose.
  */
+const SCHEME_PLANNERS: ReadonlyMap<string, SchemePlanner> = new Map([
+  [
+    KNOWLEDGE_LOCATOR_SCHEME,
+    (request, target) =>
+      request.knowledgeAvailable
+        ? { kind: 'knowledge', readPath: target }
+        : undefined,
+  ],
+  [
+    MEDIA_LOCATOR_SCHEME,
+    (_request, target) => ({ kind: 'media', readPath: target }),
+  ],
+  // A listing form names no path to probe, so `read` itself admits it as web
+  // does; no Machine is reached unless the Run may reach the configured ones.
+  [
+    MACHINE_SCHEME,
+    (request, target) =>
+      request.machineAvailable ? DIRECT(request, target) : undefined,
+  ],
+  // Chat locators address owner-scoped conversation data, never implicit
+  // prompt imports; their markers remain prose without admission or reads.
+  [CHAT_SCHEME, PROSE],
+  // An artifact belongs to the current Chat, not to the prompt's author, so an
+  // `@artifact://` marker stays prose (tool-result-artifacts D12).
+  [ARTIFACT_SCHEME, PROSE],
+  // A job belongs to the current Chat too, so `@job://` stays prose as well.
+  [JOB_SCHEME, PROSE],
+  // A probe would cost a connection and admission resolves asynchronously, so
+  // `ssh://` reads directly like web: `read` itself admits it (ssh-locator D6a).
+  [
+    SSH_SCHEME,
+    (request, target) =>
+      request.sshAvailable ? DIRECT(request, target) : undefined,
+  ],
+]);
+
 function planScheme(
   request: PromptImportRequest,
   scheme: string,
   target: string,
 ): ImportPlan | undefined {
-  if (scheme === KNOWLEDGE_LOCATOR_SCHEME) {
-    return request.knowledgeAvailable
-      ? { kind: 'knowledge', readPath: target }
-      : undefined;
-  }
+  if (!readAcceptsScheme(scheme)) return undefined;
 
-  if (scheme === MEDIA_LOCATOR_SCHEME) {
-    return { kind: 'media', readPath: target };
-  }
-
-  // A listing form names no path to probe, so `read` itself admits it as web
-  // does; no Machine is reached unless the Run may reach the configured ones.
-  if (scheme === MACHINE_SCHEME) {
-    return request.machineAvailable
-      ? { kind: 'direct', readPath: target }
-      : undefined;
-  }
-
-  // Chat locators address owner-scoped conversation data, never implicit
-  // prompt imports; their markers remain prose without admission or reads.
-  if (scheme === CHAT_SCHEME) return undefined;
-
-  // An artifact belongs to the current Chat, not to the prompt's author, so an
-  // `@artifact://` marker stays prose (tool-result-artifacts D12).
-  if (scheme === ARTIFACT_SCHEME) return undefined;
-
-  // A job belongs to the current Chat too, so `@job://` stays prose as well.
-  if (scheme === JOB_SCHEME) return undefined;
-
-  // A probe would cost a connection and admission resolves asynchronously, so
-  // `ssh://` reads directly like web: `read` itself admits it (ssh-locator D6a).
-  if (scheme === SSH_SCHEME && !request.sshAvailable) return undefined;
-
-  return readAcceptsScheme(scheme)
-    ? { kind: 'direct', readPath: target }
-    : undefined;
+  return (SCHEME_PLANNERS.get(scheme) ?? DIRECT)(request, target);
 }
 
 async function handleTarget(

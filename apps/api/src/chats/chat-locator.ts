@@ -4,6 +4,12 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
+import {
+  type LocatorIdentity,
+  refusedLocator,
+  suffixSelectorFields,
+} from '../tools/locator-spelling';
+
 export const CHAT_SCHEME = 'chat';
 const ROOT = 'chat://';
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
@@ -86,3 +92,27 @@ export function parseChatLocator(locator: string): ChatLocator {
 function invalidPath(): NativeFileError {
   return new NativeFileError('invalid_path', 'The Chat locator is invalid.');
 }
+
+/**
+ * The `chat://` grammar as a locator identity. The canonical locator never
+ * carries a suffix, so a read, a mutation, and the submitted side all match it.
+ */
+export const CHAT_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [CHAT_SCHEME],
+  parse(value) {
+    if (parsePathScheme(value)?.scheme !== CHAT_SCHEME) return undefined;
+
+    try {
+      const { locator } = parseChatLocator(value);
+
+      return {
+        resource: locator,
+        literal: locator,
+        withoutSelector: locator,
+        ...suffixSelectorFields(value),
+      };
+    } catch {
+      return refusedLocator(value);
+    }
+  },
+};
