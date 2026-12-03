@@ -9,7 +9,7 @@ import {
 import {
   MemoryRepository,
   type MemorySettingsUpdate,
-} from './memory-repository';
+} from './settings/memory-repository';
 
 export type ResolvedMemorySettings = Pick<MemorySettings, 'shareRecentChats'>;
 

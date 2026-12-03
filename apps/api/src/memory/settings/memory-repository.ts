@@ -7,8 +7,8 @@
 
 import { eq } from 'drizzle-orm';
 
-import { type MemorySettings, memorySettings } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+import { type MemorySettings, memorySettings } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 
 export type MemorySettingsUpdate = {
   shareRecentChats?: boolean;

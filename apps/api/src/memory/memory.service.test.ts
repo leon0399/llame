@@ -7,7 +7,7 @@ import { type Db } from '../db/tenant-db.service';
 
 import { MemoryController } from './memory.controller';
 import { MemoryModule } from './memory.module';
-import { MemoryRepository } from './memory-repository';
+import { MemoryRepository } from './settings/memory-repository';
 import { MemoryService } from './memory.service';
 
 describe('MemoryModule registration', () => {
