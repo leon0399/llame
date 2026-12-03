@@ -25,7 +25,8 @@ Split a concern when the split improves review or creates a safe merge point.
 - Size the layer against its parent: authored added plus deleted lines, with
   generated churn counted separately
   ([review budget](../../../../CONTRIBUTING.md#review-budget)).
-- Add or amend the PR's `.changeset/` entry when it ships work
+- Add or amend the PR's `.changeset/` entry when it changes the product. A
+  repository-only PR writes none
   ([CONTRIBUTING.md](../../../../CONTRIBUTING.md#changesets)).
 - Run the narrow evidence for the touched surface
   ([verification table](../../../../CONTRIBUTING.md#verification)) and keep the
