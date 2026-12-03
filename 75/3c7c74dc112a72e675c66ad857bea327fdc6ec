@@ -1,0 +1,17 @@
+apps/api/src/runs/execution/attempt-skill-catalogs.service.test.ts
+  8b72a65c2e5f6f97 1-369
+apps/api/src/chats/rail-placement.test.ts
+  8b72a65c2e5f6f97 1-37,39-61,63-65,67-99,101-148,150-170
+apps/api/src/runs/run-execution.service.ts
+  8b72a65c2e5f6f97 258-259,366-367,509-510,533-536,664-695,724-735,750-756,1040-1068,1085-1102,1368-1369,1371-1378,1380-1474,1495-1512,6288-6336,6343-6418,6422-6504,6765-7201,7264-7299,7312-7469,7472-7502,8157-8171,8248-8307
+apps/api/src/runs/run-worker.module.ts
+  8b72a65c2e5f6f97 27,94
+apps/api/.oxlintrc.json
+  8b72a65c2e5f6f97 88
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "753c7c74dc112a72e675c66ad857bea327fdc6ec",
+  "prompts": {}
+}
