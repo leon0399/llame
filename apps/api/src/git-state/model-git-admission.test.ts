@@ -2,7 +2,7 @@ import { type TenantRunner } from '../db/tenant-db.service';
 import { nativeReadTool } from '../tools/native-files';
 import { compileToolPermissionMap } from '../tools/permissions';
 import { type ToolPermissionMap } from '../tools/permissions';
-import { previewToolPermission } from '../tools/runner';
+import { previewCall } from '../tools/permissions';
 import { type ToolContext } from '../tools/types';
 import { modelGitAdmission } from './model-git-admission';
 
@@ -37,8 +37,7 @@ function admission(
 
   return modelGitAdmission({
     readAllowlisted: options.readAllowlisted ?? true,
-    admitsRead: (path) =>
-      previewToolPermission(nativeReadTool, { path }, toolContext),
+    admitsRead: (path) => previewCall(nativeReadTool, { path }, toolContext),
   });
 }
 

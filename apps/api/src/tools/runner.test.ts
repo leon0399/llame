@@ -16,7 +16,8 @@ import {
   nativeReadTool,
   nativeWriteTool,
 } from './native-files';
-import { previewToolPermission, runTool } from './runner';
+import { previewCall } from './permissions/admit-call';
+import { runTool } from './runner';
 import { prepareToolExecution } from './tool-execution-signals';
 import {
   type SshClient,
@@ -1734,7 +1735,7 @@ describe('runTool permission gate', () => {
     });
   });
 
-  describe('previewToolPermission', () => {
+  describe('previewCall', () => {
     it.each([
       {
         name: 'an allowed read',
@@ -1775,9 +1776,7 @@ describe('runTool permission gate', () => {
         }),
       },
     ])('returns $expected for $name', ({ args, expected, context }) => {
-      expect(previewToolPermission(nativeReadTool, args, context())).toBe(
-        expected,
-      );
+      expect(previewCall(nativeReadTool, args, context())).toBe(expected);
     });
     it('does not execute or record while previewing', () => {
       const execute = vi.spyOn(nativeReadTool, 'execute');
@@ -1789,11 +1788,7 @@ describe('runTool permission gate', () => {
       };
 
       expect(
-        previewToolPermission(
-          nativeReadTool,
-          { path: '/tmp/allowed.md' },
-          context,
-        ),
+        previewCall(nativeReadTool, { path: '/tmp/allowed.md' }, context),
       ).toBe(true);
       expect(execute).not.toHaveBeenCalled();
       expect(onDerivedDecision).not.toHaveBeenCalled();
@@ -2284,11 +2279,7 @@ describe('Workspace argument projection for permissions', () => {
     // The allow is decided on the canonical locator, but the reject still
     // matches the decoded Machine path, so no spelling can evade it.
     expect(
-      previewToolPermission(
-        nativeReadTool,
-        { path: '/srv/app/notes.md' },
-        context,
-      ),
+      previewCall(nativeReadTool, { path: '/srv/app/notes.md' }, context),
     ).toBe(false);
   });
 
@@ -2307,11 +2298,7 @@ describe('Workspace argument projection for permissions', () => {
     };
 
     expect(
-      previewToolPermission(
-        nativeReadTool,
-        { path: '/srv/app/notes.md' },
-        context,
-      ),
+      previewCall(nativeReadTool, { path: '/srv/app/notes.md' }, context),
     ).toBe(true);
   });
 
@@ -2326,11 +2313,7 @@ describe('Workspace argument projection for permissions', () => {
     };
 
     expect(
-      previewToolPermission(
-        nativeReadTool,
-        { path: 'KB://Notes/a.md' },
-        context,
-      ),
+      previewCall(nativeReadTool, { path: 'KB://Notes/a.md' }, context),
     ).toBe(false);
   });
 
@@ -2344,11 +2327,7 @@ describe('Workspace argument projection for permissions', () => {
     };
 
     expect(
-      previewToolPermission(
-        nativeReadTool,
-        { path: 'KB://Notes/a.md' },
-        context,
-      ),
+      previewCall(nativeReadTool, { path: 'KB://Notes/a.md' }, context),
     ).toBe(false);
   });
 
@@ -2368,11 +2347,7 @@ describe('Workspace argument projection for permissions', () => {
     };
 
     expect(
-      previewToolPermission(
-        bashTool,
-        { command: 'pwd', cwd: '/srv/app/src' },
-        context,
-      ),
+      previewCall(bashTool, { command: 'pwd', cwd: '/srv/app/src' }, context),
     ).toBe(false);
   });
 });
@@ -2393,9 +2368,7 @@ describe('canonical locator policy', () => {
       'file:///etc/passwd',
       'machine://host-a/etc/passwd',
     ]) {
-      expect(previewToolPermission(nativeReadTool, { path }, context)).toBe(
-        false,
-      );
+      expect(previewCall(nativeReadTool, { path }, context)).toBe(false);
     }
   });
 
@@ -2404,9 +2377,9 @@ describe('canonical locator policy', () => {
       read: { allow: [{ field: 'path', regex: '^machine://host-a/home/' }] },
     });
 
-    expect(
-      previewToolPermission(nativeReadTool, { path: '/home/x' }, context),
-    ).toBe(true);
+    expect(previewCall(nativeReadTool, { path: '/home/x' }, context)).toBe(
+      true,
+    );
   });
 
   it('does not admit a bare /home path through another Machine’s allow', () => {
@@ -2414,9 +2387,9 @@ describe('canonical locator policy', () => {
       read: { allow: [{ field: 'path', regex: '^machine://gpu/home/' }] },
     });
 
-    expect(
-      previewToolPermission(nativeReadTool, { path: '/home/x' }, context),
-    ).toBe(false);
+    expect(previewCall(nativeReadTool, { path: '/home/x' }, context)).toBe(
+      false,
+    );
   });
 
   it('projects an omitted bash cwd to the Workspace root locator', () => {
@@ -2436,9 +2409,7 @@ describe('canonical locator policy', () => {
       ),
     };
 
-    expect(previewToolPermission(bashTool, { command: 'pwd' }, context)).toBe(
-      true,
-    );
+    expect(previewCall(bashTool, { command: 'pwd' }, context)).toBe(true);
   });
 });
 
@@ -2736,14 +2707,10 @@ describe('runTool read-only ceiling', () => {
 
   it('applies the ceiling to a preview', () => {
     expect(
-      previewToolPermission(
-        bashTool,
-        { command: 'echo hi' },
-        readOnlyContext(),
-      ),
+      previewCall(bashTool, { command: 'echo hi' }, readOnlyContext()),
     ).toBe(false);
     expect(
-      previewToolPermission(
+      previewCall(
         nativeReadTool,
         { path: '/tmp/allowed.md' },
         readOnlyContext(),

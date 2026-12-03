@@ -1,4 +1,6 @@
 // Entry for code outside tools/. Tools-internal code imports tools/permissions/* directly.
+export { admitCall, previewCall } from './permissions/admit-call';
+
 export {
   OWNER_ROUTE,
   admitPermission,

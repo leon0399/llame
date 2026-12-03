@@ -13,7 +13,8 @@ import {
 } from '../native-files';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
-import { previewToolPermission, runTool } from '../runner';
+import { previewCall } from '../permissions/admit-call';
+import { runTool } from '../runner';
 import {
   admitSshRead,
   sshBashResolution,
@@ -440,15 +441,11 @@ describe('ssh read admission', () => {
     const policy = context({ read: { allow: true } }, { sshClient: client });
 
     expect(
-      previewToolPermission(
-        probe.tool,
-        { path: 'ssh://box/etc/hostname' },
-        policy,
-      ),
+      previewCall(probe.tool, { path: 'ssh://box/etc/hostname' }, policy),
     ).toBe(false);
-    expect(
-      previewToolPermission(probe.tool, { path: '/etc/hostname' }, policy),
-    ).toBe(true);
+    expect(previewCall(probe.tool, { path: '/etc/hostname' }, policy)).toBe(
+      true,
+    );
   });
 
   it('keeps ssh:// an unknown scheme without the ssh section', async () => {
@@ -654,18 +651,10 @@ describe('ssh bash admission', () => {
     const policy = context({ bash: { allow: true } }, { sshClient: client });
 
     expect(
-      previewToolPermission(
-        probe.tool,
-        { command: 'pwd', cwd: 'ssh://box/tmp' },
-        policy,
-      ),
+      previewCall(probe.tool, { command: 'pwd', cwd: 'ssh://box/tmp' }, policy),
     ).toBe(false);
     expect(
-      previewToolPermission(
-        probe.tool,
-        { command: 'pwd', cwd: '/tmp' },
-        policy,
-      ),
+      previewCall(probe.tool, { command: 'pwd', cwd: '/tmp' }, policy),
     ).toBe(true);
   });
 });
