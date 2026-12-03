@@ -9,6 +9,7 @@ import {
 } from './configured-credentials';
 import { createModelPromptLoader } from './prompt-loader';
 import { assertValidRaw, readRawConfig } from './loader/parse';
+import { assertWebAdapterNames } from './loader/web-adapters';
 import {
   assertMachineConfiguration,
   resolveRemoteSections,
@@ -75,7 +76,10 @@ function readValidatedConfig(env: NodeJS.ProcessEnv) {
   const configPath = resolveConfigPath(env);
   const raw = readRawConfig(configPath);
 
-  if (raw !== undefined) assertValidRaw(raw, configPath);
+  if (raw !== undefined) {
+    assertWebAdapterNames(raw);
+    assertValidRaw(raw, configPath);
+  }
 
   return { configPath, raw };
 }

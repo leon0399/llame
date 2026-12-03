@@ -61,7 +61,7 @@ describe('rewrite web adapter matching', () => {
 
   it('reports the configured path pattern when regex compilation fails', () => {
     expect(() => createRewriteAdapter(config({ pathPattern: '(' }))).toThrow(
-      'tools.webAdapters.rewrites.pcstyle.pathPattern',
+      'tools.webAdapters.pcstyle.pathPattern',
     );
   });
 });

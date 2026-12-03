@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://stead.dev/schema/stead.config.schema.json",
   "title": "stead instance configuration",
-  "description": "Operator-owned instance configuration for Stead (config-as-code, openspec/changes/instance-config + providers-and-models-as-code). Optional; a setting absent from this file takes its documented built-in default (there is no bare environment-variable fallback — the environment reaches settings only via {env:...} tokens written in this file). String values may contain {env:NAME}, {env:NAME:-default}, {path:LOCATION}, and {path:LOCATION|json:POINTER} interpolation tokens (RFC 6901; POINTER must select a JSON string), resolved once at boot, except models[].systemPromptFile, which is always a literal host path handled by the dedicated prompt loader, skills.directories, whose intentionally public source paths reject interpolation syntax outright, machines.ssh.* file paths and machines.hosts.*.destination, which are literal (no interpolation) by construction, and models[].providerOptions, whose string values reject interpolation syntax at any depth. This document is both the editor-facing schema (referenced via the top-level $schema key) and the boot-time validator — the same artifact, so they cannot drift.",
+  "description": "Operator-owned instance configuration for Stead (config-as-code, openspec/changes/instance-config + providers-and-models-as-code). Optional; a setting absent from this file takes its documented built-in default (there is no bare environment-variable fallback — the environment reaches settings only via {env:...} tokens written in this file). String values may contain {env:NAME}, {env:NAME:-default}, {path:LOCATION}, and {path:LOCATION|json:POINTER} interpolation tokens (RFC 6901; POINTER must select a JSON string), resolved once at boot, except models[].systemPromptFile, which is always a literal host path handled by the dedicated prompt loader, skills.directories, whose intentionally public source paths reject interpolation syntax outright, machines.ssh.* file paths and machines.hosts.*.destination, which are literal (no interpolation) by construction, and models[].providerOptions, whose string values reject interpolation syntax at any depth. An {env:NAME} token with no :-default fails startup when NAME is unset, and {{ writes a literal {. This document is both the editor-facing schema (referenced via the top-level $schema key) and the boot-time validator — the same artifact, so they cannot drift.",
   "type": "object",
   "additionalProperties": false,
   "$defs": {
@@ -335,6 +335,10 @@
         "allow": { "$ref": "#/$defs/permissionMatcher" },
         "reject": { "$ref": "#/$defs/permissionMatcher" }
       }
+    },
+    "builtInWebAdapterSwitch": {
+      "type": "boolean",
+      "description": "A built-in web adapter with no settings. false turns it off, and true (the default) leaves it on."
     },
     "artifactMaxBytesOrToken": {
       "description": "The artifact part bound: an integer from 131072 (128 KiB) to 268435456 (256 MiB), or a whole-value interpolation token that resolves to one.",
@@ -795,7 +799,7 @@
         },
         "compactionThresholdTokens": {
           "$ref": "#/$defs/numberOrToken",
-          "description": "Optional explicit compaction trigger threshold for this model, overriding the `contextWindowTokens x COMPACTION_WINDOW_RATIO` default. Internal execution config — not returned by `GET /api/v1/models`."
+          "description": "Optional explicit compaction trigger threshold for this model, overriding the `contextWindowTokens x COMPACTION_WINDOW_RATIO` default, which is 80% of `contextWindowTokens`. Internal execution config — not returned by `GET /api/v1/models`."
         },
         "maxOutputTokens": {
           "$ref": "#/$defs/numberOrToken",
@@ -1260,48 +1264,22 @@
           "additionalProperties": { "type": ["string", "null"], "minLength": 1 }
         },
         "webAdapters": {
-          "description": "Web adapters. Absent enables every built-in adapter; false enables none, built-in or declared.",
+          "description": "Web adapters, keyed by adapter name. Absent or {} turns every built-in adapter on. false turns every adapter off, built-in or declared.",
           "oneOf": [
             {
               "const": false
             },
             {
               "type": "object",
-              "additionalProperties": false,
-              "description": "Web adapters. Every built-in adapter is on unless listed in disabled; declared rewrite routes are tried first, then the enabled built-ins in code order. No key enables all built-ins.",
+              "description": "A built-in name takes false (off), true (on, the default), or its settings object (on). A name that is not built in declares a new adapter and states its kind with use. Declared adapters are tried first, in file order, then the enabled built-ins in code order. A declared name has 1 to 56 characters and starts with a letter, because JavaScript reorders integer-like object keys and the file order decides which declared adapter claims a URL first.",
+              "propertyNames": {
+                "pattern": "^[A-Za-z][A-Za-z0-9_-]{0,55}$"
+              },
               "properties": {
-                "disabled": {
-                  "type": "array",
-                  "uniqueItems": true,
-                  "items": {
-                    "type": "string",
-                    "enum": [
-                      "github",
-                      "bluesky",
-                      "npm",
-                      "huggingface",
-                      "arxiv",
-                      "stackexchange",
-                      "crates",
-                      "hackernews",
-                      "doi",
-                      "discourse",
-                      "devto",
-                      "substack",
-                      "osv",
-                      "wikipedia",
-                      "telegram",
-                      "lobsters",
-                      "luma",
-                      "linkedin"
-                    ]
-                  },
-                  "description": "Built-in adapter names to turn off."
-                },
                 "github": {
-                  "type": "object",
+                  "type": ["boolean", "object"],
                   "additionalProperties": false,
-                  "description": "Settings for the built-in GitHub adapter, which reads issue and pull request threads from api.github.com.",
+                  "description": "The built-in GitHub adapter, which reads issue and pull request threads from api.github.com. false turns it off, and true or an object turns it on.",
                   "properties": {
                     "token": {
                       "type": "string",
@@ -1309,11 +1287,18 @@
                     }
                   }
                 },
+                "bluesky": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "npm": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "huggingface": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "arxiv": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "stackexchange": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "crates": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "hackernews": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "doi": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
                 "discourse": {
-                  "type": "object",
+                  "type": ["boolean", "object"],
                   "additionalProperties": false,
-                  "required": ["hosts"],
-                  "description": "Settings for the built-in Discourse adapter. The listed hosts replace its default forum list.",
+                  "description": "The built-in Discourse adapter. false turns it off, and true or an object turns it on. The listed hosts replace its default forum list.",
                   "properties": {
                     "hosts": {
                       "type": "array",
@@ -1326,37 +1311,42 @@
                     }
                   }
                 },
-                "rewrites": {
-                  "type": "object",
-                  "description": "Operator-declared rewrite routes keyed by adapter id. A key must not name a built-in adapter. Each target is a literal http(s) origin plus a path/query template; no request headers or secret fields are accepted.",
-                  "propertyNames": {
-                    "minLength": 1,
-                    "maxLength": 56
+                "devto": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "substack": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "osv": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "wikipedia": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "telegram": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "lobsters": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "luma": { "$ref": "#/$defs/builtInWebAdapterSwitch" },
+                "linkedin": { "$ref": "#/$defs/builtInWebAdapterSwitch" }
+              },
+              "additionalProperties": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["use", "hosts", "target"],
+                "description": "A declared adapter. Its key is its id. No request headers or secret fields are accepted, and the target is a literal http(s) origin plus a path/query template.",
+                "properties": {
+                  "use": {
+                    "const": "rewrite",
+                    "description": "The kind of the adapter. rewrite is the only kind a file can declare."
                   },
-                  "additionalProperties": {
-                    "type": "object",
-                    "additionalProperties": false,
-                    "required": ["hosts", "target"],
-                    "properties": {
-                      "hosts": {
-                        "type": "array",
-                        "minItems": 1,
-                        "items": {
-                          "type": "string",
-                          "minLength": 1
-                        },
-                        "description": "Exact canonical source hostnames (lowercase, without a port)."
-                      },
-                      "pathPattern": {
-                        "type": "string",
-                        "description": "Optional bounded RE2-compatible regular expression searched against the canonical source path."
-                      },
-                      "target": {
-                        "type": "string",
-                        "minLength": 1,
-                        "description": "Literal http(s) origin plus a path/query template using only {path} and {query} placeholders."
-                      }
-                    }
+                  "hosts": {
+                    "type": "array",
+                    "minItems": 1,
+                    "items": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "description": "Exact canonical source hostnames (lowercase, without a port)."
+                  },
+                  "pathPattern": {
+                    "type": "string",
+                    "description": "Optional bounded RE2-compatible regular expression searched against the canonical source path."
+                  },
+                  "target": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Literal http(s) origin plus a path/query template using only {path} and {query} placeholders."
                   }
                 }
               }
