@@ -156,15 +156,9 @@ import {
 } from '../compaction/compaction.service';
 
 import {
-  countedContextTokens,
-  estimateContinuationTokens,
   estimateModelRequestTokens,
-  mediaOverflowCompacts,
-  planCompactionCheckpoint,
   requestFitsContextWindow,
   resolveCompactionThreshold,
-  toStoredMessages,
-  type CompactionPlan,
 } from '../compaction/compaction';
 
 import {
@@ -199,7 +193,6 @@ import { createToolMediaStore } from '../media/tool-media-store';
 
 import {
   createRunMediaResolver,
-  fileMediaIds,
   type RunMediaResolver,
 } from '../media/media-descriptors';
 
@@ -290,8 +283,6 @@ import {
   AcceptedTurnPartsRepository,
   type AcceptedTurnPlacement,
 } from '../chats/accepted-turn-parts.repository';
-
-import { promptImportMarkerCount } from '../chats/prompt-imports-item';
 
 import { nativeReadTool } from '../tools/native-files';
 
@@ -481,6 +472,7 @@ import { CompactionCheckpoints } from './execution/compaction-checkpoints.servic
 import { RunSuspension } from './execution/run-suspension.service';
 import { CompactionBoundary } from './execution/compaction-boundary.service';
 import { WakeBoundary } from './execution/wake-boundary.service';
+import { CompactionTrigger } from './execution/compaction-trigger.service';
 
 import {
   RunSettlement,
@@ -533,6 +525,8 @@ export { RunSuspension } from './execution/run-suspension.service';
 export { CompactionBoundary } from './execution/compaction-boundary.service';
 
 export { WakeBoundary } from './execution/wake-boundary.service';
+
+export { CompactionTrigger } from './execution/compaction-trigger.service';
 
 export { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 
@@ -671,21 +665,6 @@ export type PreparedAttemptContext = ModelRequestContext & {
   /** Written by the dispatch transaction that stores the workspace items. */
   workspaceWrites?: WorkspaceWrites;
   untitled: boolean;
-};
-
-type CompactionTriggerInput = {
-  run: ExecuteRunInput;
-  prepared: PreparedExecutionContext;
-  stagedParts: ReadonlyArray<MessagePart>;
-  historyRows: ReadonlyArray<Message>;
-  /** The kept steps a Continue request adds after the trigger (D5). */
-  keptMessages: ReadonlyArray<ModelRequestContext['messages'][number]>;
-  /** The media references those kept steps add, counted from `keptMessages`. */
-  keptRefCount: number;
-  boundarySeq: number;
-  compactionDisabledAtStart: boolean;
-  /** The prepared request's media sizing for the attempt model (vision-media D6). */
-  media: MediaSizing | undefined;
 };
 
 /**
@@ -1214,6 +1193,7 @@ export class RunExecutionService {
     private readonly runSuspension: RunSuspension,
     private readonly compactionBoundary: CompactionBoundary,
     private readonly wakeBoundary: WakeBoundary,
+    private readonly compactionTrigger: CompactionTrigger,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -6210,147 +6190,6 @@ export class RunExecutionService {
   }
 
   /**
-   * Window precedence is fixed; empty ranges are no-ops unless the request
-   * does not fit. A fitting request whose epoch media window overflowed with a
-   * stored image or PDF in an earlier row counts as reaching the threshold
-   * (vision-media D6, pdf-media D5): compaction can absorb those rows and start
-   * a new epoch.
-   */
-  private async evaluateCompactionTrigger(
-    input: CompactionTriggerInput,
-  ): Promise<
-    | {
-        readonly variant: 'threshold' | 'window';
-        readonly plan: CompactionPlan;
-      }
-    | undefined
-  > {
-    const plan = planCompactionCheckpoint({
-      rows: toStoredMessages(input.historyRows),
-      boundarySeq: input.boundarySeq,
-      triggeringUserSeq: input.run.userMessage.seq,
-    });
-
-    const fits = requestFitsContextWindow({
-      system: input.prepared.system,
-      messages: input.prepared.messages,
-      toolDeclarations: input.prepared.toolDeclarations,
-      contextWindowTokens: input.run.client.contextWindowTokens,
-      reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
-      media: input.media,
-    });
-
-    if (!fits) {
-      if (plan === null) {
-        throw new ContextIncompatibleError(
-          'The complete request exceeds the target model context window and no committed turn is left to summarize.',
-        );
-      }
-
-      return { variant: 'window', plan };
-    }
-
-    if (input.compactionDisabledAtStart) return undefined;
-
-    // The stored triggering row: its prompt-imports item, appended after the
-    // Run was queued, carries references the queued parts do not.
-    const triggerParts =
-      input.historyRows.find((row) => row.seq === input.run.userMessage.seq)
-        ?.parts ?? input.run.userMessage.parts;
-
-    if (
-      plan !== null &&
-      input.media !== undefined &&
-      mediaOverflowCompacts(
-        input.media,
-        triggerRefCount(triggerParts),
-        input.keptRefCount,
-      )
-    ) {
-      return { variant: 'threshold', plan };
-    }
-
-    const measured = await this.measureAttemptContextTokens(input);
-
-    if (
-      measured <
-      resolveCompactionThreshold({
-        explicitThresholdTokens: input.run.client.compactionThresholdTokens,
-        contextWindowTokens: input.run.client.contextWindowTokens,
-      })
-    ) {
-      return undefined;
-    }
-
-    return plan === null ? undefined : { variant: 'threshold', plan };
-  }
-
-  /**
-   * D4's measured size: the previous completed turn's persisted final-request
-   * context size plus the estimate of what this request adds after it. With no
-   * countable reply the whole request is estimated instead — the same
-   * provider-neutral preflight admission uses.
-   */
-  private async measureAttemptContextTokens(
-    input: CompactionTriggerInput,
-  ): Promise<number> {
-    const previousCompleted = await this.tenantDb.runAs(
-      input.run.userId,
-      (tx) =>
-        new RunsRepository(tx).findCompletedReplyRunBefore(
-          input.run.chatId,
-          input.run.userId,
-          { beforeSeq: input.run.userMessage.seq },
-        ),
-    );
-
-    const counted = countedContextTokens({
-      previousCompleted: previousCompleted && {
-        messageId: previousCompleted.run.messageId,
-        triggeringUserSeq: previousCompleted.triggeringUserSeq,
-      },
-      rows: input.historyRows,
-      boundarySeq: input.boundarySeq,
-    });
-
-    if (counted === undefined) {
-      return estimateModelRequestTokens({
-        system: input.prepared.system,
-        messages: input.prepared.messages,
-        toolDeclarations: input.prepared.toolDeclarations,
-        media: input.media,
-      });
-    }
-
-    return (
-      counted.contextTokens +
-      estimateContinuationTokens({
-        rows: toStoredMessages(
-          input.historyRows.filter((row) => row.seq > counted.replySeq),
-        ),
-        railText: stagedContextTexts(input.stagedParts)
-          .map((part) => part.text)
-          .join(''),
-        modelId: input.run.client.model,
-        media: input.media,
-        keptRefCount: input.keptRefCount,
-      }) +
-      // The kept steps are not history rows, so the continuation estimate
-      // cannot see them: a Continue Run measures them here, or its threshold
-      // would ignore everything it resumes (turn-actions D5). A Run that keeps
-      // nothing adds nothing.
-      (input.keptMessages.length === 0
-        ? 0
-        : estimateModelRequestTokens({
-            system: '',
-            messages: [...input.keptMessages],
-            toolDeclarations: [],
-            media: input.media,
-          }))
-    );
-  }
-
-  /**
    * The terminal message an aborted run settles with. The expired text comes
    * from the abort REASON (budget vs. execution ceiling), never from the
    * status alone — both settle as run.expired, but only a configured budget
@@ -6886,7 +6725,7 @@ export class RunExecutionService {
     // segment's first model step. Retries inside either segment use its history
     // as it stands (run-steering D3).
     const trigger = input.firstSegment
-      ? await this.evaluateCompactionTrigger({
+      ? await this.compactionTrigger.evaluateCompactionTrigger({
           run: input.run,
           prepared: estimated,
           stagedParts: estimatePass.stagedParts,
@@ -7362,21 +7201,6 @@ export class RunExecutionService {
 }
 
 /**
- * How many media references the triggering message's own parts carry: its
- * owner `file` parts and the marker of each import entry that keeps bytes or a
- * stored locator. They are the request's references before the kept steps.
- */
-function triggerRefCount(parts: ReadonlyArray<unknown>): number {
-  const imports = parts.reduce<number>(
-    (count, part) =>
-      isContextItemPart(part) ? count + promptImportMarkerCount(part) : count,
-    0,
-  );
-
-  return fileMediaIds(parts).length + imports;
-}
-
-/**
  * Settle one model `read` of an unstored file against the message bound
  * (`media-attachments`): while its base64 fits what the reply already holds,
  * its entry stays and the result's part and event carry the bytes; past it, the
@@ -7450,24 +7274,6 @@ function projectKeptReplyParts(
     privateParts: true,
     toolCallIds,
     mediaKey: continuedMediaKey,
-  });
-}
-
-/**
- * The text of an attempt's staged items, which the compaction trigger's
- * estimate adds to the stored rows: the trigger row does not carry them until
- * the dispatch transaction stores them.
- */
-function stagedContextTexts(
-  stagedParts: ReadonlyArray<MessagePart>,
-): Array<{ type: 'text'; text: string }> {
-  return stagedParts.flatMap((part) => {
-    if (!isContextItemPart(part)) return [];
-    const text = part.data.text;
-
-    if (text === undefined || text.length === 0) return [];
-
-    return [{ type: 'text' as const, text }];
   });
 }
 

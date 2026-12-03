@@ -30,6 +30,7 @@ import { CompactionCheckpoints } from './execution/compaction-checkpoints.servic
 import { RunSuspension } from './execution/run-suspension.service';
 import { CompactionBoundary } from './execution/compaction-boundary.service';
 import { WakeBoundary } from './execution/wake-boundary.service';
+import { CompactionTrigger } from './execution/compaction-trigger.service';
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 import { AttemptSystemReads } from './execution/attempt-system-reads.service';
@@ -108,6 +109,7 @@ import { CompactionRunService } from './compaction-run.service';
     RunSuspension,
     CompactionBoundary,
     WakeBoundary,
+    CompactionTrigger,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],
