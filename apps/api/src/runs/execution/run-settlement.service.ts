@@ -42,6 +42,7 @@ import type {
   SkillCatalogFreeze,
 } from '../run-execution.service';
 import { retryAbortedTransaction } from './retry-aborted-transaction';
+import { PostTurnWork } from './post-turn-work.service';
 
 export type FinishRunInput = {
   userId: string;
@@ -92,12 +93,18 @@ export type FinishRunResult =
       delivery: DeliveredBoundary;
     };
 
+export function hasNoCommittedAssistantTurn(finish: FinishRunResult): boolean {
+  return (
+    (finish.outcome === 'errored' && !finish.assistantMessage) ||
+    (finish.outcome === 'lost' && finish.finalStatus !== 'expired')
+  );
+}
+
 /**
  * The durable write that ends a Run: its terminal status, its events, and the
  * reply the turn produced commit in one transaction, and the Run that a
  * completion promotes from the Chat's queue is enqueued after that commit.
- * `RunExecutionService.settleTerminalRun` is the worker-facing entry that adds
- * the post-turn work.
+ * `settleTerminalRun` is the worker-facing entry that adds the post-turn work.
  */
 @Injectable()
 export class RunSettlement {
@@ -109,6 +116,7 @@ export class RunSettlement {
     private readonly instanceConfig: InstanceConfigWithIdentity,
     @Inject(ModelsService)
     private readonly models: RunModelCapability,
+    private readonly postTurnWork: PostTurnWork,
     // Enqueues the Run a completed Run promotes from the Chat's queue. Absent
     // only where no queue exists (unit fixtures): nothing is promoted then.
     @Optional()
@@ -562,5 +570,63 @@ export class RunSettlement {
 
       return undefined;
     }
+  }
+
+  /**
+   * Terminalize work that can outlive its executor (notably retry exhaustion)
+   * through the same durable settlement transaction as executor callbacks.
+   * Throws when that transaction cannot commit so callers never acknowledge
+   * queue work whose terminal state is not durable.
+   *
+   * A settler holding the attempt's live collector (parent-abort cancellation
+   * and expiry) passes `assistantTurn`; every other caller leaves the reply to
+   * be rebuilt from the events of the attempt it names (design D3).
+   */
+  async settleTerminalRun(input: {
+    userId: string;
+    runId: string;
+    status: TerminalRunStatus;
+    /** Fence the terminal write by this attempt when one is known. */
+    attemptId?: string;
+    /** Fence queue-driven expiry by the queue identity it observed. */
+    expectedQueueIdentity?: {
+      currentJobId: string | null;
+      wakeGeneration: number;
+    };
+    runPayload?: unknown;
+    error?: unknown;
+    telemetry?: AssistantTurnTelemetry;
+    assistantTurn?: AssistantTurnWrite;
+    /**
+     * The cut this terminal write closes (continue-after-broken-send D6): the
+     * reply carries the kept parts and the notice, and this names the dropped
+     * output in the same transaction.
+     */
+    superseded?: SupersededModelOutput;
+  }) {
+    const { telemetry, ...terminalInput } = input;
+
+    const settlement = await this.finishRun({
+      ...terminalInput,
+      ...(telemetry !== undefined && {
+        modelCompleted: {
+          finishReason: telemetry.finishReason,
+          telemetry,
+        },
+      }),
+      synthesizedTurnTelemetry: telemetry,
+    });
+
+    if (settlement.outcome === 'errored') {
+      throw new Error(`Could not durably settle terminal run ${input.runId}.`);
+    }
+
+    await this.postTurnWork.afterAssistantTurn(
+      settlement.assistantMessage,
+      input.userId,
+      telemetry,
+    );
+
+    return settlement;
   }
 }
