@@ -19,7 +19,6 @@ const KNOWN_DEEP_IMPORT_TARGETS = [
   "search/core",
   "search/operations",
   "testing/machine-sshd",
-  "tools/artifacts",
   "tools/web-read",
   "tools/web-search",
 ];

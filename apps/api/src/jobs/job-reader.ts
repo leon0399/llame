@@ -19,8 +19,8 @@ import { JobService } from '@workspace/machine-protocol';
 
 import { type Db } from '../db/tenant-db.service';
 import { type ChatJob } from '../db/schema';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
-import { artifactLineCount, artifactText } from '../tools/artifacts/lines';
+import { ArtifactsRepository } from '../tools/artifacts';
+import { artifactLineCount, artifactText } from '../tools/artifacts';
 import {
   BARE_NUMBER_NOTE,
   LISTING_RANGE_FORMS,

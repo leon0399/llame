@@ -5,7 +5,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 import {
   reconcileArtifactFiles,
   sweepArtifactDirectories,
-} from '../tools/artifacts/host-files';
+} from '../tools/artifacts';
 
 import { isBashTool } from '../tools/bash';
 

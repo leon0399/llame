@@ -33,7 +33,7 @@ import {
   startMachineSshd,
   type MachineSshd,
 } from '../testing/machine-sshd/machine-sshd';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatsRepository } from '../chats/chats-repository';
 import { bashTool } from '../tools/bash';
 import { nativeReadTool } from '../tools/native-files';

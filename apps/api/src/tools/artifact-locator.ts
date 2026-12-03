@@ -1,6 +1,6 @@
 import { parsePathScheme } from '@workspace/native-file-tools';
 
-import { TOOL_ID_PATTERN } from '../tool-id';
+import { TOOL_ID_PATTERN } from './tool-id';
 
 /**
  * The `artifact://` locator grammar (tool-result-artifacts D1, D2).

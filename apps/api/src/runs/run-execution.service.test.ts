@@ -28,11 +28,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import {
-  artifactDirectory,
-  SWEEP_AFTER_MS,
-} from '../tools/artifacts/host-files';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { artifactDirectory, SWEEP_AFTER_MS } from '../tools/artifacts';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { bashTool } from '../tools/bash';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';

@@ -23,7 +23,7 @@ import {
   type ModelClientFactory,
 } from '../models/models.service';
 import { deadLetterQueue, QUEUE, type QueueConsumer } from '../queue/queue';
-import { sweepWhenHostFilesEnabled } from '../tools/artifacts/host-files';
+import { sweepWhenHostFilesEnabled } from '../tools/artifacts';
 import { RunAbortRegistry, type RunAbortRegistrar } from './run-abort-registry';
 import { ModelContextExecutionError } from './model-context-errors';
 import {

@@ -13,7 +13,7 @@
 import { admitPermission } from '../permissions/admit';
 import { type ToolContext } from '../types';
 import { currentMachine, locatorContext } from '../workspace-path';
-import { formatArtifactLocator } from './locator';
+import { formatArtifactLocator } from '../artifact-locator';
 
 /**
  * Whether this Run can read back an artifact it made: either path. `seq`

@@ -16,7 +16,7 @@ import {
 } from 'node:http';
 
 import { isContextItemPart } from '../chats/context-item';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { isTemporalPayload } from '../chats/context-item-producers';
 import type request from 'supertest';
 import type { ModelMessage } from 'ai';

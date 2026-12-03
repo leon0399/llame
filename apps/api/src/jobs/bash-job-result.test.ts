@@ -33,7 +33,7 @@ import { ChatJobsRepository } from './chat-jobs.repository';
 import type { Db } from '../db/tenant-db.service';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatsRepository } from '../chats/chats-repository';
 import type { Chat } from '../db/schema';
 

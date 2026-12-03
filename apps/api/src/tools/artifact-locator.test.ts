@@ -3,7 +3,7 @@ import {
   formatArtifactLocator,
   isArtifactLocator,
   parseArtifactLocatorText,
-} from './locator';
+} from './artifact-locator';
 
 describe('artifact locator', () => {
   it('formats the tool, number, and optional part', () => {

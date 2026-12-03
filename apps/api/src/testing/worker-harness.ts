@@ -42,7 +42,7 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { getRegisteredToolIds } from '../tools/registry';
 import { type PermissionGroup } from '../tools/permissions';
 import { type EnqueueOptions, QUEUE, type Queue } from '../queue/queue';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { type ChatJob, type RunKind, type RunOrigin } from '../db/schema';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';

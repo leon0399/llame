@@ -14,7 +14,7 @@ import {
 import { retryRunTransaction } from '../runs/run-transaction';
 import { notifyRunControl } from '../runs/run-control';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatsRepository } from './chats-repository';
 
 /** The most of one output a response carries: its last 64 KiB. */

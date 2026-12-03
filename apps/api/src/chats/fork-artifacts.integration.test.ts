@@ -16,8 +16,8 @@ import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
 import { type ToolContext } from '../tools/types';
-import { readArtifact } from '../tools/artifacts/artifact-reader';
-import { writeToolArtifact } from '../tools/artifacts/artifact-writer';
+import { readArtifact } from '../tools/artifacts';
+import { writeToolArtifact } from '../tools/artifacts';
 import { ChatsService } from './chats.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 

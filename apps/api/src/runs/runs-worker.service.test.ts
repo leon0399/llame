@@ -31,10 +31,7 @@ import {
 } from './run-execution.service';
 import { type CompactionRunService } from './compaction-run.service';
 import { RUN_EXECUTION_CEILING_SECONDS } from './run-queues';
-import {
-  artifactDirectory,
-  SWEEP_AFTER_MS,
-} from '../tools/artifacts/host-files';
+import { artifactDirectory, SWEEP_AFTER_MS } from '../tools/artifacts';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunsWorkerService } from './runs-worker.service';
 import { RUNS_QUEUE, type RunJob } from './run-queues';

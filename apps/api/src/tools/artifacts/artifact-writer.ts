@@ -8,7 +8,7 @@ import {
 import { TOOL_ID_PATTERN } from '../tool-id';
 import { writeArtifactHostFiles } from './host-files';
 import { artifactLineCount } from './lines';
-import { formatArtifactLocator } from './locator';
+import { formatArtifactLocator } from '../artifact-locator';
 
 /** The one tool whose artifact has a part for each stream. */
 const STREAMED_TOOL = 'bash';

@@ -18,7 +18,7 @@ import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
 import { PROJECT_SCHEME } from '../projects/project-locator';
 import { SKILL_LOCATOR_SCHEME } from '../skills/skill-locator';
 import { SSH_SCHEME } from '../ssh/ssh-locator';
-import { ARTIFACT_SCHEME } from './artifacts/locator';
+import { ARTIFACT_SCHEME } from './artifact-locator';
 import { decodeFileAlias, isFileAlias } from './file-alias';
 
 export type WorkspaceRootCell = {
