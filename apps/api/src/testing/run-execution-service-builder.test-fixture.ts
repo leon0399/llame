@@ -115,10 +115,19 @@ export function buildRunExecutionService(
     dependencies.decisions,
   );
 
+  const postTurnWork = new PostTurnWork(
+    dependencies.tenantDb,
+    dependencies.titles,
+    dependencies.searchIndex,
+    dependencies.reindexDispatch,
+    dependencies.embedDispatch,
+  );
+
   const runSettlement = new RunSettlement(
     dependencies.tenantDb,
     dependencies.instanceConfig,
     dependencies.models,
+    postTurnWork,
     dependencies.runDispatch,
   );
 
@@ -146,13 +155,7 @@ export function buildRunExecutionService(
       dependencies.workspaceMcp,
     ),
     attemptSkillCatalogs,
-    new PostTurnWork(
-      dependencies.tenantDb,
-      dependencies.titles,
-      dependencies.searchIndex,
-      dependencies.reindexDispatch,
-      dependencies.embedDispatch,
-    ),
+    postTurnWork,
     runSettlement,
     new AttemptWorkspace(
       dependencies.tenantDb,
