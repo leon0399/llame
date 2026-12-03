@@ -61,7 +61,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { compileToolPermissionMap } from './permissions/compile-permissions';
 

@@ -8,7 +8,7 @@ import {
   machineBudgetMs,
 } from '../machine-call';
 import { isCurrentDelivery } from './workspace-binding';
-import { machineWorkspaceRoot } from '../workspace-path';
+import { machineWorkspaceRoot } from '../../machines/workspace-path';
 import { type ToolContext, type ToolErrorResult } from '../types';
 
 export function workspacePinDenied(): ToolErrorResult {

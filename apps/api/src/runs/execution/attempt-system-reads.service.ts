@@ -1,7 +1,7 @@
 import type { SshClient } from '../../ssh/ssh-client';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { hostFilesEnabled } from '../../tools/artifacts';
-import { type WorkspaceRootCell } from '../../tools/workspace-path';
+import { type WorkspaceRootCell } from '../../machines/workspace-path';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import {
   type KnowledgeToolResolver,

@@ -41,7 +41,7 @@ import {
   MemoryService,
   type MemorySettingsBindingResolver,
 } from '../../memory/memory.service';
-import { currentMachine } from '../../tools/workspace-path';
+import { currentMachine } from '../../machines/workspace-path';
 import type { AttemptToolCatalog } from '../effective-context-resolver';
 import { createJobNoticeContext } from '../job-notice-context';
 import {

@@ -77,7 +77,7 @@ import {
   locatorContext,
   resolveMachinePath,
   type MachineTarget,
-} from '../workspace-path';
+} from '../../machines/workspace-path';
 
 /**
  * One scheme a grep scope can search: its grammar, the text checks it passes

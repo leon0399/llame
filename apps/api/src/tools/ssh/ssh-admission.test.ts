@@ -19,7 +19,7 @@ import { type Tool, type ToolContext } from '../types';
 import {
   createWorkspaceRootCell,
   type WorkspaceRootCell,
-} from '../workspace-path';
+} from '../../machines/workspace-path';
 import { enterWorkspaceTool } from '../workspace';
 
 const RESOLVED: SshResolvedDestination = {

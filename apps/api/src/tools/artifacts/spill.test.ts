@@ -24,7 +24,7 @@ import {
   storeSinglePartArtifact,
 } from './spill';
 import { isString, RESULT_TRUNCATE_CHARS } from '@workspace/runtime-safety';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 const TOOL = 'mcp__docs__fetch';
 const LOCATOR = 'artifact://mcp__docs__fetch-4';

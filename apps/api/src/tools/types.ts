@@ -25,7 +25,7 @@ import {
 } from '../instance-config/stead-config';
 import { type WebSearchConfig } from '../instance-config/web-search-config';
 import { type CompiledPolicy } from './permissions/types';
-import { type WorkspaceRootCell } from './workspace-path';
+import { type WorkspaceRootCell } from '../machines/workspace-path';
 import { type AttemptToolAdditions } from './attempt-tool-additions';
 import { type DerivedDecision } from './web-read/admission';
 import { type ModelClientFactory } from '../models/models.service';

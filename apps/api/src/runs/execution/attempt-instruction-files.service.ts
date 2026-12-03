@@ -40,7 +40,7 @@ import {
   resolveKnowledgeLocator,
 } from '../../knowledge/knowledge-locator';
 import { KnowledgeFilesystemError } from '../../knowledge/knowledge-filesystem';
-import { type WorkspaceRootCell } from '../../tools/workspace-path';
+import { type WorkspaceRootCell } from '../../machines/workspace-path';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import {
   derivePromptImportTriggers,

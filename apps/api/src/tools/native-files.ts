@@ -35,7 +35,7 @@ import {
   type ResolvedSkillTarget,
 } from '../skills/skill-target';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-import { resolveMachinePath } from './workspace-path';
+import { resolveMachinePath } from '../machines/workspace-path';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,

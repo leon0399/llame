@@ -27,7 +27,7 @@ import { type ToolResult } from '../tools/types';
 import {
   type MachineTarget,
   resolveMachinePath,
-} from '../tools/workspace-path';
+} from '../machines/workspace-path';
 import type { PermissionDecision } from '../db/schema';
 
 /** Distinct markers considered per prompt; later ones stay prose, unprobed. */

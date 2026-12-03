@@ -18,7 +18,7 @@ import { machineUnsupportedResult } from './grep-results';
 import { resolveScopes, refuseUnsearchableGrepScopes } from './grep-scopes';
 import { type ScopeOutcome } from './grep-scope-shape';
 import { type ToolContext } from '../types';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 const admission: GrepReadAdmission = {
   admit: () => true,

@@ -58,52 +58,30 @@ const KNOWN_CORE_TOOL_EDGES = {
   ],
   "runs/execution/attempt-git-observation.service.ts": [
     "tools/native-files.ts",
-    "tools/workspace-path.ts",
   ],
   "runs/execution/attempt-instruction-files.service.ts": [
     "tools/native-files.ts",
     "tools/web-read.ts",
-    "tools/workspace-path.ts",
   ],
   "runs/execution/attempt-skill-activation.service.ts": [
     "tools/native-files.ts",
-    "tools/workspace-path.ts",
-  ],
-  "runs/execution/attempt-skill-catalogs.service.ts": [
-    "tools/workspace-path.ts",
-  ],
-  "runs/execution/attempt-staged-context.service.ts": [
-    "tools/workspace-path.ts",
   ],
   "runs/execution/attempt-system-reads.service.ts": [
     "tools/native-files.ts",
     "tools/web-read.ts",
-    "tools/workspace-path.ts",
   ],
-  "runs/execution/compaction-boundary.service.ts": ["tools/workspace-path.ts"],
-  "runs/execution/wake-boundary.service.ts": ["tools/workspace-path.ts"],
-  "runs/machine-workspace.ts": ["tools/workspace-path.ts"],
   "runs/run-event-payload.ts": ["tools/web-read.ts"],
   "runs/run-execution.service.ts": [
     "tools/bash-limits.ts",
     "tools/bash-target.ts",
     "tools/native-files.ts",
     "tools/web-read.ts",
-    "tools/workspace-path.ts",
   ],
   "runs/snapshot-tool-execution.ts": ["tools/bash.ts"],
   "tools/admitted-tool-execution.ts": ["tools/native-files.ts"],
-  "tools/permissions/admit.ts": ["tools/workspace-path.ts"],
-  "tools/permissions/locator-projection.ts": [
-    "tools/web-read/locator.ts",
-    "tools/workspace-path.ts",
-  ],
+  "tools/permissions/locator-projection.ts": ["tools/web-read/locator.ts"],
   "tools/registry.ts": ["tools/bash.ts"],
-  "tools/runner.ts": [
-    "tools/native-files.ts",
-    "tools/ssh.ts",
-    "tools/workspace-path.ts",
-  ],
+  "tools/runner.ts": ["tools/native-files.ts", "tools/ssh.ts"],
   "tools/turn-tool-catalog.ts": ["tools/bash.ts"],
 };
 

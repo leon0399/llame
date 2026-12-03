@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { type WorkspaceRootCell } from '../../tools/workspace-path';
+import { type WorkspaceRootCell } from '../../machines/workspace-path';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import { partsToText } from '../../chats/context-builder';
 import { parseSkillMentions } from '../../skills/skill-mention';

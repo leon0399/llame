@@ -9,7 +9,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 import { canReadArtifacts } from './readable';
 import { type ToolContext } from '../types';
 

@@ -27,7 +27,7 @@ import {
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
-} from './workspace-path';
+} from '../machines/workspace-path';
 import { admitSshCall, isSshBash, isSshRead, type SshAdmission } from './ssh';
 import { type EvaluatePermissionOptions } from './permissions/types';
 import { executeAdmittedTool } from './admitted-tool-execution';

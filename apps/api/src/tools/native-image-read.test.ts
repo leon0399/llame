@@ -31,7 +31,7 @@ import {
 import { compileToolPermissionMap } from './permissions/compile-permissions';
 import { runTool } from './runner';
 import type { ToolContext } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 
 const OWNED = '0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f';
 const SPACE = '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e';

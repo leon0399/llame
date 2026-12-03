@@ -19,7 +19,7 @@ import {
   type ToolErrorResult,
   type ToolResult,
 } from '../types';
-import { locatorContext } from '../workspace-path';
+import { locatorContext } from '../../machines/workspace-path';
 import { type WorktreeBinding } from './workspace-worktree-entry';
 
 /*

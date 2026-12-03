@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { bashTool } from './bash';
 import { bashTarget, isHostBashCall } from './bash-target';
-import { createWorkspaceRootCell } from './workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { type ToolContext } from './types';
 import { localMachineConnector } from '../testing/local-machine';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';

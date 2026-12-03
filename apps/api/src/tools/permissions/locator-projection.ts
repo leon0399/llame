@@ -5,7 +5,10 @@ import {
 } from '@workspace/native-file-tools';
 
 import { JOB_SCHEME } from '../../jobs/job-locator';
-import { type LocatorContext, resolveMachinePath } from '../workspace-path';
+import {
+  type LocatorContext,
+  resolveMachinePath,
+} from '../../machines/workspace-path';
 import { isFileAlias, decodeFileAlias } from '../file-alias';
 import { locatorIdentityOf } from '../locator-identity';
 import { selectorFreeText } from '../locator-spelling';

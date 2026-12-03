@@ -9,7 +9,7 @@ import {
   canonicalMachineLocator,
   machineWorkspaceRoot,
   type MachineWorkspaceRoot,
-} from '../workspace-path';
+} from '../../machines/workspace-path';
 
 /**
  * The Machine one worktree entry runs on. The executor surface accepts every

@@ -9,7 +9,7 @@ import {
 } from './registry';
 import { matchesAllowedToolId } from './tool-id';
 import { type Tool, type ToolContext } from './types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 
 describe('tool registry', () => {
   it('registers all code-owned read-only tools', () => {

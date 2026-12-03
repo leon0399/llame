@@ -34,7 +34,7 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 import { ModelContextExecutionError } from '../runs/model-context-errors';
-import { machineWorkspaceRoot } from '../tools/workspace-path';
+import { machineWorkspaceRoot } from '../machines/workspace-path';
 import {
   createRenderedContextItem,
   isExactRecord,

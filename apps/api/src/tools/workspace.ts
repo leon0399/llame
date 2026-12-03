@@ -54,7 +54,7 @@ import {
   locatorContext,
   resolveMachinePath,
   type MachineTarget,
-} from './workspace-path';
+} from '../machines/workspace-path';
 
 export {
   admitPinnedTarget,

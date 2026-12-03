@@ -402,7 +402,7 @@ import { type ChatWorkspace } from '../chats/workspace-binding';
 import {
   createWorkspaceRootCell,
   type WorkspaceRootCell,
-} from '../tools/workspace-path';
+} from '../machines/workspace-path';
 
 import { isTerminalRunStatus, type TerminalRunStatus } from './run-status';
 

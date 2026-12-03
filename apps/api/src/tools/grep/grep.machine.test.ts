@@ -56,7 +56,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from '../types';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },

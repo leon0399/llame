@@ -12,7 +12,7 @@ import {
 } from './skill-catalog';
 import { nativeReadTool } from '../tools/native-files';
 import { type ToolContext, type ToolResult } from '../tools/types';
-import { createWorkspaceRootCell } from '../tools/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { compileToolPermissionMap } from '../tools/permissions';

@@ -11,11 +11,11 @@ import {
   isMachineLocator,
   MACHINE_SCHEME,
   parseMachineLocator,
-} from '../machines/machine-locator';
-import { decodeFileAlias, isFileAlias } from './file-alias';
-import { LOCATOR_IDENTITIES } from './locator-identity';
+} from './machine-locator';
+import { decodeFileAlias, isFileAlias } from '../tools/file-alias';
+import { LOCATOR_IDENTITIES } from '../tools/locator-identity';
 
-export { canonicalMachineLocator } from '../machines/machine-locator';
+export { canonicalMachineLocator } from './machine-locator';
 
 export type WorkspaceRootCell = {
   current(): string | undefined;

@@ -19,7 +19,7 @@ import {
   NO_CURRENT_MACHINE_MESSAGE,
   resolveMachinePath,
   type LocatorContext,
-} from './workspace-path';
+} from '../machines/workspace-path';
 
 export type BashInput = {
   command: string;
