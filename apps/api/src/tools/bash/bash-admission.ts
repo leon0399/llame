@@ -1,23 +1,23 @@
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { isMachineLocator } from '../machines/machine-locator';
+import { isMachineLocator } from '../../machines/machine-locator';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,
-} from './permissions/admit';
+} from '../permissions/admit';
 import {
   BASH_COMMAND_FIELD,
   BASH_COMMAND_TOOL_ID,
-} from './permissions/bash-command-field';
-import { type EvaluatePermissionOptions } from './permissions/types';
+} from '../permissions/bash-command-field';
+import { type EvaluatePermissionOptions } from '../permissions/types';
 import {
   canonicalMachineLocator,
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
-} from './workspace-path';
-import { type ToolAdmission, type ToolContext } from './types';
-import type { PermissionDecision } from '../db/schema';
+} from '../workspace-path';
+import { type ToolAdmission, type ToolContext } from '../types';
+import type { PermissionDecision } from '../../db/schema';
 
 /** A `bash` cwd as the one locator rule reads it: the text policy allows on,
  *  and the decoded Machine path a reject written against a bare path names. */

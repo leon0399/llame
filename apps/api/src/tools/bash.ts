@@ -9,7 +9,7 @@ import {
   isWorkspaceTool,
   workspacePinDenied,
 } from './workspace';
-import { bashAdmission } from './bash-admission';
+import { bashAdmission } from './bash/bash-admission';
 import { BASH_SETTLEMENT_GRACE_MS } from './bash-limits';
 import {
   bashPlacement,
