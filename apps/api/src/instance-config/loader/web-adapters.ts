@@ -1,11 +1,12 @@
-import {
-  type RawInstanceConfig,
-  type RawRewriteDeclaration,
-  BUILT_IN_WEB_ADAPTER_NAMES,
-  type WebAdapterConfig,
+import type {
+  RawBuiltInWebAdapterSettings,
+  RawInstanceConfig,
+  RawRewriteDeclaration,
+  WebAdapterConfig,
 } from '../stead-config';
 import {
   BUILT_IN_DEFAULTS,
+  BUILT_IN_WEB_ADAPTER_NAMES,
   resolveBuiltInWebAdapters,
 } from '../stead-config-defaults';
 import {
@@ -14,12 +15,23 @@ import {
 } from '@workspace/config-interpolation';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import { compileRegexMatcher } from '../../tools/permissions';
-import { parseRewriteTarget } from '../../tools/web-read';
+import {
+  BUILT_IN_WEB_ADAPTERS,
+  parseRewriteTarget,
+  type WebAdapterDefinition,
+  type WebAdapterSettings,
+} from '../../tools/web-read';
 import {
   INTERPOLATION_TOKEN_SYNTAX,
   type LoaderContext,
   resolveInterpolatedWithSubstitutions,
 } from './primitives';
+
+type RawWebAdapterEntry =
+  | boolean
+  | RawBuiltInWebAdapterSettings
+  | RawRewriteDeclaration
+  | undefined;
 
 export function resolveWebAdaptersConfig(
   raw: RawInstanceConfig | undefined,
@@ -31,7 +43,6 @@ export function resolveWebAdaptersConfig(
 
   if (value === false) return [];
 
-  const { github, discourse } = value;
   const entries = Object.entries(value);
 
   // Only a declaration carries `use`: the schema and `assertWebAdapterNames`
@@ -46,22 +57,37 @@ export function resolveWebAdaptersConfig(
       disabled: entries
         .filter(([, entry]) => entry === false)
         .map(([name]) => name),
-      githubToken: isRecord(github)
-        ? resolveGithubToken(
-            github.token,
-            'tools.webAdapters.github.token',
-            ctx,
-          )
-        : undefined,
-      discourseHosts:
-        isRecord(discourse) && discourse.hosts !== undefined
-          ? resolveWebAdapterHosts(
-              discourse.hosts,
-              'tools.webAdapters.discourse',
-            )
-          : undefined,
+      settings: Object.fromEntries(
+        BUILT_IN_WEB_ADAPTERS.map((definition) => [
+          definition.name,
+          resolveSettings(definition, value[definition.name], ctx),
+        ]),
+      ),
     }),
   ];
+}
+
+/** Parses the settings an entry gives its adapter, each by its declared kind. */
+function resolveSettings(
+  definition: WebAdapterDefinition,
+  entry: RawWebAdapterEntry,
+  ctx: LoaderContext,
+): WebAdapterSettings {
+  if (!isRecord(entry) || 'use' in entry) return {};
+
+  const entryPath = `tools.webAdapters.${definition.name}`;
+  const { token, hosts } = entry;
+
+  return {
+    ...(definition.settings.token === 'secret' &&
+      token !== undefined && {
+        token: resolveSecret(token, `${entryPath}.token`, ctx),
+      }),
+    ...(definition.settings.hosts === 'hostnames' &&
+      hosts !== undefined && {
+        hosts: resolveWebAdapterHosts(hosts, entryPath),
+      }),
+  };
 }
 
 const BUILT_IN_WEB_ADAPTER_NAME_SET: ReadonlySet<string> = new Set(
@@ -117,13 +143,11 @@ function resolveRewriteEntry(
   return { id, use: 'rewrite', hosts, pathPattern, target };
 }
 
-function resolveGithubToken(
-  token: string | undefined,
+function resolveSecret(
+  token: string,
   configPath: string,
   { env, credentials }: LoaderContext,
-): string | undefined {
-  if (token === undefined) return undefined;
-
+): string {
   if (!WHOLE_VALUE_TOKEN_PATTERN.test(token)) {
     throw new InstanceConfigError(
       `${configPath}: must be a whole-value {env:}/{path:} token`,

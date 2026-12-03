@@ -1,6 +1,6 @@
 import type { z } from 'zod';
 
-import { type WebAdapterConfig } from '../../../instance-config/stead-config';
+import type { WebAdapterConfig } from '../../../instance-config/stead-config';
 import { REJECTED_ADDRESS_MESSAGE } from '../../permissions/messages';
 import type {
   WebFetchFailure,
@@ -12,25 +12,8 @@ import {
   type WebDirectory,
   type WebRender,
 } from '../pipeline';
-import { createArxivAdapter } from './arxiv/adapter';
-import { createBlueskyAdapter } from './bluesky/adapter';
-import { createCratesAdapter } from './crates/adapter';
-import { createDevtoAdapter } from './devto/adapter';
-import { createDiscourseAdapter } from './discourse/adapter';
-import { createDoiAdapter } from './doi/adapter';
-import { createGithubAdapter } from './github/adapter';
-import { createHackernewsAdapter } from './hackernews/adapter';
-import { createHuggingfaceAdapter } from './huggingface/adapter';
-import { createLobstersAdapter } from './lobsters/adapter';
-import { createLinkedInAdapter } from './linkedin/adapter';
-import { createLumaAdapter } from './luma/adapter';
-import { createNpmAdapter } from './npm/adapter';
-import { createOsvAdapter } from './osv/adapter';
+import { BUILT_IN_WEB_ADAPTERS } from './definitions';
 import { createRewriteAdapter } from './rewrite';
-import { createStackexchangeAdapter } from './stackexchange/adapter';
-import { createSubstackAdapter } from './substack/adapter';
-import { createTelegramAdapter } from './telegram/adapter';
-import { createWikipediaAdapter } from './wikipedia/adapter';
 
 export type WebAdapterRoute = 'native' | 'rewrite';
 
@@ -353,56 +336,15 @@ export function createWebAdapters(
 }
 
 function createAdapter(config: WebAdapterConfig): WebAdapter {
-  switch (config.use) {
-    case 'github':
-      return createGithubAdapter(config);
-    case 'discourse':
-      return createDiscourseAdapter(config);
-    case 'rewrite':
-      return createRewriteAdapter(config);
-    default:
-      return createFieldlessAdapter(config);
-  }
-}
+  if (config.use === 'rewrite') return createRewriteAdapter(config);
 
-type FieldlessAdapterConfig = Exclude<
-  WebAdapterConfig,
-  { use: 'github' | 'discourse' | 'rewrite' }
->;
+  const definition = BUILT_IN_WEB_ADAPTERS.find(
+    (candidate) => candidate.name === config.use,
+  );
 
-function createFieldlessAdapter(config: FieldlessAdapterConfig): WebAdapter {
-  switch (config.use) {
-    case 'bluesky':
-      return createBlueskyAdapter(config);
-    case 'npm':
-      return createNpmAdapter(config);
-    case 'huggingface':
-      return createHuggingfaceAdapter(config);
-    case 'arxiv':
-      return createArxivAdapter(config);
-    case 'stackexchange':
-      return createStackexchangeAdapter(config);
-    case 'crates':
-      return createCratesAdapter(config);
-    case 'hackernews':
-      return createHackernewsAdapter(config);
-    case 'doi':
-      return createDoiAdapter(config);
-    case 'devto':
-      return createDevtoAdapter(config);
-    case 'substack':
-      return createSubstackAdapter(config);
-    case 'osv':
-      return createOsvAdapter(config);
-    case 'wikipedia':
-      return createWikipediaAdapter(config);
-    case 'telegram':
-      return createTelegramAdapter(config);
-    case 'lobsters':
-      return createLobstersAdapter(config);
-    case 'luma':
-      return createLumaAdapter(config);
-    case 'linkedin':
-      return createLinkedInAdapter(config);
+  if (definition === undefined) {
+    throw new Error(`no web adapter definition for "${config.use}"`);
   }
+
+  return definition.create(config);
 }
