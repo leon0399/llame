@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { CanonicalSearchMessage } from '../../search/chat/canonical-search-matcher';
+import type { CanonicalSearchMessage } from '../../search/chat';
 import type { HybridSearchResult } from '../../search/core';
 import { buildSearchConversationsContentResult } from './search-conversation-content-result';
 

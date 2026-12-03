@@ -6,8 +6,8 @@ import {
 import {
   buildCanonicalSearchExcerpt,
   type CanonicalSearchPreviewPassage,
-} from '../../search/chat/canonical-search-excerpt';
-import type { CanonicalSearchMessage } from '../../search/chat/canonical-search-matcher';
+  type CanonicalSearchMessage,
+} from '../../search/chat';
 import type { HybridSearchResult } from '../../search/core';
 import {
   conversationSourceCoordinatesSchema,

@@ -16,7 +16,7 @@ import {
   vi,
 } from 'vitest';
 
-import { CHUNKER_VERSION } from '../search/chat/conversation-chunker';
+import { CHUNKER_VERSION } from '../search/chat';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { ChatCreationRecordRepository } from '../chats/chat-creation-record.repository';
 import * as schema from '../db/schema';

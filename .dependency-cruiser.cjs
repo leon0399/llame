@@ -12,9 +12,7 @@ const PUBLIC_SUBFOLDERS = ["db/schema", "[^/]+/dto", "queue/generated"];
 // Subfolders that other modules still import directly. This list only
 // shrinks: remove an entry when its last outside importer is gone, and never
 // add one. A new subfolder is private from its first commit.
-const KNOWN_DEEP_IMPORT_TARGETS = [
-  "search/chat",
-];
+const KNOWN_DEEP_IMPORT_TARGETS = [];
 
 // Subfolders of apps/api/src/tools that other tools files still enter
 // directly. Inside tools/, a root file tools/X.ts enters only tools/X/, and a
