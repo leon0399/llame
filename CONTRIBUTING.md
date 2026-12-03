@@ -136,7 +136,8 @@ stacks. The policy it implements:
   a fix or chore is one PR or a stack, whichever reviews better.
 - Start the body from
   [`.github/pull_request_template.md`](.github/pull_request_template.md): one
-  concern, issues served, stack position, and the commands actually run. No
+  concern and its shape, before-and-after evidence with the commands actually
+  run, merge danger, issues served, and stack position. No
   `Test plan` section, and no mention of agent tooling unless asked.
 - **Self-review (SR)** while draft: review the parent-relative diff against
   [REVIEW_GUIDE.md](REVIEW_GUIDE.md), fix with new commits, and mark ready only
