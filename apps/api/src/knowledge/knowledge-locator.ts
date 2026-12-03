@@ -2,7 +2,10 @@ import { type ToolResult } from '@workspace/runtime-safety';
 
 import { sep } from 'node:path';
 
-import { isSelectorSuffix } from '@workspace/native-file-tools';
+import {
+  isSelectorSuffix,
+  parsePathScheme,
+} from '@workspace/native-file-tools';
 
 import {
   KnowledgeFilesystemError,
@@ -21,9 +24,11 @@ import {
   mapKnowledgeResolverFailure,
 } from './knowledge-results';
 import {
+  authorityLocator,
   decodeRelativePath,
   encodeRelativePath,
   encodeSelectorSuffix,
+  type LocatorIdentity,
   selectorRefusalMessage,
   type LocatorParseFailure,
 } from '../tools/locator-spelling';
@@ -173,6 +178,26 @@ export function formatKnowledgeLocator(parsed: ParsedKnowledgeLocator): string {
     ? `${base}/${encoded}/`
     : `${base}/${encoded}`;
 }
+
+/** The `kb://` grammar as a locator identity; a refused locator is matched as written. */
+export const KNOWLEDGE_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [KNOWLEDGE_LOCATOR_SCHEME],
+  parse(value) {
+    const scheme = parsePathScheme(value);
+
+    if (scheme?.scheme !== KNOWLEDGE_LOCATOR_SCHEME) return undefined;
+    const parsed = parseKnowledgeLocator(scheme.rest);
+
+    if ('type' in parsed) return undefined;
+
+    return authorityLocator(
+      value,
+      scheme.rest,
+      formatKnowledgeLocator(parsed),
+      parsed.selector,
+    );
+  },
+};
 
 export type ResolvedKnowledgeTarget = {
   readonly hostPath: string;

@@ -1,8 +1,14 @@
+import { parsePathScheme } from '@workspace/native-file-tools';
+
 import { type ChatJob } from '../db/schema';
 import {
   formatArtifactLocator,
   parseNumberedLocator,
 } from '../tools/artifact-locator';
+import {
+  type LocatorIdentity,
+  suffixSplitLocator,
+} from '../tools/locator-spelling';
 
 /**
  * The `job://` locator grammar (background-jobs "A job has a locator scoped to
@@ -47,3 +53,15 @@ export function parseJobLocatorText(text: string): JobLocator | undefined {
     ? undefined
     : { kind: parsed.name, seq: parsed.seq, output: parsed.member };
 }
+
+/** The `job://` locator as an identity: its scheme matches in lower case. */
+export const JOB_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [JOB_SCHEME],
+  parse(value) {
+    const scheme = parsePathScheme(value);
+
+    if (scheme?.scheme !== JOB_SCHEME) return undefined;
+
+    return suffixSplitLocator(value, `${JOB_SCHEME}://${scheme.rest}`);
+  },
+};

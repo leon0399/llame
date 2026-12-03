@@ -1,9 +1,120 @@
-import { invalidSelectorMessage } from '@workspace/native-file-tools';
+import {
+  invalidSelectorMessage,
+  isSelectorSuffix,
+  splitSelectorSuffix,
+} from '@workspace/native-file-tools';
 
 export type LocatorParseFailure = {
   readonly type: 'invalid_path' | 'invalid_selector';
   readonly message: string;
 };
+
+/**
+ * What one locator grammar reports about a submitted value. Every consumer of
+ * a scheme (permission projection, import labels, grep scopes) reads these
+ * facts instead of parsing the scheme again, and keeps its own policy.
+ */
+export type ParsedLocator = {
+  /** The canonical text a read is admitted under: no selector. */
+  readonly resource: string;
+  /** The canonical text a mutation or a redirect hop is matched on: the suffix stays. */
+  readonly literal: string;
+  /**
+   * The submitted text with a valid read selector removed: as written where the
+   * grammar keeps the spelling, canonical where it normalizes (Chat, Project).
+   */
+  readonly withoutSelector: string;
+  /** The suffix the grammar splits off, as written; it may be outside the selector grammar. */
+  readonly selector?: string;
+  /** Where the colon that opens `selector` sits in the submitted text. */
+  readonly selectorAt?: number;
+  /** The logical prefix of the rest that grep never cuts at a glob (kb Space, skill name). */
+  readonly authority?: string;
+};
+
+/**
+ * One scheme's pure grammar. `parse` takes the whole submitted text and
+ * returns `undefined` for a value of another scheme or one the grammar
+ * refuses; every consumer then matches the text as written.
+ */
+export type LocatorIdentity = {
+  /** The lower-case schemes this grammar owns. */
+  readonly schemes: readonly [string, ...Array<string>];
+  parse(value: string): ParsedLocator | undefined;
+};
+
+/** The text with its trailing read selector removed, when the shared grammar admits one. */
+export function selectorFreeText(text: string): string {
+  const { path, selector } = splitSelectorSuffix(text);
+
+  return selector !== undefined && isSelectorSuffix(selector) ? path : text;
+}
+
+/** The selector fields of the shared suffix split, valid or not. */
+export function suffixSelectorFields(
+  value: string,
+): Pick<ParsedLocator, 'selector' | 'selectorAt'> {
+  const { path, selector } = splitSelectorSuffix(value);
+
+  return selector === undefined ? {} : { selector, selectorAt: path.length };
+}
+
+/**
+ * A locator whose grammar adds nothing to the shared suffix split: its
+ * canonical text is the text as written, or `literal` when the grammar
+ * rewrites it.
+ */
+export function suffixSplitLocator(
+  value: string,
+  literal: string = value,
+): ParsedLocator {
+  return {
+    resource: selectorFreeText(literal),
+    literal,
+    withoutSelector: selectorFreeText(value),
+    ...suffixSelectorFields(value),
+  };
+}
+
+/**
+ * A parsed `<scheme>://<authority>[/<path>][:selector]` locator whose selector
+ * trails the text: its canonical `resource` is rebuilt by the grammar, and its
+ * authority is the part of `rest` up to the first separator, which grep never
+ * cuts at a glob.
+ */
+export function authorityLocator(
+  value: string,
+  rest: string,
+  resource: string,
+  selector: string | undefined,
+): ParsedLocator {
+  const separator = rest.indexOf('/');
+
+  const authority = separator === -1 ? rest : rest.slice(0, separator + 1);
+
+  if (selector === undefined)
+    return { resource, literal: resource, withoutSelector: value, authority };
+  const selectorAt = value.length - selector.length - 1;
+
+  return {
+    resource,
+    literal: `${resource}:${selector}`,
+    withoutSelector: value.slice(0, selectorAt),
+    selector,
+    selectorAt,
+    authority,
+  };
+}
+
+/** A value its grammar refuses: matched as written, with the shared split's selector. */
+export function refusedLocator(value: string): ParsedLocator {
+  return {
+    resource: value,
+    literal: value,
+    withoutSelector: value,
+    ...suffixSelectorFields(value),
+  };
+}
 
 /**
  * The one canonical encoding of a decoded relative path: each segment encoded,

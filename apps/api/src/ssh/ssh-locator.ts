@@ -24,11 +24,16 @@
 
 import {
   isSelectorSuffix,
+  parsePathScheme,
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
 import { decodeFileAlias } from '../tools/file-alias';
 import { encodeLocatorPath } from '../tools/locator-path';
+import {
+  type LocatorIdentity,
+  selectorFreeText,
+} from '../tools/locator-spelling';
 
 export const SSH_SCHEME = 'ssh';
 
@@ -275,3 +280,25 @@ export function formatSshLocator(
 
   return selector === undefined ? locator : `${locator}:${selector}`;
 }
+
+/**
+ * The `ssh://` locator as an identity: the text as written, minus its suffix.
+ * Only a path locator names a selector, so a bare or malformed one has none.
+ */
+export const SSH_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [SSH_SCHEME],
+  parse(value) {
+    if (parsePathScheme(value)?.scheme !== SSH_SCHEME) return undefined;
+    const parsed = parseSshLocator(value);
+    const text = selectorFreeText(value);
+    const base = { resource: text, literal: value, withoutSelector: text };
+
+    return parsed.kind === 'path' && parsed.selector !== undefined
+      ? {
+          ...base,
+          selector: parsed.selector,
+          selectorAt: value.length - parsed.selector.length - 1,
+        }
+      : base;
+  },
+};

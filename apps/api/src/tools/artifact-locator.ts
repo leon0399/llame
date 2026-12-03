@@ -1,5 +1,6 @@
 import { parsePathScheme } from '@workspace/native-file-tools';
 
+import { type LocatorIdentity, suffixSplitLocator } from './locator-spelling';
 import { TOOL_ID_PATTERN } from './tool-id';
 
 /**
@@ -90,3 +91,12 @@ export function isArtifactLocator(value: unknown): value is string {
     formatArtifactLocator(parsed.toolName, parsed.seq, parsed.part) === value
   );
 }
+
+/** The `artifact://` locator as an identity: the text as written, minus its suffix. */
+export const ARTIFACT_LOCATOR_IDENTITY: LocatorIdentity = {
+  schemes: [ARTIFACT_SCHEME],
+  parse: (value) =>
+    parsePathScheme(value)?.scheme === ARTIFACT_SCHEME
+      ? suffixSplitLocator(value)
+      : undefined,
+};

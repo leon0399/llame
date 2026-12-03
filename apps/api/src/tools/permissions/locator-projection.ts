@@ -4,36 +4,11 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
-import {
-  formatKnowledgeLocator,
-  KNOWLEDGE_LOCATOR_SCHEME,
-  parseKnowledgeLocator,
-} from '../../knowledge/knowledge-locator';
-import {
-  formatSkillLocator,
-  parseSkillLocator,
-  SKILL_LOCATOR_SCHEME,
-} from '../../skills/skill-locator';
-import { CHAT_SCHEME, parseChatLocator } from '../../chats/chat-locator';
 import { JOB_SCHEME } from '../../jobs/job-locator';
-import { MACHINE_SCHEME } from '../../machines/machine-locator';
-import {
-  parseProjectLocator,
-  PROJECT_SCHEME,
-} from '../../projects/project-locator';
-import {
-  canonicalMachineLocator,
-  type LocatorContext,
-  resolveMachinePath,
-} from '../workspace-path';
-import {
-  parseWebLocator,
-  splitWebSelector,
-  stripFragment,
-} from '../web-read/locator';
+import { type LocatorContext, resolveMachinePath } from '../workspace-path';
 import { isFileAlias, decodeFileAlias } from '../file-alias';
-
-const WEB_LOCATOR_SCHEMES = { http: true, https: true } as const;
+import { locatorIdentityOf } from '../locator-identity';
+import { selectorFreeText } from '../locator-spelling';
 
 /**
  * Tools whose `path` is a logical resource locator for policy. `enter_workspace`
@@ -57,54 +32,12 @@ export const NATIVE_FILE_PERMISSION_TOOL_IDS: ReadonlySet<string> = new Set([
 export function withoutReadSelector(value: string): string {
   if (isFileAlias(value)) return withoutFileAliasSelector(value);
   const scheme = parsePathScheme(value);
+  const identity = scheme && locatorIdentityOf(scheme.scheme);
 
-  if (scheme?.scheme === CHAT_SCHEME) {
-    try {
-      return parseChatLocator(value).locator;
-    } catch {
-      return value;
-    }
-  }
-
-  const parse =
-    scheme?.scheme === KNOWLEDGE_LOCATOR_SCHEME
-      ? parseKnowledgeLocator
-      : scheme?.scheme === SKILL_LOCATOR_SCHEME
-        ? parseSkillLocator
-        : undefined;
-
-  if (scheme !== undefined && parse !== undefined) {
-    // Both parsers split the selector off at the first colon of the rest.
-    const parsed = parse(scheme.rest);
-
-    if ('type' in parsed || parsed.selector === undefined) return value;
-
-    return value.slice(
-      0,
-      value.length - scheme.rest.length + scheme.rest.indexOf(':'),
-    );
-  }
-
-  if (scheme?.scheme === PROJECT_SCHEME) {
-    // The resource matches as canonical whatever trails it; the reader
-    // refuses a non-native suffix after admission.
-    const parsed = parseProjectLocator(value);
-
-    return parsed === undefined ? value : parsed.canonical;
-  }
-
-  if (scheme?.scheme !== undefined && scheme.scheme in WEB_LOCATOR_SCHEMES) {
-    const fragmentFree = stripFragment(value);
-    const { url, selector } = splitWebSelector(fragmentFree);
-
-    return selector !== undefined && isSelectorSuffix(selector)
-      ? `${url}${value.slice(fragmentFree.length)}`
-      : value;
-  }
-
-  const { path, selector } = splitSelectorSuffix(value);
-
-  return selector !== undefined && isSelectorSuffix(selector) ? path : value;
+  // A grammar that refuses the value matches it as written.
+  return identity
+    ? (identity.parse(value)?.withoutSelector ?? value)
+    : selectorFreeText(value);
 }
 
 function withoutFileAliasSelector(value: string): string {
@@ -208,117 +141,35 @@ function projectValue(
   return { canonical: alias.ok ? alias.hostPath : value };
 }
 
-/** The canonical text of every locator scheme whose reader keeps its routing. */
+/**
+ * The canonical text of every locator scheme whose reader keeps its routing,
+ * with the suffix a mutation takes literally. The scheme's grammar decides it;
+ * a value the grammar refuses, or no grammar owns, is matched as written.
+ */
 function projectSchemeValue(projected: string): string {
   const scheme = parsePathScheme(projected);
 
-  if (scheme === undefined) return projected;
-
-  if (scheme.scheme === MACHINE_SCHEME) {
-    // The Machine grammar decodes the path once before this text is matched,
-    // so a `%2E` spelling cannot miss a reject written against the decoded
-    // address. `.`, `..`, and trailing separators stay as written, and a
-    // listing or malformed locator is matched as the model wrote it.
-    return canonicalMachineLocator(projected);
-  }
-
-  if (scheme.scheme === KNOWLEDGE_LOCATOR_SCHEME) {
-    const parsed = parseKnowledgeLocator(scheme.rest);
-
-    // A refused selector and a malformed part are the same unmatched text to
-    // policy, which is what the reported failure type separates for the reader
-    // that reports it.
-    if ('type' in parsed) return projected;
-
-    return withSelector(formatKnowledgeLocator(parsed), parsed.selector);
-  }
-
-  if (scheme.scheme === SKILL_LOCATOR_SCHEME) {
-    const parsed = parseSkillLocator(scheme.rest);
-
-    if ('type' in parsed) return projected;
-
-    return withSelector(formatSkillLocator(parsed), parsed.selector);
-  }
-
-  if (scheme.scheme === PROJECT_SCHEME) {
-    // The Project parser owns the resource grammar, so an invalid spelling is
-    // matched as written and a valid one is matched by its selector-free
-    // canonical identity. The split selector is reattached for a mutation; a
-    // read projection drops it, because no suffix is part of the resource.
-    const parsed = parseProjectLocator(projected);
-
-    if (parsed === undefined) return projected;
-
-    return withSelector(parsed.canonical, parsed.selector);
-  }
-
-  // The Chat parser supplies the lowercase UUID, normalized sequence, and
-  // selector-free policy identity. Invalid locators match their submitted text.
-  if (scheme.scheme === CHAT_SCHEME) {
-    try {
-      return parseChatLocator(projected).locator;
-    } catch {
-      return projected;
-    }
-  }
-
-  if (scheme.scheme in WEB_LOCATOR_SCHEMES) return projectWebLocator(projected);
-
-  // The scheme matches in lower case, so `JOB://` cannot slip past a clause
-  // written against `job://`. The rest is the text the reader parses; a read
-  // selector is removed afterward by `withoutReadSelector`.
-  if (scheme.scheme === JOB_SCHEME) return `${JOB_SCHEME}://${scheme.rest}`;
-
-  return projected;
+  return (
+    (scheme && locatorIdentityOf(scheme.scheme)?.parse(projected)?.literal) ??
+    projected
+  );
 }
 
 /**
  * The canonical text of a scheme locator a `read` matches: the resource
- * without the selector that windowed the call, as a Machine path does. A web
- * locator is the one text whose canonical form does not survive a second
- * split, because canonicalization decodes unreserved escapes: `%31` becomes
- * `1`, so a colon the model encoded reads as a selector and the matched text
- * stops naming the URL the request sends. The read tool's own parser yields
- * that URL with the selector already removed, so a web read is matched on it.
- * A locator the parser refuses keeps the submitted-text rule.
+ * without the selector that windowed the call, as a Machine path does. Each
+ * grammar supplies its own resource: a web locator is the URL the request
+ * sends, because the canonical text decodes unreserved escapes (`%31` becomes
+ * `1`), so a colon the model encoded would read as a selector on a second
+ * split. A locator its grammar refuses keeps the submitted-text rule.
  */
 function projectReadSchemeValue(value: string): string {
   const scheme = parsePathScheme(value);
+  const identity = scheme && locatorIdentityOf(scheme.scheme);
 
-  if (scheme !== undefined && scheme.scheme in WEB_LOCATOR_SCHEMES) {
-    const parsed = parseWebLocator(value);
-
-    if (!('type' in parsed)) return parsed.url;
-  }
-
-  return withoutReadSelector(projectSchemeValue(value));
-}
-
-/**
- * A web locator's canonical text with its selector kept, which a mutation and
- * a redirect hop match: the URL the read tool's own parser yields, plus the
- * selector exactly as it trails it in the submitted text, so a fragment the
- * request drops cannot smuggle clause-matching text past an allow. A locator
- * with no path keeps the slash its request carries, and a malformed one is
- * matched as the model wrote it. A `read` matches {@link projectReadSchemeValue}
- * instead, because a second split of this text could read a decoded colon as a
- * selector.
- */
-function projectWebLocator(projected: string): string {
-  const parsed = parseWebLocator(projected);
-
-  if ('type' in parsed) return projected;
-  const fragmentFree = stripFragment(projected);
-  const split = splitWebSelector(fragmentFree);
-
-  return split.selector === undefined
-    ? parsed.url
-    : `${parsed.url}${fragmentFree.slice(split.url.length)}`;
-}
-
-function withSelector(canonical: string, selector: string | undefined): string {
-  return selector === undefined ? canonical : `${canonical}:${selector}`;
+  return identity
+    ? (identity.parse(value)?.resource ?? value)
+    : withoutReadSelector(value);
 }
 
 /**
@@ -344,14 +195,12 @@ export function nativeFileProjection(
   const project = (field: string, value: string): NativePathProjection => {
     if (toolId === 'stop') {
       // Each `jobs` entry matches with its scheme in lower case.
-      const scheme = field === 'jobs' ? parsePathScheme(value) : undefined;
+      const job =
+        field === 'jobs'
+          ? locatorIdentityOf(JOB_SCHEME)?.parse(value)
+          : undefined;
 
-      return {
-        canonical:
-          scheme?.scheme === JOB_SCHEME
-            ? `${JOB_SCHEME}://${scheme.rest}`
-            : value,
-      };
+      return { canonical: job?.literal ?? value };
     }
 
     if (!NATIVE_FILE_PERMISSION_TOOL_IDS.has(toolId) || field !== 'path')

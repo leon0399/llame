@@ -1,4 +1,3 @@
-import { CHAT_SCHEME } from '../chats/chat-locator';
 import { posix } from 'node:path';
 
 import {
@@ -7,19 +6,16 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
-import { JOB_SCHEME } from '../jobs/job-locator';
-import { KNOWLEDGE_LOCATOR_SCHEME } from '../knowledge/knowledge-locator';
 import {
   formatMachineLocator,
   isMachineLocator,
+  MACHINE_SCHEME,
   parseMachineLocator,
 } from '../machines/machine-locator';
-import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
-import { PROJECT_SCHEME } from '../projects/project-locator';
-import { SKILL_LOCATOR_SCHEME } from '../skills/skill-locator';
-import { SSH_SCHEME } from '../ssh/ssh-locator';
-import { ARTIFACT_SCHEME } from './artifact-locator';
 import { decodeFileAlias, isFileAlias } from './file-alias';
+import { LOCATOR_IDENTITIES } from './locator-identity';
+
+export { canonicalMachineLocator } from '../machines/machine-locator';
 
 export type WorkspaceRootCell = {
   current(): string | undefined;
@@ -126,23 +122,6 @@ export function resolveWorkspacePath(root: string, value: string): string {
   return value.endsWith('/') && resolved !== '/' ? `${resolved}/` : resolved;
 }
 
-/**
- * The canonical locator text of a `machine://` address: scheme and name
- * lowercase, the path decoded and re-encoded once, a valid read selector kept
- * as a selector. A listing or malformed locator has no canonical path form and
- * is returned as written, so it is matched as the model wrote it.
- */
-export function canonicalMachineLocator(value: string): string {
-  if (!isMachineLocator(value)) return value;
-  const parsed = parseMachineLocator(value);
-
-  if (parsed.kind !== 'path') return value;
-
-  return (
-    formatMachineLocator(parsed.name, parsed.path, parsed.selector) ?? value
-  );
-}
-
 export function isWorkspaceRelative(value: string): boolean {
   return (
     !value.startsWith('/') &&
@@ -222,18 +201,11 @@ export type ResolvedLocator =
   | { readonly kind: 'invalid'; readonly message: string };
 
 /** The schemes whose readers keep their own routing, in either case. */
-const LOCATOR_SCHEMES: ReadonlySet<string> = new Set([
-  KNOWLEDGE_LOCATOR_SCHEME,
-  SKILL_LOCATOR_SCHEME,
-  MEDIA_LOCATOR_SCHEME,
-  JOB_SCHEME,
-  PROJECT_SCHEME,
-  ARTIFACT_SCHEME,
-  CHAT_SCHEME,
-  SSH_SCHEME,
-  'http',
-  'https',
-]);
+const LOCATOR_SCHEMES: ReadonlySet<string> = new Set(
+  LOCATOR_IDENTITIES.flatMap((identity) => identity.schemes).filter(
+    (scheme) => scheme !== MACHINE_SCHEME,
+  ),
+);
 
 /**
  * The one locator rule (design D6), for a path without a read selector. A
