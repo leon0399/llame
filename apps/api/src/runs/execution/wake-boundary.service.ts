@@ -1,6 +1,12 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { CompactionBoundary } from './compaction-boundary.service';
-import { type AssistantTurnTelemetry } from '../run-reply-finalizer';
+import {
+  type AssistantTurnTelemetry,
+  type AssistantTurnWrite,
+} from '../run-reply-finalizer';
+import { RunRowFenceRepository } from '../run-row-fence.repository';
+import { resetRunningReply } from './reset-running-reply';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 import {
   deliverPendingSteering,
   type BoundaryDelivery,
@@ -458,6 +464,68 @@ export class WakeBoundary {
       ),
       boundaryCompaction,
       quotaRequest: input.quotaRequest,
+    });
+  }
+
+  /**
+   * The step boundary before the next step of a woken failed send
+   * (continue-after-broken-send D6): a pending steer or interrupt starts a
+   * segment here, so it reaches the model before that step's request. The
+   * closed reply holds the checkpoint's kept parts and the notice, and the
+   * delivery ends the counts, so the next segment starts a new one.
+   */
+  async deliverStartedCallBoundary(input: {
+    run: Pick<
+      ExecuteRunInput,
+      'runId' | 'chatId' | 'userId' | 'followUpAction' | 'userMessage'
+    >;
+    attemptId: string;
+    modelId: string;
+    effort: string | undefined;
+    permissionMode: PermissionMode;
+    live: AssistantTurnWrite;
+    stepBudgetUsed: number;
+    startDelivered: StartDelivered;
+  }): Promise<AttemptRun | undefined> {
+    const boundary = await retryRunTransaction(() =>
+      this.tenantDb.runAs(input.run.userId, async (tx) => {
+        // The dispatch lock order: the run fence, then the reply.
+        if (
+          !(await new RunRowFenceRepository(tx).lockForDelivery(
+            input.run.runId,
+            input.run.userId,
+            input.attemptId,
+          ))
+        )
+          return { kind: 'fenced' as const };
+
+        // The reply belongs to a dispatched attempt; this attempt delivers
+        // instead of dispatching, so it takes that ownership in its own write.
+        await resetRunningReply(tx, input);
+
+        return deliverPendingSteering(tx, {
+          run: { runId: input.run.runId, userId: input.run.userId },
+          attemptId: input.attemptId,
+          modelCompleted: {
+            finishReason: null,
+            telemetry: input.live.telemetry,
+          },
+          live: input.live,
+          models: this.instanceConfig.config.models,
+          deadWorkerAfterSeconds: workerDeadAfterSeconds(
+            this.instanceConfig.config,
+          ),
+          stepBudgetUsed: input.stepBudgetUsed,
+        });
+      }),
+    );
+
+    return this.finishWakeCompactionBoundary({
+      boundary,
+      userId: input.run.userId,
+      runId: input.run.runId,
+      attemptId: input.attemptId,
+      startDelivered: input.startDelivered,
     });
   }
 }
