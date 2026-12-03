@@ -4,12 +4,12 @@ import {
   MachineProtocolError,
 } from '@workspace/machine-protocol';
 
-import { ExecutorGitError } from './executor-git-error';
+import { ExecutorGitError } from '../executor-git-error';
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
   MachineUpdateRequiredError,
-} from './machine-session-errors';
+} from '../machine-session-errors';
 
 /** A Machine failure as the code the callers answer. */
 export function dispatchFailure(

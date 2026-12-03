@@ -19,12 +19,12 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { QUEUE, type Queue } from '../queue/queue';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { QUEUE, type Queue } from '../../queue/queue';
 
-import { MachineConnector } from './machine-connector.service';
+import { MachineConnector } from '../machine-connector.service';
 import { MACHINES_PROBE_CRON, MACHINES_PROBE_QUEUE } from './machines-queues';
-import { MachinesStatusRepository } from './machines-status.repository';
+import { MachinesStatusRepository } from '../machines-status.repository';
 
 @Injectable()
 export class MachinesProbeService implements OnApplicationBootstrap {

@@ -29,8 +29,8 @@ import { z } from 'zod';
 import {
   formatMachineLocator,
   parseMachineLocator,
-} from '../locators/machine-locator';
-import { isCount, isFlag, isText, isTextList } from './machine-results';
+} from '../../locators/machine-locator';
+import { isCount, isFlag, isText, isTextList } from '../machine-results';
 
 /** One path field of a git result, as the canonical locator of this Machine. */
 function readLocatorPath(

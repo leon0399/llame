@@ -23,13 +23,13 @@ import {
 } from '@workspace/machine-protocol';
 
 import { dispatchFailure } from './dispatch-failure';
-import { ExecutorGitError } from './executor-git-error';
+import { ExecutorGitError } from '../executor-git-error';
 import {
   formatMachineLocator,
   MACHINE_SCHEME,
-} from '../locators/machine-locator';
-import { type MachineConnector } from './machine-connector.service';
-import { readFsStatResult } from './machine-results';
+} from '../../locators/machine-locator';
+import { type MachineConnector } from '../machine-connector.service';
+import { readFsStatResult } from '../machine-results';
 
 /** The round-trip margin added to a daemon operation's own deadline. */
 const MACHINE_MARGIN_MS = 15_000;

@@ -33,7 +33,7 @@ import {
 } from './machine-session-errors';
 import { dispatchWireHandler } from './wire/index';
 import type { MachineFailureReason } from './machines-status';
-import { createHelloResult } from './machine-session-handshake';
+import { createHelloResult } from './session/machine-session-handshake';
 
 export const HANDSHAKE_TIMEOUT_MS = 30_000;
 export const DEFAULT_REQUEST_BUDGET_MS = 30_000;

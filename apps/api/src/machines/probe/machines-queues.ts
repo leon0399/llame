@@ -5,8 +5,8 @@
  * configured Machine", identical whatever triggered the tick.
  */
 
-import { machinesProbeChannel } from '../queue/generated/queue-protocol';
-import { defineQueue } from '../queue/queue';
+import { machinesProbeChannel } from '../../queue/generated/queue-protocol';
+import { defineQueue } from '../../queue/queue';
 
 /** The probe carries no data; the consumer derives its work from configuration. */
 export type MachinesProbeJob = Record<string, never>;

@@ -14,20 +14,20 @@
 import { Logger } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import type { MachinesConfig } from '../instance-config/machines-config';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import type { Queue } from '../queue/queue';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import type { MachinesConfig } from '../../instance-config/machines-config';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import type { Queue } from '../../queue/queue';
 
-import { MachineConnector } from './machine-connector.service';
+import { MachineConnector } from '../machine-connector.service';
 import { MachinesProbeService } from './machines-probe.service';
 import {
   MACHINES_PROBE_CRON,
   MACHINES_PROBE_QUEUE,
   type MachinesProbeJob,
 } from './machines-queues';
-import { MachinesStatusRepository } from './machines-status.repository';
+import { MachinesStatusRepository } from '../machines-status.repository';
 
 const MACHINES: MachinesConfig = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
