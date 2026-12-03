@@ -11,6 +11,7 @@ import {
   AttemptStagedContextService,
   PostTurnWork,
   RunExecutionService,
+  RunSettlement,
 } from '../runs/run-execution.service';
 
 type ConstructorArguments = ConstructorParameters<typeof RunExecutionService>;
@@ -24,8 +25,8 @@ type PreparationArguments = ConstructorParameters<
 /**
  * Each field takes the type of the constructor parameter it is named for,
  * indexed by position. `attemptContextPreparation` (position 9),
- * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11) have
- * no field: the builder constructs them, and `AttemptStagedContextService`
+ * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11), and
+ * `runSettlement` (position 12) have no field: the builder constructs them, and `AttemptStagedContextService`
  * they share, from `instanceConfig`,
  * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
  * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
@@ -53,22 +54,22 @@ type RunExecutionDependencies = {
   mcpRuntime: PreparationArguments[6];
   memory: ConstructorArguments[7];
   recencyDigest: ConstructorArguments[8];
-  dynamicToolResolver?: ConstructorArguments[12];
-  workspaceMcp?: ConstructorArguments[13];
-  inRunProducer?: ConstructorArguments[14];
-  machineConnector?: ConstructorArguments[15];
-  machinesStatus?: ConstructorArguments[16];
-  sshClientFactory?: ConstructorArguments[17];
-  executorGit?: ConstructorArguments[18];
-  decisions?: ConstructorArguments[19];
-  gitProducer?: ConstructorArguments[20];
-  gitSnapshots?: ConstructorArguments[21];
-  runDispatch?: ConstructorArguments[22];
-  segmentAborts?: ConstructorArguments[23];
-  bashJobs?: ConstructorArguments[24];
-  runWait?: ConstructorArguments[25];
-  jobNoticeRuns?: ConstructorArguments[26];
-  decideModelSwitch?: ConstructorArguments[27];
+  dynamicToolResolver?: ConstructorArguments[13];
+  workspaceMcp?: ConstructorArguments[14];
+  inRunProducer?: ConstructorArguments[15];
+  machineConnector?: ConstructorArguments[16];
+  machinesStatus?: ConstructorArguments[17];
+  sshClientFactory?: ConstructorArguments[18];
+  executorGit?: ConstructorArguments[19];
+  decisions?: ConstructorArguments[20];
+  gitProducer?: ConstructorArguments[21];
+  gitSnapshots?: ConstructorArguments[22];
+  runDispatch?: ConstructorArguments[23];
+  segmentAborts?: ConstructorArguments[24];
+  bashJobs?: ConstructorArguments[25];
+  runWait?: ConstructorArguments[26];
+  jobNoticeRuns?: ConstructorArguments[27];
+  decideModelSwitch?: ConstructorArguments[28];
 };
 
 export function buildRunExecutionService(
@@ -117,6 +118,12 @@ export function buildRunExecutionService(
       dependencies.searchIndex,
       dependencies.reindexDispatch,
       dependencies.embedDispatch,
+    ),
+    new RunSettlement(
+      dependencies.tenantDb,
+      dependencies.instanceConfig,
+      dependencies.models,
+      dependencies.runDispatch,
     ),
     dependencies.dynamicToolResolver,
     dependencies.workspaceMcp,

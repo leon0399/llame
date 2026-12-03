@@ -35,7 +35,6 @@ import {
   abortedByInterrupt,
   closedTelemetry,
   deliverPendingSteering,
-  persistFirstEpochBaselines,
   type BoundaryDelivery,
   type DeliveredBoundary,
   type DeliveryInput,
@@ -88,8 +87,6 @@ import {
   type ToolSet,
 } from 'ai';
 
-import { and, eq } from 'drizzle-orm';
-
 import {
   canonicalJson,
   compareCodePoints,
@@ -98,12 +95,9 @@ import {
 
 import { errorMessageWithoutParams, loggableError } from '../db/loggable-error';
 
-import { pgErrorCode } from '../db/pg-error';
-
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 
 import {
-  runs,
   type Chat,
   type FollowUpAction,
   type Message,
@@ -293,15 +287,11 @@ import {
 
 import {
   finalizeRunReply,
-  ownsLiveReply,
-  persistReply,
   runningReplyUsage,
   turnStatusForTerminalRun,
   type AssistantTurnTelemetry,
   type AssistantTurnWrite,
 } from './run-reply-finalizer';
-
-import { markCompactItemsDelivered } from './mark-compact-items-delivered';
 
 import { currentSegmentState } from './run-segment-queries';
 
@@ -463,8 +453,6 @@ import { placeRailPart, refreshTurnGit, type TurnGit } from './turn-git';
 
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
 
-import { finalizeUsageCompleteness } from './usage-completeness';
-
 import {
   aggregateTurnTelemetry,
   type TurnTelemetry,
@@ -535,11 +523,7 @@ import {
 
 import { isTerminalRunStatus, type TerminalRunStatus } from './run-status';
 
-import { promoteNextQueueItem } from './queue-promotion';
-
 import { RunDispatchService, type RunDispatcher } from './run-dispatch.service';
-
-import { type RunJob } from './run-queues';
 
 import { parseJobLocatorText } from '../jobs/job-locator';
 
@@ -590,6 +574,14 @@ import { AttemptContextPreparation } from './execution/attempt-context-preparati
 
 import { PostTurnWork } from './execution/post-turn-work.service';
 
+import {
+  RunSettlement,
+  type FinishRunInput,
+  type FinishRunResult,
+} from './execution/run-settlement.service';
+
+import { retryAbortedTransaction } from './retry-aborted-transaction';
+
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
 export { AttemptStagedContextService } from './execution/attempt-staged-context.service';
@@ -600,6 +592,8 @@ export {
   PostTurnWork,
   type ChatSearchIndexer,
 } from './execution/post-turn-work.service';
+
+export { RunSettlement } from './execution/run-settlement.service';
 
 export const RUN_MODEL_SWITCH_DECISION = Symbol('RUN_MODEL_SWITCH_DECISION');
 
@@ -813,55 +807,6 @@ type CompactionCompletionInput = {
   focus: string | null;
   quotaRequest?: QuotaRequestState;
 };
-
-type FinishRunInput = {
-  userId: string;
-  runId: string;
-  status: TerminalRunStatus;
-  attemptId?: string;
-  /** Fence a queue-originated terminal write by its observed queue identity. */
-  expectedQueueIdentity?: {
-    currentJobId: string | null;
-    wakeGeneration: number;
-  };
-  modelCompleted?: {
-    usage?: unknown;
-    finishReason: unknown;
-    telemetry?: AssistantTurnTelemetry;
-  };
-  runPayload?: unknown;
-  error?: unknown;
-  assistantTurn?: AssistantTurnWrite;
-  synthesizedTurnTelemetry?: AssistantTurnTelemetry;
-  skillCatalogFreeze?: SkillCatalogFreeze;
-  boundaryCompaction?: NonNullable<DeliveryInput['boundaryCompaction']>;
-  quotaRequest?: QuotaRequestState;
-  stepBudgetUsed?: number;
-  /**
-   * The cut a failed send left, written in this terminal transaction
-   * (continue-after-broken-send D6): the reply already holds the kept parts
-   * and the notice, and this event names the dropped output.
-   */
-  superseded?: SupersededModelOutput;
-};
-
-type FinishRunResult =
-  | {
-      outcome: 'won' | 'errored';
-      assistantMessage?: Message;
-      /** The Run a completed Run's transaction created for a queue item. */
-      promoted?: RunJob;
-    }
-  | { outcome: 'lost'; finalStatus?: string; assistantMessage?: Message }
-  | {
-      /**
-       * A pending item kept the Run live: the segment's reply is closed and
-       * the Run moved onto the delivered message under a new attempt.
-       */
-      outcome: 'delivered';
-      assistantMessage?: Message;
-      delivery: DeliveredBoundary;
-    };
 
 function hasNoCommittedAssistantTurn(finish: FinishRunResult): boolean {
   return (
@@ -1423,25 +1368,6 @@ export type InstanceConfigWithIdentity = InstanceConfigReader &
 /** The model capabilities needed while a claimed Run is executing. */
 export type RunModelCapability = ModelSelectionValidator & ModelClientFactory;
 
-/**
- * Retry a complete transaction only when Postgres guarantees that it aborted.
- * Re-running `work` opens a fresh transaction; connection failures are not
- * retried because their commit outcome can be ambiguous.
- */
-async function retryAbortedTransaction<T>(work: () => Promise<T>): Promise<T> {
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await work();
-    } catch (error) {
-      const code = pgErrorCode(error);
-
-      if (attempt >= 2 || (code !== '40P01' && code !== '40001')) {
-        throw error;
-      }
-    }
-  }
-}
-
 async function recoverHostPromotionWithRetry(
   tenantDb: TenantDbService,
   input: {
@@ -1501,6 +1427,7 @@ export class RunExecutionService {
     private readonly attemptContextPreparation: AttemptContextPreparation,
     private readonly attemptSkillCatalogs: AttemptSkillCatalogs,
     private readonly postTurnWork: PostTurnWork,
+    private readonly runSettlement: RunSettlement,
     @Optional()
     @Inject(DYNAMIC_TOOL_EXECUTOR_RESOLVER)
     private readonly dynamicToolResolver?: DynamicToolExecutorResolver,
@@ -1651,7 +1578,7 @@ export class RunExecutionService {
   }) {
     const { telemetry, ...terminalInput } = input;
 
-    const settlement = await this.finishRun({
+    const settlement = await this.runSettlement.finishRun({
       ...terminalInput,
       ...(telemetry !== undefined && {
         modelCompleted: {
@@ -1699,7 +1626,7 @@ export class RunExecutionService {
           const status = classifyAbortedRun(input.abortSignal);
           const message = this.abortedRunMessage(status, input.abortSignal);
 
-          return this.finishRunInTransaction(tx, {
+          return this.runSettlement.finishRunInTransaction(tx, {
             runId: input.runId,
             userId: input.userId,
             status,
@@ -1728,10 +1655,14 @@ export class RunExecutionService {
         }
 
         if (status === 'completed') {
-          await this.appendQuotaRecovered(tx, input.runId, input.quotaRequest);
+          await this.runSettlement.appendQuotaRecovered(
+            tx,
+            input.runId,
+            input.quotaRequest,
+          );
         }
 
-        const finish = await this.finishRunInTransaction(tx, {
+        const finish = await this.runSettlement.finishRunInTransaction(tx, {
           runId: input.runId,
           userId: input.userId,
           status,
@@ -1759,7 +1690,10 @@ export class RunExecutionService {
     );
 
     if (result.outcome === 'won' && result.promoted && this.runDispatch) {
-      await this.dispatchPromotedRun(this.runDispatch, result.promoted);
+      await this.runSettlement.dispatchPromotedRun(
+        this.runDispatch,
+        result.promoted,
+      );
     }
 
     return result;
@@ -2355,19 +2289,6 @@ export class RunExecutionService {
 
     return true;
   }
-  private async appendQuotaRecovered(
-    tx: Db,
-    runId: string,
-    request: QuotaRequestState | undefined,
-  ): Promise<void> {
-    if (request === undefined) return;
-
-    await new RunEventsRepository(tx).append(runId, 'run.quota_recovered', {
-      generation: request.generation,
-      resumeAt: request.resumeAt,
-    });
-  }
-
   /**
    * The input of a later segment: the Run's current message in place of the
    * job's. Only the first segment applies follow-up rules (run-steering D3).
@@ -4040,7 +3961,7 @@ export class RunExecutionService {
         telemetry: assistantTelemetry,
       };
 
-      const finish = await this.finishRun({
+      const finish = await this.runSettlement.finishRun({
         userId: input.userId,
         runId: input.runId,
         status,
@@ -5358,7 +5279,7 @@ export class RunExecutionService {
           loggableError(failure),
         );
 
-        const finish = await this.finishRun({
+        const finish = await this.runSettlement.finishRun({
           userId: input.userId,
           runId: input.runId,
           status,
@@ -6629,7 +6550,7 @@ export class RunExecutionService {
                   ? { message: 'Run was cancelled.' }
                   : undefined;
 
-              const finish = await this.finishRun({
+              const finish = await this.runSettlement.finishRun({
                 userId: input.userId,
                 runId: input.runId,
                 status: settling,
@@ -8064,7 +7985,7 @@ export class RunExecutionService {
   private async finishRunWithoutCollector(
     input: FinishRunInput,
   ): Promise<FinishRunResult> {
-    const finish = await this.finishRun(input);
+    const finish = await this.runSettlement.finishRun(input);
     await this.postTurnWork.afterAssistantTurn(
       finish.assistantMessage,
       input.userId,
@@ -8198,304 +8119,6 @@ export class RunExecutionService {
   }
 
   /**
-   * Terminal bookkeeping with a tri-state outcome, so callers can tell an
-   * idempotent loss (another writer finished the run — read its status to
-   * decide what the turn means) from a swallowed DB error.
-   *
-   * When `assistantTurn` is supplied the message is persisted in THIS
-   * transaction, so "run is terminal" and "the answer is readable" become
-   * atomic (#261). They used to be two commits, and every reader that landed
-   * between them — a resume probe (204: no active run) followed by a history
-   * refetch (no assistant message) — lost the answer with nothing left to
-   * trigger another fetch.
-   *
-   * The coupling runs both ways, deliberately: a failure in ANY step here —
-   * not only the message write — now rolls back the whole turn, and since the
-   * deadman sweep EXPIRES a stranded run rather than re-running it, the
-   * streamed answer is then gone rather than merely unacknowledged. That is
-   * the accepted cost. What it replaces is worse: a run reporting an answer it
-   * never stored, equally unrecoverable and, unlike this, on the normal path.
-   */
-  private async finishRun(input: FinishRunInput): Promise<FinishRunResult> {
-    const finish = await this.commitFinishRun(input);
-
-    if (
-      finish.outcome === 'won' &&
-      finish.promoted !== undefined &&
-      this.runDispatch !== undefined
-    ) {
-      await this.dispatchPromotedRun(this.runDispatch, finish.promoted);
-    }
-
-    return finish;
-  }
-
-  /**
-   * Enqueue the Run a completion promoted, after its commit. `dispatch` fails
-   * that Run when the enqueue fails, which frees the Chat for the owner, and
-   * logs it; the completed Run behind it stays completed, so the error is not
-   * propagated.
-   */
-  private async dispatchPromotedRun(
-    dispatcher: Pick<RunDispatcher, 'dispatch'>,
-    job: RunJob,
-  ): Promise<void> {
-    try {
-      await dispatcher.dispatch(job);
-    } catch {
-      // Already logged and the promoted Run already failed by `dispatch`.
-    }
-  }
-
-  private async commitFinishRun(
-    input: FinishRunInput,
-  ): Promise<FinishRunResult> {
-    try {
-      return await retryAbortedTransaction(() =>
-        this.tenantDb.runAs(input.userId, (tx) =>
-          this.finishRunInTransaction(tx, input),
-        ),
-      );
-    } catch (error) {
-      this.logger.error(
-        `Failed to finish run ${input.runId}`,
-        loggableError(error),
-      );
-
-      // The whole turn rolled back, including an answer the user already
-      // watched stream. Atomicity is a guarantee about what readers can
-      // OBSERVE, not a reason to throw the answer away when the bookkeeping
-      // half is what failed — so salvage it in its own transaction, which is
-      // exactly what this path did before the two writes were joined. The run
-      // stays non-terminal either way (the single-flight admission path expires
-      // it on the chat's next message), so this can only add back a readable
-      // answer, never publish a terminal run without one.
-      return {
-        outcome: 'errored',
-        assistantMessage: await this.salvageAssistantMessage(input),
-      };
-    }
-  }
-
-  private async finishFinalCompaction(
-    tx: Db,
-    input: FinishRunInput,
-    run: Run,
-    compaction: Extract<BoundaryDelivery, { kind: 'final-compacted' }>,
-  ): Promise<Message> {
-    await this.finalizeAssistantTurnTelemetry(tx, input, run);
-
-    const message = await finalizeRunReply(tx, {
-      run,
-      status: 'completed',
-      attemptId: input.attemptId,
-      live: input.assistantTurn,
-      telemetry: input.synthesizedTurnTelemetry,
-      models: this.instanceConfig.config.models,
-    });
-
-    if (message === undefined) {
-      throw new Error('Final compaction has no assistant reply.');
-    }
-
-    await persistFirstEpochBaselines(tx, run, input);
-    await compaction.compaction.publishCheckpoint(tx, message);
-
-    await markCompactItemsDelivered(
-      tx,
-      compaction.commandItems,
-      input.userId,
-      input.runId,
-    );
-
-    return message;
-  }
-
-  /** Execute terminal bookkeeping within the caller's tenant transaction. */
-  private async finishRunInTransaction(
-    tx: Db,
-    input: FinishRunInput,
-  ): Promise<FinishRunResult> {
-    const runsRepo = new RunsRepository(tx);
-    let current: Run | undefined;
-
-    if (input.expectedQueueIdentity !== undefined) {
-      const [candidate] = await tx
-        .select()
-        .from(runs)
-        .where(and(eq(runs.id, input.runId), eq(runs.userId, input.userId)))
-        .limit(1);
-
-      if (
-        !candidate ||
-        !(await new ChatsRepository(tx).lock(candidate.chatId, input.userId))
-      ) {
-        return { outcome: 'lost', finalStatus: candidate?.status };
-      }
-
-      [current] = await tx
-        .select()
-        .from(runs)
-        .where(and(eq(runs.id, input.runId), eq(runs.userId, input.userId)))
-        .for('update');
-
-      if (
-        !current ||
-        isTerminalRunStatus(current.status) ||
-        current.finishedAt !== null ||
-        current.currentJobId !== input.expectedQueueIdentity.currentJobId ||
-        current.wakeGeneration !== input.expectedQueueIdentity.wakeGeneration
-      ) {
-        return { outcome: 'lost', finalStatus: current?.status };
-      }
-    }
-
-    let finalAssistantMessage: Message | undefined;
-
-    if (input.status === 'completed' && input.attemptId !== undefined) {
-      const finalRun =
-        current ?? (await runsRepo.findById(input.runId, input.userId));
-
-      if (finalRun?.kind === 'turn') {
-        const finalDelivery = await deliverPendingSteering(tx, {
-          run: { runId: input.runId, userId: input.userId },
-          attemptId: input.attemptId,
-          modelCompleted: input.modelCompleted,
-          live: input.assistantTurn,
-          telemetry: input.synthesizedTurnTelemetry,
-          models: this.instanceConfig.config.models,
-          deadWorkerAfterSeconds: workerDeadAfterSeconds(
-            this.instanceConfig.config,
-          ),
-          baselines: input,
-          finalAnswer: true,
-          stepBudgetUsed: input.stepBudgetUsed,
-          boundaryCompaction: input.boundaryCompaction,
-        });
-
-        if (
-          finalDelivery.kind !== 'cancelled' &&
-          finalDelivery.kind !== 'fenced' &&
-          (input.boundaryCompaction?.summary == null ||
-            finalDelivery.kind === 'nothing-pending')
-        ) {
-          await this.appendQuotaRecovered(tx, input.runId, input.quotaRequest);
-        }
-
-        if (finalDelivery.kind === 'delivered') {
-          return {
-            outcome: 'delivered',
-            assistantMessage: finalDelivery.closedReply,
-            delivery: finalDelivery,
-          };
-        }
-
-        if (finalDelivery.kind === 'final-compacted') {
-          finalAssistantMessage = await this.finishFinalCompaction(
-            tx,
-            input,
-            finalRun,
-            finalDelivery,
-          );
-        }
-      }
-    }
-
-    const finished = await runsRepo.markFinished(
-      input.runId,
-      input.userId,
-      input.status,
-      { error: input.error, attemptId: input.attemptId },
-    );
-
-    if (!finished) {
-      return this.handleLostFinish(tx, input, runsRepo);
-    }
-
-    return this.finishRunAfterDelivery({
-      tx,
-      input,
-      finished,
-      finalAssistantMessage,
-    });
-  }
-
-  private async finishRunAfterDelivery(context: {
-    tx: Db;
-    input: FinishRunInput;
-    finished: Run;
-    finalAssistantMessage: Message | undefined;
-  }): Promise<FinishRunResult> {
-    const { tx, input, finished, finalAssistantMessage } = context;
-
-    if (finalAssistantMessage === undefined) {
-      // Completeness reads the reply before the finalizer settles it.
-      await this.finalizeAssistantTurnTelemetry(tx, input, finished);
-    }
-
-    const assistantMessage =
-      finalAssistantMessage ??
-      (await finalizeRunReply(tx, {
-        run: finished,
-        status: input.status,
-        attemptId: input.attemptId,
-        live: input.assistantTurn,
-        telemetry: input.synthesizedTurnTelemetry,
-        models: this.instanceConfig.config.models,
-      }));
-
-    const events = new RunEventsRepository(tx);
-
-    // The cut this attempt's failed send left: the reply written above holds
-    // the kept parts and the notice, and this event names the dropped output
-    // (continue-after-broken-send D6). It precedes `model.completed` because
-    // the live bridge prunes the step's part starts at `model.completed`, so
-    // a cut arriving after it would survive in the live view until reload
-    // (design D7).
-    if (input.superseded !== undefined) {
-      await events.append(input.runId, 'model.superseded', input.superseded);
-    }
-
-    if (input.modelCompleted) {
-      await events.append(
-        input.runId,
-        'model.completed',
-        assistantMessage === undefined
-          ? input.modelCompleted
-          : { ...input.modelCompleted, telemetry: assistantMessage.usage },
-      );
-    }
-
-    // The baselines only the winning turn establishes live in the system
-    // prompt, so they ride this attempt-fenced transaction; a losing attempt
-    // can never freeze a prompt the winner never rendered.
-    if (input.status === 'completed' && finalAssistantMessage === undefined) {
-      await persistFirstEpochBaselines(tx, finished, input);
-    }
-
-    await events.append(input.runId, `run.${input.status}`, input.runPayload);
-
-    // A recorded cancellation means the owner asked to stop: nothing starts.
-    const promoted =
-      input.status === 'completed' &&
-      finished.cancelRequestedAt === null &&
-      this.runDispatch !== undefined
-        ? await promoteNextQueueItem(tx, {
-            completed: finished,
-            models: this.models,
-            enabledPermissionModes:
-              this.instanceConfig.config.tools.permissionModes,
-          })
-        : undefined;
-
-    return {
-      outcome: 'won',
-      assistantMessage,
-      promoted,
-    };
-  }
-
-  /**
    * Records the `native.result` of an MCP call that an interrupt stopped after
    * its dispatch, so a later retry of the call finds a result, not a bare
    * attempt. A failed write leaves the attempt, which a retry reads as unknown.
@@ -8517,109 +8140,6 @@ export class RunExecutionService {
         `Could not record the result of interrupted MCP call ${toolCallId}: ${error instanceof Error ? error.message : 'unknown'}`,
       );
     }
-  }
-
-  /** Finalizes usage completeness against owner-scoped Run and reply state. */
-  private async finalizeAssistantTurnTelemetry(
-    tx: Db,
-    input: Pick<
-      FinishRunInput,
-      'userId' | 'runId' | 'attemptId' | 'assistantTurn' | 'modelCompleted'
-    >,
-    run: Run | undefined,
-    assistantTurn: AssistantTurnWrite | undefined = input.assistantTurn,
-  ): Promise<void> {
-    // Telemetry-bearing writers share one object between the completed event
-    // and assistant turn, so finalizing the event's object finalizes both.
-    const telemetry = input.modelCompleted?.telemetry;
-
-    if (!telemetry) {
-      return;
-    }
-
-    await finalizeUsageCompleteness(tx, {
-      userId: input.userId,
-      runId: input.runId,
-      attemptId: input.attemptId,
-      run,
-      chatId: assistantTurn?.chatId ?? run?.chatId,
-      inReplyTo: assistantTurn?.inReplyTo ?? run?.messageId,
-      telemetry,
-    });
-  }
-
-  /**
-   * Another writer won the terminal transition. While the Run is terminal or
-   * still names this attempt, the attempt's live turn finalizes a reply left
-   * `running` under it, and after an expiry salvages what streamed; a newer
-   * attempt holding the live Run owns the reply, and a cancellation or an
-   * already-recorded answer intentionally gets nothing.
-   */
-  private async handleLostFinish(
-    tx: Db,
-    input: FinishRunInput,
-    runsRepo: RunsRepository,
-  ): Promise<FinishRunResult> {
-    const current = await runsRepo.findById(input.runId, input.userId);
-    const turn = input.assistantTurn;
-
-    const assistantMessage =
-      turn === undefined ||
-      current === undefined ||
-      (current.activeAttemptId !== input.attemptId &&
-        !isTerminalRunStatus(current.status))
-        ? undefined
-        : await this.persistAttemptTurn(
-            tx,
-            input,
-            current,
-            turn,
-            current.status === 'expired',
-          );
-
-    return {
-      outcome: 'lost',
-      finalStatus: current?.status,
-      assistantMessage,
-    };
-  }
-
-  /**
-   * Writes an attempt's live turn outside its own terminal transition, where
-   * `ownsLiveReply` admits it: onto a reply still `running` under this
-   * attempt, and when `salvage` also onto a missing reply or one this attempt
-   * dispatched that another writer settled.
-   */
-  private async persistAttemptTurn(
-    tx: Db,
-    input: Pick<
-      FinishRunInput,
-      'userId' | 'runId' | 'attemptId' | 'assistantTurn' | 'modelCompleted'
-    >,
-    run: Run | undefined,
-    turn: AssistantTurnWrite,
-    salvage: boolean,
-  ): Promise<Message | undefined> {
-    const messagesRepo = new MessagesRepository(tx);
-
-    const state = await messagesRepo.findTurnState(
-      turn.chatId,
-      input.userId,
-      turn.inReplyTo,
-    );
-
-    if (!ownsLiveReply(state.assistantMessage, input.attemptId, salvage)) {
-      return undefined;
-    }
-
-    await this.finalizeAssistantTurnTelemetry(tx, input, run, turn);
-
-    return persistReply(messagesRepo, state, {
-      chatId: turn.chatId,
-      inReplyTo: turn.inReplyTo,
-      parts: turn.parts,
-      usage: turn.telemetry,
-    });
   }
 
   /**
@@ -8742,40 +8262,6 @@ export class RunExecutionService {
         signal: input.abortSignal,
       },
     );
-  }
-
-  /** Best-effort standalone persist after the terminal transaction rolled back. */
-  private async salvageAssistantMessage(
-    input: Pick<
-      FinishRunInput,
-      'userId' | 'runId' | 'attemptId' | 'assistantTurn' | 'modelCompleted'
-    >,
-  ): Promise<Message | undefined> {
-    const turn = input.assistantTurn;
-
-    if (!turn) {
-      return undefined;
-    }
-
-    try {
-      return await this.tenantDb.runAs(input.userId, async (tx) => {
-        const run = await new RunsRepository(tx).findById(
-          input.runId,
-          input.userId,
-        );
-
-        // The terminal transaction rolled back: the reply still holds this
-        // attempt's `running` row unless a later attempt has reset it.
-        return this.persistAttemptTurn(tx, input, run, turn, true);
-      });
-    } catch (error) {
-      this.logger.error(
-        `Failed to salvage the assistant turn for run ${input.runId}`,
-        loggableError(error),
-      );
-
-      return undefined;
-    }
   }
 
   /**
@@ -9108,7 +8594,11 @@ export class RunExecutionService {
           (delivery.boundaryCompaction?.summary == null ||
             boundary.kind === 'nothing-pending')
         ) {
-          await this.appendQuotaRecovered(tx, input.run.runId, quotaRequest);
+          await this.runSettlement.appendQuotaRecovered(
+            tx,
+            input.run.runId,
+            quotaRequest,
+          );
         }
 
         return boundary;
@@ -9226,7 +8716,7 @@ export class RunExecutionService {
   ): Promise<BoundaryDelivery | 'stopped'> {
     const { skillCatalogFreeze } = input.quotaRequest?.baselines ?? {};
 
-    const finish = await this.finishRun({
+    const finish = await this.runSettlement.finishRun({
       userId: input.run.userId,
       runId: input.run.runId,
       attemptId: input.attemptId,
@@ -9988,7 +9478,7 @@ export class RunExecutionService {
         );
 
         if (input.quotaRequest?.resumeAt === 'preDispatch') {
-          await this.appendQuotaRecovered(
+          await this.runSettlement.appendQuotaRecovered(
             tx,
             input.run.runId,
             input.quotaRequest,
@@ -10104,7 +9594,11 @@ export class RunExecutionService {
       );
     }
 
-    await this.appendQuotaRecovered(tx, input.run.runId, input.quotaRequest);
+    await this.runSettlement.appendQuotaRecovered(
+      tx,
+      input.run.runId,
+      input.quotaRequest,
+    );
 
     const messagesRepo = new MessagesRepository(tx);
     const chatsRepo = new ChatsRepository(tx);

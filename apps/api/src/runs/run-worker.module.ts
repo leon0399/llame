@@ -25,6 +25,7 @@ import { AttemptContextPreparation } from './execution/attempt-context-preparati
 import { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 import { AttemptStagedContextService } from './execution/attempt-staged-context.service';
 import { PostTurnWork } from './execution/post-turn-work.service';
+import { RunSettlement } from './execution/run-settlement.service';
 import {
   RunExecutionService,
   RUN_MODEL_SWITCH_DECISION,
@@ -86,6 +87,7 @@ import { CompactionRunService } from './compaction-run.service';
     AttemptSkillCatalogs,
     AttemptContextPreparation,
     PostTurnWork,
+    RunSettlement,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],
