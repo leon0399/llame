@@ -23,7 +23,7 @@ import { MachineUnavailableError } from '../machines/machine-session-errors';
 import {
   formatMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import { readFsStatResult } from '../machines/machine-results';
 import { SkillCatalog, type SkillCatalogPort } from '../skills/skill-catalog';
 import {

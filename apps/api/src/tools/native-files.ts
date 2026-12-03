@@ -13,7 +13,7 @@ import { type Tool, type ToolContext, type ToolResult } from './types';
 import { resolveMachinePath } from '../machines/workspace-path';
 import { executeWebRead } from './web-read/execute';
 import { WEB_LOCATOR_IDENTITY } from './web-read/locator';
-import { type LocatorIdentity } from './locator-spelling';
+import { type LocatorIdentity } from '../locators/locator-spelling';
 import {
   readerByScheme,
   unknownSchemeResult,
@@ -21,7 +21,7 @@ import {
   type NativeCall,
 } from './locator-reader';
 import { executeMachineNative, rewriteNativeCallPath } from './machine-files';
-import { MACHINE_LOCATOR_IDENTITY } from '../machines/machine-locator';
+import { MACHINE_LOCATOR_IDENTITY } from '../locators/machine-locator';
 import { sshReadResolution } from './ssh';
 import { readArtifact } from './artifacts/artifact-reader';
 import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';

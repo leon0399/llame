@@ -19,7 +19,10 @@ import {
   type GitStateParams,
 } from '@workspace/machine-protocol';
 
-import { isMachineLocator, parseMachineLocator } from './machine-locator';
+import {
+  isMachineLocator,
+  parseMachineLocator,
+} from '../locators/machine-locator';
 import { ExecutorGitError } from './executor-git-error';
 import {
   askGit,

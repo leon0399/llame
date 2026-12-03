@@ -10,7 +10,7 @@ import { isSshLocator } from '../ssh/ssh-locator';
 import {
   formatMachineLocator,
   isMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import { bashWorkingDirectory } from './env';
 import {
   currentMachine,

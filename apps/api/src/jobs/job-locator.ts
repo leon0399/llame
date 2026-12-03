@@ -8,7 +8,7 @@ import {
 import {
   type LocatorIdentity,
   suffixSplitLocator,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 
 /**
  * The `job://` locator grammar (background-jobs "A job has a locator scoped to

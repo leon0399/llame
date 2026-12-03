@@ -6,7 +6,7 @@ import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import {
   BARE_NUMBER_NOTE,
   LISTING_RANGE_FORMS,

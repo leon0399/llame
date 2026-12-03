@@ -31,7 +31,7 @@ import {
   type LocatorIdentity,
   selectorRefusalMessage,
   type LocatorParseFailure,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 import { type ToolContext } from '../tools/types';
 
 /** The scheme this capability resolves; every other scheme fails closed. */

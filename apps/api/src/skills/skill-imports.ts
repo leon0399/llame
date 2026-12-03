@@ -7,7 +7,7 @@ import {
   isLocalImportTarget,
   MAX_IMPORT_HOPS,
 } from '../import-markers/import-markers';
-import { decodeRelativePath } from '../tools/locator-spelling';
+import { decodeRelativePath } from '../locators/locator-spelling';
 import { runTool } from '../tools/runner';
 import { type Tool, type ToolContext, type ToolResult } from '../tools/types';
 import {

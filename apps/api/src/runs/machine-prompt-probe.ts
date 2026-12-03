@@ -6,7 +6,7 @@
  */
 
 import { type MachineConnector } from '../machines/machine-connector.service';
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 import { readFsStatResult } from '../machines/machine-results';
 import { machineEnvelope } from './machine-attempt';
 

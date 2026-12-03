@@ -39,7 +39,7 @@ import {
 } from '@workspace/machine-protocol';
 
 import type { MachineConnector } from '../machines/machine-connector.service';
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 import {
   isNativeFailure,
   readFsListResult,

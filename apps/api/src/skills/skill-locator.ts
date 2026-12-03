@@ -12,7 +12,7 @@ import {
   type LocatorIdentity,
   selectorRefusalMessage,
   type LocatorParseFailure,
-} from '../tools/locator-spelling';
+} from '../locators/locator-spelling';
 
 /** The scheme this capability resolves; every other scheme fails closed. */
 export const SKILL_LOCATOR_SCHEME = 'skill';

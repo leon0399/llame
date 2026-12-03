@@ -23,7 +23,7 @@ import {
   MachineConnector,
   type MachineConnectorDeps,
 } from '../../machines/machine-connector.service';
-import { formatMachineLocator } from '../../machines/machine-locator';
+import { formatMachineLocator } from '../../locators/machine-locator';
 import {
   createProtocolPeer,
   type ProtocolPeerOptions,

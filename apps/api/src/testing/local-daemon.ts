@@ -25,7 +25,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Db } from '../db/tenant-db.service';
 import { createLocalChildTransportFactory } from '../machines/local-child-transport';
 import { MachineConnector } from '../machines/machine-connector.service';
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 import { processEnvironment } from '../tools/env';
 import { type ToolContext } from '../tools/types';
 import { DEFAULT_LOCAL_MACHINE_NAME } from './local-machine';

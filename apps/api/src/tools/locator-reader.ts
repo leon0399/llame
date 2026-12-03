@@ -1,7 +1,7 @@
 import { defineExtensionPoint } from '../features/extension-point';
 import { contributionsTo } from '../features/registry';
-import { LOCATOR_IDENTITY_POINT } from './locator-identity';
-import { type LocatorIdentity } from './locator-spelling';
+import { LOCATOR_IDENTITY_POINT } from '../locators/locator-identity';
+import { type LocatorIdentity } from '../locators/locator-spelling';
 import { type ToolContext, type ToolResult } from './types';
 
 /** The operation and path a native file tool call carries to a reader. */

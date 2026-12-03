@@ -14,7 +14,7 @@ import {
 import {
   formatMachineLocator,
   machinePrefix,
-} from '../../machines/machine-locator';
+} from '../../locators/machine-locator';
 import {
   readFsBytesResult,
   readFsReadResult,

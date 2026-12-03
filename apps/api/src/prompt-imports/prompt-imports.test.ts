@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { createPromptImportsItem } from '../chats/prompt-imports-item';
 import { KnowledgeFilesystemError } from '../knowledge/knowledge-filesystem';
-import { formatMachineLocator } from '../machines/machine-locator';
+import { formatMachineLocator } from '../locators/machine-locator';
 import { readLocatorSchemes } from '../tools/native-files';
 import { type ToolResult } from '../tools/types';
 import {

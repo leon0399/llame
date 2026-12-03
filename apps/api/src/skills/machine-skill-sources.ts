@@ -32,7 +32,7 @@ import type {
 import {
   MACHINE_SCHEME,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import {
   isNativeFailure,
   readFsListResult,

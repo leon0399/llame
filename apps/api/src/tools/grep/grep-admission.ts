@@ -21,7 +21,7 @@ import {
 } from '@workspace/native-file-tools';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { formatMachineLocator } from '../../machines/machine-locator';
+import { formatMachineLocator } from '../../locators/machine-locator';
 import {
   admitPermission,
   type CanonicalEvaluation,
@@ -29,12 +29,15 @@ import {
   admitDerivedCall,
 } from '../permissions/admit';
 import { GREP_SCOPES_FIELD } from '../permissions/declared-fields';
-import { isFileAlias } from '../file-alias';
+import { isFileAlias } from '../../locators/file-alias';
 import { projectNativeFilePath } from '../permissions/locator-projection';
 import { type EvaluatePermissionOptions } from '../permissions/types';
 import { grepScopeSourceOf } from './grep-scopes';
 import { hostLiteralStart } from './grep-scope-shape';
-import { authorityOf, type LocatorIdentity } from '../locator-spelling';
+import {
+  authorityOf,
+  type LocatorIdentity,
+} from '../../locators/locator-spelling';
 import { type ToolContext } from '../types';
 import {
   literalTargetPath,

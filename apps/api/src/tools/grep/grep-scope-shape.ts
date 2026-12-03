@@ -12,8 +12,8 @@ import {
   type GrepScope,
 } from '@workspace/native-file-tools';
 
-import { decodeRelativePath } from '../locator-spelling';
-import { isFileAlias } from '../file-alias';
+import { decodeRelativePath } from '../../locators/locator-spelling';
+import { isFileAlias } from '../../locators/file-alias';
 import {
   isWorkspaceRelative,
   machineWorkspaceRoot,

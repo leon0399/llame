@@ -44,7 +44,7 @@ import {
   retainedImageRecordSchema,
   retainedPdfRecordSchema,
 } from '../media/retained-media';
-import { decodeFileAlias, isFileAlias } from '../tools/file-alias';
+import { decodeFileAlias, isFileAlias } from '../locators/file-alias';
 import { readLocatorIdentity } from '../tools/native-files';
 
 import {

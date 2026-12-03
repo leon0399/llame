@@ -6,7 +6,7 @@
  * producer) purely to keep that file under its line budget.
  */
 
-import { MACHINE_NAME_PATTERN } from '../machines/machine-locator';
+import { MACHINE_NAME_PATTERN } from '../locators/machine-locator';
 import { loadPackagedTemplate } from '../prompts/template-engine';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 import type { AuthoredContextItemPart } from './context-item';

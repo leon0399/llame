@@ -13,7 +13,7 @@
  * other name was never bound.
  */
 
-import { MACHINE_NAME_PATTERN } from '../machine-locator';
+import { MACHINE_NAME_PATTERN } from '../../locators/machine-locator';
 
 /** Where a command writes: its success line, or its refusal. */
 export type MachinesCommandIo = {

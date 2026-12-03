@@ -1,6 +1,6 @@
 import { contribute } from '../features/extension-point';
 import { defineFeature } from '../features/feature';
-import { LOCATOR_IDENTITY_POINT } from '../tools/locator-identity';
+import { LOCATOR_IDENTITY_POINT } from '../locators/locator-identity';
 import { LOCATOR_READER_POINT } from '../tools/locator-reader';
 import { PROJECT_LOCATOR_IDENTITY } from './project-locator';
 import { readProjectResource } from './project-reader';

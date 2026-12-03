@@ -21,7 +21,7 @@ import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../machines/machine-locator';
+} from '../locators/machine-locator';
 import type { LoadedInstructionFile } from '../chats/instructions-item';
 import {
   instructionPage,

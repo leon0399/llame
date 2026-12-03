@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { LocatorIdentity } from './locator-spelling';
+import type { LocatorIdentity } from '../locators/locator-spelling';
 import type { LocatorReader } from './locator-reader';
 
 // The setup file installs the built-ins, so this loads fresh modules.
@@ -14,7 +14,7 @@ async function install(
     import('../features/extension-point.js'),
     import('../features/feature.js'),
     import('../features/registry.js'),
-    import('./locator-identity.js'),
+    import('../locators/locator-identity.js'),
     import('./locator-reader.js'),
   ]);
 

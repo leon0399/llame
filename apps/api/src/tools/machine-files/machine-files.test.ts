@@ -12,7 +12,7 @@ import { BashJobRegistry } from '../../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../../jobs/bash-job-registry-run-stage.service';
 import { type Db } from '../../db/tenant-db.service';
 import { MachineConnector } from '../../machines/machine-connector.service';
-import { parseMachineLocator } from '../../machines/machine-locator';
+import { parseMachineLocator } from '../../locators/machine-locator';
 import { type MachineStatusView } from '../../machines/machines-status';
 import { NativeFilesRepository } from '../../runs/native-files-repository';
 import { RunEventsRepository } from '../../runs/runs-repository';

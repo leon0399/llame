@@ -1,14 +1,11 @@
 import { defineExtensionPoint } from '../features/extension-point';
 import { contributionsTo } from '../features/registry';
-import {
-  MACHINE_LOCATOR_IDENTITY,
-  MACHINE_SCHEME,
-} from '../machines/machine-locator';
+import { MACHINE_LOCATOR_IDENTITY, MACHINE_SCHEME } from './machine-locator';
 import { type LocatorIdentity } from './locator-spelling';
 
 /**
- * Where features add locator grammars, one pure identity per scheme. `read`
- * owns the point: permissions, readers, grep, and prompt imports each derive
+ * Where features add locator grammars, one pure identity per scheme. The
+ * grammar module owns the point: permissions, readers, grep, and prompt imports each derive
  * their scheme facts from what is contributed and keep their own policy. A
  * scheme nobody contributed is unknown, which every consumer fails closed on.
  */

@@ -550,6 +550,10 @@ recorded as derived. Why:
 [Tools register through an internal SDK](docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md);
 remaining work: [#1489](https://github.com/usestead/stead/issues/1489).
 
+The locator grammar (`src/locators/`: spelling, identity, path encoding, `file:`
+alias, and the `machine://` grammar) owns `LOCATOR_IDENTITY_POINT`. It imports
+no tool and no capability module; `read` owns only the reader point.
+
 ## 14. Provider and model configuration
 
 Installation Credentials use encrypted storage. Typed provider and header

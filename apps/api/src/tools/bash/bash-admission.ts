@@ -1,6 +1,6 @@
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { isMachineLocator } from '../../machines/machine-locator';
+import { isMachineLocator } from '../../locators/machine-locator';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,

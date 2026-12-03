@@ -20,7 +20,7 @@ import {
 } from '@workspace/runtime-safety';
 
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
-import { formatMachineLocator } from '../../machines/machine-locator';
+import { formatMachineLocator } from '../../locators/machine-locator';
 import {
   measureToolResultForModel,
   renderToolResultForSpill,
