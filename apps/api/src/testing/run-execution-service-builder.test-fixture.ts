@@ -6,6 +6,7 @@
  */
 
 import {
+  AttemptContextPreparation,
   AttemptSkillCatalogs,
   AttemptStagedContextService,
   RunExecutionService,
@@ -13,13 +14,20 @@ import {
 
 type ConstructorArguments = ConstructorParameters<typeof RunExecutionService>;
 
+type PreparationArguments = ConstructorParameters<
+  typeof AttemptContextPreparation
+>;
+
 /**
  * Each field takes the type of the constructor parameter it is named for,
- * indexed by position. `attemptStagedContext` (position 17) and
- * `attemptSkillCatalogs` (position 18) have no field: the builder constructs
- * them from `instanceConfig`, `memory`, `recencyDigest`, `skillCatalog`, and
- * `machineConnector`, so the services share those instances. `skillCatalog` is
- * consumed only by `AttemptSkillCatalogs`, so it takes that constructor's type.
+ * indexed by position. `attemptContextPreparation` (position 13) and
+ * `attemptSkillCatalogs` (position 14) have no field: the builder constructs
+ * them, and `AttemptStagedContextService` they share, from `instanceConfig`,
+ * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
+ * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
+ * `machineConnector`, so the services share those instances. The fields only
+ * `AttemptContextPreparation` consumes take that constructor's types, and
+ * `skillCatalog` takes `AttemptSkillCatalogs`'s.
  */
 type RunExecutionDependencies = {
   tenantDb: ConstructorArguments[0];
@@ -34,33 +42,46 @@ type RunExecutionDependencies = {
   queryEmbedder: ConstructorArguments[8];
   permissionPolicy: ConstructorArguments[9];
   models: ConstructorArguments[10];
-  systemPrompts: ConstructorArguments[11];
-  personalization: ConstructorArguments[12];
-  knowledgeCandidates: ConstructorArguments[13];
-  mcpRuntime: ConstructorArguments[14];
-  memory: ConstructorArguments[15];
-  recencyDigest: ConstructorArguments[16];
-  dynamicToolResolver?: ConstructorArguments[19];
-  workspaceMcp?: ConstructorArguments[20];
-  inRunProducer?: ConstructorArguments[21];
-  machineConnector?: ConstructorArguments[22];
-  machinesStatus?: ConstructorArguments[23];
-  sshClientFactory?: ConstructorArguments[24];
-  executorGit?: ConstructorArguments[25];
-  decisions?: ConstructorArguments[26];
-  gitProducer?: ConstructorArguments[27];
-  gitSnapshots?: ConstructorArguments[28];
-  runDispatch?: ConstructorArguments[29];
-  segmentAborts?: ConstructorArguments[30];
-  bashJobs?: ConstructorArguments[31];
-  runWait?: ConstructorArguments[32];
-  jobNoticeRuns?: ConstructorArguments[33];
-  decideModelSwitch?: ConstructorArguments[34];
+  systemPrompts: PreparationArguments[3];
+  personalization: PreparationArguments[4];
+  knowledgeCandidates: PreparationArguments[5];
+  mcpRuntime: PreparationArguments[6];
+  memory: ConstructorArguments[11];
+  recencyDigest: ConstructorArguments[12];
+  dynamicToolResolver?: ConstructorArguments[15];
+  workspaceMcp?: ConstructorArguments[16];
+  inRunProducer?: ConstructorArguments[17];
+  machineConnector?: ConstructorArguments[18];
+  machinesStatus?: ConstructorArguments[19];
+  sshClientFactory?: ConstructorArguments[20];
+  executorGit?: ConstructorArguments[21];
+  decisions?: ConstructorArguments[22];
+  gitProducer?: ConstructorArguments[23];
+  gitSnapshots?: ConstructorArguments[24];
+  runDispatch?: ConstructorArguments[25];
+  segmentAborts?: ConstructorArguments[26];
+  bashJobs?: ConstructorArguments[27];
+  runWait?: ConstructorArguments[28];
+  jobNoticeRuns?: ConstructorArguments[29];
+  decideModelSwitch?: ConstructorArguments[30];
 };
 
 export function buildRunExecutionService(
   dependencies: RunExecutionDependencies,
 ): RunExecutionService {
+  const attemptStagedContext = new AttemptStagedContextService(
+    dependencies.instanceConfig,
+    dependencies.memory,
+    dependencies.recencyDigest,
+    dependencies.machineConnector,
+  );
+
+  const attemptSkillCatalogs = new AttemptSkillCatalogs(
+    dependencies.instanceConfig,
+    dependencies.skillCatalog,
+    dependencies.machineConnector,
+  );
+
   return new RunExecutionService(
     dependencies.tenantDb,
     dependencies.compaction,
@@ -73,23 +94,22 @@ export function buildRunExecutionService(
     dependencies.queryEmbedder,
     dependencies.permissionPolicy,
     dependencies.models,
-    dependencies.systemPrompts,
-    dependencies.personalization,
-    dependencies.knowledgeCandidates,
-    dependencies.mcpRuntime,
     dependencies.memory,
     dependencies.recencyDigest,
-    new AttemptStagedContextService(
+    new AttemptContextPreparation(
+      dependencies.tenantDb,
       dependencies.instanceConfig,
+      dependencies.models,
+      dependencies.systemPrompts,
+      dependencies.personalization,
+      dependencies.knowledgeCandidates,
+      dependencies.mcpRuntime,
       dependencies.memory,
-      dependencies.recencyDigest,
-      dependencies.machineConnector,
+      attemptStagedContext,
+      attemptSkillCatalogs,
+      dependencies.workspaceMcp,
     ),
-    new AttemptSkillCatalogs(
-      dependencies.instanceConfig,
-      dependencies.skillCatalog,
-      dependencies.machineConnector,
-    ),
+    attemptSkillCatalogs,
     dependencies.dynamicToolResolver,
     dependencies.workspaceMcp,
     dependencies.inRunProducer,
