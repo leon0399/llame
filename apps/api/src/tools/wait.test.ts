@@ -5,8 +5,10 @@ import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { ChatsRepository } from '../chats/chats-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
-import { buildWaitResult, WAIT_NOT_STARTED, waitTool } from './wait';
-import { WAIT_SUSPENSION } from './wait-suspension';
+import { waitTool } from './wait';
+import { buildWaitResult } from '../runs/run-wait-completion';
+import { WAIT_NOT_STARTED } from '../runs/run-wait-suspension';
+import { WAIT_SUSPENSION } from '../runs/run-wait-suspension';
 import { type ToolContext } from './types';
 
 const TX: Db = drizzle.mock();

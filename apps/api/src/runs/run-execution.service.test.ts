@@ -307,7 +307,7 @@ import {
   type QuotaRequestState,
 } from './quota-wake-projection';
 import { waitTool } from '../tools/wait';
-import { WAIT_SUSPENSION } from '../tools/wait-suspension';
+import { WAIT_SUSPENSION } from './run-wait-suspension';
 
 /**
  * classifyAbortedRun unit tests (durable-run-workers D7): the in-process

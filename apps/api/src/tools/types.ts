@@ -1,4 +1,4 @@
-import { type WaitRequest } from './wait-suspension';
+import { type WaitRequest } from '../runs/run-wait-suspension';
 import { type ToolResult, type UnknownRecord } from '@workspace/runtime-safety';
 import { type z } from 'zod';
 

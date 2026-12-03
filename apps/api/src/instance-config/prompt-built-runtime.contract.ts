@@ -99,6 +99,10 @@ import '../tools/chat-read';
 // the web-read executor, which loads the web-read refusals at import.
 import '../tools/native-files';
 
+// Same proof for `runs/prompts/*.md`: the wait suspension module renders its
+// not-started notice at import.
+import '../runs/run-wait-suspension';
+
 // Same proof for `decisions/prompts/*.md`: `decisions/decisions.service` renders
 // the relevance criteria and untrusted-state instruction at import.
 import '../decisions/decisions.service';
