@@ -6,14 +6,14 @@ import {
 } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService } from '../../db/tenant-db.service';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { QUEUE, type Queue } from '../queue/queue';
-import { CHUNKER_VERSION } from './chat/conversation-chunker';
+} from '../../instance-config/instance-config.service';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { QUEUE, type Queue } from '../../queue/queue';
+import { CHUNKER_VERSION } from '../chat/conversation-chunker';
 import {
   SEARCH_REINDEX_QUEUE,
   SEARCH_SWEEP_BATCH,
@@ -21,11 +21,11 @@ import {
   SEARCH_SWEEP_QUEUE,
   type SearchReindexJob,
 } from './reindex-queues';
-import { isFunctionOwnedByBypassRlsRole } from './discovery-provisioning';
-import { findEmbeddingBinding } from './embedding-binding-ledger';
-import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
-import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
-import { SearchIndexService } from './search-index.service';
+import { isFunctionOwnedByBypassRlsRole } from '../discovery-provisioning';
+import { findEmbeddingBinding } from '../embedding-bindings/embedding-binding-ledger';
+import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
+import { SearchReindexDispatchService } from '../search-reindex-dispatch.service';
+import { SearchIndexService } from '../search-index.service';
 
 /** One discovered chat identifier a sweep branch enqueues work for. */
 type SweepRow = { chat_id: string; owner_user_id: string };

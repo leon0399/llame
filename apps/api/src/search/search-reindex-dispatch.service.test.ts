@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 
 import { type Queue } from '../queue/queue';
-import { SEARCH_REINDEX_QUEUE } from './reindex-queues';
+import { SEARCH_REINDEX_QUEUE } from './reindex/reindex-queues';
 import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
 
 function fakeQueue(overrides: {

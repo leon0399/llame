@@ -5,7 +5,7 @@ import {
   type InstanceConfigReader,
 } from '../instance-config/instance-config.service';
 import { QUEUE, type Queue } from '../queue/queue';
-import { SEARCH_EMBED_QUEUE } from './reindex-queues';
+import { SEARCH_EMBED_QUEUE } from './reindex/reindex-queues';
 
 export type ChatEmbedDispatcher = Pick<
   SearchEmbedDispatchService,

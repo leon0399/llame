@@ -27,21 +27,21 @@
 import { Logger } from '@nestjs/common';
 import { Test, type TestingModule } from '@nestjs/testing';
 
-import { TenantDbService } from '../db/tenant-db.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { QUEUE } from '../queue/queue';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { QUEUE } from '../../queue/queue';
 import {
   SEARCH_REINDEX_QUEUE,
   SEARCH_SWEEP_CRON,
   SEARCH_SWEEP_QUEUE,
   type SearchReindexJob,
 } from './reindex-queues';
-import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
-import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
+import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
+import { SearchReindexDispatchService } from '../search-reindex-dispatch.service';
 import { SearchReindexWorker } from './search-reindex.worker';
-import { SearchIndexService } from './search-index.service';
+import { SearchIndexService } from '../search-index.service';
 
 type ProvisioningRow = {
   bypass?: boolean;

@@ -5,11 +5,11 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService } from '../../db/tenant-db.service';
 import {
   type InstanceConfigReader,
   InstanceConfigService,
-} from '../instance-config/instance-config.service';
+} from '../../instance-config/instance-config.service';
 import {
   findEmbeddingBinding,
   listUndeclaredBindingKeys,

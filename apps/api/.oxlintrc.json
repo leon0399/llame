@@ -58,7 +58,7 @@
         "src/runs/runs-worker.service.ts",
         "src/runs/runs.controller.ts",
         "src/search/search-embed.worker.ts",
-        "src/search/search-reindex.worker.ts",
+        "src/search/reindex/search-reindex.worker.ts",
         "src/tools/runner.ts"
       ],
       "rules": {

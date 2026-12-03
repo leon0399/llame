@@ -1,4 +1,4 @@
-import { CredentialResolver } from '../credential-store/credential-resolver';
+import { CredentialResolver } from '../../credential-store/credential-resolver';
 /**
  * SearchReindexWorker.runEmbedBacklogSweep on a live DB (RLS), chat-search-
  * embeddings design D1/D6/D14: the sweep's embed-discovery branch must gate
@@ -18,19 +18,22 @@ import { sql } from 'drizzle-orm';
 import postgres from 'postgres';
 import { z } from 'zod';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { QUEUE } from '../queue/queue';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import {
+  ChatsRepository,
+  MessagesRepository,
+} from '../../chats/chats-repository';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { type EmbeddingModelCatalogEntry } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { QUEUE } from '../../queue/queue';
 import { type UnknownRecord } from '@workspace/runtime-safety';
-import { type EmbeddingBackend } from './core';
-import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
-import { SearchEmbedWorker } from './search-embed.worker';
-import { SearchIndexService } from './search-index.service';
-import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
+import { type EmbeddingBackend } from '../core';
+import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
+import { SearchEmbedWorker } from '../search-embed.worker';
+import { SearchIndexService } from '../search-index.service';
+import { SearchReindexDispatchService } from '../search-reindex-dispatch.service';
 import { SearchReindexWorker } from './search-reindex.worker';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];

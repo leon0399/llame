@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 
 import { QUEUE, type Queue } from '../queue/queue';
-import { SEARCH_REINDEX_QUEUE } from './reindex-queues';
+import { SEARCH_REINDEX_QUEUE } from './reindex/reindex-queues';
 
 export type ChatReindexDispatcher = Pick<
   SearchReindexDispatchService,
