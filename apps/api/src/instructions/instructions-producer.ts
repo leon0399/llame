@@ -69,7 +69,7 @@ import {
   nativeReadTool,
   nativeWriteTool,
 } from '../tools/native-files';
-import { isFileAlias } from '../tools/permissions/file-alias';
+import { isFileAlias } from '../tools/file-alias';
 import type { ToolResult } from '../tools/types';
 import { enterWorkspaceTool } from '../tools/workspace';
 import {

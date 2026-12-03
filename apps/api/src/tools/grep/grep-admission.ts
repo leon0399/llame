@@ -34,7 +34,7 @@ import {
   readDecision,
 } from '../permissions/admit';
 import { GREP_SCOPES_FIELD } from '../permissions/declared-fields';
-import { isFileAlias } from '../permissions/file-alias';
+import { isFileAlias } from '../file-alias';
 import {
   nativeFileProjection,
   projectNativeFilePath,
