@@ -546,8 +546,9 @@ the installed points; it asks for a declared behaviour, never a tool's id or
 module. `pnpm lint:boundaries` enforces this with `core-imports-no-tool`, whose
 list of remaining edges only shrinks. A call one tool makes on another tool's
 authority is admitted as that tool's call through `permissions/admit.ts` and
-recorded as derived. Target shape and status:
-[docs/development/tool-sdk.md](docs/development/tool-sdk.md).
+recorded as derived. Why:
+[Tools register through an internal SDK](docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md);
+remaining work: [#1489](https://github.com/usestead/stead/issues/1489).
 
 ## 14. Provider and model configuration
 

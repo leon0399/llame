@@ -8,8 +8,6 @@ Contributor documentation. Not served to the assistant.
   fixture runbook for the production compaction request.
 - [Code quality gates](code-quality-targets.md): enforced ceilings, the
   command that owns each, and how their findings are handled.
-- [Internal tool SDK](tool-sdk.md): how tools and features register, the
-  target shape, and what has shipped.
 - [Runtime and package manager](runtime-and-package-manager.md): why Node and
   pnpm, and the pnpm workspace contracts.
 - [Mutation gate redesign](mutation-gate-redesign.md): design record for the

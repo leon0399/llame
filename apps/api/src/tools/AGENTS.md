@@ -1,9 +1,9 @@
 # apps/api/src/tools
 
-Tools and the tools runtime. Tools register through the internal tool SDK;
-its target shape and status are in
-[docs/development/tool-sdk.md](../../../../docs/development/tool-sdk.md), its
-invariants in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
+Tools and the tools runtime. Tools register through the internal tool SDK
+([why](../../../../docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md);
+remaining work on [#1489](https://github.com/usestead/stead/issues/1489)); its
+invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
 
 ## Adding a tool
 
