@@ -48,15 +48,21 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - uses: ./.github/actions/setup-rust
+      # The API starts the stead-machine binary (playwright.config.ts).
+      - uses: ./.github/actions/machine-daemon
 
       # Host runner (not the Playwright image): this suite boots a throwaway
       # Postgres through the Docker CLI, which a container job cannot reach.
       - run: pnpm exec playwright install --with-deps chromium
 
       # Boots db + api + worker + the mock model server, builds and starts the
-      # production web app, then drives Chromium against the real stack.
-      - run: pnpm test:e2e
+      # production web app, then drives Chromium against the real stack. This
+      # is `pnpm test:e2e` with `machine` excluded from the build: the daemon
+      # is already in place, and turbo never caches its build, so the root
+      # script would compile it again.
+      - run: |
+          pnpm exec turbo run build --filter='api^...' --filter='!machine' --concurrency=1
+          pnpm exec playwright test
 
       - if: ${{ !cancelled() && hashFiles('test-results/junit.xml') != '' }}
         uses: ./.github/actions/upload-test-results

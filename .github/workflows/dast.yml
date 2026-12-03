@@ -92,9 +92,12 @@ jobs:
         with:
           turbo-cache: dast-build
 
-      - uses: ./.github/actions/setup-rust
-
-      - run: pnpm exec turbo run build --filter=api... --concurrency=1
+      # `machine` is excluded: the API starts the daemon only when a request
+      # reaches a Machine, and the artifact below ships no daemon, so the
+      # stack has never had one. `--only` is needed because api#build's
+      # `^build` edge would otherwise pull machine#build back in despite the
+      # `!machine` filter; the edges among the selected packages remain.
+      - run: pnpm exec turbo run build --filter='api...' --filter='!machine' --only --concurrency=1
 
       # The API and the workspace packages it imports from dist/.
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
