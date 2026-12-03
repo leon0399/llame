@@ -30,7 +30,7 @@ export function createRewriteAdapter(
       ? undefined
       : compileRegexMatcher(
           config.pathPattern,
-          `tools.webAdapters.rewrites.${config.id}.pathPattern`,
+          `tools.webAdapters.${config.id}.pathPattern`,
         );
 
   return {

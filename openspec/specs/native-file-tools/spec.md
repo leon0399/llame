@@ -2041,9 +2041,10 @@ promise that two reads of the same URL return the same text.
 ### Requirement: Web adapter contract is ordered, admitted, and fallible
 
 The adapter list is code-owned and ordered. With no `tools.webAdapters` setting, the system MUST enable every
-built-in adapter. The Operator can disable built-in adapters, configure the `github` and `discourse`
-adapters, and declare rewrite routes. The Operator can set `tools.webAdapters` to `false` to enable no
-adapter. The system MUST try a declared rewrite route before the built-in adapters.
+built-in adapter. The operator can set a built-in name to `false` to turn that adapter off. The operator can
+give settings to the `github` and `discourse` adapters. The operator can declare a rewrite route under a new
+name with `use`. The operator can set `tools.webAdapters` to `false` to enable no adapter. The system MUST try
+a declared rewrite route before the built-in adapters.
 
 Each adapter MUST provide a pure synchronous `match` over the canonical source URL, a stable `id`, and one
 route kind: `native` or `rewrite`. A native route MUST contact only fixed first-party origins. A rewrite
