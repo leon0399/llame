@@ -95,7 +95,6 @@ import {
 import {
   isReasoningPart,
   isTextPart,
-  partsToText,
   projectStoredReplyParts,
   userPartsToModelContent,
   type ModelRequestContext,
@@ -363,8 +362,6 @@ import { type GitObservation } from '../git-state/git-state-view';
 
 import { refreshTurnGit, type TurnGit } from './turn-git';
 
-import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
-
 import {
   aggregateTurnTelemetry,
   type TurnTelemetry,
@@ -492,6 +489,7 @@ import { AttemptSkillActivation } from './execution/attempt-skill-activation.ser
 import { AttemptGitObservation } from './execution/attempt-git-observation.service';
 import { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
 import { RunSuspension } from './execution/run-suspension.service';
+import { CompactionBoundary } from './execution/compaction-boundary.service';
 
 import {
   RunSettlement,
@@ -501,7 +499,13 @@ import {
 
 import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
 
-import { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
+import { boundaryCompactionPlan } from './compaction-boundary-plan';
+
+import {
+  NATIVE_MUTATION_ABORT_REASON,
+  expiredRunMessage,
+  classifyAbortedRun,
+} from './run-abort-classification';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -532,7 +536,17 @@ export { CompactionCheckpoints } from './execution/compaction-checkpoints.servic
 
 export { RunSuspension } from './execution/run-suspension.service';
 
+export { CompactionBoundary } from './execution/compaction-boundary.service';
+
 export { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
+
+export {
+  RUN_TIMEOUT_ABORT_REASON,
+  RUN_CEILING_ABORT_REASON,
+  NATIVE_MUTATION_ABORT_REASON,
+  expiredRunMessage,
+  classifyAbortedRun,
+} from './run-abort-classification';
 
 export { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -663,23 +677,6 @@ export type PreparedAttemptContext = ModelRequestContext & {
   untitled: boolean;
 };
 
-function boundaryCompactionPlan(
-  context: PreparedAttemptContext,
-  triggeringUserSeq: number,
-): (CompactionPlan & { uptoSeq: number }) | null {
-  const { historyRows: rows, latestCheckpoint } = context;
-
-  const plan = planCompactionCheckpoint({
-    rows: toStoredMessages(rows),
-    boundarySeq: latestCheckpoint?.absorbedThroughSeq ?? 0,
-    triggeringUserSeq: triggeringUserSeq + 1,
-  });
-
-  return plan === null
-    ? null
-    : { ...plan, uptoSeq: Math.max(0, ...rows.map((row) => row.seq)) + 1 };
-}
-
 type CompactionTriggerInput = {
   run: ExecuteRunInput;
   prepared: PreparedExecutionContext;
@@ -747,13 +744,6 @@ function startsAutomaticCompaction(
   wakeCompaction: boolean,
 ): boolean {
   return firstSegment && !wakeCompaction;
-}
-
-function completesBoundaryCompaction(
-  status: TerminalRunStatus,
-  wakeCompaction: boolean,
-): boolean {
-  return status === 'completed' && !wakeCompaction;
 }
 
 /** The assembled context+tools an execution attempt runs against. */
@@ -1038,35 +1028,6 @@ function callAbortSignal(
 
 const noNextCall: AttemptRun['nextCall'] = () => undefined;
 
-/**
- * AbortSignal.abort(reason) tag for the worker's own in-process wall-clock
- * timeout (design D7 mechanism 1). Both a timeout and a user-requested cancel
- * (RunAbortRegistry.abort(), no reason) share the same AbortController/signal
- * plumbing — this is how classifyAbortedRun tells them apart so only a
- * timeout is recorded as run.expired, never run.cancelled.
- */
-export const RUN_TIMEOUT_ABORT_REASON = 'run-timeout';
-
-/**
- * AbortSignal.abort(reason) tag for the worker's execution ceiling — the
- * substrate bound a run reaches when no budget is configured. It settles as
- * `expired` exactly like a budget overrun, but its message names the ceiling,
- * never a budget the operator did not configure.
- */
-export const RUN_CEILING_ABORT_REASON = 'run-ceiling';
-export const NATIVE_MUTATION_ABORT_REASON = 'native-mutation-unknown';
-
-/**
- * The terminal message for an expired run, chosen from the abort REASON
- * rather than the status: both reasons settle as run.expired, but only a
- * configured budget may be named in the message.
- */
-export function expiredRunMessage(signal: AbortSignal | undefined): string {
-  return signal?.reason === RUN_CEILING_ABORT_REASON
-    ? 'Run reached the 23 h 55 m execution ceiling.'
-    : 'Run timed out: exceeded its wall-clock budget.';
-}
-
 function terminalStatus(
   signal: AbortSignal | undefined,
   finishReason: string,
@@ -1079,24 +1040,6 @@ function terminalStatus(
   if (stopped === 'cancel') return 'cancelled';
 
   return 'completed';
-}
-
-/**
- * Classify an aborted run's terminal status from the signal that aborted it:
- * a worker-side wall-clock timeout is run.expired; any other abort (a user
- * cancel, a superseding retry) is run.cancelled. Exported standalone — pure
- * and DB-free — so the tagging is unit-testable without the full executeRun
- * path.
- */
-export function classifyAbortedRun(
-  signal: AbortSignal | undefined,
-): 'cancelled' | 'expired' | 'failed' {
-  if (signal?.reason === NATIVE_MUTATION_ABORT_REASON) return 'failed';
-
-  return signal?.reason === RUN_TIMEOUT_ABORT_REASON ||
-    signal?.reason === RUN_CEILING_ABORT_REASON
-    ? 'expired'
-    : 'cancelled';
 }
 
 /**
@@ -1280,6 +1223,7 @@ export class RunExecutionService {
     private readonly gitObservation: AttemptGitObservation,
     private readonly compactionCheckpoints: CompactionCheckpoints,
     private readonly runSuspension: RunSuspension,
+    private readonly compactionBoundary: CompactionBoundary,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1370,6 +1314,13 @@ export class RunExecutionService {
     input: Parameters<RunSettlement['settleTerminalRun']>[0],
   ): ReturnType<RunSettlement['settleTerminalRun']> {
     return this.runSettlement.settleTerminalRun(input);
+  }
+
+  recordModelRetry(
+    input: Parameters<CompactionBoundary['recordModelRetry']>[0],
+    retry: Parameters<CompactionBoundary['recordModelRetry']>[1],
+  ): ReturnType<CompactionBoundary['recordModelRetry']> {
+    return this.compactionBoundary.recordModelRetry(input, retry);
   }
 
   suspendCompactionForQuota(
@@ -1491,33 +1442,6 @@ export class RunExecutionService {
       runPayload: { status, message },
       error: { message },
     });
-  }
-
-  async recordModelRetry(
-    input: { runId: string; chatId: string; userId: string; attemptId: string },
-    retry: ModelRequestRetry,
-  ): Promise<void> {
-    await retryRunTransaction(() =>
-      this.tenantDb.runAs(input.userId, async (tx) => {
-        if (
-          !(await new RunRowFenceRepository(tx).lockForDelivery(
-            input.runId,
-            input.userId,
-            input.attemptId,
-          ))
-        )
-          throw new RunNotRunnableError(input.runId);
-
-        if (!(await new ChatsRepository(tx).lock(input.chatId, input.userId)))
-          throw new RunNotRunnableError(input.runId);
-
-        await new RunEventsRepository(tx).append(
-          input.runId,
-          'model.retrying',
-          retry,
-        );
-      }),
-    );
   }
 
   private async readQuotaClaim(
@@ -4554,7 +4478,7 @@ export class RunExecutionService {
           stopCause === 'compact' ||
           automaticCompactionAtBoundary ||
           extra.stoppedCalls !== undefined
-            ? await this.prepareQuotaBoundary({
+            ? await this.compactionBoundary.prepareQuotaBoundary({
                 resumeAt: 'boundary',
                 quotaParts: () => assistantPartCollector.parts(),
                 quotaAssistantTurn: () => ({
@@ -5993,39 +5917,40 @@ export class RunExecutionService {
                 ? classifyAbortedRun(input.abortSignal)
                 : requestedStatus;
 
-              const terminalBoundary = await this.prepareTerminalQuotaBoundary({
-                status: initialStatus,
-                wakeCompaction,
-                quotaParts: () => assistantPartCollector.parts(),
-                quotaAssistantTurn: () => ({
-                  chatId: input.chatId,
-                  inReplyTo: input.userMessage.id,
-                  parts: assistantPartCollector.parts(),
-                  telemetry: buildAssistantTelemetry(
-                    finishReason,
-                    'aborted',
-                    segmentSteps,
-                  ),
-                }),
-                quotaRequest,
-                run: input,
-                attemptId,
-                context: attemptContext,
-                prepared,
-                effort,
-                media,
-                workspaceRoot,
-                replyParts: assistantPartCollector
-                  .parts()
-                  .slice(continued?.parts.length ?? 0),
-                keptPartCount: continued?.parts.length ?? 0,
-                stepBudgetUsed: boundaryStepBudgetUsed({
-                  stepBudgetOffset,
-                  stepBase,
-                  stepsStarted,
-                  wakeStepOffset,
-                }),
-              });
+              const terminalBoundary =
+                await this.compactionBoundary.prepareTerminalQuotaBoundary({
+                  status: initialStatus,
+                  wakeCompaction,
+                  quotaParts: () => assistantPartCollector.parts(),
+                  quotaAssistantTurn: () => ({
+                    chatId: input.chatId,
+                    inReplyTo: input.userMessage.id,
+                    parts: assistantPartCollector.parts(),
+                    telemetry: buildAssistantTelemetry(
+                      finishReason,
+                      'aborted',
+                      segmentSteps,
+                    ),
+                  }),
+                  quotaRequest,
+                  run: input,
+                  attemptId,
+                  context: attemptContext,
+                  prepared,
+                  effort,
+                  media,
+                  workspaceRoot,
+                  replyParts: assistantPartCollector
+                    .parts()
+                    .slice(continued?.parts.length ?? 0),
+                  keptPartCount: continued?.parts.length ?? 0,
+                  stepBudgetUsed: boundaryStepBudgetUsed({
+                    stepBudgetOffset,
+                    stepBase,
+                    stepsStarted,
+                    wakeStepOffset,
+                  }),
+                });
 
               if (terminalBoundary === 'quota') {
                 stopCause = 'quota';
@@ -6283,55 +6208,6 @@ export class RunExecutionService {
       permissionMode,
       this.instanceConfig.config.tools.permissionModes,
     );
-  }
-
-  /**
-   * The attempt model as the epoch media window sees it (pdf-media D5): its
-   * declared input, its window, and the configured output reserve the fit
-   * check subtracts.
-   */
-  private async newestOwnerQuote(
-    input: ExecuteRunInput,
-    rows: ReadonlyArray<Message>,
-  ): Promise<string | null> {
-    const currentText = partsToText(input.userMessage.parts);
-
-    if (currentText.length > 0) return currentText;
-
-    const carriedQuote = input.userMessage.parts.find(
-      (part) =>
-        isRecord(part) &&
-        isRecord(part['data']) &&
-        part['data']['producer'] === 'compaction' &&
-        isRecord(part['data']['payload']) &&
-        isString(part['data']['payload']['quote']),
-    );
-
-    if (isRecord(carriedQuote) && isRecord(carriedQuote['data'])) {
-      const payload = carriedQuote['data']['payload'];
-
-      if (isRecord(payload) && isString(payload['quote'])) {
-        return payload['quote'];
-      }
-    }
-
-    const created = await this.tenantDb.runAs(input.userId, (tx) =>
-      new RunEventsRepository(tx).findFirstByType(
-        input.runId,
-        input.userId,
-        'run.created',
-      ),
-    );
-
-    if (isRecord(created?.payload) && created.payload['messageId'] === null) {
-      return null;
-    }
-
-    const newest = rows.findLast(
-      (row) => row.role === 'user' && row.senderUserId === input.userId,
-    );
-
-    return newest === undefined ? null : partsToText(newest.parts);
   }
 
   private mediaAdmissionContext(client: ModelClient): MediaAdmissionContext {
@@ -6764,266 +6640,6 @@ export class RunExecutionService {
     return event === undefined ? undefined : continueStateFromEvents([event]);
   }
 
-  private async prepareBoundaryCompaction(input: {
-    run: ExecuteRunInput;
-    attemptId: string;
-    context: PreparedAttemptContext;
-    prepared: PreparedExecutionContext;
-    effort: string | undefined;
-    media: RunMediaResolver;
-    workspaceRoot: WorkspaceRootCell;
-    replyParts: ReadonlyArray<MessagePart>;
-    keptPartCount: number;
-    stepBudgetUsed: number;
-    compactionSet: CompactionSet;
-    automatic?: true;
-    finalAnswer?: true;
-    quotaRequest?: QuotaRequestState;
-  }): Promise<DeliveryInput['boundaryCompaction']> {
-    const activeRun = await this.tenantDb.runAs(input.run.userId, (tx) =>
-      new RunsRepository(tx).findById(input.run.runId, input.run.userId),
-    );
-
-    if (activeRun?.activeAttemptId !== input.attemptId) return undefined;
-
-    const compactionSet = input.compactionSet;
-
-    if (compactionSet.ids.length === 0 && input.automatic !== true) {
-      return undefined;
-    }
-
-    const rows = input.context.historyRows;
-
-    const boundaryPlan = boundaryCompactionPlan(
-      input.context,
-      input.run.userMessage.seq,
-    );
-
-    const projected = projectStoredReplyParts(input.replyParts, {
-      privateParts: true,
-      toolCallIds: input.context.toolCallIds,
-      mediaKey: (index) => continuedMediaKey(input.keptPartCount + index),
-    });
-
-    mergeRetainedMedia(input.media.retainedMedia, projected.retainedMedia);
-
-    let summary: CompactionSummary | null = null;
-
-    // A resumed boundary summary continues the prefix its suspended attempt
-    // actually rendered: the immutable receipt that attempt stored for its own
-    // system prompt. The wake rebuilds declarations from current
-    // configuration, so the receipt is usable only when its system plus those
-    // declarations are exactly the prefix the suspension fingerprinted;
-    // otherwise the optional compaction failure path runs and no checkpoint is
-    // published. A new target request after the boundary still uses this
-    // attempt's own prepared context.
-    let summarySystem = input.prepared.system;
-    let summaryPrefixMatches = true;
-
-    if (
-      boundaryPlan !== null &&
-      (input.quotaRequest?.resumeAt === 'boundary' ||
-        input.quotaRequest?.resumeAt === 'finalAnswer')
-    ) {
-      const sourceAttemptId = input.quotaRequest.summaryAttemptId;
-
-      const sourceReceipt =
-        sourceAttemptId === undefined
-          ? undefined
-          : await this.tenantDb.runAs(input.run.userId, (tx) =>
-              new SystemPromptReceiptsRepository(tx).findByAttempt(
-                input.run.runId,
-                sourceAttemptId,
-                input.run.userId,
-              ),
-            );
-
-      if (
-        sourceReceipt !== undefined &&
-        input.quotaRequest.summaryPrefixFingerprint ===
-          compactionSummaryPrefixFingerprint({
-            system: sourceReceipt.systemPrompt,
-            toolDeclarations: input.prepared.toolDeclarations,
-          })
-      ) {
-        summarySystem = sourceReceipt.systemPrompt;
-      } else {
-        summaryPrefixMatches = false;
-      }
-    }
-
-    if (boundaryPlan !== null && summaryPrefixMatches) {
-      try {
-        summary = await this.compaction.computeBoundarySummary({
-          chatId: input.run.chatId,
-          userId: input.run.userId,
-          plan: boundaryPlan,
-          closedReply: [...input.prepared.messages, ...projected.messages],
-          client: input.run.client,
-          system: summarySystem,
-          toolDeclarations: input.prepared.toolDeclarations,
-          focus: compactionSet.focus,
-          ...(input.effort !== undefined && { effort: input.effort }),
-          reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
-          abortSignal: input.run.abortSignal,
-          onRetry: (retry) =>
-            this.recordModelRetry(
-              { ...input.run, attemptId: input.attemptId },
-              retry,
-            ),
-          media: input.media,
-          quotaWait: {
-            maxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-            request: input.quotaRequest,
-          },
-        });
-      } catch (error) {
-        const quotaWait = compactionQuotaWait(error, {
-          maxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-          request: input.quotaRequest,
-        });
-
-        if (quotaWait !== undefined) throw quotaWait;
-        summary = null;
-      }
-    }
-
-    const digestCandidate =
-      await this.compactionCheckpoints.resolveCompactionDigest({
-        userId: input.run.userId,
-        chatId: input.run.chatId,
-      });
-
-    const quote = await this.newestOwnerQuote(input.run, rows);
-
-    return {
-      ids: compactionSet.ids,
-      summary,
-      quote,
-      stepBudgetUsed: input.stepBudgetUsed,
-      ...(input.automatic === true && { automatic: true as const }),
-      ...(input.finalAnswer === true && { finalAnswer: true as const }),
-      publishCheckpoint: async (tx, reply) => {
-        if (summary === null) {
-          throw new Error('Cannot publish an empty boundary summary.');
-        }
-
-        return this.compactionCheckpoints.publishCheckpointInTransaction(tx, {
-          run: input.run,
-          attemptId: input.attemptId,
-          summary: { ...summary, uptoSeq: reply.seq },
-          focus: compactionSet.focus,
-          model: input.context.model,
-          workspaceRoot: input.workspaceRoot.current(),
-          digestCandidate,
-          quotaRequest: input.quotaRequest,
-        });
-      },
-    };
-  }
-
-  private async prepareQuotaBoundary(
-    input: Omit<
-      Parameters<RunExecutionService['prepareBoundaryCompaction']>[0],
-      'compactionSet'
-    > & {
-      compactionSet?: CompactionSet;
-      resumeAt: AwaitingQuota['resumeAt'];
-      quotaParts: () => Array<MessagePart>;
-      quotaAssistantTurn?: () => AssistantTurnWrite;
-      quotaStoppedCalls?: ReadonlyArray<StoppedCall>;
-      /**
-       * The first-epoch baselines this attempt's target request rendered. A
-       * final-answer wait carries them to the terminal write the wake performs.
-       */
-      baselines?: FirstEpochBaselines;
-      /** The cut a failed send leaves, when the step that parks owes one. */
-      superseded?: SupersededModelOutput;
-    },
-  ): Promise<DeliveryInput['boundaryCompaction'] | 'quota'> {
-    const compactionSet =
-      input.compactionSet ??
-      (await readCompactionSet({
-        tenantDb: this.tenantDb,
-        chatId: input.run.chatId,
-        userId: input.run.userId,
-      }));
-
-    try {
-      return await this.prepareBoundaryCompaction({ ...input, compactionSet });
-    } catch (error) {
-      if (input.run.abortSignal?.aborted) throw error;
-
-      const quotaWait = compactionQuotaWait(error, {
-        maxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-        request: input.quotaRequest,
-      });
-
-      if (quotaWait === undefined) throw error;
-
-      await this.runSuspension.suspendCompactionForQuota({
-        run: input.run,
-        attemptId: input.attemptId,
-        error: quotaWait,
-        request: input.quotaRequest,
-        resumeAt: input.resumeAt,
-        parts: input.quotaParts(),
-        stepBudgetUsed: input.stepBudgetUsed,
-        ...this.runSuspension.quotaBoundaryFields({
-          resumeAt: input.resumeAt,
-          automatic: input.automatic === true,
-          request: input.quotaRequest,
-          attemptId: input.attemptId,
-          compactionSet,
-          prepared: input.prepared,
-          context: input.context,
-          ...(input.baselines !== undefined && { baselines: input.baselines }),
-        }),
-        ...(input.quotaAssistantTurn !== undefined && {
-          assistantTurn: input.quotaAssistantTurn(),
-        }),
-        ...(input.quotaStoppedCalls !== undefined && {
-          stoppedCalls: input.quotaStoppedCalls,
-        }),
-        superseded: input.superseded,
-      });
-
-      return 'quota';
-    }
-  }
-
-  private async prepareTerminalQuotaBoundary(
-    input: Omit<
-      Parameters<RunExecutionService['prepareQuotaBoundary']>[0],
-      'resumeAt' | 'finalAnswer'
-    > & {
-      status: TerminalRunStatus;
-      wakeCompaction: boolean;
-    },
-  ): Promise<
-    | {
-        status: TerminalRunStatus;
-        boundaryCompaction?: DeliveryInput['boundaryCompaction'];
-      }
-    | 'quota'
-  > {
-    if (!completesBoundaryCompaction(input.status, input.wakeCompaction))
-      return { status: input.status };
-
-    const boundaryCompaction = await this.prepareQuotaBoundary({
-      ...input,
-      resumeAt: 'finalAnswer',
-      finalAnswer: true,
-    });
-
-    if (boundaryCompaction === 'quota') return 'quota';
-
-    if (input.run.abortSignal?.aborted)
-      return { status: classifyAbortedRun(input.run.abortSignal) };
-
-    return { status: input.status, boundaryCompaction };
-  }
-
   private async deliverQuotaBoundary(
     input: DeliveryInput & { quotaRequest?: QuotaRequestState },
   ): Promise<BoundaryDelivery> {
@@ -7052,7 +6668,7 @@ export class RunExecutionService {
   }
 
   private async resumeQuotaBoundary(
-    input: Parameters<RunExecutionService['prepareQuotaBoundary']>[0] & {
+    input: Parameters<CompactionBoundary['prepareQuotaBoundary']>[0] & {
       telemetry: AssistantTurnTelemetry;
       createdMessage: RunUserMessage;
     },
@@ -7100,25 +6716,26 @@ export class RunExecutionService {
     });
     // This summary wake has not dispatched the items it just staged.
 
-    const boundaryCompaction = await this.prepareQuotaBoundary({
-      ...input,
-      compactionSet,
-      prepared: {
-        ...input.prepared,
-        messages: [
-          ...requestMessages({ ...input.context, stagedParts: [] }, []),
-          ...kept.messages,
-        ],
-      },
-      ...(finalAnswer
-        ? { finalAnswer: true as const }
-        : automaticMode === true
-          ? { automatic: true as const }
-          : {}),
-      ...(input.quotaRequest?.baselines !== undefined && {
-        baselines: input.quotaRequest.baselines,
-      }),
-    });
+    const boundaryCompaction =
+      await this.compactionBoundary.prepareQuotaBoundary({
+        ...input,
+        compactionSet,
+        prepared: {
+          ...input.prepared,
+          messages: [
+            ...requestMessages({ ...input.context, stagedParts: [] }, []),
+            ...kept.messages,
+          ],
+        },
+        ...(finalAnswer
+          ? { finalAnswer: true as const }
+          : automaticMode === true
+            ? { automatic: true as const }
+            : {}),
+        ...(input.quotaRequest?.baselines !== undefined && {
+          baselines: input.quotaRequest.baselines,
+        }),
+      });
 
     if (boundaryCompaction === 'quota') return 'stopped';
 
@@ -7470,22 +7087,23 @@ export class RunExecutionService {
       });
     }
 
-    const boundaryCompaction = await this.prepareQuotaBoundary({
-      resumeAt: 'preDispatch',
-      quotaParts: input.quotaParts,
-      quotaRequest: input.quotaRequest,
-      run: input.run,
-      attemptId: input.attemptId,
-      context: input.context,
-      prepared: input.prepared,
-      effort: input.effort,
-      media: input.media,
-      workspaceRoot: input.workspaceRoot,
-      replyParts: [],
-      keptPartCount: input.keptPartCount,
-      stepBudgetUsed: input.stepBudgetUsed,
-      compactionSet,
-    });
+    const boundaryCompaction =
+      await this.compactionBoundary.prepareQuotaBoundary({
+        resumeAt: 'preDispatch',
+        quotaParts: input.quotaParts,
+        quotaRequest: input.quotaRequest,
+        run: input.run,
+        attemptId: input.attemptId,
+        context: input.context,
+        prepared: input.prepared,
+        effort: input.effort,
+        media: input.media,
+        workspaceRoot: input.workspaceRoot,
+        replyParts: [],
+        keptPartCount: input.keptPartCount,
+        stepBudgetUsed: input.stepBudgetUsed,
+        compactionSet,
+      });
 
     if (boundaryCompaction === 'quota')
       throw new RunNotRunnableError(input.run.runId);
