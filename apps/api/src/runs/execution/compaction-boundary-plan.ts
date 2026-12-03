@@ -2,8 +2,8 @@ import {
   planCompactionCheckpoint,
   toStoredMessages,
   type CompactionPlan,
-} from '../compaction/compaction';
-import type { PreparedAttemptContext } from './run-execution.service';
+} from '../../compaction/compaction';
+import type { PreparedAttemptContext } from '../run-execution.service';
 
 export function boundaryCompactionPlan(
   context: PreparedAttemptContext,

@@ -17,7 +17,7 @@ import { type CompactionSet } from '../../compaction/boundary-compaction';
 import { type FirstEpochBaselines } from '../segment-delivery';
 import { type SupersededModelOutput } from '../superseded-output';
 import { RunsRepository } from '../runs-repository';
-import { compactionSummaryPrefixFingerprint } from '../compaction-summary-prefix';
+import { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 import { quotaWaitForFailure } from '../quota-wait';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';

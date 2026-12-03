@@ -12,7 +12,7 @@ import {
   type MessagePart,
 } from '../../chats/context-builder';
 import { continuedMediaKey } from '../../media/retained-media';
-import { requestMessages } from '../request-messages';
+import { requestMessages } from './request-messages';
 import { workerDeadAfterSeconds } from '../../jobs/worker-liveness';
 import {
   RunSettlement,
@@ -20,7 +20,7 @@ import {
 } from './run-settlement.service';
 import { type QuotaRequestState } from '../quota-wake-projection';
 import { retryRunTransaction } from '../run-transaction';
-import { RunNotRunnableError } from '../run-not-runnable.error';
+import { RunNotRunnableError } from './run-not-runnable.error';
 import { type ContinueState } from '../../chats/continue-projection';
 import { currentSegmentState } from '../run-segment-queries';
 import { type RunMediaResolver } from '../../media/media-descriptors';

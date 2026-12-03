@@ -1,5 +1,5 @@
-import { canonicalJson, hashWithDomain } from '../canonical-json';
-import type { ModelToolDeclaration } from '../db/schema';
+import { canonicalJson, hashWithDomain } from '../../canonical-json';
+import type { ModelToolDeclaration } from '../../db/schema';
 
 /**
  * The identity of a boundary summary's request prefix: the exact system prompt

@@ -1,13 +1,13 @@
 import {
   placeAcceptedTurnItems,
   isModelSwitchItem,
-} from '../chats/accepted-turn-parts.repository';
-import { isContextItemPart } from '../chats/context-item';
+} from '../../chats/accepted-turn-parts.repository';
+import { isContextItemPart } from '../../chats/context-item';
 import {
   userPartsToModelContent,
   type ModelRequestContext,
-} from '../chats/context-builder';
-import type { PreparedAttemptContext } from './run-execution.service';
+} from '../../chats/context-builder';
+import type { PreparedAttemptContext } from '../run-execution.service';
 
 /**
  * The Chat's history, the trigger's stored parts in its history-row position,

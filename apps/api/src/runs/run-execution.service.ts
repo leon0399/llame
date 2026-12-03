@@ -483,16 +483,16 @@ import {
 
 import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
 
-import { boundaryCompactionPlan } from './compaction-boundary-plan';
+import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
 
-import { requestMessages } from './request-messages';
+import { requestMessages } from './execution/request-messages';
 
 import {
   NATIVE_MUTATION_ABORT_REASON,
   abortedRunMessage,
   expiredRunMessage,
   classifyAbortedRun,
-} from './run-abort-classification';
+} from './execution/run-abort-classification';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -531,7 +531,7 @@ export { CompactionTrigger } from './execution/compaction-trigger.service';
 
 export { CompactionCompletion } from './execution/compaction-completion.service';
 
-export { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
+export { compactionSummaryPrefixFingerprint } from './execution/compaction-summary-prefix';
 
 export {
   RUN_TIMEOUT_ABORT_REASON,
@@ -539,7 +539,7 @@ export {
   NATIVE_MUTATION_ABORT_REASON,
   expiredRunMessage,
   classifyAbortedRun,
-} from './run-abort-classification';
+} from './execution/run-abort-classification';
 
 export { RunNotRunnableError } from './execution/run-not-runnable.error';
 

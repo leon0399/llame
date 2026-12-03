@@ -16,7 +16,7 @@ import {
   type FirstEpochBaselines,
 } from '../segment-delivery';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
-import { boundaryCompactionPlan } from '../compaction-boundary-plan';
+import { boundaryCompactionPlan } from './compaction-boundary-plan';
 import { continuedMediaKey } from '../../media/retained-media';
 import { mergeRetainedMedia } from '../../media/attempt-media';
 import {
@@ -25,7 +25,7 @@ import {
   type CompactionSummary,
 } from '../../compaction/compaction.service';
 import { SystemPromptReceiptsRepository } from '../system-prompt-receipts.repository';
-import { compactionSummaryPrefixFingerprint } from '../compaction-summary-prefix';
+import { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 import { compactionQuotaWait } from '../../compaction/compaction-quota-wait';
 import { type AwaitingQuota, type Message } from '../../db/schema';
 import { isRecord, isString } from '@workspace/runtime-safety';
@@ -33,7 +33,7 @@ import { type AssistantTurnWrite } from '../run-reply-finalizer';
 import { type StoppedCall } from '../../chats/interrupted-notice';
 import { type SupersededModelOutput } from '../superseded-output';
 import { type TerminalRunStatus } from '../run-status';
-import { classifyAbortedRun } from '../run-abort-classification';
+import { classifyAbortedRun } from './run-abort-classification';
 import { type ModelRequestRetry } from '../../models/model-client';
 import { retryRunTransaction } from '../run-transaction';
 import { RunRowFenceRepository } from '../run-row-fence.repository';
