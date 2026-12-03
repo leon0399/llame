@@ -54,8 +54,13 @@
       }
     },
     {
-      // Required by jsonc-parser's JSONVisitor callback contract.
-      "files": ["src/instance-config/config-loader.ts"],
+      // parse.ts: jsonc-parser's JSONVisitor callback contract. The other
+      // two hold five-parameter resolvers that predate the loader split.
+      "files": [
+        "src/instance-config/loader/parse.ts",
+        "src/instance-config/loader/provider-headers.ts",
+        "src/instance-config/loader/web-search.ts"
+      ],
       "rules": {
         "max-params": "off"
       }
@@ -81,7 +86,6 @@
     {
       // Cohesive state and security modules with no stable split boundary.
       "files": [
-        "src/instance-config/config-loader.ts",
         "src/instance-config/prompt-loader.ts",
         "src/knowledge/knowledge-tools.ts",
         "src/mcp/mcp-runtime.service.ts",
