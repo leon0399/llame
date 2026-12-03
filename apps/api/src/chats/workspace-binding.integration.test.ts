@@ -13,10 +13,8 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
-import {
-  type WorkspaceDetachReason,
-  type WorkspacePin,
-} from './workspace-binding';
+import { type WorkspaceDetachReason } from './workspace-binding';
+import type { WorkspacePin } from '../db/schema';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

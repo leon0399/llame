@@ -1,7 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsIn, IsInt, Min } from 'class-validator';
 
-import { type ChatWorkspace, type WorkspacePin } from '../workspace-binding';
+import { type ChatWorkspace } from '../workspace-binding';
+import type { WorkspacePin } from '../../db/schema';
 
 export class WorkspacePinUpdateDto {
   @ApiProperty({

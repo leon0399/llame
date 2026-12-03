@@ -8,7 +8,7 @@ import {
 } from '@nestjs/common';
 
 import { assertNotArchived } from '../db/assert-not-archived';
-import { type Chat, type Project } from '../db/schema';
+import { type Chat, type Project, type ChatModelSelection } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { MachineConnector } from '../machines/machine-connector.service';
@@ -17,7 +17,6 @@ import {
   ModelsService,
   type ModelSelectionValidator,
 } from '../models/models.service';
-import { type ChatModelSelection } from '../models/model-selection';
 import { ProjectsRepository } from '../projects/projects-repository';
 import { ProjectsService } from '../projects/projects.service';
 import {

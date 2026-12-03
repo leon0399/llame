@@ -37,7 +37,6 @@ import { runningReplyUsage } from '../runs/run-reply-finalizer';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { type RunStreamResponder } from '../runs/run-stream-bridge';
 import { type TerminalRunStatus } from '../runs/run-status';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
@@ -52,6 +51,7 @@ import { createCompactionCheckpointPart } from './context-item-producers';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { deliverPendingSteering } from '../runs/segment-delivery';
 import { newChatJob } from '../testing/chat-job-rows';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

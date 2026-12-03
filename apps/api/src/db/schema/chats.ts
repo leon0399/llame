@@ -22,9 +22,28 @@ import { sql } from 'drizzle-orm';
 import { users } from './auth';
 import { projects } from './projects';
 import { type TurnToolAvailabilityEntry } from './model-context';
-import { type PermissionMode } from '../../tools/permissions/permission-mode';
-import { type ChatModelSelection } from '../../models/model-selection';
-import { type WorkspacePin } from '../../chats/workspace-binding';
+import { type PermissionMode } from './permission-mode';
+
+/** A fallback hold: the Chat stays on `modelId` for role `selector` until `revertAt`. */
+export type ChatFallbackHold = {
+  readonly selector: string;
+  readonly modelId: string;
+  readonly effort: string | null;
+  /** ISO 8601 instant. */
+  readonly revertAt: string;
+};
+
+export type ChatModelSelection = {
+  /** Increases by one on every owner write; a Run records the value it read. */
+  readonly revision: number;
+  /** `@role` or an exact model id. */
+  readonly selector: string;
+  /** The effort the owner's selection stores, or `null` for none. */
+  readonly effort: string | null;
+  readonly hold?: ChatFallbackHold;
+};
+
+export type WorkspacePin = 'workspace-write';
 
 export type AwaitingJobs = {
   kind: 'jobs';

@@ -10,8 +10,8 @@ import addFormats from 'ajv-formats';
 import { type FlexibleSchema, asSchema, jsonSchema } from 'ai';
 import { type z } from 'zod';
 
-import { type JsonSchemaDocument } from './types';
 import { isRecord, isString } from '@workspace/runtime-safety';
+import type { JsonSchemaDocument } from '../db/schema';
 
 export function isZodSchema(
   schema: z.ZodType | JsonSchemaDocument,

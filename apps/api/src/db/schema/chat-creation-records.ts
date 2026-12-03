@@ -11,9 +11,50 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { timestamptz } from '../columns';
-import type { PermissionDecision } from '../../tools/permissions/types';
 import { users } from './auth';
 import { chats } from './chats';
+
+export type PermissionDecisionReason =
+  | 'explicit_reject'
+  | 'no_allow'
+  | 'invalid_field'
+  | 'input_limit'
+  | 'matched_allow'
+  | 'permission_mode_bypass'
+  | 'permission_mode_read_only';
+
+/** The reasons that describe a rejection; allow-only reasons are excluded. */
+export type PermissionRejectionReason = Exclude<
+  PermissionDecisionReason,
+  'matched_allow' | 'permission_mode_bypass'
+>;
+
+export interface PermissionClauseReference {
+  readonly groupId: string;
+  readonly list: 'allow' | 'reject';
+  /** Configured clause index, or null for a whole-tool boolean. */
+  readonly clauseIndex: number | null;
+}
+
+/**
+ * A trusted, safe admission decision. Discriminated on `decision` so a reject
+ * can never carry an allow-only reason and vice versa. It already contains
+ * only safe provenance (opaque policy id, decision, static reason, bounded
+ * clause reference) — nothing here needs to be stripped before persistence.
+ */
+export type PermissionDecision =
+  | {
+      readonly policyId: string;
+      readonly decision: 'allow';
+      readonly reason: 'matched_allow' | 'permission_mode_bypass';
+      readonly reference: PermissionClauseReference | null;
+    }
+  | {
+      readonly policyId: string;
+      readonly decision: 'reject';
+      readonly reason: PermissionRejectionReason;
+      readonly reference: PermissionClauseReference | null;
+    };
 
 /** One decided path of an attempt, with its admission provenance. */
 export type ChatCreationPathDecision = {

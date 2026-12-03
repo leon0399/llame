@@ -55,7 +55,6 @@ import {
   type ContinueDecision,
   type RegenerateDecision,
 } from './follow-up-decisions';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import {
   createRunForMessage,
   runSelectionFields,
@@ -63,6 +62,7 @@ import {
   type FollowUpRunInput,
 } from './run-creation';
 import { storeSelectionUpdate } from './selection-update';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * A follow-up request as the caller sent it, before its checks. Continue takes

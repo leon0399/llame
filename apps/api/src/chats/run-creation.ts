@@ -12,7 +12,7 @@ import { type Db } from '../db/tenant-db.service';
 import { isInflightUniqueViolation } from './inflight-unique-violation';
 import { notifyRunControl } from '../runs/run-control';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /** What every follow-up Run records about the Run it acts on. */
 type FollowUpRunIdentity = {

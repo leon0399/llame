@@ -37,7 +37,6 @@ import { PORTABLE_TOOL_PERMISSIONS } from '../testing/portable-tool-policy';
 import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
 import type { CompiledPolicy } from '../tools/permissions/types';
 import { JobNoticeRunService } from '../runs/job-notice-run.service';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
 import {
   mkdirSync,
   mkdtempSync,
@@ -166,6 +165,7 @@ import { ChatsService } from './chats.service';
 import { MemoryService } from '../memory/memory.service';
 import { newChatJob } from '../testing/chat-job-rows';
 import { RecencyDigestService } from './recency-digest.service';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

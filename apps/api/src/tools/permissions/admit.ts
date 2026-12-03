@@ -2,16 +2,11 @@ import { type UnknownRecord } from '@workspace/runtime-safety';
 
 import { type Tool, type ToolContext } from '../types';
 import { evaluatePermission } from './evaluator';
-import {
-  DEFAULT_PERMISSION_MODE,
-  type PermissionMode,
-} from './permission-mode';
-import {
-  type CompiledPolicy,
-  type EvaluatePermissionOptions,
-  type PermissionDecision,
-} from './types';
+import { DEFAULT_PERMISSION_MODE } from './permission-mode';
+import { type CompiledPolicy, type EvaluatePermissionOptions } from './types';
 import { type NativePathProjection } from './locator-projection';
+import type { PermissionMode } from '../../db/schema/permission-mode';
+import type { PermissionDecision } from '../../db/schema';
 
 /**
  * The mode an owner HTTP route decides under. It has no Run and no permission

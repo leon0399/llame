@@ -25,7 +25,6 @@ import {
   FAILURE_CLASSES,
   type FailureClass,
 } from '../models/provider-failure/provider-failure';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { storeDeliveredMessage } from '../runs/segment-delivery-close';
 import {
   createModelChangeItem,
@@ -35,6 +34,7 @@ import { type ContinueNextDecision } from './follow-up-decisions';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { createRunForMessage } from './run-creation';
 import { recordOwnerSwitch } from './selection-update';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /** The opened turn: the host message's Run, its message, and its model. */
 export type ContinueNextOutcome = {

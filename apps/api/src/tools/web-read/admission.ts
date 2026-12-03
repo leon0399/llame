@@ -3,8 +3,8 @@ import {
   evaluateSubmittedThenProjected,
 } from '../permissions/admit';
 import { projectNativeFilePath } from '../permissions/locator-projection';
-import { type PermissionDecision } from '../permissions/types';
 import { type ToolContext } from '../types';
+import type { PermissionDecision } from '../../db/schema';
 
 /**
  * redirect hops, announced alternates, `.md` suffixes, `llms.txt` candidates,

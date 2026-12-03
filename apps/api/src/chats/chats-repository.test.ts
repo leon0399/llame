@@ -12,9 +12,9 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { ChatsRepository, type Db } from './chats-repository';
 import { MessagesRepository } from './messages-repository';
-import type { ChatModelSelection } from '../models/model-selection';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { isRecord, isString } from '@workspace/runtime-safety';
+import type { ChatModelSelection } from '../db/schema';
 
 type LoggedQuery = {
   sql: string;

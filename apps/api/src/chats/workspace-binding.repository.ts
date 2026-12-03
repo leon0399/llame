@@ -1,11 +1,15 @@
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
-import { chats, checkouts, messages, runs, worktreeLeases } from '../db/schema';
+import {
+  chats,
+  checkouts,
+  messages,
+  runs,
+  worktreeLeases,
+  type WorkspacePin,
+} from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { NativeFilesRepository } from '../runs/native-files-repository';
-import {
-  type WorkspaceDetachReason,
-  type WorkspacePin,
-} from './workspace-binding';
+import { type WorkspaceDetachReason } from './workspace-binding';
 import { nonTerminalRun } from '../runs/run-status';
 
 type WorkspaceChatState = {

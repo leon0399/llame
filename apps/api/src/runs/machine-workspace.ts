@@ -34,12 +34,12 @@ import {
   decidePermission,
   evaluateCanonicalWithRejectTexts,
 } from '../tools/permissions/admit';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { type CompiledPolicy } from '../tools/permissions/types';
 import { machineWorkspaceRoot } from '../tools/workspace-path';
 
 import { type InRunAttempt } from './in-run-context-items';
 import { machineAttemptKey, machineEnvelope } from './machine-attempt';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * One root's Machine skill snapshot and the attempt that took it. A snapshot

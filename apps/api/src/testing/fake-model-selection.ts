@@ -4,7 +4,6 @@ import {
   chooseSelector,
   nextSelectionForWrite,
   resolveHold,
-  type ChatModelSelection,
   type HoldResolution,
   type EffortPolicy,
   type SelectionCatalog,
@@ -16,6 +15,7 @@ import {
   type ModelSelectionValidator,
   type ResolvedSelection,
 } from '../models/models.service';
+import type { ChatModelSelection } from '../db/schema';
 
 /** The double's catalogue: what it validates against and resolves over. */
 type FakeSelectionInput = {

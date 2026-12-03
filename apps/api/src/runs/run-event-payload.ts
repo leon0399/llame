@@ -15,16 +15,16 @@ import type { ProviderMetadata } from 'ai';
 import { isHopRejection } from '../chats/tool-observation-part';
 import { type SdkRefusal } from '../models/model-client';
 import { isRejectedHopUrl } from '../tools/permissions/messages';
-import {
-  type PermissionClauseReference,
-  type PermissionDecision,
-  type PermissionDecisionReason,
-} from '../tools/permissions/types';
 import { type ToolResult } from '../tools/types';
 import {
   isDerivedLocatorKind,
   type DerivedDecisionRecord,
 } from '../tools/web-read/admission';
+import type {
+  PermissionClauseReference,
+  PermissionDecision,
+  PermissionDecisionReason,
+} from '../db/schema';
 
 // eslint-disable-next-line anti-slop/no-unknown-parameters -- the whole point of this reader is to decode an unparsed `run_events.payload`, and the `isRecord` ternary below is its validation.
 function eventPayloadField(payload: unknown, key: string) {

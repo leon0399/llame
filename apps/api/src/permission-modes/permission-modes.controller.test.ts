@@ -11,8 +11,8 @@ import {
   InstanceConfigService,
   type InstanceConfigReader,
 } from '../instance-config/instance-config.service';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
 import { PermissionModesController } from './permission-modes.controller';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 describe('PermissionModesController', () => {
   function makeInstanceConfig(

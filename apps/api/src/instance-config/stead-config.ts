@@ -16,7 +16,6 @@ import type { BillingMode } from '../models/model-client';
 import type { RequestHeaderTemplates } from '../models/request-headers';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { type ToolPermissionMap } from '../tools/permissions/types';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
 import type { MachinesConfig, RawMachinesConfig } from './machines-config';
 import type * as Roles from './model-roles-config';
 import type * as Rerank from './rerank-config';
@@ -25,6 +24,7 @@ import type { ToolRerankConfig } from './tool-rerank-config';
 import type { RawToolsConfig } from './raw-tools-config';
 import type { RawWebSearchConfig, WebSearchConfig } from './web-search-config';
 import type * as Routing from './provider-routing';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * A configured provider account: models select their wire; `key` and

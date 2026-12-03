@@ -1,5 +1,4 @@
 import { REJECTED_HOP_MESSAGE } from '../permissions/messages';
-import type { PermissionDecision } from '../permissions/types';
 import type { DerivedLocatorKind } from './admission';
 import type { WebFetchFailure, WebResponse } from './http-client';
 import {
@@ -8,6 +7,7 @@ import {
   renderWebDocument,
 } from './pipeline';
 import type { WebPipelineDeps, WebRender } from './pipeline';
+import type { PermissionDecision } from '../../db/schema';
 
 const BASE_URL = 'https://docs.example.test/guides/adapter-pipelines';
 

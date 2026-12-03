@@ -11,7 +11,6 @@
 import type { ModelRoleConfig } from '../instance-config/model-roles-config';
 import type { ModelReasoning, SystemModelCatalogEntry } from './model-catalog';
 import type {
-  ChatModelSelection,
   SelectionCatalog,
   SelectionRequest,
   SelectionWriter,
@@ -25,6 +24,7 @@ import {
   EffortNotAvailableError,
   resolveSelectionFromCatalog,
 } from './models.service';
+import type { ChatModelSelection } from '../db/schema';
 
 const LEVELS: ModelReasoning = {
   effortLevels: [{ value: 'low' }, { value: 'high' }],

@@ -28,19 +28,17 @@ import {
   type ChatDeliverySettings,
   type Message,
   type Run,
+  type ChatModelSelection,
 } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import {
-  type ChatModelSelection,
-  type EffortPolicy,
-} from '../models/model-selection';
+import { type EffortPolicy } from '../models/model-selection';
 import {
   resolveSendSettings,
   type ModelSelectionValidator,
   type ResolvedSendSettings,
 } from '../models/models.service';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { type RunJob } from './run-queues';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /** The item left `pending` between the locked read and its delivery. */
 class ItemNoLongerPending extends Error {}

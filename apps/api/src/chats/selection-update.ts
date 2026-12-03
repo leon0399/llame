@@ -11,7 +11,7 @@
  * (`model-roles`: "Other Run creators do not write the owner's choice").
  */
 
-import type { Chat, Run } from '../db/schema';
+import type { Chat, Run, ChatModelSelection } from '../db/schema';
 import type { Db } from '../db/tenant-db.service';
 import type { FailureClass } from '../models/provider-failure/provider-failure';
 import type {
@@ -20,7 +20,6 @@ import type {
 } from '../runs/model-switch';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { ChatsRepository } from './chats-repository';
-import type { ChatModelSelection } from '../models/model-selection';
 import type { ResolvedSendSettings } from '../models/models.service';
 
 /** Store the selection an admission resolved, when it resolved a write. */

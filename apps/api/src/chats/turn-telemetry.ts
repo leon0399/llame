@@ -3,8 +3,8 @@ import pino from 'pino';
 
 import type { TokenPrice } from '../models/model-catalog';
 import type { BillingMode } from '../models/model-client';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
 import { type UnknownRecord } from '@workspace/runtime-safety';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 export type { TokenPrice };
 

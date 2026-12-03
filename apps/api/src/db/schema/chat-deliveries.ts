@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { timestamptz } from '../columns';
-import { type PermissionMode } from '../../tools/permissions/permission-mode';
+import { type PermissionMode } from './permission-mode';
 import { type RunOrigin, chats } from './chats';
 
 /** Who produced a pending item. */

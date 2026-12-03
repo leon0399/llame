@@ -11,11 +11,10 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 import { IsIn, IsString, Matches, ValidateIf } from 'class-validator';
-
 import {
   PERMISSION_MODES,
   type PermissionMode,
-} from '../../tools/permissions/permission-mode';
+} from '../../db/schema/permission-mode';
 
 /**
  * `POST /chats/:chatId/messages/:userMessageId/runs` body for `continue`: it

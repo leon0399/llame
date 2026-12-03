@@ -8,7 +8,7 @@ import {
   prepareMigrationLedger,
   withMigrationAdvisoryLock,
 } from './migration-ledger-upgrade';
-import { establishFreshRecencyDigestWitness } from './recency-digest-upgrade';
+import { establishFreshRecencyDigestWitness } from './recency-digest-upgrade-witness';
 
 config({
   path: '.env.local',

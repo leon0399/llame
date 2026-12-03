@@ -1,12 +1,12 @@
-import type { AuthoredContextItemPart } from '../chats/context-item';
+import type { AuthoredContextItemPart } from '../context-item';
 import type { Sql } from 'postgres';
 import { z } from 'zod';
-import { sanitizeAuthoredText } from '../instance-config/authored-text';
+import { sanitizeAuthoredText } from '../../instance-config/authored-text';
 import {
   createRecencyDigestItem,
   type DigestAnnouncedEntry,
   type DigestAssociation,
-} from '../chats/recency-digest-item';
+} from '../recency-digest-item';
 import {
   digestColumnsFingerprint,
   type DigestExportRecord,

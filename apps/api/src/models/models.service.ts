@@ -14,7 +14,6 @@ import {
 import type { ProductIdentityReader } from '../instance-config/product-identity';
 import type { ProviderConfig } from '../instance-config/stead-config';
 import type { ModelRoleConfig } from '../instance-config/model-roles-config';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import {
   toPublicModel,
   type PublicModelCatalogEntry,
@@ -37,7 +36,6 @@ import {
   nextSelectionForWrite,
   offerSelector,
   resolveHold,
-  type ChatModelSelection,
   type HoldResolution,
   type NextCandidate,
   type OfferedSelector,
@@ -46,6 +44,8 @@ import {
   type SelectionWriter,
   type SelectorChoice,
 } from './model-selection';
+import type { PermissionMode } from '../db/schema/permission-mode';
+import type { ChatModelSelection } from '../db/schema';
 
 export type TitleModelCandidates = {
   readonly models: ReadonlyArray<SystemModelCatalogEntry>;

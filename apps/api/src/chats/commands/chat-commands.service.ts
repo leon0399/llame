@@ -28,7 +28,6 @@ import { createCompactionRun, runSelectionFields } from '../run-creation';
 import { storeSelectionUpdate } from '../selection-update';
 import { retryRunTransaction } from '../../runs/run-transaction';
 import { TitleService } from '../../titles/title.service';
-import type { PermissionMode } from '../../tools/permissions/permission-mode';
 import type { ChatCommandResultResponse } from './chat-command-result.dto';
 import {
   type ChatCommand,
@@ -40,6 +39,7 @@ import {
   ChatDeliveriesRepository,
   type ChatDeliveryView,
 } from '../chat-deliveries.repository';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 type QueuedCompactResult = { type: 'delivery'; delivery: ChatDeliveryView };
 

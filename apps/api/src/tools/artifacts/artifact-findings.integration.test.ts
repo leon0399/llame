@@ -18,12 +18,12 @@ import * as schema from '../../db/schema';
 import { ChatsRepository } from '../../chats/chats-repository';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
-import { type PermissionMode } from '../permissions/permission-mode';
 import { type ToolPermissionMap } from '../permissions/types';
 import { type ToolContext, type ToolResult } from '../types';
 import { readArtifact } from './artifact-reader';
 import { writeToolArtifact } from './artifact-writer';
 import { type ArtifactFinding, artifactFindings } from './findings';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const d = TEST_DB_URL ? describe : describe.skip;

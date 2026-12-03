@@ -38,10 +38,7 @@ import {
   projectNativeFilePath,
   type NativeFileProjection,
 } from './permissions/locator-projection';
-import {
-  type EvaluatePermissionOptions,
-  type PermissionDecision,
-} from './permissions/types';
+import { type EvaluatePermissionOptions } from './permissions/types';
 import { hostLiteralStart } from './grep-scope-shape';
 import { type ToolContext } from './types';
 import {
@@ -50,6 +47,7 @@ import {
   resolveMachinePath,
   type LocatorContext,
 } from './workspace-path';
+import type { PermissionDecision } from '../db/schema';
 
 /** The one array-valued input a clause may name (tool-call-permissions). */
 export const GREP_SCOPES_FIELD = 'scopes';

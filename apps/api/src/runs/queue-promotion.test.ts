@@ -7,13 +7,13 @@ import {
   type ModelSelectionValidator,
 } from '../models/models.service';
 import { chatDeliveryRow } from '../testing/chat-delivery-rows';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { asDouble } from '../testing/support';
 import {
   promoteNextQueueItem,
   resolveItemRunSettings,
 } from './queue-promotion';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 const at = new Date('2026-11-08T00:00:00.000Z');
 

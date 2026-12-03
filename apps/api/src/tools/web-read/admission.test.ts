@@ -5,7 +5,6 @@ import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { nativeFileProjection } from '../permissions/locator-projection';
 import {
   type CompiledPolicy,
-  type PermissionDecision,
   type ToolPermissionMap,
 } from '../permissions/types';
 import { type ToolContext } from '../types';
@@ -15,6 +14,7 @@ import {
   type DerivedDecision,
   type DerivedLocatorKind,
 } from './admission';
+import type { PermissionDecision } from '../../db/schema';
 
 const POLICY_ID = 'test-policy';
 const DOCS_URL = 'https://docs.example.test/guides/pipelines.html';

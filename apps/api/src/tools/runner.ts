@@ -40,11 +40,9 @@ import {
   isSshRead,
   type SshAdmission,
 } from './ssh-admission';
-import {
-  type EvaluatePermissionOptions,
-  type PermissionDecision,
-} from './permissions/types';
+import { type EvaluatePermissionOptions } from './permissions/types';
 import { executeAdmittedTool } from './admitted-tool-execution';
+import type { PermissionDecision } from '../db/schema';
 
 export { unknownMcpExecution } from './admitted-tool-execution';
 

@@ -27,7 +27,6 @@ import {
 } from '../models/step-composer';
 import { applyRequestUsageCallback } from '../models/request-usage';
 import {
-  type ChatModelSelection,
   type SelectionCatalog,
   type SelectionRequest,
   type SelectionWriter,
@@ -59,6 +58,7 @@ import {
   type StreamCallRecord,
   type ToolDeclarationRecord,
 } from './scripted-model-records';
+import type { ChatModelSelection } from '../db/schema';
 
 /**
  * The behavior a run's fake model client exhibits, keyed by modelId (each

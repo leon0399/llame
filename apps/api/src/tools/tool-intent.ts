@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { loadPackagedTemplate } from '../prompts/template-engine';
-import { type JsonSchemaDocument } from './types';
+import type { JsonSchemaDocument } from '../db/schema';
 
 // Executor and MCP schemas remain unchanged, including tools with their own i.
 const INTENT_TOOLS = new Set([

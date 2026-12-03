@@ -12,10 +12,12 @@ import {
   type CompiledPermissionGroup,
   type CompiledPolicy,
   type EvaluatePermissionOptions,
-  type PermissionClauseReference,
-  type PermissionDecision,
-  type PermissionRejectionReason,
 } from './types';
+import type {
+  PermissionClauseReference,
+  PermissionDecision,
+  PermissionRejectionReason,
+} from '../../db/schema';
 
 /**
  * The raw policy evaluation, mode-unaware. Only `admit.ts` calls it, through

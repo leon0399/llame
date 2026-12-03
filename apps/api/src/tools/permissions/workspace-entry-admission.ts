@@ -11,7 +11,8 @@ import {
 } from './admit';
 import { projectNativeFilePath } from './locator-projection';
 import { TOOL_PERMISSION_POLICY } from './permission-policy.module';
-import { type CompiledPolicy, type PermissionDecision } from './types';
+import { type CompiledPolicy } from './types';
+import type { PermissionDecision } from '../../db/schema';
 
 /*
  * The `enter_workspace` gate every path-binding entry shares (design D4): the

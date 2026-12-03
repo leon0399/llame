@@ -7,11 +7,7 @@ import {
   type PermissionMatcher,
   type ToolPermissionMap,
 } from '../../tools/permissions/types';
-import {
-  DEFAULT_PERMISSION_MODE,
-  PERMISSION_MODES,
-  type PermissionMode,
-} from '../../tools/permissions/permission-mode';
+import { DEFAULT_PERMISSION_MODE } from '../../tools/permissions/permission-mode';
 import { createMcpToolId, parseMcpToolId } from '@workspace/mcp-workspace';
 import {
   isRecord,
@@ -19,6 +15,10 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 import { isStringArray, resolveInterpolatedString } from './primitives';
+import {
+  PERMISSION_MODES,
+  type PermissionMode,
+} from '../../db/schema/permission-mode';
 
 /** Validate ONE `tools.allowed` entry — a wildcard MCP namespace, an exact
  * MCP tool id, or a code-owned id — against the registered tools. Throws on

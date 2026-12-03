@@ -18,7 +18,7 @@ import {
 import {
   PERMISSION_MODES,
   type PermissionMode,
-} from '../../tools/permissions/permission-mode';
+} from '../../db/schema/permission-mode';
 
 /**
  * The Chat's newest Run, reported by its history read (turn-actions D12): the

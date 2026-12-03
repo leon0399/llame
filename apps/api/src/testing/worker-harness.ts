@@ -41,7 +41,6 @@ import {
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { getRegisteredToolIds } from '../tools/registry';
 import { type PermissionGroup } from '../tools/permissions/types';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { type EnqueueOptions, QUEUE, type Queue } from '../queue/queue';
 import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
@@ -60,6 +59,7 @@ import { MachinesService } from '../machines/machines.service';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import { type MachineTransportFactory } from '../machines/machine-transport';
 import { machineFilesConnector } from './machine-files-peer';
+import type { PermissionMode } from '../db/schema/permission-mode';
 // ---- Harness boot ----------------------------------------------------------
 
 export type WorkerHarness = {

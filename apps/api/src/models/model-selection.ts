@@ -7,27 +7,12 @@
  */
 
 import type { ModelRoleCandidate } from '../instance-config/model-roles-config';
+import {
+  type ChatFallbackHold,
+  type ChatModelSelection,
+} from '../db/schema/chats';
 import type { SystemModelCatalogEntry } from './model-catalog';
 import { parseModelSelector } from './model-selector';
-
-/** A fallback hold: the Chat stays on `modelId` for role `selector` until `revertAt`. */
-export type ChatFallbackHold = {
-  readonly selector: string;
-  readonly modelId: string;
-  readonly effort: string | null;
-  /** ISO 8601 instant. */
-  readonly revertAt: string;
-};
-
-export type ChatModelSelection = {
-  /** Increases by one on every owner write; a Run records the value it read. */
-  readonly revision: number;
-  /** `@role` or an exact model id. */
-  readonly selector: string;
-  /** The effort the owner's selection stores, or `null` for none. */
-  readonly effort: string | null;
-  readonly hold?: ChatFallbackHold;
-};
 
 /**
  * What one request names. The named fields are optional.

@@ -16,7 +16,7 @@
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
     "db:up": "drizzle-kit up",
-    "db:upgrade-recency-digest": "npx tsx src/db/recency-digest-upgrade.cli.ts",
+    "db:upgrade-recency-digest": "npx tsx src/chats/recency-digest-upgrade/recency-digest-upgrade.cli.ts",
     "credential:disconnect": "npx tsx src/credential-store/operations/cli.ts disconnect",
     "credential:import": "npx tsx src/credential-store/operations/cli.ts import",
     "credential:login": "npx tsx src/credential-store/operations/cli.ts login",

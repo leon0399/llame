@@ -19,7 +19,6 @@ import {
   EffortNotAvailableError,
   type ModelSelectionValidator,
 } from '../models/models.service';
-import type { PermissionMode } from '../tools/permissions/permission-mode';
 import { type RunDispatcher } from '../runs/run-dispatch.service';
 import type { RunWaitService } from '../runs/run-wait.service';
 import { heartbeatSeconds } from '../runs/run-queues';
@@ -38,6 +37,7 @@ import { descriptor } from '../media/media-fixtures';
 import { MediaService } from '../media/media.service';
 
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 const model: SystemModelCatalogEntry = {
   id: 'system:openai:gpt-5.4-mini',

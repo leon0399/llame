@@ -55,10 +55,7 @@ import { type GitSnapshotService } from '../git-state/git-snapshot.service';
 import { normalizeGitState } from '../git-state/git-state-normalize';
 import { type GitObservation } from '../git-state/git-state-view';
 import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import {
-  type CompiledPolicy,
-  type PermissionDecision,
-} from '../tools/permissions/types';
+import { type CompiledPolicy } from '../tools/permissions/types';
 import {
   createAddressAdmission,
   createDerivedAdmission,
@@ -118,6 +115,7 @@ import type {
   RunEvent,
   SkillCatalogBaseline,
   TurnToolAvailabilityEntry,
+  PermissionDecision,
 } from '../db/schema';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';

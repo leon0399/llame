@@ -8,12 +8,17 @@ import {
 } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import type { Chat, ChatJob, Message, Run } from '../db/schema';
+import type {
+  Chat,
+  ChatJob,
+  Message,
+  Run,
+  ChatModelSelection,
+} from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
-import type { ChatModelSelection } from '../models/model-selection';
 import { WorkspaceBindingRepository } from './workspace-binding.repository';
 import { RunsRepository } from '../runs/runs-repository';
 import { ChatsRepository, MessagesRepository } from './chats-repository';

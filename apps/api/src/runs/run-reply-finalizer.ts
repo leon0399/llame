@@ -19,7 +19,6 @@ import {
   toTokenPrice,
 } from '../models/model-catalog';
 import { type BillingMode } from '../models/model-client';
-import { type PermissionMode } from '../tools/permissions/permission-mode';
 import { reconstructDurableAssistant } from './assistant-transcript';
 import { hasSupersededOutput } from './superseded-output';
 import {
@@ -41,6 +40,7 @@ import {
   quotaResumeAttemptId,
   quotaSummaryWakeFromEvents,
 } from './quota-wake-projection';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /** The usage an executing attempt measured, stored on its reply. */
 export type AssistantTurnTelemetry = TurnTelemetry & {
