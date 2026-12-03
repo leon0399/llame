@@ -95,9 +95,9 @@ import '../tools/search-conversations';
 // Chat resource row templates at import.
 import '../tools/chat-read';
 
-// Same proof for `tools/web-read/prompts/*.md`: `tools/native-files` imports
-// the web-read executor, which loads the web-read refusals at import.
-import '../tools/native-files';
+// Same proof for `web/prompts/*.md`: the web-read executor loads the web-read
+// refusals at import.
+import '../web/execute';
 
 // Same proof for `runs/prompts/*.md`: the wait suspension module renders its
 // not-started notice at import.

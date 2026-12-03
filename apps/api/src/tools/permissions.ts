@@ -4,20 +4,28 @@ export {
   admitPermission,
   decidePermission,
   evaluateCanonicalWithRejectTexts,
+  evaluateSubmittedThenProjected,
   type AdmissionMode,
 } from './permissions/admit';
 
 export {
   isDerivedLocatorKind,
+  type DerivedLocatorKind,
   type DerivedDecision,
   type DerivedDecisionRecord,
 } from './permissions/derived-decision';
 
 export { compileToolPermissionMap } from './permissions/compile-permissions';
 
+export {
+  nativeFileProjection,
+  projectNativeFilePath,
+} from './permissions/locator-projection';
+
 export { compileRegexMatcher } from './permissions/matcher';
 
 export {
+  REJECTED_ADDRESS_MESSAGE,
   REJECTED_HOP_MESSAGE,
   REJECTED_URL_BOUND,
   isRejectedHopUrl,

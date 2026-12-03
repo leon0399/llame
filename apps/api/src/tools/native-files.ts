@@ -11,8 +11,8 @@ import {
 } from '@workspace/native-file-tools';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { resolveMachinePath } from '../machines/workspace-path';
-import { executeWebRead } from './web-read/execute';
-import { WEB_LOCATOR_IDENTITY } from './web-read/locator';
+import { executeWebRead } from '../web/execute';
+import { WEB_LOCATOR_IDENTITY } from '../web/locator';
 import { type LocatorIdentity } from '../locators/locator-spelling';
 import {
   readerByScheme,

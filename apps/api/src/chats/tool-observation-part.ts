@@ -47,7 +47,7 @@ const TOOL_NAME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]*$/u;
 const TOOL_OUTCOME_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/u;
 
 /** The native `read` tool — the one tool whose refused redirect hop reports a
- *  target (tools/web-read/http-client.ts). */
+ *  target (web/http-client.ts). */
 const READ_TOOL_NAME = 'read';
 
 /** The error type a refused redirect hop reports. */

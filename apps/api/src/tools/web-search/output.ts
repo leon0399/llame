@@ -1,5 +1,5 @@
 import { cutStringAtCodePointBoundary as capText } from '@workspace/runtime-safety';
-import { canonicalHref, stripFragment } from '../web-read/locator';
+import { canonicalHref, stripFragment } from '../../web/locator';
 import {
   type AnswerLinkRange,
   type RawAnswer,

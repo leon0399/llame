@@ -1,4 +1,4 @@
-import { parseWebLocator } from '../web-read/locator';
+import { parseWebLocator } from '../../web/locator';
 import {
   canonicalUrl as canonicalizeSearchUrl,
   normalizeFullOutput,

@@ -24,7 +24,6 @@ const KNOWN_INNER_DEEP_IMPORT_TARGETS = [
   // permissions stays: tools-internal admission API (runner, native-files, tool folders).
   "permissions",
   "artifacts",
-  "web-read",
   "web-search",
 ];
 
@@ -43,8 +42,9 @@ const CORE_FILES = [
 
 // Code that belongs to one specific tool: its entry, its helpers, its folder.
 const TOOL_CODE = [
-  `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|web-read|native-files|stop|wait)(?:[-./]|$)`,
+  `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|native-files|stop|wait)(?:[-./]|$)`,
   `^${SRC}/knowledge/knowledge-tools[-./]`,
+  `^${SRC}/web/`,
 ];
 
 // The core -> tool imports that exist today, by importing file. This list

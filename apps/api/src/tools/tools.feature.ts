@@ -20,7 +20,7 @@ import {
   BUILT_IN_WEB_ADAPTERS,
   WEB_ADAPTER_POINT,
   WEB_LOCATOR_IDENTITY,
-} from './web-read';
+} from '../web/web-read';
 import { enterWorkspaceTool, exitWorkspaceTool } from './workspace';
 
 /**
