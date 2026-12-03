@@ -2,7 +2,14 @@ import type { ProviderFailure } from '../../models/provider-failure';
 import { createAssistantPartCollector } from '../assistant-transcript';
 import { createInRunContextItems } from '../in-run-context-items';
 import type { QuotaRequestState } from '../quota-wake-projection';
+import type {
+  FailedSendCut,
+  FailedStepCause,
+  PreparedExecutionContext,
+} from '../run-execution.service';
 import type { WaitRequest } from '../run-wait-suspension';
+import { PartCursors } from './part-cursors';
+import { StepState } from './step-state';
 
 /**
  * Where a send's kept output ends, captured at its last complete tool-call
@@ -64,6 +71,11 @@ export interface AttemptStateView {
  * worker has claimed keeps writing to its own state only.
  */
 export class AttemptState implements AttemptStateView {
+  /** The ids the live stream names the open parts by. */
+  readonly cursors = new PartCursors();
+  /** The current step's record; one instance for the attempt. */
+  readonly step: StepState;
+
   // Progress log.
   #deltaWrites: Promise<void> = Promise.resolve();
   #progressWriteFailed = false;
@@ -84,6 +96,19 @@ export class AttemptState implements AttemptStateView {
   #interruptOutcome: Promise<boolean> | undefined;
   #endWorkspaceAttempt: () => void = () => undefined;
 
+  // Stream telemetry: the first streamed delta's offset, how many arrived, and
+  // the model client's own generation time (#155).
+  #firstOutputDeltaMs: number | undefined;
+  #outputDeltaCount = 0;
+  #generationMs = 0;
+
+  // A failed send's cut.
+  #cutAnchor: CutAnchor | undefined;
+  #failedSendCut: FailedSendCut | undefined;
+  #owedCut: FailedSendCut | undefined;
+  #discardedSend = false;
+  #failedStepBoundary: { readonly cause: FailedStepCause } | undefined;
+
   // Waits.
   #pendingWait = false;
   #waitRequest: WaitRequest | undefined;
@@ -92,8 +117,12 @@ export class AttemptState implements AttemptStateView {
   // Quota.
   #quotaRequest: QuotaRequestState | undefined;
 
-  constructor(quotaRequest: QuotaRequestState | undefined) {
+  constructor(
+    quotaRequest: QuotaRequestState | undefined,
+    initialMessages: PreparedExecutionContext['messages'],
+  ) {
     this.#quotaRequest = quotaRequest;
+    this.step = new StepState(initialMessages);
   }
 
   get view(): AttemptStateView {
@@ -148,6 +177,40 @@ export class AttemptState implements AttemptStateView {
     return this.#interruptOutcome;
   }
 
+  get firstOutputDeltaMs(): number | undefined {
+    return this.#firstOutputDeltaMs;
+  }
+
+  get outputDeltaCount(): number {
+    return this.#outputDeltaCount;
+  }
+
+  get generationMs(): number {
+    return this.#generationMs;
+  }
+
+  get cutAnchor(): CutAnchor | undefined {
+    return this.#cutAnchor;
+  }
+
+  get failedSendCut(): FailedSendCut | undefined {
+    return this.#failedSendCut;
+  }
+
+  /** The cut a call owes the next one, until a step-start write commits it. */
+  get owedCut(): FailedSendCut | undefined {
+    return this.#owedCut;
+  }
+
+  /** Whether a send's output was dropped, so the reply's usage is incomplete. */
+  get discardedSend(): boolean {
+    return this.#discardedSend;
+  }
+
+  get failedStepBoundary(): { readonly cause: FailedStepCause } | undefined {
+    return this.#failedStepBoundary;
+  }
+
   get pendingWait(): boolean {
     return this.#pendingWait;
   }
@@ -187,8 +250,79 @@ export class AttemptState implements AttemptStateView {
     this.#streamedText += text;
   }
 
-  restoreStreamedText(text: string): void {
-    this.#streamedText = text;
+  /**
+   * A streamed delta of text counts, and stamps the first, only when it carries
+   * text: an empty reasoning delivery is a part boundary whose text the
+   * provider withheld, not streamed output.
+   */
+  noteOutputDelta(text: string, streamStartedAt: number): void {
+    if (text.length === 0) return;
+    this.#firstOutputDeltaMs ??= Date.now() - streamStartedAt;
+    this.#outputDeltaCount += 1;
+  }
+
+  addGenerationMs(ms: number): void {
+    this.#generationMs += ms;
+  }
+
+  /** Mark where the current step starts, from the reply's parts so far. */
+  checkpointStep(resultStart: number): void {
+    this.step.checkpoint(resultStart, this.#streamedText, {
+      firstOutputDeltaMs: this.#firstOutputDeltaMs,
+      outputDeltaCount: this.#outputDeltaCount,
+    });
+  }
+
+  /** A discarded send leaves the streamed text and telemetry the step began with. */
+  rewindToStepStart(): void {
+    this.#streamedText = this.step.streamedText;
+    this.#firstOutputDeltaMs = this.step.telemetry.firstOutputDeltaMs;
+    this.#outputDeltaCount = this.step.telemetry.outputDeltaCount;
+  }
+
+  recordCutAnchor(anchor: CutAnchor): void {
+    this.#cutAnchor = anchor;
+  }
+
+  clearCutAnchor(): void {
+    this.#cutAnchor = undefined;
+  }
+
+  recordFailedSendCut(cut: FailedSendCut): void {
+    this.#failedSendCut = cut;
+  }
+
+  clearFailedSendCut(): void {
+    this.#failedSendCut = undefined;
+  }
+
+  /** A new call owes the cut its predecessor left, or none. */
+  oweCut(cut: FailedSendCut | undefined): void {
+    this.#owedCut = cut;
+  }
+
+  /** The write that stores the owed cut committed. */
+  settleOwedCut(): void {
+    this.#owedCut = undefined;
+  }
+
+  markSendDiscarded(): void {
+    this.#discardedSend = true;
+  }
+
+  /** Decide a failed step's boundary cause once; later callers share it. */
+  async settleFailedStepBoundary(
+    decide: () => Promise<FailedStepCause>,
+  ): Promise<FailedStepCause> {
+    return (this.#failedStepBoundary ??= { cause: await decide() }).cause;
+  }
+
+  recordFailedStepBoundary(cause: FailedStepCause): void {
+    this.#failedStepBoundary = { cause };
+  }
+
+  clearFailedStepBoundary(): void {
+    this.#failedStepBoundary = undefined;
   }
 
   setStepNumber(step: number): void {
