@@ -1,0 +1,26 @@
+apps/api/src/runs/turn-git.test.ts
+  8b72a65c2e5f6f97 70-99
+.changeset/one-context-rail-placement.md
+  8b72a65c2e5f6f97 1-5
+apps/api/src/runs/turn-git.ts
+  8b72a65c2e5f6f97 7,28-30,40
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "de5f5c1e45d9d0aee5d127a74e1ccdd58f20988e",
+  "prompts": {
+    "8b72a65c2e5f6f97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3327f419-acab-48ba-8c81-9c7edd74c8e6",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 40,
+      "total_deletions": 11,
+      "accepted_lines": 40,
+      "overriden_lines": 0
+    }
+  }
+}
