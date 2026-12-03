@@ -153,11 +153,11 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - uses: ./.github/actions/setup-rust
-
-      # The Machine SSH integration suite copies the built stead-machine
-      # bundle into its sshd container (apps/api/turbo.json).
-      - run: pnpm exec turbo run build --filter=machine --log-order=stream
+      # The Machine integration suites spawn the stead-machine binary, and the
+      # SSH suite copies it into its sshd container (apps/api/turbo.json).
+      # `test:coverage:shard` builds the api's workspace dependencies itself
+      # but excludes `machine`, so it does not compile the daemon again.
+      - uses: ./.github/actions/machine-daemon
 
       - env:
           SHARD: ${{ matrix.shard }}/${{ strategy.job-total }}

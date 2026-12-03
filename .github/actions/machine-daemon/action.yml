@@ -1,0 +1,72 @@
+name: Machine daemon
+description: >-
+  Provide apps/machine/dist/<target>/stead-machine: restore it from the Actions
+  cache, or compile and cache it on a miss. Expects ./.github/actions/setup to
+  have run.
+
+# The daemon is a static musl binary, so it depends only on the files below and
+# the runner architecture. The key mirrors the `build` inputs of
+# apps/machine/turbo.json plus the package's own files; keep the two lists in
+# step. turbo caches the build nowhere (`cache: false`, to stop a binary for
+# one architecture replaying on another), and this key carries the
+# architecture instead.
+#
+# The binary is about 12 MB, so every ref saves it, not only master as the pnpm
+# store does (.github/actions/setup): a key changes only when Rust inputs do,
+# so a pull request that leaves them alone restores master's entry and a Rust
+# change adds one entry. Jobs that miss together all build and race to save;
+# the losers log that the key exists and carry on.
+
+runs:
+  using: composite
+  steps:
+    # One key for restore and save: hashing again after the build would also
+    # see files the build wrote, such as .turbo logs.
+    - id: key
+      env:
+        KEY: >-
+          machine-daemon-${{ runner.os }}-${{ runner.arch }}-${{
+          hashFiles('apps/machine/**', '!apps/machine/dist/**',
+          '!apps/machine/node_modules/**', '!apps/machine/.turbo/**',
+          'crates/**', 'Cargo.toml', 'Cargo.lock', 'clippy.toml',
+          'rustfmt.toml', 'rust-toolchain.toml', '.cargo/**',
+          'packages/machine-protocol/proto/**') }}
+      run: echo "key=$KEY" >> "$GITHUB_OUTPUT"
+      shell: bash
+
+    - id: restore
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: apps/machine/dist
+        key: ${{ steps.key.outputs.key }}
+
+    - if: steps.restore.outputs.cache-hit != 'true'
+      uses: ./.github/actions/setup-rust
+
+    - if: steps.restore.outputs.cache-hit != 'true'
+      run: pnpm exec turbo run build --filter=machine --log-order=stream
+      shell: bash
+
+    # The path build-daemon.mjs writes and daemonBinary() resolves. A restore
+    # that left no executable, or a build that wrote it elsewhere, fails here
+    # rather than as a spawn error in some later suite.
+    - run: |
+        case "$(uname -m)" in
+          aarch64|arm64) target=aarch64-unknown-linux-musl ;;
+          *) target=x86_64-unknown-linux-musl ;;
+        esac
+        binary="apps/machine/dist/$target/stead-machine"
+        if [ ! -f "$binary" ] || [ ! -x "$binary" ]; then
+          echo "::error::$binary is missing or not executable (cache hit: ${CACHE_HIT:-false})."
+          exit 1
+        fi
+        ls -l "$binary"
+      env:
+        CACHE_HIT: ${{ steps.restore.outputs.cache-hit }}
+      shell: bash
+
+    - if: steps.restore.outputs.cache-hit != 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: apps/machine/dist
+        key: ${{ steps.key.outputs.key }}
