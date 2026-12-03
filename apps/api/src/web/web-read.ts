@@ -7,7 +7,6 @@ export {
 } from './adapters/definitions';
 
 export {
-  WEB_ADAPTER_POINT,
   type WebAdapterDefinition,
   type WebAdapterSettings,
   webAdapterDefinitions,
@@ -23,4 +22,4 @@ export type {
   WebResponse,
 } from './http-client';
 
-export { parseWebLocator, WEB_LOCATOR_IDENTITY } from './locator';
+export { parseWebLocator } from './locator';
