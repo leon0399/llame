@@ -362,7 +362,6 @@ import {
   composeAttemptProducers,
   type InRunAttemptProducer,
   type InRunAttempt,
-  type InRunGitWorld,
   type InRunContextProducer,
   type PromptImportTrigger,
 } from './in-run-context-items';
@@ -379,12 +378,6 @@ import {
 import { GIT_CONTEXT_PRODUCER } from '../git-state/git-context-producer';
 
 import { type GitToldState } from '../git-state/git-item';
-
-import { observeWorkspaceRoot } from '../git-state/git-observe-root';
-
-import { GitSnapshotService } from '../git-state/git-snapshot.service';
-
-import { modelGitAdmission } from '../git-state/model-git-admission';
 
 import { type GitObservation } from '../git-state/git-state-view';
 
@@ -517,6 +510,8 @@ import { AttemptInstructionFiles } from './execution/attempt-instruction-files.s
 
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 
+import { AttemptGitObservation } from './execution/attempt-git-observation.service';
+
 import {
   RunSettlement,
   type FinishRunInput,
@@ -547,6 +542,8 @@ export { AttemptSystemReads } from './execution/attempt-system-reads.service';
 export { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 
 export { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
+
+export { AttemptGitObservation } from './execution/attempt-git-observation.service';
 
 export { RunNotRunnableError } from './run-not-runnable.error';
 
@@ -1325,6 +1322,7 @@ export class RunExecutionService {
     private readonly systemReads: AttemptSystemReads,
     private readonly instructionFiles: AttemptInstructionFiles,
     private readonly skillActivation: AttemptSkillActivation,
+    private readonly gitObservation: AttemptGitObservation,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1357,9 +1355,6 @@ export class RunExecutionService {
     @Optional()
     @Inject(GIT_CONTEXT_PRODUCER)
     private readonly gitProducer?: InRunContextProducer,
-    @Optional()
-    @Inject(GitSnapshotService)
-    private readonly gitSnapshots?: Pick<GitSnapshotService, 'observe'>,
     // Enqueues the Run a completed Run promotes from the Chat's queue. Absent
     // only where no queue exists (unit fixtures): nothing is promoted then.
     @Optional()
@@ -2488,7 +2483,7 @@ export class RunExecutionService {
 
     const workspaceRoot = createWorkspaceRootCell(workspacePreparation.root);
 
-    const gitObservation = this.startGitObservation(
+    const gitObservation = this.gitObservation.startGitObservation(
       input,
       nativeDeliverySequence,
       workspacePreparation,
@@ -7073,7 +7068,12 @@ export class RunExecutionService {
       ...(localMachine !== undefined && { localMachine }),
       ...(defaultMachine !== undefined && { defaultMachine }),
       abortSignal: input.abortSignal,
-      git: this.gitWorld(input, turnGit, workspaceRoot, admitsRead),
+      git: this.gitObservation.gitWorld(
+        input,
+        turnGit,
+        workspaceRoot,
+        admitsRead,
+      ),
     };
 
     // The rail's order: the git item of one step precedes its instructions.
@@ -7081,87 +7081,6 @@ export class RunExecutionService {
       this.gitProducer?.beginAttempt(attempt),
       this.inRunProducer?.beginAttempt(attempt),
     ]);
-  }
-
-  /** What the `git` producer observes an in-Run entry with; none without the service. */
-  private gitWorld(
-    input: ExecuteRunInput,
-    turnGit: TurnGit,
-    workspaceRoot: WorkspaceRootCell,
-    admitsRead: (path: string) => boolean,
-  ): InRunGitWorld | undefined {
-    const snapshots = this.gitSnapshots;
-
-    if (snapshots === undefined) return undefined;
-
-    return {
-      observe: (root) =>
-        this.observeGit(snapshots, admitsRead, {
-          root,
-          signal: input.abortSignal,
-        }),
-      currentRoot: () => workspaceRoot.current(),
-      toldText: turnGit.part?.data.text ?? turnGit.toldText,
-    };
-  }
-
-  /** One git observation under the model's admission: `read` allowlisted and admitted. */
-  private observeGit(
-    snapshots: Pick<GitSnapshotService, 'observe'>,
-    admitsRead: (path: string) => boolean,
-    input: Omit<Parameters<typeof observeWorkspaceRoot>[1], 'admit'>,
-  ): Promise<GitObservation> {
-    const readAllowlisted =
-      this.instanceConfig.config.tools.allowed.includes('read');
-
-    return observeWorkspaceRoot(
-      { snapshots, executors: this.executorGit, readAllowlisted },
-      {
-        ...input,
-        admit: modelGitAdmission({ readAllowlisted, admitsRead }),
-      },
-    );
-  }
-
-  /**
-   * Starts the attempt's one git observation for a bound Chat; none for an
-   * unbound one. It never rejects. An unreachable Machine answers without a
-   * request, from the attempt's own reachability verdict.
-   */
-  private startGitObservation(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    preparation: WorkspacePreparation,
-    workspaceRoot: WorkspaceRootCell,
-    effectivePermissionMode: PermissionMode,
-    attemptId: string,
-  ): Promise<GitObservation> | undefined {
-    const { root, machine } = preparation;
-    const snapshots = this.gitSnapshots;
-
-    if (this.gitProducer === undefined || snapshots === undefined) return;
-
-    if (root === undefined) return;
-
-    const toolContext = this.systemReads.buildSystemReadContext(
-      input,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-    );
-
-    return this.observeGit(
-      snapshots,
-      (path) => previewToolPermission(nativeReadTool, { path }, toolContext),
-      {
-        root,
-        ...(machine !== undefined && {
-          reachable: () => Promise.resolve(machine.available),
-        }),
-        signal: input.abortSignal,
-      },
-    );
   }
 
   /**

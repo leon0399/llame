@@ -25,6 +25,7 @@ import { TitlesModule } from '../titles/titles.module';
 import { AttemptContextPreparation } from './execution/attempt-context-preparation.service';
 import { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 import { AttemptStagedContextService } from './execution/attempt-staged-context.service';
+import { AttemptGitObservation } from './execution/attempt-git-observation.service';
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 import { AttemptSystemReads } from './execution/attempt-system-reads.service';
@@ -98,6 +99,7 @@ import { CompactionRunService } from './compaction-run.service';
     AttemptSystemReads,
     AttemptInstructionFiles,
     AttemptSkillActivation,
+    AttemptGitObservation,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],

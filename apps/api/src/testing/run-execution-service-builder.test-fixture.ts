@@ -7,6 +7,7 @@
 
 import {
   AttemptContextPreparation,
+  AttemptGitObservation,
   AttemptInstructionFiles,
   AttemptSkillActivation,
   AttemptSkillCatalogs,
@@ -31,7 +32,7 @@ type PreparationArguments = ConstructorParameters<
  * Each field takes the type of the constructor parameter it is named for,
  * indexed by position. `attemptContextPreparation` (position 9),
  * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11), and
- * `runSettlement` (position 12), `attemptWorkspace` (position 13), `sshTransport` (position 14), `systemReads` (position 15), `instructionFiles` (position 16), and `skillActivation` (position 17) have no field: the builder constructs them, and `AttemptStagedContextService`
+ * `runSettlement` (position 12), `attemptWorkspace` (position 13), `sshTransport` (position 14), `systemReads` (position 15), `instructionFiles` (position 16), `skillActivation` (position 17), and `gitObservation` (position 18) have no field: the builder constructs them, and `AttemptStagedContextService`
  * they share, from `instanceConfig`,
  * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
  * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
@@ -61,15 +62,15 @@ type RunExecutionDependencies = {
   memory: ConstructorArguments[7];
   recencyDigest: ConstructorArguments[8];
   dynamicToolResolver?: ConstructorParameters<typeof AttemptWorkspace>[6];
-  workspaceMcp?: ConstructorArguments[18];
-  inRunProducer?: ConstructorArguments[19];
-  machineConnector?: ConstructorArguments[20];
-  machinesStatus?: ConstructorArguments[21];
+  workspaceMcp?: ConstructorArguments[19];
+  inRunProducer?: ConstructorArguments[20];
+  machineConnector?: ConstructorArguments[21];
+  machinesStatus?: ConstructorArguments[22];
   sshClientFactory?: ConstructorParameters<typeof SshTransport>[1];
-  executorGit?: ConstructorArguments[22];
-  decisions?: ConstructorArguments[23];
-  gitProducer?: ConstructorArguments[24];
-  gitSnapshots?: ConstructorArguments[25];
+  executorGit?: ConstructorArguments[23];
+  decisions?: ConstructorArguments[24];
+  gitProducer?: ConstructorArguments[25];
+  gitSnapshots?: ConstructorParameters<typeof AttemptGitObservation>[4];
   runDispatch?: ConstructorArguments[26];
   segmentAborts?: ConstructorArguments[27];
   bashJobs?: ConstructorArguments[28];
@@ -175,6 +176,13 @@ export function buildRunExecutionService(
       dependencies.instanceConfig,
       systemReads,
     ),
+    new AttemptGitObservation(
+      dependencies.instanceConfig,
+      systemReads,
+      dependencies.executorGit,
+      dependencies.gitProducer,
+      dependencies.gitSnapshots,
+    ),
     dependencies.workspaceMcp,
     dependencies.inRunProducer,
     dependencies.machineConnector,
@@ -182,7 +190,6 @@ export function buildRunExecutionService(
     dependencies.executorGit,
     dependencies.decisions,
     dependencies.gitProducer,
-    dependencies.gitSnapshots,
     dependencies.runDispatch,
     dependencies.segmentAborts,
     dependencies.bashJobs,
