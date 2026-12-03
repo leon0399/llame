@@ -1,18 +1,18 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { MachineConnector } from '../../machines/machine-connector.service';
+import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { MachineConnector } from '../machines/machine-connector.service';
 
 import {
   type AdmissionMode,
   canonicalPathEvaluation,
   decidePermission,
   evaluateCanonicalWithRejectTexts,
-} from './admit';
-import { projectNativeFilePath } from './locator-projection';
+} from './permissions/admit';
+import { projectNativeFilePath } from './permissions/locator-projection';
 import { TOOL_PERMISSION_POLICY } from './permission-policy.module';
-import { type CompiledPolicy } from './types';
-import type { PermissionDecision } from '../../db/schema';
+import { type CompiledPolicy } from './permissions/types';
+import type { PermissionDecision } from '../db/schema';
 
 /*
  * The `enter_workspace` gate every path-binding entry shares (design D4): the

@@ -19,10 +19,6 @@ const KNOWN_DEEP_IMPORT_TARGETS = [
   "search/core",
   "search/operations",
   "testing/machine-sshd",
-  "tools/artifacts",
-  "tools/permissions",
-  "tools/web-read",
-  "tools/web-search",
 ];
 
 // Subfolders of apps/api/src/tools that other tools files still enter
@@ -32,6 +28,7 @@ const KNOWN_DEEP_IMPORT_TARGETS = [
 // when its last violator is gone, and never add one. A new cluster is private
 // from its first commit.
 const KNOWN_INNER_DEEP_IMPORT_TARGETS = [
+  // permissions stays: tools-internal admission API (runner, native-files, tool folders).
   "permissions",
   "artifacts",
   "web-read",

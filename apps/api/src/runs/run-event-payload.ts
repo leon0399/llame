@@ -14,12 +14,12 @@ import type { ProviderMetadata } from 'ai';
 
 import { isHopRejection } from '../chats/tool-observation-part';
 import { type SdkRefusal } from '../models/model-client';
-import { isRejectedHopUrl } from '../tools/permissions/messages';
+import { isRejectedHopUrl } from '../tools/permissions';
 import { type ToolResult } from '../tools/types';
 import {
   isDerivedLocatorKind,
   type DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../tools/web-read';
 import type {
   PermissionClauseReference,
   PermissionDecision,

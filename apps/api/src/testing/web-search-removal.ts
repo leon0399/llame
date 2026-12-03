@@ -1,10 +1,7 @@
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { compileToolPermissionMap } from '../tools/permissions';
+import { type PermissionGroup } from '../tools/permissions';
 import { type ToolContext } from '../tools/types';
-import {
-  createResultRemoval,
-  type ResultRemoval,
-} from '../tools/web-search/removal';
+import { createResultRemoval, type ResultRemoval } from '../tools/web-search';
 import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**

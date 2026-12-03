@@ -26,7 +26,7 @@ import {
   type ToolUnavailableReason,
   type TurnToolCandidate,
 } from '../tools/turn-tool-catalog';
-import { capHeadResult } from '../tools/artifacts/spill';
+import { capHeadResult } from '../tools/artifacts';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { type Tool, type ToolContext } from '../tools/types';

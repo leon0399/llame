@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 
 import { chats, toolArtifactParts, toolArtifacts } from '../../db/schema';
 import { type Db } from '../../db/tenant-db.service';
-import { type ArtifactLocator } from './locator';
+import { type ArtifactLocator } from '../artifact-locator';
 
 /** One artifact as the Chat list shows it. */
 export type ArtifactSummary = {

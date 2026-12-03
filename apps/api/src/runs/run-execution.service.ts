@@ -5,7 +5,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 import {
   reconcileArtifactFiles,
   sweepArtifactDirectories,
-} from '../tools/artifacts/host-files';
+} from '../tools/artifacts';
 
 import { isBashTool } from '../tools/bash';
 
@@ -265,14 +265,14 @@ import {
   type AttemptToolBinding,
 } from '../tools/attempt-tool-additions';
 
-import { TOOL_PERMISSION_POLICY } from '../tools/permissions/permission-policy.module';
+import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
-import { type CompiledPolicy } from '../tools/permissions/types';
+import { type CompiledPolicy } from '../tools/permissions';
 
 import {
   type DerivedDecision,
   type DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../tools/web-read';
 
 import {
   ORIGIN_INSTRUCTIONS,

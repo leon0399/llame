@@ -33,11 +33,11 @@ import {
   startMachineSshd,
   type MachineSshd,
 } from '../testing/machine-sshd/machine-sshd';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatsRepository } from '../chats/chats-repository';
 import { bashTool } from '../tools/bash';
 import { nativeReadTool } from '../tools/native-files';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 import { type ToolContext } from '../tools/types';
 import { createWorkspaceRootCell } from '../tools/workspace-path';

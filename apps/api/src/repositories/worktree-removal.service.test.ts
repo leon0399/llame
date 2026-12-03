@@ -26,9 +26,9 @@ import { CheckoutRemovalRepository } from './checkout-removal.repository';
 import { RepositoriesRepository } from './repositories.repository';
 import { createProtocolPeer } from '../testing/machine-protocol-peer';
 import { machineFilesConnector } from '../testing/machine-files-peer';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type PermissionGroup } from '../tools/permissions/types';
-import { WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { compileToolPermissionMap } from '../tools/permissions';
+import { type PermissionGroup } from '../tools/permissions';
+import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 import { WorktreeRemovalService } from './worktree-removal.service';
 
 /*

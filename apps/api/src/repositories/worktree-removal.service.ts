@@ -9,11 +9,11 @@ import {
   ExecutorGit,
   type ExecutorTarget,
 } from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions/admit';
+import { OWNER_ROUTE } from '../tools/permissions';
 import {
   WorkspaceEntryAdmission,
   WORKSPACE_TOOL_ID,
-} from '../tools/permissions/workspace-entry-admission';
+} from '../tools/workspace-entry-admission';
 import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
 import { CheckoutRemovalRepository } from './checkout-removal.repository';
 import { RepositoriesRepository } from './repositories.repository';

@@ -26,7 +26,7 @@ import {
   formatArtifactLocator,
   parseArtifactLocatorText,
   type ArtifactLocator,
-} from './locator';
+} from '../artifact-locator';
 
 const BARE_LOCATOR = `${ARTIFACT_SCHEME}://`;
 

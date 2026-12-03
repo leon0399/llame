@@ -5,8 +5,8 @@ import {
   type PermissionGroup,
   type PermissionMatcher,
   type ToolPermissionMap,
-} from '../../tools/permissions/types';
-import { DEFAULT_PERMISSION_MODE } from '../../tools/permissions/permission-mode';
+} from '../../tools/permissions';
+import { DEFAULT_PERMISSION_MODE } from '../../tools/permissions';
 import {
   isRecord,
   isString,

@@ -34,7 +34,7 @@ import {
   type WrittenArtifact,
 } from './artifacts/artifact-writer';
 import { artifactLineCount, artifactLinePieces } from './artifacts/lines';
-import { formatArtifactLocator } from './artifacts/locator';
+import { formatArtifactLocator } from './artifact-locator';
 import { canReadArtifacts, readAdmitsArtifact } from './artifacts/readable';
 import { artifactHostFiles, artifactMaxBytes } from './artifacts/spill';
 import { toToolResult } from './bash-result';

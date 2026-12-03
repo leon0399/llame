@@ -12,8 +12,8 @@ import {
   registeredEntry,
 } from './dto/checkouts-worktrees.dto';
 import { type ExecutorTarget } from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions/admit';
-import { type WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { OWNER_ROUTE } from '../tools/permissions';
+import { type WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 import {
   formatMachineLocator,
   isMachineLocator,

@@ -12,7 +12,7 @@ import {
 import { runEvents, runs, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { nonTerminalRun, isTerminalRunStatus } from './run-status';
-import { isArtifactLocator } from '../tools/artifacts/locator';
+import { isArtifactLocator } from '../tools/artifact-locator';
 
 /** Absolute paths bind the Run to one host; a resolved locator binds nothing. */
 export type NativeFenceMode =

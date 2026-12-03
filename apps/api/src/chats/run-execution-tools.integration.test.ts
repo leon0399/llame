@@ -34,8 +34,8 @@ import type { MachineConnector } from '../machines/machine-connector.service';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { startLocalDaemon } from '../testing/local-daemon';
 import { PORTABLE_TOOL_PERMISSIONS } from '../testing/portable-tool-policy';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import type { CompiledPolicy } from '../tools/permissions/types';
+import { compileToolPermissionMap } from '../tools/permissions';
+import type { CompiledPolicy } from '../tools/permissions';
 import { JobNoticeRunService } from '../runs/job-notice-run.service';
 import {
   mkdirSync,

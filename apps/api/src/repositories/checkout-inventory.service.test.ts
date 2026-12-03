@@ -8,7 +8,7 @@ import {
   type ExecutorTarget,
 } from '../machines/executor-git.service';
 import { ExecutorGitError } from '../machines/executor-git-error';
-import { type WorkspaceEntryAdmission } from '../tools/permissions/workspace-entry-admission';
+import { type WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
 import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
 import { CheckoutInventoryService } from './checkout-inventory.service';
 

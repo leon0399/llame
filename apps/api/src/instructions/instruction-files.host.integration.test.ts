@@ -18,7 +18,7 @@ import { PATHS_LIST_METHOD } from '@workspace/machine-protocol';
 import { readPathsListResult } from '../machines/machine-results';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 
 import type { AuthoredContextItemPart } from '../chats/context-item';

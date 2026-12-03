@@ -57,7 +57,7 @@ import { createKnowledgeInstructionProbe } from '../../knowledge/knowledge-instr
 import { instructionsSeenPaths } from '../../chats/instructions-item';
 import { placeRailPart } from '../turn-git';
 import { type PermissionDecision } from '../../db/schema';
-import { type DerivedDecisionRecord } from '../../tools/web-read/admission';
+import { type DerivedDecisionRecord } from '../../tools/web-read';
 import { appendDerivedDecision } from './append-derived-decision';
 import { type RetainedMedia } from '../../media/attempt-media';
 import { TenantDbService } from '../../db/tenant-db.service';

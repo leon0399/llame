@@ -1,7 +1,7 @@
 import { type TenantRunner } from '../db/tenant-db.service';
 import { nativeReadTool } from '../tools/native-files';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type ToolPermissionMap } from '../tools/permissions/types';
+import { compileToolPermissionMap } from '../tools/permissions';
+import { type ToolPermissionMap } from '../tools/permissions';
 import { previewToolPermission } from '../tools/runner';
 import { type ToolContext } from '../tools/types';
 import { modelGitAdmission } from './model-git-admission';

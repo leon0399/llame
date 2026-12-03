@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Chat, type ChatJob } from '../db/schema';
 import { type TenantRunner } from '../db/tenant-db.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import {
   ChatJobsService,
   JOB_OUTPUT_RESPONSE_BYTES,

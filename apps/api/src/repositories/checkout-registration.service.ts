@@ -15,11 +15,11 @@ import {
   ExecutorGit,
   type ExecutorTarget,
 } from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions/admit';
+import { OWNER_ROUTE } from '../tools/permissions';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,
-} from '../tools/permissions/workspace-entry-admission';
+} from '../tools/workspace-entry-admission';
 import { derivedDisplayName } from './display-name';
 import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
 import { canonicalOrigin, normalizeRemote } from './remote';

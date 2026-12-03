@@ -20,8 +20,8 @@ import { WorkspaceBindingRepository } from '../../chats/workspace-binding.reposi
 import { RunNotRunnableError } from './run-not-runnable.error';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { TOOL_PERMISSION_POLICY } from '../../tools/permissions/permission-policy.module';
-import { type CompiledPolicy } from '../../tools/permissions/types';
+import { TOOL_PERMISSION_POLICY } from '../../tools/permission-policy.module';
+import { type CompiledPolicy } from '../../tools/permissions';
 import { AttemptSkillCatalogs } from './attempt-skill-catalogs.service';
 import { MachineConnector } from '../../machines/machine-connector.service';
 import type {

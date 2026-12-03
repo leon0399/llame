@@ -7,7 +7,7 @@ import { PermissionCompileError } from './limits';
 import {
   toolPermissionPolicyProvider,
   TOOL_PERMISSION_POLICY,
-} from './permission-policy.module';
+} from '../permission-policy.module';
 import { buildToolPermissionPolicy } from './policy-provider';
 import { type CompiledPolicy, type ToolPermissionMap } from './types';
 

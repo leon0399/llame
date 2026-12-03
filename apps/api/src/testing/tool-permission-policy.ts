@@ -1,8 +1,8 @@
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import {
   type CompiledPolicy,
   type PermissionGroup,
-} from '../tools/permissions/types';
+} from '../tools/permissions';
 
 /** The ten current code-owned tools, permissively allowed for fixtures. */
 const PERMISSIVE_TOOL_IDS = [

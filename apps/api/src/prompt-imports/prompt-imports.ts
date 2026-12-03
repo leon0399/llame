@@ -22,7 +22,7 @@ import { MACHINE_SCHEME } from '../machines/machine-locator';
 import { MEDIA_LOCATOR_SCHEME } from '../media/media-locator';
 import { SSH_SCHEME } from '../ssh/ssh-locator';
 import { readAcceptsScheme } from '../tools/native-files';
-import { ARTIFACT_SCHEME } from '../tools/artifacts/locator';
+import { ARTIFACT_SCHEME } from '../tools/artifact-locator';
 import { type ToolResult } from '../tools/types';
 import {
   type MachineTarget,

@@ -36,11 +36,11 @@ import {
 import { ChatsRepository } from './chats-repository';
 import { settleBashJob } from '../jobs/bash-job-store';
 import { jobArtifactLocatorOf } from '../jobs/job-locator';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import {
   commitArtifactInTransaction,
   reserveArtifactSeq,
-} from '../tools/artifacts/artifact-writer';
+} from '../tools/artifacts';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

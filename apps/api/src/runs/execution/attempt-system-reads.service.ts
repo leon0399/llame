@@ -1,6 +1,6 @@
 import type { SshClient } from '../../ssh/ssh-client';
 import { Inject, Injectable, Optional } from '@nestjs/common';
-import { hostFilesEnabled } from '../../tools/artifacts/host-files';
+import { hostFilesEnabled } from '../../tools/artifacts';
 import { type WorkspaceRootCell } from '../../tools/workspace-path';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import {
@@ -16,12 +16,12 @@ import { type ToolActivityOrigin } from '../tool-activity-origin';
 import { type PermissionDecision } from '../../db/schema';
 import { RunEventsRepository } from '../runs-repository';
 import { nativeReadTool } from '../../tools/native-files';
-import { type DerivedDecisionRecord } from '../../tools/web-read/admission';
+import { type DerivedDecisionRecord } from '../../tools/web-read';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { KnowledgeToolRuntimeResolver } from '../../knowledge/knowledge-tool-runtime-resolver';
-import { TOOL_PERMISSION_POLICY } from '../../tools/permissions/permission-policy.module';
-import { type CompiledPolicy } from '../../tools/permissions/types';
+import { TOOL_PERMISSION_POLICY } from '../../tools/permission-policy.module';
+import { type CompiledPolicy } from '../../tools/permissions';
 import { ModelsService } from '../../models/models.service';
 import { AttemptSkillCatalogs } from './attempt-skill-catalogs.service';
 import { SshTransport } from '../../ssh/ssh-transport.service';

@@ -27,8 +27,8 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
-import { decodeFileAlias } from '../tools/permissions/file-alias';
-import { encodeLocatorPath } from '../tools/permissions/locator-path';
+import { decodeFileAlias } from '../tools/file-alias';
+import { encodeLocatorPath } from '../tools/locator-path';
 
 export const SSH_SCHEME = 'ssh';
 

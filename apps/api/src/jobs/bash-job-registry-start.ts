@@ -21,7 +21,7 @@ import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { mapMachineRefusal } from '../machines/machine-session-errors';
 import type { MachineRequestOptions } from '../machines/machine-session';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import {
   machineProtocolFailureResult,
   machineUnknownResult,

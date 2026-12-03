@@ -19,7 +19,7 @@ import {
 } from '../models/model-catalog';
 import { isValidSkillName } from '../skills/skill-name';
 import { isRecord } from '@workspace/runtime-safety';
-import { parseWebLocator } from '../tools/web-read/locator';
+import { parseWebLocator } from '../tools/web-read';
 
 let tmpDir: string;
 let configPath: string;

@@ -1,4 +1,4 @@
-import { type VendorFetch } from '../tools/web-search/http';
+import { type VendorFetch } from '../tools/web-search';
 
 export type CapturedRequest = {
   readonly url: string;

@@ -1,7 +1,7 @@
 import { Global, Module } from '@nestjs/common';
 
-import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { buildToolPermissionPolicy } from './policy-provider';
+import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { buildToolPermissionPolicy } from './permissions/policy-provider';
 
 /** Injection token for the immutable per-process compiled permission policy. */
 export const TOOL_PERMISSION_POLICY = Symbol('TOOL_PERMISSION_POLICY');

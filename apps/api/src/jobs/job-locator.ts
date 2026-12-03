@@ -2,7 +2,7 @@ import { type ChatJob } from '../db/schema';
 import {
   formatArtifactLocator,
   parseNumberedLocator,
-} from '../tools/artifacts/locator';
+} from '../tools/artifact-locator';
 
 /**
  * The `job://` locator grammar (background-jobs "A job has a locator scoped to

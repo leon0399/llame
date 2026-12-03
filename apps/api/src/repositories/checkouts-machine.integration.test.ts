@@ -33,7 +33,7 @@ import {
   type ProtocolPeerOptions,
 } from '../testing/machine-protocol-peer';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { type PermissionGroup } from '../tools/permissions';
 
 vi.setConfig({ testTimeout: 60_000 });
 

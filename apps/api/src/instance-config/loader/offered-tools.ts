@@ -6,7 +6,7 @@ import {
   EXCLUDED_TOOL_RULE_PREFIX,
   OPERATOR_ONLY_TOOL_RULE_PREFIX,
 } from '../../tools/tool-id';
-import type { ToolPermissionMap } from '../../tools/permissions/types';
+import type { ToolPermissionMap } from '../../tools/permissions';
 import type { RawInstanceConfig, SteadConfig } from '../stead-config';
 import { NATIVE_TOOL_IDS } from './machines';
 import { readLeaf } from './primitives';

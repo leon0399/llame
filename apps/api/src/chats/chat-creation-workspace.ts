@@ -18,11 +18,11 @@ import {
   type BindFailureCode,
   type WorktreeFailureCode,
 } from './dto/chat-creation.dto';
-import { permissionDeniedResult } from '../tools/permissions/messages';
+import { permissionDeniedResult } from '../tools/permissions';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,
-} from '../tools/permissions/workspace-entry-admission';
+} from '../tools/workspace-entry-admission';
 import { type ToolErrorResult } from '../tools/types';
 import {
   addCreationWorktree,

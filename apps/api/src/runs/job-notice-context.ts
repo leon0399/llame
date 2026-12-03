@@ -3,8 +3,8 @@ import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { type ChatJob } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
-import { existingArtifactHostDirectory } from '../tools/artifacts/host-files';
+import { ArtifactsRepository } from '../tools/artifacts';
+import { existingArtifactHostDirectory } from '../tools/artifacts';
 import { type AuthoredContextItemPart } from '../chats/context-item';
 
 /**

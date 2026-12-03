@@ -2,9 +2,9 @@ import type {
   WebFetchFailure,
   WebRequestInit,
   WebResponse,
-} from '../tools/web-read/http-client';
+} from '../tools/web-read';
 import type { GithubWebAdapterConfig } from '../instance-config/stead-config';
-import type { WebAdapterIo } from '../tools/web-read/adapters/contract';
+import type { WebAdapterIo } from '../tools/web-read';
 
 export type Reply = WebResponse | WebFetchFailure;
 

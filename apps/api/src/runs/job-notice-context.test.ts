@@ -3,8 +3,8 @@ import { type ChatDelivery, type ChatJob } from '../db/schema';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import * as hostFiles from '../tools/artifacts/host-files';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import * as hostFiles from '../tools/artifacts';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { createJobNoticeContext } from './job-notice-context';
 
 const CHAT_ID = '33333333-3333-4333-8333-333333333333';

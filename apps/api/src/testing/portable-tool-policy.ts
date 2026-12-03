@@ -1,7 +1,7 @@
 import {
   type PermissionClause,
   type ToolPermissionMap,
-} from '../tools/permissions/types';
+} from '../tools/permissions';
 
 /**
  * The recommended portable operator policy, mirrored verbatim in

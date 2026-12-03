@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 
 import { type Db } from '../db/tenant-db.service';
 
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { chatDeliveries, chatJobs, type ChatJob } from '../db/schema';

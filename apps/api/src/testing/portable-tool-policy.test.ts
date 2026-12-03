@@ -6,8 +6,8 @@ import { parse as parseJsonc } from 'jsonc-parser';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { compileRegexMatcher } from '../tools/permissions/matcher';
-import { type PermissionClause } from '../tools/permissions/types';
+import { compileRegexMatcher } from '../tools/permissions';
+import { type PermissionClause } from '../tools/permissions';
 import { PORTABLE_TOOL_PERMISSIONS } from './portable-tool-policy';
 
 type AddressLocator = { readonly address: string; readonly locator: string };

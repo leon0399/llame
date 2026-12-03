@@ -6,20 +6,17 @@ import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import { parse as parseJsonc } from 'jsonc-parser';
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { decidePermission } from '../tools/permissions/admit';
-import { isBashCommandField } from '../tools/permissions/bash-command-field';
+import { PORTABLE_TOOL_PERMISSIONS } from '../../testing/portable-tool-policy';
+import { loadInstanceConfig } from '../../instance-config/config-loader';
+import type { PermissionDecisionReason } from '../../db/schema';
+import { decidePermission } from './admit';
+import { isBashCommandField } from './bash-command-field';
 import {
   projectNativeFilePath,
   withoutReadSelector,
-} from '../tools/permissions/locator-projection';
-import { buildToolPermissionPolicy } from '../tools/permissions/policy-provider';
-import {
-  type CompiledPolicy,
-  type EvaluatePermissionOptions,
-} from '../tools/permissions/types';
-import { PORTABLE_TOOL_PERMISSIONS } from '../testing/portable-tool-policy';
-import { loadInstanceConfig } from './config-loader';
-import type { PermissionDecisionReason } from '../db/schema';
+} from './locator-projection';
+import { buildToolPermissionPolicy } from './policy-provider';
+import type { CompiledPolicy, EvaluatePermissionOptions } from './types';
 
 /** The Machine the tests resolve bare paths on. */
 const LOCAL_MACHINE = {
@@ -203,7 +200,7 @@ const NO_ALLOW: MatrixExpectation = { decision: 'reject', reason: 'no_allow' };
 describe('shipped example configuration', () => {
   const exampleDocument: unknown = parseJsonc(
     readFileSync(
-      path.resolve(__dirname, '../../stead.config.jsonc.example'),
+      path.resolve(__dirname, '../../../stead.config.jsonc.example'),
       'utf8',
     ),
   );

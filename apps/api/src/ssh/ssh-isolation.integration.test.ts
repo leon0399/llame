@@ -29,7 +29,7 @@ import {
 } from '../testing/machine-sshd/machine-sshd';
 import { createSshClient, type SshClient } from './ssh-client';
 import { bashTool } from '../tools/bash';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 import { type ToolContext } from '../tools/types';
 

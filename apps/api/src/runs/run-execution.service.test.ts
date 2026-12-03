@@ -28,16 +28,13 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Logger } from '@nestjs/common';
 import * as Sentry from '@sentry/nestjs';
-import {
-  artifactDirectory,
-  SWEEP_AFTER_MS,
-} from '../tools/artifacts/host-files';
-import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
+import { artifactDirectory, SWEEP_AFTER_MS } from '../tools/artifacts';
+import { ArtifactsRepository } from '../tools/artifacts';
 import { bashTool } from '../tools/bash';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
-import { webSearchTool } from '../tools/web-search/tool';
+import { webSearchTool } from '../tools/web-search';
 import { fakeResolveSelection } from '../testing/fake-model-selection';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { createProtocolPeer } from '../testing/machine-protocol-peer';
@@ -54,13 +51,13 @@ import { createGitItem } from '../git-state/git-item';
 import { type GitSnapshotService } from '../git-state/git-snapshot.service';
 import { normalizeGitState } from '../git-state/git-state-normalize';
 import { type GitObservation } from '../git-state/git-state-view';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type CompiledPolicy } from '../tools/permissions/types';
+import { compileToolPermissionMap } from '../tools/permissions';
+import { type CompiledPolicy } from '../tools/permissions';
 import {
   createAddressAdmission,
   createDerivedAdmission,
   type DerivedDecisionRecord,
-} from '../tools/web-read/admission';
+} from '../tools/web-read';
 import {
   nativeEditTool,
   nativeReadTool,

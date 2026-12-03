@@ -47,7 +47,7 @@ import {
   resolveMachineScope,
   type MachineGrepScope,
 } from './grep-machine';
-import { decodeFileAlias, isFileAlias } from '../permissions/file-alias';
+import { decodeFileAlias, isFileAlias } from '../file-alias';
 import {
   invalidPathResult,
   selectorColonResult,

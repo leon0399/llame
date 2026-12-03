@@ -31,7 +31,7 @@ import {
   splitWebSelector,
   stripFragment,
 } from '../web-read/locator';
-import { isFileAlias, decodeFileAlias } from './file-alias';
+import { isFileAlias, decodeFileAlias } from '../file-alias';
 
 const WEB_LOCATOR_SCHEMES = { http: true, https: true } as const;
 

@@ -33,8 +33,8 @@ import {
 import {
   decidePermission,
   evaluateCanonicalWithRejectTexts,
-} from '../tools/permissions/admit';
-import { type CompiledPolicy } from '../tools/permissions/types';
+} from '../tools/permissions';
+import { type CompiledPolicy } from '../tools/permissions';
 import { machineWorkspaceRoot } from '../tools/workspace-path';
 
 import { type InRunAttempt } from './in-run-context-items';
