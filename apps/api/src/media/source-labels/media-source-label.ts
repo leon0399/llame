@@ -1,4 +1,4 @@
-import { sanitizeAuthoredText } from '../instance-config/authored-text';
+import { sanitizeAuthoredText } from '../../instance-config/authored-text';
 
 const MAX_LABEL_UTF16_UNITS = 256;
 

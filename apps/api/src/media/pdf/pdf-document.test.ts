@@ -4,7 +4,7 @@ import path from 'node:path';
 import { inspectPdfDocument } from './pdf-document';
 
 function fixture(name: string) {
-  return readFileSync(path.join(__dirname, 'testing', 'pdf', name));
+  return readFileSync(path.join(__dirname, '..', 'testing', 'pdf', name));
 }
 
 describe('inspectPdfDocument', () => {
