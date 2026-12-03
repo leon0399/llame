@@ -17,7 +17,7 @@ import { and, eq } from 'drizzle-orm';
 import { isNumber, isRecord } from '@workspace/runtime-safety';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { isCompactCommand } from '../chats/commands/parse-chat-command';
+import { isCompactCommand } from '../chats/commands';
 import { ChatsRepository } from '../chats/chats-repository';
 import { createModelChangeItem } from '../chats/context-item-producers';
 import { recordOwnerSwitch } from '../chats/selection-update';

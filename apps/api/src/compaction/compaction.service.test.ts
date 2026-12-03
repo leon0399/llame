@@ -33,7 +33,7 @@ import {
   toStoredMessages,
   type CompactionPlan,
 } from './compaction';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { CompactionService } from './compaction.service';
 import {
   CompactionQuotaWait,

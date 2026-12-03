@@ -15,7 +15,7 @@ import type { ModelClient, ModelRequestRetry } from '../models/model-client';
 import { RunEventsRepository } from './runs-repository';
 import { CompactionRunService } from './compaction-run.service';
 import type { RunJob } from './run-queues';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 
 import type { Message } from '../db/schema/chats';
 

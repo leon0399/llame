@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { CompactionService } from '../compaction/compaction.service';
 import { ModelsService } from '../models/models.service';
 import type { ModelClient } from '../models/model-client';

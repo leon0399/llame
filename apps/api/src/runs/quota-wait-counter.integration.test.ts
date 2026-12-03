@@ -5,7 +5,7 @@ import { isNumber, isRecord } from '@workspace/runtime-safety';
 import { eq } from 'drizzle-orm';
 
 import { runs } from '../db/schema';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { waitFor } from '../testing/support';
 import {
   answer,

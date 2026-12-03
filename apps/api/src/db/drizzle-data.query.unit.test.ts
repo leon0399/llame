@@ -16,15 +16,17 @@ import {
   vi,
 } from 'vitest';
 
-import { CHUNKER_VERSION } from '../search/chat/conversation-chunker';
+import { CHUNKER_VERSION } from '../search/chat';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { ChatCreationRecordRepository } from '../chats/chat-creation-record.repository';
 import * as schema from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ProjectsRepository } from '../projects/projects-repository';
-import { runBackfill } from '../search/operations/backfill';
-import { getProjectionCoverageReport } from '../search/operations/projection-coverage';
-import { pruneUndeclaredModelVectors } from '../search/operations/prune';
+import {
+  getProjectionCoverageReport,
+  pruneUndeclaredModelVectors,
+  runBackfill,
+} from '../search/operations';
 import { isFunctionOwnedByBypassRlsRole } from '../search/discovery-provisioning';
 import { SearchIndexService } from '../search/search-index.service';
 import {

@@ -13,7 +13,7 @@ import {
   RunNotRunnableError,
   type RunClaimResult,
 } from './run-execution.service';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import type { QuotaRequestState } from './quota-wake-projection';
 import { type RunJob } from './run-queues';
 import {

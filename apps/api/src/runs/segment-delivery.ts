@@ -21,7 +21,7 @@ import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunRowFenceRepository } from './run-row-fence.repository';
 import { markCompactItemsDelivered } from './mark-compact-items-delivered';
 import { deliveryCause } from './boundary-compaction-delivery';
-import { isCompactCommand } from '../chats/commands/parse-chat-command';
+import { isCompactCommand } from '../chats/commands';
 
 import {
   deliveredEventPayload,

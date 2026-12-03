@@ -21,7 +21,7 @@ import {
   TITLE_SYSTEM_PROMPT,
 } from './title';
 import { failureGroup, skipsPaidCandidate } from '../models/model-failover';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 
 /**
  * TitleService (#78) — names a chat from the user's message after a completed

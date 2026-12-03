@@ -32,7 +32,7 @@ import {
   MACHINE_SSHD_ROOT,
   startMachineSshd,
   type MachineSshd,
-} from '../testing/machine-sshd/machine-sshd';
+} from '../testing/machine-sshd';
 import { ArtifactsRepository } from '../tools/artifacts';
 import { ChatsRepository } from '../chats/chats-repository';
 import { bashTool } from '../tools/bash';

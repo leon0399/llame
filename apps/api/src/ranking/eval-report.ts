@@ -1,4 +1,4 @@
-import { ndcgAtK, reciprocalRank } from '../search/core/eval';
+import { ndcgAtK, reciprocalRank } from '../search/core';
 import { type RankingCase, type RecordedAnswer } from './fixtures';
 import { orderByScores } from './rank-cards';
 

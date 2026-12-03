@@ -1,4 +1,4 @@
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { PROVIDER_ZERO_USAGE, scriptedStepParts } from './scripted-model-step';
 
 describe('scriptedStepParts', () => {

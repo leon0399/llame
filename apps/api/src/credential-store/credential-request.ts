@@ -4,7 +4,7 @@ import type {
   HeaderPart,
   RenderedRequestHeaders,
 } from '../models/request-headers';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import type {
   CredentialKind,
   CredentialResolver,

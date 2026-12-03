@@ -9,7 +9,7 @@ import {
 import { type Db } from '../db/tenant-db.service';
 import { mockModelSwitchRepositories } from '../testing/model-switch-fakes';
 import { runningReplyUsage } from './run-reply-finalizer';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import {
   afterLastToolPart,
   deliverModelSwitch,

@@ -7,7 +7,7 @@ import { eq, sql } from 'drizzle-orm';
 
 import { runs, runEvents } from '../db/schema';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { waitFor } from '../testing/support';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunWaitService } from './run-wait.service';

@@ -12,7 +12,7 @@
  * provider's own message, header, or body never reaches the notice.
  */
 
-import { type FailureClass } from '../models/provider-failure/provider-failure';
+import { type FailureClass } from '../models/provider-failure';
 import { loadPackagedTemplate } from '../prompts/template-engine';
 import { type AuthoredContextItemPart } from './context-item';
 import { createRenderedContextItem } from './context-item-shared';

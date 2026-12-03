@@ -55,7 +55,7 @@ import type {
   SystemModelCatalogEntry,
   TokenPrice,
 } from '../../models/model-catalog';
-import { ProviderFailure } from '../../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../../models/provider-failure';
 import type { OpenAIModelClientConfig } from '../../models/openai-model-client';
 import { applyRequestUsageCallback } from '../../models/request-usage';
 import { noopEmbedDispatch } from '../../search/search-embed-dispatch.stub';

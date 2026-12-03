@@ -1,4 +1,4 @@
-import { isCompactCommand } from '../chats/commands/parse-chat-command';
+import { isCompactCommand } from '../chats/commands';
 
 import type { ChatDelivery } from '../db/schema';
 import type { DeliveryCause, DeliveryInput } from './segment-delivery-close';

@@ -34,7 +34,7 @@ import {
   startMachineSshd,
   type MachineSshd,
   type MachineSshdConnection,
-} from '../testing/machine-sshd/machine-sshd';
+} from '../testing/machine-sshd';
 
 import { MachineConnector } from './machine-connector.service';
 import { readFsReadResult } from './machine-results';

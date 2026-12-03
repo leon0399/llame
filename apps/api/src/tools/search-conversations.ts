@@ -8,11 +8,11 @@ import { formatChatLocator } from '../chats/chat-locator';
 import { type TimeRange } from '../chats/chats-search-scope';
 import { timelineByOwner } from '../chats/chats-timeline-repository';
 import { type Db } from '../db/tenant-db.service';
-import { hydrateCanonicalSearchCandidate } from '../search/chat/canonical-search-hydrator';
 import {
+  hydrateCanonicalSearchCandidate,
   evaluateCanonicalLinePredicates,
   matchCanonicalSearchPreview,
-} from '../search/chat/canonical-search-matcher';
+} from '../search/chat';
 import { type HybridSearchResult } from '../search/core';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import {

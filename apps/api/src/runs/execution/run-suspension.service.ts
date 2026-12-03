@@ -1,6 +1,6 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { RunWaitService } from '../run-wait.service';
-import { ProviderFailure } from '../../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../../models/provider-failure';
 import {
   CompactionQuotaWait,
   compactionQuotaWait,

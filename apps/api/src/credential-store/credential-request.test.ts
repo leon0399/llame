@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { Logger } from '@nestjs/common';
 import type { CredentialKind, ResolvedCredential } from './credential-resolver';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import {
   CredentialRefreshUnavailableError,
   CredentialStoreError,

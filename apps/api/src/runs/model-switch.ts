@@ -10,7 +10,7 @@
  */
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { isCompactCommand } from '../chats/commands/parse-chat-command';
+import { isCompactCommand } from '../chats/commands';
 import { ChatsRepository } from '../chats/chats-repository';
 import {
   createModelChangeItem,
@@ -27,7 +27,7 @@ import { type Db } from '../db/tenant-db.service';
 import {
   type FailureClass,
   type ProviderFailure,
-} from '../models/provider-failure/provider-failure';
+} from '../models/provider-failure';
 import { recordOwnerSwitch } from '../chats/selection-update';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { type FailureTiming, revertAtFor } from '../models/model-selection';

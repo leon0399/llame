@@ -32,7 +32,7 @@ import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { type ModelClient } from '../models/model-client';
-import { type FailureClass } from '../models/provider-failure/provider-failure';
+import { type FailureClass } from '../models/provider-failure';
 import { ModelsService } from '../models/models.service';
 import { type RunDispatcher } from '../runs/run-dispatch.service';
 import { RunExecutionService } from '../runs/run-execution.service';

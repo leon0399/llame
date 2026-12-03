@@ -5,15 +5,13 @@ import { ChatsRepository } from '../chats/chats-repository';
 import * as chatsTimelineRepository from '../chats/chats-timeline-repository';
 
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { type CanonicalHydrationRow } from '../search/chat/canonical-search-hydrator';
 import {
+  type CanonicalHydrationRow,
   buildCanonicalSearchExcerpt,
   type CanonicalSearchPreviewPassage,
-} from '../search/chat/canonical-search-excerpt';
-import {
   matchCanonicalSearchPreview,
   scanCanonicalLogicalLines,
-} from '../search/chat/canonical-search-matcher';
+} from '../search/chat';
 import {
   searchConversationsTool,
   type SearchConversationsContentResult,

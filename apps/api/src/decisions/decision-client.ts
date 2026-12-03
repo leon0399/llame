@@ -22,7 +22,7 @@ import {
 } from '../credential-store/credential-request';
 import type { CredentialResolver } from '../credential-store/credential-resolver';
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 
 import type { ProviderConfig } from '../instance-config/stead-config';
 import {

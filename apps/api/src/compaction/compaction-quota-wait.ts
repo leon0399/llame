@@ -1,5 +1,5 @@
 import type { AwaitingQuota } from '../db/schema';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { quotaWaitForFailure } from '../runs/quota-wait';
 import type { QuotaRequestState } from '../runs/quota-wake-projection';
 

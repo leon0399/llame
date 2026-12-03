@@ -9,7 +9,7 @@ import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ModelsService } from '../models/models.service';
 import { createFakeModelClient } from '../models/fake-model-client';
 import type { ModelClient } from '../models/model-client';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { createModelClient } from '../models/model-client-factory';
 import { createOpenAIModelClient } from '../models/openai-model-client';
 import { createOpenAICompletionsModelClient } from '../models/openai-completions-model-client';

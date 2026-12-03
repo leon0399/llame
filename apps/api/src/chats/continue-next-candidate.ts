@@ -21,10 +21,7 @@ import {
   revertAtFor,
   type FailureTiming,
 } from '../models/model-selection';
-import {
-  FAILURE_CLASSES,
-  type FailureClass,
-} from '../models/provider-failure/provider-failure';
+import { FAILURE_CLASSES, type FailureClass } from '../models/provider-failure';
 import { storeDeliveredMessage } from '../runs/segment-delivery-close';
 import {
   createModelChangeItem,
