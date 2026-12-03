@@ -21,6 +21,7 @@ import { SearchModule } from '../search/search.module';
 import { SkillsModule } from '../skills/skills.module';
 import { SystemPromptsModule } from '../system-prompts/system-prompts.module';
 import { TitlesModule } from '../titles/titles.module';
+import { AttemptStagedContextService } from './execution/attempt-staged-context.service';
 import {
   RunExecutionService,
   RUN_MODEL_SWITCH_DECISION,
@@ -78,6 +79,7 @@ import { CompactionRunService } from './compaction-run.service';
   ],
   providers: [
     RunExecutionService,
+    AttemptStagedContextService,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],

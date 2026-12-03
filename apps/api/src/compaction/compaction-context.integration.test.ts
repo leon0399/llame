@@ -70,6 +70,7 @@ import { PromptImportPartsRepository } from '../chats/prompt-import-parts.reposi
 import { createPromptImportsItem } from '../chats/prompt-imports-item';
 import type { MessagePart } from '../chats/context-builder';
 import {
+  AttemptStagedContextService,
   RUN_TIMEOUT_ABORT_REASON,
   RunExecutionService,
   RunNotRunnableError,
@@ -866,22 +867,29 @@ describeIfDb('snapshot-bound compaction continuity', () => {
               : { name: localMachine, roots: ['/'] },
           );
 
+    const instanceConfig = {
+      config: {
+        ...BUILT_IN_DEFAULTS,
+        ...(machines !== undefined && { machines }),
+        tools: {
+          ...BUILT_IN_DEFAULTS.tools,
+          allowed: ['search_conversations'],
+          ...toolConfig,
+        },
+        skills: { ...BUILT_IN_DEFAULTS.skills, ...skillConfig },
+      },
+    };
+
+    const memory = new MemoryService(tenantDb);
+
+    const recencyDigest =
+      options.recencyDigest ?? new RecencyDigestService(tenantDb);
+
     return new RunExecutionService(
       tenantDb,
       compaction,
       { maybeGenerateTitle: async () => {} },
-      {
-        config: {
-          ...BUILT_IN_DEFAULTS,
-          ...(machines !== undefined && { machines }),
-          tools: {
-            ...BUILT_IN_DEFAULTS.tools,
-            allowed: ['search_conversations'],
-            ...toolConfig,
-          },
-          skills: { ...BUILT_IN_DEFAULTS.skills, ...skillConfig },
-        },
-      },
+      instanceConfig,
       new SearchIndexService(tenantDb),
       noopReindexDispatch(),
       knowledgeResolver,
@@ -894,8 +902,14 @@ describeIfDb('snapshot-bound compaction continuity', () => {
       { resolvePromptUser: () => Promise.resolve(undefined) },
       options.knowledgeCandidates ?? knowledgeCandidates,
       { snapshotCandidates: () => [] },
-      new MemoryService(tenantDb),
-      options.recencyDigest ?? new RecencyDigestService(tenantDb),
+      memory,
+      recencyDigest,
+      new AttemptStagedContextService(
+        instanceConfig,
+        memory,
+        recencyDigest,
+        machineConnector,
+      ),
       undefined, // dynamicToolResolver
       undefined, // workspaceMcp
       undefined, // inRunProducer

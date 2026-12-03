@@ -272,6 +272,7 @@ import {
   type RecencyDigestResolver,
 } from '../chats/recency-digest.service';
 import {
+  AttemptStagedContextService,
   NATIVE_MUTATION_ABORT_REASON,
   compactionSummaryPrefixFingerprint,
   RunExecutionService,
@@ -843,6 +844,12 @@ function makeExecutionService(
     { snapshotCandidates: () => options.dynamicCandidates ?? [] },
     memory,
     recencyDigest,
+    new AttemptStagedContextService(
+      instanceConfig,
+      memory,
+      recencyDigest,
+      machineConnector,
+    ),
     dynamicToolResolver,
     options.workspaceMcp,
     options.inRunProducer,

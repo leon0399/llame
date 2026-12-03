@@ -29,6 +29,7 @@ import { compileTestPermissionPolicy } from './tool-permission-policy';
 import { getRegisteredToolIds } from '../tools/registry';
 import { type KnowledgeToolResolver } from '../tools/types';
 import {
+  AttemptStagedContextService,
   RunExecutionService,
   type RunModelCapability,
 } from '../runs/run-execution.service';
@@ -200,6 +201,9 @@ export function makeRunExecutionService(input: {
     computeBoundarySummary: () => Promise.resolve(null),
   };
 
+  const memory = new MemoryService(input.tenantDb);
+  const digest = new RecencyDigestService(input.tenantDb);
+
   return new RunExecutionService(
     input.tenantDb,
     input.compaction ?? noopCompaction,
@@ -217,7 +221,8 @@ export function makeRunExecutionService(input: {
     { resolvePromptUser: () => Promise.resolve(undefined) },
     { resolve: () => Promise.resolve([]) },
     { snapshotCandidates: () => [] },
-    new MemoryService(input.tenantDb),
-    new RecencyDigestService(input.tenantDb),
+    memory,
+    digest,
+    new AttemptStagedContextService(input.instanceConfig, memory, digest),
   );
 }

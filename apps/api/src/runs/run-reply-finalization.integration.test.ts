@@ -60,6 +60,7 @@ import { type KnowledgeToolResolver } from '../tools/types';
 import { reconstructDurableAssistant } from './assistant-transcript';
 import { type RunDispatcher } from './run-dispatch.service';
 import {
+  AttemptStagedContextService,
   RunExecutionService,
   type ChatSearchIndexer,
 } from './run-execution.service';
@@ -383,6 +384,9 @@ describeIfDb(
         computeBoundarySummary: () => Promise.resolve(null),
       };
 
+      const memory = new MemoryService(tenantDb);
+      const recencyDigest = new RecencyDigestService(tenantDb);
+
       runExecution = new RunExecutionService(
         tenantDb,
         noopCompaction,
@@ -400,8 +404,9 @@ describeIfDb(
         { resolvePromptUser: () => Promise.resolve(undefined) },
         { resolve: () => Promise.resolve([]) },
         { snapshotCandidates: () => [] },
-        new MemoryService(tenantDb),
-        new RecencyDigestService(tenantDb),
+        memory,
+        recencyDigest,
+        new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
       );
 
       // The factory redacts against `configuredCredentials(config)`, a WeakMap

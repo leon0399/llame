@@ -63,7 +63,10 @@ import { noopQueryEmbedder } from '../../search/chat-search-query-embedder.stub'
 import { SearchIndexService } from '../../search/search-index.service';
 import { noopReindexDispatch } from '../../search/search-reindex-dispatch.stub';
 import { RecencyDigestService } from '../../chats/recency-digest.service';
-import { RunExecutionService } from '../../runs/run-execution.service';
+import {
+  AttemptStagedContextService,
+  RunExecutionService,
+} from '../../runs/run-execution.service';
 import {
   RunEventsRepository,
   RunsRepository,
@@ -750,6 +753,9 @@ function service(options: ServiceOptions): RunExecutionService {
     computeBoundarySummary: () => Promise.resolve(null),
   };
 
+  const memory = new MemoryService(tenantDb);
+  const recencyDigest = new RecencyDigestService(tenantDb);
+
   return new RunExecutionService(
     tenantDb,
     compaction,
@@ -767,8 +773,9 @@ function service(options: ServiceOptions): RunExecutionService {
     { resolvePromptUser: () => Promise.resolve(undefined) },
     knowledgeCandidates,
     { snapshotCandidates: () => [] },
-    new MemoryService(tenantDb),
-    new RecencyDigestService(tenantDb),
+    memory,
+    recencyDigest,
+    new AttemptStagedContextService(config, memory, recencyDigest),
     undefined,
     undefined,
     undefined,
