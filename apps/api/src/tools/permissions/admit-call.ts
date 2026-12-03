@@ -352,6 +352,18 @@ function decided(
 }
 
 /**
+ * Policy is not asked for a call the tool can never serve, such as a grep
+ * scope this process cannot search.
+ */
+function refusalOf(
+  tool: Tool,
+  args: SubmittedToolArguments,
+  context: ToolContext,
+): ToolResult | undefined {
+  return tool.admission?.refuse?.(args, context);
+}
+
+/**
  * Admit one schema-valid call: the one place that decides whether a tool may
  * run. In order, the `read-only` ceiling (a rejected call resolves no SSH
  * destination, asks for no grep scope, and evaluates no permission group, and
@@ -377,9 +389,7 @@ export async function admitCall(
 
   if (resolved.kind === 'refused') return resolved;
 
-  // Policy is not asked for a call the tool can never serve, such as a grep
-  // scope this process cannot search.
-  const refusal = tool.admission?.refuse?.(submittedArgs, context);
+  const refusal = refusalOf(tool, submittedArgs, context);
 
   if (refusal !== undefined) return { kind: 'refused', result: refusal };
 
@@ -405,6 +415,8 @@ export function previewCall(
   // host, and the allow must be decided on the resolved locator, so it fails
   // closed.
   if (tool.admission?.resolution?.applies(args) === true) return false;
+
+  if (refusalOf(tool, args, context) !== undefined) return false;
 
   return evaluateToolPermission(tool, args, context)?.decision === 'allow';
 }

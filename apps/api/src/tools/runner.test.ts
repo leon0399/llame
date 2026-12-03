@@ -1794,6 +1794,29 @@ describe('runTool permission gate', () => {
       expect(execute).not.toHaveBeenCalled();
       expect(onDerivedDecision).not.toHaveBeenCalled();
     });
+
+    it('refuses a call the tool can never serve, as admission does', async () => {
+      const refusing: Tool<{ path: string }> = {
+        ...nativeReadTool,
+        admission: {
+          path: 'read',
+          refuse: ({ path }) =>
+            path === '/tmp/unservable.md'
+              ? { status: 'error', type: 'invalid_input', message: 'no' }
+              : undefined,
+        },
+      };
+
+      const context = contextWith({ read: { allow: true } });
+
+      expect(previewCall(refusing, { path: '/tmp/ok.md' }, context)).toBe(true);
+      expect(
+        previewCall(refusing, { path: '/tmp/unservable.md' }, context),
+      ).toBe(false);
+      await expect(
+        runTool(refusing, { path: '/tmp/unservable.md' }, context, 5),
+      ).resolves.toMatchObject({ type: 'invalid_input' });
+    });
   });
 
   it('matches a relative native path only after Workspace projection', async () => {
