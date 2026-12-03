@@ -17,10 +17,11 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
    module's `*.feature.ts`, and add a new feature to `src/features.ts`. Its
    position there is its advertised position.
 4. Declare behaviour on the `Tool`, never by teaching core your id: admission
-   (`admission.refuse`, `evaluate`, `resolution`), text rendering,
+   (`admission.path`, `refuse`, `evaluate`, `resolution`), text rendering,
    placement, interrupt fate, settlement grace, unknown-outcome handling.
    Add a field only when core branches on a specific tool; name it for the
-   behaviour.
+   behaviour. A `Tool` field that might become public API states its purpose
+   and an analysis of its impact and applicability in its PR.
 5. To extend another tool (a locator reader, a web adapter, a search scope),
    contribute to the point that tool exports. A point validates its
    contributions at install. Example: a module that owns a locator scheme
@@ -41,8 +42,9 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
   `.dependency-cruiser.cjs` only shrinks. Move a shared type to the module
   that owns its concept, or add a `Tool` field.
 - `features/` imports nothing specific (`features-import-nothing-specific`).
-- A call on another tool's authority goes through `admitDerivedCall`, never
-  around `permissions/admit.ts`.
+- The runner admits a call through `admitCall` (`permissions/admit-call.ts`),
+  never its own sequence. A call on another tool's authority goes through
+  `admitDerivedCall`, never around `permissions/admit.ts`.
 
 ## Traps
 
