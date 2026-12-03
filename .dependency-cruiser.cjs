@@ -96,6 +96,7 @@ const KNOWN_CORE_TOOL_EDGES = {
   "runs/run-wait-completion.ts": ["tools/wait.ts"],
   "runs/snapshot-tool-execution.ts": ["tools/bash.ts"],
   "tools/admitted-tool-execution.ts": ["tools/native-files.ts"],
+  "tools/permissions/admit.ts": ["tools/workspace-path.ts"],
   "tools/permissions/locator-projection.ts": [
     "tools/web-read/locator.ts",
     "tools/workspace-path.ts",
