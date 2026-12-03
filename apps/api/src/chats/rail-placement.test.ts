@@ -8,9 +8,8 @@ import {
   type AuthoredContextItemPart,
 } from './context-item';
 
-// Stored part order is a durable contract, and these two operations currently
-// place equal-rank and unknown-producer parts differently. This file pins both
-// behaviors until one placement rule is chosen.
+// Stored part order is a durable contract. A staged item (placeRailPart) and a
+// stored-message item (railInsertionIndex) must take the same rail position.
 
 const RUN_ID = '11111111-2222-4333-8444-555555555555';
 
@@ -70,101 +69,47 @@ function viaRailInsertionIndex(
 }
 
 describe('rail placement of one new item', () => {
-  describe('a producer ranked before every existing item', () => {
-    const existing = [item('workspace', 'workspace'), item('git', 'git')];
-    const added = item('job', 'new');
+  const cases: ReadonlyArray<{
+    readonly name: string;
+    readonly existing: ReadonlyArray<AuthoredContextItemPart>;
+    readonly added: AuthoredContextItemPart;
+    readonly expected: ReadonlyArray<string>;
+  }> = [
+    {
+      name: 'a producer ranked before every existing item goes first',
+      existing: [item('workspace', 'workspace'), item('git', 'git')],
+      added: item('job', 'new'),
+      expected: ['new', 'workspace', 'git'],
+    },
+    {
+      name: 'a producer with the same rank goes after the existing item',
+      existing: [
+        item('job', 'job'),
+        item('workspace', 'workspace'),
+        item('git', 'git'),
+      ],
+      added: item('workspace', 'new'),
+      expected: ['job', 'workspace', 'new', 'git'],
+    },
+    {
+      name: 'a new item whose producer this revision does not know goes first',
+      existing: [item('job', 'job'), item('workspace', 'workspace')],
+      added: futureItem('new'),
+      expected: ['new', 'job', 'workspace'],
+    },
+    {
+      name: 'a known item goes before an existing unknown-producer item',
+      existing: [item('job', 'job'), futureItem('future'), item('git', 'git')],
+      added: item('workspace', 'new'),
+      expected: ['job', 'new', 'future', 'git'],
+    },
+  ];
 
-    it('placeRailPart puts it first', () => {
-      expect(viaPlaceRailPart(existing, added)).toEqual([
-        'new',
-        'workspace',
-        'git',
-      ]);
-    });
-
-    it('railInsertionIndex puts it first', () => {
-      expect(viaRailInsertionIndex(existing, added)).toEqual([
-        'new',
-        'workspace',
-        'git',
-      ]);
-    });
-  });
-
-  describe('a producer with the same rank as an existing item', () => {
-    const existing = [
-      item('job', 'job'),
-      item('workspace', 'workspace'),
-      item('git', 'git'),
-    ];
-
-    const added = item('workspace', 'new');
-
-    it('placeRailPart puts it before the equal-rank item', () => {
-      expect(viaPlaceRailPart(existing, added)).toEqual([
-        'job',
-        'new',
-        'workspace',
-        'git',
-      ]);
-    });
-
-    it('railInsertionIndex puts it after the equal-rank item', () => {
-      expect(viaRailInsertionIndex(existing, added)).toEqual([
-        'job',
-        'workspace',
-        'new',
-        'git',
-      ]);
-    });
-  });
-
-  describe('a new item whose producer this revision does not know', () => {
-    const existing = [item('job', 'job'), item('workspace', 'workspace')];
-    const added = futureItem('new');
-
-    it('placeRailPart puts it first', () => {
-      expect(viaPlaceRailPart(existing, added)).toEqual([
-        'new',
-        'job',
-        'workspace',
-      ]);
-    });
-
-    it('railInsertionIndex puts it first', () => {
-      expect(viaRailInsertionIndex(existing, added)).toEqual([
-        'new',
-        'job',
-        'workspace',
-      ]);
-    });
-  });
-
-  describe('a known item added beside an existing unknown-producer item', () => {
-    const existing = [
-      item('job', 'job'),
-      futureItem('future'),
-      item('git', 'git'),
-    ];
-
-    const added = item('workspace', 'new');
-
-    it('placeRailPart treats the unknown item as preceding and goes after it', () => {
-      expect(viaPlaceRailPart(existing, added)).toEqual([
-        'job',
-        'future',
-        'new',
-        'git',
-      ]);
-    });
-
-    it('railInsertionIndex treats the unknown item as following and goes before it', () => {
-      expect(viaRailInsertionIndex(existing, added)).toEqual([
-        'job',
-        'new',
-        'future',
-        'git',
-      ]);
-    });
-  });
+  it.each(cases)(
+    '$name, by both operations',
+    ({ existing, added, expected }) => {
+      expect(viaPlaceRailPart(existing, added)).toEqual(expected);
+      expect(viaRailInsertionIndex(existing, added)).toEqual(expected);
+    },
+  );
 });
