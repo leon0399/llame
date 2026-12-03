@@ -1635,7 +1635,10 @@ describeIfDb('executeRun tool-loop persistence', () => {
       embedDispatch: { enqueueChatEmbed },
     });
 
-    const settlementSpy = vi.spyOn(service, 'settleTerminalRun');
+    const settlementSpy = vi.spyOn(
+      service['runSettlement'],
+      'settleTerminalRun',
+    );
 
     const touchSpy = vi
       .spyOn(ChatsRepository.prototype, 'touch')
