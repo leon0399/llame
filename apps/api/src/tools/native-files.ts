@@ -45,7 +45,7 @@ import {
 import { permissionDeniedResult } from './permissions/messages';
 import { executeWebRead } from './web-read/execute';
 import { WEB_LOCATOR_IDENTITY } from './web-read/locator';
-import { LOCATOR_IDENTITIES } from './locator-identity';
+import { locatorIdentities } from './locator-identity';
 import { type LocatorIdentity } from './locator-spelling';
 import { executeMediaRead } from './media-read';
 import { readAttributionReserve } from './model-text';
@@ -136,7 +136,7 @@ function executeNative(
   const scheme = parsePathScheme(call.input.path);
 
   if (scheme === undefined) return Promise.resolve(unknownSchemeResult());
-  const reader = LOCATOR_READERS.get(scheme.scheme);
+  const reader = readerByScheme().get(scheme.scheme);
 
   return reader === undefined
     ? Promise.resolve(unknownSchemeResult())
@@ -209,12 +209,19 @@ const READERS: ReadonlyArray<LocatorReader> = [
 /**
  * The locator readers native file tools dispatch, keyed by the parsed,
  * lower-cased scheme. Every reader names a registered identity, and no scheme
- * has two readers, so a mistaken registration fails at module load. Consumers
+ * has two readers, so a mistaken registration fails at the first read. Consumers
  * query {@link readAcceptsScheme} instead of keeping their own scheme list, so
  * a scheme added here reaches them too.
  */
-const LOCATOR_READERS: ReadonlyMap<string, LocatorReader> =
-  indexLocatorReaders(READERS);
+let locatorReaders: ReadonlyMap<string, LocatorReader> | undefined;
+
+/** Indexed on first use: the identities install at the process entry, after
+ * this module loads. */
+function readerByScheme(): ReadonlyMap<string, LocatorReader> {
+  locatorReaders ??= indexLocatorReaders(READERS);
+
+  return locatorReaders;
+}
 
 function indexLocatorReaders(
   readers: ReadonlyArray<LocatorReader>,
@@ -222,7 +229,7 @@ function indexLocatorReaders(
   const byScheme = new Map<string, LocatorReader>();
 
   for (const reader of readers) {
-    if (!LOCATOR_IDENTITIES.includes(reader.identity))
+    if (!locatorIdentities().includes(reader.identity))
       throw new Error(
         `A locator reader names the unregistered scheme "${reader.identity.schemes[0]}".`,
       );
@@ -239,19 +246,19 @@ function indexLocatorReaders(
 
 /** Whether native `read` dispatches this parsed, lower-cased scheme now. */
 export function readAcceptsScheme(scheme: string): boolean {
-  return LOCATOR_READERS.has(scheme);
+  return readerByScheme().has(scheme);
 }
 
 /** The grammar of the reader that dispatches this parsed, lower-cased scheme. */
 export function readLocatorIdentity(
   scheme: string,
 ): LocatorIdentity | undefined {
-  return LOCATOR_READERS.get(scheme)?.identity;
+  return readerByScheme().get(scheme)?.identity;
 }
 
 /** Every parsed, lower-cased scheme native `read` dispatches now. */
 export function readLocatorSchemes(): ReadonlyArray<string> {
-  return [...LOCATOR_READERS.keys()];
+  return [...readerByScheme().keys()];
 }
 
 async function executeKnowledge(

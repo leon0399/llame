@@ -13,7 +13,7 @@ import {
   parseMachineLocator,
 } from './machine-locator';
 import { decodeFileAlias, isFileAlias } from '../tools/file-alias';
-import { LOCATOR_IDENTITIES } from '../tools/locator-identity';
+import { locatorIdentities } from '../tools/locator-identity';
 
 export { canonicalMachineLocator } from './machine-locator';
 
@@ -200,12 +200,13 @@ export type ResolvedLocator =
   | { readonly kind: 'scheme' }
   | { readonly kind: 'invalid'; readonly message: string };
 
-/** The schemes whose readers keep their own routing, in either case. */
-const LOCATOR_SCHEMES: ReadonlySet<string> = new Set(
-  LOCATOR_IDENTITIES.flatMap((identity) => identity.schemes).filter(
-    (scheme) => scheme !== MACHINE_SCHEME,
-  ),
-);
+/** Whether a scheme's reader keeps its own routing, in either case. */
+function keepsOwnRouting(scheme: string): boolean {
+  return (
+    scheme !== MACHINE_SCHEME &&
+    locatorIdentities().some((identity) => identity.schemes.includes(scheme))
+  );
+}
 
 /**
  * The one locator rule (design D6), for a path without a read selector. A
@@ -248,7 +249,7 @@ export function resolveMachinePath(
   const scheme = parsePathScheme(value);
 
   if (scheme !== undefined)
-    return LOCATOR_SCHEMES.has(scheme.scheme)
+    return keepsOwnRouting(scheme.scheme)
       ? { kind: 'scheme' }
       : { kind: 'invalid', message: UNKNOWN_SCHEME_MESSAGE };
 

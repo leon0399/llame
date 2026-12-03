@@ -1532,12 +1532,14 @@ describe('resolvePromptImports native read schemes', () => {
 
   // `artifact://` and `job://` name resources of the current Chat; `chat://`
   // addresses owner-scoped Chat data. All three markers remain prose.
-  const markers = readLocatorSchemes()
-    .filter(
-      (scheme) =>
-        scheme !== 'artifact' && scheme !== 'job' && scheme !== 'chat',
-    )
-    .map((scheme) => markerTargets.get(scheme) ?? `${scheme}://host/doc.md`);
+  // A function: the identities install in `beforeAll`, after collection.
+  const markers = () =>
+    readLocatorSchemes()
+      .filter(
+        (scheme) =>
+          scheme !== 'artifact' && scheme !== 'job' && scheme !== 'chat',
+      )
+      .map((scheme) => markerTargets.get(scheme) ?? `${scheme}://host/doc.md`);
 
   it('keeps every scheme native read accepts today', () => {
     expect(readLocatorSchemes()).toEqual(
@@ -1564,10 +1566,17 @@ describe('resolvePromptImports native read schemes', () => {
       media: [MEDIA],
     });
 
-    const result = await run(markers.map((marker) => `@${marker}`).join(' '));
+    const result = await run(
+      markers()
+        .map((marker) => `@${marker}`)
+        .join(' '),
+    );
 
-    expect(calls.readLocators).toEqual(markers);
-    expect(result.outcomes.map((outcome) => outcome.locator)).toEqual(markers);
+    expect(calls.readLocators).toEqual(markers());
+
+    expect(result.outcomes.map((outcome) => outcome.locator)).toEqual(
+      markers(),
+    );
   });
 
   it('keeps an artifact marker as prose and records nothing', async () => {

@@ -26,4 +26,4 @@ export type {
   WebResponse,
 } from './web-read/http-client';
 
-export { parseWebLocator } from './web-read/locator';
+export { parseWebLocator, WEB_LOCATOR_IDENTITY } from './web-read/locator';

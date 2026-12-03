@@ -1295,11 +1295,11 @@ describe('locator scheme conformance', () => {
     // Three predicates stay three: known to the path resolver, dispatched by
     // `read`, and available per call. The first two differ only by `machine`,
     // which the resolver handles before its scheme table.
-    const CANDIDATES = [...readLocatorSchemes(), 'file', 'zz', 'ZZ'];
+    const candidates = () => [...readLocatorSchemes(), 'file', 'zz', 'ZZ'];
 
     it('known to the resolver equals dispatched by read, minus machine', () => {
       const known = new Set(
-        CANDIDATES.filter(
+        candidates().filter(
           (scheme) =>
             scheme !== 'machine' &&
             resolveMachinePath(`${scheme}://x`, LOCATOR_CONTEXT).kind ===

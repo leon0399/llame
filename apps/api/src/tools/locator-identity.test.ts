@@ -1,10 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { parsePathScheme } from '@workspace/native-file-tools';
 
 import {
   indexLocatorIdentities,
-  LOCATOR_IDENTITIES,
+  locatorIdentities,
   locatorIdentityOf,
 } from './locator-identity';
 import { type LocatorIdentity } from './locator-spelling';
@@ -44,7 +44,7 @@ function swapCase(value: string): string {
 
 describe('locator identities', () => {
   it('samples every registered scheme', () => {
-    const registered = LOCATOR_IDENTITIES.flatMap(
+    const registered = locatorIdentities().flatMap(
       (identity) => identity.schemes,
     );
 
@@ -52,9 +52,8 @@ describe('locator identities', () => {
   });
 
   describe.each(Object.entries(SAMPLES))('%s', (scheme, values) => {
-    const identity = locatorIdentityOf(scheme);
-
     it.each(values)('resource of %s is selector-free and stable', (value) => {
+      const identity = locatorIdentityOf(scheme);
       const parsed = identity?.parse(value);
 
       expect(parsed).toBeDefined();
@@ -67,6 +66,7 @@ describe('locator identities', () => {
     });
 
     it.each(values)('case variants of %s collapse', (value) => {
+      const identity = locatorIdentityOf(scheme);
       const lower = identity?.parse(value)?.resource;
       const upper = identity?.parse(swapCase(value))?.resource;
 
@@ -76,6 +76,8 @@ describe('locator identities', () => {
     });
 
     it('parses no value of another scheme', () => {
+      const identity = locatorIdentityOf(scheme);
+
       expect(identity?.parse('zz://x')).toBeUndefined();
       expect(identity?.parse('/repo/a.md')).toBeUndefined();
     });
@@ -113,6 +115,46 @@ describe('locator identities', () => {
       );
 
       expect(() => indexLocatorIdentities([fake('file')])).toThrow(
+        /cannot be registered/u,
+      );
+    });
+  });
+
+  describe('install', () => {
+    // The setup file installs the built-ins, so this loads fresh modules.
+    async function install(...contributed: ReadonlyArray<LocatorIdentity>) {
+      vi.resetModules();
+
+      const [point, feature, features, identities] = await Promise.all([
+        import('../features/extension-point.js'),
+        import('../features/feature.js'),
+        import('../features/registry.js'),
+        import('./locator-identity.js'),
+      ]);
+
+      features.installFeatures([
+        feature.defineFeature({
+          id: 'test',
+          contributes: contributed.map((identity) =>
+            point.contribute(identities.LOCATOR_IDENTITY_POINT, identity),
+          ),
+        }),
+      ]);
+    }
+
+    const fake = (scheme: string): LocatorIdentity => ({
+      schemes: [scheme],
+      parse: () => undefined,
+    });
+
+    it('fails on a scheme two features contribute', async () => {
+      await expect(install(fake('zz'), fake('zz'))).rejects.toThrow(
+        /registered twice/u,
+      );
+    });
+
+    it('fails on a scheme in upper case', async () => {
+      await expect(install(fake('ZZ'))).rejects.toThrow(
         /cannot be registered/u,
       );
     });
