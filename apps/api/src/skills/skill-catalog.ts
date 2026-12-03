@@ -7,7 +7,7 @@ import {
   readFrontmatterInvocationControl,
   readSidecarInvocationControl,
   type InvocationControlValue,
-} from './skill-package';
+} from './packages/skill-package';
 
 /** Fixed bound on configured sources (system-provided-skills D1). */
 export const MAX_SKILL_SOURCES = 32;

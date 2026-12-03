@@ -7,7 +7,7 @@
  * change on `master` that must not collide with this layer.
  */
 
-import { skillInstructionBody } from './skill-package';
+import { skillInstructionBody } from './packages/skill-package';
 
 /** A `SKILL.md` document with the given frontmatter body. */
 const document = (frontmatter: string, body: string) =>

@@ -2,20 +2,20 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { activateSkills } from './skill-activation';
+import { activateSkills } from '../skill-activation';
 import { expandSkillImports } from './skill-imports';
-import { parseSkillMentions } from './skill-mention';
-import { SkillCatalog } from './skill-catalog';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { compileToolPermissionMap } from '../tools/permissions';
-import { nativeReadTool } from '../tools/native-files';
+import { parseSkillMentions } from '../skill-mention';
+import { SkillCatalog } from '../skill-catalog';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { compileToolPermissionMap } from '../../tools/permissions';
+import { nativeReadTool } from '../../tools/native-files';
 import {
   SKILL_MAX_PATH_BYTES,
   SKILL_MAX_PATH_COMPONENTS,
-} from './skill-locator';
-import { MAX_OMISSION_IMPORT_NAMES } from '../chats/skill-activation-item';
-import { type ToolContext, type ToolResult } from '../tools/types';
-import type { PermissionDecision } from '../db/schema';
+} from '../skill-locator';
+import { MAX_OMISSION_IMPORT_NAMES } from '../../chats/skill-activation-item';
+import { type ToolContext, type ToolResult } from '../../tools/types';
+import type { PermissionDecision } from '../../db/schema';
 
 const RUN_ID = '11111111-2222-4333-8444-555555555555';
 

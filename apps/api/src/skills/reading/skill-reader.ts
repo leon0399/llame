@@ -6,22 +6,22 @@ import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../locators/machine-locator';
+} from '../../locators/machine-locator';
 import {
   BARE_NUMBER_NOTE,
   LISTING_RANGE_FORMS,
   placeListingSelector,
   type ListingRefusal,
-} from '../tools/listing-window';
-import { type NativeCall } from '../tools/locator-reader';
-import { executeMachineNative } from '../tools/machine-files';
-import { readAttributionReserve } from '../tools/model-text';
+} from '../../tools/listing-window';
+import { type NativeCall } from '../../tools/locator-reader';
+import { executeMachineNative } from '../../tools/machine-files';
+import { readAttributionReserve } from '../../tools/model-text';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,
   permissionDeniedResult,
-} from '../tools/permissions';
-import { type ToolContext, type ToolResult } from '../tools/types';
+} from '../../tools/permissions';
+import { type ToolContext, type ToolResult } from '../../tools/types';
 import { skillCatalogEnvelope, skillResultEnvelope } from './skill-results';
 import {
   NO_SKILL_SELECTION,
@@ -29,8 +29,8 @@ import {
   resolveSkillLocator,
   skillCatalogUnavailableResult,
   type ResolvedSkillTarget,
-} from './skill-target';
-import { workspaceSkillSources } from './workspace-skill-sources';
+} from '../skill-target';
+import { workspaceSkillSources } from '../workspace-skill-sources';
 
 /**
  * Skill locators are read-only. The catalog resolves the current winning

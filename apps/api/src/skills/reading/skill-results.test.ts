@@ -4,7 +4,7 @@ import {
   RESULT_TRUNCATE_CHARS,
 } from '@workspace/runtime-safety';
 
-import { type SkillCatalogEntry } from './skill-catalog';
+import { type SkillCatalogEntry } from '../skill-catalog';
 import { skillCatalogEnvelope } from './skill-results';
 
 function entry(index: number, descriptionLength: number): SkillCatalogEntry {

@@ -17,11 +17,11 @@ import {
   RESULT_TRUNCATE_CHARS,
 } from '@workspace/runtime-safety';
 
-import { type SkillCatalogEntry } from './skill-catalog';
+import { type SkillCatalogEntry } from '../skill-catalog';
 import {
   SKILL_PATH_INSTRUCTION,
   type ResolvedSkillTarget,
-} from './skill-target';
+} from '../skill-target';
 
 /**
  * Entries one unpaged catalog listing returns. Larger requests use the native

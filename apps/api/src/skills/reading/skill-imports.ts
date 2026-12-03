@@ -6,16 +6,20 @@ import {
   importTargets,
   isLocalImportTarget,
   MAX_IMPORT_HOPS,
-} from '../import-markers/import-markers';
-import { decodeRelativePath } from '../locators/locator-spelling';
-import { runTool } from '../tools/runner';
-import { type Tool, type ToolContext, type ToolResult } from '../tools/types';
+} from '../../import-markers/import-markers';
+import { decodeRelativePath } from '../../locators/locator-spelling';
+import { runTool } from '../../tools/runner';
+import {
+  type Tool,
+  type ToolContext,
+  type ToolResult,
+} from '../../tools/types';
 import {
   formatSkillLocator,
   SKILL_MAX_PATH_BYTES,
   SKILL_MAX_PATH_COMPONENTS,
-} from './skill-locator';
-import type { PermissionDecision } from '../db/schema';
+} from '../skill-locator';
+import type { PermissionDecision } from '../../db/schema';
 
 /** The activated package's own document: already loaded, never an import. */
 const ROOT_DOCUMENT = 'SKILL.md';
