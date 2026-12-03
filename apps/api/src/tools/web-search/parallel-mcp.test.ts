@@ -10,7 +10,7 @@ import {
 } from '../../testing/mcp-test-fixture';
 
 import { type EngineRequest } from './chain';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { PARALLEL_MCP_URL, createParallelMcpEngine } from './parallel-mcp';
 import { type CapturedRequest } from '../../testing/web-search-fetch';
 

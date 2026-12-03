@@ -1,8 +1,8 @@
-import { compileToolPermissionMap } from '../tools/permissions';
-import { type PermissionGroup } from '../tools/permissions';
-import { type ToolContext } from '../tools/types';
-import { createResultRemoval, type ResultRemoval } from '../tools/web-search';
-import type { PermissionMode } from '../db/schema/permission-mode';
+import { compileToolPermissionMap } from '../permissions';
+import { type PermissionGroup } from '../permissions';
+import { type ToolContext } from '../types';
+import { createResultRemoval, type ResultRemoval } from './removal';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 /**
  * The removal rule of a call whose `read` group is `read` and whose query

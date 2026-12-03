@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { type EngineRequest } from './chain';
 import { YANDEX_SEARCH_URL, createYandexEngine } from './yandex';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { captureFetch } from '../../testing/web-search-fetch';
 
 const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({

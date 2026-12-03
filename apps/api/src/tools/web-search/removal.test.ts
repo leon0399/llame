@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 
 /** One reject clause on the read group: the only shape that removes an entry. */
 const rejectsGrokipedia = {

@@ -7,8 +7,11 @@ import {
 } from 'node:http';
 
 import { isRecord, isString } from '@workspace/runtime-safety';
-import { requestUrl, type CapturedRequest } from './web-search-fetch';
-import { type VendorFetch } from '../tools/web-search';
+import {
+  requestUrl,
+  type CapturedRequest,
+  type VendorFetch,
+} from './web-search-fetch';
 
 type FixtureResponseBase = {
   readonly status?: number;

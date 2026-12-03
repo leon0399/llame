@@ -5,13 +5,35 @@ import {
 } from '../../instance-config/web-search-config';
 import { ORI_QUESTION_MAX_CODE_POINTS } from './deepseek';
 import { ENGINE_LIMITS, TOOL_QUERY_MAX, type EngineLimits } from './limits';
-import {
-  type PromptWebSearchEngineItem,
-  type PromptWebSearchInput,
-} from '../../instance-config/prompt-loader';
 import type { PromptSection } from '../../prompts/prompt-section';
 
 type EngineType = WebSearchEngineConfig['type'];
+
+/**
+ * One configured engine as a template sees it (extend-web-search D5): a short
+ * set of fact phrases built from the resolved configuration, so a template owns
+ * the wording around them. `objective` and `description` are absent when the
+ * engine has none, which the projection turns into an omission so `{{#if}}` can
+ * drop the clause.
+ */
+export type PromptWebSearchEngineItem = {
+  readonly id: string;
+  readonly type: EngineType;
+  /** What the engine returns: results, a cited answer, or results and answers. */
+  readonly kind: 'results' | 'answer' | 'results with answers';
+  readonly position: string;
+  readonly recency: string;
+  readonly queryLimit: string;
+  /** Absent when the engine ignores `objective`. */
+  readonly objective?: string;
+  /** Absent when the operator sets none; its entry period is already gone. */
+  readonly description?: string;
+};
+
+/** The resolved `webSearch` collections; absent when no engine is configured. */
+type PromptWebSearchInput = {
+  readonly engines: ReadonlyArray<PromptWebSearchEngineItem>;
+};
 
 /** The per-type vendor bounds, typed so a child of any type is read the same way. */
 const LIMITS: Readonly<Record<EngineType, EngineLimits>> = ENGINE_LIMITS;

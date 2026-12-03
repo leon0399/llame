@@ -52,9 +52,6 @@ const TOOL_CODE = [
 // only shrinks: remove an edge when it is gone, and never add one. Move what
 // the core needs into the Tool contract instead.
 const KNOWN_CORE_TOOL_EDGES = {
-  "runs/execution/attempt-context-preparation.service.ts": [
-    "tools/web-search.ts",
-  ],
   "runs/run-execution.service.ts": [
     "tools/bash-limits.ts",
     "tools/bash-target.ts",
@@ -170,6 +167,7 @@ module.exports = {
         path: `^${SRC}/`,
         pathNot: [
           `^${SRC}/(?:main|worker|generate-openapi)\\.ts$`,
+          `^${SRC}/instance-config/prompt-built-runtime\\.contract\\.ts$`,
           `^${SRC}/features\\.ts$`,
           `^${SRC}/[^/]+/operations/cli\\.ts$`,
           `^${SRC}/testing/`,

@@ -6,7 +6,7 @@ import {
   type EngineOutcome,
   type EngineRequest,
 } from './chain';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { createAggregateEngine } from './aggregate';
 import {
   type WebSearchConfig,

@@ -11,7 +11,8 @@ import { z } from 'zod';
 
 const API_ROOT = path.resolve(__dirname, '..');
 
-const LOADS_REGISTRY = /loadInstanceConfig|NestFactory/u;
+const LOADS_REGISTRY =
+  /loadInstanceConfig|NestFactory|createModelPromptLoader/u;
 
 function scriptEntryFiles(): ReadonlyArray<string> {
   const manifest = z

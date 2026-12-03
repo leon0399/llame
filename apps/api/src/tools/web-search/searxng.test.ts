@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSearxngEngine } from './searxng';
 
 import { type EngineRequest } from './chain';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { captureFetch } from '../../testing/web-search-fetch';
 
 const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({

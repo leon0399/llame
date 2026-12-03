@@ -1,5 +1,7 @@
 import path from 'node:path';
 
+import { BUILT_IN_FEATURES } from '../features';
+import { installFeatures } from '../features/registry';
 import {
   createModelPromptLoader,
   renderSystemPromptTemplate,
@@ -11,6 +13,10 @@ import {
  * so success proves Nest copied the default prompt to the matching dist path
  * and that the built runtime can read, normalize, and render it.
  */
+// Validating the packaged prompt reads the prompt section point, which throws
+// until the features are installed, as at every process entry.
+installFeatures(BUILT_IN_FEATURES);
+
 const prompt = createModelPromptLoader({
   configPath: path.resolve(process.cwd(), 'stead.config.jsonc'),
 });

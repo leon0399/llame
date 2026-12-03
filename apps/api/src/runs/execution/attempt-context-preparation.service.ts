@@ -52,7 +52,6 @@ import {
 } from '../../models/model-catalog';
 import {
   createToolPromptRenderer,
-  type PromptWebSearchInput,
   type RenderedPrompt,
   type ToolPromptRenderer,
 } from '../../instance-config/prompt-loader';
@@ -85,7 +84,10 @@ import {
 import { resolveConfigPath } from '../../instance-config/config-loader';
 import { toContextCheckpoint } from '../../chats/context-item-producers';
 import { toStoredMessages } from '../../compaction/compaction';
-import { webSearchEngineItems } from '../../tools/web-search';
+import {
+  resolvePromptSections,
+  type ResolvedPromptSection,
+} from '../../prompts/prompt-section';
 
 /**
  * Resolves everything one execution attempt sends before its first model
@@ -99,12 +101,11 @@ export class AttemptContextPreparation {
   private readonly logger = new Logger(AttemptContextPreparation.name);
   private readonly toolPromptRenderer: ToolPromptRenderer;
   /**
-   * The `webSearch.engines` template collection, built once from the resolved
+   * The prompt sections features contribute, resolved once from the resolved
    * configuration and handed to both prompt kinds, so the provider prompt cache
-   * changes only when the operator edits engines (design D5). Absent when no
-   * engine is configured.
+   * changes only when the operator edits what a section reads.
    */
-  private readonly webSearch: PromptWebSearchInput | undefined;
+  private readonly promptSections: ReadonlyArray<ResolvedPromptSection>;
 
   constructor(
     private readonly tenantDb: TenantDbService,
@@ -127,12 +128,14 @@ export class AttemptContextPreparation {
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
   ) {
-    this.webSearch = webSearchEngineItems(this.instanceConfig.config.webSearch);
+    this.promptSections = resolvePromptSections({
+      webSearch: this.instanceConfig.config.webSearch,
+    });
     this.toolPromptRenderer = createToolPromptRenderer({
       configPath: this.instanceConfig.configPath ?? resolveConfigPath(),
       instancePromptFiles: this.instanceConfig.config.tools.promptFiles,
       models: this.instanceConfig.config.models,
-      webSearch: this.webSearch,
+      sections: this.promptSections,
     });
   }
 
@@ -501,7 +504,7 @@ export class AttemptContextPreparation {
       anchor: input.anchor,
       user: input.user,
       ...(input.skills !== undefined && { skills: input.skills }),
-      webSearch: this.webSearch,
+      sections: this.promptSections,
       admittedToolIds: input.admittedToolIds,
     });
 

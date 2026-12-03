@@ -1,7 +1,7 @@
 import { BRAVE_SEARCH_URL, createBraveEngine } from './brave';
 
 import { type EngineRequest } from './chain';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { type VendorFetch } from './http';
 
 const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({

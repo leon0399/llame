@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createDuckDuckGoEngine, DUCKDUCKGO_SEARCH_URL } from './duckduckgo';
 
 import { type EngineOutcome, type EngineRequest } from './chain';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { type VendorFetch } from './http';
 import { requestUrl } from '../../testing/web-search-fetch';
 

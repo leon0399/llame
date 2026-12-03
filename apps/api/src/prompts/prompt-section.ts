@@ -1,4 +1,5 @@
 import { defineExtensionPoint } from '../features/extension-point';
+import { contributionsTo } from '../features/registry';
 import type { WebSearchConfig } from '../instance-config/web-search-config';
 
 /**
@@ -116,3 +117,28 @@ export const PROMPT_SECTION_POINT = defineExtensionPoint<PromptSection>(
   'prompt-sections',
   { validate: assertSections },
 );
+
+/** A section and the data it resolved, for one worker. */
+export type ResolvedPromptSection = {
+  readonly section: PromptSection;
+  readonly data: PromptSectionData;
+};
+
+/**
+ * Resolves each installed section once, when a worker boots, so the rendered
+ * text is a function of the resolved configuration alone. A section whose data
+ * is absent or holds no item is left out. Read at call time: the features
+ * install at the process entry, after this module loads.
+ */
+export function resolvePromptSections(
+  context: PromptSectionContext,
+): ReadonlyArray<ResolvedPromptSection> {
+  return contributionsTo(PROMPT_SECTION_POINT).flatMap((section) => {
+    const data = section.data(context);
+
+    return data !== undefined &&
+      Object.values(data).some((items) => items.length > 0)
+      ? [{ section, data }]
+      : [];
+  });
+}

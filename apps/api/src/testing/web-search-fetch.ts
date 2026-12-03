@@ -1,4 +1,8 @@
-import { type VendorFetch } from '../tools/web-search';
+/** The fetch a web search vendor call takes. */
+export type VendorFetch = (
+  input: RequestInfo | URL,
+  init?: RequestInit,
+) => Promise<Response>;
 
 export type CapturedRequest = {
   readonly url: string;
