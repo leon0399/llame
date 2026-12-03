@@ -77,8 +77,12 @@ skills; keep delivery policy there and here, not in the skills.
 ## Changesets
 
 Only the compile PR below, or a correction to an entry already compiled, edits
-`CHANGELOG.md`. The PR that ships work, a fix, or a chore writes its entry to `.changeset/<name>.md`, so parallel branches never
-touch the same file:
+`CHANGELOG.md`. A PR that changes the product writes its entry to
+`.changeset/<name>.md`, so parallel branches never touch the same file. The
+product is what an owner or operator receives: behavior, configuration,
+shipped dependencies, and the pages under `docs/product/`. A repository-only
+PR writes no changeset: agent guidance, contributor process, CI, tests, and
+tooling.
 
 ```markdown
 ---
@@ -90,8 +94,8 @@ touch the same file:
 ```
 
 The frontmatter lists each workspace package the entry covers: `major` for a
-breaking change, `minor` for a feature, `patch` for a fix, or nothing for a
-repository-only change. Nothing versions packages yet; the bump is recorded for
+breaking change, `minor` for a feature, `patch` for a fix, or nothing when the
+entry covers no package, as with operator documentation. Nothing versions packages yet; the bump is recorded for
 a later release tool. A feature has one changeset named after its OpenSpec
 change (`<change>.md`), amended by later layers; a parallel branch uses
 `<change>.<layer>.md`.
