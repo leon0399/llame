@@ -9,7 +9,6 @@ projection, and the spec wins any disagreement.
 | [product/reference](product/reference/index.md) | chat owner and the assistant | what each tool, locator, and selector does                  |
 | [product/operator](product/operator/index.md)   | operator                     | configuration, deployment, feature threats, troubleshooting |
 | [development](development/index.md)             | contributor                  | testing, quality gates, design records                      |
-| [architecture](architecture/threat-model.md)    | contributor and operator     | the installation-wide threat model                          |
 | [adr](adr/AGENTS.md)                            | contributor                  | why hard-to-reverse architecture decisions were made        |
 | [research](research/index.md)                   | contributor                  | noncanonical prior art and studies                          |
 

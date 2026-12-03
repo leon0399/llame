@@ -40,7 +40,7 @@ and search.
   test.
 - A change that adds a trust boundary or an actor, weakens an invariant, or
   adds an accepted risk updates the
-  [threat model](docs/architecture/threat-model.md) in the same PR. A missing
+  [threat model](docs/product/threat-model.md) in the same PR. A missing
   update is a finding.
 
 Do not block on unreachable theories or irrelevant advisories; name the actual

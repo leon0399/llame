@@ -9,7 +9,7 @@ Do not open a public issue, pull request, or discussion for a vulnerability.
 Include:
 
 - the trust boundary the issue crosses, named as in the
-  [threat model](docs/architecture/threat-model.md#trust-boundaries)
+  [threat model](docs/product/threat-model.md#trust-boundaries)
 - the commit or release you tested and the relevant configuration
 - steps that reproduce it, and the impact you observed
 
@@ -24,7 +24,7 @@ fixes.
 
 ## Scope
 
-The [threat model](docs/architecture/threat-model.md) defines what Stead
+The [threat model](docs/product/threat-model.md) defines what Stead
 protects. A report is in scope when it shows one of these:
 
 - one user reads or changes another user's data, or acts as another user
@@ -39,7 +39,7 @@ protects. A report is in scope when it shows one of these:
 These are out of scope:
 
 - a risk the threat model lists under
-  [accepted risks](docs/architecture/threat-model.md#accepted-risks), unless
+  [accepted risks](docs/product/threat-model.md#accepted-risks), unless
   the report goes beyond it
 - prompt injection that stays within the owner's own authority
 - anything that requires operator access: the configuration file, the host,

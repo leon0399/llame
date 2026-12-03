@@ -15,7 +15,7 @@ worker process starts, so a change applies only after every API and worker
 process that accepts or executes Runs restarts on the same configuration. Pages
 below state additional ordering where a change needs it.
 
-The [threat model](../../architecture/threat-model.md) lists what the operator
+The [threat model](../threat-model.md) lists what the operator
 is trusted with and the risks Stead accepts. Read its accepted risks before
 you enable host tools, Machines, or Workspace MCP for several users.
 

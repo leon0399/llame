@@ -16,7 +16,9 @@ Two subtrees, split by who acts on them.
 - [Operator](operator/index.md): how an operator enables, restricts, deploys,
   and troubleshoots those capabilities in the instance configuration.
 
-[Glossary](glossary.md) defines the terms both subtrees use.
+[Glossary](glossary.md) defines the terms both subtrees use. The
+[threat model](threat-model.md) states what Stead protects, the trust
+boundaries it enforces, and the risks it accepts.
 
 A reference page names the operator page that configures it, and an operator
 page names the reference pages it configures. The OpenSpec capability named on

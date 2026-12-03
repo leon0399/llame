@@ -1,3 +1,11 @@
+---
+summary: "Stead's installation-wide threat model: assets, actors, trust boundaries, invariants, and accepted risks"
+read_when:
+  - you are deciding whether to enable host tools, Machines, or Workspace MCP for several users
+  - you are checking whether a security report is in scope
+  - you are reviewing a change that adds a trust boundary, an actor, or an accepted risk
+---
+
 # Threat model
 
 This page owns Stead's installation-wide threat model: the assets, the actors,
@@ -113,8 +121,8 @@ runs only when each gate that applies admits it.
 MCP tools are classified `unverified`. An MCP allowlist entry is eligibility,
 not a statement about what the tool does.
 
-Owned by [tool-call permissions](../product/operator/tool-call-permissions.md),
-[permission modes](../product/reference/permission-modes.md), and the
+Owned by [tool-call permissions](operator/tool-call-permissions.md),
+[permission modes](reference/permission-modes.md), and the
 [`workspace-pin`](../../openspec/specs/workspace-pin/spec.md) capability.
 
 ### Hub to Machine
@@ -130,7 +138,7 @@ tool execution crosses to a Machine.
 - The host Machine daemon gets only a base environment, so a Workspace
   declaration cannot read a worker-only variable by name.
 
-Owned by [Machines](../product/operator/machines.md#threats) and the
+Owned by [Machines](operator/machines.md#threats) and the
 [`remote-machines`](../../openspec/specs/remote-machines/spec.md) and
 [`machine-daemon`](../../openspec/specs/machine-daemon/spec.md) capabilities.
 
@@ -141,7 +149,7 @@ key, strict checking, batch mode, and no agent unless the operator selects
 one. Model-authored text never reaches an SSH option or the remote argument
 list. It travels on standard input.
 
-Owned by [SSH](../product/operator/ssh.md#threats) and the
+Owned by [SSH](operator/ssh.md#threats) and the
 [`ssh-locator`](../../openspec/specs/ssh-locator/spec.md) capability.
 
 ### Hub to MCP server
@@ -154,7 +162,7 @@ endpoints are allowed, so MCP is not a network control.
 Entering a Workspace is the trust decision for its `.mcp.json`. Stead runs no
 separate check per server.
 
-Owned by [MCP tools](../product/operator/mcp-tools.md#workspace-mcp) and the
+Owned by [MCP tools](operator/mcp-tools.md#workspace-mcp) and the
 [`mcp-tools`](../../openspec/specs/mcp-tools/spec.md) capability.
 
 ### Content to model context
@@ -176,7 +184,7 @@ or access scope.
 
 Owned by [SPEC.md §28](../../SPEC.md#28-model-input-trust-boundary), the
 [`context-injection`](../../openspec/specs/context-injection/spec.md)
-capability, and [web reads](../product/operator/web-read.md#threat-model).
+capability, and [web reads](operator/web-read.md#threat-model).
 
 ### Credentials
 
@@ -190,11 +198,11 @@ capability, and [web reads](../product/operator/web-read.md#threat-model).
   context, receipts, or owner output itself. Tool output that prints one is
   redacted on a best-effort basis, as the accepted risks below say.
 
-Owned by [Credential store](../product/operator/credential-store.md), the
+Owned by [Credential store](operator/credential-store.md), the
 [`credential-store`](../../openspec/specs/credential-store/spec.md) and
 [`instance-config`](../../openspec/specs/instance-config/spec.md)
 capabilities, and
-[bash output redaction](../product/operator/native-files.md#credential-redaction-in-bash-output).
+[bash output redaction](operator/native-files.md#credential-redaction-in-bash-output).
 
 ### Installation to model provider
 
@@ -203,7 +211,7 @@ serves: system prompt, messages, and tool results. When Sentry is configured,
 it receives model traffic in full. Stead has no per-model privacy or consent
 setting.
 
-Owned by [observability](../product/operator/observability.md#data-sent).
+Owned by [observability](operator/observability.md#data-sent).
 
 ## Accepted risks
 
@@ -218,8 +226,9 @@ the detail.
   identity is shared the same way.
 - **`bypass` lets content steer every admitted tool.** A fetched page can lead
   the model into any call the tool catalog and the remaining gates admit.
-- **`read-only` is not an egress control.** A read can carry data out through
-  a URL, a DNS name, or an MCP tool.
+- **`read-only` is not an egress control.** A web `read` or `web_search` can
+  carry data out in a URL or a DNS name. `read-only` refuses every MCP tool,
+  so MCP egress applies only in modes that admit MCP calls.
 - **The Workspace pin does not confine processes.** It checks paths before
   dispatch only. A path change after the check, or a symlink, is outside it.
 - **Entering a writable Workspace equals code execution.** Any tool that can

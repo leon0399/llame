@@ -42,7 +42,7 @@ contracts; Stead's specs stay authoritative.
 
 - [REVIEW_GUIDE.md](REVIEW_GUIDE.md): reviewer judgment.
 - [VISION.md](VISION.md), [ROADMAP.md](ROADMAP.md): direction and unshipped work.
-- [docs/architecture/threat-model.md](docs/architecture/threat-model.md):
+- [docs/product/threat-model.md](docs/product/threat-model.md):
   trust boundaries, security invariants, and accepted risks.
   [SECURITY.md](SECURITY.md): vulnerability reporting and report scope.
 - [SPEC.md](SPEC.md), [`openspec/specs`](openspec/specs): architecture and
