@@ -3,7 +3,7 @@ import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { isString } from '@workspace/runtime-safety';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProviderFailure } from '../../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../../models/provider-failure';
 import { staticCodexResolver } from '../../testing/codex-test-resolver';
 import { asDouble } from '../../testing/support';
 

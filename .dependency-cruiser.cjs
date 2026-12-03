@@ -13,7 +13,6 @@ const PUBLIC_SUBFOLDERS = ["db/schema", "[^/]+/dto", "queue/generated"];
 // shrinks: remove an entry when its last outside importer is gone, and never
 // add one. A new subfolder is private from its first commit.
 const KNOWN_DEEP_IMPORT_TARGETS = [
-  "models/provider-failure",
   "search/chat",
   "search/core",
   "search/operations",

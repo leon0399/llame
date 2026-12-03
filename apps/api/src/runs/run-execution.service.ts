@@ -119,9 +119,9 @@ import {
 
 import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
 
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 
-import type { ProviderFailureSuperseded } from '../models/provider-failure/provider-failure';
+import type { ProviderFailureSuperseded } from '../models/provider-failure';
 
 import type { SupersededModelOutput } from './superseded-output';
 

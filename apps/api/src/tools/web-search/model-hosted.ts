@@ -3,7 +3,7 @@ import { openai } from '@ai-sdk/openai';
 import { isString } from '@workspace/runtime-safety';
 import { type ModelMessage, type ToolSet } from 'ai';
 
-import { ProviderFailure } from '../../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../../models/provider-failure';
 
 import { type WebSearchEngineConfig } from '../../instance-config/web-search-config';
 import {

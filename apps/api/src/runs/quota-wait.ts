@@ -1,4 +1,4 @@
-import type { ProviderFailure } from '../models/provider-failure/provider-failure';
+import type { ProviderFailure } from '../models/provider-failure';
 import type { AwaitingQuota } from '../db/schema';
 import type { QuotaRequestState } from './quota-wake-projection';
 

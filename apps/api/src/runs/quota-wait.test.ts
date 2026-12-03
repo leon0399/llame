@@ -1,4 +1,4 @@
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { quotaWaitForFailure } from './quota-wait';
 
 const now = Date.parse('2026-11-19T00:00:00Z');

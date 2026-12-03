@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 
 import { CompactionService } from '../compaction/compaction.service';
 import { runs } from '../db/schema';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { waitFor } from '../testing/support';
 import {

@@ -13,7 +13,7 @@
 
 import type { Chat, Run, ChatModelSelection } from '../db/schema';
 import type { Db } from '../db/tenant-db.service';
-import type { FailureClass } from '../models/provider-failure/provider-failure';
+import type { FailureClass } from '../models/provider-failure';
 import type {
   ModelSwitchOrigin,
   ModelSwitchedPayload,

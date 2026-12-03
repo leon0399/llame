@@ -2,7 +2,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { isContextItemPart } from '../chats/context-item';
 import type { Message } from '../db/schema';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import {
   answer,
   call,

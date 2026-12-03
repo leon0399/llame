@@ -1,4 +1,4 @@
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { ModelContextExecutionError } from './model-context-errors';
 
 type ModelRequestFailure = {

@@ -129,7 +129,7 @@ import type {
 } from '../models/models.service';
 import { createFakeModelClient, ZERO_USAGE } from '../models/fake-model-client';
 import type { ModelClient } from '../models/model-client';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { createOpenAICompletionsModelClient } from '../models/openai-completions-model-client';
 import { createOpenAIModelClient } from '../models/openai-model-client';
 import type { OpenAIProvider } from '@ai-sdk/openai';

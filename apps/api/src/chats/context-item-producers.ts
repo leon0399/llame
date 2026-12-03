@@ -41,10 +41,7 @@ import {
 } from './context-item-shared';
 import { isMachineName } from './machine-context-item-producers';
 import { readDigestPayload } from './recency-digest-item';
-import {
-  FAILURE_CLASSES,
-  type FailureClass,
-} from '../models/provider-failure/provider-failure';
+import { FAILURE_CLASSES, type FailureClass } from '../models/provider-failure';
 import { FAILURE_CLASS_LABELS } from './provider-failure-notice';
 import {
   createToolAvailabilityItem,

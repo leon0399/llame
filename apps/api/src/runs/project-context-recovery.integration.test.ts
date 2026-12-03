@@ -8,7 +8,7 @@ import { ChatsRepository } from '../chats/chats-repository';
 import { type ContextItemPart, isContextItemPart } from '../chats/context-item';
 import { CompactionService } from '../compaction/compaction.service';
 import { type Message, runs } from '../db/schema';
-import { ProviderFailure } from '../models/provider-failure/provider-failure';
+import { ProviderFailure } from '../models/provider-failure';
 import { ProjectsRepository } from '../projects/projects-repository';
 import { waitFor } from '../testing/support';
 import {
