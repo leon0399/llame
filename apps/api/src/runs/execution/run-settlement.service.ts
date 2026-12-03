@@ -93,6 +93,13 @@ export type FinishRunResult =
       delivery: DeliveredBoundary;
     };
 
+export function hasNoCommittedAssistantTurn(finish: FinishRunResult): boolean {
+  return (
+    (finish.outcome === 'errored' && !finish.assistantMessage) ||
+    (finish.outcome === 'lost' && finish.finalStatus !== 'expired')
+  );
+}
+
 /**
  * The durable write that ends a Run: its terminal status, its events, and the
  * reply the turn produced commit in one transaction, and the Run that a

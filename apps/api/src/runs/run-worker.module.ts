@@ -29,6 +29,7 @@ import { AttemptGitObservation } from './execution/attempt-git-observation.servi
 import { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
 import { RunSuspension } from './execution/run-suspension.service';
 import { CompactionBoundary } from './execution/compaction-boundary.service';
+import { WakeBoundary } from './execution/wake-boundary.service';
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 import { AttemptSystemReads } from './execution/attempt-system-reads.service';
@@ -106,6 +107,7 @@ import { CompactionRunService } from './compaction-run.service';
     CompactionCheckpoints,
     RunSuspension,
     CompactionBoundary,
+    WakeBoundary,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],

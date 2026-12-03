@@ -31322,7 +31322,7 @@ describe('RunExecutionService quota resume boundaries', () => {
         .spyOn(segmentDelivery, 'deliverPendingSteering')
         .mockResolvedValue({ kind: 'nothing-pending' });
 
-      await execution.service['resumeQuotaBoundary']({
+      await execution.service['wakeBoundary']['resumeQuotaBoundary']({
         ...boundaryInput(execution, { quotaRequest }),
         context: {
           ...boundaryContext,
@@ -31520,7 +31520,9 @@ describe('RunExecutionService quota resume boundaries', () => {
       )
       .mockResolvedValue('quota');
 
-    const result = await execution.service['resumeQuotaBoundary']({
+    const result = await execution.service['wakeBoundary'][
+      'resumeQuotaBoundary'
+    ]({
       ...boundaryInput(execution, { quotaRequest }),
       resumeAt: 'boundary',
       quotaParts: () => [],
@@ -31579,14 +31581,16 @@ describe('RunExecutionService quota resume boundaries', () => {
         publishCheckpoint: vi.fn(),
       });
       vi.spyOn(
-        Object.getPrototypeOf(execution.service),
+        Object.getPrototypeOf(execution.service['wakeBoundary']),
         'deliverQuotaBoundary',
       ).mockResolvedValue({
         kind: 'nothing-pending',
         compactionFailed,
       });
 
-      const result = await execution.service['resumeQuotaBoundary']({
+      const result = await execution.service['wakeBoundary'][
+        'resumeQuotaBoundary'
+      ]({
         ...boundaryInput(execution, {
           quotaRequest: {
             generation: 7,
@@ -31644,18 +31648,20 @@ describe('RunExecutionService quota resume boundaries', () => {
       mockNormalExecutionRepositories();
       const execution = makeExecutionService();
       vi.spyOn(
-        Object.getPrototypeOf(execution.service),
+        Object.getPrototypeOf(execution.service['wakeBoundary']),
         'resumeQuotaBoundary',
       ).mockResolvedValue(resumed);
 
       const finish = vi
         .spyOn(
-          Object.getPrototypeOf(execution.service),
+          Object.getPrototypeOf(execution.service['wakeBoundary']),
           'finishWakeCompactionBoundary',
         )
         .mockResolvedValue(undefined);
 
-      const result = await execution.service['resumeQuotaAttempt']({
+      const result = await execution.service['wakeBoundary'][
+        'resumeQuotaAttempt'
+      ]({
         ...boundaryInput(execution, {
           quotaRequest: {
             generation: 8,
@@ -31735,7 +31741,7 @@ describe('RunExecutionService quota resume boundaries', () => {
         delivery,
       );
 
-      await execution.service['deliverQuotaBoundary']({
+      await execution.service['wakeBoundary']['deliverQuotaBoundary']({
         run: { runId, userId },
         attemptId: testAttemptId,
         models: [testModelEntry],
@@ -31804,7 +31810,9 @@ describe('RunExecutionService quota resume boundaries', () => {
       'finishRun',
     ).mockResolvedValue({ outcome: 'won', assistantMessage: reply });
 
-    const result = await execution.service['resumeQuotaBoundary']({
+    const result = await execution.service['wakeBoundary'][
+      'resumeQuotaBoundary'
+    ]({
       ...boundaryInput(execution, {
         quotaRequest: {
           generation: 9,
@@ -31847,7 +31855,7 @@ describe('RunExecutionService quota resume boundaries', () => {
     ).mockResolvedValue({ outcome: 'errored', assistantMessage: undefined });
 
     await expect(
-      execution.service['resumeQuotaBoundary']({
+      execution.service['wakeBoundary']['resumeQuotaBoundary']({
         ...boundaryInput(execution, {
           quotaRequest: {
             generation: 9,
@@ -32444,7 +32452,9 @@ describe('RunExecutionService wake boundary preparation', () => {
       Promise.reject(new Error('unexpected delivery')),
     );
 
-    const wakeAttempt = await execution.service['prepareWakeAttempt']({
+    const wakeAttempt = await execution.service['wakeBoundary'][
+      'prepareWakeAttempt'
+    ]({
       run: currentRun,
       attemptId: testAttemptId,
       wakeState: { parts: [] },
@@ -32464,14 +32474,14 @@ describe('RunExecutionService wake boundary preparation', () => {
     mockNormalExecutionRepositories();
     const execution = makeExecutionService();
     vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['wakeBoundary']),
       'finishWakeCompactionBoundary',
     ).mockResolvedValue(undefined);
     const onCompactionSet = vi.fn();
     const startDelivered = vi.fn();
 
     await expect(
-      execution.service['prepareWakeAttempt']({
+      execution.service['wakeBoundary']['prepareWakeAttempt']({
         run: executionInput(createFakeModelClient(['answer'])),
         attemptId: testAttemptId,
         wakeState: { parts: [] },
@@ -32490,10 +32500,10 @@ describe('RunExecutionService wake boundary preparation', () => {
   it('returns only a compact wake attempt as the compaction signal', () => {
     const execution = makeExecutionService();
     expect(
-      execution.service['deliveredWakeAttempt'](undefined),
+      execution.service['wakeBoundary']['deliveredWakeAttempt'](undefined),
     ).toBeUndefined();
     expect(
-      execution.service['deliveredWakeAttempt']('compact'),
+      execution.service['wakeBoundary']['deliveredWakeAttempt']('compact'),
     ).toBeUndefined();
   });
 
@@ -32512,7 +32522,7 @@ describe('RunExecutionService wake boundary preparation', () => {
     );
 
     await expect(
-      execution.service['finishWakeCompactionBoundary']({
+      execution.service['wakeBoundary']['finishWakeCompactionBoundary']({
         boundary: delivered,
         userId,
         runId,
@@ -32547,12 +32557,15 @@ describe('RunExecutionService wake-compaction fallback context fit', () => {
       },
     });
     vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['wakeBoundary']),
       'prepareWakeAttempt',
     ).mockResolvedValue('compact');
 
     const deliverWakeCompaction = vi
-      .spyOn(Object.getPrototypeOf(execution.service), 'deliverWakeCompaction')
+      .spyOn(
+        Object.getPrototypeOf(execution.service['wakeBoundary']),
+        'deliverWakeCompaction',
+      )
       .mockResolvedValue({
         kind: 'nothing-pending',
         compactionFailed: true,
@@ -32613,7 +32626,7 @@ describe('RunExecutionService wake-compaction fallback context fit', () => {
       .mockResolvedValue(undefined);
 
     const finishWakeBoundary = vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['wakeBoundary']),
       'finishWakeCompactionBoundary',
     );
 
@@ -32646,7 +32659,7 @@ describe('RunExecutionService wake-compaction fallback context fit', () => {
       .mockResolvedValue(undefined);
 
     const finishWakeBoundary = vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['wakeBoundary']),
       'finishWakeCompactionBoundary',
     );
 
@@ -32967,7 +32980,7 @@ describe('RunExecutionService disabled automatic compaction state', () => {
     Object.assign(capturing.client, { compactionThresholdTokens: 1 });
     const execution = makeExecutionService(capturing.client);
     vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['wakeBoundary']),
       'prepareWakeAttempt',
     ).mockResolvedValue(undefined);
     vi.spyOn(execution.service, 'claimRun').mockResolvedValue({
