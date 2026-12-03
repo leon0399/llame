@@ -14,8 +14,8 @@
  * `embedding-binding-boot-check.service.ts`.
  */
 import { InstanceConfigError } from '@workspace/config-interpolation';
-import type { EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
-import type { EmbeddingModelBinding } from '../db/schema/search';
+import type { EmbeddingModelCatalogEntry } from '../../instance-config/stead-config';
+import type { EmbeddingModelBinding } from '../../db/schema/search';
 
 /**
  * The fields that identify the embedding space a key's stored vectors were

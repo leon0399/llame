@@ -3,8 +3,8 @@
  * comparison logic + a caller-supplied `EmbeddingBindingLookup` — no
  * Postgres, per the layer's implementation notes.
  */
-import type { EmbeddingModelBinding } from '../db/schema/search';
-import type { EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
+import type { EmbeddingModelBinding } from '../../db/schema/search';
+import type { EmbeddingModelCatalogEntry } from '../../instance-config/stead-config';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import {
   assertBindingConsistent,

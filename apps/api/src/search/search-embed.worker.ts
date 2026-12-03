@@ -34,14 +34,14 @@ import {
 import {
   ensureBindingLedgerRow,
   findEmbeddingBinding,
-} from './embedding-binding-ledger';
+} from './embedding-bindings/embedding-binding-ledger';
 import {
   classifyEmbeddingFailure,
   createOpenAIEmbeddingBackend,
   EmbeddingBackendError,
   type OpenAIEmbeddingBackendConfig,
 } from './openai-embedding-backend';
-import { SEARCH_EMBED_QUEUE } from './reindex-queues';
+import { SEARCH_EMBED_QUEUE } from './reindex/reindex-queues';
 import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
 /**
  * Embedding input-shape version — see embed-input-version.ts for the comment.

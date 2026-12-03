@@ -5,12 +5,12 @@ import { CredentialStoreModule } from '../credential-store/credential-store.modu
 import { QueueModule } from '../queue/queue.module';
 import { CanonicalSearchCoverageService } from './canonical-search-activation.service';
 import { ChatSearchQueryEmbedder } from './chat-search-query-embedder';
-import { EmbeddingBindingBootCheckService } from './embedding-binding-boot-check.service';
+import { EmbeddingBindingBootCheckService } from './embedding-bindings/embedding-binding-boot-check.service';
 import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
 import { SearchEmbedWorker } from './search-embed.worker';
 import { SearchIndexService } from './search-index.service';
 import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
-import { SearchReindexWorker } from './search-reindex.worker';
+import { SearchReindexWorker } from './reindex/search-reindex.worker';
 
 /**
  * SearchModule (#195) — the derived-projection maintenance side of chat search:

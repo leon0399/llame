@@ -49,7 +49,10 @@ import {
   resolveEmbeddingBackendConfig,
   SearchEmbedWorker,
 } from './search-embed.worker';
-import { SEARCH_EMBED_QUEUE, type SearchEmbedJob } from './reindex-queues';
+import {
+  SEARCH_EMBED_QUEUE,
+  type SearchEmbedJob,
+} from './reindex/reindex-queues';
 
 /** The consumer `SearchEmbedWorker` registers on the embed queue. */
 type EmbedJobHandler = (job: SearchEmbedJob) => Promise<void>;

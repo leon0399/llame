@@ -16,8 +16,8 @@ import {
   searchReindexChannel,
   searchSweepChannel,
   type SearchChatJob,
-} from '../queue/generated/queue-protocol';
-import { defineQueue } from '../queue/queue';
+} from '../../queue/generated/queue-protocol';
+import { defineQueue } from '../../queue/queue';
 
 /** Rebuild the projection for one chat. */
 export type SearchReindexJob = SearchChatJob;

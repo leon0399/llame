@@ -15,7 +15,7 @@ import { CHUNKER_VERSION } from './chat/conversation-chunker';
 import { assertDiscoveryFunctionProvisioned } from './discovery-provisioning';
 import { getProjectionCoverageReport } from './operations/projection-coverage';
 import type { ProjectionCoverage } from './operations/projection-coverage';
-import { SEARCH_SWEEP_BATCH } from './reindex-queues';
+import { SEARCH_SWEEP_BATCH } from './reindex/reindex-queues';
 import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
 
 export const CANONICAL_PROJECTION_COVERAGE_FUNCTION =
