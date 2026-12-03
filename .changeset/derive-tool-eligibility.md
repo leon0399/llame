@@ -10,9 +10,9 @@
   `knowledge_search` needs `knowledge.root`, and the native tools need
   `machines.default`. A missing prerequisite omits the tool
   instead of failing startup. Every configured `mcpServers` entry offers its
-  `mcp__<server>__*` namespace, and an MCP id or namespace keyed in
-  `tools.permissions` is offered too, which is how an operator opts in a
-  Workspace-declared MCP server. Permission groups still decide each call. A
+  `mcp__<server>__*` namespace for operator-sourced tools only, and an MCP id
+  or namespace keyed in `tools.permissions` is offered for any source, which
+  is how an operator opts in a Workspace-declared MCP server. Permission groups still decide each call. A
   tool that is not offered stays uncallable in every permission mode. In
   `bypass` mode every offered tool is callable, because bypass skips the
   permission groups. A config whose allowlist equalled its permission keys newly offers

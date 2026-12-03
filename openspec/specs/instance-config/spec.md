@@ -1034,7 +1034,8 @@ instance setting.
 #### Scenario: A configured MCP server needs no tools key
 
 - **WHEN** the file configures `mcpServers` and sets no `tools` key
-- **THEN** the servers can connect or start, and `mcp__<server>__*` is offered for each
+- **THEN** the servers can connect or start, and `mcp__<server>__*` is offered for each operator-sourced candidate
+- **AND** a Workspace-declared server with the same id is not offered
 - **AND** each discovered tool call still needs an allowing permission group
 
 #### Scenario: Absent web adapter setting enables every built-in adapter
@@ -1186,7 +1187,7 @@ The configuration MUST NOT accept `tools.allowed`. A file that sets it MUST fail
 The loader MUST derive the resolved offered-tool list from the configuration. The list MUST contain:
 
 - every registered code-owned tool, except `web_search` when `webSearch` is not configured, except `knowledge_search` when `knowledge.root` is not configured, and except the native tools (`read`, `edit`, `write`, `grep`, `bash`, `enter_workspace`, `exit_workspace`, `stop`) when `machines.default` is not configured;
-- `mcp__<server>__*` for every configured `mcpServers` entry;
+- `mcp__<server>__*` for every configured `mcpServers` entry, admitting operator-sourced candidates only;
 - every exact MCP tool id and every `mcp__<server>__*` key present in `tools.permissions`.
 
 A missing prerequisite MUST NOT fail startup. The tool MUST NOT be offered.

@@ -2,7 +2,10 @@ import { InstanceConfigError } from '@workspace/config-interpolation';
 import { createMcpToolId, parseMcpToolId } from '@workspace/mcp-workspace';
 import { isRecord } from '@workspace/runtime-safety';
 import { getRegisteredToolIds } from '../../tools/registry';
-import { EXCLUDED_TOOL_RULE_PREFIX } from '../../tools/tool-id';
+import {
+  EXCLUDED_TOOL_RULE_PREFIX,
+  OPERATOR_ONLY_TOOL_RULE_PREFIX,
+} from '../../tools/tool-id';
 import type { ToolPermissionMap } from '../../tools/permissions/types';
 import type { RawInstanceConfig, SteadConfig } from '../stead-config';
 import { NATIVE_TOOL_IDS } from './machines';
@@ -45,8 +48,9 @@ type OfferedToolsInput = {
 /**
  * Derive the resolved `tools.allowed` list: every registered tool whose
  * prerequisite is configured, `mcp__<server>__*` for each configured MCP
- * server, each MCP id or namespace the operator keys in `tools.permissions`
- * (how a Workspace-declared server is opted in), minus every fully denied
+ * server as an `operator:` rule that admits operator-sourced candidates only,
+ * each MCP id or namespace the operator keys in `tools.permissions` (how a
+ * Workspace-declared server is opted in), minus every fully denied
  * tool. A fully denied MCP id stays in the list as an exclusion rule, because
  * its server's tools are only known after discovery.
  */
@@ -63,16 +67,22 @@ export function deriveOfferedTools(
       (input.defaultMachineConfigured || !Object.hasOwn(NATIVE_TOOL_IDS, id)),
   );
 
-  const mcp = [
-    ...input.mcpServerNames.map((name) => `mcp__${name}__*`),
-    ...Object.keys(input.permissions).filter((key) => key.startsWith('mcp__')),
-  ];
+  const namespaces = input.mcpServerNames.map((name) => `mcp__${name}__*`);
+
+  const keyed = Object.keys(input.permissions).filter((key) =>
+    key.startsWith('mcp__'),
+  );
+
+  const mcp = [...namespaces, ...keyed];
 
   for (const id of mcp) assertValidMcpRule(id);
 
   return [
     ...codeOwned,
-    ...new Set(mcp.filter((id) => !denied.has(id))),
+    ...namespaces
+      .filter((id) => !denied.has(id))
+      .map((id) => `${OPERATOR_ONLY_TOOL_RULE_PREFIX}${id}`),
+    ...keyed.filter((id) => !denied.has(id)),
     ...[...denied].flatMap((id) =>
       id.startsWith('mcp__') ? [`${EXCLUDED_TOOL_RULE_PREFIX}${id}`] : [],
     ),

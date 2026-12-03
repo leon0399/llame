@@ -66,7 +66,7 @@ async function admitWorkspaceTools(
   tools: ReadonlyArray<Tool>,
 ): Promise<Admission> {
   const candidates: ReadonlyArray<TurnToolCandidate> = tools.map((tool) => ({
-    source: { type: 'mcp', serverId: server },
+    source: { type: 'mcp', serverId: server, workspace: true },
     state: 'available',
     tool,
   }));
@@ -154,7 +154,7 @@ function planTool(
     return { kind: 'refused', refusal: { id, reason: 'invalid_tool_id' } };
   }
 
-  if (!matchesAllowedToolId(id, options.allowedToolRules)) {
+  if (!matchesAllowedToolId(id, options.allowedToolRules, true)) {
     return { kind: 'refused', refusal: { id, reason: 'not_allowlisted' } };
   }
 

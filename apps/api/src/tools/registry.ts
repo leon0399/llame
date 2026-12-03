@@ -165,7 +165,8 @@ export function resolveAdvertisedTools(
     return (
       sourceEligible &&
       (mcp
-        ? matchesAllowedToolId(tool.id, allowedRules)
+        ? // A bare Tool carries no source, so treat it as Workspace-sourced.
+          matchesAllowedToolId(tool.id, allowedRules, true)
         : matchesCodeOwnedToolId(tool.id, allowedRules))
     );
   });

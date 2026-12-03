@@ -362,4 +362,29 @@ describe('AttemptToolAdditions', () => {
       { id: TOOL_ID, reason: 'declaration_refused' },
     ]);
   });
+
+  it('admits a Workspace declaration only under an explicit rule', async () => {
+    const refused = setup(new Map(), {}, [`operator:mcp__${SERVER}__*`]);
+
+    await expect(refused.additions.add(SERVER, [makeTool()])).resolves.toEqual({
+      added: [],
+      availableFromNextRun: [],
+      refused: [{ id: TOOL_ID, reason: 'not_allowlisted' }],
+    });
+
+    const explicit = setup(new Map(), {}, [
+      `operator:mcp__${SERVER}__*`,
+      TOOL_ID,
+    ]);
+
+    await expect(
+      explicit.additions.add(SERVER, [makeTool()]),
+    ).resolves.toMatchObject({ added: [TOOL_ID] });
+
+    const denied = setup(new Map(), {}, [`mcp__${SERVER}__*`, `!${TOOL_ID}`]);
+
+    await expect(
+      denied.additions.add(SERVER, [makeTool()]),
+    ).resolves.toMatchObject({ added: [] });
+  });
 });

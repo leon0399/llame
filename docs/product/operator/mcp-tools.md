@@ -190,6 +190,7 @@ write-capable operator or Workspace MCP tools — is equivalent to
 their normal eligibility and `tools.permissions` authorization. A Workspace-declared
 server's tools are offered only when `tools.permissions` names an exact id or its
 `mcp__<server>__*` namespace, because the server name is unknown at startup.
+A configured `mcpServers` entry of the same name does not offer them.
 A call rejected by a permission rule fails before execution, so it never
 reaches the server.
 
@@ -278,8 +279,9 @@ refused. ASCII-case-folded collisions across native and MCP catalogs refuse
 every colliding member.
 
 `tools.allowed` was removed, and a file that sets it fails startup with an error
-that names the replacement. Stead offers `mcp__<server>__*` for every
-configured `mcpServers` entry, and every exact id or `mcp__<server>__*` key in
+that names the replacement. Stead offers the operator-configured tools of
+`mcp__<server>__*` for every `mcpServers` entry (never a Workspace server's
+tools), and every exact id or `mcp__<server>__*` key in
 `tools.permissions`. A `tools.permissions` key that starts with `mcp__` must be
 an exact canonical ID or exactly `mcp__<server>__*`; any other `mcp__` key fails
 boot without connecting. A grammar-valid key may name a server that is not

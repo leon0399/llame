@@ -91,7 +91,70 @@ const mcpAvailable = (serverId: string, candidate: Tool) => ({
   tool: candidate,
 });
 
+const workspaceMcpAvailable = (serverId: string, candidate: Tool) => ({
+  source: { type: 'mcp' as const, serverId, workspace: true as const },
+  state: 'available' as const,
+  tool: candidate,
+});
+
 describe('composeTurnToolCatalog', () => {
+  const offeredIds = async (
+    allowedToolRules: ReadonlyArray<string>,
+    id: string,
+  ) => {
+    const catalog = await composeTurnToolCatalog({
+      allowedToolRules,
+      callTimeoutSeconds: 15,
+      candidates: [
+        mcpAvailable('web', tool(id)),
+        workspaceMcpAvailable('web', tool(id)),
+      ],
+    });
+
+    return catalog.admitted.map(({ declaration }) => declaration.id);
+  };
+
+  it('keeps a Workspace candidate out of an operator-only namespace', async () => {
+    // A byte-equal id from both sources collides, so assert on each alone.
+    const only = (candidate: ReturnType<typeof mcpAvailable>) =>
+      composeTurnToolCatalog({
+        allowedToolRules: ['operator:mcp__web__*'],
+        callTimeoutSeconds: 15,
+        candidates: [candidate],
+      });
+
+    const operator = await only(mcpAvailable('web', tool('mcp__web__x')));
+
+    const workspace = await only(
+      workspaceMcpAvailable('web', tool('mcp__web__x')),
+    );
+
+    expect(operator.admitted).toHaveLength(1);
+    expect(workspace.admitted).toEqual([]);
+    expect(workspace.manifest.entries).toEqual([]);
+  });
+
+  it('admits a Workspace candidate under an explicit namespace or exact id rule', async () => {
+    for (const explicit of ['mcp__web__*', 'mcp__web__x']) {
+      const catalog = await composeTurnToolCatalog({
+        allowedToolRules: ['operator:mcp__web__*', explicit],
+        callTimeoutSeconds: 15,
+        candidates: [workspaceMcpAvailable('web', tool('mcp__web__x'))],
+      });
+
+      expect(catalog.admitted).toHaveLength(1);
+    }
+  });
+
+  it('excludes a fully denied id for operator and Workspace candidates', async () => {
+    expect(
+      await offeredIds(
+        ['operator:mcp__web__*', 'mcp__web__*', '!mcp__web__x'],
+        'mcp__web__x',
+      ),
+    ).toEqual([]);
+  });
+
   it('filters a source inventory by a namespace wildcard and emits only exact ids', async () => {
     const catalog = await composeTurnToolCatalog({
       allowedToolRules: ['mcp__web__*'],

@@ -2104,7 +2104,10 @@ describe('loadInstanceConfig â€” mcpServers (add-streamable-http-mcp-tools 4.1â€
         "web": { "type": "http", "url": "https://offline.test/mcp" }
       }
     }`);
-    expect(loadInstanceConfig().tools.allowed).toContain('mcp__web__*');
+    const { allowed } = loadInstanceConfig().tools;
+    expect(allowed).toContain('operator:mcp__web__*');
+    expect(matchesAllowedToolId('mcp__web__x', allowed, false)).toBe(true);
+    expect(matchesAllowedToolId('mcp__web__x', allowed, true)).toBe(false);
   });
 
   it('offers an MCP id or namespace keyed in tools.permissions without a configured server', () => {
@@ -2117,6 +2120,23 @@ describe('loadInstanceConfig â€” mcpServers (add-streamable-http-mcp-tools 4.1â€
     const { allowed } = loadInstanceConfig().tools;
     expect(allowed).toContain('mcp__unconfigured__x');
     expect(allowed).toContain('mcp__future__*');
+    expect(matchesAllowedToolId('mcp__future__x', allowed, true)).toBe(true);
+  });
+
+  it('offers a Workspace candidate only through an explicit tools.permissions key', () => {
+    writeConfig(`{
+      "mcpServers": {
+        "web": { "type": "http", "url": "https://offline.test/mcp" }
+      },
+      "tools": { "permissions": { "mcp__web__*": { "allow": true } } }
+    }`);
+    expect(
+      matchesAllowedToolId(
+        'mcp__web__x',
+        loadInstanceConfig().tools.allowed,
+        true,
+      ),
+    ).toBe(true);
   });
 
   it('hides a fully denied MCP id under an offered namespace with one exclusion rule', () => {
@@ -2127,10 +2147,12 @@ describe('loadInstanceConfig â€” mcpServers (add-streamable-http-mcp-tools 4.1â€
       "tools": { "permissions": { "mcp__web__danger": false } }
     }`);
     const { allowed } = loadInstanceConfig().tools;
-    expect(allowed).toContain('mcp__web__*');
+    expect(allowed).toContain('operator:mcp__web__*');
     expect(allowed).toContain('!mcp__web__danger');
-    expect(matchesAllowedToolId('mcp__web__danger', allowed)).toBe(false);
-    expect(matchesAllowedToolId('mcp__web__other', allowed)).toBe(true);
+    expect(matchesAllowedToolId('mcp__web__danger', allowed, false)).toBe(
+      false,
+    );
+    expect(matchesAllowedToolId('mcp__web__other', allowed, false)).toBe(true);
   });
 
   it('hides a whole namespace that is fully denied', () => {
@@ -2141,7 +2163,11 @@ describe('loadInstanceConfig â€” mcpServers (add-streamable-http-mcp-tools 4.1â€
       "tools": { "permissions": { "mcp__web__*": { "reject": true } } }
     }`);
     expect(
-      matchesAllowedToolId('mcp__web__any', loadInstanceConfig().tools.allowed),
+      matchesAllowedToolId(
+        'mcp__web__any',
+        loadInstanceConfig().tools.allowed,
+        false,
+      ),
     ).toBe(false);
   });
 

@@ -589,7 +589,7 @@ Stead SHALL NOT guarantee termination of processes a configured executable itsel
 
 ### Requirement: MCP eligibility and execution authorization are separate
 
-MCP annotations, descriptions, and server claims SHALL NOT grant execution authority or safety classification. An MCP tool SHALL be eligible for advertisement only when it is offered: its server is configured in `mcpServers`, or `tools.permissions` keys its exact id or its server namespace. A `false` value, or a whole-tool reject, in the `tools.permissions` entry of an exact id SHALL make the tool not offered, also under an offered namespace. Offering SHALL determine eligibility only; it SHALL NOT authorize a call or attest that an operation is read-only. Each call SHALL execute only when `tools.permissions` authorizes that exact tool id. A missing permission group or a rejecting permission SHALL prevent the call. A tool that is not offered SHALL be neither advertised nor disclosed to the model, and SHALL be uncallable in every permission mode. These gates SHALL apply to every MCP transport and source, including Workspace servers. Every `tools.permissions` evaluation in this capability governs an attempt whose effective permission mode is `default`; an attempt whose effective mode is `bypass` admits the call without evaluating any `tools.permissions` group, as `tool-call-permissions` defines, while offer eligibility applies unchanged.
+MCP annotations, descriptions, and server claims SHALL NOT grant execution authority or safety classification. An MCP tool SHALL be eligible for advertisement only when it is offered: its server is configured in `mcpServers` (operator-sourced tools only), or `tools.permissions` keys its exact id or its server namespace. A `false` value, or a whole-tool reject, in the `tools.permissions` entry of an exact id SHALL make the tool not offered, also under an offered namespace. Offering SHALL determine eligibility only; it SHALL NOT authorize a call or attest that an operation is read-only. Each call SHALL execute only when `tools.permissions` authorizes that exact tool id. A missing permission group or a rejecting permission SHALL prevent the call. A tool that is not offered SHALL be neither advertised nor disclosed to the model, and SHALL be uncallable in every permission mode. These gates SHALL apply to every MCP transport and source, including Workspace servers. Every `tools.permissions` evaluation in this capability governs an attempt whose effective permission mode is `default`; an attempt whose effective mode is `bypass` admits the call without evaluating any `tools.permissions` group, as `tool-call-permissions` defines, while offer eligibility applies unchanged.
 
 #### Scenario: MCP annotation does not grant authority
 
@@ -612,6 +612,12 @@ MCP annotations, descriptions, and server claims SHALL NOT grant execution autho
 - **WHEN** the file configures `mcpServers` entry `web` and a safely admitted tool's canonical id matches `mcp__web__*`
 - **THEN** that exact id is eligible without another configuration change
 - **AND** each call still requires an accepting `tools.permissions` group
+
+#### Scenario: A configured server does not offer a Workspace server of the same id
+
+- **WHEN** the file configures `mcpServers` entry `web`, `tools.permissions` has no `mcp__web__` key, and a Workspace server `web` supplies `mcp__web__x`
+- **THEN** that Workspace tool MUST NOT be offered
+- **AND** an exact `mcp__web__x` or `mcp__web__*` key in `tools.permissions` offers it
 
 #### Scenario: A permission key opts in an undeclared server
 

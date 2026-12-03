@@ -287,8 +287,9 @@ items, read observations, and historical prompt receipts intact.
   invoking the recorded operation again (open calls use durable results where
   present).
 - MCP config supports stdio and Streamable HTTP. MCP tools are classified
-  `unverified`; a configured server, or an exact ID or `mcp__<server>__*`
-  key in `tools.permissions`, makes its tools offered, and each call needs an applicable `tools.permissions`
+  `unverified`; a configured server offers its operator-sourced tools, and an
+  exact ID or `mcp__<server>__*` key in `tools.permissions` offers any source
+  (the only way to offer a Workspace server's tools), and each call needs an applicable `tools.permissions`
   group. Remote metadata grants no authority.
 - Stdio children receive only the SDK base env plus declared `env`, run
   unsandboxed as Stead, and have bounded/sanitized stderr. Only interpolated

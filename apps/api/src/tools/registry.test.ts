@@ -205,17 +205,21 @@ describe('resolveAdvertisedTools (fail-closed source and allowlist gate)', () =>
   });
 
   it('matches the raw allowlist array without parsing candidate ids or folding case', () => {
-    expect(matchesAllowedToolId('mcp__web__search', ['mcp__web__*'])).toBe(
-      true,
-    );
-    expect(matchesAllowedToolId('mcp__webExtra__search', ['mcp__web__*'])).toBe(
-      false,
-    );
-    expect(matchesAllowedToolId('mcp__Web__search', ['mcp__web__*'])).toBe(
-      false,
-    );
     expect(
-      matchesAllowedToolId('search_conversations', ['search_conversations']),
+      matchesAllowedToolId('mcp__web__search', ['mcp__web__*'], false),
+    ).toBe(true);
+    expect(
+      matchesAllowedToolId('mcp__webExtra__search', ['mcp__web__*'], false),
+    ).toBe(false);
+    expect(
+      matchesAllowedToolId('mcp__Web__search', ['mcp__web__*'], false),
+    ).toBe(false);
+    expect(
+      matchesAllowedToolId(
+        'search_conversations',
+        ['search_conversations'],
+        false,
+      ),
     ).toBe(true);
   });
 });
