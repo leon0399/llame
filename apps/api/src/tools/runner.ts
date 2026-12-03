@@ -1,4 +1,3 @@
-import { isBashTool } from './bash';
 import { isNativeFileTool } from './native-files';
 
 import {
@@ -16,7 +15,6 @@ import {
   evaluateSubmittedThenProjected,
   readOnlyCeiling,
 } from './permissions/admit';
-import { isBashCommandField } from './permissions/bash-command-field';
 import { declaredStringProperties } from './permissions/declared-fields';
 import {
   NATIVE_FILE_PERMISSION_TOOL_IDS,
@@ -26,12 +24,10 @@ import {
 } from './permissions/locator-projection';
 import { permissionDeniedResult } from './permissions/messages';
 import {
-  canonicalMachineLocator,
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
 } from './workspace-path';
-import { isMachineLocator } from '../machines/machine-locator';
 import { admitSshCall, isSshBash, isSshRead, type SshAdmission } from './ssh';
 import { type EvaluatePermissionOptions } from './permissions/types';
 import { executeAdmittedTool } from './admitted-tool-execution';
@@ -90,12 +86,9 @@ function projectWorkspaceArguments(
   tool: Tool,
   args: SubmittedToolArguments,
   locator: LocatorContext,
-  bashCwd: BashCwdProjection,
 ): SubmittedToolArguments {
   if (isNativeFileTool(tool) || tool.id === 'enter_workspace')
     return projectNativeFileArguments(args, locator);
-
-  if (isBashTool(tool)) return projectBashArguments(args, bashCwd);
 
   return args;
 }
@@ -118,50 +111,6 @@ function projectNativeFileArguments(
   return target.kind === 'machine' && target.locator !== path
     ? { ...args, path: target.locator }
     : args;
-}
-
-/** A `bash` cwd as the one locator rule reads it: the text policy allows on,
- *  and the decoded Machine path a reject written against a bare path names. */
-type BashCwdProjection = {
-  readonly canonical?: string;
-  readonly projectedPath?: string;
-};
-
-function projectBashCwd(
-  cwd: string | undefined,
-  context: LocatorContext,
-): BashCwdProjection {
-  const value = cwd ?? context.workspaceRoot;
-
-  if (value === undefined) return {};
-  const target = resolveMachinePath(value, context);
-
-  if (target.kind === 'machine')
-    return { canonical: target.locator, projectedPath: target.path };
-
-  // A Machine listing keeps its submitted text; any other scheme keeps the
-  // caller's routing and is matched as written.
-  return {
-    canonical: isMachineLocator(value) ? canonicalMachineLocator(value) : value,
-  };
-}
-
-/**
- * `bash`'s `cwd`: a `machine://` locator is canonicalized as written, and an
- * omitted, Workspace-relative, or bare absolute one resolves the way a native
- * path does. An omitted cwd with no Workspace stays unmatched.
- */
-function projectBashArguments(
-  args: SubmittedToolArguments,
-  bashCwd: BashCwdProjection,
-): SubmittedToolArguments {
-  const cwd = isString(args.cwd) ? args.cwd : undefined;
-
-  if (args.cwd !== undefined && cwd === undefined) return args;
-
-  return bashCwd.canonical === undefined || bashCwd.canonical === args.cwd
-    ? args
-    : { ...args, cwd: bashCwd.canonical };
 }
 
 /**
@@ -238,7 +187,7 @@ function evaluateCanonicalReadPermission(
  * Evaluate the trusted process policy for one already-schema-validated call.
  * `undefined` means no trusted policy was supplied (a code error); the caller
  * converts it to a fail-closed rejection. The originally submitted `args` are
- * matched except for Workspace-projected native paths and Bash cwd values;
+ * matched except for Workspace-projected native paths;
  * those projected values are matched instead of their submitted spelling.
  *
  * A native locator is judged twice when normalizing changes it — a web
@@ -278,8 +227,6 @@ type LocatorEvaluation = {
   readonly canonicalOptions: EvaluatePermissionOptions;
   /** The trusted facts every projection of this call resolves against. */
   readonly locator: LocatorContext;
-  /** Bash's resolved cwd, computed once for its allow and its reject text. */
-  readonly bashCwd: BashCwdProjection;
 };
 
 /** The evaluator options of one call's submitted arguments. */
@@ -289,8 +236,6 @@ function permissionOptionsFor(
   return (callArgs) => ({
     toolId: tool.id,
     args: callArgs,
-    isFlexibleWhitespaceField: (field: string) =>
-      isBashCommandField(tool.id, field),
     validFields: mcpDeclaredStringFields(tool),
   });
 }
@@ -321,11 +266,7 @@ function prepareLocatorEvaluation(
 ): LocatorEvaluation {
   const locator = locatorContext(context);
 
-  const bashCwd = isBashTool(tool)
-    ? projectBashCwd(isString(args.cwd) ? args.cwd : undefined, locator)
-    : {};
-
-  const workspaceArgs = projectWorkspaceArguments(tool, args, locator, bashCwd);
+  const workspaceArgs = projectWorkspaceArguments(tool, args, locator);
 
   const project = nativeFileProjection(tool.id, locator);
   const optionsFor = permissionOptionsFor(tool);
@@ -339,7 +280,6 @@ function prepareLocatorEvaluation(
     project,
     canonicalValue,
     locator,
-    bashCwd,
     canonicalOptions: {
       ...optionsFor(workspaceArgs),
       projectFieldValue: canonicalValue,
@@ -393,29 +333,6 @@ function nativePathDecision(
   );
 }
 
-/** Bash's decision: the resolved cwd allows, and its Machine path rejects. */
-function bashPermissionDecision(
-  context: ToolContext,
-  evaluation: LocatorEvaluation,
-): PermissionDecision | undefined {
-  const rejectTexts = [evaluation.optionsFor(evaluation.args)];
-
-  if (evaluation.bashCwd.projectedPath !== undefined)
-    rejectTexts.push(
-      evaluation.optionsFor({
-        ...evaluation.args,
-        cwd: evaluation.bashCwd.projectedPath,
-      }),
-    );
-
-  return admitPermission(context, (evaluate) =>
-    evaluateCanonicalWithRejectTexts(evaluate, {
-      canonical: evaluation.canonicalOptions,
-      rejectTexts,
-    }),
-  );
-}
-
 /**
  * Every other tool keeps its own two-text rules; its projection is the
  * scheme-aware one from `nativeFileProjection` (and none at all for MCP).
@@ -441,9 +358,7 @@ function decideLocatorPermission(
   if (NATIVE_FILE_PERMISSION_TOOL_IDS.has(evaluation.tool.id))
     return nativePathDecision(context, evaluation);
 
-  return isBashTool(evaluation.tool)
-    ? bashPermissionDecision(context, evaluation)
-    : submittedPermissionDecision(context, evaluation);
+  return submittedPermissionDecision(context, evaluation);
 }
 
 function evaluateLocatorToolPermission(
