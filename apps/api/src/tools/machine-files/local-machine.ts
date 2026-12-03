@@ -14,13 +14,13 @@ import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
   MachineUpdateRequiredError,
-} from '../machines/machine-session-errors';
+} from '../../machines/machine-session-errors';
 import {
   machineIdentityMismatchResult,
   machineUpdateRequiredResult,
   machineUnavailableResult,
-} from './machine-call';
-import { type ToolContext, type ToolResult } from './types';
+} from '../machine-call';
+import { type ToolContext, type ToolResult } from '../types';
 
 /** The refusal every in-process family shares when no Machine is configured. */
 export const NO_LOCAL_MACHINE_MESSAGE =

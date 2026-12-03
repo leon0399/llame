@@ -14,14 +14,14 @@ import {
 import {
   formatMachineLocator,
   machinePrefix,
-} from '../machines/machine-locator';
+} from '../../machines/machine-locator';
 import {
   readFsBytesResult,
   readFsReadResult,
-} from '../machines/machine-results';
-import { type MachineConnector } from '../machines/machine-connector.service';
-import { type ToolMediaStore } from '../media/tool-media-store';
-import { type MachineRequestEnvelope } from '../machines/machine-session';
+} from '../../machines/machine-results';
+import { type MachineConnector } from '../../machines/machine-connector.service';
+import { type ToolMediaStore } from '../../media/tool-media-store';
+import { type MachineRequestEnvelope } from '../../machines/machine-session';
 import {
   MACHINE_FILE_BUDGET_MS,
   machineBudgetMs,
@@ -31,10 +31,10 @@ import {
   machineReadResult,
   machineUnusableResult,
   readBytesChunk,
-} from './machine-call';
-import { type ToolContext, type ToolResult } from './types';
+} from '../machine-call';
+import { type ToolContext, type ToolResult } from '../types';
 import { NativeFileError, readMediaBytes } from '@workspace/native-file-tools';
-import { MEDIA_REFUSAL } from '../media/media-ingest';
+import { MEDIA_REFUSAL } from '../../media/media-ingest';
 import {
   canonicalizeMachineResult,
   hideMalformedMachineFileSpelling,

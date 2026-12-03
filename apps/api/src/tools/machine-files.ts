@@ -32,14 +32,17 @@ import {
   machineUnusableResult,
   runMachineMutation,
 } from './machine-call';
-import { configuredMachines, listingResult } from './machine-listing';
+import {
+  configuredMachines,
+  listingResult,
+} from './machine-files/machine-listing';
 import { type ToolContext, type ToolResult } from './types';
 import {
   editFile,
   createFile,
   replaceFile,
 } from '@workspace/native-file-tools';
-import { readMachinePath } from './machine-file-reads';
+import { readMachinePath } from './machine-files/machine-file-reads';
 import { admitPinnedTarget } from './workspace-pin';
 import {
   canonicalizeMachineResult,
@@ -47,7 +50,7 @@ import {
   machinePathLocator,
   readFsMutateResult,
   type MachinePath,
-} from './machine-file-results';
+} from './machine-files/machine-file-results';
 
 /** The three native calls a Machine locator can address. */
 export type MachineFileCall =

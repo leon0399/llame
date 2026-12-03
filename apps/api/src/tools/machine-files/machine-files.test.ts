@@ -7,35 +7,35 @@ import {
 import { type MediaReadHook } from '@workspace/native-file-tools';
 import { isRecord } from '@workspace/runtime-safety';
 
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { BashJobRegistry } from '../jobs/bash-job-registry';
-import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
-import { type Db } from '../db/tenant-db.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { parseMachineLocator } from '../machines/machine-locator';
-import { type MachineStatusView } from '../machines/machines-status';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { BashJobRegistry } from '../../jobs/bash-job-registry';
+import { BashJobRegistryRunStageService } from '../../jobs/bash-job-registry-run-stage.service';
+import { type Db } from '../../db/tenant-db.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { parseMachineLocator } from '../../machines/machine-locator';
+import { type MachineStatusView } from '../../machines/machines-status';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
 import {
   createProtocolPeer,
   type PeerSession,
   type ProtocolPeer,
   type ProtocolPeerOptions,
-} from '../testing/machine-protocol-peer';
-import { bashTool } from './bash';
-import { bashTarget } from './bash-target';
-import { executeMachineNative } from './machine-files';
+} from '../../testing/machine-protocol-peer';
+import { bashTool } from '../bash';
+import { bashTarget } from '../bash-target';
+import { executeMachineNative } from '../machine-files';
 import {
   nativeEditTool,
   nativeReadTool,
   nativeWriteTool,
-} from './native-files';
-import { runTool } from './runner';
-import { compileToolPermissionMap } from './permissions/compile-permissions';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { type ToolContext } from './types';
-import { type ToolMediaStore } from '../media/tool-media-store';
-import { createWorkspaceRootCell } from './workspace-path';
+} from '../native-files';
+import { runTool } from '../runner';
+import { compileToolPermissionMap } from '../permissions/compile-permissions';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { type ToolContext } from '../types';
+import { type ToolMediaStore } from '../../media/tool-media-store';
+import { createWorkspaceRootCell } from '../workspace-path';
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },

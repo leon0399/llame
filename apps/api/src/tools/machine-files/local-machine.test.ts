@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { localMachineConnector } from '../testing/local-machine';
+import { localMachineConnector } from '../../testing/local-machine';
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
   MachineUpdateRequiredError,
-} from '../machines/machine-session-errors';
+} from '../../machines/machine-session-errors';
 import { verifyLocalMachine } from './local-machine';
-import { type ToolContext } from './types';
+import { type ToolContext } from '../types';
 
 function context(overrides: Partial<ToolContext> = {}): ToolContext {
   return {
