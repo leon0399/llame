@@ -15,6 +15,7 @@ import {
   type EngineRequest,
 } from './chain';
 import { splitSiteFilters } from './query';
+import { renderWebSearchText } from './text';
 import { createResultRemoval } from './removal';
 import { spillWebSearchResult } from './artifact';
 import { ENGINE_LIMITS, TOOL_QUERY_MAX } from './limits';
@@ -166,6 +167,7 @@ export const webSearchTool: Tool<WebSearchArguments> = {
   classification: 'read_only',
   spill: 'tool',
   inputSchema: webSearchInputSchema,
+  renderText: renderWebSearchText,
   async execute(
     context: ToolContext,
     input: WebSearchArguments,
