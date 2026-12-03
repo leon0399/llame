@@ -36,6 +36,7 @@ import type { ToolActivityOrigin } from '../tool-activity-origin';
 import { appendDerivedDecision } from './append-derived-decision';
 import type { AttemptState } from './attempt-state';
 import type { ToolCallRecord } from './model-call';
+import type { CallState } from './step-state';
 import { RunNotRunnableError } from './run-not-runnable.error';
 
 /** A durably recorded tool request, with safe decision metadata once admitted. */
@@ -310,40 +311,39 @@ export class ToolLifecycle {
   // tool.completed for a call the collector correctly ignored.
   readonly #settled = new Set<string>();
   #retainedBytesUsed: number;
-  #segment: AbortController | undefined;
-  #segmentYield: AbortSignal | undefined;
-  #interruptSettlement: Promise<void> | undefined;
+  #call: CallState | undefined;
 
   constructor(deps: ToolLifecycleDeps) {
     this.#deps = deps;
     this.#retainedBytesUsed = deps.retainedBytesUsed;
   }
 
+  /** A model call starts: its state replaces the last call's. */
+  bindCall(call: CallState): void {
+    this.#call = call;
+    this.stoppedCalls.length = 0;
+  }
+
   /** The controller of the model call in flight (run-steering D7). */
   get segment(): AbortController | undefined {
-    return this.#segment;
+    return this.#call?.segment;
   }
 
   /** The yield signal of the same model call (background-jobs D13). */
   get segmentYield(): AbortSignal | undefined {
-    return this.#segmentYield;
+    return this.#call?.segmentYield;
   }
 
   get interruptSettlement(): Promise<void> | undefined {
-    return this.#interruptSettlement;
+    return this.#call?.interruptSettlement;
   }
 
   /** The interrupt settles the open calls once; later callers share it. */
   settleInterruptionOnce(settle: () => Promise<void>): Promise<void> {
-    return (this.#interruptSettlement ??= settle());
-  }
+    if (this.#call === undefined)
+      throw new Error('No model call is in flight.');
 
-  /** A model call starts: its controller and yield replace the last call's. */
-  beginSegment(segment: AbortController, yieldSignal: AbortSignal): void {
-    this.#segment = segment;
-    this.#segmentYield = yieldSignal;
-    this.#interruptSettlement = undefined;
-    this.stoppedCalls.length = 0;
+    return this.#call.settleInterruptionOnce(settle);
   }
 
   openCall(toolCallId: string): OpenToolCall | undefined {

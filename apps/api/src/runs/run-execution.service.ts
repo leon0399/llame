@@ -894,8 +894,6 @@ function closingCutTelemetry(input: {
   };
 }
 
-const noNextCall: AttemptRun['nextCall'] = () => undefined;
-
 /**
  * Resolve the permission mode accepted on a Run against the modes available
  * to the worker. Kept standalone so the worker's frozen mode decision can be
@@ -3033,26 +3031,6 @@ export class RunExecutionService {
         readonly cut?: FailedSendCut;
       },
     ): Promise<AttemptRun> => {
-      let nextCall = noNextCall;
-
-      const switchedSend = async (
-        failure: ProviderFailure,
-        parts: Array<MessagePart>,
-        superseded?: SupersededModelOutput,
-      ): Promise<boolean> => {
-        const switched = await switchProviderFailure(
-          failure,
-          parts,
-          superseded,
-          true,
-        );
-
-        if (switched === undefined) return false;
-        nextCall = () => Promise.resolve(switched);
-
-        return true;
-      };
-
       const partsBefore = state.collector.parts().length;
 
       // A new call is a new send: the anchor of its first step, its failure,
@@ -3080,7 +3058,14 @@ export class RunExecutionService {
         newSegmentControl();
 
       const callSegment = callControl.abort;
-      tools.beginSegment(callSegment, callControl.yield.signal);
+
+      const callState = new CallState(
+        stepBase,
+        skipInitialContextPreparation,
+        callControl,
+      );
+
+      tools.bindCall(callState);
       state.clearInterruptOutcome();
       const callSignal = callAbortSignal(input.abortSignal, callSegment.signal);
 
@@ -3102,7 +3087,23 @@ export class RunExecutionService {
         callSegment.signal.reason === INTERRUPT_ABORT_REASON &&
         !input.abortSignal?.aborted;
 
-      const callState = new CallState(stepBase, skipInitialContextPreparation);
+      const switchedSend = async (
+        failure: ProviderFailure,
+        parts: Array<MessagePart>,
+        superseded?: SupersededModelOutput,
+      ): Promise<boolean> => {
+        const switched = await switchProviderFailure(
+          failure,
+          parts,
+          superseded,
+          true,
+        );
+
+        if (switched === undefined) return false;
+        callState.setNextCall(() => Promise.resolve(switched));
+
+        return true;
+      };
 
       // The stop is a delivery with cause `interrupt` (run-steering D4): the
       // reply closes `aborted`, and the Run stays live on the delivered
@@ -3229,7 +3230,7 @@ export class RunExecutionService {
             input.userId,
             closedTelemetry(boundary, telemetry),
           );
-          nextCall = () => startDelivered(boundary);
+          callState.setNextCall(() => startDelivered(boundary));
         }
 
         return boundary.kind;
@@ -3268,8 +3269,9 @@ export class RunExecutionService {
 
         mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
         state.resetInRunItems();
-        nextCall = () =>
-          callStream([...callMessages, ...produced.messages], segmentSteps);
+        callState.setNextCall(() =>
+          callStream([...callMessages, ...produced.messages], segmentSteps),
+        );
 
         return true;
       };
@@ -3472,14 +3474,15 @@ export class RunExecutionService {
 
         mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
         state.resetInRunItems();
-        nextCall = () =>
+        callState.setNextCall(() =>
           callStream(
             [...callMessages, ...produced.messages],
             failure.step + 1,
             failure.failure.sends,
             false,
             { failure: failure.failure, cut },
-          );
+          ),
+        );
       };
 
       /** The one decision of a failed send, after its calls settled (D2/D4). */
@@ -3605,7 +3608,7 @@ export class RunExecutionService {
         );
 
         if (boundaryKind === 'nothing-pending') {
-          nextCall = () => {
+          callState.setNextCall(() => {
             // The settled calls carry their results, and the projection leaves
             // out the reasoning part the stop cut. The delivery wrote nothing,
             // so the cut this call ended still owes its event to the next
@@ -3630,7 +3633,7 @@ export class RunExecutionService {
               false,
               { cut },
             );
-          };
+          });
         } else if (boundaryKind === 'cancelled') {
           // The items stay pending; preserve explicit cancellation, and classify aborts.
           const status = input.abortSignal?.aborted
@@ -3800,7 +3803,7 @@ export class RunExecutionService {
             return;
           }
 
-          nextCall = async () => {
+          callState.setNextCall(async () => {
             const produced = projectStoredReplyParts(
               state.collector.parts().slice(partsBefore),
               {
@@ -3818,7 +3821,7 @@ export class RunExecutionService {
               superseded.retry,
               true,
             );
-          };
+          });
 
           return;
         } finally {
@@ -3940,7 +3943,7 @@ export class RunExecutionService {
           stepsStarted: () => callState.stepsStarted,
           closeSegment,
           setNextCall: (next: AttemptRun['nextCall']) => {
-            nextCall = next;
+            callState.setNextCall(next);
           },
           responseMessages: async () => (await result.response).messages,
           deliverAtBoundary,
@@ -4070,7 +4073,7 @@ export class RunExecutionService {
             finishModelCall(state, callbackDeps, call, event),
         });
 
-        return { result, nextCall: () => nextCall() };
+        return { result, nextCall: () => callState.nextCall() };
       } catch (error) {
         state.endWorkspaceAttempt();
         termination.unwatchParentAbort();
