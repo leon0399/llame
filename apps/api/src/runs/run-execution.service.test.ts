@@ -28622,7 +28622,7 @@ describe('RunExecutionService executeRun — run segments', () => {
     const execution = toolService(segment.client);
 
     const checkAutomaticCompaction = vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['compactionTrigger']),
       'automaticCompactionDueAtBoundary',
     );
 
@@ -28647,7 +28647,7 @@ describe('RunExecutionService executeRun — run segments', () => {
     const execution = toolService(segment.client);
 
     const checkAutomaticCompaction = vi.spyOn(
-      Object.getPrototypeOf(execution.service),
+      Object.getPrototypeOf(execution.service['compactionTrigger']),
       'automaticCompactionDueAtBoundary',
     );
 
@@ -32743,7 +32743,7 @@ describe('RunExecutionService automatic compaction boundary measurement', () => 
     const { resolver } = fakeResolver([]);
 
     await expect(
-      execution.service['automaticCompactionDueAtBoundary']({
+      execution.service['compactionTrigger'].automaticCompactionDueAtBoundary({
         hasBoundary: false,
         replyParts: [],
         latestRequestContextTokens: undefined,
@@ -32761,7 +32761,7 @@ describe('RunExecutionService automatic compaction boundary measurement', () => 
     const execution = makeExecutionService();
 
     await expect(
-      execution.service['automaticCompactionDueAtBoundary']({
+      execution.service['compactionTrigger'].automaticCompactionDueAtBoundary({
         hasBoundary: true,
         replyParts: [{ type: 'reasoning', text: 'private reasoning' }],
         latestRequestContextTokens: 0,
@@ -32785,7 +32785,9 @@ describe('RunExecutionService automatic compaction boundary measurement', () => 
       input: ['text', 'image'],
     });
 
-    await execution.service['automaticCompactionDueAtBoundary']({
+    await execution.service[
+      'compactionTrigger'
+    ].automaticCompactionDueAtBoundary({
       hasBoundary: true,
       replyParts: [],
       latestRequestContextTokens: 100,
@@ -32822,7 +32824,7 @@ describe('RunExecutionService automatic compaction boundary measurement', () => 
     });
 
     await expect(
-      execution.service['automaticCompactionDueAtBoundary']({
+      execution.service['compactionTrigger'].automaticCompactionDueAtBoundary({
         hasBoundary: true,
         replyParts: [],
         latestRequestContextTokens: undefined,
@@ -36136,7 +36138,7 @@ describe('a send that breaks after a started tool call', () => {
         tools: toolset(lookup, grep),
         arrangeService: (execution) => {
           const check = vi.spyOn(
-            Object.getPrototypeOf(execution.service),
+            Object.getPrototypeOf(execution.service['compactionTrigger']),
             'automaticCompactionDueAtBoundary',
           );
 
@@ -36260,7 +36262,7 @@ describe('a send that breaks after a started tool call', () => {
         arrangeService: (execution) => {
           // The failed step's boundary owes an automatic compaction.
           vi.spyOn(
-            Object.getPrototypeOf(execution.service),
+            Object.getPrototypeOf(execution.service['compactionTrigger']),
             'automaticCompactionDueAtBoundary',
           ).mockResolvedValue(true);
         },
