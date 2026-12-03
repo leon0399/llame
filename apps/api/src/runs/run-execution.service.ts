@@ -232,7 +232,6 @@ import {
 import { appendDerivedDecision } from './execution/append-derived-decision';
 
 import {
-  finalizeRunReply,
   runningReplyUsage,
   turnStatusForTerminalRun,
   type AssistantTurnTelemetry,
@@ -473,12 +472,11 @@ import { CompactionBoundary } from './execution/compaction-boundary.service';
 import { WakeBoundary } from './execution/wake-boundary.service';
 import { CompactionTrigger } from './execution/compaction-trigger.service';
 import { CompactionCompletion } from './execution/compaction-completion.service';
+import { AttemptSettlement } from './execution/attempt-settlement.service';
 
 import {
   RunSettlement,
   hasNoCommittedAssistantTurn,
-  type FinishRunInput,
-  type FinishRunResult,
 } from './execution/run-settlement.service';
 
 import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
@@ -530,6 +528,8 @@ export { WakeBoundary } from './execution/wake-boundary.service';
 export { CompactionTrigger } from './execution/compaction-trigger.service';
 
 export { CompactionCompletion } from './execution/compaction-completion.service';
+
+export { AttemptSettlement } from './execution/attempt-settlement.service';
 
 export { compactionSummaryPrefixFingerprint } from './execution/compaction-summary-prefix';
 
@@ -1186,6 +1186,7 @@ export class RunExecutionService {
     private readonly wakeBoundary: WakeBoundary,
     private readonly compactionTrigger: CompactionTrigger,
     private readonly compactionCompletion: CompactionCompletion,
+    private readonly attemptSettlement: AttemptSettlement,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1363,7 +1364,7 @@ export class RunExecutionService {
           );
 
           return {
-            settledReply: await this.settleAtClaim(
+            settledReply: await this.attemptSettlement.settleAtClaim(
               tx,
               finished,
               status,
@@ -1406,7 +1407,7 @@ export class RunExecutionService {
             : await runs.markFinished(input.runId, input.userId, 'cancelled');
 
           return {
-            settledReply: await this.settleAtClaim(
+            settledReply: await this.attemptSettlement.settleAtClaim(
               tx,
               cancelled,
               'cancelled',
@@ -1858,7 +1859,7 @@ export class RunExecutionService {
     const effectivePermissionMode =
       this.resolveEffectivePermissionMode(permissionMode);
 
-    await this.settleIfAborted(input, attemptId);
+    await this.attemptSettlement.settleIfAborted(input, attemptId);
 
     const startDelivered: StartDelivered = (delivery, switched) =>
       this.executeAttempt({
@@ -2104,7 +2105,7 @@ export class RunExecutionService {
       ]),
     );
 
-    await this.settleIfAborted(input, attemptId);
+    await this.attemptSettlement.settleIfAborted(input, attemptId);
 
     const streamStartedAt = Date.now();
     const requestUsageReceipts: Array<LanguageModelUsage> = [];
@@ -3086,7 +3087,7 @@ export class RunExecutionService {
       await deltaWrites;
 
       if (!progressWriteFailed) return true;
-      await this.settleProgressWriteFailure({
+      await this.attemptSettlement.settleProgressWriteFailure({
         userId: input.userId,
         runId: input.runId,
         attemptId,
@@ -3854,7 +3855,7 @@ export class RunExecutionService {
         await deltaWrites;
 
         if (progressWriteFailed) {
-          await this.failRunProgressPersistence({
+          await this.attemptSettlement.failRunProgressPersistence({
             userId: input.userId,
             runId: input.runId,
             attemptId,
@@ -3893,7 +3894,7 @@ export class RunExecutionService {
             superseded: cut?.superseded,
           });
         } catch {
-          await this.failRunProgressPersistence({
+          await this.attemptSettlement.failRunProgressPersistence({
             userId: input.userId,
             runId: input.runId,
             attemptId,
@@ -4697,7 +4698,7 @@ export class RunExecutionService {
         const cut = await applyFailedSendCut();
 
         if (cut === undefined || progressWriteFailed) {
-          await this.settleProgressWriteFailure({
+          await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
             attemptId,
@@ -4774,7 +4775,7 @@ export class RunExecutionService {
         const segmentSteps = stepBase + Math.max(stepsStarted, 1);
 
         if (progressWriteFailed) {
-          await this.settleProgressWriteFailure({
+          await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
             attemptId,
@@ -4932,7 +4933,7 @@ export class RunExecutionService {
           await deltaWrites;
 
           if (progressWriteFailed) {
-            await this.settleProgressWriteFailure({
+            await this.attemptSettlement.settleProgressWriteFailure({
               userId: input.userId,
               runId: input.runId,
               attemptId,
@@ -4970,7 +4971,7 @@ export class RunExecutionService {
           await deltaWrites;
 
           if (progressWriteFailed) {
-            await this.settleProgressWriteFailure({
+            await this.attemptSettlement.settleProgressWriteFailure({
               userId: input.userId,
               runId: input.runId,
               attemptId,
@@ -5039,7 +5040,7 @@ export class RunExecutionService {
         await deltaWrites;
 
         if (progressWriteFailed) {
-          await this.settleProgressWriteFailure({
+          await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
             attemptId,
@@ -5600,7 +5601,7 @@ export class RunExecutionService {
             await deltaWrites;
 
             if (progressWriteFailed) {
-              await this.settleProgressWriteFailure({
+              await this.attemptSettlement.settleProgressWriteFailure({
                 userId: input.userId,
                 runId: input.runId,
                 attemptId,
@@ -5704,7 +5705,7 @@ export class RunExecutionService {
             if (stopCause === 'suspend') return;
 
             if (progressWriteFailed) {
-              await this.settleProgressWriteFailure({
+              await this.attemptSettlement.settleProgressWriteFailure({
                 userId: input.userId,
                 runId: input.runId,
                 attemptId,
@@ -5995,10 +5996,10 @@ export class RunExecutionService {
 
         // A synchronous throw can happen before stream callbacks exist, so
         // settle the Run here rather than leave it for the deadman sweep.
-        await this.settleIfAborted(input, attemptId);
+        await this.attemptSettlement.settleIfAborted(input, attemptId);
 
         if (progressWriteFailed) {
-          await this.settleProgressWriteFailure({
+          await this.attemptSettlement.settleProgressWriteFailure({
             userId: input.userId,
             runId: input.runId,
             attemptId,
@@ -6020,39 +6021,17 @@ export class RunExecutionService {
 
         rethrowCredentialStoreError(error);
 
-        await this.failSynchronousThrow(input, attemptId, error);
+        await this.attemptSettlement.failSynchronousThrow(
+          input,
+          attemptId,
+          error,
+        );
 
         throw error;
       }
     };
 
     return callStream(messages, 0, 0, attempt.quotaWake);
-  }
-
-  /** Records a model call that threw before its stream started as a failed Run. */
-  private async failSynchronousThrow(
-    input: { userId: string; runId: string },
-    attemptId: string,
-    error: unknown,
-  ): Promise<void> {
-    const message = errorMessageWithoutParams(error);
-    const failure = modelRequestFailure(error);
-
-    const details = {
-      message,
-      code: failure.code,
-      ...(failure.resetsAt !== undefined && { resetsAt: failure.resetsAt }),
-      ...(failure.hintMs !== undefined && { hintMs: failure.hintMs }),
-    };
-
-    await this.finishRunWithoutCollector({
-      userId: input.userId,
-      runId: input.runId,
-      status: 'failed',
-      attemptId,
-      runPayload: { status: 'failed', ...details },
-      error: details,
-    });
   }
 
   private resolveEffectivePermissionMode(
@@ -6070,147 +6049,6 @@ export class RunExecutionService {
       contextWindowTokens: client.contextWindowTokens,
       reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
     };
-  }
-
-  /**
-   * Finalizes the reply of a Run the claim transaction just ended, and
-   * records its terminal event. Returns the reply it wrote, so the caller
-   * touches and reindexes the chat once the claim commits.
-   */
-  private async settleAtClaim(
-    tx: Db,
-    finished: Run | undefined,
-    status: TerminalRunStatus,
-    message: string,
-  ): Promise<Message | undefined> {
-    if (!finished) return undefined;
-
-    const reply = await finalizeRunReply(tx, {
-      run: finished,
-      status,
-      models: this.instanceConfig.config.models,
-    });
-
-    await new RunEventsRepository(tx).append(finished.id, `run.${status}`, {
-      message,
-    });
-
-    return reply;
-  }
-
-  /**
-   * Settles a Run from an attempt that does not hold its live collector: the
-   * reply is rebuilt in place from the log and keeps its creation time, so
-   * only the chat touch and reindex after the commit make its settled content
-   * searchable.
-   */
-  private async finishRunWithoutCollector(
-    input: FinishRunInput,
-  ): Promise<FinishRunResult> {
-    const finish = await this.runSettlement.finishRun(input);
-    await this.postTurnWork.afterAssistantTurn(
-      finish.assistantMessage,
-      input.userId,
-    );
-
-    return finish;
-  }
-
-  /** Settle an observed abort before streaming and suppress queue retries only
-   * after the terminal state + matching event are durably visible. Fenced by
-   * `attemptId`: only the attempt that observed the abort may settle it, so a
-   * reclaimed attempt's late abort cannot cancel the live attempt's run. */
-  private async settleIfAborted(
-    input: {
-      userId: string;
-      runId: string;
-      abortSignal?: AbortSignal;
-    },
-    attemptId: string,
-  ): Promise<void> {
-    if (!input.abortSignal?.aborted) return;
-
-    await this.settleAbortedRun(input, attemptId);
-  }
-
-  private async settleAbortedRun(
-    input: {
-      userId: string;
-      runId: string;
-      abortSignal?: AbortSignal;
-    },
-    attemptId: string,
-  ): Promise<never> {
-    const status = classifyAbortedRun(input.abortSignal);
-    const message = abortedRunMessage(status, input.abortSignal);
-
-    const finish = await this.finishRunWithoutCollector({
-      userId: input.userId,
-      runId: input.runId,
-      status,
-      attemptId,
-      runPayload: { status, message },
-      error: { message },
-    });
-
-    if (finish.outcome === 'errored') {
-      throw new Error(
-        `Could not durably settle aborted run ${input.runId}; retry required.`,
-      );
-    }
-
-    throw new RunNotRunnableError(input.runId);
-  }
-
-  /**
-   * Settle the run as failed because its own progress could not be persisted.
-   *
-   * Reached from four points in the stream lifecycle — `onError` and
-   * `onFinish`, each before and after the assistant turn is written. Once a
-   * delta write has failed the durable log no longer matches what the model
-   * produced, so the run must not settle as anything but failed, and it must
-   * settle the same way from every one of those points.
-   */
-  private async settleProgressWriteFailure(input: {
-    userId: string;
-    runId: string;
-    attemptId: string;
-    telemetry: AssistantTurnTelemetry;
-  }): Promise<void> {
-    const message = 'Run progress could not be persisted.';
-    await this.settleTerminalRun({
-      userId: input.userId,
-      runId: input.runId,
-      status: 'failed',
-      attemptId: input.attemptId,
-      telemetry: input.telemetry,
-      runPayload: { status: 'failed', message },
-      error: { message },
-    });
-  }
-
-  private async failRunProgressPersistence(input: {
-    userId: string;
-    runId: string;
-    attemptId: string;
-    telemetry: AssistantTurnTelemetry;
-  }): Promise<void> {
-    const message = 'Run progress could not be persisted.';
-
-    try {
-      await this.settleTerminalRun({
-        userId: input.userId,
-        runId: input.runId,
-        status: 'failed',
-        attemptId: input.attemptId,
-        telemetry: input.telemetry,
-        runPayload: { status: 'failed', message },
-        error: { message },
-      });
-    } catch {
-      // Leave the run nonterminal when even the fallback settlement cannot
-      // durably synthesize the missing tool completion.
-    }
   }
 
   /**
@@ -6464,7 +6302,7 @@ export class RunExecutionService {
 
       return { firstStep, quotaRequest };
     } catch (error) {
-      await this.settleIfAborted(input.run, input.attemptId);
+      await this.attemptSettlement.settleIfAborted(input.run, input.attemptId);
 
       const quotaWait = compactionQuotaWait(error, {
         maxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
@@ -6486,7 +6324,7 @@ export class RunExecutionService {
 
       if (error instanceof ModelContextExecutionError) {
         const message = error.message;
-        await this.finishRunWithoutCollector({
+        await this.attemptSettlement.finishRunWithoutCollector({
           userId: input.run.userId,
           runId: input.run.runId,
           status: 'failed',

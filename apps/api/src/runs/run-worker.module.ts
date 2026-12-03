@@ -32,6 +32,7 @@ import { CompactionBoundary } from './execution/compaction-boundary.service';
 import { WakeBoundary } from './execution/wake-boundary.service';
 import { CompactionTrigger } from './execution/compaction-trigger.service';
 import { CompactionCompletion } from './execution/compaction-completion.service';
+import { AttemptSettlement } from './execution/attempt-settlement.service';
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 import { AttemptSystemReads } from './execution/attempt-system-reads.service';
@@ -112,6 +113,7 @@ import { CompactionRunService } from './compaction-run.service';
     WakeBoundary,
     CompactionTrigger,
     CompactionCompletion,
+    AttemptSettlement,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],
