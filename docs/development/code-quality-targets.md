@@ -57,6 +57,23 @@ pnpm test:coverage
 pnpm test:mutation
 ```
 
-Before deleting a Knip finding, search package scripts and path-based entrypoint
-usage; import graphs cannot see those. Compiled-extension hints are expected for
-CSS/MDX imports and are suppressed only in the consuming workspace.
+## Handling findings
+
+[CODING_STANDARDS.md](../../CODING_STANDARDS.md) owns the design rules these
+gates diagnose. GitHub issues own planned work.
+
+- A rule blocks only after its owned findings reach zero. No permanent
+  baseline, broad allowlist, or directory suppression.
+- Reviewer findings are candidates. Verify each against the tool's own output
+  or by applying the named mutation.
+- Probe a tool with the production configuration. Changed categories, options,
+  or a partial test project measure a different system.
+- Linter or autofix success does not prove typechecks, tests, or behavior. When
+  a fix rewrites behavior, compare old and new logic over representative
+  inputs.
+- Knip sees imports only. Before deleting a finding, search package scripts
+  and path-based entrypoint usage, and register path entrypoints.
+  Compiled-extension hints are expected for CSS and MDX imports and are
+  suppressed only in the consuming workspace.
+- Vendored rule patches and their tests belong in
+  [`packages/oxlint-plugin-anti-slop/UPSTREAM.md`](../../packages/oxlint-plugin-anti-slop/UPSTREAM.md).
