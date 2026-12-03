@@ -9,6 +9,7 @@ import {
   AttemptContextPreparation,
   AttemptSkillCatalogs,
   AttemptStagedContextService,
+  AttemptWorkspace,
   PostTurnWork,
   RunExecutionService,
   RunSettlement,
@@ -26,14 +27,15 @@ type PreparationArguments = ConstructorParameters<
  * Each field takes the type of the constructor parameter it is named for,
  * indexed by position. `attemptContextPreparation` (position 9),
  * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11), and
- * `runSettlement` (position 12) have no field: the builder constructs them, and `AttemptStagedContextService`
+ * `runSettlement` (position 12), and `attemptWorkspace` (position 13) have no field: the builder constructs them, and `AttemptStagedContextService`
  * they share, from `instanceConfig`,
  * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
  * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
  * `machineConnector`, so the services share those instances. The fields only
  * `AttemptContextPreparation` consumes take that constructor's types, and
  * `skillCatalog` takes `AttemptSkillCatalogs`'s, and `titles`, `searchIndex`,
- * `reindexDispatch`, and `embedDispatch` take `PostTurnWork`'s.
+ * `reindexDispatch`, and `embedDispatch` take `PostTurnWork`'s, and
+ * `dynamicToolResolver` takes `AttemptWorkspace`'s.
  */
 type RunExecutionDependencies = {
   tenantDb: ConstructorArguments[0];
@@ -54,7 +56,7 @@ type RunExecutionDependencies = {
   mcpRuntime: PreparationArguments[6];
   memory: ConstructorArguments[7];
   recencyDigest: ConstructorArguments[8];
-  dynamicToolResolver?: ConstructorArguments[13];
+  dynamicToolResolver?: ConstructorParameters<typeof AttemptWorkspace>[6];
   workspaceMcp?: ConstructorArguments[14];
   inRunProducer?: ConstructorArguments[15];
   machineConnector?: ConstructorArguments[16];
@@ -125,7 +127,15 @@ export function buildRunExecutionService(
       dependencies.models,
       dependencies.runDispatch,
     ),
-    dependencies.dynamicToolResolver,
+    new AttemptWorkspace(
+      dependencies.tenantDb,
+      dependencies.instanceConfig,
+      dependencies.permissionPolicy,
+      attemptSkillCatalogs,
+      dependencies.machineConnector,
+      dependencies.workspaceMcp,
+      dependencies.dynamicToolResolver,
+    ),
     dependencies.workspaceMcp,
     dependencies.inRunProducer,
     dependencies.machineConnector,

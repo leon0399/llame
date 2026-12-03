@@ -56,9 +56,6 @@ import { machineAttemptKey } from './machine-attempt';
 import { probeMachinePromptTarget } from './machine-prompt-probe';
 
 import {
-  decideMachineWorkspace,
-  decideUnboundMachine,
-  detachedBinding,
   machineInstructionAvailability,
   machineInstructionWorld,
   type MachineWorkspaceState,
@@ -459,7 +456,6 @@ import {
 } from '../chats/turn-telemetry';
 
 import {
-  DYNAMIC_TOOL_EXECUTOR_RESOLVER,
   type BoundExecutableTool,
   type DynamicToolExecutorResolver,
   constrainDynamicToolResolver,
@@ -511,10 +507,7 @@ import type { SkillTurnState } from '../chats/skill-turn-state';
 
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
 
-import {
-  type ChatWorkspace,
-  type WorkspaceDetachReason,
-} from '../chats/workspace-binding';
+import { type ChatWorkspace } from '../chats/workspace-binding';
 
 import {
   createWorkspaceRootCell,
@@ -574,6 +567,8 @@ import { AttemptContextPreparation } from './execution/attempt-context-preparati
 
 import { PostTurnWork } from './execution/post-turn-work.service';
 
+import { AttemptWorkspace } from './execution/attempt-workspace.service';
+
 import {
   RunSettlement,
   type FinishRunInput,
@@ -581,6 +576,8 @@ import {
 } from './execution/run-settlement.service';
 
 import { retryAbortedTransaction } from './retry-aborted-transaction';
+
+import { RunNotRunnableError } from './run-not-runnable.error';
 
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
@@ -594,6 +591,10 @@ export {
 } from './execution/post-turn-work.service';
 
 export { RunSettlement } from './execution/run-settlement.service';
+
+export { AttemptWorkspace } from './execution/attempt-workspace.service';
+
+export { RunNotRunnableError } from './run-not-runnable.error';
 
 export const RUN_MODEL_SWITCH_DECISION = Symbol('RUN_MODEL_SWITCH_DECISION');
 
@@ -629,7 +630,7 @@ export type WorkspaceWrites = {
   readonly available?: boolean;
 };
 
-type WorkspacePreparation = {
+export type WorkspacePreparation = {
   readonly root: string | undefined;
   readonly chat: Chat | undefined;
   readonly detaching: boolean;
@@ -986,17 +987,6 @@ type AttemptRun = {
   result: ModelStreamResult;
   nextCall: () => Promise<AttemptRun> | undefined;
 };
-
-/**
- * The run reached a terminal state (superseded / cancelled / expired) before
- * execution could claim it — nothing was executed, nothing was appended.
- */
-export class RunNotRunnableError extends Error {
-  constructor(readonly runId: string) {
-    super(`Run ${runId} is no longer runnable (already terminal).`);
-    this.name = 'RunNotRunnableError';
-  }
-}
 
 /**
  * The dispatch found the reply already completed: a salvaged answer stored it
@@ -1428,9 +1418,7 @@ export class RunExecutionService {
     private readonly attemptSkillCatalogs: AttemptSkillCatalogs,
     private readonly postTurnWork: PostTurnWork,
     private readonly runSettlement: RunSettlement,
-    @Optional()
-    @Inject(DYNAMIC_TOOL_EXECUTOR_RESOLVER)
-    private readonly dynamicToolResolver?: DynamicToolExecutorResolver,
+    private readonly attemptWorkspace: AttemptWorkspace,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -2608,7 +2596,7 @@ export class RunExecutionService {
         `Chat ${input.chatId} was deleted before context preparation.`,
       );
 
-    const workspacePreparation = await this.prepareWorkspace(
+    const workspacePreparation = await this.attemptWorkspace.prepareWorkspace(
       input,
       nativeDeliverySequence,
       attemptId,
@@ -2628,17 +2616,21 @@ export class RunExecutionService {
     );
 
     const workspaceMcpListing: WorkspaceMcpListingCell = {};
-    const boundWorkspaceMcpKey = this.workspaceMcpKey(workspacePreparation);
+
+    const boundWorkspaceMcpKey =
+      this.attemptWorkspace.workspaceMcpKey(workspacePreparation);
+
     await this.restoreArtifactFiles(input, workspaceChat);
 
-    const workspaceMcpKey = await this.startWorkspaceMcp(
+    const workspaceMcpKey = await this.attemptWorkspace.startWorkspaceMcp(
       input.chatId,
       boundWorkspaceMcpKey,
       effectivePermissionMode,
       workspaceMcpListing,
     );
 
-    const attemptDynamicResolver = this.attemptDynamicResolver(workspaceMcpKey);
+    const attemptDynamicResolver =
+      this.attemptWorkspace.attemptDynamicResolver(workspaceMcpKey);
 
     const skillSelection = await this.activateMentionedSkills(
       input,
@@ -4962,7 +4954,7 @@ export class RunExecutionService {
         });
       }
 
-      endWorkspaceAttempt = this.beginWorkspaceAttempt(
+      endWorkspaceAttempt = this.attemptWorkspace.beginWorkspaceAttempt(
         input.chatId,
         workspaceMcpKey,
       );
@@ -6748,72 +6740,6 @@ export class RunExecutionService {
     });
   }
 
-  private beginWorkspaceAttempt(
-    chatId: string,
-    key: WorkspaceMcpKey | undefined,
-  ): () => void {
-    const clients = this.workspaceMcp;
-
-    if (clients === undefined) return () => {};
-
-    if (key !== undefined) clients.beginAttempt(key);
-    let ended = false;
-
-    return () => {
-      if (ended) return;
-      ended = true;
-      clients.endAttempt(chatId);
-    };
-  }
-
-  /**
-   * Prepare this Chat's Workspace MCP clients for the attempt. A `read-only`
-   * attempt starts none — it still discards stale generations and lists the
-   * binding's configuration once into the attempt's memory — while every other
-   * mode keeps the ordinary start.
-   */
-  private async startWorkspaceMcp(
-    chatId: string,
-    key: WorkspaceMcpKey | undefined,
-    mode: PermissionMode,
-    listing: WorkspaceMcpListingCell,
-  ): Promise<WorkspaceMcpKey | undefined> {
-    const clients = this.workspaceMcp;
-
-    // Without clients no key reaches anything downstream: the resolver, the
-    // attempt hold, and the catalog all require `this.workspaceMcp`.
-    if (clients === undefined) return undefined;
-
-    if (key === undefined) {
-      await clients.stopForChat(chatId);
-
-      return undefined;
-    }
-
-    if (mode === 'read-only') {
-      await Promise.all([
-        clients.stopStale(key),
-        clients.listUnstartedOnce(listing, key),
-      ]);
-
-      return undefined;
-    }
-
-    await clients.startForChat(key);
-
-    return key;
-  }
-
-  private attemptDynamicResolver(
-    key: WorkspaceMcpKey | undefined,
-  ): DynamicToolExecutorResolver | undefined {
-    if (key === undefined || this.workspaceMcp === undefined) {
-      return this.dynamicToolResolver;
-    }
-
-    return this.workspaceMcp.resolverFor(key, this.dynamicToolResolver);
-  }
-
   private resolveEffectivePermissionMode(
     permissionMode: PermissionMode,
   ): PermissionMode {
@@ -6821,158 +6747,6 @@ export class RunExecutionService {
       permissionMode,
       this.instanceConfig.config.tools.permissionModes,
     );
-  }
-
-  /**
-   * The Chat's bound Workspace identity, absent unless the preparation carries
-   * a root, the Chat row, and its binding generation.
-   */
-  private workspaceMcpKey(
-    preparation: WorkspacePreparation,
-  ): WorkspaceMcpKey | undefined {
-    const root = preparation.root;
-    const chat = preparation.chat;
-    const generation = chat?.workspaceGeneration;
-
-    if (root === undefined || chat === undefined || generation === undefined) {
-      return undefined;
-    }
-
-    return { chatId: chat.id, root, generation };
-  }
-  /**
-   * The attempt's binding re-check, and the availability of the Machine it
-   * addresses. An unreachable Machine is NOT a detached Workspace: the binding
-   * persists, every operation that addresses that Machine fails with
-   * `machine_unavailable`, and the attempt records the availability transition
-   * it tells. Only a Machine the operator removed, or one this worker cannot
-   * reach at all, detaches.
-   */
-  private async prepareWorkspace(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    attemptId: string,
-    chat: Chat | undefined,
-    effectivePermissionMode: PermissionMode,
-  ): Promise<WorkspacePreparation> {
-    const root = chat?.workspaceRoot;
-    const executorId = chat?.workspaceExecutorId;
-    const generation = chat?.workspaceGeneration;
-
-    const identity = {
-      runId: input.runId,
-      deliverySequence: nativeDeliverySequence,
-      signal: input.abortSignal,
-    };
-
-    if (
-      root === undefined ||
-      root === null ||
-      executorId === undefined ||
-      executorId === null ||
-      generation === undefined
-    ) {
-      // An unbound Chat still addresses a Machine: `machines.default`.
-      return {
-        root: undefined,
-        chat,
-        detaching: false,
-        machine:
-          chat?.workspacePin != null
-            ? undefined
-            : await decideUnboundMachine({
-                connector: this.machineConnector,
-                identity,
-              }),
-      };
-    }
-
-    const decision = await decideMachineWorkspace({
-      connector: this.machineConnector,
-      // The stored executor id IS the Machine name (host-as-machine D3).
-      machineName: executorId,
-      root,
-      effectivePermissionMode,
-      toolAllowlist: this.instanceConfig.config.tools.allowed,
-      permissionPolicy: this.permissionPolicy,
-      identity,
-      attemptId,
-      skillCatalogs: this.attemptSkillCatalogs.machineSkillCatalogs,
-      skillDirectories: this.instanceConfig.config.skills.directories,
-      warn: (message) => this.logger.warn(message),
-    });
-
-    if (decision.kind === 'detach') {
-      return this.detachWorkspace({
-        input,
-        nativeDeliverySequence,
-        attemptId,
-        chat,
-        generation,
-        reason: decision.reason,
-        removedMachine: decision.removedMachine,
-      });
-    }
-
-    return {
-      root,
-      chat,
-      detaching: false,
-      machine: decision.machine,
-    };
-  }
-
-  /**
-   * Detach the binding with its reason. The detached Chat row is the local
-   * copy the attempt reads its narration from, so the generation it reported
-   * and the reason it stores are applied together. A detached Machine binding
-   * keeps the Machine's name, which the row no longer holds, so the notice can
-   * name the Machine the operator removed.
-   */
-  private async detachWorkspace(params: {
-    input: ExecuteRunInput;
-    nativeDeliverySequence: number;
-    attemptId: string;
-    chat: Chat | undefined;
-    generation: number;
-    reason: WorkspaceDetachReason;
-    /** The Machine this detach removed from the binding, when it had one. */
-    removedMachine?: string;
-  }): Promise<WorkspacePreparation> {
-    const detached = await this.tenantDb.runAs(params.input.userId, (tx) =>
-      new WorkspaceBindingRepository(tx).detach({
-        chatId: params.input.chatId,
-        ownerUserId: params.input.userId,
-        runId: params.input.runId,
-        deliverySequence: params.nativeDeliverySequence,
-        attemptId: params.attemptId,
-        expectedGeneration: params.generation,
-        reason: params.reason,
-      }),
-    );
-
-    if (detached === 'fence_lost') {
-      throw new RunNotRunnableError(params.input.runId);
-    }
-
-    if (detached === 'detached') {
-      await this.workspaceMcp?.stopForChat(params.input.chatId);
-
-      return {
-        root: undefined,
-        detaching: true,
-        ...detachedBinding({
-          chat: params.chat,
-          generation: params.generation,
-          reason: params.reason,
-          removedMachine: params.removedMachine,
-        }),
-      };
-    }
-
-    // A concurrent enter/exit won the generation compare-and-set. Do not
-    // reuse the root that failed this attempt's checks.
-    return { root: undefined, chat: params.chat, detaching: false };
   }
 
   /**
