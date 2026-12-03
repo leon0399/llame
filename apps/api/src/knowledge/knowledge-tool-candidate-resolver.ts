@@ -7,7 +7,7 @@ import {
   InstanceConfigService,
   type InstanceConfigReader,
 } from '../instance-config/instance-config.service';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { matchesCodeOwnedToolId } from '../tools/tool-id';
 import {
   type TurnToolCandidate,
@@ -49,7 +49,7 @@ export class KnowledgeToolCandidateResolver {
   resolve(
     input: KnowledgeToolCandidateResolverInput,
   ): Promise<Array<TurnToolCandidate>> {
-    const tools = [...(input.codeOwnedTools ?? TOOL_REGISTRY.values())].filter(
+    const tools = [...(input.codeOwnedTools ?? toolRegistry().values())].filter(
       (tool) => this.admitsHostCapability(tool, input.allowedToolRules),
     );
 

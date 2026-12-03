@@ -3,6 +3,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { NestFactory } from '@nestjs/core';
 import { configureApp, createOpenApiDocument } from './app.setup';
+import { BUILT_IN_FEATURES } from './features';
+import { installFeatures } from './features/registry';
 
 async function generateOpenApi() {
   process.env.STEAD_OPENAPI_GENERATION = '1';
@@ -19,6 +21,8 @@ async function generateOpenApi() {
     tmpdir(),
     'stead-openapi-generation-no-such-config.json',
   );
+
+  installFeatures(BUILT_IN_FEATURES);
 
   try {
     const { AppModule } = await import('./app.module.js');

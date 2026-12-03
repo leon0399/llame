@@ -1,7 +1,7 @@
 import { isHostCapabilityTool } from '../tools/bash';
 import { type ModelToolDeclaration } from '../db/schema';
 import { isRecord, isString } from '@workspace/runtime-safety';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { resolveJsonSchema, toFlexibleSchema } from '../tools/schema-utils';
 import { withToolIntent } from '../tools/tool-intent';
 import {
@@ -213,7 +213,7 @@ function resolveDynamicToolBinding(
  */
 export async function resolveBoundExecutableTools(
   declarations: ReadonlyArray<ModelToolDeclaration>,
-  registry: ReadonlyMap<string, Tool> = TOOL_REGISTRY,
+  registry: ReadonlyMap<string, Tool> = toolRegistry(),
   dynamicResolver?: DynamicToolExecutorResolver,
 ): Promise<Array<BoundExecutableTool>> {
   const seen = new Set<string>();

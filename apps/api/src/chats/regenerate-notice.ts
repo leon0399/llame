@@ -11,7 +11,7 @@
 
 import { isRecord } from '@workspace/runtime-safety';
 
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { loadPackagedTemplate } from '../prompts/template-engine';
 import { isSettledToolPart } from './continue-kept-parts';
 import { TOOL_PART_PREFIX } from './tool-observation-part';
@@ -90,5 +90,5 @@ export function discardsNonReadOnlyCall(
 
   if (toolName.startsWith('mcp__')) return true;
 
-  return TOOL_REGISTRY.get(toolName)?.classification !== 'read_only';
+  return toolRegistry().get(toolName)?.classification !== 'read_only';
 }

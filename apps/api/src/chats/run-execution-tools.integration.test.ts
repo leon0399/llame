@@ -121,7 +121,7 @@ import { SearchIndexService } from '../search/search-index.service';
 import {
   getRegisteredToolIds,
   registerTestOnlyTool,
-  TOOL_REGISTRY,
+  toolRegistry,
   unregisterTestOnlyTool,
 } from '../tools/registry';
 import {
@@ -209,7 +209,7 @@ const RECOMMENDED_POLICY = compileToolPermissionMap(
 const knowledgeCandidates: KnowledgeToolCandidateResolverPort = {
   resolve: () =>
     Promise.resolve(
-      [...TOOL_REGISTRY.values()].map((tool) => ({
+      [...toolRegistry().values()].map((tool) => ({
         source: { type: 'code_owned' as const },
         state: 'available' as const,
         tool,
@@ -3278,7 +3278,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
 
       const seeded = await seedBoundRun(`drift-${crypto.randomUUID()}`);
       const calls: Array<ModelStreamInput> = [];
-      const original = TOOL_REGISTRY.get('search_conversations');
+      const original = toolRegistry().get('search_conversations');
 
       if (!original) {
         throw new Error('search_conversations must exist in the test registry');

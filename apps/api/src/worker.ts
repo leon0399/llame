@@ -4,6 +4,8 @@ import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 
 import { WorkerModule } from './worker.module';
+import { BUILT_IN_FEATURES } from './features';
+import { installFeatures } from './features/registry';
 
 /**
  * Dedicated worker entrypoint (#116, durable-run-workers D4) — no HTTP
@@ -20,6 +22,8 @@ import { WorkerModule } from './worker.module';
  * with no separate build config).
  */
 async function bootstrap() {
+  installFeatures(BUILT_IN_FEATURES);
+
   const logger = new Logger('Worker');
   const app = await NestFactory.createApplicationContext(WorkerModule);
   // Same rationale as main.ts: SIGTERM must reach onModuleDestroy so

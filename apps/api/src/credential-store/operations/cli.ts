@@ -2,6 +2,9 @@ import { createInterface } from 'node:readline';
 import { config } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 
+import { BUILT_IN_FEATURES } from '../../features';
+import { installFeatures } from '../../features/registry';
+
 import { CODEX_ISSUER } from '../codex-oauth';
 import { CodexLoginService } from '../codex-login';
 import { CredentialKeyCheckError } from '../credential-key-check';
@@ -38,6 +41,8 @@ async function main(): Promise<number> {
   const applicationModule = MAINTENANCE_COMMANDS.has(argv[0] ?? '')
     ? CredentialMaintenanceModule
     : CredentialCommandModule;
+
+  installFeatures(BUILT_IN_FEATURES);
 
   const app = await NestFactory.createApplicationContext(applicationModule, {
     logger: ['error', 'warn'],

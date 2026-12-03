@@ -1,7 +1,7 @@
 import { compareCodePoints, hashWithDomain } from '../canonical-json';
 import { type ModelToolDeclaration } from '../db/schema';
 import { type SystemModelCatalogEntry } from '../models/model-catalog';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import {
   composeTurnToolCatalog,
   type ToolAvailabilityManifestV1,
@@ -17,7 +17,7 @@ export { canonicalJson } from '../canonical-json';
 function defaultCodeOwnedCandidates(
   candidates: Iterable<Tool> | undefined,
 ): Array<TurnToolCandidate> {
-  return [...(candidates ?? TOOL_REGISTRY.values())].map((tool) => ({
+  return [...(candidates ?? toolRegistry().values())].map((tool) => ({
     source: { type: 'code_owned' as const },
     state: 'available' as const,
     tool,

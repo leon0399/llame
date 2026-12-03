@@ -91,6 +91,38 @@ module.exports = {
       to: { path: `^${SRC}/[^/]+/`, pathNot: `^${SRC}/$1/` },
     },
     {
+      name: "features-import-only-tool-types",
+      comment:
+        "features/ sits at the bottom of the capability layer: it imports platform and leaf modules and the Tool type, never a capability module.",
+      severity: "error",
+      from: { path: `^${SRC}/features/`, pathNot: String.raw`\.test\.ts$` },
+      to: {
+        path: `^${SRC}/[^/]+`,
+        pathNot: [
+          `^${SRC}/features/`,
+          `^${SRC}/tools/types\\.ts$`,
+          `^${SRC}/${group(LEAF_MODULES)}/`,
+        ],
+      },
+    },
+    {
+      name: "built-in-features-entry-layer-only",
+      comment:
+        "src/features.ts lists every capability module's feature, so only a process entry, test support, or a test imports it.",
+      severity: "error",
+      from: {
+        path: `^${SRC}/`,
+        pathNot: [
+          `^${SRC}/(?:main|worker|generate-openapi)\\.ts$`,
+          `^${SRC}/features\\.ts$`,
+          `^${SRC}/[^/]+/operations/cli\\.ts$`,
+          `^${SRC}/testing/`,
+          String.raw`\.test\.ts$`,
+        ],
+      },
+      to: { path: `^${SRC}/features\\.ts$` },
+    },
+    {
       name: "production-imports-no-test-support",
       comment:
         "Test support lives in src/testing and is imported only by tests, so it stays out of the production build.",

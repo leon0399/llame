@@ -82,7 +82,7 @@ import { readArtifact } from '../artifacts/artifact-reader';
 import { renderToolResultText } from '../model-text';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import type { CompiledPolicy } from '../permissions/types';
-import { TOOL_REGISTRY } from '../registry';
+import { toolRegistry } from '../registry';
 import type { KnowledgeToolResolver, ToolContext } from '../types';
 import type { KnowledgeToolCandidateResolverPort } from '../../knowledge/knowledge-tool-candidate-resolver';
 import { BRAVE_SEARCH_URL } from './brave';
@@ -529,7 +529,7 @@ const testModelEntry: SystemModelCatalogEntry = {
 const knowledgeCandidates: KnowledgeToolCandidateResolverPort = {
   resolve: () =>
     Promise.resolve(
-      [...TOOL_REGISTRY.values()].map((tool) => ({
+      [...toolRegistry().values()].map((tool) => ({
         source: { type: 'code_owned' as const },
         state: 'available' as const,
         tool,

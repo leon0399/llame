@@ -64,7 +64,7 @@ import { type KnowledgeToolResolver } from '../tools/types';
 import type { KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
 import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from '../chats/recency-digest.service';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import {
   createMcpTestFixture,
   mcpStreamableHttpInitialize,
@@ -114,7 +114,7 @@ const executionModels: RunModelCapability = {
 const knowledgeCandidates: KnowledgeToolCandidateResolverPort = {
   resolve: () =>
     Promise.resolve(
-      [...TOOL_REGISTRY.values()].map((tool) => ({
+      [...toolRegistry().values()].map((tool) => ({
         source: { type: 'code_owned' as const },
         state: 'available' as const,
         tool,

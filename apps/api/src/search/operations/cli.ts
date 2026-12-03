@@ -32,6 +32,9 @@
 import { config } from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 
+import { BUILT_IN_FEATURES } from '../../features';
+import { installFeatures } from '../../features/registry';
+
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { OperationsModule } from './operations.module';
@@ -41,6 +44,8 @@ import { runCommand } from './cli-commands';
 config({ path: '.env.local' });
 
 async function main(command: string): Promise<void> {
+  installFeatures(BUILT_IN_FEATURES);
+
   const app = await NestFactory.createApplicationContext(OperationsModule);
 
   try {

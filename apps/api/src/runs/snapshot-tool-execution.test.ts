@@ -7,7 +7,7 @@ import {
 } from '../db/schema';
 import { type TenantRunner } from '../db/tenant-db.service';
 import { type Tool } from '../tools/types';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { hashToolDeclaration } from '../tools/turn-tool-catalog';
 import { isRecord } from '@workspace/runtime-safety';
 import { resolveBoundExecutableTools } from './snapshot-tool-execution';
@@ -294,7 +294,7 @@ describe('resolveBoundExecutableTools — dynamic tools', () => {
     const declaration = await makeDeclaration(tool);
 
     await expect(
-      resolveBoundExecutableTools([declaration], TOOL_REGISTRY),
+      resolveBoundExecutableTools([declaration], toolRegistry()),
     ).rejects.toThrow('has no registered executor');
   });
 

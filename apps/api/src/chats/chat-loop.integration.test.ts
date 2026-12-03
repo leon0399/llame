@@ -66,7 +66,7 @@ import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
 import { type KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
 import { type KnowledgeToolResolver } from '../tools/types';
-import { TOOL_REGISTRY } from '../tools/registry';
+import { toolRegistry } from '../tools/registry';
 import { noopSkillCatalog } from '../skills/skill-catalog.stub';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
@@ -100,7 +100,7 @@ const workerKnowledgeResolver: KnowledgeToolResolver = {
 const workerKnowledgeCandidates: KnowledgeToolCandidateResolverPort = {
   resolve: () =>
     Promise.resolve(
-      [...TOOL_REGISTRY.values()].map((tool) => ({
+      [...toolRegistry().values()].map((tool) => ({
         source: { type: 'code_owned' as const },
         state: 'available' as const,
         tool,
