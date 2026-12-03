@@ -10,6 +10,8 @@ export default defineConfig({
     exclude: [
       'src/**/*.integration.test.ts',
       'src/mcp/mcp-runtime.module.test.ts',
+      // Spawns the built Machine daemon, which mutation shards do not build.
+      'src/**/*.real-git.test.ts',
     ],
     maxWorkers: 4,
     testTimeout: 180_000,
