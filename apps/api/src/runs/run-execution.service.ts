@@ -166,7 +166,6 @@ import {
   submittedLocator,
   collectMediaRefs,
   isUnstoredMedia,
-  type MediaAdmissionContext,
   type MediaSizing,
   type ReadMediaRef,
   type ToolMediaRef,
@@ -230,6 +229,8 @@ import {
 } from './assistant-transcript';
 
 import { appendDerivedDecision } from './execution/append-derived-decision';
+
+import { mediaAdmissionContext } from './execution/media-admission-context';
 
 import {
   ReplyAlreadyCompletedError,
@@ -1661,7 +1662,10 @@ export class RunExecutionService {
       mediaKey: continuedMediaKey,
     });
 
-    const mediaContext = this.mediaAdmissionContext(input.client);
+    const mediaContext = mediaAdmissionContext(
+      input.client,
+      this.instanceConfig,
+    );
 
     const sizingMedia: RunMediaResolver = {
       ...input.media,
@@ -5274,7 +5278,7 @@ export class RunExecutionService {
                 progressCheckMedia = await loadMediaSizing(
                   boundaryCallMessages,
                   media,
-                  this.mediaAdmissionContext(client),
+                  mediaAdmissionContext(client, this.instanceConfig),
                 );
               }
 
@@ -6036,14 +6040,6 @@ export class RunExecutionService {
     );
   }
 
-  private mediaAdmissionContext(client: ModelClient): MediaAdmissionContext {
-    return {
-      input: client.input ?? ['text'],
-      contextWindowTokens: client.contextWindowTokens,
-      reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
-    };
-  }
-
   /**
    * Progress events are the replay source of truth. A failed write is logged
    * and reported to the caller, which suppresses the assistant-message
@@ -6435,7 +6431,7 @@ export class RunExecutionService {
             (await loadMediaSizing(
               estimated.messages,
               input.media,
-              this.mediaAdmissionContext(input.run.client),
+              mediaAdmissionContext(input.run.client, this.instanceConfig),
             )),
         })
       : undefined;
@@ -6589,7 +6585,7 @@ export class RunExecutionService {
           (await loadMediaSizing(
             request.messages,
             input.media,
-            this.mediaAdmissionContext(input.run.client),
+            mediaAdmissionContext(input.run.client, this.instanceConfig),
           )),
       })
     ) {
