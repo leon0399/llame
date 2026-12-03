@@ -36,6 +36,7 @@ import { type ExecutorGit } from '../machines/executor-git.service';
 import { type MachineStatusView } from '../machines/machines-status';
 import { type SshBinding, type SshClient } from '../ssh/ssh-client';
 import { type ChatWorkspace } from '../chats/workspace-binding';
+import type { PermissionDecision } from '../db/schema';
 import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
@@ -370,6 +371,32 @@ export type ToolErrorResult = Extract<ToolResult, { status: 'error' }>;
 export type ToolSpill = 'head' | 'tool';
 
 /**
+ * A tool's own steps before and during permission admission, for a tool whose
+ * arguments the generic locator evaluation cannot admit. Both run after schema
+ * validation, so `args` hold the declared fields.
+ */
+export interface ToolAdmission {
+  /**
+   * A refusal that needs no policy: the call can never succeed, so it returns
+   * this result before any permission decision is evaluated or recorded.
+   */
+  readonly refuse?: (
+    args: UnknownRecord,
+    context: ToolContext,
+  ) => ToolErrorResult | undefined;
+  /**
+   * The permission decision of one call, in place of the generic evaluation. It
+   * decides through `admitPermission` in `permissions/admit.ts`, which alone
+   * owns permission-mode semantics; `undefined` means no trusted policy, which
+   * the runner rejects.
+   */
+  readonly evaluate?: (
+    args: UnknownRecord,
+    context: ToolContext,
+  ) => PermissionDecision | undefined;
+}
+
+/**
  * A registered tool (design D2): `{ id, description, inputSchema,
  * classification, execute(ctx, args) }`. `classification` is required —
  * an unclassified tool is unrepresentable in the type, and the registry
@@ -385,5 +412,6 @@ export interface Tool<TArgs = UnknownRecord> {
   /** Absent means `head` (tool-result-artifacts D3). */
   readonly spill?: ToolSpill;
   readonly inputSchema: z.ZodType | JsonSchemaDocument;
+  readonly admission?: ToolAdmission;
   execute(context: ToolContext, args: TArgs): ToolResult | Promise<ToolResult>;
 }

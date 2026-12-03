@@ -29,6 +29,7 @@ import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice'
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import {
   createGrepReadAdmission,
+  evaluateGrepPermission,
   grepScopeStrings,
   type GrepReadAdmission,
 } from './grep/grep-admission';
@@ -51,7 +52,10 @@ import {
   type PageState,
   type SegmentPage,
 } from './grep/grep-page';
-import { resolveScopes } from './grep/grep-scopes';
+import {
+  refuseUnsearchableGrepScopes,
+  resolveScopes,
+} from './grep/grep-scopes';
 import { type ResolvedScopes } from './grep/grep-scope-shape';
 import {
   GrepScopeFailure,
@@ -60,10 +64,6 @@ import {
   type GrepToolError,
 } from './grep/grep-results';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-
-export { evaluateGrepPermission } from './grep/grep-admission';
-
-export { refuseUnsearchableGrepScopes } from './grep/grep-scopes';
 
 export const grepInputSchema = z.strictObject({
   patterns: z.array(z.string().min(1).max(512)).min(1).max(8),
@@ -82,6 +82,10 @@ export const nativeGrepTool: Tool<GrepArguments> = {
   spill: 'tool',
   description: loadPackagedToolDescription('grep'),
   inputSchema: grepInputSchema,
+  admission: {
+    refuse: refuseUnsearchableGrepScopes,
+    evaluate: evaluateGrepPermission,
+  },
   execute: (context, input) => executeGrep(context, input),
 };
 

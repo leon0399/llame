@@ -8,6 +8,7 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 import { bashTool } from './bash';
+import { nativeGrepTool } from './grep';
 import { BASH_SETTLEMENT_GRACE_MS, messageMoveWindow } from './bash-limits';
 import { renderToolResultText } from './model-text';
 import {
@@ -1207,6 +1208,7 @@ describe('runTool permission gate', () => {
       description: 'searches the scopes it names',
       classification: 'read_only',
       inputSchema: z.strictObject({ scopes: z.array(z.string()).min(1) }),
+      admission: nativeGrepTool.admission,
       execute,
     };
 
@@ -1238,6 +1240,7 @@ describe('runTool permission gate', () => {
       description: 'searches the scopes it names',
       classification: 'read_only',
       inputSchema: z.strictObject({ scopes: z.array(z.string()).min(1) }),
+      admission: nativeGrepTool.admission,
       execute,
     };
 
@@ -1269,6 +1272,7 @@ describe('runTool permission gate', () => {
       description: 'searches the scopes it names',
       classification: 'read_only',
       inputSchema: z.strictObject({ scopes: z.array(z.string()).min(1) }),
+      admission: nativeGrepTool.admission,
       execute,
     };
 
@@ -2533,6 +2537,7 @@ describe('runTool read-only ceiling', () => {
       description: 'searches the scopes it names',
       classification: 'read_only',
       inputSchema: z.strictObject({ scopes: z.array(z.string()).min(1) }),
+      admission: nativeGrepTool.admission,
       execute,
     };
 
