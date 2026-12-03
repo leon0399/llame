@@ -13,6 +13,7 @@ This file records system boundaries and invariants that span capabilities. It is
 | Sequenced unshipped work        | [ROADMAP.md](ROADMAP.md) and linked GitHub issues             |
 | Shipped history                 | [CHANGELOG.md](CHANGELOG.md)                                  |
 | Cross-cutting architecture      | This file                                                     |
+| Trust boundaries and risks      | [Threat model](docs/architecture/threat-model.md)             |
 | Shipped capability behavior     | [`openspec/specs`](openspec/specs)                            |
 | Proposed capability changes     | [`openspec/changes`](openspec/changes)                        |
 | Database shape                  | [`apps/api/src/db`](apps/api/src/db) and generated migrations |

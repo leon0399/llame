@@ -42,6 +42,9 @@ contracts; Stead's specs stay authoritative.
 
 - [REVIEW_GUIDE.md](REVIEW_GUIDE.md): reviewer judgment.
 - [VISION.md](VISION.md), [ROADMAP.md](ROADMAP.md): direction and unshipped work.
+- [docs/architecture/threat-model.md](docs/architecture/threat-model.md):
+  trust boundaries, security invariants, and accepted risks.
+  [SECURITY.md](SECURITY.md): vulnerability reporting and report scope.
 - [SPEC.md](SPEC.md), [`openspec/specs`](openspec/specs): architecture and
   shipped behavior. [`openspec/changes`](openspec/changes) owns proposals and
   archives.
@@ -57,7 +60,8 @@ contracts; Stead's specs stay authoritative.
 - [`docs/research`](docs/research): noncanonical evidence.
 
 Put commands and traps in the closest `AGENTS.md`, capability behavior in
-OpenSpec, architecture in `SPEC.md`, owner-visible tool and locator behavior in
+OpenSpec, architecture in `SPEC.md`, trust boundaries and accepted risks in
+the threat model, owner-visible tool and locator behavior in
 `docs/product/reference/`, operator procedures in `docs/product/operator/`, and
 contributor process in `docs/development/`. The spec wins any disagreement.
 

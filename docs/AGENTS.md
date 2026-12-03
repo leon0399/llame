@@ -4,7 +4,7 @@ Rules for writing under `docs/`. [index.md](index.md) is the map of the tree
 and says which subtrees are served to the assistant and which source wins a
 disagreement. `research/` follows its own [AGENTS.md](research/AGENTS.md) in
 addition to the placement and prose rules below. The other rules here govern
-`product/` and `development/`.
+`product/`, `development/`, and `architecture/`.
 
 ## Placement
 
@@ -14,6 +14,7 @@ addition to the placement and prose rules below. The other rules here govern
 | How an operator enables, restricts, deploys, migrates, or troubleshoots a capability          | `product/operator/`                              |
 | Testing, quality gates, runtime choices, design records that outlive their change             | `development/`                                   |
 | What a domain term means, and the words to avoid for it                                       | `product/glossary.md`                            |
+| Trust boundaries, security invariants, and accepted risks across the installation             | `architecture/threat-model.md`                   |
 | Why a hard-to-reverse, surprising architecture decision was made                              | `adr/` (rules in [adr/AGENTS.md](adr/AGENTS.md)) |
 | Noncanonical prior art and studies                                                            | `research/`                                      |
 | A plan in progress                                                                            | its GitHub issue, not a page                     |
@@ -56,7 +57,7 @@ Older pages in other directories follow the rules as they are edited.
 
 - **One mode per page, set by its directory.** `product/reference/` is
   reference: dry, complete, and without opinion. `product/operator/` is
-  how-to: steps toward a goal. `adr/` and `research/` are explanation:
+  how-to: steps toward a goal. `architecture/` is reference. `adr/` and `research/` are explanation:
   context, trade-offs, and the reason for a choice.
 - **One idea per sentence.** Aim for about 25 words. The check fails a
   sentence of more than 35 words.

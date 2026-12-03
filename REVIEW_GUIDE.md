@@ -38,6 +38,10 @@ and search.
   structural enforcement.
 - Data/auth/tenancy changes include threat analysis and a cross-tenant negative
   test.
+- A change that adds a trust boundary or an actor, weakens an invariant, or
+  adds an accepted risk updates the
+  [threat model](docs/architecture/threat-model.md) in the same PR. A missing
+  update is a finding.
 
 Do not block on unreachable theories or irrelevant advisories; name the actual
 path and failure.
@@ -116,7 +120,8 @@ deprecation, check it against the lockfile or the installed package.
 ## Checklist
 
 1. Merge question passes.
-2. Trusted identity, datastore isolation, closed failure, negative test.
+2. Trusted identity, datastore isolation, closed failure, negative test, and
+   a threat model update for a new boundary or risk.
 3. No secret or host-path disclosure.
 4. Stored history and queued Runs remain durable.
 5. The change should exist and contains no churn.
