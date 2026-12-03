@@ -23,7 +23,8 @@ import {
   machineInstructionAvailability,
   machineInstructionWorld,
 } from '../machine-workspace';
-import { previewToolPermission, runTool } from '../../tools/runner';
+import { previewCall } from '../../tools/permissions';
+import { runTool } from '../../tools/runner';
 import { systemReadTool } from '../../tools/registry';
 import { probeMachinePromptTarget } from '../machine-prompt-probe';
 import { mediaLocator, parseMediaLocator } from '../../media/media-locator';
@@ -233,8 +234,7 @@ export class AttemptInstructionFiles {
       sshAvailable:
         this.sshClient !== undefined &&
         this.instanceConfig.config.tools.allowed.includes('read'),
-      admitsRead: (path) =>
-        previewToolPermission(systemReadTool(), { path }, context),
+      admitsRead: (path) => previewCall(systemReadTool(), { path }, context),
       probeMachine: (name, path) =>
         probeMachinePromptTarget(
           this.machineConnector,
@@ -445,7 +445,7 @@ export class AttemptInstructionFiles {
         },
       }),
       admitsRead: (path) =>
-        previewToolPermission(systemReadTool(), { path }, toolContext),
+        previewCall(systemReadTool(), { path }, toolContext),
     };
   }
 

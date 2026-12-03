@@ -278,10 +278,8 @@ IDs are never truncated or suffixed. Empty/long/non-executable names are
 refused. ASCII-case-folded collisions across native and MCP catalogs refuse
 every colliding member.
 
-`tools.allowed` was removed, and a file that sets it fails startup with an error
-that names the replacement. Stead offers the operator-configured tools of
-`mcp__<server>__*` for every `mcpServers` entry (never a Workspace server's
-tools), and every exact id or `mcp__<server>__*` key in
+Stead offers the operator-configured tools of `mcp__<server>__*` for every
+`mcpServers` entry (never a Workspace server's tools), and every exact id or `mcp__<server>__*` key in
 `tools.permissions`. A `tools.permissions` key that starts with `mcp__` must be
 an exact canonical ID or exactly `mcp__<server>__*`; any other `mcp__` key fails
 boot without connecting. A grammar-valid key may name a server that is not

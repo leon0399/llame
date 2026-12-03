@@ -544,9 +544,10 @@ Core code (`runs/` and the tools runtime: runner, registry, admitted execution,
 turn catalog, permissions) reaches a tool only through the `Tool` contract and
 the installed points; it asks for a declared behaviour, never a tool's id or
 module. `pnpm lint:boundaries` enforces this with `core-imports-no-tool`, whose
-list of remaining edges only shrinks. A call one tool makes on another tool's
-authority is admitted as that tool's call through `permissions/admit.ts` and
-recorded as derived. Why:
+list of remaining edges only shrinks. The runner admits a tool's own call
+through `admitCall` in `permissions/admit-call.ts`, and a call one tool makes on
+another tool's authority is admitted as that tool's call through
+`permissions/admit.ts` and recorded as derived. Why:
 [Tools register through an internal SDK](docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md);
 remaining work: [#1489](https://github.com/usestead/stead/issues/1489).
 

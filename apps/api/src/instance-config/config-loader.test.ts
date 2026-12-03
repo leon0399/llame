@@ -843,7 +843,7 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
     }
   });
 
-  it('fails startup naming the replacement when the file sets tools.allowed', () => {
+  it('refuses tools.allowed as an unknown key, whatever its value', () => {
     for (const body of [
       '{ "tools": { "allowed": [] } }',
       '{ "tools": { "allowed": ["search_conversations"] } }',
@@ -851,9 +851,8 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
     ]) {
       writeConfig(body);
       expect(() => loadInstanceConfig()).toThrow(InstanceConfigError);
-      expect(() => loadInstanceConfig()).toThrow(
-        /tools\.allowed was removed.*tools\.permissions/,
-      );
+      expect(() => loadInstanceConfig()).toThrow(/allowed/);
+      expect(() => loadInstanceConfig()).not.toThrow(/was removed/);
     }
   });
 

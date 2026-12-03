@@ -119,8 +119,7 @@ export const nativeReadTool: Tool<{ path: string }> = hostCapabilityTool({
   classification: 'read_only',
   description: loadPackagedToolDescription('read'),
   inputSchema: z.strictObject({ path: z.string().min(1) }),
-  admission: { resolution: sshReadResolution },
-  resolvesPathFromWorkspace: true,
+  admission: { resolution: sshReadResolution, path: 'read' },
   renderText: renderReadResultText,
   execute: (context, input) =>
     executeNative(context, { operation: 'read', input }),

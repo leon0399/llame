@@ -10,7 +10,7 @@ import { observeWorkspaceRoot } from '../../git-state/git-observe-root';
 import { type GitObservation } from '../../git-state/git-state-view';
 import { modelGitAdmission } from '../../git-state/model-git-admission';
 import { type PermissionMode } from '../../db/schema/permission-mode';
-import { previewToolPermission } from '../../tools/runner';
+import { previewCall } from '../../tools/permissions';
 import { systemReadTool } from '../../tools/registry';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { AttemptSystemReads } from './attempt-system-reads.service';
@@ -110,7 +110,7 @@ export class AttemptGitObservation {
 
     return this.observeGit(
       snapshots,
-      (path) => previewToolPermission(systemReadTool(), { path }, toolContext),
+      (path) => previewCall(systemReadTool(), { path }, toolContext),
       {
         root,
         ...(machine !== undefined && {

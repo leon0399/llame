@@ -210,6 +210,72 @@ export function canonicalPathEvaluation(
   };
 }
 
+/** The canonical text of a projected field: what an allow is decided on. */
+export function canonicalText(
+  project: NativeFileProjection,
+): (field: string, value: string) => string {
+  return (field, value) => project(field, value).canonical;
+}
+
+/** A projection's reject text: the decoded Machine path, else the canonical. */
+function projectedText(
+  project: NativeFileProjection,
+): (field: string, value: string) => string {
+  return (field, value) => {
+    const projection = project(field, value);
+
+    return projection.projectedPath ?? projection.canonical;
+  };
+}
+
+/** One text a native path judgment lets a matching reject refuse. */
+export type NativeRejectText = {
+  readonly args: unknown;
+  /**
+   * How the text spells `path`: `projected` is the decoded Machine path, a
+   * function is the caller's own projection, absent is the arguments as
+   * written.
+   */
+  readonly text?: 'projected' | EvaluatePermissionOptions['projectFieldValue'];
+};
+
+/**
+ * The one judgment of a native `path`, shared by the runner's tools and the
+ * derived reads: the allow is decided on the canonical locator of
+ * `canonicalArgs`, and a reject on any of `rejectTexts`, in the order given,
+ * also refuses (design D7). A caller keeps its own texts and order, so the
+ * evaluator records the same provenance as before.
+ */
+export function judgeNativePath(
+  context: ToolContext,
+  call: {
+    readonly toolId: string;
+    readonly validFields?: ReadonlySet<string>;
+    readonly project: NativeFileProjection;
+    readonly canonicalArgs: unknown;
+    readonly rejectTexts: ReadonlyArray<NativeRejectText>;
+  },
+): PermissionDecision | undefined {
+  const { toolId, validFields, project } = call;
+
+  return admitPermission(context, (evaluate) =>
+    evaluateCanonicalWithRejectTexts(evaluate, {
+      canonical: {
+        toolId,
+        args: call.canonicalArgs,
+        validFields,
+        projectFieldValue: canonicalText(project),
+      },
+      rejectTexts: call.rejectTexts.map(({ args, text }) => ({
+        toolId,
+        args,
+        validFields,
+        projectFieldValue: text === 'projected' ? projectedText(project) : text,
+      })),
+    }),
+  );
+}
+
 /**
  * The `read` group's decision for one locator, projected as `read` sees it:
  * the allow is decided on the canonical locator, while a reject also matches
@@ -221,35 +287,15 @@ export function readDecision(
   locator: string,
   extraRejectTexts: ReadonlyArray<string> = [],
 ): PermissionDecision | undefined {
-  const canonical = (field: string, value: string): string =>
-    project(field, value).canonical;
-
-  const projectedPath = (field: string, value: string): string => {
-    const projection = project(field, value);
-
-    return projection.projectedPath ?? projection.canonical;
-  };
-
-  return admitPermission(context, (evaluate) =>
-    evaluateCanonicalWithRejectTexts(evaluate, {
-      canonical: {
-        toolId: 'read',
-        args: { path: locator },
-        projectFieldValue: canonical,
-      },
-      rejectTexts: [
-        {
-          toolId: 'read',
-          args: { path: locator },
-          projectFieldValue: projectedPath,
-        },
-        ...extraRejectTexts.map((text) => ({
-          toolId: 'read',
-          args: { path: text },
-        })),
-      ],
-    }),
-  );
+  return judgeNativePath(context, {
+    toolId: 'read',
+    project,
+    canonicalArgs: { path: locator },
+    rejectTexts: [
+      { args: { path: locator }, text: 'projected' },
+      ...extraRejectTexts.map((text) => ({ args: { path: text } })),
+    ],
+  });
 }
 
 /** A call a tool judges on another tool's authority before it reveals a result. */

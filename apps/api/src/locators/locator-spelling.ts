@@ -15,9 +15,9 @@ export type LocatorParseFailure = {
  * facts instead of parsing the scheme again, and keeps its own policy.
  */
 export type ParsedLocator = {
-  /** The canonical text a read is admitted under: no selector. */
+  /** The canonical text a read is admitted under: no selector. `locatorIdentityOf` lower-cases its scheme. */
   readonly resource: string;
-  /** The canonical text a mutation or a redirect hop is matched on: the suffix stays. */
+  /** The canonical text a mutation or a redirect hop is matched on: the suffix stays. Its scheme is lower-cased likewise. */
   readonly literal: string;
   /**
    * The submitted text with a valid read selector removed: as written where the

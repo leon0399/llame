@@ -1,3 +1,5 @@
+import { parsePathScheme } from '@workspace/native-file-tools';
+
 import { defineExtensionPoint } from '../features/extension-point';
 import { contributionsTo } from '../features/registry';
 import { MACHINE_LOCATOR_IDENTITY, MACHINE_SCHEME } from './machine-locator';
@@ -24,10 +26,45 @@ const RESERVED_SCHEME = 'file';
 
 let identityByScheme: ReadonlyMap<string, LocatorIdentity> | undefined;
 
+/** The text with its scheme in lower case, as readers treat it: a scheme is case-insensitive. */
+function withLowerScheme(text: string): string {
+  const scheme = parsePathScheme(text);
+
+  return scheme === undefined ? text : `${scheme.scheme}://${scheme.rest}`;
+}
+
+/**
+ * The grammar with its canonical texts, `resource` and `literal`, carrying a
+ * lower-case scheme whatever the grammar wrote. Permission rules match those
+ * texts, so a rule for `artifact://x` also matches `ARTIFACT://x`.
+ */
+function foldingScheme(identity: LocatorIdentity): LocatorIdentity {
+  return {
+    ...identity,
+    parse(value) {
+      const parsed = identity.parse(value);
+
+      return (
+        parsed && {
+          ...parsed,
+          resource: withLowerScheme(parsed.resource),
+          literal: withLowerScheme(parsed.literal),
+        }
+      );
+    },
+  };
+}
+
 /** The identity that owns a parsed, lower-cased scheme. Indexed on first use:
- * the features install at the process entry, after this module loads. */
+ * the features install at the process entry, after this module loads. Its
+ * `parse` folds the scheme of the canonical texts to lower case. */
 export function locatorIdentityOf(scheme: string): LocatorIdentity | undefined {
-  identityByScheme ??= indexLocatorIdentities(locatorIdentities());
+  identityByScheme ??= new Map(
+    [...indexLocatorIdentities(locatorIdentities())].map(([name, identity]) => [
+      name,
+      foldingScheme(identity),
+    ]),
+  );
 
   return identityByScheme.get(scheme);
 }

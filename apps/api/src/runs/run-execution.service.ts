@@ -240,12 +240,8 @@ import { type ProductIdentityReader } from '../instance-config/product-identity'
 
 import { configuredCredentials } from '../instance-config/configured-credentials';
 
-import {
-  invalidCallResult,
-  previewToolPermission,
-  refusalResult,
-  runTool,
-} from '../tools/runner';
+import { invalidCallResult, refusalResult, runTool } from '../tools/runner';
+import { previewCall } from '../tools/permissions';
 
 import { toFlexibleSchema } from '../tools/schema-utils';
 
@@ -3256,7 +3252,7 @@ export class RunExecutionService {
     };
 
     const admitsRead = (path: string): boolean =>
-      previewToolPermission(systemReadTool(), { path }, toolContext);
+      previewCall(systemReadTool(), { path }, toolContext);
 
     const inRunProducer = this.beginInRunAttempt(
       input,
