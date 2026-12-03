@@ -9,14 +9,14 @@
 import {
   KNOWLEDGE_MAX_READ_LINES,
   KNOWLEDGE_MAX_SNIPPET_CODE_POINTS,
-} from './knowledge-filesystem-limits';
+} from '../knowledge-filesystem-limits';
 import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
 import { throwIfAborted } from './knowledge-filesystem-io';
 import type {
   KnowledgeFilesystemPassageOptions,
   KnowledgeFilesystemSearchAfter,
   KnowledgeFilesystemSearchMatch,
-} from './knowledge-filesystem';
+} from '../knowledge-filesystem';
 
 export function compareNames(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;

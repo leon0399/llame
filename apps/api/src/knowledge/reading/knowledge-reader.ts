@@ -4,20 +4,20 @@ import {
   serializeNativeModelOutput,
   type NativeReadOptions,
 } from '@workspace/native-file-tools';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { RunEventsRepository } from '../runs/runs-repository';
-import { type NativeCall } from '../tools/locator-reader';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { RunEventsRepository } from '../../runs/runs-repository';
+import { type NativeCall } from '../../tools/locator-reader';
 import {
   performMutation,
   serializeNativeMutation,
-} from '../tools/machine-files';
-import { readAttributionReserve } from '../tools/model-text';
-import { type ToolContext, type ToolResult } from '../tools/types';
+} from '../../tools/machine-files';
+import { readAttributionReserve } from '../../tools/model-text';
+import { type ToolContext, type ToolResult } from '../../tools/types';
 import {
   knowledgeResultEnvelope,
   resolveKnowledgeLocator,
   type ResolvedKnowledgeTarget,
-} from './knowledge-locator';
+} from '../knowledge-locator';
 
 type NativeMutationCall = Exclude<NativeCall, { operation: 'read' }>;
 

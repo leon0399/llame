@@ -5,7 +5,7 @@ import {
   type KnowledgeHostPathPort,
   resolveKnowledgeHostPath,
 } from './knowledge-filesystem-host-path';
-import { type KnowledgeFilesystemStats } from './knowledge-filesystem';
+import { type KnowledgeFilesystemStats } from '../knowledge-filesystem';
 
 const DIRECTORY = '/srv/knowledge/6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e';
 

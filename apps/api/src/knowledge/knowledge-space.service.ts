@@ -18,8 +18,8 @@ import {
   toKnowledgeSpaceBindingProjection,
   type KnowledgeSpaceApiProjection,
   type KnowledgeSpaceBindingProjection,
-} from './knowledge-space.repository';
-import { normalizeKnowledgeSpaceName } from './knowledge-space-name';
+} from './spaces/knowledge-space.repository';
+import { normalizeKnowledgeSpaceName } from './spaces/knowledge-space-name';
 
 export const KNOWLEDGE_SPACE_DEFAULT_LIMIT = 50;
 export const KNOWLEDGE_SPACE_MAX_LIMIT = 100;

@@ -9,11 +9,11 @@
 import path from 'node:path';
 
 import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
-import { validateBinding } from './knowledge-filesystem-validation';
+import { validateBinding } from '../knowledge-filesystem-validation';
 import type {
   KnowledgeFilesystemBinding,
   KnowledgeFilesystemPort,
-} from './knowledge-filesystem';
+} from '../knowledge-filesystem';
 
 export type KnowledgeBindingPort = Pick<
   KnowledgeFilesystemPort,

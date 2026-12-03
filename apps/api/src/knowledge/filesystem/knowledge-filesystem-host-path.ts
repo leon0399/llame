@@ -10,8 +10,8 @@ import path from 'node:path';
 
 import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
 import { throwIfAborted } from './knowledge-filesystem-io';
-import { validatePath } from './knowledge-filesystem-validation';
-import type { KnowledgeFilesystemStats } from './knowledge-filesystem';
+import { validatePath } from '../knowledge-filesystem-validation';
+import type { KnowledgeFilesystemStats } from '../knowledge-filesystem';
 
 export type KnowledgeHostPathPort = {
   lstat(filePath: string): Promise<KnowledgeFilesystemStats>;

@@ -7,7 +7,7 @@ import {
 import {
   KNOWLEDGE_MAX_READ_LINES,
   KNOWLEDGE_MAX_SNIPPET_CODE_POINTS,
-} from './knowledge-filesystem';
+} from '../knowledge-filesystem';
 
 describe('Knowledge filesystem search helpers', () => {
   it('compares names and matches by path, then offset', () => {

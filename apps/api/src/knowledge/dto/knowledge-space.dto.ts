@@ -18,8 +18,8 @@ import { KNOWLEDGE_SPACE_UNAVAILABLE } from '../knowledge-space.local-resolver';
 import {
   isValidKnowledgeSpaceName,
   normalizeKnowledgeSpaceName,
-} from '../knowledge-space-name';
-import type { KnowledgeSpaceApiProjection } from '../knowledge-space.repository';
+} from '../spaces/knowledge-space-name';
+import type { KnowledgeSpaceApiProjection } from '../spaces/knowledge-space.repository';
 import {
   KNOWLEDGE_SPACE_DEFAULT_LIMIT,
   KNOWLEDGE_SPACE_MAX_LIMIT,

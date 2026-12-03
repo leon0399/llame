@@ -18,7 +18,7 @@ import type {
   KnowledgeFilesystemStats,
   KnowledgeWalkOpen,
   KnowledgeWalkReadRefusal,
-} from './knowledge-filesystem';
+} from '../knowledge-filesystem';
 
 const KNOWLEDGE_MAX_READ_CHUNK_BYTES = 64 * 1024;
 

@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type KnowledgeSpace } from '../db/schema/knowledge-spaces';
-import { type Db } from '../db/tenant-db.service';
+import { type KnowledgeSpace } from '../../db/schema/knowledge-spaces';
+import { type Db } from '../../db/tenant-db.service';
 import { KnowledgeSpaceRepository } from './knowledge-space.repository';
 
 const OWNER_ID = 'owner-a';

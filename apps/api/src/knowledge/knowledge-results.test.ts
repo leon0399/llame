@@ -1,4 +1,4 @@
-import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
+import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-errors';
 import {
   mapKnowledgeFailure,
   mapKnowledgeResolverFailure,

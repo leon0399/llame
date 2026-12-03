@@ -7,13 +7,13 @@
 
 import { and, asc, eq, gt, or } from 'drizzle-orm';
 
-import { users } from '../db/schema/auth';
+import { users } from '../../db/schema/auth';
 import {
   knowledgeSpaces,
   type KnowledgeSpace,
-} from '../db/schema/knowledge-spaces';
-import { type Db } from '../db/tenant-db.service';
-import type { KnowledgeSpaceCursor } from './knowledge-space.cursor';
+} from '../../db/schema/knowledge-spaces';
+import { type Db } from '../../db/tenant-db.service';
+import type { KnowledgeSpaceCursor } from '../knowledge-space.cursor';
 
 export type KnowledgeSpaceLogicalProjection = {
   id: string;

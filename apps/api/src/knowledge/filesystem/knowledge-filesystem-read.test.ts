@@ -9,7 +9,7 @@ import type {
   KnowledgeFilesystemDirectory,
   KnowledgeFilesystemFile,
   KnowledgeFilesystemStats,
-} from './knowledge-filesystem';
+} from '../knowledge-filesystem';
 
 function fileWith(
   stats: KnowledgeFilesystemStats,

@@ -18,7 +18,7 @@ import {
   KnowledgeSearchCursorError,
   normalizeKnowledgeSearchQuery,
   type KnowledgeSearchCursor,
-} from './knowledge-search.cursor';
+} from './search/knowledge-search.cursor';
 import { KNOWLEDGE_CONTENT_NOTICE } from './knowledge-content-notice';
 import {
   knowledgeLimitResult as limitResult,

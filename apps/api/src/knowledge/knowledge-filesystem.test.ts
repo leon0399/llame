@@ -11,7 +11,7 @@ import { lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { NODE_FILESYSTEM } from './knowledge-filesystem-node-port';
+import { NODE_FILESYSTEM } from './filesystem/knowledge-filesystem-node-port';
 
 import {
   KnowledgeFilesystemAdapter,
