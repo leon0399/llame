@@ -11,11 +11,13 @@ import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';
 import { bashTool } from './bash';
 import { nativeGrepTool } from './grep';
 import {
+  LOCATOR_READERS,
   nativeEditTool,
   nativeReadTool,
   nativeWriteTool,
 } from './native-files';
 import { LOCATOR_IDENTITY_POINT } from './locator-identity';
+import { LOCATOR_READER_POINT } from './locator-reader';
 import { TOOL_POINT } from './registry';
 import { searchConversationsTool } from './search-conversations';
 import { stopTool } from './stop';
@@ -58,6 +60,9 @@ export const toolsFeature = defineFeature({
       SSH_LOCATOR_IDENTITY,
       WEB_LOCATOR_IDENTITY,
     ].map((identity) => contribute(LOCATOR_IDENTITY_POINT, identity)),
+    ...LOCATOR_READERS.map((reader) =>
+      contribute(LOCATOR_READER_POINT, reader),
+    ),
     ...BUILT_IN_WEB_ADAPTERS.map((adapter) =>
       contribute(WEB_ADAPTER_POINT, adapter),
     ),

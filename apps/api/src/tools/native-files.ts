@@ -45,8 +45,13 @@ import {
 import { permissionDeniedResult } from './permissions/messages';
 import { executeWebRead } from './web-read/execute';
 import { WEB_LOCATOR_IDENTITY } from './web-read/locator';
-import { locatorIdentities } from './locator-identity';
 import { type LocatorIdentity } from './locator-spelling';
+import {
+  readerByScheme,
+  unknownSchemeResult,
+  type LocatorReader,
+  type NativeCall,
+} from './locator-reader';
 import { executeMediaRead } from './media-read';
 import { readAttributionReserve } from './model-text';
 import { MEDIA_LOCATOR_IDENTITY } from '../media/media-locator';
@@ -76,17 +81,6 @@ import {
   placeListingSelector,
   type ListingRefusal,
 } from './listing-window';
-
-type NativeCall =
-  | { operation: 'read'; input: { path: string } }
-  | {
-      operation: 'edit';
-      input: { path: string; oldText: string; newText: string };
-    }
-  | {
-      operation: 'write';
-      input: { path: string; content: string; replace?: boolean };
-    };
 
 type NativeMutationCall = Exclude<NativeCall, { operation: 'read' }>;
 
@@ -143,19 +137,8 @@ function executeNative(
     : reader.read(context, call, scheme.rest);
 }
 
-type LocatorRead = (
-  context: ToolContext,
-  call: NativeCall,
-  rest: string,
-) => Promise<ToolResult>;
-
-/** One grammar's reader: it dispatches every scheme its identity owns. */
-type LocatorReader = {
-  readonly identity: LocatorIdentity;
-  readonly read: LocatorRead;
-};
-
-const READERS: ReadonlyArray<LocatorReader> = [
+/** The readers of the built-in grammars; the tools feature contributes them. */
+export const LOCATOR_READERS: ReadonlyArray<LocatorReader> = [
   {
     identity: MACHINE_LOCATOR_IDENTITY,
     read: (context, call) =>
@@ -205,44 +188,6 @@ const READERS: ReadonlyArray<LocatorReader> = [
       readProjectResource(context, call.operation, call.input.path),
   },
 ];
-
-/**
- * The locator readers native file tools dispatch, keyed by the parsed,
- * lower-cased scheme. Every reader names a registered identity, and no scheme
- * has two readers, so a mistaken registration fails at the first read. Consumers
- * query {@link readAcceptsScheme} instead of keeping their own scheme list, so
- * a scheme added here reaches them too.
- */
-let locatorReaders: ReadonlyMap<string, LocatorReader> | undefined;
-
-/** Indexed on first use: the identities install at the process entry, after
- * this module loads. */
-function readerByScheme(): ReadonlyMap<string, LocatorReader> {
-  locatorReaders ??= indexLocatorReaders(READERS);
-
-  return locatorReaders;
-}
-
-function indexLocatorReaders(
-  readers: ReadonlyArray<LocatorReader>,
-): ReadonlyMap<string, LocatorReader> {
-  const byScheme = new Map<string, LocatorReader>();
-
-  for (const reader of readers) {
-    if (!locatorIdentities().includes(reader.identity))
-      throw new Error(
-        `A locator reader names the unregistered scheme "${reader.identity.schemes[0]}".`,
-      );
-
-    for (const scheme of reader.identity.schemes) {
-      if (byScheme.has(scheme))
-        throw new Error(`Locator scheme "${scheme}" has two readers.`);
-      byScheme.set(scheme, reader);
-    }
-  }
-
-  return byScheme;
-}
 
 /** Whether native `read` dispatches this parsed, lower-cased scheme now. */
 export function readAcceptsScheme(scheme: string): boolean {
@@ -584,14 +529,6 @@ async function settleKnowledgeMutation(
   });
 
   return result.status === 'success' ? { ...result, ...envelope } : result;
-}
-
-function unknownSchemeResult(): ToolResult {
-  return {
-    status: 'error',
-    type: 'invalid_path',
-    message: 'This path scheme is not available.',
-  };
 }
 
 function knowledgeFenceUnavailableResult(): ToolResult {
