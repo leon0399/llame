@@ -4,12 +4,12 @@ import type {
 } from '@ai-sdk/provider';
 import { MockLanguageModelV3 } from 'ai/test';
 
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-import { classifyCompletions } from './provider-failure/classify-completions';
+import { CredentialStoreError } from '../../credential-store/credential-refresh-options';
+import { classifyCompletions } from '../provider-failure/classify-completions';
 import {
   FAILURE_CLASSES,
   ProviderFailure,
-} from './provider-failure/provider-failure';
+} from '../provider-failure/provider-failure';
 import { withRequestRecovery } from './request-recovery';
 
 const usage = {

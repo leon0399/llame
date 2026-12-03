@@ -14,21 +14,21 @@ import {
 } from 'ai';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import type { ModelStreamInput } from './model-client';
+import type { ModelStreamInput } from '../model-client';
 import {
   classifiedFailure,
   type ProviderFailureMiddlewareOptions,
-} from './provider-failure-middleware';
+} from '../provider-failure/provider-failure-middleware';
 import {
   ProviderFailure,
   type ProviderFailureDetails,
-} from './provider-failure/provider-failure';
+} from '../provider-failure/provider-failure';
 import {
   MAX_SENDS,
   credentialRecoverable,
   retryDelay,
   retryable,
-} from './request-retry-policy';
+} from '../request-retry-policy';
 import { SendWindow } from './request-send-window';
 
 const STREAM_WINDOW_MS = 300_000;

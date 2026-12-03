@@ -16,14 +16,14 @@ import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import {
   buildTurnTelemetry,
   type TurnTelemetry,
-} from '../chats/turn-telemetry';
-import { createModelClient } from './model-client-factory';
+} from '../../chats/turn-telemetry';
+import { createModelClient } from '../model-client-factory';
 import type {
   ChatIdentity,
   ModelClient,
   ModelStreamInput,
-} from './model-client';
-import type { ModelPricingUsdPer1M } from './model-catalog';
+} from '../model-client';
+import type { ModelPricingUsdPer1M } from '../model-catalog';
 import {
   OPENCODE_GO_BASE_URL,
   createOpenCodeGoModelClient,

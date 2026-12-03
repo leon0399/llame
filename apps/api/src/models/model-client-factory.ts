@@ -14,11 +14,11 @@ import {
   ANTHROPIC_DEFAULT_BASE_URL,
   createAnthropicModelClient,
 } from './anthropic-model-client';
-import { withRedactedFailures } from './model-client-failures';
+import { withRedactedFailures } from './provider-failure/model-client-failures';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAICodexModelClient } from './openai-codex-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
-import { createOpenCodeGoModelClient } from './opencode-go-model-client';
+import { createOpenCodeGoModelClient } from './opencode-go/opencode-go-model-client';
 import {
   providerBaseUrl,
   resolveModelWire,

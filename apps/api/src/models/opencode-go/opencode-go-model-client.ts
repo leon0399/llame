@@ -1,25 +1,25 @@
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { streamText } from 'ai';
 
-import type { BillingMode, ModelClient } from './model-client';
-import type { ModelInput, TokenPrice } from './model-catalog';
-import { rejectRedirects } from './openai-codex-model-client';
+import type { BillingMode, ModelClient } from '../model-client';
+import type { ModelInput, TokenPrice } from '../model-catalog';
+import { rejectRedirects } from '../openai-codex-model-client';
 import {
   type HeaderPart,
   type RequestHeaderTemplates,
-} from './request-headers';
+} from '../request-headers';
 import type {
   CredentialResolverPort,
   RequestCredential,
-} from '../credential-store/credential-request';
+} from '../../credential-store/credential-request';
 import {
   createOpenAICompletionsModelClient,
   type OpenAICompletionsModelClientDependencies,
-} from './openai-completions-model-client';
-import type { ProviderOptionRecord } from './provider-options';
-import { createOpenAIModelClient } from './openai-model-client';
-import { createAnthropicModelClient } from './anthropic-model-client';
-import type { ModelWire } from '../instance-config/provider-routing';
+} from '../openai-completions-model-client';
+import type { ProviderOptionRecord } from '../provider-options';
+import { createOpenAIModelClient } from '../openai-model-client';
+import { createAnthropicModelClient } from '../anthropic-model-client';
+import type { ModelWire } from '../../instance-config/provider-routing';
 
 /**
  * The Go gateway's fixed API root: OpenCode Go

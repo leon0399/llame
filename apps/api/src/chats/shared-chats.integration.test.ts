@@ -18,7 +18,7 @@ import { AppModule } from '../app.module';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
+import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { chats, messages } from '../db/schema';
 import { createRecencyDigestItem } from './recency-digest-item';
 import { isRecord } from '@workspace/runtime-safety';

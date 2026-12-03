@@ -13,9 +13,9 @@ import type {
   ModelObjectInput,
   ModelStreamInput,
   ModelStreamResult,
-} from './model-client';
+} from '../model-client';
 import { isFailureGraph, redactModelFailure } from './model-failure-redaction';
-import { wrapStreamTextResult } from './stream-text-result-proxy';
+import { wrapStreamTextResult } from '../stream-text-result-proxy';
 
 const logger = new Logger('ModelClientFailures');
 

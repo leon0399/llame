@@ -44,10 +44,13 @@ import {
 import { applyToolCallingOptions, runStreamChannel } from './stream-channel';
 import { createToolCallGate } from './tool-call-gate';
 import { applyRequestUsageCallback } from './request-usage';
-import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
+import {
+  applyRequestRecovery,
+  withRequestRecovery,
+} from './request-recovery/request-recovery';
 import { ProviderFailure } from './provider-failure/provider-failure';
 import { classifyAnthropic } from './provider-failure/classify-anthropic';
-import { classifiedFailure } from './provider-failure-middleware';
+import { classifiedFailure } from './provider-failure/provider-failure-middleware';
 
 /**
  * The default Messages endpoint, the `baseURL` the adapter falls back to when

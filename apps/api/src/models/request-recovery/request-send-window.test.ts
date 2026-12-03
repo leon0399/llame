@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProviderFailure } from './provider-failure/provider-failure';
+import { ProviderFailure } from '../provider-failure/provider-failure';
 import { SendWindow } from './request-send-window';
 
 afterEach(() => vi.useRealTimers());

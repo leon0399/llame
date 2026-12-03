@@ -9,7 +9,7 @@ import { RetryError } from 'ai';
 import { PROTECTED_VALUE_REDACTION_MARKER } from '@workspace/runtime-safety';
 
 import { redactModelFailure } from './model-failure-redaction';
-import { ProviderFailure } from './provider-failure/provider-failure';
+import { ProviderFailure } from './provider-failure';
 
 /** A value that exists only inside the stubbed upstream's text. */
 const CANARY = 'CONFIGURED-CREDENTIAL-7f3a';

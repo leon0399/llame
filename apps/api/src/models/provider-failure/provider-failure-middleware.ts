@@ -4,13 +4,10 @@ import type {
   ModelFailureSanitizer,
   ModelStreamInput,
   ModelStreamResult,
-} from './model-client';
+} from '../model-client';
 import { STREAM_PROMISE_CHANNELS } from './model-client-failures';
-import {
-  ProviderFailure,
-  type FailureInput,
-} from './provider-failure/provider-failure';
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
+import { ProviderFailure, type FailureInput } from './provider-failure';
+import { CredentialStoreError } from '../../credential-store/credential-refresh-options';
 
 export type ProviderFailureMiddlewareOptions = {
   provider: string;

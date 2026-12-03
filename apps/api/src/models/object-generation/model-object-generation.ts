@@ -1,7 +1,7 @@
 import type { LanguageModelV3 } from '@ai-sdk/provider';
 import { generateText, streamText, tool } from 'ai';
 
-import { agentTelemetry, type ModelObjectInput } from './model-client';
+import { agentTelemetry, type ModelObjectInput } from '../model-client';
 
 /**
  * Generates schema-constrained objects through a tool call. Request options are

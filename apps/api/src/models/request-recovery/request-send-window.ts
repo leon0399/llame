@@ -1,5 +1,5 @@
-import type { FailureClass } from './provider-failure/provider-failure';
-import { ProviderFailure } from './provider-failure/provider-failure';
+import type { FailureClass } from '../provider-failure/provider-failure';
+import { ProviderFailure } from '../provider-failure/provider-failure';
 
 /** One send's abort and timer; cancellation also settles an uncooperative read. */
 export class SendWindow {

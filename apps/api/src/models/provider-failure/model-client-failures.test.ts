@@ -22,17 +22,17 @@ import type {
   ChatIdentity,
   ModelClient,
   ModelStreamResult,
-} from './model-client';
+} from '../model-client';
 import {
   STREAM_PROMISE_CHANNELS,
   withRedactedFailures,
 } from './model-client-failures';
-import { wrapStreamTextResult } from './stream-text-result-proxy';
-import { createToolCallGate } from './tool-call-gate';
-import { ProviderFailure } from './provider-failure/provider-failure';
-import { runStreamChannel } from './stream-channel';
+import { wrapStreamTextResult } from '../stream-text-result-proxy';
+import { createToolCallGate } from '../tool-call-gate';
+import { ProviderFailure } from './provider-failure';
+import { runStreamChannel } from '../stream-channel';
 import { classifiedFailure } from './provider-failure-middleware';
-import { classifyResponses } from './provider-failure/classify-responses';
+import { classifyResponses } from './classify-responses';
 
 const CHAT: ChatIdentity = { id: 'chat-test', lane: 'main' };
 

@@ -26,7 +26,7 @@ import type { ModelClient } from './model-client';
 import { createOpenAICodexModelClient } from './openai-codex-model-client';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
-import { createOpenCodeGoModelClient } from './opencode-go-model-client';
+import { createOpenCodeGoModelClient } from './opencode-go/opencode-go-model-client';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 const ID = '0192f3a4-5b6c-7d8e-9f01-00000000000a';

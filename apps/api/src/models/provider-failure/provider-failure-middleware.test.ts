@@ -1,9 +1,6 @@
 import { NoOutputGeneratedError } from 'ai';
 
-import {
-  ProviderFailure,
-  type FailureInput,
-} from './provider-failure/provider-failure';
+import { ProviderFailure, type FailureInput } from './provider-failure';
 import {
   captureRequestFailure,
   classifiedFailure,
