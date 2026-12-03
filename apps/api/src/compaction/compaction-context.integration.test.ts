@@ -70,11 +70,11 @@ import { PromptImportPartsRepository } from '../chats/prompt-import-parts.reposi
 import { createPromptImportsItem } from '../chats/prompt-imports-item';
 import type { MessagePart } from '../chats/context-builder';
 import {
-  AttemptStagedContextService,
   RUN_TIMEOUT_ABORT_REASON,
   RunExecutionService,
   RunNotRunnableError,
 } from '../runs/run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import {
   ScriptedModelsService,
   type ScriptedBehavior,
@@ -867,54 +867,39 @@ describeIfDb('snapshot-bound compaction continuity', () => {
               : { name: localMachine, roots: ['/'] },
           );
 
-    const instanceConfig = {
-      config: {
-        ...BUILT_IN_DEFAULTS,
-        ...(machines !== undefined && { machines }),
-        tools: {
-          ...BUILT_IN_DEFAULTS.tools,
-          allowed: ['search_conversations'],
-          ...toolConfig,
-        },
-        skills: { ...BUILT_IN_DEFAULTS.skills, ...skillConfig },
-      },
-    };
-
-    const memory = new MemoryService(tenantDb);
-
-    const recencyDigest =
-      options.recencyDigest ?? new RecencyDigestService(tenantDb);
-
-    return new RunExecutionService(
+    return buildRunExecutionService({
       tenantDb,
       compaction,
-      { maybeGenerateTitle: async () => {} },
-      instanceConfig,
-      new SearchIndexService(tenantDb),
-      noopReindexDispatch(),
+      titles: { maybeGenerateTitle: async () => {} },
+      instanceConfig: {
+        config: {
+          ...BUILT_IN_DEFAULTS,
+          ...(machines !== undefined && { machines }),
+          tools: {
+            ...BUILT_IN_DEFAULTS.tools,
+            allowed: ['search_conversations'],
+            ...toolConfig,
+          },
+          skills: { ...BUILT_IN_DEFAULTS.skills, ...skillConfig },
+        },
+      },
+      searchIndex: new SearchIndexService(tenantDb),
+      reindexDispatch: noopReindexDispatch(),
       knowledgeResolver,
       skillCatalog,
-      noopEmbedDispatch(),
-      noopQueryEmbedder(),
-      compileTestPermissionPolicy(),
-      options.models ?? executionModels,
-      new SystemPromptsService(),
-      { resolvePromptUser: () => Promise.resolve(undefined) },
-      options.knowledgeCandidates ?? knowledgeCandidates,
-      { snapshotCandidates: () => [] },
-      memory,
-      recencyDigest,
-      new AttemptStagedContextService(
-        instanceConfig,
-        memory,
-        recencyDigest,
-        machineConnector,
-      ),
-      undefined, // dynamicToolResolver
-      undefined, // workspaceMcp
-      undefined, // inRunProducer
+      embedDispatch: noopEmbedDispatch(),
+      queryEmbedder: noopQueryEmbedder(),
+      permissionPolicy: compileTestPermissionPolicy(),
+      models: options.models ?? executionModels,
+      systemPrompts: new SystemPromptsService(),
+      personalization: { resolvePromptUser: () => Promise.resolve(undefined) },
+      knowledgeCandidates: options.knowledgeCandidates ?? knowledgeCandidates,
+      mcpRuntime: { snapshotCandidates: () => [] },
+      memory: new MemoryService(tenantDb),
+      recencyDigest:
+        options.recencyDigest ?? new RecencyDigestService(tenantDb),
       machineConnector,
-    );
+    });
   }
 
   function epochService(compaction: CompactionService, degraded = false) {

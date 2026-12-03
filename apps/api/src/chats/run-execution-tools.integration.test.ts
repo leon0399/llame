@@ -101,10 +101,10 @@ import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import type { TitleCapability } from '../titles/title.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import {
-  AttemptStagedContextService,
   type ChatSearchIndexer,
   RunExecutionService,
 } from '../runs/run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import { type DynamicToolExecutorResolver } from '../runs/snapshot-tool-execution';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
@@ -795,47 +795,33 @@ describeIfDb('executeRun tool-loop persistence', () => {
 
     const noopTitles: TitleCapability = { maybeGenerateTitle: async () => {} };
     const resolved = resolveServiceWithTools(overrides);
-    const memory = new MemoryService(tenantDb);
-    const recencyDigest = new RecencyDigestService(tenantDb);
 
-    return new RunExecutionService(
+    return buildRunExecutionService({
       tenantDb,
-      noopCompaction,
-      noopTitles,
-      resolved.instanceConfig,
-      resolved.searchIndex,
-      resolved.reindexDispatch,
-      resolved.knowledgeResolver,
-      resolved.skillCatalog,
-      resolved.embedDispatch,
-      noopQueryEmbedder(),
-      resolved.permissionPolicy,
-      resolved.models,
-      new SystemPromptsService(),
-      { resolvePromptUser: vi.fn().mockResolvedValue(undefined) },
+      compaction: noopCompaction,
+      titles: noopTitles,
+      instanceConfig: resolved.instanceConfig,
+      searchIndex: resolved.searchIndex,
+      reindexDispatch: resolved.reindexDispatch,
+      knowledgeResolver: resolved.knowledgeResolver,
+      skillCatalog: resolved.skillCatalog,
+      embedDispatch: resolved.embedDispatch,
+      queryEmbedder: noopQueryEmbedder(),
+      permissionPolicy: resolved.permissionPolicy,
+      models: resolved.models,
+      systemPrompts: new SystemPromptsService(),
+      personalization: {
+        resolvePromptUser: vi.fn().mockResolvedValue(undefined),
+      },
       knowledgeCandidates,
-      { snapshotCandidates: resolved.snapshotCandidates },
-      memory,
-      recencyDigest,
-      new AttemptStagedContextService(
-        resolved.instanceConfig,
-        memory,
-        recencyDigest,
-        resolved.machineConnector,
-      ),
-      resolved.dynamicToolResolver,
-      resolved.workspaceMcp,
-      resolved.inRunProducer,
-      resolved.machineConnector,
-      undefined, // machinesStatus
-      undefined, // sshClientFactory
-      undefined, // executorGit
-      undefined, // decisions
-      undefined, // gitProducer
-      undefined, // gitSnapshots
-      undefined, // runDispatch
-      undefined, // segmentAborts
-      new BashJobRegistry(
+      mcpRuntime: { snapshotCandidates: resolved.snapshotCandidates },
+      memory: new MemoryService(tenantDb),
+      recencyDigest: new RecencyDigestService(tenantDb),
+      dynamicToolResolver: resolved.dynamicToolResolver,
+      workspaceMcp: resolved.workspaceMcp,
+      inRunProducer: resolved.inRunProducer,
+      machineConnector: resolved.machineConnector,
+      bashJobs: new BashJobRegistry(
         tenantDb,
         resolved.machineConnector ??
           machineFilesConnector({ name: 'test-machine' }),
@@ -856,7 +842,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
           },
         ),
       ),
-    );
+    });
   }
 
   beforeAll(async () => {

@@ -66,10 +66,7 @@ import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import * as projectSelectionRepository from '../runs/project-selection.repository';
 import { type RunJob } from '../runs/run-queues';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
-import {
-  AttemptStagedContextService,
-  RunExecutionService,
-} from '../runs/run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import { type CompactionCapability } from '../compaction/compaction.service';
 import { type TitleCapability } from '../titles/title.service';
 import { type Chat, type Run } from '../db/schema';
@@ -767,28 +764,26 @@ describe('ChatLoopService accept/worker context binding', () => {
       maybeGenerateTitle: () => Promise.resolve(),
     };
 
-    const execution = new RunExecutionService(
+    const execution = buildRunExecutionService({
       tenantDb,
-      noopCompaction,
-      noopTitles,
+      compaction: noopCompaction,
+      titles: noopTitles,
       instanceConfig,
-      { reindexChat: () => Promise.resolve() },
-      noopReindexDispatch(),
+      searchIndex: { reindexChat: () => Promise.resolve() },
+      reindexDispatch: noopReindexDispatch(),
       knowledgeResolver,
-      noopSkillCatalog(),
-      noopEmbedDispatch(),
-      noopQueryEmbedder(),
-      compileTestPermissionPolicy(toolsAllowed ?? []),
-      modelsService,
+      skillCatalog: noopSkillCatalog(),
+      embedDispatch: noopEmbedDispatch(),
+      queryEmbedder: noopQueryEmbedder(),
+      permissionPolicy: compileTestPermissionPolicy(toolsAllowed ?? []),
+      models: modelsService,
       systemPrompts,
       personalization,
       knowledgeCandidates,
-      runtime,
+      mcpRuntime: runtime,
       memory,
       recencyDigest,
-      new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
-      undefined,
-    );
+    });
 
     const executeAttempt = async () => {
       let request: ModelStreamInput | undefined;

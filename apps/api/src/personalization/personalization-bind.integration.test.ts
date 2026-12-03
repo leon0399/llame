@@ -32,10 +32,8 @@ import { createFakeModelClient } from '../models/fake-model-client';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import type { TitleCapability } from '../titles/title.service';
-import {
-  AttemptStagedContextService,
-  RunExecutionService,
-} from '../runs/run-execution.service';
+import { RunExecutionService } from '../runs/run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import { noopSkillCatalog } from '../skills/skill-catalog.stub';
 import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from '../chats/recency-digest.service';
@@ -204,41 +202,34 @@ describeIfDb('personalization binds per run', () => {
       } satisfies Pick<RunWaitService, 'wakeForChatInTransaction'>,
     );
 
-    const instanceConfig = {
-      config: BUILT_IN_DEFAULTS,
-    } satisfies InstanceConfigReader;
-
-    const memory = new MemoryService(tenantDb);
-    const recencyDigest = new RecencyDigestService(tenantDb);
-
-    runExecution = new RunExecutionService(
+    runExecution = buildRunExecutionService({
       tenantDb,
       // Never exercised by this suite: the seeded turn fits the mock model's
       // context window, so the pre-step trigger never fires and no checkpoint
       // is published.
-      {
+      compaction: {
         summarizeCheckpoint: () => Promise.resolve(null),
         computeBoundarySummary: () => Promise.resolve(null),
       } satisfies CompactionCapability,
-      { maybeGenerateTitle: async () => {} } satisfies TitleCapability,
-      instanceConfig,
-      new SearchIndexService(tenantDb),
-      noopReindexDispatch(),
+      titles: { maybeGenerateTitle: async () => {} } satisfies TitleCapability,
+      instanceConfig: {
+        config: BUILT_IN_DEFAULTS,
+      } satisfies InstanceConfigReader,
+      searchIndex: new SearchIndexService(tenantDb),
+      reindexDispatch: noopReindexDispatch(),
       knowledgeResolver,
-      noopSkillCatalog(),
-      noopEmbedDispatch(),
-      noopQueryEmbedder(),
-      compileTestPermissionPolicy(),
+      skillCatalog: noopSkillCatalog(),
+      embedDispatch: noopEmbedDispatch(),
+      queryEmbedder: noopQueryEmbedder(),
+      permissionPolicy: compileTestPermissionPolicy(),
       models,
-      new SystemPromptsService(),
+      systemPrompts: new SystemPromptsService(),
       personalization,
       knowledgeCandidates,
-      { snapshotCandidates: () => [] },
-      memory,
-      recencyDigest,
-      new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
-      undefined,
-    );
+      mcpRuntime: { snapshotCandidates: () => [] },
+      memory: new MemoryService(tenantDb),
+      recencyDigest: new RecencyDigestService(tenantDb),
+    });
   });
 
   afterAll(async () => {
