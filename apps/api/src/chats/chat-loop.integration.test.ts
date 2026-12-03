@@ -45,10 +45,8 @@ import {
 } from '../models/model-client';
 import { type RunDispatcher } from '../runs/run-dispatch.service';
 import type { RunWaitService } from '../runs/run-wait.service';
-import {
-  AttemptStagedContextService,
-  RunExecutionService,
-} from '../runs/run-execution.service';
+import { RunExecutionService } from '../runs/run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import { type RunJob } from '../runs/run-queues';
 import { type RunStreamResponder } from '../runs/run-stream-bridge';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
@@ -501,31 +499,29 @@ describeIfDb(
         computeBoundarySummary: () => Promise.resolve(null),
       };
 
-      const memory = new MemoryService(tenantDb);
-      const recencyDigest = new RecencyDigestService(tenantDb);
-
-      runExecution = new RunExecutionService(
+      runExecution = buildRunExecutionService({
         tenantDb,
-        noopCompaction,
-        { maybeGenerateTitle: async () => {} },
+        compaction: noopCompaction,
+        titles: { maybeGenerateTitle: async () => {} },
         instanceConfig,
-        { reindexChat: async () => {} },
-        noopReindexDispatch(),
-        workerKnowledgeResolver,
-        noopSkillCatalog(),
-        noopEmbedDispatch(),
-        noopQueryEmbedder(),
-        compileTestPermissionPolicy(),
+        searchIndex: { reindexChat: async () => {} },
+        reindexDispatch: noopReindexDispatch(),
+        knowledgeResolver: workerKnowledgeResolver,
+        skillCatalog: noopSkillCatalog(),
+        embedDispatch: noopEmbedDispatch(),
+        queryEmbedder: noopQueryEmbedder(),
+        permissionPolicy: compileTestPermissionPolicy(),
         models,
-        new SystemPromptsService(),
-        { resolvePromptUser: () => Promise.resolve(undefined) },
-        workerKnowledgeCandidates,
-        { snapshotCandidates: () => [] },
-        memory,
-        recencyDigest,
-        new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
-        workerDynamicToolResolver,
-      );
+        systemPrompts: new SystemPromptsService(),
+        personalization: {
+          resolvePromptUser: () => Promise.resolve(undefined),
+        },
+        knowledgeCandidates: workerKnowledgeCandidates,
+        mcpRuntime: { snapshotCandidates: () => [] },
+        memory: new MemoryService(tenantDb),
+        recencyDigest: new RecencyDigestService(tenantDb),
+        dynamicToolResolver: workerDynamicToolResolver,
+      });
     });
 
     const send = (

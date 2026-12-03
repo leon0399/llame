@@ -40,10 +40,8 @@ import {
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
 import { resolveBoundExecutableTools } from '../runs/snapshot-tool-execution';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import {
-  AttemptStagedContextService,
-  RunExecutionService,
-} from '../runs/run-execution.service';
+import { RunExecutionService } from '../runs/run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import { noopSkillCatalog } from '../skills/skill-catalog.stub';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type TextPart } from '../chats/context-builder';
@@ -340,41 +338,35 @@ function executionService(
     computeBoundarySummary: () => Promise.resolve(null),
   };
 
-  const instanceConfig = {
-    config: {
-      ...BUILT_IN_DEFAULTS,
-      tools: {
-        ...BUILT_IN_DEFAULTS.tools,
-        allowed: ['mcp__web__*'],
+  return buildRunExecutionService({
+    tenantDb,
+    compaction: noopCompaction,
+    titles: { maybeGenerateTitle: () => Promise.resolve() },
+    instanceConfig: {
+      config: {
+        ...BUILT_IN_DEFAULTS,
+        tools: {
+          ...BUILT_IN_DEFAULTS.tools,
+          allowed: ['mcp__web__*'],
+        },
       },
     },
-  };
-
-  const memory = new MemoryService(tenantDb);
-  const recencyDigest = new RecencyDigestService(tenantDb);
-
-  return new RunExecutionService(
-    tenantDb,
-    noopCompaction,
-    { maybeGenerateTitle: () => Promise.resolve() },
-    instanceConfig,
-    new SearchIndexService(tenantDb),
-    noopReindexDispatch(),
+    searchIndex: new SearchIndexService(tenantDb),
+    reindexDispatch: noopReindexDispatch(),
     knowledgeResolver,
-    noopSkillCatalog(),
-    noopEmbedDispatch(),
-    noopQueryEmbedder(),
-    compileTestPermissionPolicy(['mcp__web__search']),
-    executionModels,
-    new SystemPromptsService(),
-    { resolvePromptUser: () => Promise.resolve(undefined) },
+    skillCatalog: noopSkillCatalog(),
+    embedDispatch: noopEmbedDispatch(),
+    queryEmbedder: noopQueryEmbedder(),
+    permissionPolicy: compileTestPermissionPolicy(['mcp__web__search']),
+    models: executionModels,
+    systemPrompts: new SystemPromptsService(),
+    personalization: { resolvePromptUser: () => Promise.resolve(undefined) },
     knowledgeCandidates,
-    runtime,
-    memory,
-    recencyDigest,
-    new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
-    runtime,
-  );
+    mcpRuntime: runtime,
+    memory: new MemoryService(tenantDb),
+    recencyDigest: new RecencyDigestService(tenantDb),
+    dynamicToolResolver: runtime,
+  });
 }
 
 describe('operator-configured MCP production acceptance', () => {

@@ -60,10 +60,10 @@ import { type KnowledgeToolResolver } from '../tools/types';
 import { reconstructDurableAssistant } from './assistant-transcript';
 import { type RunDispatcher } from './run-dispatch.service';
 import {
-  AttemptStagedContextService,
   RunExecutionService,
   type ChatSearchIndexer,
 } from './run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import { runningReplyUsage } from './run-reply-finalizer';
 import { type RunStreamResponder } from './run-stream-bridge';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
@@ -384,30 +384,28 @@ describeIfDb(
         computeBoundarySummary: () => Promise.resolve(null),
       };
 
-      const memory = new MemoryService(tenantDb);
-      const recencyDigest = new RecencyDigestService(tenantDb);
-
-      runExecution = new RunExecutionService(
+      runExecution = buildRunExecutionService({
         tenantDb,
-        noopCompaction,
-        { maybeGenerateTitle: async () => {} },
+        compaction: noopCompaction,
+        titles: { maybeGenerateTitle: async () => {} },
         instanceConfig,
-        { reindexChat },
-        noopReindexDispatch(),
+        searchIndex: { reindexChat },
+        reindexDispatch: noopReindexDispatch(),
         knowledgeResolver,
-        noopSkillCatalog(),
-        noopEmbedDispatch(),
-        noopQueryEmbedder(),
-        compileTestPermissionPolicy(),
+        skillCatalog: noopSkillCatalog(),
+        embedDispatch: noopEmbedDispatch(),
+        queryEmbedder: noopQueryEmbedder(),
+        permissionPolicy: compileTestPermissionPolicy(),
         models,
-        new SystemPromptsService(),
-        { resolvePromptUser: () => Promise.resolve(undefined) },
-        { resolve: () => Promise.resolve([]) },
-        { snapshotCandidates: () => [] },
-        memory,
-        recencyDigest,
-        new AttemptStagedContextService(instanceConfig, memory, recencyDigest),
-      );
+        systemPrompts: new SystemPromptsService(),
+        personalization: {
+          resolvePromptUser: () => Promise.resolve(undefined),
+        },
+        knowledgeCandidates: { resolve: () => Promise.resolve([]) },
+        mcpRuntime: { snapshotCandidates: () => [] },
+        memory: new MemoryService(tenantDb),
+        recencyDigest: new RecencyDigestService(tenantDb),
+      });
 
       // The factory redacts against `configuredCredentials(config)`, a WeakMap
       // keyed by the exact object `loadInstanceConfig` returns — so the loaded

@@ -272,7 +272,6 @@ import {
   type RecencyDigestResolver,
 } from '../chats/recency-digest.service';
 import {
-  AttemptStagedContextService,
   NATIVE_MUTATION_ABORT_REASON,
   compactionSummaryPrefixFingerprint,
   RunExecutionService,
@@ -280,6 +279,7 @@ import {
   resolveEffectivePermissionMode,
   type ModelSwitchDecision,
 } from './run-execution.service';
+import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
 import {
   mockModelSwitchRepositories,
   type ModelSwitchFakeObservations,
@@ -825,46 +825,38 @@ function makeExecutionService(
   // attempts of the same Run, as a real edit during a wait would.
   const promptUser = vi.fn(() => Promise.resolve(options.promptUser));
 
-  const service = new RunExecutionService(
+  const service = buildRunExecutionService({
     tenantDb,
     compaction,
     titles,
     instanceConfig,
     searchIndex,
     reindexDispatch,
-    options.knowledgeResolver ?? knowledgeResolver,
-    options.skillCatalog ?? noopSkillCatalog(),
+    knowledgeResolver: options.knowledgeResolver ?? knowledgeResolver,
+    skillCatalog: options.skillCatalog ?? noopSkillCatalog(),
     embedDispatch,
-    noopQueryEmbedder(),
+    queryEmbedder: noopQueryEmbedder(),
     permissionPolicy,
     models,
-    new SystemPromptsService(),
-    { resolvePromptUser: promptUser },
+    systemPrompts: new SystemPromptsService(),
+    personalization: { resolvePromptUser: promptUser },
     knowledgeCandidates,
-    { snapshotCandidates: () => options.dynamicCandidates ?? [] },
+    mcpRuntime: { snapshotCandidates: () => options.dynamicCandidates ?? [] },
     memory,
     recencyDigest,
-    new AttemptStagedContextService(
-      instanceConfig,
-      memory,
-      recencyDigest,
-      machineConnector,
-    ),
     dynamicToolResolver,
-    options.workspaceMcp,
-    options.inRunProducer,
+    workspaceMcp: options.workspaceMcp,
+    inRunProducer: options.inRunProducer,
     machineConnector,
-    // No Machine status reader in these tests.
-    undefined,
-    options.sshClientFactory,
-    options.executorGit,
-    options.decisions,
-    options.gitProducer,
-    options.gitSnapshots,
-    options.runDispatch,
-    options.segmentAborts,
+    sshClientFactory: options.sshClientFactory,
+    executorGit: options.executorGit,
+    decisions: options.decisions,
+    gitProducer: options.gitProducer,
+    gitSnapshots: options.gitSnapshots,
+    runDispatch: options.runDispatch,
+    segmentAborts: options.segmentAborts,
     // A host `bash` call spawns through the worker registry.
-    new BashJobRegistry(
+    bashJobs: new BashJobRegistry(
       tenantDb,
       machineConnector,
       instanceConfig,
@@ -875,10 +867,10 @@ function makeExecutionService(
         registryRunWait,
       ),
     ),
-    options.runWait,
-    options.jobNoticeRuns,
-    options.modelSwitchDecision,
-  );
+    runWait: options.runWait,
+    jobNoticeRuns: options.jobNoticeRuns,
+    decideModelSwitch: options.modelSwitchDecision,
+  });
 
   return {
     service,

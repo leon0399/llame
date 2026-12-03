@@ -29,10 +29,10 @@ import { compileTestPermissionPolicy } from './tool-permission-policy';
 import { getRegisteredToolIds } from '../tools/registry';
 import { type KnowledgeToolResolver } from '../tools/types';
 import {
-  AttemptStagedContextService,
   RunExecutionService,
   type RunModelCapability,
 } from '../runs/run-execution.service';
+import { buildRunExecutionService } from './run-execution-service-builder.test-fixture';
 
 /** A text-only catalog entry for one mock model. */
 export function catalogEntry(id: string): SystemModelCatalogEntry {
@@ -201,28 +201,24 @@ export function makeRunExecutionService(input: {
     computeBoundarySummary: () => Promise.resolve(null),
   };
 
-  const memory = new MemoryService(input.tenantDb);
-  const digest = new RecencyDigestService(input.tenantDb);
-
-  return new RunExecutionService(
-    input.tenantDb,
-    input.compaction ?? noopCompaction,
-    { maybeGenerateTitle: async () => {} },
-    input.instanceConfig,
-    { reindexChat: () => Promise.resolve() },
-    noopReindexDispatch(),
+  return buildRunExecutionService({
+    tenantDb: input.tenantDb,
+    compaction: input.compaction ?? noopCompaction,
+    titles: { maybeGenerateTitle: async () => {} },
+    instanceConfig: input.instanceConfig,
+    searchIndex: { reindexChat: () => Promise.resolve() },
+    reindexDispatch: noopReindexDispatch(),
     knowledgeResolver,
-    noopSkillCatalog(),
-    noopEmbedDispatch(),
-    noopQueryEmbedder(),
-    compileTestPermissionPolicy(getRegisteredToolIds()),
-    input.models,
-    new SystemPromptsService(),
-    { resolvePromptUser: () => Promise.resolve(undefined) },
-    { resolve: () => Promise.resolve([]) },
-    { snapshotCandidates: () => [] },
-    memory,
-    digest,
-    new AttemptStagedContextService(input.instanceConfig, memory, digest),
-  );
+    skillCatalog: noopSkillCatalog(),
+    embedDispatch: noopEmbedDispatch(),
+    queryEmbedder: noopQueryEmbedder(),
+    permissionPolicy: compileTestPermissionPolicy(getRegisteredToolIds()),
+    models: input.models,
+    systemPrompts: new SystemPromptsService(),
+    personalization: { resolvePromptUser: () => Promise.resolve(undefined) },
+    knowledgeCandidates: { resolve: () => Promise.resolve([]) },
+    mcpRuntime: { snapshotCandidates: () => [] },
+    memory: new MemoryService(input.tenantDb),
+    recencyDigest: new RecencyDigestService(input.tenantDb),
+  });
 }

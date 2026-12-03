@@ -63,10 +63,8 @@ import { noopQueryEmbedder } from '../../search/chat-search-query-embedder.stub'
 import { SearchIndexService } from '../../search/search-index.service';
 import { noopReindexDispatch } from '../../search/search-reindex-dispatch.stub';
 import { RecencyDigestService } from '../../chats/recency-digest.service';
-import {
-  AttemptStagedContextService,
-  RunExecutionService,
-} from '../../runs/run-execution.service';
+import { RunExecutionService } from '../../runs/run-execution.service';
+import { buildRunExecutionService } from '../../testing/run-execution-service-builder.test-fixture';
 import {
   RunEventsRepository,
   RunsRepository,
@@ -753,33 +751,26 @@ function service(options: ServiceOptions): RunExecutionService {
     computeBoundarySummary: () => Promise.resolve(null),
   };
 
-  const memory = new MemoryService(tenantDb);
-  const recencyDigest = new RecencyDigestService(tenantDb);
-
-  return new RunExecutionService(
+  return buildRunExecutionService({
     tenantDb,
     compaction,
-    { maybeGenerateTitle: async () => {} },
-    config,
-    new SearchIndexService(tenantDb),
-    noopReindexDispatch(),
+    titles: { maybeGenerateTitle: async () => {} },
+    instanceConfig: config,
+    searchIndex: new SearchIndexService(tenantDb),
+    reindexDispatch: noopReindexDispatch(),
     knowledgeResolver,
-    noopSkillCatalog(),
-    noopEmbedDispatch(),
-    noopQueryEmbedder(),
-    options.permissionPolicy,
+    skillCatalog: noopSkillCatalog(),
+    embedDispatch: noopEmbedDispatch(),
+    queryEmbedder: noopQueryEmbedder(),
+    permissionPolicy: options.permissionPolicy,
     models,
-    new SystemPromptsService(),
-    { resolvePromptUser: () => Promise.resolve(undefined) },
+    systemPrompts: new SystemPromptsService(),
+    personalization: { resolvePromptUser: () => Promise.resolve(undefined) },
     knowledgeCandidates,
-    { snapshotCandidates: () => [] },
-    memory,
-    recencyDigest,
-    new AttemptStagedContextService(config, memory, recencyDigest),
-    undefined,
-    undefined,
-    undefined,
-  );
+    mcpRuntime: { snapshotCandidates: () => [] },
+    memory: new MemoryService(tenantDb),
+    recencyDigest: new RecencyDigestService(tenantDb),
+  });
 }
 
 let sql!: Sql;
