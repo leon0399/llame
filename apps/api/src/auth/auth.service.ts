@@ -23,7 +23,7 @@ import { PasswordService } from './password.service';
 import type { User } from '../db/schema';
 import { PublicUserResponse } from '../users/public-user.response';
 import { toPublicUser, UsersService } from '../users/users.service';
-import { isRecord } from '@workspace/runtime-safety';
+import { pgErrorCode } from '../db/pg-error';
 
 export type SessionMetadata = {
   userAgent?: string;
@@ -291,7 +291,8 @@ function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
-// Postgres unique-violation SQLSTATE (postgres.js surfaces it as `error.code`).
+// Postgres unique-violation SQLSTATE. Drizzle wraps the postgres.js error, so
+// read the code through `pgErrorCode`, which also looks at `cause`.
 function isUniqueViolation(error: unknown): boolean {
-  return isRecord(error) && error.code === '23505';
+  return pgErrorCode(error) === '23505';
 }
