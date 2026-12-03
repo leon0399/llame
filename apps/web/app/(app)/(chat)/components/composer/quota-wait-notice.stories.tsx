@@ -1,10 +1,10 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { useState } from "react";
 import { expect, fn, userEvent, waitFor } from "storybook/test";
+import { vi } from "vitest";
 import { QuotaWaitNotice } from "./quota-wait-notice";
 
 const NOW = Date.parse("2026-11-19T09:00:00.000Z");
-const clock = fn(() => NOW);
 const stop = fn();
 const nextCandidate = fn();
 
@@ -27,10 +27,9 @@ const meta = {
   },
   beforeEach: () => {
     const original = Date.now;
-    clock.mockReturnValue(NOW);
     stop.mockClear();
     nextCandidate.mockClear();
-    Date.now = clock;
+    Date.now = () => NOW;
 
     return () => {
       Date.now = original;
@@ -112,6 +111,12 @@ export const RateLimited: Story = {
   },
 };
 
+/**
+ * The countdown ticks on `setTimeout` and reads `Date.now`, so fake both
+ * together: a real timer racing a mocked clock leaves a tick that fired early
+ * unrendered and the countdown stuck. Each tick advances the faked clock and
+ * fires exactly the timer the component scheduled.
+ */
 export const WakeTimeReached: Story = {
   args: {
     quota: {
@@ -120,12 +125,29 @@ export const WakeTimeReached: Story = {
       wakeAt: new Date(NOW + 2000).toISOString(),
     },
   },
+  beforeEach: () => {
+    vi.useFakeTimers({
+      now: NOW,
+      toFake: ["Date", "setTimeout", "clearTimeout"],
+    });
+
+    return () => {
+      vi.useRealTimers();
+    };
+  },
   play: async ({ canvas }) => {
+    const tick = async () => {
+      await waitFor(() => expect(vi.getTimerCount()).toBeGreaterThan(0));
+      await vi.advanceTimersByTimeAsync(1000);
+    };
+
     await expect(canvas.getByText(/in 2 seconds/)).toBeVisible();
-    clock.mockReturnValue(NOW + 1000);
-    await waitFor(() => expect(canvas.getByText(/in 1 second/)).toBeVisible());
-    clock.mockReturnValue(NOW + 2000);
+    await tick();
+    await expect(canvas.findByText(/in 1 second/)).resolves.toBeVisible();
+    await tick();
     await expect(canvas.findByText("Sending again…")).resolves.toBeVisible();
+    // user-event waits on setTimeout, so it needs the real one back.
+    vi.useRealTimers();
     await userEvent.click(
       canvas.getByRole("button", { name: "Stop waiting for quota reset" }),
     );
