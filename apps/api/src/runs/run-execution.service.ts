@@ -222,19 +222,7 @@ import {
   type QueryEmbedderPort,
 } from '../search/chat-search-query-embedder';
 
-import {
-  createCompactionCheckpointPart,
-  isRecencyDigestItem,
-} from '../chats/context-item-producers';
-
-import {
-  createRecencyDigestItem,
-  deriveRecencyDigestState,
-  readDigestPayload,
-  recencyDigestBaselineBody,
-} from '../chats/recency-digest-item';
-
-import { projectDigestEpochParts } from '../chats/recency-digest-replay';
+import { isRecencyDigestItem } from '../chats/context-item-producers';
 
 import {
   isContextItemPart,
@@ -434,7 +422,6 @@ import {
 
 import {
   RecencyDigestService,
-  type RecencyDigestResolution,
   type RecencyDigestResolver,
 } from '../chats/recency-digest.service';
 
@@ -511,6 +498,7 @@ import { AttemptInstructionFiles } from './execution/attempt-instruction-files.s
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 
 import { AttemptGitObservation } from './execution/attempt-git-observation.service';
+import { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
 
 import {
   RunSettlement,
@@ -544,6 +532,8 @@ export { AttemptInstructionFiles } from './execution/attempt-instruction-files.s
 export { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 
 export { AttemptGitObservation } from './execution/attempt-git-observation.service';
+
+export { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
 
 export { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -1323,6 +1313,7 @@ export class RunExecutionService {
     private readonly instructionFiles: AttemptInstructionFiles,
     private readonly skillActivation: AttemptSkillActivation,
     private readonly gitObservation: AttemptGitObservation,
+    private readonly compactionCheckpoints: CompactionCheckpoints,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1470,7 +1461,8 @@ export class RunExecutionService {
   async completeCompactionRun(
     input: CompactionCompletionInput,
   ): Promise<FinishRunResult> {
-    const digestCandidate = await this.resolveCompactionDigest(input);
+    const digestCandidate =
+      await this.compactionCheckpoints.resolveCompactionDigest(input);
 
     if (input.abortSignal.aborted) {
       return this.settleCompactionAbort(input);
@@ -1506,7 +1498,7 @@ export class RunExecutionService {
           fenced.cancelRequestedAt === null ? 'completed' : 'cancelled';
 
         if (status === 'completed' && input.summary !== undefined) {
-          await this.publishCompactionCheckpoint(
+          await this.compactionCheckpoints.publishCompactionCheckpoint(
             tx,
             {
               runId: input.runId,
@@ -1578,169 +1570,6 @@ export class RunExecutionService {
       expectedQueueIdentity: input.expectedQueueIdentity,
       runPayload: { status, message },
       error: { message },
-    });
-  }
-
-  private async resolveCompactionDigest(input: {
-    userId: string;
-    chatId: string;
-  }): Promise<RecencyDigestResolution | null> {
-    const enabled = await this.tenantDb.runAs(input.userId, (tx) =>
-      this.memory.getForOwnerForBinding(tx, input.userId),
-    );
-
-    if (!enabled.shareRecentChats) return null;
-
-    try {
-      return await this.recencyDigest.resolveCandidate(
-        input.userId,
-        input.chatId,
-      );
-    } catch {
-      this.logger.error('recency_digest_resolution_failed');
-
-      return null;
-    }
-  }
-
-  private async publishCompactionCheckpoint(
-    tx: Db,
-    input: {
-      runId: string;
-      chatId: string;
-      userId: string;
-      summary: CompactionSummary;
-      focus: string | null;
-    },
-    digestCandidate: RecencyDigestResolution | null,
-  ): Promise<void> {
-    const summary = input.summary;
-    const messages = new MessagesRepository(tx);
-    const chats = new ChatsRepository(tx);
-
-    if (
-      (await messages.findCheckpointByBoundary(
-        input.chatId,
-        input.userId,
-        summary.uptoSeq,
-      )) !== undefined
-    ) {
-      return;
-    }
-
-    await chats.touch(input.chatId, input.userId);
-    const sharing = await this.memory.getForOwnerForBinding(tx, input.userId);
-
-    const checkpoint = await messages.createCheckpoint({
-      chatId: input.chatId,
-      absorbedThroughSeq: summary.uptoSeq,
-      part: createCompactionCheckpointPart(summary.summary, input.focus),
-      usage: summary.usage,
-    });
-
-    await this.publishCheckpointDigestCompanion(tx, {
-      runId: input.runId,
-      chatId: input.chatId,
-      userId: input.userId,
-      checkpointId: checkpoint.id,
-      throughSeq: summary.uptoSeq,
-      enabled: sharing.shareRecentChats,
-      candidate: digestCandidate,
-    });
-
-    await this.resetWorkspaceCheckpointEpoch({
-      tx,
-      chatId: input.chatId,
-      userId: input.userId,
-      checkpointId: checkpoint.id,
-    });
-  }
-
-  private async publishCheckpointDigestCompanion(
-    tx: Db,
-    input: {
-      runId: string;
-      chatId: string;
-      userId: string;
-      checkpointId: string;
-      throughSeq: number;
-      enabled: boolean;
-      candidate: RecencyDigestResolution | null;
-    },
-  ): Promise<void> {
-    const messages = new MessagesRepository(tx);
-
-    const previousCheckpoint = await messages.findActiveCheckpoint(
-      input.chatId,
-      input.userId,
-      { beforeSeq: input.throughSeq },
-    );
-
-    const effective = await messages.findEffectiveContextMessages(
-      input.chatId,
-      input.userId,
-      {
-        throughSeq: input.throughSeq,
-        ...(previousCheckpoint !== undefined && {
-          checkpointId: previousCheckpoint.id,
-        }),
-      },
-    );
-
-    const state = deriveRecencyDigestState(
-      projectDigestEpochParts(
-        effective.flatMap(({ parts }) => parts),
-        previousCheckpoint
-          ? { kind: 'checkpoint', checkpointId: previousCheckpoint.id }
-          : { kind: 'origin', chatId: input.chatId },
-      ),
-    );
-
-    const oldBaseline = state.baseline;
-
-    const oldPayload =
-      oldBaseline === undefined ? undefined : readDigestPayload(oldBaseline);
-
-    const carried =
-      oldPayload?.kind === 'baseline' && oldBaseline !== undefined
-        ? {
-            announced: oldPayload.announced,
-            body: recencyDigestBaselineBody(oldBaseline),
-          }
-        : undefined;
-
-    const fresh =
-      input.enabled && input.candidate !== null
-        ? {
-            announced: input.candidate.announced,
-            body: this.recencyDigest.renderBaseline(input.candidate),
-          }
-        : undefined;
-
-    const snapshot = fresh ?? carried;
-
-    if (snapshot === undefined) return;
-
-    await messages.create({
-      chatId: input.chatId,
-      role: 'user',
-      senderUserId: null,
-      parts: [
-        createRecencyDigestItem({
-          runId: input.runId,
-          payload: {
-            version: 1,
-            kind: 'baseline',
-            announced: snapshot.announced,
-            association: {
-              kind: 'checkpoint',
-              checkpointId: input.checkpointId,
-            },
-          },
-          body: snapshot.body,
-        }),
-      ],
-      attachments: [],
     });
   }
 
@@ -7229,10 +7058,11 @@ export class RunExecutionService {
       }
     }
 
-    const digestCandidate = await this.resolveCompactionDigest({
-      userId: input.run.userId,
-      chatId: input.run.chatId,
-    });
+    const digestCandidate =
+      await this.compactionCheckpoints.resolveCompactionDigest({
+        userId: input.run.userId,
+        chatId: input.run.chatId,
+      });
 
     const quote = await this.newestOwnerQuote(input.run, rows);
 
@@ -7248,7 +7078,7 @@ export class RunExecutionService {
           throw new Error('Cannot publish an empty boundary summary.');
         }
 
-        return this.publishCheckpointInTransaction(tx, {
+        return this.compactionCheckpoints.publishCheckpointInTransaction(tx, {
           run: input.run,
           attemptId: input.attemptId,
           summary: { ...summary, uptoSeq: reply.seq },
@@ -8233,7 +8063,7 @@ export class RunExecutionService {
     let request = estimated;
 
     if (summary !== undefined && summary !== null) {
-      await this.publishPreStepCompaction({
+      await this.compactionCheckpoints.publishPreStepCompaction({
         run: input.run,
         attemptId: input.attemptId,
         summary,
@@ -8364,183 +8194,6 @@ export class RunExecutionService {
         ),
       ),
     };
-  }
-
-  /** Publish a checkpoint and its epoch state in one transaction before dispatch. */
-  private async publishPreStepCompaction(input: {
-    run: ExecuteRunInput;
-    attemptId: string;
-    summary: CompactionSummary;
-    model: SystemModelCatalogEntry;
-    workspaceRoot: string | undefined;
-    quotaRequest?: QuotaRequestState;
-  }): Promise<void> {
-    const digestCandidate = await this.resolveCompactionDigest({
-      userId: input.run.userId,
-      chatId: input.run.chatId,
-    });
-
-    await this.tenantDb.runAs(input.run.userId, (tx) =>
-      this.publishCheckpointInTransaction(tx, { ...input, digestCandidate }),
-    );
-  }
-
-  private async publishCheckpointInTransaction(
-    tx: Db,
-    input: {
-      run: ExecuteRunInput;
-      attemptId: string;
-      summary: CompactionSummary;
-      focus?: string | null;
-      model: SystemModelCatalogEntry;
-      workspaceRoot: string | undefined;
-      digestCandidate: RecencyDigestResolution | null;
-      quotaRequest?: QuotaRequestState;
-    },
-  ): Promise<string> {
-    // Keep the write fence first: delivery takes the Run lock before the Chat
-    // lock, so reversing this order can deadlock against a concurrent delivery.
-    const fenced = await new RunsRepository(tx).updateForAttempt(
-      input.run.runId,
-      input.run.userId,
-      input.attemptId,
-      { activeAttemptId: input.attemptId },
-    );
-
-    if (!fenced) {
-      throw new ModelContextExecutionError(
-        `Run ${input.run.runId} was reclaimed before checkpoint publication.`,
-      );
-    }
-
-    await this.runSettlement.appendQuotaRecovered(
-      tx,
-      input.run.runId,
-      input.quotaRequest,
-    );
-
-    const messagesRepo = new MessagesRepository(tx);
-    const chatsRepo = new ChatsRepository(tx);
-    const chat = await chatsRepo.touch(input.run.chatId, input.run.userId);
-
-    // The digest binding follows the Chat lock to preserve the chats-before-memory order.
-    const shareRecentChats = await this.memory.getForOwnerForBinding(
-      tx,
-      input.run.userId,
-    );
-
-    // This boundary read decides which publisher won the same-boundary race.
-    const existing = await messagesRepo.findCheckpointByBoundary(
-      input.run.chatId,
-      input.run.userId,
-      input.summary.uptoSeq,
-    );
-
-    if (existing !== undefined) return existing.id;
-
-    const checkpoint = await messagesRepo.createCheckpoint({
-      chatId: input.run.chatId,
-      absorbedThroughSeq: input.summary.uptoSeq,
-      part: createCompactionCheckpointPart(
-        input.summary.summary,
-        input.focus ?? null,
-      ),
-      usage: input.summary.usage,
-    });
-
-    await this.rebakeCheckpointEpoch({
-      tx,
-      run: input.run,
-      chat,
-      checkpointId: checkpoint.id,
-      throughSeq: input.summary.uptoSeq,
-      model: input.model,
-      attemptId: input.attemptId,
-      workspaceRoot: input.workspaceRoot,
-      shareRecentChats,
-      digestCandidate: input.digestCandidate,
-    });
-
-    return checkpoint.id;
-  }
-
-  /** Re-bake skill, Workspace, and rail snapshot state for a new checkpoint. */
-  private async rebakeCheckpointEpoch(input: {
-    tx: Db;
-    run: ExecuteRunInput;
-    chat: Chat | undefined;
-    checkpointId: string;
-    throughSeq: number;
-    model: SystemModelCatalogEntry;
-    attemptId: string;
-    workspaceRoot: string | undefined;
-    shareRecentChats: ResolvedMemorySettings;
-    digestCandidate: RecencyDigestResolution | null;
-  }): Promise<void> {
-    const chatsRepo = new ChatsRepository(input.tx);
-
-    const skillState =
-      input.chat === undefined
-        ? undefined
-        : this.attemptSkillCatalogs.resolveSkillTurnState({
-            run: input.run,
-            chat: input.chat,
-            model: input.model,
-            attemptId: input.attemptId,
-            workspaceRoot: input.workspaceRoot,
-            latestCheckpointId: input.checkpointId,
-          });
-
-    await this.publishCheckpointDigestCompanion(input.tx, {
-      runId: input.run.runId,
-      chatId: input.run.chatId,
-      userId: input.run.userId,
-      checkpointId: input.checkpointId,
-      throughSeq: input.throughSeq,
-      enabled: input.shareRecentChats.shareRecentChats,
-      candidate: input.digestCandidate,
-    });
-
-    if (skillState?.freeze !== undefined) {
-      await chatsRepo.setSkillCatalogBaseline({
-        chatId: input.run.chatId,
-        ownerUserId: input.run.userId,
-        baseline: skillState.freeze.baseline,
-        rebakedFrom: input.checkpointId,
-      });
-    }
-
-    if (skillState?.told !== undefined) {
-      await chatsRepo.updateSkillCatalogTold(
-        input.run.chatId,
-        input.run.userId,
-        [...skillState.told],
-      );
-    }
-
-    if (input.chat !== undefined) {
-      await this.resetWorkspaceCheckpointEpoch({
-        tx: input.tx,
-        chatId: input.run.chatId,
-        userId: input.run.userId,
-        checkpointId: input.checkpointId,
-      });
-    }
-  }
-
-  private async resetWorkspaceCheckpointEpoch(input: {
-    tx: Db;
-    chatId: string;
-    userId: string;
-    checkpointId: string;
-  }): Promise<void> {
-    await new WorkspaceBindingRepository(input.tx).setTold({
-      chatId: input.chatId,
-      ownerUserId: input.userId,
-      told: null,
-      toldFrom: input.checkpointId,
-      clearDetachReason: false,
-    });
   }
 
   /**
