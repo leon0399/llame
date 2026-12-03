@@ -1,5 +1,3 @@
-import { setTimeout as delay } from 'node:timers/promises';
-
 import { isRecord } from '@workspace/runtime-safety';
 
 import {
@@ -12,20 +10,12 @@ import { systemReadTool } from '../tools/registry';
 import { NativeFilesRepository } from './native-files-repository';
 
 import {
-  INTERRUPT_ABORT_REASON,
   newSegmentControl,
   RunAbortRegistry,
   type RunSegmentRegistrar,
 } from './run-abort-registry';
 
-import {
-  abortedByInterrupt,
-  closedTelemetry,
-  deliverPendingSteering,
-  type BoundaryDelivery,
-  type DeliveredBoundary,
-  type FirstEpochBaselines,
-} from './segment-delivery';
+import { type DeliveredBoundary } from './segment-delivery';
 
 import { effortFor } from '../models/model-selection';
 
@@ -68,7 +58,6 @@ import {
   type Message,
   type ModelToolDeclaration,
   type Run,
-  type AwaitingQuota,
   type TurnToolAvailabilityEntry,
   type RunOrigin,
   type PermissionDecision,
@@ -100,18 +89,15 @@ import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
 
 import { ProviderFailure } from '../models/provider-failure';
 
-import type { ProviderFailureSuperseded } from '../models/provider-failure';
-
 import type { SupersededModelOutput } from './superseded-output';
 
+import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 
 import {
   discardedJobNoticeIds,
   sourceSegmentJobNoticeIds,
 } from './job-notice-recovery';
-
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 
 import { compactionQuotaWait } from '../compaction/compaction-quota-wait';
 
@@ -169,18 +155,13 @@ import {
 
 import { createProviderFailureItem } from '../chats/provider-failure-notice';
 
-import { type StoppedCall } from '../chats/interrupted-notice';
-
 import {
   continueStateFromEvents,
   continueStepOffset,
   type ContinueState,
 } from '../chats/continue-projection';
 
-import {
-  boundaryStepBudgetUsed,
-  readCompactionStepBudget,
-} from './compaction-step-budget';
+import { readCompactionStepBudget } from './compaction-step-budget';
 
 import { createAssistantPartCollector } from './assistant-transcript';
 
@@ -245,8 +226,6 @@ import {
 } from './tool-settlement';
 
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-
-import { RunRowFenceRepository } from './run-row-fence.repository';
 
 import {
   IN_RUN_CONTEXT_PRODUCER,
@@ -401,8 +380,6 @@ import { AttemptSettlement } from './execution/attempt-settlement.service';
 
 import { RunSettlement } from './execution/run-settlement.service';
 
-import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
-
 import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
 
 import { requestMessages } from './execution/request-messages';
@@ -415,6 +392,12 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { ToolExecution, callAbortSignal } from './execution/tool-execution';
+import {
+  CallDelivery,
+  type CallDeps,
+  type CallScope,
+} from './execution/call-delivery';
+import { CallSendSettlement } from './execution/call-send-settlement';
 import { ProgressLog } from './execution/progress-log';
 import { ToolLifecycle } from './execution/tool-lifecycle';
 import { ToolTermination } from './execution/tool-termination';
@@ -784,6 +767,21 @@ export type AttemptRun = {
   result: ModelStreamResult;
   nextCall: () => Promise<AttemptRun> | undefined;
 };
+
+/** What a send that failed after its started calls hands the next call. */
+export type PendingFailedSend = {
+  readonly failure?: ProviderFailure;
+  readonly cut?: FailedSendCut;
+};
+
+/** Starts one model call of the attempt; the continuations of a call re-enter it. */
+export type CallStream = (
+  callMessages: PreparedExecutionContext['messages'],
+  stepBase: number,
+  requestRetriesUsed?: number,
+  skipInitialContextPreparation?: boolean,
+  pendingFailedSend?: PendingFailedSend,
+) => Promise<AttemptRun>;
 
 /**
  * The dispatch found a cancellation recorded on the Run: no request of this
@@ -2759,15 +2757,39 @@ export class RunExecutionService {
       });
     };
 
-    const callStream = async (
+    const callDeps: CallDeps = {
+      state,
+      input,
+      attemptId,
+      effort,
+      execution,
+      progress,
+      tools,
+      termination,
+      tenantDb: this.tenantDb,
+      instanceConfig: this.instanceConfig,
+      compactionBoundary: this.compactionBoundary,
+      postTurnWork: this.postTurnWork,
+      attemptSettlement: this.attemptSettlement,
+      runSettlement: this.runSettlement,
+      runSuspension: this.runSuspension,
+      buildAssistantTelemetry,
+      applyFailedSendCut,
+      applyCompactionFailure: (failure) => {
+        this.applyCompactionFailure({
+          failure,
+          assistantPartCollector: state.collector,
+          disableAutomaticCompaction: progress.disableAutomaticCompaction,
+        });
+      },
+    };
+
+    const callStream: CallStream = async (
       callMessages: typeof messages,
       stepBase: number,
       requestRetriesUsed = 0,
       skipInitialContextPreparation = false,
-      pendingFailedSend?: {
-        readonly failure?: ProviderFailure;
-        readonly cut?: FailedSendCut;
-      },
+      pendingFailedSend?: PendingFailedSend,
     ): Promise<AttemptRun> => {
       const partsBefore = state.collector.parts().length;
 
@@ -2821,9 +2843,23 @@ export class RunExecutionService {
         this.segmentAborts?.endSegment(input.runId, callControl);
       };
 
-      const stoppedByInterrupt = (): boolean =>
-        callSegment.signal.reason === INTERRUPT_ABORT_REASON &&
-        !input.abortSignal?.aborted;
+      const callScope: CallScope = {
+        callState,
+        callMessages,
+        stepBase,
+        partsBefore,
+        callSignal,
+        closeSegment,
+        callStream,
+      };
+
+      const delivery = new CallDelivery(callDeps, callScope);
+
+      const sendSettlement = new CallSendSettlement(
+        callDeps,
+        callScope,
+        delivery,
+      );
 
       const switchedSend = async (
         failure: ProviderFailure,
@@ -2839,177 +2875,6 @@ export class RunExecutionService {
 
         if (switched === undefined) return false;
         callState.setNextCall(() => Promise.resolve(switched));
-
-        return true;
-      };
-
-      // The stop is a delivery with cause `interrupt` (run-steering D4): the
-      // reply closes `aborted`, and the Run stays live on the delivered
-      // message. An item the owner withdrew in the meantime continues the same
-      // reply, from what the stopped call left in the transcript.
-      // One fenced delivery of the pending items; a delivery moves the next
-      // call onto the delivered message. Other outcomes go back to the caller.
-      const deliverAtBoundary = async (
-        modelCompleted: {
-          usage?: unknown;
-          finishReason: unknown;
-          telemetry: AssistantTurnTelemetry;
-        },
-        extra: {
-          stoppedCalls?: Array<StoppedCall>;
-          baselines?: FirstEpochBaselines;
-          finalAnswer?: true;
-          /** The cut this boundary delivery closes (D4/D6). */
-          superseded?: SupersededModelOutput;
-        },
-      ): Promise<BoundaryDelivery['kind'] | 'quota'> => {
-        const { telemetry } = modelCompleted;
-
-        const boundaryCompaction =
-          state.stopCause === 'delivery' ||
-          state.stopCause === 'compact' ||
-          state.automaticCompactionAtBoundary ||
-          extra.stoppedCalls !== undefined
-            ? await this.compactionBoundary.prepareQuotaBoundary({
-                resumeAt: 'boundary',
-                quotaParts: () => state.collector.parts(),
-                quotaAssistantTurn: () => ({
-                  chatId: input.chatId,
-                  inReplyTo: input.userMessage.id,
-                  parts: state.collector.parts(),
-                  telemetry,
-                }),
-                ...(extra.stoppedCalls !== undefined && {
-                  quotaStoppedCalls: extra.stoppedCalls,
-                }),
-                quotaRequest: state.quotaRequest,
-                run: input,
-                attemptId,
-                context: attemptContext,
-                prepared,
-                effort,
-                media,
-                workspaceRoot,
-                replyParts: state.collector
-                  .parts()
-                  .slice(continued?.parts.length ?? 0),
-                keptPartCount: continued?.parts.length ?? 0,
-                stepBudgetUsed: boundaryStepBudgetUsed({
-                  stepBudgetOffset,
-                  stepBase,
-                  stepsStarted: callState.stepsStarted,
-                  wakeStepOffset,
-                }),
-                ...((state.stopCause === 'compact' ||
-                  state.automaticCompactionAtBoundary) && {
-                  ...(state.stopCause !== 'delivery' && {
-                    compactionSet: { ids: [], focus: null },
-                  }),
-                  automatic: true as const,
-                }),
-                ...extra,
-              })
-            : undefined;
-
-        if (boundaryCompaction === 'quota') {
-          state.recordStopCause('quota');
-
-          return 'quota';
-        }
-
-        if (input.abortSignal?.aborted) return 'cancelled';
-
-        const boundary = await retryAbortedTransaction(() =>
-          this.tenantDb.runAs(input.userId, (tx) =>
-            deliverPendingSteering(tx, {
-              run: { runId: input.runId, userId: input.userId },
-              attemptId,
-              modelCompleted,
-              live: {
-                chatId: input.chatId,
-                inReplyTo: input.userMessage.id,
-                parts: state.collector.parts(),
-                telemetry,
-              },
-              models: this.instanceConfig.config.models,
-              deadWorkerAfterSeconds: workerDeadAfterSeconds(
-                this.instanceConfig.config,
-              ),
-              boundaryCompaction,
-              ...extra,
-            }),
-          ),
-        );
-
-        if (
-          boundary.kind === 'nothing-pending' &&
-          (state.stopCause === 'compact' || state.automaticCompactionAtBoundary)
-        ) {
-          state.markCompactionDisabled();
-        }
-
-        this.applyCompactionFailure({
-          failure:
-            boundary.kind === 'nothing-pending' &&
-            boundary.compactionFailed === true &&
-            state.stopCause !== 'compact' &&
-            !state.automaticCompactionAtBoundary
-              ? 'manual'
-              : undefined,
-          assistantPartCollector: state.collector,
-          disableAutomaticCompaction: progress.disableAutomaticCompaction,
-        });
-
-        state.clearAutomaticCompactionAtBoundary();
-
-        if (boundary.kind === 'delivered') {
-          await this.postTurnWork.afterAssistantTurn(
-            boundary.closedReply,
-            input.userId,
-            closedTelemetry(boundary, telemetry),
-          );
-          callState.setNextCall(() => startDelivered(boundary));
-        }
-
-        return boundary.kind;
-      };
-
-      const continueAfterWait = async (
-        finishReason: TurnTelemetry['finishReason'],
-        segmentSteps: number,
-      ): Promise<boolean> => {
-        const boundary = await deliverAtBoundary(
-          {
-            finishReason,
-            telemetry: buildAssistantTelemetry(
-              finishReason,
-              turnStatusForTerminalRun('completed'),
-              segmentSteps,
-            ),
-          },
-          {},
-        );
-
-        if (boundary === 'delivered' || boundary === 'quota') return true;
-
-        if (boundary === 'cancelled') return false;
-
-        if (boundary === 'fenced') throw new RunNotRunnableError(input.runId);
-
-        const produced = projectStoredReplyParts(
-          state.collector.parts().slice(partsBefore),
-          {
-            privateParts: true,
-            toolCallIds: attemptContext.toolCallIds,
-            mediaKey: (index) => continuedMediaKey(partsBefore + index),
-          },
-        );
-
-        mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-        state.resetInRunItems();
-        callState.setNextCall(() =>
-          callStream([...callMessages, ...produced.messages], segmentSteps),
-        );
 
         return true;
       };
@@ -3161,7 +3026,7 @@ export class RunExecutionService {
         if (cause === 'delivery' || state.automaticCompactionAtBoundary) {
           state.recordStopCause(cause);
 
-          const boundaryKind = await deliverAtBoundary(
+          const boundaryKind = await delivery.deliverAtBoundary(
             {
               // The reply closes with the cut, so `discardedSend` already
               // makes its usage incomplete; the failed send reported no
@@ -3308,340 +3173,6 @@ export class RunExecutionService {
         await settleFailedSend(cut, finishReason);
       };
 
-      const deliverInterrupt = async (): Promise<void> => {
-        progress.flushDeltas();
-        await state.deltaWrites;
-        await Promise.all(tools.lateMcpWrites);
-        const segmentSteps = stepBase + Math.max(callState.stepsStarted, 1);
-
-        if (state.progressWriteFailed) {
-          await this.attemptSettlement.settleProgressWriteFailure({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error', segmentSteps),
-          });
-
-          return;
-        }
-
-        // An interrupt ends the wait for a failed send's calls: the reply this
-        // delivery closes keeps the cut and the notice, and names the cut (D6).
-        const cut = await applyFailedSendCut();
-
-        state.collector.markInterrupted();
-
-        const closing = abortedByInterrupt(
-          buildAssistantTelemetry(null, 'aborted', segmentSteps),
-        );
-
-        const boundaryKind = await deliverAtBoundary(
-          { finishReason: null, telemetry: closing },
-          {
-            stoppedCalls: [...tools.stoppedCalls],
-            superseded: cut?.superseded,
-          },
-        );
-
-        if (boundaryKind === 'nothing-pending') {
-          callState.setNextCall(() => {
-            // The settled calls carry their results, and the projection leaves
-            // out the reasoning part the stop cut. The delivery wrote nothing,
-            // so the cut this call ended still owes its event to the next
-            // request's first step (D4/D6).
-            const produced = projectStoredReplyParts(
-              state.collector.parts().slice(partsBefore),
-              {
-                privateParts: true,
-                toolCallIds: attemptContext.toolCallIds,
-                mediaKey: (partIndex) =>
-                  continuedMediaKey(partsBefore + partIndex),
-              },
-            );
-
-            mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-            state.resetInRunItems();
-
-            return callStream(
-              [...callMessages, ...produced.messages],
-              segmentSteps,
-              0,
-              false,
-              { cut },
-            );
-          });
-        } else if (boundaryKind === 'cancelled') {
-          // The items stay pending; preserve explicit cancellation, and classify aborts.
-          const status = input.abortSignal?.aborted
-            ? classifyAbortedRun(input.abortSignal)
-            : 'cancelled';
-
-          const message = input.abortSignal?.aborted
-            ? abortedRunMessage(status, input.abortSignal)
-            : 'Run was cancelled.';
-
-          const telemetry = buildAssistantTelemetry(
-            null,
-            'aborted',
-            segmentSteps,
-          );
-
-          await this.settleTerminalRun({
-            userId: input.userId,
-            runId: input.runId,
-            status,
-            attemptId,
-            telemetry,
-            assistantTurn: {
-              chatId: input.chatId,
-              inReplyTo: input.userMessage.id,
-              parts: state.collector.parts(),
-              telemetry,
-            },
-            runPayload: { status, message },
-            error: { message },
-            superseded: cut?.superseded,
-          });
-        }
-      };
-
-      const settlePendingAbort = async (
-        cancelRequested: boolean,
-      ): Promise<boolean> => {
-        if (!cancelRequested && stoppedByInterrupt()) {
-          // The delivery is recorded once: it reports whether it ran, so a
-          // Stop that lands while it is in flight cannot make the caller
-          // settle the same step a second time.
-          const delivered = await state.settleInterruptOnce(async () => {
-            await termination.settleOnInterrupt();
-
-            if (input.abortSignal?.aborted) return false;
-            await deliverInterrupt();
-
-            return true;
-          });
-
-          if (delivered) return true;
-        }
-
-        if (state.parentAbortSettlement) {
-          await state.parentAbortSettlement;
-
-          return true;
-        }
-
-        return false;
-      };
-
-      const settleAbortedSend = async (
-        cancelRequested: boolean,
-      ): Promise<void> => {
-        if (await settlePendingAbort(cancelRequested)) return;
-
-        if (cancelRequested || input.abortSignal?.aborted) {
-          const status = classifyAbortedRun(input.abortSignal);
-
-          const message = abortedRunMessage(status, input.abortSignal);
-
-          const telemetry = buildAssistantTelemetry(null, 'aborted');
-          await this.settleTerminalRun({
-            userId: input.userId,
-            runId: input.runId,
-            status,
-            attemptId,
-            telemetry,
-            assistantTurn: {
-              chatId: input.chatId,
-              inReplyTo: input.userMessage.id,
-              parts: state.collector.parts(),
-              telemetry,
-            },
-            runPayload: { status, message },
-            error: { message },
-          });
-        }
-      };
-
-      const recoverSupersededSend = async (
-        failure: ProviderFailure,
-        superseded: ProviderFailureSuperseded,
-      ): Promise<void> => {
-        try {
-          state.recordStopCause('superseded');
-          progress.flushDeltas();
-          await state.deltaWrites;
-
-          if (state.progressWriteFailed) {
-            await this.attemptSettlement.settleProgressWriteFailure({
-              userId: input.userId,
-              runId: input.runId,
-              attemptId,
-              telemetry: buildAssistantTelemetry(null, 'error'),
-            });
-
-            return;
-          }
-
-          state.markSendDiscarded();
-
-          const retainedParts = state.collector
-            .parts()
-            .slice(0, state.step.modelOutputStart);
-
-          state.resetCollector();
-          state.collector.seed(retainedParts);
-          state.rewindToStepStart();
-          state.cursors.reset();
-          state.resetInRunItems();
-
-          progress.persistFencedModelEvent('model.superseded', {
-            fromSequence: state.step.startSequence,
-            step: state.currentStepNumber,
-          });
-          progress.persistFencedModelEvent('model.retrying', {
-            code: failure.code,
-            retry: superseded.retry,
-            delayMs: superseded.delayMs,
-          });
-          await state.deltaWrites;
-
-          if (state.progressWriteFailed) {
-            await this.attemptSettlement.settleProgressWriteFailure({
-              userId: input.userId,
-              runId: input.runId,
-              attemptId,
-              telemetry: buildAssistantTelemetry(null, 'error'),
-            });
-
-            return;
-          }
-
-          await delay(superseded.delayMs, undefined, {
-            signal: callSignal,
-          }).catch(noop);
-
-          const current = await this.tenantDb.runAs(input.userId, (tx) =>
-            new RunRowFenceRepository(tx).lockForDelivery(
-              input.runId,
-              input.userId,
-              attemptId,
-            ),
-          );
-
-          if (current === undefined) return;
-
-          const cancelRequested = current.cancelRequestedAt !== null;
-
-          if (callSignal?.aborted || cancelRequested) {
-            await settleAbortedSend(cancelRequested);
-
-            return;
-          }
-
-          callState.setNextCall(async () => {
-            const produced = projectStoredReplyParts(
-              state.collector.parts().slice(partsBefore),
-              {
-                privateParts: true,
-                toolCallIds: attemptContext.toolCallIds,
-                mediaKey: (index) => continuedMediaKey(partsBefore + index),
-              },
-            );
-
-            mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-
-            return callStream(
-              [...callMessages, ...produced.messages],
-              state.currentStepNumber,
-              superseded.retry,
-              true,
-            );
-          });
-
-          return;
-        } finally {
-          state.endWorkspaceAttempt();
-          termination.unwatchParentAbort();
-          closeSegment();
-        }
-      };
-
-      const suspendQuotaSend = async (
-        awaiting: AwaitingQuota,
-      ): Promise<void> => {
-        state.recordStopCause('quota');
-        progress.flushDeltas();
-        await state.deltaWrites;
-
-        if (state.progressWriteFailed) {
-          await this.attemptSettlement.settleProgressWriteFailure({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error'),
-          });
-
-          return;
-        }
-
-        const parts = state.collector.parts();
-        const retainedParts = parts.slice(0, state.step.modelOutputStart);
-
-        if (parts.length > retainedParts.length) {
-          state.markSendDiscarded();
-          progress.persistFencedModelEvent('model.superseded', {
-            fromSequence: state.step.startSequence,
-            step: state.currentStepNumber,
-          });
-          await state.deltaWrites;
-
-          if (state.progressWriteFailed)
-            throw new Error('The quota supersession could not be recorded.');
-        }
-
-        state.resetCollector();
-        state.collector.seed(retainedParts);
-        state.rewindToStepStart();
-
-        const suspended = await this.runSuspension
-          .waitService()
-          .suspendForQuota({
-            runId: input.runId,
-            chatId: input.chatId,
-            userId: input.userId,
-            attemptId,
-            awaiting,
-            parts: retainedParts,
-            steps: {},
-            // The steps this Run completed before the failed send. The step that
-            // failed never counted against the cap, and a Continue Run's kept
-            // steps are only display numbering.
-            stepBudgetUsed:
-              stepBudgetOffset +
-              wakeStepOffset +
-              stepBase +
-              Math.max(callState.stepsStarted - 1, 0),
-          });
-
-        if (suspended.kind === 'ready') {
-          const telemetry = buildAssistantTelemetry(null, 'aborted');
-          await this.settleTerminalRun({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            status: 'cancelled',
-            telemetry,
-            assistantTurn: {
-              chatId: input.chatId,
-              inReplyTo: input.userMessage.id,
-              parts: retainedParts,
-              telemetry,
-            },
-            runPayload: { status: 'cancelled' },
-          });
-        }
-      };
-
       state.recordStopCause(undefined);
 
       try {
@@ -3681,12 +3212,12 @@ export class RunExecutionService {
             callState.setNextCall(next);
           },
           responseMessages: async () => (await result.response).messages,
-          deliverAtBoundary,
-          continueAfterWait,
+          deliverAtBoundary: delivery.deliverAtBoundary,
+          continueAfterWait: delivery.continueAfterWait,
           decideFailedSend,
-          settlePendingAbort,
-          recoverSupersededSend,
-          suspendQuotaSend,
+          settlePendingAbort: sendSettlement.settlePendingAbort,
+          recoverSupersededSend: sendSettlement.recoverSupersededSend,
+          suspendQuotaSend: sendSettlement.suspendQuotaSend,
         };
 
         const result = client.streamText({
