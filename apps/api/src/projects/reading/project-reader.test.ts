@@ -15,17 +15,20 @@ import { splitSourceLines } from '@workspace/native-file-tools';
 import { isString } from '@workspace/runtime-safety';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Project } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { readAcceptsScheme, readLocatorSchemes } from '../tools/native-files';
-import { type ToolContext, type ToolResult } from '../tools/types';
+import { type Project } from '../../db/schema';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import {
+  readAcceptsScheme,
+  readLocatorSchemes,
+} from '../../tools/native-files';
+import { type ToolContext, type ToolResult } from '../../tools/types';
 import {
   renderProjectListing,
   type ProjectRepositoryView,
-} from './project-document';
-import { ProjectDiscoveryRepository } from './project-discovery.repository';
+} from '../project-document';
+import { ProjectDiscoveryRepository } from '../discovery/project-discovery.repository';
 import { readProjectResource } from './project-reader';
-import { ProjectsRepository } from './projects-repository';
+import { ProjectsRepository } from '../projects-repository';
 
 const OWNER = 'owner-1';
 const PROJECT_ID = '0f8e2c1a-1b2c-4d3e-8f90-a1b2c3d4e5f6';

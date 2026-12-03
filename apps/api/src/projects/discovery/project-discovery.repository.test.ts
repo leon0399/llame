@@ -15,8 +15,8 @@
 
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type CheckoutKind } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+import { type CheckoutKind } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 import { ProjectDiscoveryRepository } from './project-discovery.repository';
 
 const OWNER = 'owner-1';

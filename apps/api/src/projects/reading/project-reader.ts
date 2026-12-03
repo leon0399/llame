@@ -24,13 +24,16 @@ import {
   type ReadTarget,
 } from '@workspace/native-file-tools';
 
-import { type Db } from '../db/tenant-db.service';
-import { nativeErrorResult, selectInMemoryText } from '../tools/text-selection';
-import { type ToolContext, type ToolResult } from '../tools/types';
-import { renderProjectDetail, renderProjectListing } from './project-document';
-import { ProjectDiscoveryRepository } from './project-discovery.repository';
+import { type Db } from '../../db/tenant-db.service';
+import {
+  nativeErrorResult,
+  selectInMemoryText,
+} from '../../tools/text-selection';
+import { type ToolContext, type ToolResult } from '../../tools/types';
+import { renderProjectDetail, renderProjectListing } from '../project-document';
+import { ProjectDiscoveryRepository } from '../discovery/project-discovery.repository';
 import { parseProjectLocator, type ProjectLocator } from './project-locator';
-import { ProjectsRepository } from './projects-repository';
+import { ProjectsRepository } from '../projects-repository';
 
 export async function readProjectResource(
   context: ToolContext,

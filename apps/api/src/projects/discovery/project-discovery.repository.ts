@@ -28,13 +28,13 @@ import {
   projectRepositories,
   projects,
   repositories,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 import {
   type ProjectCheckoutView,
   type ProjectListingRecord,
   type ProjectRepositoryView,
-} from './project-document';
+} from '../project-document';
 
 /** One projected row: the repository's view fields and its nullable checkout. */
 type LinkedRepositoryRow = Omit<ProjectRepositoryView, 'checkouts'> & {

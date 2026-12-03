@@ -14,7 +14,7 @@ import {
   type ProjectRepositoryIsolation,
 } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { defaultTargetProblem } from './default-target';
+import { defaultTargetProblem } from './defaults/default-target';
 import {
   ProjectLinksRepository,
   type ProjectLinkWithDefaults,

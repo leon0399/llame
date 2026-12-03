@@ -30,14 +30,14 @@ import {
   projectRepositories,
   projects,
   repositories,
-} from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
+} from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
 import {
   nativeEditTool,
   nativeReadTool,
   nativeWriteTool,
-} from '../tools/native-files';
-import { type ToolContext, type ToolResult } from '../tools/types';
+} from '../../tools/native-files';
+import { type ToolContext, type ToolResult } from '../../tools/types';
 
 vi.setConfig({ testTimeout: 60_000 });
 

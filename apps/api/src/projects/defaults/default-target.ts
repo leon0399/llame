@@ -1,4 +1,4 @@
-import { type Checkout, type ProjectRepository } from '../db/schema';
+import { type Checkout, type ProjectRepository } from '../../db/schema';
 
 /**
  * Why one checkout cannot be stored as the default of one project link
