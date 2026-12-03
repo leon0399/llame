@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Checkout } from '../db/schema';
+import { type Checkout } from '../../db/schema';
 import { CheckoutRemovalRepository } from './checkout-removal.repository';
 
 const checkout: Checkout = {

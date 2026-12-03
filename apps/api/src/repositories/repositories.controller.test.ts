@@ -2,9 +2,9 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type Repository } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { notFound } from './failure';
+import { notFound } from './registration/failure';
 import { RepositoriesController } from './repositories.controller';
-import { RepositoriesService } from './repositories.service';
+import { RepositoriesService } from './registration/repositories.service';
 
 const repository: Repository = {
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',

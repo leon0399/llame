@@ -5,7 +5,7 @@
  * Stead auth and domain API
  * OpenAPI spec version: 0.1
  */
-import type { ModelDomainErrorResponse, ModelsResponse } from "./.";
+import type { ModelDomainErrorResponse, ModelsResponse } from "./";
 
 export type listModelsError = void | void | ModelDomainErrorResponse;
 

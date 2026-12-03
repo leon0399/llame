@@ -7,9 +7,9 @@ import {
   runs,
   worktreeLeases,
   type Checkout,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { nonTerminalRun } from '../runs/run-status';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { nonTerminalRun } from '../../runs/run-status';
 
 /** Existing lifecycle rows and locks used during one owner removal transaction. */
 export class CheckoutRemovalRepository {

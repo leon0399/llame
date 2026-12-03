@@ -1,15 +1,15 @@
 import { Injectable } from '@nestjs/common';
 
-import { pgErrorCode } from '../db/pg-error';
-import { type Repository, type RepositoryAlias } from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { DISPLAY_NAME_MAX, displayNameProblem } from './display-name';
+import { pgErrorCode } from '../../db/pg-error';
+import { type Repository, type RepositoryAlias } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { DISPLAY_NAME_MAX, displayNameProblem } from '../display-name';
 import { notFound, repositoryFailure, worktreesPresent } from './failure';
-import { normalizeRemote } from './remote';
+import { normalizeRemote } from '../remote';
 import {
   RepositoriesRepository,
   type RepositoryWithProjects,
-} from './repositories.repository';
+} from '../repositories.repository';
 
 /**
  * The owner's catalog: repositories, their aliases, and nothing that runs git.

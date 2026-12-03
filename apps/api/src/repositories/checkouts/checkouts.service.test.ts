@@ -1,13 +1,13 @@
 import { HttpException } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Checkout } from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { type MachineConnector } from '../machines/machine-connector.service';
-import { localMachineConnector } from '../testing/local-machine';
+import { type Checkout } from '../../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { type MachineConnector } from '../../machines/machine-connector.service';
+import { localMachineConnector } from '../../testing/local-machine';
 import { type CheckoutRegistrationService } from './checkout-registration.service';
 import { CheckoutsService } from './checkouts.service';
-import { RepositoriesRepository } from './repositories.repository';
+import { RepositoriesRepository } from '../repositories.repository';
 
 const checkout: Checkout = {
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',

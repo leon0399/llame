@@ -9,20 +9,20 @@ import {
   notFound,
   repositoryFailure,
   type RepositoryFailureCode,
-} from './failure';
-import { type CheckoutWorktreeTreeResponse } from './dto/checkouts-worktrees.dto';
+} from '../registration/failure';
+import { type CheckoutWorktreeTreeResponse } from '../dto/checkouts-worktrees.dto';
 import { reconcile } from './checkout-inventory-reconciliation';
 import {
   ExecutorGit,
   type ExecutorGitCallOptions,
   type ExecutorTarget,
-} from '../machines/executor-git.service';
+} from '../../machines/executor-git.service';
 import {
   ExecutorGitError,
   type ExecutorGitErrorCode,
-} from '../machines/executor-git-error';
-import { type AdmissionMode, OWNER_ROUTE } from '../tools/permissions';
-import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
+} from '../../machines/executor-git-error';
+import { type AdmissionMode, OWNER_ROUTE } from '../../tools/permissions';
+import { WorkspaceEntryAdmission } from '../../tools/workspace-entry-admission';
 
 export const CHECKOUT_INVENTORY_DEADLINE_MS = 5000;
 

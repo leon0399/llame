@@ -2,20 +2,24 @@ import path from 'node:path';
 
 import { Injectable } from '@nestjs/common';
 
-import { type Checkout } from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
+import { type Checkout } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
 import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../locators/machine-locator';
-import { MachineConnector } from '../machines/machine-connector.service';
+} from '../../locators/machine-locator';
+import { MachineConnector } from '../../machines/machine-connector.service';
 import {
   CheckoutRegistrationService,
   type RegisterCheckoutInput,
 } from './checkout-registration.service';
-import { notFound, repositoryFailure, worktreesPresent } from './failure';
-import { RepositoriesRepository } from './repositories.repository';
+import {
+  notFound,
+  repositoryFailure,
+  worktreesPresent,
+} from '../registration/failure';
+import { RepositoriesRepository } from '../repositories.repository';
 
 /** One checkout as the owner reads it: the row plus who is bound to it. */
 export type CheckoutSummary = Checkout & {

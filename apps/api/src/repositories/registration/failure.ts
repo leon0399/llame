@@ -2,7 +2,7 @@ import { STATUS_CODES } from 'node:http';
 
 import { HttpException, HttpStatus } from '@nestjs/common';
 
-import { type ExecutorGitErrorCode } from '../machines/executor-git-error';
+import { type ExecutorGitErrorCode } from '../../machines/executor-git-error';
 
 /**
  * The typed failure envelope of the repository and checkout routes

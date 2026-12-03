@@ -39,10 +39,10 @@ import {
   requestAbortSignal,
   type ChatStreamResponse,
 } from '../chats/chat-stream-response';
-import { CheckoutInventoryService } from './checkout-inventory.service';
-import { CheckoutsService } from './checkouts.service';
-import { repositoryFailure } from './failure';
-import { WorktreeRemovalService } from './worktree-removal.service';
+import { CheckoutInventoryService } from './checkouts/checkout-inventory.service';
+import { CheckoutsService } from './checkouts/checkouts.service';
+import { repositoryFailure } from './registration/failure';
+import { WorktreeRemovalService } from './checkouts/worktree-removal.service';
 import {
   CheckoutResponse,
   CreateCheckoutDto,

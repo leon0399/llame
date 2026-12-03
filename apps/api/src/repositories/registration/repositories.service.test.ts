@@ -3,10 +3,10 @@ import { is, SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Repository, type RepositoryAlias } from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import { type Repository, type RepositoryAlias } from '../../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
 import { RepositoriesService } from './repositories.service';
-import { RepositoriesRepository } from './repositories.repository';
+import { RepositoriesRepository } from '../repositories.repository';
 
 const repository: Repository = {
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',

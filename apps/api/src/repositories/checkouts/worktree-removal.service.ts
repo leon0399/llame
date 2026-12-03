@@ -1,22 +1,26 @@
 import { Injectable } from '@nestjs/common';
 import { type GitStateSuccess } from '@workspace/machine-protocol';
 
-import { type Checkout } from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
-import { gitFailureMessage } from '../machines/git-failure';
+import { type Checkout } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ExecutorGitError } from '../../machines/executor-git-error';
+import { gitFailureMessage } from '../../machines/git-failure';
 import {
   ExecutorGit,
   type ExecutorTarget,
-} from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions';
+} from '../../machines/executor-git.service';
+import { OWNER_ROUTE } from '../../tools/permissions';
 import {
   WorkspaceEntryAdmission,
   WORKSPACE_TOOL_ID,
-} from '../tools/workspace-entry-admission';
-import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
+} from '../../tools/workspace-entry-admission';
+import {
+  checkoutFailureCode,
+  notFound,
+  repositoryFailure,
+} from '../registration/failure';
 import { CheckoutRemovalRepository } from './checkout-removal.repository';
-import { RepositoriesRepository } from './repositories.repository';
+import { RepositoriesRepository } from '../repositories.repository';
 
 /*
  * Owner-initiated worktree removal (openspec `repositories`, "Worktree removal

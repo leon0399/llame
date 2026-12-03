@@ -10,16 +10,16 @@ import {
   type CheckoutWorktreeObservation,
   discoveredEntry,
   registeredEntry,
-} from './dto/checkouts-worktrees.dto';
-import { type ExecutorTarget } from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions';
-import { type WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
+} from '../dto/checkouts-worktrees.dto';
+import { type ExecutorTarget } from '../../machines/executor-git.service';
+import { OWNER_ROUTE } from '../../tools/permissions';
+import { type WorkspaceEntryAdmission } from '../../tools/workspace-entry-admission';
 import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../locators/machine-locator';
-import { repositoryFailure } from './failure';
+} from '../../locators/machine-locator';
+import { repositoryFailure } from '../registration/failure';
 
 type InventoryAdmission = Pick<WorkspaceEntryAdmission, 'decide'>;
 

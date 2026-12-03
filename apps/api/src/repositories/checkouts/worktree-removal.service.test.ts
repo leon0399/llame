@@ -16,19 +16,19 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Mock } from 'vitest';
 
-import { type Checkout } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
+import { type Checkout } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
 import { CheckoutRemovalRepository } from './checkout-removal.repository';
-import { RepositoriesRepository } from './repositories.repository';
-import { createProtocolPeer } from '../testing/machine-protocol-peer';
-import { machineFilesConnector } from '../testing/machine-files-peer';
-import { compileToolPermissionMap } from '../tools/permissions';
-import { type PermissionGroup } from '../tools/permissions';
-import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
+import { RepositoriesRepository } from '../repositories.repository';
+import { createProtocolPeer } from '../../testing/machine-protocol-peer';
+import { machineFilesConnector } from '../../testing/machine-files-peer';
+import { compileToolPermissionMap } from '../../tools/permissions';
+import { type PermissionGroup } from '../../tools/permissions';
+import { WorkspaceEntryAdmission } from '../../tools/workspace-entry-admission';
 import { WorktreeRemovalService } from './worktree-removal.service';
 
 /*

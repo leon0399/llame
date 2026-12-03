@@ -11,8 +11,8 @@ import {
   users,
   worktreeLeases,
   type Run,
-} from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
+} from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
 import { CheckoutRemovalRepository } from './checkout-removal.repository';
 
 const ROOT = 'machine://fixture/worktree';

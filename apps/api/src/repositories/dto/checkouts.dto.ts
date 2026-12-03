@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 
 import { type CheckoutKind, type CheckoutOrigin } from '../../db/schema';
-import { type CheckoutSummary } from '../checkouts.service';
+import { type CheckoutSummary } from '../checkouts/checkouts.service';
 
 const PATH_MAX = 4096;
 

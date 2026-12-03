@@ -2,13 +2,13 @@ import { getEventListeners } from 'node:events';
 import { HttpException } from '@nestjs/common';
 import { type GitWorktreeListResult } from '@workspace/machine-protocol';
 
-import { type Checkout, type PermissionDecision } from '../db/schema';
+import { type Checkout, type PermissionDecision } from '../../db/schema';
 import {
   ExecutorGit,
   type ExecutorTarget,
-} from '../machines/executor-git.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
-import { type WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
+} from '../../machines/executor-git.service';
+import { ExecutorGitError } from '../../machines/executor-git-error';
+import { type WorkspaceEntryAdmission } from '../../tools/workspace-entry-admission';
 import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
 import { CheckoutInventoryService } from './checkout-inventory.service';
 

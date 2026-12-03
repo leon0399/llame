@@ -8,22 +8,26 @@ import {
   type Checkout,
   type CheckoutKind,
   type Repository,
-} from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
+} from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ExecutorGitError } from '../../machines/executor-git-error';
 import {
   ExecutorGit,
   type ExecutorTarget,
-} from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions';
+} from '../../machines/executor-git.service';
+import { OWNER_ROUTE } from '../../tools/permissions';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,
-} from '../tools/workspace-entry-admission';
-import { derivedDisplayName } from './display-name';
-import { checkoutFailureCode, notFound, repositoryFailure } from './failure';
-import { canonicalOrigin, normalizeRemote } from './remote';
-import { RepositoriesRepository } from './repositories.repository';
+} from '../../tools/workspace-entry-admission';
+import { derivedDisplayName } from '../display-name';
+import {
+  checkoutFailureCode,
+  notFound,
+  repositoryFailure,
+} from '../registration/failure';
+import { canonicalOrigin, normalizeRemote } from '../remote';
+import { RepositoriesRepository } from '../repositories.repository';
 
 /*
  * Checkout registration (design D4).

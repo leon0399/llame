@@ -3,13 +3,13 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { MachinesModule } from '../machines/machines.module';
 import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
-import { CheckoutRegistrationService } from './checkout-registration.service';
-import { CheckoutInventoryService } from './checkout-inventory.service';
+import { CheckoutRegistrationService } from './checkouts/checkout-registration.service';
+import { CheckoutInventoryService } from './checkouts/checkout-inventory.service';
 import { CheckoutsController } from './checkouts.controller';
-import { CheckoutsService } from './checkouts.service';
+import { CheckoutsService } from './checkouts/checkouts.service';
 import { RepositoriesController } from './repositories.controller';
-import { RepositoriesService } from './repositories.service';
-import { WorktreeRemovalService } from './worktree-removal.service';
+import { RepositoriesService } from './registration/repositories.service';
+import { WorktreeRemovalService } from './checkouts/worktree-removal.service';
 
 /**
  * The repository catalog, its aliases, and the checkouts where a repository

@@ -11,26 +11,26 @@ import {
   type Checkout,
   type Repository,
   type RepositoryAlias,
-} from '../db/schema';
+} from '../../db/schema';
 import {
   type GitInspectResult,
   type GitInspectSuccess,
 } from '@workspace/machine-protocol';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { compileToolPermissionMap } from '../tools/permissions';
-import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
-import { type PermissionGroup } from '../tools/permissions';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { compileToolPermissionMap } from '../../tools/permissions';
+import { WorkspaceEntryAdmission } from '../../tools/workspace-entry-admission';
+import { type PermissionGroup } from '../../tools/permissions';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
 import {
   createProtocolPeer,
   type PeerCall,
   wireJson,
-} from '../testing/machine-protocol-peer';
+} from '../../testing/machine-protocol-peer';
 import { CheckoutRegistrationService } from './checkout-registration.service';
-import { RepositoriesRepository } from './repositories.repository';
+import { RepositoriesRepository } from '../repositories.repository';
 
 /*
  * The unit half of checkout registration: the gate order, the canonical-path
