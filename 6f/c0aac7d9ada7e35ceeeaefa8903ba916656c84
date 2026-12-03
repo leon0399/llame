@@ -1,0 +1,24 @@
+apps/api/src/tools/AGENTS.md
+  8b72a65c2e5f6f97 1-2,7-52
+docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md
+  8b72a65c2e5f6f97 1-12,14-18,21-23,25-34,36-39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "6fc0aac7d9ada7e35ceeeaefa8903ba916656c84",
+  "prompts": {
+    "8b72a65c2e5f6f97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3327f419-acab-48ba-8c81-9c7edd74c8e6",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 132,
+      "total_deletions": 2,
+      "accepted_lines": 119,
+      "overriden_lines": 3
+    }
+  }
+}
