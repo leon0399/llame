@@ -1,12 +1,12 @@
-import { CodexLoginService } from '../codex-login';
-import { CodexTokenError } from '../codex-oauth';
-import { CodexLoginError } from '../codex-login-client';
+import { CodexLoginService } from '../codex/codex-login';
+import { CodexTokenError } from '../codex/codex-oauth';
+import { CodexLoginError } from '../codex/codex-login-client';
 import {
   CredentialCommandError,
   CredentialOperations,
-} from '../credential-operations';
-import type { CredentialStatusLine } from '../credential-operations';
-import type { CodexOAuthEndpoint } from '../codex-oauth';
+} from './credential-operations';
+import type { CredentialStatusLine } from './credential-operations';
+import type { CodexOAuthEndpoint } from '../codex/codex-oauth';
 
 export type CredentialCommandDependencies = {
   readonly operations: Pick<

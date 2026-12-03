@@ -1,4 +1,4 @@
-import { CODEX_ISSUER } from './codex-oauth';
+import { CODEX_ISSUER } from './codex/codex-oauth';
 import type { ResolvedCredential } from './credential-resolver';
 
 export class CredentialUnusableError extends Error {

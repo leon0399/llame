@@ -2,16 +2,16 @@ import { Module } from '@nestjs/common';
 
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 
-import { CREDENTIAL_KEY_RING as KEY_RING_TOKEN } from './credential-key-ring';
+import { CREDENTIAL_KEY_RING as KEY_RING_TOKEN } from './keys/credential-key-ring';
 import { parseCredentialKeys } from './credential-keys';
 import { CredentialResolver } from './credential-resolver';
 import {
   CREDENTIAL_REFRESH_OPTIONS,
   DEFAULT_CREDENTIAL_REFRESH_OPTIONS,
 } from './credential-refresh-options';
-import { CredentialKeyCheck } from './credential-key-check';
+import { CredentialKeyCheck } from './keys/credential-key-check';
 import { StoredCredentialRepository } from './stored-credential.repository';
-import { CREDENTIAL_REFERENCES } from './credential-operations';
+import { CREDENTIAL_REFERENCES } from './operations/credential-operations';
 
 export const CREDENTIAL_KEY_RING = KEY_RING_TOKEN;
 

@@ -1,10 +1,10 @@
 import { Inject, Injectable, OnModuleInit } from '@nestjs/common';
 
-import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
 
 import { CREDENTIAL_KEY_RING } from './credential-key-ring';
-import type { CredentialKeyRing } from './credential-keys';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import type { CredentialKeyRing } from '../credential-keys';
+import { StoredCredentialRepository } from '../stored-credential.repository';
 
 export class CredentialKeyCheckError extends Error {}
 

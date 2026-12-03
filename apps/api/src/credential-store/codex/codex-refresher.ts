@@ -1,12 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { protectStoredValue } from '../instance-config/configured-credentials';
-import type { SteadConfig } from '../instance-config/stead-config';
-import { storedCredentials } from '../db/schema';
-import { sealPayload } from './credential-cipher';
-import type { CodexLoginSecret } from './credential-cipher';
-import type { CredentialKeyRing } from './credential-keys';
+import { protectStoredValue } from '../../instance-config/configured-credentials';
+import type { SteadConfig } from '../../instance-config/stead-config';
+import { storedCredentials } from '../../db/schema';
+import { sealPayload } from '../credential-cipher';
+import type { CodexLoginSecret } from '../credential-cipher';
+import type { CredentialKeyRing } from '../credential-keys';
 import { codexTokenClaims, refreshCodexToken } from './codex-oauth';
 import type { CodexRefreshResult, CodexTokenClaims } from './codex-oauth';
 import {
@@ -14,10 +14,10 @@ import {
   CredentialStoreError,
   CredentialUnusableError,
   codexResult,
-} from './credential-refresh-options';
-import type { CredentialRefreshOptions } from './credential-refresh-options';
-import type { ResolvedCredential } from './credential-resolver';
-import type { StoredCredentialRepository } from './stored-credential.repository';
+} from '../credential-refresh-options';
+import type { CredentialRefreshOptions } from '../credential-refresh-options';
+import type { ResolvedCredential } from '../credential-resolver';
+import type { StoredCredentialRepository } from '../stored-credential.repository';
 
 type Row = typeof storedCredentials.$inferSelect;
 

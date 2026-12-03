@@ -25,14 +25,14 @@ import { runCredentialCommand } from './cli-commands';
 import {
   CREDENTIAL_REFERENCES,
   CredentialOperations,
-} from '../credential-operations';
-import { CODEX_ISSUER } from '../codex-oauth';
-import { CodexLoginService } from '../codex-login';
+} from './credential-operations';
+import { CODEX_ISSUER } from '../codex/codex-oauth';
+import { CodexLoginService } from '../codex/codex-login';
 import type { PayloadBinding } from '../credential-cipher';
 import { parseCredentialKeys } from '../credential-keys';
 import { sealPayload } from '../credential-cipher';
 import { StoredCredentialRepository } from '../stored-credential.repository';
-import { CredentialKeyCheckError } from '../credential-key-check';
+import { CredentialKeyCheckError } from '../keys/credential-key-check';
 
 type SqlClient = ReturnType<typeof postgres>;
 

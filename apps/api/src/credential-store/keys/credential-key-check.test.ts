@@ -1,4 +1,4 @@
-import { parseCredentialKeys } from './credential-keys';
+import { parseCredentialKeys } from '../credential-keys';
 import { assertKeysCoverStore } from './credential-key-check';
 
 function captureError(action: () => void): Error {

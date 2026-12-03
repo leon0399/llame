@@ -4,14 +4,14 @@ import { createServer } from 'node:http';
 import type { IncomingMessage, Server, ServerResponse } from 'node:http';
 
 import { isString } from '@workspace/runtime-safety';
-import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { CREDENTIAL_KEY_RING } from './credential-key-ring';
-import type { CredentialKeyRing } from './credential-keys';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { CREDENTIAL_KEY_RING } from '../keys/credential-key-ring';
+import type { CredentialKeyRing } from '../credential-keys';
+import { StoredCredentialRepository } from '../stored-credential.repository';
 import type { CodexOAuthEndpoint, CodexTokenClaims } from './codex-oauth';
 import { codexTokenClaims } from './codex-oauth';
-import { protectStoredValue } from '../instance-config/configured-credentials';
+import { protectStoredValue } from '../../instance-config/configured-credentials';
 import {
   CODEX_CALLBACK_PATH,
   CODEX_DEVICE_REDIRECT_PATH,
@@ -23,8 +23,8 @@ import {
   CodexLoginError,
 } from './codex-login-client';
 import type { CodexLoginTokens } from './codex-login-client';
-import { sealPayload } from './credential-cipher';
-import { writeStoredCredential } from './write-stored-credential';
+import { sealPayload } from '../credential-cipher';
+import { writeStoredCredential } from '../operations/write-stored-credential';
 
 export type CodexLoginIo = {
   readonly out: (line: string) => void;

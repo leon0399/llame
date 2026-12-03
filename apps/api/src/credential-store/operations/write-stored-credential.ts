@@ -1,15 +1,15 @@
 import { randomUUID } from 'node:crypto';
-import { pgErrorCode } from '../db/pg-error';
+import { pgErrorCode } from '../../db/pg-error';
 import type {
   StoredCredentialKind,
   StoredCredentialService,
-} from '../db/schema';
+} from '../../db/schema';
 
-import type { SealedPayload } from './credential-cipher';
+import type { SealedPayload } from '../credential-cipher';
 import type {
   StoredCredentialRepository,
   StoredCredentialRow,
-} from './stored-credential.repository';
+} from '../stored-credential.repository';
 
 type Row = StoredCredentialRow;
 
