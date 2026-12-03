@@ -1,5 +1,9 @@
 import { and, desc, eq, inArray } from 'drizzle-orm';
-import { isRecord, type ToolResult } from '@workspace/runtime-safety';
+import {
+  isRecord,
+  neutralizeReservedDelimiters,
+  type ToolResult,
+} from '@workspace/runtime-safety';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import {
   chatJobs,
@@ -14,7 +18,13 @@ import { type Db } from '../db/tenant-db.service';
 import { type RunWaitCause } from './run-wait.service';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { isTerminalRunStatus } from './run-status';
-import { buildWaitResult } from '../tools/wait';
+import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
+import { formatJobLocator, jobArtifactLocatorOf } from '../jobs/job-locator';
+import { ArtifactsRepository } from '../tools/artifacts';
+import { readJobNoticeOutputs } from './job-notice-context';
+
+const RUNNING_PROMISE =
+  'The jobs continue in the background. You get a notice when one of them settles.';
 
 export async function completeWaitInTransaction(
   tx: Db,
@@ -63,6 +73,97 @@ export async function completeWaitInTransaction(
   });
 
   return output;
+}
+
+type WaitResultEntry = {
+  locator: string;
+  state: ChatJob['state'];
+  exitDetail?: {
+    exitCode?: number | null;
+    signal?: string | null;
+    outcomeUnknown?: boolean;
+    stoppedBy?: string;
+  };
+  elapsedMs?: number;
+  outputs?: Array<{ name: string; text: string }>;
+  artifactLocator?: string;
+};
+
+export async function buildWaitResult(
+  tx: Db,
+  scope: { readonly chatId: string; readonly userId: string },
+  rows: ReadonlyArray<ChatJob>,
+  ended: 'settled' | 'timeout' | 'interrupted',
+): Promise<Extract<ToolResult, { status: 'success' }>> {
+  const jobs = new ChatJobsRepository(tx);
+  const artifacts = new ArtifactsRepository(tx);
+  const entries: Array<WaitResultEntry> = [];
+
+  for (const job of rows) {
+    entries.push(await waitResultEntry(job, scope, jobs, artifacts));
+  }
+
+  const result: Extract<ToolResult, { status: 'success' }> = {
+    status: 'success',
+    ended,
+    jobs: entries,
+  };
+
+  if (rows.some(({ state }) => state === 'running'))
+    result.promise = RUNNING_PROMISE;
+
+  return result;
+}
+
+async function waitResultEntry(
+  job: ChatJob,
+  scope: { readonly chatId: string; readonly userId: string },
+  jobs: ChatJobsRepository,
+  artifacts: ArtifactsRepository,
+): Promise<WaitResultEntry> {
+  const entry: WaitResultEntry = {
+    locator: formatJobLocator(job.kind, job.seq),
+    state: job.state,
+  };
+
+  if (job.state === 'running') return entry;
+
+  const outputs = await readJobNoticeOutputs({
+    chatId: scope.chatId,
+    job,
+    artifacts,
+  });
+
+  const exitDetail: NonNullable<WaitResultEntry['exitDetail']> = {};
+
+  if (job.result?.exitCode !== undefined)
+    exitDetail.exitCode = job.result.exitCode;
+
+  if (job.result?.signal !== undefined) exitDetail.signal = job.result.signal;
+
+  if (job.result?.outcomeUnknown !== undefined)
+    exitDetail.outcomeUnknown = job.result.outcomeUnknown;
+
+  if (job.state === 'cancelled' && job.stoppedBy !== null)
+    exitDetail.stoppedBy = job.stoppedBy;
+
+  const artifactLocator = jobArtifactLocatorOf(job);
+
+  entry.elapsedMs = Math.max(
+    0,
+    (job.settledAt ?? new Date()).getTime() - job.startedAt.getTime(),
+  );
+
+  if (Object.keys(exitDetail).length > 0) entry.exitDetail = exitDetail;
+
+  entry.outputs = outputs.map(({ name, text }) => ({
+    name,
+    text: neutralizeReservedDelimiters(text.slice(-2000)),
+  }));
+
+  if (artifactLocator !== undefined) entry.artifactLocator = artifactLocator;
+
+  return entry;
 }
 
 export async function clearQuotaAwaitingInTransaction(

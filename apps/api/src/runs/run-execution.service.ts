@@ -435,9 +435,11 @@ import { quotaWaitForFailure } from './quota-wait';
 
 import { MAX_SENDS, retryable } from '../models/request-retry-policy';
 
-import { WAIT_SUSPENSION, type WaitRequest } from '../tools/wait-suspension';
-
-import { WAIT_NOT_STARTED } from '../tools/wait';
+import {
+  WAIT_NOT_STARTED,
+  WAIT_SUSPENSION,
+  type WaitRequest,
+} from './run-wait-suspension';
 
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 

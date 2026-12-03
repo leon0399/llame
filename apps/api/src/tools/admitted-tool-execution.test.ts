@@ -2,7 +2,7 @@ import { type TenantRunner } from '../db/tenant-db.service';
 import { bashTool } from './bash';
 import { executeAdmittedTool } from './admitted-tool-execution';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-import { WAIT_SUSPENSION } from './wait-suspension';
+import { WAIT_SUSPENSION } from '../runs/run-wait-suspension';
 
 describe('executeAdmittedTool', () => {
   afterEach(() => {

@@ -1,21 +1,12 @@
 import { z } from 'zod';
 
-import { neutralizeReservedDelimiters } from '@workspace/runtime-safety';
 import { ChatsRepository } from '../chats/chats-repository';
 import { type ChatJob } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import {
-  formatJobLocator,
-  jobArtifactLocatorOf,
-  parseJobLocatorText,
-} from '../jobs/job-locator';
+import { parseJobLocatorText } from '../jobs/job-locator';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
-import { loadPackagedTemplate } from '../prompts/template-engine';
-import { readJobNoticeOutputs } from '../runs/job-notice-context';
-import { ArtifactsRepository } from './artifacts/artifacts-repository';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-import { WAIT_SUSPENSION, type WaitRequest } from './wait-suspension';
+import { WAIT_SUSPENSION, type WaitRequest } from '../runs/run-wait-suspension';
 
 const waitInputSchema = z.strictObject({
   jobs: z.array(z.string().min(1)).min(1).max(16),
@@ -23,22 +14,6 @@ const waitInputSchema = z.strictObject({
 });
 
 type WaitInput = z.output<typeof waitInputSchema>;
-
-const RUNNING_PROMISE =
-  'The jobs continue in the background. You get a notice when one of them settles.';
-
-const renderWaitNotStarted = loadPackagedTemplate<Record<string, never>>(
-  __dirname,
-  'wait-not-started',
-);
-
-/**
- * What the model reads when a send failed after a started call and its `wait`
- * never opened (continue-after-broken-send D2): the Run does not suspend, and
- * a second `wait` is the model's own call to make. Packaged as
- * `prompts/wait-not-started.md`; the literal pin in `wait.test.ts` guards it.
- */
-export const WAIT_NOT_STARTED = renderWaitNotStarted({});
 
 export const waitTool: Tool<WaitInput> = {
   id: 'wait',
@@ -148,97 +123,6 @@ function resolveWaitJobs(
 
     return found;
   });
-}
-
-type WaitResultEntry = {
-  locator: string;
-  state: ChatJob['state'];
-  exitDetail?: {
-    exitCode?: number | null;
-    signal?: string | null;
-    outcomeUnknown?: boolean;
-    stoppedBy?: string;
-  };
-  elapsedMs?: number;
-  outputs?: Array<{ name: string; text: string }>;
-  artifactLocator?: string;
-};
-
-export async function buildWaitResult(
-  tx: Db,
-  scope: { readonly chatId: string; readonly userId: string },
-  rows: ReadonlyArray<ChatJob>,
-  ended: 'settled' | 'timeout' | 'interrupted',
-): Promise<Extract<ToolResult, { status: 'success' }>> {
-  const jobs = new ChatJobsRepository(tx);
-  const artifacts = new ArtifactsRepository(tx);
-  const entries: Array<WaitResultEntry> = [];
-
-  for (const job of rows) {
-    entries.push(await waitResultEntry(job, scope, jobs, artifacts));
-  }
-
-  const result: Extract<ToolResult, { status: 'success' }> = {
-    status: 'success',
-    ended,
-    jobs: entries,
-  };
-
-  if (rows.some(({ state }) => state === 'running'))
-    result.promise = RUNNING_PROMISE;
-
-  return result;
-}
-
-async function waitResultEntry(
-  job: ChatJob,
-  scope: { readonly chatId: string; readonly userId: string },
-  jobs: ChatJobsRepository,
-  artifacts: ArtifactsRepository,
-): Promise<WaitResultEntry> {
-  const entry: WaitResultEntry = {
-    locator: formatJobLocator(job.kind, job.seq),
-    state: job.state,
-  };
-
-  if (job.state === 'running') return entry;
-
-  const outputs = await readJobNoticeOutputs({
-    chatId: scope.chatId,
-    job,
-    artifacts,
-  });
-
-  const exitDetail: NonNullable<WaitResultEntry['exitDetail']> = {};
-
-  if (job.result?.exitCode !== undefined)
-    exitDetail.exitCode = job.result.exitCode;
-
-  if (job.result?.signal !== undefined) exitDetail.signal = job.result.signal;
-
-  if (job.result?.outcomeUnknown !== undefined)
-    exitDetail.outcomeUnknown = job.result.outcomeUnknown;
-
-  if (job.state === 'cancelled' && job.stoppedBy !== null)
-    exitDetail.stoppedBy = job.stoppedBy;
-
-  const artifactLocator = jobArtifactLocatorOf(job);
-
-  entry.elapsedMs = Math.max(
-    0,
-    (job.settledAt ?? new Date()).getTime() - job.startedAt.getTime(),
-  );
-
-  if (Object.keys(exitDetail).length > 0) entry.exitDetail = exitDetail;
-
-  entry.outputs = outputs.map(({ name, text }) => ({
-    name,
-    text: neutralizeReservedDelimiters(text.slice(-2000)),
-  }));
-
-  if (artifactLocator !== undefined) entry.artifactLocator = artifactLocator;
-
-  return entry;
 }
 
 function invalidResult(): ToolResult {
