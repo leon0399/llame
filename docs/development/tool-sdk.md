@@ -54,7 +54,7 @@ A PR that changes the SDK updates the status table in the same diff.
 | Tool point owned by the tools runtime; tool id rules validated at install                                                               | shipped (#2103)                                     |
 | `Tool.renderText`, `Tool.admission` (`refuse`, `evaluate`)                                                                              | shipped (#2100, #2103)                              |
 | `Tool` traits: `placement`, `interruptFate`, `settlementGraceMs`, `unknownOutcomeMessage`                                               | shipped (#2106)                                     |
-| `Tool` traits: `admission.resolution`, `resolvesPathFromWorkspace`, `stopsRunOnUnknownOutcome`; host capability marked by tool identity | shipped (this PR)                                   |
+| `Tool` traits: `admission.resolution`, `resolvesPathFromWorkspace`, `stopsRunOnUnknownOutcome`; host capability marked by tool identity | shipped (#2110)                                     |
 | Locator identities (one per scheme) and `admitDerivedCall`                                                                              | shipped (#2104), as a static table                  |
 | Web adapter definitions                                                                                                                 | shipped (#2101), as a static table                  |
 | Locator identities and web adapters behind their tools' extension points                                                                | planned                                             |
