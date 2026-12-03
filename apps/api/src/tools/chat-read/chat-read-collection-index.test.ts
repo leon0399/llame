@@ -1,15 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { isString } from '@workspace/runtime-safety';
-import { measureToolResultForModel } from './model-text';
+import { measureToolResultForModel } from '../model-text';
 import {
   ChatReadRepository,
   type ChatIndexRow,
   type ChatReadRow,
-} from '../chats/chat-read-repository';
+} from '../../chats/chat-read-repository';
 import { readChatCollection } from './chat-read-collection';
 import { readChatIndex } from './chat-read-index';
-import type { ToolResult } from './types';
+import type { ToolResult } from '../types';
 
 afterEach(() => vi.restoreAllMocks());
 

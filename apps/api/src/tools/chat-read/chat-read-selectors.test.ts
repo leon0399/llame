@@ -1,11 +1,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { NativeFileError } from '@workspace/native-file-tools';
 import { describe, expect, it, vi } from 'vitest';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { formatChatLocator, parseChatLocator } from '../chats/chat-locator';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { formatChatLocator, parseChatLocator } from '../../chats/chat-locator';
 import { parseMessageRequest } from './chat-read-utils';
-import { readChatResource } from './chat-read';
-import { type ToolContext } from './types';
+import { readChatResource } from '../chat-read';
+import { type ToolContext } from '../types';
 
 const ID = 'A0B1C2D3-E4F5-4678-8ABC-0123456789AB';
 const LOWER_ID = ID.toLowerCase();

@@ -8,19 +8,19 @@ import {
 import {
   CONVERSATION_HISTORY_NOTICE,
   visibleMessageText,
-} from '../chats/conversation-evidence';
+} from '../../chats/conversation-evidence';
 import {
   ChatReadRepository,
   type ChatReadMessage,
-} from '../chats/chat-read-repository';
+} from '../../chats/chat-read-repository';
 import {
   scanConversationLogicalLines,
   type ConversationLogicalLine,
-} from '../chats/conversation-logical-lines';
-import { fileAttachmentLines } from '../media/media-descriptors';
-import { measureToolResultForModel } from './model-text';
+} from '../../chats/conversation-logical-lines';
+import { fileAttachmentLines } from '../../media/media-descriptors';
+import { measureToolResultForModel } from '../model-text';
 import { error, nativeError } from './chat-read-utils';
-import { type ToolResult } from './types';
+import { type ToolResult } from '../types';
 
 const RESULT_LIMIT = MAX_RESULT_CODE_UNITS;
 const LINE_LIMIT = MAX_READ_LINES;

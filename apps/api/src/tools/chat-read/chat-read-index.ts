@@ -1,22 +1,22 @@
 import { MAX_RESULT_CODE_UNITS } from '@workspace/native-file-tools';
-import { loadPackagedTemplate } from '../prompts/template-engine';
+import { loadPackagedTemplate } from '../../prompts/template-engine';
 import {
   CONVERSATION_HISTORY_NOTICE,
   visibleMessageText,
-} from '../chats/conversation-evidence';
+} from '../../chats/conversation-evidence';
 import {
   ChatReadRepository,
   type ChatIndexRow,
-} from '../chats/chat-read-repository';
-import { formatChatLocator } from '../chats/chat-locator';
-import { formatChatExcerpt } from '../chats/chat-row';
-import { measureToolResultForModel } from './model-text';
+} from '../../chats/chat-read-repository';
+import { formatChatLocator } from '../../chats/chat-locator';
+import { formatChatExcerpt } from '../../chats/chat-row';
+import { measureToolResultForModel } from '../model-text';
 import {
   error,
   parseMessageRequest,
   type MessageRequest,
 } from './chat-read-utils';
-import { type ToolResult } from './types';
+import { type ToolResult } from '../types';
 
 const INDEX_PAGE = 50;
 

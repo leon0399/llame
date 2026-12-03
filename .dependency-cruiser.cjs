@@ -25,12 +25,27 @@ const KNOWN_DEEP_IMPORT_TARGETS = [
   "tools/web-search",
 ];
 
+// Subfolders of apps/api/src/tools that other tools files still enter
+// directly. Inside tools/, a root file tools/X.ts enters only tools/X/, and a
+// subfolder never enters another subfolder; a file enters a cluster through
+// its root entry tools/<cluster>.ts. This list only shrinks: remove an entry
+// when its last violator is gone, and never add one. A new cluster is private
+// from its first commit.
+const KNOWN_INNER_DEEP_IMPORT_TARGETS = [
+  "permissions",
+  "artifacts",
+  "web-read",
+  "web-search",
+];
+
 // Modules whose production code imports no other module. Add a module here
 // once its last outward import is gone. Their tests may still cross modules.
 const LEAF_MODULES = ["common", "db", "import-markers", "prompts"];
 
 const group = (names) => `(?:${names.join("|")})`;
 const subfolder = `^${SRC}/[^/]+/[^/]+/`;
+const toolsSubfolder = `^${SRC}/tools/[^/]+/`;
+const innerImportable = `^${SRC}/tools/${group(KNOWN_INNER_DEEP_IMPORT_TARGETS)}/`;
 const importable = `^${SRC}/${group([...PUBLIC_SUBFOLDERS, ...KNOWN_DEEP_IMPORT_TARGETS])}/`;
 
 /** @type {import('dependency-cruiser').IConfiguration} */
@@ -51,6 +66,28 @@ module.exports = {
       severity: "error",
       from: { path: `^${SRC}/[^/]+$` },
       to: { path: subfolder, pathNot: importable },
+    },
+    {
+      name: "tools-root-file-enters-only-its-folder",
+      comment:
+        "A tools root file tools/X.ts enters only tools/X/. Import another cluster through its root entry tools/<cluster>.ts.",
+      severity: "error",
+      from: { path: String.raw`^${SRC}/tools/([^/.]+)\.[^/]*$` },
+      to: {
+        path: toolsSubfolder,
+        pathNot: [`^${SRC}/tools/$1/`, innerImportable],
+      },
+    },
+    {
+      name: "tools-subfolder-enters-no-other-subfolder",
+      comment:
+        "A tools subfolder imports another cluster through its root entry tools/<cluster>.ts, never its folder.",
+      severity: "error",
+      from: { path: `^${SRC}/tools/([^/]+)/` },
+      to: {
+        path: toolsSubfolder,
+        pathNot: [`^${SRC}/tools/$1/`, innerImportable],
+      },
     },
     {
       name: "leaf-modules-import-no-module",

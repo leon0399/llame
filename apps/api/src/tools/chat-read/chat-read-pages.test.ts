@@ -1,14 +1,14 @@
 import { isNumber, isRecord } from '@workspace/runtime-safety';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
 import {
   ChatReadRepository,
   type ChatIndexRow,
   type ChatReadRow,
-} from '../chats/chat-read-repository';
-import { readChatResource } from './chat-read';
-import { type ToolContext } from './types';
+} from '../../chats/chat-read-repository';
+import { readChatResource } from '../chat-read';
+import { type ToolContext } from '../types';
 
 afterEach(() => vi.restoreAllMocks());
 
