@@ -17,8 +17,6 @@ import { interruptFateOf, systemReadTool } from '../tools/registry';
 
 import { NativeFilesRepository } from './native-files-repository';
 
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-
 import {
   INTERRUPT_ABORT_REASON,
   newSegmentControl,
@@ -422,8 +420,6 @@ import {
   type QuotaRequestState,
 } from './quota-wake-projection';
 
-import { quotaWaitForFailure } from './quota-wait';
-
 import { MAX_SENDS, retryable } from '../models/request-retry-policy';
 
 import {
@@ -482,6 +478,10 @@ import {
   classifyAbortedRun,
 } from './execution/run-abort-classification';
 import { AttemptState, type CutAnchor } from './execution/attempt-state';
+import {
+  handleModelCallError,
+  rethrowCredentialStoreError,
+} from './execution/model-call-error';
 import { finishModelCall } from './execution/model-call-finish';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
@@ -5018,6 +5018,9 @@ export class RunExecutionService {
           deliverAtBoundary,
           continueAfterWait,
           decideFailedSend,
+          settlePendingAbort,
+          recoverSupersededSend,
+          suspendQuotaSend,
         };
 
         const result = client.streamText({
@@ -5392,114 +5395,8 @@ export class RunExecutionService {
             wireTextPartId = undefined;
             persistReasoning(reasoningDeltas.push(text, Date.now()));
           },
-          onError: async ({ error }) => {
-            // The send failure itself is not an outcome: the Run has already
-            // recorded it, its calls still settle, and `onFinish` decides
-            // (D2). Any other error — an abort reason, a later failure — takes
-            // the shipped path below.
-            if (
-              state.sendFailure !== undefined &&
-              error === state.sendFailure.failure
-            )
-              return;
-
-            const restarting =
-              error instanceof ProviderFailure &&
-              error.superseded !== undefined &&
-              !callSignal?.aborted &&
-              !input.abortSignal?.aborted;
-
-            if (!restarting) {
-              state.endWorkspaceAttempt();
-              removeParentAbortListener();
-              closeSegment();
-            }
-
-            if (await settlePendingAbort(false)) return;
-
-            if (restarting) {
-              await recoverSupersededSend(error, error.superseded);
-
-              return;
-            }
-
-            const switched = await trySwitchStreamFailure(error, callSignal);
-
-            if (switched !== undefined) {
-              nextCall = () => Promise.resolve(switched);
-
-              return;
-            }
-
-            rethrowCredentialStoreError(error);
-
-            if (error instanceof ProviderFailure && !callSignal?.aborted) {
-              const awaiting = quotaWaitForFailure(
-                error,
-                this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-                state.quotaRequest,
-              );
-
-              if (awaiting !== undefined) {
-                await suspendQuotaSend(awaiting);
-
-                return;
-              }
-            }
-
-            // On the request thread the stream has already sent HTTP headers, so
-            // this error can't reach an exception filter — log + record it.
-            this.logger.error(
-              `Stream error for chat ${input.chatId}`,
-              loggableError(error),
-            );
-
-            const status = input.abortSignal?.aborted
-              ? classifyAbortedRun(input.abortSignal)
-              : 'failed';
-
-            // A cancelled or superseded Run is not a fault.
-            if (status === 'failed') {
-              Sentry.captureException(error, {
-                tags: {
-                  'stead.run_id': input.runId,
-                  'stead.chat_id': input.chatId,
-                },
-              });
-            }
-
-            const assistantTelemetry = buildAssistantTelemetry(
-              null,
-              turnStatusForTerminalRun(status),
-            );
-
-            const progressFailureTelemetry =
-              status === 'failed'
-                ? assistantTelemetry
-                : buildAssistantTelemetry(null, 'error');
-
-            persistReasoning(reasoningDeltas.flush());
-            persistDelta(deltas.flush());
-            await state.deltaWrites;
-
-            if (state.progressWriteFailed) {
-              await this.attemptSettlement.settleProgressWriteFailure({
-                userId: input.userId,
-                runId: input.runId,
-                attemptId,
-                telemetry: progressFailureTelemetry,
-              });
-
-              return;
-            }
-
-            await settleErrorOutcome(
-              error,
-              status,
-              assistantTelemetry,
-              progressFailureTelemetry,
-            );
-          },
+          onError: (event) =>
+            handleModelCallError(state, callbackDeps, call, event),
           onFinish: (event) =>
             finishModelCall(state, callbackDeps, call, event),
         });
@@ -5566,6 +5463,8 @@ export class RunExecutionService {
       postTurnWork: this.postTurnWork,
       compactionBoundary: this.compactionBoundary,
       attemptSettlement: this.attemptSettlement,
+      logger: this.logger,
+      quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
       untitled,
       stepOffset,
       deferredWaitCalls,
@@ -5580,6 +5479,8 @@ export class RunExecutionService {
       suspendedByThisAttempt,
       suspendPendingWait,
       removeParentAbortListener,
+      trySwitchStreamFailure,
+      settleErrorOutcome,
       callStream,
     };
 
@@ -6427,8 +6328,4 @@ function projectKeptReplyParts(
     toolCallIds,
     mediaKey: continuedMediaKey,
   });
-}
-
-function rethrowCredentialStoreError(error: unknown): void {
-  if (error instanceof CredentialStoreError) throw error;
 }

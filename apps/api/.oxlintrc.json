@@ -93,6 +93,7 @@
         "src/runs/execution/attempt-workspace.service.ts",
         "src/runs/execution/compaction-completion.service.ts",
         "src/runs/execution/compaction-trigger.service.ts",
+        "src/runs/execution/model-call-error.ts",
         "src/runs/execution/model-call-finish.ts",
         "src/runs/execution/wake-boundary.service.ts",
         "src/runs/execution/compaction-boundary.service.ts",
