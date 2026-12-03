@@ -1,7 +1,6 @@
 import { contribute } from '../features/extension-point';
 import { defineFeature } from '../features/feature';
 import { MACHINE_LOCATOR_IDENTITY } from '../machines/machine-locator';
-import { SKILL_LOCATOR_IDENTITY } from '../skills/skill-locator';
 import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';
 import { bashTool } from './bash';
 import { nativeGrepTool } from './grep';
@@ -46,7 +45,6 @@ export const toolsFeature = defineFeature({
     ].map((tool) => contribute(TOOL_POINT, tool)),
     ...[
       MACHINE_LOCATOR_IDENTITY,
-      SKILL_LOCATOR_IDENTITY,
       ARTIFACT_LOCATOR_IDENTITY,
       WEB_LOCATOR_IDENTITY,
     ].map((identity) => contribute(LOCATOR_IDENTITY_POINT, identity)),

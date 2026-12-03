@@ -1,6 +1,7 @@
 // Entry for code outside tools/. Tools-internal code imports tools/permissions/* directly.
 export {
   OWNER_ROUTE,
+  admitPermission,
   decidePermission,
   evaluateCanonicalWithRejectTexts,
   type AdmissionMode,
