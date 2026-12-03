@@ -14,6 +14,8 @@ import {
   type SchemaFileAccess,
 } from './schema';
 import { isRecord } from '@workspace/runtime-safety';
+import { z } from 'zod';
+import { BUILT_IN_WEB_ADAPTERS } from '../tools/web-read';
 
 function assertIsString(
   value: unknown,
@@ -146,5 +148,58 @@ describe('published schema — raw (pre-interpolation) file validity, as an edit
   it('a string that merely looks bracey but is not a recognized token fails validation', () => {
     const validate = getConfigValidator();
     expect(validate({ runs: { timeoutSeconds: '{foo}' } })).toBe(false);
+  });
+});
+
+describe('published schema — built-in web adapters', () => {
+  const adapterProperties = z.record(
+    z.string(),
+    z.object({ properties: z.record(z.string(), z.unknown()).optional() }),
+  );
+
+  const publishedSchema = z.object({
+    properties: z.object({
+      tools: z.object({
+        properties: z.object({
+          webAdapters: z.object({
+            oneOf: z.array(
+              z.object({
+                type: z.string().optional(),
+                properties: adapterProperties.optional(),
+              }),
+            ),
+          }),
+        }),
+      }),
+    }),
+  });
+
+  /** What the published schema allows under `tools.webAdapters`, by name. */
+  function publishedAdapters() {
+    const variants =
+      publishedSchema.parse(loadSchemaDocument()).properties.tools.properties
+        .webAdapters.oneOf;
+
+    return variants.find((variant) => variant.type === 'object')?.properties;
+  }
+
+  it('names exactly the adapters in the definition table', () => {
+    expect(Object.keys(publishedAdapters() ?? {}).sort()).toEqual(
+      BUILT_IN_WEB_ADAPTERS.map((definition) => definition.name).sort(),
+    );
+  });
+
+  it('names exactly the settings each definition declares', () => {
+    const adapters = publishedAdapters() ?? {};
+
+    const published = BUILT_IN_WEB_ADAPTERS.map((definition) =>
+      Object.keys(adapters[definition.name]?.properties ?? {}).sort(),
+    );
+
+    const declared = BUILT_IN_WEB_ADAPTERS.map((definition) =>
+      Object.keys(definition.settings).sort(),
+    );
+
+    expect(published).toEqual(declared);
   });
 });

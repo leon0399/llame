@@ -1,4 +1,4 @@
-import { type RewriteWebAdapterConfig } from '../../../instance-config/stead-config';
+import type { RewriteWebAdapterConfig } from '../../../instance-config/stead-config';
 import { compileRegexMatcher } from '../../permissions/matcher';
 import type { WebFetchFailure } from '../http-client';
 import {

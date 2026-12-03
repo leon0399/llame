@@ -32,12 +32,10 @@ import {
   resolveConfigPath,
   resolvePermissionModes,
 } from './config-loader';
-import {
-  BUILT_IN_WEB_ADAPTER_NAMES,
-  DEFAULT_EMBEDDING_BATCH_SIZE,
-} from './stead-config';
+import { DEFAULT_EMBEDDING_BATCH_SIZE } from './stead-config';
 import {
   BUILT_IN_DEFAULTS,
+  BUILT_IN_WEB_ADAPTER_NAMES,
   DEFAULT_DISCOURSE_HOSTS,
 } from './stead-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';

@@ -442,40 +442,6 @@ export type RawModelEntry = {
   releasedAt?: string;
 };
 
-/** The `use` of every adapter except `rewrite`: the native ones. */
-type NativeWebAdapterUse = Exclude<WebAdapterConfig['use'], 'rewrite'>;
-
-/**
- * Names of the built-in adapters, in the order they resolve. `exhaustive`
- * rejects an unknown name and a native `use` missing from the list.
- */
-export const BUILT_IN_WEB_ADAPTER_NAMES = exhaustive([
-  'github',
-  'bluesky',
-  'npm',
-  'huggingface',
-  'arxiv',
-  'stackexchange',
-  'crates',
-  'hackernews',
-  'doi',
-  'discourse',
-  'devto',
-  'substack',
-  'osv',
-  'wikipedia',
-  'telegram',
-  'lobsters',
-  'luma',
-  'linkedin',
-]);
-
-function exhaustive<const Names extends ReadonlyArray<NativeWebAdapterUse>>(
-  names: [NativeWebAdapterUse] extends [Names[number]] ? Names : never,
-): Names {
-  return names;
-}
-
 /** An adapter a file declares: its key is the id, and `use` states the kind. */
 export type RawRewriteDeclaration = {
   use: 'rewrite';
@@ -492,15 +458,18 @@ export type RawRewriteDeclaration = {
 export type RawWebAdapters =
   | false
   | {
-      github?: boolean | { token?: string };
-      discourse?: boolean | { hosts?: Array<string> };
       [name: string]:
         | boolean
-        | { token?: string }
-        | { hosts?: Array<string> }
+        | RawBuiltInWebAdapterSettings
         | RawRewriteDeclaration
         | undefined;
     };
+
+/** The settings a built-in adapter's object form may carry. */
+export type RawBuiltInWebAdapterSettings = {
+  token?: string;
+  hosts?: Array<string>;
+};
 
 /**
  * The operator's `grep` settings: the walk bounds (grep-scan-throughput D1) and
@@ -584,7 +553,7 @@ export type GithubWebAdapterConfig = {
 };
 
 /** A native adapter entry that takes no field beyond its id. */
-type FieldlessWebAdapterConfig<Use extends string> = {
+export type FieldlessWebAdapterConfig<Use extends string> = {
   readonly id: string;
   readonly use: Use;
 };
@@ -652,6 +621,12 @@ export type WebAdapterConfig =
   | LobstersWebAdapterConfig
   | LumaWebAdapterConfig
   | LinkedInWebAdapterConfig;
+
+/** The entries of the built-in adapters: every adapter but `rewrite`. */
+export type NativeWebAdapterConfig = Exclude<
+  WebAdapterConfig,
+  { use: 'rewrite' }
+>;
 
 export type SteadConfig = {
   credentialStore: { readonly keys: ReadonlyArray<string> };
