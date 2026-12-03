@@ -7,7 +7,7 @@ import { JobNoticeRunService } from '../runs/job-notice-run.service';
 import { RunWaitService } from '../runs/run-wait.service';
 import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
 import { type Job } from '@workspace/machine-protocol';
-import { settleDaemonJob as settleDaemonJobStage } from './bash-job-registry-settlement';
+import { settleDaemonJob as settleDaemonJobStage } from './bash-registry/bash-job-registry-settlement';
 
 @Injectable()
 export class BashJobRegistryRunStageService {

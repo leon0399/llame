@@ -14,11 +14,11 @@ import {
   type BashTimedOutResult,
   sanitizeKnownResultAtBound,
   type ManagedOutput,
-} from '../tools/bash-contract';
-import { type ChatJob } from '../db/schema';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import type { MachineRequestOptions } from '../machines/machine-session';
-import { mapMachineRefusal } from '../machines/machine-session-errors';
+} from '../../tools/bash-contract';
+import { type ChatJob } from '../../db/schema';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import type { MachineRequestOptions } from '../../machines/machine-session';
+import { mapMachineRefusal } from '../../machines/machine-session-errors';
 
 type JobsClient = Client<typeof JobService>;
 

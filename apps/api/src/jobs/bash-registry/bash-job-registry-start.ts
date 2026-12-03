@@ -15,21 +15,24 @@ import {
   type CreateJobResponse,
   type Job,
 } from '@workspace/machine-protocol';
-import { ChatsRepository } from '../chats/chats-repository';
-import { type ChatJob } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { mapMachineRefusal } from '../machines/machine-session-errors';
-import type { MachineRequestOptions } from '../machines/machine-session';
-import { ArtifactsRepository } from '../tools/artifacts';
+import { ChatsRepository } from '../../chats/chats-repository';
+import { type ChatJob } from '../../db/schema';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { mapMachineRefusal } from '../../machines/machine-session-errors';
+import type { MachineRequestOptions } from '../../machines/machine-session';
+import { ArtifactsRepository } from '../../tools/artifacts';
 import {
   machineProtocolFailureResult,
   machineUnknownResult,
-} from '../tools/machine-call';
-import { type BashInput, type BashMachineTarget } from '../tools/bash-target';
-import { type ToolContext, type ToolResult } from '../tools/types';
-import { NativeFilesRepository } from '../runs/native-files-repository';
-import { ChatJobsRepository } from './chat-jobs.repository';
+} from '../../tools/machine-call';
+import {
+  type BashInput,
+  type BashMachineTarget,
+} from '../../tools/bash-target';
+import { type ToolContext, type ToolResult } from '../../tools/types';
+import { NativeFilesRepository } from '../../runs/native-files-repository';
+import { ChatJobsRepository } from '../chat-jobs.repository';
 
 type JobsClient = Client<typeof JobService>;
 

@@ -1,5 +1,5 @@
-import { RunsRepository } from '../runs/runs-repository';
-import { isTerminalRunStatus } from '../runs/run-status';
+import { RunsRepository } from '../../runs/runs-repository';
+import { isTerminalRunStatus } from '../../runs/run-status';
 import { type CallOptions, type Client } from '@connectrpc/connect';
 import {
   JobState,
@@ -7,12 +7,12 @@ import {
   LostCause,
   type Job,
 } from '@workspace/machine-protocol';
-import { type ManagedOutput } from '../tools/bash-contract';
-import { type ChatJob } from '../db/schema';
-import { type TenantRunner } from '../db/tenant-db.service';
-import type { MachineRequestOptions } from '../machines/machine-session';
-import { type MachineConnector } from '../machines/machine-connector.service';
-import { ChatJobsRepository } from './chat-jobs.repository';
+import { type ManagedOutput } from '../../tools/bash-contract';
+import { type ChatJob } from '../../db/schema';
+import { type TenantRunner } from '../../db/tenant-db.service';
+import type { MachineRequestOptions } from '../../machines/machine-session';
+import { type MachineConnector } from '../../machines/machine-connector.service';
+import { ChatJobsRepository } from '../chat-jobs.repository';
 
 type JobsClient = Client<typeof JobService>;
 

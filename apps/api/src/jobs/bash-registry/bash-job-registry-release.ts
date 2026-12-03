@@ -1,7 +1,7 @@
 import { type CallOptions, type Client } from '@connectrpc/connect';
 import { JobService } from '@workspace/machine-protocol';
-import { type ChatJob } from '../db/schema';
-import type { MachineRequestOptions } from '../machines/machine-session';
+import { type ChatJob } from '../../db/schema';
+import type { MachineRequestOptions } from '../../machines/machine-session';
 
 type JobsClient = Client<typeof JobService>;
 

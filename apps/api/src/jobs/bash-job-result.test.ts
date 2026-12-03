@@ -27,7 +27,7 @@ import type { MachineSessionEnd } from '../machines/machine-session';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachineUnavailableError } from '../machines/machine-session-errors';
 import { BashJobRegistry } from './bash-job-registry';
-import { readBashJobResult } from './bash-job-registry-result';
+import { readBashJobResult } from './bash-registry/bash-job-registry-result';
 import { BashJobRegistryRunStageService } from './bash-job-registry-run-stage.service';
 import { ChatJobsRepository } from './chat-jobs.repository';
 import type { Db } from '../db/tenant-db.service';
