@@ -529,6 +529,26 @@ resumed request. No open wait emits a synthetic SDK tool result. See
 [stop](docs/product/reference/tools/stop.md#behavior), and the
 [operator boundary](docs/product/operator/background-jobs.md#runtime-boundary).
 
+### 13.10 Tool registration
+
+Built-in tools register through the API's internal tool SDK, the same way a
+later plugin would. `features/` defines generic extension points, contributions,
+and features; it imports no specific tool. A tool owns the points it consumes
+and their contribution types; the tools runtime owns the tool point. Each
+process entry installs the built-in features from `src/features.ts` once,
+before configuration loads; install rejects duplicate ids, unknown dependencies,
+and contributions a point's validator refuses, then freezes every point, and a
+point read before install throws.
+
+Core code (`runs/` and the tools runtime: runner, registry, admitted execution,
+turn catalog, permissions) reaches a tool only through the `Tool` contract and
+the installed points; it asks for a declared behaviour, never a tool's id or
+module. `pnpm lint:boundaries` enforces this with `core-imports-no-tool`, whose
+list of remaining edges only shrinks. A call one tool makes on another tool's
+authority is admitted as that tool's call through `permissions/admit.ts` and
+recorded as derived. Target shape and status:
+[docs/development/tool-sdk.md](docs/development/tool-sdk.md).
+
 ## 14. Provider and model configuration
 
 Installation Credentials use encrypted storage. Typed provider and header

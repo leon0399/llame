@@ -1,0 +1,52 @@
+# apps/api/src/tools
+
+Tools and the tools runtime. Tools register through the internal tool SDK;
+its target shape and status are in
+[docs/development/tool-sdk.md](../../../../docs/development/tool-sdk.md), its
+invariants in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
+
+## Adding a tool
+
+1. Write the tool as a `Tool` (`types.ts`): an id matching the registry's id
+   grammar (`mcp__` is reserved), a classification, an input schema, and
+   `execute`. Its operator-replaceable description is
+   `src/prompts/tools/<id>.md`.
+2. Keep its code behind one root file `tools/<x>.ts` with private helpers in
+   `tools/<x>/`; `tools-root-file-enters-only-its-folder` enforces this.
+3. Contribute it from a feature: `contribute(TOOL_POINT, tool)` in that
+   module's `*.feature.ts`, and add a new feature to `src/features.ts`. Its
+   position there is its advertised position.
+4. Declare behaviour on the `Tool`, never by teaching core your id: admission
+   (`admission.refuse`, `evaluate`, `resolution`), text rendering,
+   placement, interrupt fate, settlement grace, unknown-outcome handling.
+   Add a field only when core branches on a specific tool; name it for the
+   behaviour.
+5. To extend another tool (a locator reader, a web adapter, a search scope),
+   contribute to the point that tool exports. A point validates its
+   contributions at install.
+
+## Rules
+
+- Core (`runs/`, `runner.ts`, `registry.ts`, `admitted-tool-execution.ts`,
+  `turn-tool-catalog.ts`, `permissions/`) never imports a specific tool.
+  `core-imports-no-tool` fails the import; `KNOWN_CORE_TOOL_EDGES` in
+  `.dependency-cruiser.cjs` only shrinks. Move a shared type to the module
+  that owns its concept, or add a `Tool` field.
+- `features/` imports nothing specific (`features-import-nothing-specific`).
+- A call on another tool's authority goes through `admitDerivedCall`, never
+  around `permissions/admit.ts`.
+
+## Traps
+
+- A process entry that loads the instance config or boots Nest installs
+  `BUILT_IN_FEATURES` first; reading the tool point before install throws.
+  `src/features-entrypoints.test.ts` checks every `package.json` script entry.
+- Tests get the built-ins from the Vitest setup file
+  `src/testing/install-built-in-features.ts`, in `beforeAll`, so a file's
+  `vi.mock` still applies to tool code. A test that installs its own features
+  calls `vi.resetModules()` and imports `features/registry` afresh, since a
+  second install in one module graph is refused.
+- Host capability is a mark on the exact tool object (`hostCapabilityTool`):
+  a spread copy of a native tool is not a host capability.
+- A new colocated `prompts/` directory needs the three registrations in
+  [apps/api/AGENTS.md](../../AGENTS.md).
