@@ -1,3 +1,4 @@
+import { hostCapabilityTool } from './host-capability';
 import { CHAT_LOCATOR_IDENTITY } from '../chats/chat-locator';
 import { readChatResource } from './chat-read';
 import { isString } from '@workspace/runtime-safety';
@@ -616,7 +617,7 @@ function renderReadResultText(result: ToolResult): string | undefined {
     : undefined;
 }
 
-export const nativeReadTool: Tool<{ path: string }> = {
+export const nativeReadTool: Tool<{ path: string }> = hostCapabilityTool({
   id: 'read',
   classification: 'read_only',
   description: loadPackagedToolDescription('read'),
@@ -624,13 +625,13 @@ export const nativeReadTool: Tool<{ path: string }> = {
   renderText: renderReadResultText,
   execute: (context, input) =>
     executeNative(context, { operation: 'read', input }),
-};
+});
 
 export const nativeEditTool: Tool<{
   path: string;
   oldText: string;
   newText: string;
-}> = {
+}> = hostCapabilityTool({
   id: 'edit',
   classification: 'write_low_risk',
   description: loadPackagedToolDescription('edit'),
@@ -642,13 +643,13 @@ export const nativeEditTool: Tool<{
   renderText: renderEditText,
   execute: (context, input) =>
     executeNative(context, { operation: 'edit', input }),
-};
+});
 
 export const nativeWriteTool: Tool<{
   path: string;
   content: string;
   replace?: boolean;
-}> = {
+}> = hostCapabilityTool({
   id: 'write',
   classification: 'write_low_risk',
   description: loadPackagedToolDescription('write'),
@@ -660,7 +661,7 @@ export const nativeWriteTool: Tool<{
   renderText: renderWriteText,
   execute: (context, input) =>
     executeNative(context, { operation: 'write', input }),
-};
+});
 
 export function isNativeFileTool(tool: Tool): boolean {
   return [nativeReadTool, nativeEditTool, nativeWriteTool].includes(tool);

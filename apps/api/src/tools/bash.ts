@@ -1,14 +1,10 @@
+import { hostCapabilityTool } from './host-capability';
 import { z } from 'zod';
 import { executeSshBash } from './ssh';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import { renderBashText } from './bash-contract';
 import { type Tool, type ToolContext, type ToolResult } from './types';
-import { isNativeFileTool } from './native-files';
-import {
-  admitPinnedTarget,
-  isWorkspaceTool,
-  workspacePinDenied,
-} from './workspace';
+import { admitPinnedTarget, workspacePinDenied } from './workspace';
 import { bashAdmission } from './bash/bash-admission';
 import { BASH_SETTLEMENT_GRACE_MS } from './bash-limits';
 import {
@@ -17,7 +13,6 @@ import {
   type BashInput,
   type BashRoute,
 } from './bash-target';
-import { stopTool } from './stop';
 
 const REMOTE_BACKGROUND_REFUSAL =
   'async and unlimited are supported only for bash commands on the Stead host.';
@@ -55,7 +50,7 @@ function backgroundRefusal(
   };
 }
 
-export const bashTool: Tool<BashInput> = {
+export const bashTool: Tool<BashInput> = hostCapabilityTool({
   id: 'bash',
   classification: 'execute_code',
   spill: 'tool',
@@ -105,18 +100,4 @@ export const bashTool: Tool<BashInput> = {
 
     return runDaemonBash(context, routed);
   },
-};
-
-export function isBashTool(tool: Tool): boolean {
-  return tool === bashTool;
-}
-
-/** Native files, alpha host bash, `stop`, and Workspace binding tools. */
-export function isHostCapabilityTool(tool: Tool): boolean {
-  return (
-    isNativeFileTool(tool) ||
-    isBashTool(tool) ||
-    tool === stopTool ||
-    isWorkspaceTool(tool)
-  );
-}
+});

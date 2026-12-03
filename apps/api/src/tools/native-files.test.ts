@@ -24,8 +24,8 @@ import {
   nativeReadTool,
   nativeEditTool,
   nativeWriteTool,
-  isNativeFileTool,
 } from './native-files';
+import { isHostCapabilityTool } from './host-capability';
 import { measureToolResultForModel } from './model-text';
 import { resolveAdvertisedTools } from './registry';
 import { composeTurnToolCatalog } from './turn-tool-catalog';
@@ -145,7 +145,7 @@ describe('native tool admission', () => {
 
   it('admits only exact native mutation executors, not similarly classified tools', async () => {
     const impostor = { ...nativeEditTool };
-    expect(isNativeFileTool(impostor)).toBe(false);
+    expect(isHostCapabilityTool(impostor)).toBe(false);
     expect(resolveAdvertisedTools(['edit'], [impostor])).toEqual([]);
     expect(
       resolveAdvertisedTools(

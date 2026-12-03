@@ -1,6 +1,6 @@
 import { defineExtensionPoint } from '../features/extension-point';
 import { contributionsTo } from '../features/registry';
-import { isHostCapabilityTool } from './bash';
+import { isHostCapabilityTool } from './host-capability';
 import {
   isToolId,
   matchesAllowedToolId,

@@ -77,12 +77,9 @@ const KNOWN_CORE_TOOL_EDGES = {
     "tools/native-files.ts",
     "tools/web-read.ts",
   ],
-  "runs/snapshot-tool-execution.ts": ["tools/bash.ts"],
   "tools/admitted-tool-execution.ts": ["tools/native-files.ts"],
   "tools/permissions/locator-projection.ts": ["tools/web-read/locator.ts"],
-  "tools/registry.ts": ["tools/bash.ts"],
   "tools/runner.ts": ["tools/native-files.ts", "tools/ssh.ts"],
-  "tools/turn-tool-catalog.ts": ["tools/bash.ts"],
 };
 
 const escapePath = (file) => file.replaceAll(".", String.raw`\.`);
