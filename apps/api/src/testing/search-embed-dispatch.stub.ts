@@ -1,4 +1,4 @@
-import { type ChatEmbedDispatcher } from './search-embed-dispatch.service';
+import { type ChatEmbedDispatcher } from '../search/search-embed-dispatch.service';
 
 /**
  * A no-op {@link SearchEmbedDispatchService} for tests that construct services

@@ -15,9 +15,9 @@
 import { streamText } from 'ai';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
-import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';

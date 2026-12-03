@@ -60,9 +60,9 @@ import {
   SearchEmbedWorker,
 } from './search-embed.worker';
 import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
-import { noopEmbedDispatch } from './search-embed-dispatch.stub';
-import { noopQueryEmbedder } from './chat-search-query-embedder.stub';
-import { noopReindexDispatch } from './search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { SearchIndexService } from './search-index.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];

@@ -21,9 +21,9 @@ import { JobNoticeRunService } from './job-notice-run.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { settleBashJob } from '../jobs/bash-job-store';
 import { MediaService } from '../media/media.service';
-import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { waitFor } from '../testing/support';
 import {
   useSegmentsFixture,

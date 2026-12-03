@@ -1,4 +1,4 @@
-import { type QueryEmbedderPort } from './chat-search-query-embedder';
+import { type QueryEmbedderPort } from '../search/chat-search-query-embedder';
 
 /**
  * A no-op query embedder for tests that construct services directly. Always

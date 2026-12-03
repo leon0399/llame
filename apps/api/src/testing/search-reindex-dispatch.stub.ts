@@ -1,4 +1,4 @@
-import { type ChatReindexDispatcher } from './search-reindex-dispatch.service';
+import { type ChatReindexDispatcher } from '../search/search-reindex-dispatch.service';
 
 /**
  * A no-op {@link SearchReindexDispatchService} for tests that construct services

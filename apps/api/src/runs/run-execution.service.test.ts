@@ -71,7 +71,7 @@ import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { NativeFilesRepository } from './native-files-repository';
 import { createRunMediaResolver } from '../media/media-descriptors';
 import { createWorkspaceRootCell } from '../machines/workspace-path';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { chatDeliveryRow } from '../testing/chat-delivery-rows';
 import { toMessageParts } from '../chats/chat-message-parts';

@@ -39,9 +39,9 @@ import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from '../chats/recency-digest.service';
 
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { SearchIndexService } from '../search/search-index.service';
 import type { KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
 import type { KnowledgeToolResolver } from '../tools/types';

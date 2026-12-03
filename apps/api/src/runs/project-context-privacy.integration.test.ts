@@ -7,9 +7,9 @@ import { ChatsService } from '../chats/chats.service';
 import { toSharedChatResponse } from '../chats/dto/chats.dto';
 import { type Message } from '../db/schema';
 import { ProjectsRepository } from '../projects/projects-repository';
-import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import {
   answer,
   useSegmentsFixture,
