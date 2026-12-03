@@ -18,8 +18,9 @@ import {
 } from '../types';
 import {
   admitPermission,
-  evaluateCanonicalWithRejectTexts,
+  canonicalText,
   evaluateSubmittedThenProjected,
+  judgeNativePath,
   readOnlyCeiling,
 } from './admit';
 import { declaredStringProperties } from './declared-fields';
@@ -144,21 +145,13 @@ function evaluateCanonicalReadPermission(
 
   if (canonicalPath === undefined) return decision;
 
-  const canonicalDecision = admitPermission(context, (evaluate) =>
-    evaluateCanonicalWithRejectTexts(evaluate, {
-      canonical: {
-        ...evaluation.canonicalOptions,
-        args: { path: canonicalPath },
-      },
-      rejectTexts: [
-        {
-          ...evaluation.optionsFor({ path: canonicalPath }),
-          projectFieldValue: (field: string, value: string): string =>
-            projectedFieldValue(evaluation.project, field, value),
-        },
-      ],
-    }),
-  );
+  const canonicalDecision = judgeNativePath(context, {
+    toolId: evaluation.tool.id,
+    validFields: mcpDeclaredStringFields(evaluation.tool),
+    project: evaluation.project,
+    canonicalArgs: { path: canonicalPath },
+    rejectTexts: [{ args: { path: canonicalPath }, text: 'projected' }],
+  });
 
   if (canonicalDecision !== undefined) {
     context.onDerivedDecision?.({
@@ -230,24 +223,6 @@ function permissionOptionsFor(
   });
 }
 
-/** The canonical text of one projected field. */
-function canonicalValueFor(
-  project: NativeFileProjection,
-): (field: string, value: string) => string {
-  return (field, value) => project(field, value).canonical;
-}
-
-/** A projection's reject text: the decoded Machine path, else the canonical. */
-function projectedFieldValue(
-  project: NativeFileProjection,
-  field: string,
-  value: string,
-): string {
-  const projection = project(field, value);
-
-  return projection.projectedPath ?? projection.canonical;
-}
-
 /** `stop` names its job locators in `jobs`; every other tool declares its `path`. */
 function projectionKindOf(tool: Tool): ProjectionKind | undefined {
   return tool.id === 'stop' ? 'stop' : tool.admission?.path;
@@ -265,7 +240,7 @@ function prepareLocatorEvaluation(
 
   const project = nativeFileProjection(projectionKindOf(tool), locator);
   const optionsFor = permissionOptionsFor(tool);
-  const canonicalValue = canonicalValueFor(project);
+  const canonicalValue = canonicalText(project);
 
   return {
     tool,
@@ -283,19 +258,24 @@ function prepareLocatorEvaluation(
 }
 
 /**
- * The submitted text's own options: a read's selector windows the resource and
+ * The submitted text's own spelling: a read's selector windows the resource and
  * never becomes part of the text its group matches.
  */
+function submittedText(
+  tool: Tool,
+): EvaluatePermissionOptions['projectFieldValue'] {
+  return tool.admission?.path === 'read'
+    ? (field: string, value: string) =>
+        field === 'path' ? withoutReadSelector(value) : value
+    : undefined;
+}
+
 function submittedOptions(
   evaluation: LocatorEvaluation,
 ): EvaluatePermissionOptions {
   return {
     ...evaluation.optionsFor(evaluation.args),
-    projectFieldValue:
-      evaluation.tool.admission?.path === 'read'
-        ? (field: string, value: string) =>
-            field === 'path' ? withoutReadSelector(value) : value
-        : undefined,
+    projectFieldValue: submittedText(evaluation.tool),
   };
 }
 
@@ -308,24 +288,19 @@ function nativePathDecision(
   context: ToolContext,
   evaluation: LocatorEvaluation,
 ): PermissionDecision | undefined {
-  const rejectTexts: Array<EvaluatePermissionOptions> = [
-    submittedOptions(evaluation),
-    {
-      ...evaluation.optionsFor(evaluation.args),
-      projectFieldValue: (field: string, value: string) => {
-        const projection = evaluation.project(field, value);
-
-        return projection.projectedPath ?? projection.canonical;
+  return judgeNativePath(context, {
+    toolId: evaluation.tool.id,
+    validFields: mcpDeclaredStringFields(evaluation.tool),
+    project: evaluation.project,
+    canonicalArgs: evaluation.workspaceArgs,
+    rejectTexts: [
+      {
+        args: evaluation.args,
+        text: submittedText(evaluation.tool),
       },
-    },
-  ];
-
-  return admitPermission(context, (evaluate) =>
-    evaluateCanonicalWithRejectTexts(evaluate, {
-      canonical: evaluation.canonicalOptions,
-      rejectTexts,
-    }),
-  );
+      { args: evaluation.args, text: 'projected' },
+    ],
+  });
 }
 
 /**
