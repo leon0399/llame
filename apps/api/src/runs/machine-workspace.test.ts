@@ -12,7 +12,7 @@ import {
   createProtocolPeer,
   type ProtocolPeer,
 } from '../testing/machine-protocol-peer';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { MACHINE_PREPARATION_BUDGET_MS } from './machine-attempt';
 import {
   decideMachineWorkspace,

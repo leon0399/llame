@@ -19,9 +19,9 @@ import {
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { type SteadConfig } from '../instance-config/stead-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { type PermissionGroup } from '../tools/permissions';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import {

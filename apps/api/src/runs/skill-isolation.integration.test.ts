@@ -17,7 +17,7 @@ import {
 } from '../testing/worker-harness';
 import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { type PermissionGroup } from '../tools/permissions';
 import { type ToolResult } from '../tools/types';
 import { waitFor } from '../testing/support';
 

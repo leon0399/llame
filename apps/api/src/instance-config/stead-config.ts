@@ -15,7 +15,7 @@ import type { CredentialKind } from '../credential-store/credential-resolver';
 import type { BillingMode } from '../models/model-client';
 import type { RequestHeaderTemplates } from '../models/request-headers';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
-import { type ToolPermissionMap } from '../tools/permissions/types';
+import { type ToolPermissionMap } from '../tools/permissions';
 import type { MachinesConfig, RawMachinesConfig } from './machines-config';
 import type * as Roles from './model-roles-config';
 import type * as Rerank from './rerank-config';

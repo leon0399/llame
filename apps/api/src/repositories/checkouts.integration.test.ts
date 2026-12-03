@@ -53,7 +53,7 @@ import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
 import { DEFAULT_LOCAL_MACHINE_NAME } from '../testing/local-machine';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { type PermissionGroup } from '../tools/permissions';
 
 vi.setConfig({ testTimeout: 60_000 });
 

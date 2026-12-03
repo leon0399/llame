@@ -15,7 +15,7 @@ import {
   ExecutorGit,
   type ExecutorTarget,
 } from '../machines/executor-git.service';
-import { OWNER_ROUTE } from '../tools/permissions/admit';
+import { OWNER_ROUTE } from '../tools/permissions';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,

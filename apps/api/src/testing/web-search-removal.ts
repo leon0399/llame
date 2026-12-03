@@ -1,5 +1,5 @@
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { compileToolPermissionMap } from '../tools/permissions';
+import { type PermissionGroup } from '../tools/permissions';
 import { type ToolContext } from '../tools/types';
 import {
   createResultRemoval,

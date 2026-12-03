@@ -26,7 +26,7 @@ import { createSshClient, type SshClient } from './ssh-client';
 
 import { type TenantRunner } from '../db/tenant-db.service';
 import { nativeReadTool } from '../tools/native-files';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 import { type ToolContext } from '../tools/types';
 import { createWorkspaceRootCell } from '../tools/workspace-path';

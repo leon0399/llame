@@ -17,8 +17,8 @@ import { NativeFilesRepository } from '../runs/native-files-repository';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { nativeReadTool } from '../tools/native-files';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
-import { type CompiledPolicy } from '../tools/permissions/types';
+import { compileToolPermissionMap } from '../tools/permissions';
+import { type CompiledPolicy } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 import { type ToolContext, type ToolResult } from '../tools/types';
 import {

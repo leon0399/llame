@@ -7,7 +7,7 @@ import { expandSkillImports } from './skill-imports';
 import { parseSkillMentions } from './skill-mention';
 import { SkillCatalog } from './skill-catalog';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { nativeReadTool } from '../tools/native-files';
 import {
   SKILL_MAX_PATH_BYTES,

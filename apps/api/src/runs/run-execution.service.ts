@@ -266,7 +266,7 @@ import {
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
-import { type CompiledPolicy } from '../tools/permissions/types';
+import { type CompiledPolicy } from '../tools/permissions';
 
 import {
   type DerivedDecision,

@@ -10,7 +10,7 @@ import {
 } from '../tools/model-text';
 import type { ToolResult } from '../tools/types';
 import type { MessagePart } from './context-builder';
-import { rejectedHopUrl } from '../tools/permissions/messages';
+import { rejectedHopUrl } from '../tools/permissions';
 import type { ToolMediaRef, ToolResultOutput } from '../media/epoch-admission';
 import {
   isRecord,

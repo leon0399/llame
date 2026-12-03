@@ -16,7 +16,7 @@ import type {
   ToolResultPart as SdkToolResultPart,
 } from 'ai';
 
-import { isRejectedHopUrl } from '../tools/permissions/messages';
+import { isRejectedHopUrl } from '../tools/permissions';
 import { modelToolOutput, renderToolResultForModel } from '../tools/model-text';
 import { type ToolResult } from '../tools/types';
 import type { SdkRefusal } from '../models/model-client';

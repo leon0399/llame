@@ -27,7 +27,7 @@ import { type ToolContext } from '../tools/types';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
-import { compileToolPermissionMap } from '../tools/permissions/compile-permissions';
+import { compileToolPermissionMap } from '../tools/permissions';
 import { RESULT_TRUNCATE_CHARS, isString } from '@workspace/runtime-safety';
 
 const MINUTE_MS = 60_000;

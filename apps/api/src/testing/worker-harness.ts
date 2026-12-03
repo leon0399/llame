@@ -40,7 +40,7 @@ import {
 } from '../runs/run-execution.service';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { getRegisteredToolIds } from '../tools/registry';
-import { type PermissionGroup } from '../tools/permissions/types';
+import { type PermissionGroup } from '../tools/permissions';
 import { type EnqueueOptions, QUEUE, type Queue } from '../queue/queue';
 import { ArtifactsRepository } from '../tools/artifacts/artifacts-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';

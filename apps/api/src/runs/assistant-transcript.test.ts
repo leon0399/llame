@@ -23,7 +23,7 @@ import {
   REJECTED_HOP_MESSAGE,
   REJECTED_URL_BOUND,
   rejectedHopUrl,
-} from '../tools/permissions/messages';
+} from '../tools/permissions';
 import type { RunEvent } from '../db/schema';
 import type { ToolResult } from '../tools/types';
 import type { DerivedDecisionRecord } from '../tools/web-read/admission';

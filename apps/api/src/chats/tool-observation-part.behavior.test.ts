@@ -8,10 +8,7 @@ import {
   type StoredToolObservation,
 } from './tool-observation-part';
 import type { MessagePart } from './context-builder';
-import {
-  REJECTED_URL_BOUND,
-  rejectedHopUrl,
-} from '../tools/permissions/messages';
+import { REJECTED_URL_BOUND, rejectedHopUrl } from '../tools/permissions';
 import {
   isRecord,
   isString,
