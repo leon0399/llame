@@ -4,6 +4,7 @@ import {
   splitSelectorSuffix,
 } from '@workspace/native-file-tools';
 
+import { type ToolAdmission } from '../types';
 import { JOB_SCHEME } from '../../jobs/job-locator';
 import {
   type LocatorContext,
@@ -12,18 +13,6 @@ import {
 import { isFileAlias, decodeFileAlias } from '../../locators/file-alias';
 import { locatorIdentityOf } from '../../locators/locator-identity';
 import { selectorFreeText } from '../../locators/locator-spelling';
-
-/**
- * Tools whose `path` is a logical resource locator for policy. `enter_workspace`
- * decides its submitted path on the canonical locator too (design D7),
- * otherwise a bare-path entry could never find a canonical allow.
- */
-export const NATIVE_FILE_PERMISSION_TOOL_IDS: ReadonlySet<string> = new Set([
-  'read',
-  'edit',
-  'write',
-  'enter_workspace',
-]);
 
 /**
  * Project a submitted locator to the identity its read is admitted under: a
@@ -191,12 +180,19 @@ export type NativeFileProjection = {
   (field: string, value: string): NativePathProjection;
 };
 
+/**
+ * What a projection treats a tool's fields as: its declared `admission.path`
+ * (`enter_workspace` declares `mutation`, so a bare-path entry finds a
+ * canonical allow, design D7), or `stop`, whose `jobs` entries are locators.
+ */
+export type ProjectionKind = NonNullable<ToolAdmission['path']> | 'stop';
+
 export function nativeFileProjection(
-  toolId: string,
+  kind: ProjectionKind | undefined,
   context: LocatorContext = {},
 ): NativeFileProjection {
   const project = (field: string, value: string): NativePathProjection => {
-    if (toolId === 'stop') {
+    if (kind === 'stop') {
       // Each `jobs` entry matches with its scheme in lower case.
       const job =
         field === 'jobs'
@@ -206,10 +202,9 @@ export function nativeFileProjection(
       return { canonical: job?.literal ?? value };
     }
 
-    if (!NATIVE_FILE_PERMISSION_TOOL_IDS.has(toolId) || field !== 'path')
-      return { canonical: value };
+    if (kind === undefined || field !== 'path') return { canonical: value };
 
-    return projectValue(value, context, { keepSelector: toolId !== 'read' });
+    return projectValue(value, context, { keepSelector: kind !== 'read' });
   };
 
   return (first: string, second?: string) =>

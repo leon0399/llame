@@ -29,6 +29,15 @@ function projectedPath(
     .projectedPath;
 }
 
+/** The `admission.path` each native file tool declares. */
+function pathKindOf(toolId: string): 'read' | 'mutation' | undefined {
+  if (toolId === 'read') return 'read';
+
+  return ['edit', 'write', 'enter_workspace'].includes(toolId)
+    ? 'mutation'
+    : undefined;
+}
+
 /**
  * One call decided as the runner decides it: the allow on the canonical
  * locator, and a reject on the submitted text or the projected Machine path.
@@ -40,7 +49,11 @@ function decideNative(
   workspaceRoot?: string,
 ) {
   const policy = compileToolPermissionMap(map, 'p');
-  const project = nativeFileProjection(toolId, { ...CONTEXT, workspaceRoot });
+
+  const project = nativeFileProjection(pathKindOf(toolId), {
+    ...CONTEXT,
+    workspaceRoot,
+  });
 
   return evaluateCanonicalWithRejectTexts(
     (options) => evaluatePermission(policy, options),
@@ -285,7 +298,7 @@ describe('Machine path projection', () => {
     // The entry decision is the projection too (design D7): a bare-path entry
     // finds a canonical allow only if the entry path is projected.
     expect(
-      nativeFileProjection('enter_workspace', CONTEXT)(
+      nativeFileProjection('mutation', CONTEXT)(
         'path',
         '/home/operator/projects/app',
       ),
@@ -1386,10 +1399,10 @@ describe('Project locator permission projection', () => {
     expect(nativeFileProjection('read')('path', submitted)).toEqual({
       canonical: CANONICAL,
     });
-    expect(nativeFileProjection('write')('path', submitted)).toEqual({
+    expect(nativeFileProjection('mutation')('path', submitted)).toEqual({
       canonical: `${CANONICAL}:raw:1-5`,
     });
-    expect(nativeFileProjection('edit')('path', submitted)).toEqual({
+    expect(nativeFileProjection('mutation')('path', submitted)).toEqual({
       canonical: `${CANONICAL}:raw:1-5`,
     });
   });
@@ -1449,7 +1462,7 @@ describe('Project locator permission projection', () => {
       expect(nativeFileProjection('read')('path', submitted)).toEqual({
         canonical: CANONICAL,
       });
-      expect(nativeFileProjection('write')('path', submitted)).toEqual({
+      expect(nativeFileProjection('mutation')('path', submitted)).toEqual({
         canonical: `${CANONICAL}:${suffix}`,
       });
     }

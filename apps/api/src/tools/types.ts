@@ -398,6 +398,14 @@ export type AdmissionResolution =
  */
 export interface ToolAdmission {
   /**
+   * The call's `path` argument is a file target on the current Machine: a
+   * relative or bare path resolves against the entered Workspace, and policy
+   * matches the canonical locator the call will reach, not the submitted
+   * spelling. `read` judges it as a read, so a selector that windows the call
+   * is no part of the matched resource; `mutation` judges it literally.
+   */
+  readonly path?: 'read' | 'mutation';
+  /**
    * A call whose destination must resolve before policy can judge it, such as
    * an `ssh://` path. `applies` is synchronous so the synchronous preview can
    * refuse such a call; `admit` resolves, decides, and binds the context
@@ -486,11 +494,5 @@ export interface Tool<TArgs = UnknownRecord> {
    * the unknown outcome is an observation the Run continues past.
    */
   readonly stopsRunOnUnknownOutcome?: boolean;
-  /**
-   * The call's `path` is a locator resolved against the entered Workspace, so
-   * policy matches the canonical locator the call will reach, not the
-   * submitted spelling.
-   */
-  readonly resolvesPathFromWorkspace?: boolean;
   execute(context: ToolContext, args: TArgs): ToolResult | Promise<ToolResult>;
 }

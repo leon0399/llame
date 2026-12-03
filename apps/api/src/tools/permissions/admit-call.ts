@@ -24,10 +24,10 @@ import {
 } from './admit';
 import { declaredStringProperties } from './declared-fields';
 import {
-  NATIVE_FILE_PERMISSION_TOOL_IDS,
   nativeFileProjection,
   withoutReadSelector,
   type NativeFileProjection,
+  type ProjectionKind,
 } from './locator-projection';
 import { type EvaluatePermissionOptions } from './types';
 
@@ -77,7 +77,7 @@ function projectWorkspaceArguments(
   args: SubmittedToolArguments,
   locator: LocatorContext,
 ): SubmittedToolArguments {
-  if (tool.resolvesPathFromWorkspace === true)
+  if (tool.admission?.path !== undefined)
     return projectNativeFileArguments(args, locator);
 
   return args;
@@ -114,7 +114,7 @@ function canonicalReadTarget(
 ): string | undefined {
   if (
     canonicalPath === undefined ||
-    evaluation.tool.id !== 'read' ||
+    evaluation.tool.admission?.path !== 'read' ||
     !isString(evaluation.workspaceArgs.path)
   ) {
     return undefined;
@@ -248,6 +248,11 @@ function projectedFieldValue(
   return projection.projectedPath ?? projection.canonical;
 }
 
+/** `stop` names its job locators in `jobs`; every other tool declares its `path`. */
+function projectionKindOf(tool: Tool): ProjectionKind | undefined {
+  return tool.id === 'stop' ? 'stop' : tool.admission?.path;
+}
+
 /** Everything one locator call decides, prepared before its group is chosen. */
 function prepareLocatorEvaluation(
   tool: Tool,
@@ -258,7 +263,7 @@ function prepareLocatorEvaluation(
 
   const workspaceArgs = projectWorkspaceArguments(tool, args, locator);
 
-  const project = nativeFileProjection(tool.id, locator);
+  const project = nativeFileProjection(projectionKindOf(tool), locator);
   const optionsFor = permissionOptionsFor(tool);
   const canonicalValue = canonicalValueFor(project);
 
@@ -287,7 +292,7 @@ function submittedOptions(
   return {
     ...evaluation.optionsFor(evaluation.args),
     projectFieldValue:
-      evaluation.tool.id === 'read'
+      evaluation.tool.admission?.path === 'read'
         ? (field: string, value: string) =>
             field === 'path' ? withoutReadSelector(value) : value
         : undefined,
@@ -345,7 +350,7 @@ function decideLocatorPermission(
   context: ToolContext,
   evaluation: LocatorEvaluation,
 ): PermissionDecision | undefined {
-  if (NATIVE_FILE_PERMISSION_TOOL_IDS.has(evaluation.tool.id))
+  if (evaluation.tool.admission?.path !== undefined)
     return nativePathDecision(context, evaluation);
 
   return submittedPermissionDecision(context, evaluation);

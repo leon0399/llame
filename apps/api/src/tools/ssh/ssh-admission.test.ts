@@ -96,7 +96,7 @@ function readProbe() {
     description: 'reads a locator',
     classification: 'read_only',
     inputSchema: z.strictObject({ path: z.string() }),
-    admission: { resolution: sshReadResolution },
+    admission: { resolution: sshReadResolution, path: 'read' },
     execute,
   };
 

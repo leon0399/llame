@@ -1214,8 +1214,8 @@ describe('locator scheme conformance', () => {
     it.each(PROJECTION_ROWS)('%s', (input, ...cells) => {
       const [resolved, read, mutation, withoutSelector, stopJobs] = cells;
 
-      const project = (toolId: string) =>
-        nativeFileProjection(toolId, LOCATOR_CONTEXT);
+      const project = (kind: 'read' | 'stop') =>
+        nativeFileProjection(kind, LOCATOR_CONTEXT);
 
       const readProjection = project('read')(input);
 

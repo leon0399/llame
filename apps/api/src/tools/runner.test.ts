@@ -18,6 +18,7 @@ import {
 } from './native-files';
 import { previewCall } from './permissions/admit-call';
 import { runTool } from './runner';
+import { enterWorkspaceTool } from './workspace';
 import { prepareToolExecution } from './tool-execution-signals';
 import {
   type SshClient,
@@ -1546,7 +1547,7 @@ describe('runTool permission gate', () => {
     id: 'read',
     description: 'reads a locator',
     classification: 'read_only',
-
+    admission: { path: 'read' },
     inputSchema: z.strictObject({ path: z.string() }),
     execute: (_ctx, { path }) => ({ status: 'success', path }),
   };
@@ -2567,6 +2568,7 @@ describe('runTool read-only ceiling', () => {
       id: 'enter_workspace',
       description: 'binds a root',
       classification: 'execute_code',
+      admission: { path: 'mutation' },
       inputSchema: z.strictObject({
         path: z.string().min(1),
         worktree: z.strictObject({ name: z.string().optional() }).optional(),
@@ -2716,5 +2718,20 @@ describe('runTool read-only ceiling', () => {
         readOnlyContext(),
       ),
     ).toBe(true);
+  });
+});
+
+describe('the path each native file tool declares', () => {
+  it('is judged as a read for read and as a mutation for the others', () => {
+    expect(
+      [nativeReadTool, nativeEditTool, nativeWriteTool, enterWorkspaceTool].map(
+        (tool) => [tool.id, tool.admission?.path],
+      ),
+    ).toEqual([
+      ['read', 'read'],
+      ['edit', 'mutation'],
+      ['write', 'mutation'],
+      ['enter_workspace', 'mutation'],
+    ]);
   });
 });
