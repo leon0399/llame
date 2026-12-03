@@ -274,12 +274,12 @@ describe('resolvePermissionModes', () => {
 describe('loadInstanceConfig — file presence', () => {
   it('boots on documented built-in defaults with no error when the file is absent', () => {
     // `tools.allowed` is derived, so the empty fixture default differs: with no
-    // webSearch and no machines.default only these tools are offered.
+    // webSearch, no machines.default, and no knowledge.root only these tools are offered.
     expect(loadInstanceConfig()).toEqual({
       ...BUILT_IN_DEFAULTS,
       tools: {
         ...BUILT_IN_DEFAULTS.tools,
-        allowed: ['wait', 'search_conversations', 'knowledge_search'],
+        allowed: ['wait', 'search_conversations'],
       },
     });
   });
@@ -946,38 +946,41 @@ describe('loadInstanceConfig — tools.* (openspec/changes/tool-calling-loop)', 
     writeConfig('{ "tools": {} }');
     const allowed = loadInstanceConfig().tools.allowed;
     expect(allowed).toEqual(
-      expect.arrayContaining(['search_conversations', 'knowledge_search']),
+      expect.arrayContaining(['search_conversations', 'wait']),
     );
     // Prerequisites missing: omitted, not a startup failure.
     expect(allowed).not.toContain('web_search');
+    expect(allowed).not.toContain('knowledge_search');
     expect(allowed).not.toContain('read');
     expect(allowed).not.toContain('bash');
   });
 
   it('hides a tool whose permission value is false and keeps no group for it', () => {
     writeConfig(
-      '{ "tools": { "permissions": { "knowledge_search": false } } }',
+      '{ "tools": { "permissions": { "search_conversations": false } } }',
     );
     const config = loadInstanceConfig();
-    expect(config.tools.allowed).toContain('search_conversations');
-    expect(config.tools.allowed).not.toContain('knowledge_search');
-    expect(config.tools.permissions).not.toHaveProperty('knowledge_search');
+    expect(config.tools.allowed).toContain('wait');
+    expect(config.tools.allowed).not.toContain('search_conversations');
+    expect(config.tools.permissions).not.toHaveProperty('search_conversations');
   });
 
   it('hides a tool whose permission group has a whole-tool reject', () => {
     writeConfig(
-      '{ "tools": { "permissions": { "knowledge_search": { "allow": true, "reject": true } } } }',
+      '{ "tools": { "permissions": { "search_conversations": { "allow": true, "reject": true } } } }',
     );
     const config = loadInstanceConfig();
-    expect(config.tools.allowed).not.toContain('knowledge_search');
-    expect(config.tools.permissions).toHaveProperty('knowledge_search');
+    expect(config.tools.allowed).not.toContain('search_conversations');
+    expect(config.tools.permissions).toHaveProperty('search_conversations');
   });
 
   it('keeps a tool offered when its group only has a clause reject', () => {
     writeConfig(
-      '{ "tools": { "permissions": { "knowledge_search": { "allow": true, "reject": [{ "field": "query", "literal": "x" }] } } } }',
+      '{ "tools": { "permissions": { "search_conversations": { "allow": true, "reject": [{ "field": "query", "literal": "x" }] } } } }',
     );
-    expect(loadInstanceConfig().tools.allowed).toContain('knowledge_search');
+    expect(loadInstanceConfig().tools.allowed).toContain(
+      'search_conversations',
+    );
   });
 
   it('keeps a stale conversation_read permission group inert', () => {
@@ -5365,6 +5368,17 @@ describe('loadInstanceConfig — knowledge.root', () => {
     writeConfig('{ "knowledge": { "root": "  /srv/knowledge  " } }');
 
     expect(loadInstanceConfig().knowledge.root).toBe('/srv/knowledge');
+  });
+
+  it('offers knowledge_search only when the root is configured', () => {
+    writeConfig('{ "knowledge": { "root": "/srv/knowledge" } }');
+    expect(loadInstanceConfig().tools.allowed).toContain('knowledge_search');
+
+    writeConfig('{}');
+
+    expect(loadInstanceConfig().tools.allowed).not.toContain(
+      'knowledge_search',
+    );
   });
 
   it('scopes an interpolation failure to knowledge.root', () => {

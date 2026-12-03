@@ -1185,7 +1185,7 @@ The configuration MUST NOT accept `tools.allowed`. A file that sets it MUST fail
 
 The loader MUST derive the resolved offered-tool list from the configuration. The list MUST contain:
 
-- every registered code-owned tool, except `web_search` when `webSearch` is not configured, and except the native tools (`read`, `edit`, `write`, `grep`, `bash`, `enter_workspace`, `exit_workspace`, `stop`) when `machines.default` is not configured;
+- every registered code-owned tool, except `web_search` when `webSearch` is not configured, except `knowledge_search` when `knowledge.root` is not configured, and except the native tools (`read`, `edit`, `write`, `grep`, `bash`, `enter_workspace`, `exit_workspace`, `stop`) when `machines.default` is not configured;
 - `mcp__<server>__*` for every configured `mcpServers` entry;
 - every exact MCP tool id and every `mcp__<server>__*` key present in `tools.permissions`.
 
@@ -1219,6 +1219,11 @@ An offered MCP entry MUST be an eligibility predicate over the safely admitted p
 - **WHEN** the file has no `webSearch` section
 - **THEN** startup succeeds and `web_search` is not offered
 - **AND** every other registered tool whose prerequisite is configured is offered
+
+#### Scenario: A missing knowledge.root omits knowledge_search
+
+- **WHEN** the file has no `knowledge.root`
+- **THEN** startup succeeds and `knowledge_search` is not offered
 
 #### Scenario: A missing machines.default omits the native tools
 

@@ -113,8 +113,8 @@ Reading a Space file and listing its directory are documented in
 candidates is [`knowledge_search`](../reference/tools/knowledge-search.md).
 
 `kb://` reads are not a shell, generic filesystem, Workspace, Sandbox, or
-Personal Realm. Disable Knowledge search by setting `tools.permissions.knowledge_search` to
-`false`; disable `kb://` reads by also setting `tools.permissions.read` to
+Personal Realm. `knowledge_search` is offered only when `knowledge.root` is configured. Disable it
+by setting `tools.permissions.knowledge_search` to `false`; disable `kb://` reads by also setting `tools.permissions.read` to
 `false` (which also disables absolute-path native access) or removing
 `knowledge.root`. Restart to apply;
 existing rows and files persist for later reuse.
