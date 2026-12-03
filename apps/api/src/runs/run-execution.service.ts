@@ -54,12 +54,7 @@ import { SshTransport } from '../ssh/ssh-transport.service';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
-import {
-  type LanguageModelUsage,
-  type ModelMessage,
-  type ProviderMetadata,
-  type ToolSet,
-} from 'ai';
+import { type LanguageModelUsage, type ModelMessage, type ToolSet } from 'ai';
 
 import { compareCodePoints } from '../canonical-json';
 
@@ -98,7 +93,6 @@ import {
 import {
   type BillingMode,
   type ModelClient,
-  type ModelRequestRetry,
   type SdkRefusal,
 } from '../models/model-client';
 
@@ -188,8 +182,6 @@ import {
   readCompactionStepBudget,
 } from './compaction-step-budget';
 
-import { createDeltaBuffer } from './delta-buffer';
-
 import { createAssistantPartCollector } from './assistant-transcript';
 
 import { mediaAdmissionContext } from './execution/media-admission-context';
@@ -252,11 +244,7 @@ import {
   toolTerminationResult,
 } from './tool-settlement';
 
-import {
-  RunEventsRepository,
-  RunsRepository,
-  type RunEventType,
-} from './runs-repository';
+import { RunEventsRepository, RunsRepository } from './runs-repository';
 
 import { RunRowFenceRepository } from './run-row-fence.repository';
 
@@ -427,6 +415,7 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { ToolExecution, callAbortSignal } from './execution/tool-execution';
+import { ProgressLog } from './execution/progress-log';
 import { ToolLifecycle } from './execution/tool-lifecycle';
 import { ToolTermination } from './execution/tool-termination';
 import {
@@ -1994,7 +1983,7 @@ export class RunExecutionService {
           ? 'manual'
           : undefined,
       assistantPartCollector: state.collector,
-      disableAutomaticCompaction: () => disableAutomaticCompaction(),
+      disableAutomaticCompaction: () => progress.disableAutomaticCompaction(),
     });
 
     // A boundary or final-answer quota wake finishes the summary the
@@ -2072,160 +2061,13 @@ export class RunExecutionService {
 
     if (dispatched !== undefined) return dispatched;
 
-    // Stream-ordered event chain (#48/#49, tool-loop): EVERY event whose
-    // position matters for replay — model.delta, reasoning.delta, AND
-    // tool.call/tool.result — is appended through this ONE serialized promise
-    // chain, so DB insert order (which assigns run_events.sequence) matches
-    // stream order. Coalesced deltas and tool events must never race each
-    // other into the log.
-    const deltas = createDeltaBuffer();
-    // Everything streamed so far — if the stream dies mid-flight, the failed
-    // turn persists the partial text instead of a blank reply (honest and
-    // consistent: a failed run whose turn shows what the user actually saw).
-    // In-Run rail items for this attempt: staged at step boundaries, written
-    // onto the running reply with the collector's snapshot before the step's
-    // request, and spliced into every later step by the model client's step
-    // callback (design D3).
-
-    const enqueueEvent = <Payload extends object>(
-      eventType: RunEventType,
-      payload: Payload,
-      payloadInTransaction?: (tx: Db) => Promise<Payload>,
-    ) => {
-      void state.chainDeltaWrite(async () => {
-        const append = async (tx: Db) => {
-          const storedPayload = payloadInTransaction
-            ? await payloadInTransaction(tx)
-            : payload;
-
-          await new RunEventsRepository(tx).append(
-            input.runId,
-            eventType,
-            storedPayload,
-          );
-        };
-
-        let recorded: boolean;
-
-        if (payloadInTransaction) {
-          try {
-            await retryRunTransaction(() =>
-              this.tenantDb.runAs(input.userId, append),
-            );
-            recorded = true;
-          } catch (error) {
-            this.logger.error(
-              `Failed to record run progress for run ${input.runId}`,
-              loggableError(error),
-            );
-            recorded = false;
-          }
-        } else {
-          recorded = await this.recordRunProgress(
-            input.userId,
-            input.runId,
-            append,
-          );
-        }
-
-        if (!recorded) state.recordProgressWriteFailed();
-      });
-    };
-
-    const persistFencedModelEvent = (
-      eventType: 'model.retrying' | 'model.superseded' | 'run.quota_recovered',
-      payload:
-        | ModelRequestRetry
-        | SupersededModelOutput
-        | Pick<QuotaRequestState, 'generation' | 'resumeAt'>,
-    ): void => {
-      enqueueEvent(eventType, payload, async (tx) => {
-        if (state.progressWriteFailed)
-          throw new Error('A preceding model progress write failed.');
-
-        if (
-          !(await new RunRowFenceRepository(tx).lockForDelivery(
-            input.runId,
-            input.userId,
-            attemptId,
-          ))
-        )
-          throw new RunNotRunnableError(input.runId);
-
-        if (!(await new ChatsRepository(tx).lock(input.chatId, input.userId)))
-          throw new RunNotRunnableError(input.runId);
-
-        return payload;
-      });
-    };
-
-    const recordQuotaRecovery = async (
-      status: TerminalRunStatus,
-    ): Promise<void> => {
-      if (
-        status !== 'completed' ||
-        input.abortSignal?.aborted ||
-        state.quotaRequest === undefined
-      )
-        return;
-      const { generation, resumeAt } = state.quotaRequest;
-      state.clearQuotaRequest();
-      persistFencedModelEvent('run.quota_recovered', { generation, resumeAt });
-      await state.deltaWrites;
-
-      if (state.progressWriteFailed)
-        throw new Error('The quota recovery could not be recorded.');
-    };
-
-    /**
-     * Queues a `latestSequence() + 1` read behind every progress write already
-     * made, so the number it reports is the one the next event will carry, and
-     * hands it to `record` once it is known. A failed read fails the Run's
-     * progress writes, as every other queued write does.
-     */
-    const queueNextSequence = (
-      label: string,
-      record: (sequence: number) => void,
-    ): Promise<void> =>
-      state.chainDeltaWrite(async () => {
-        try {
-          record(
-            await retryRunTransaction(() =>
-              this.tenantDb.runAs(
-                input.userId,
-                async (tx) =>
-                  (await new RunEventsRepository(tx).latestSequence(
-                    input.runId,
-                    input.userId,
-                  )) + 1,
-              ),
-            ),
-          );
-        } catch (error) {
-          state.recordProgressWriteFailed();
-          this.logger.error(
-            `Failed to record the ${label} for run ${input.runId}`,
-            loggableError(error),
-          );
-        }
-      });
-
-    const persistStepStartSequence = async (): Promise<number> => {
-      await queueNextSequence('model request boundary', (sequence) => {
-        state.step.recordStartSequence(sequence);
-      });
-
-      if (state.progressWriteFailed)
-        throw new Error('Failed to record the model request boundary.');
-
-      return state.step.startSequence;
-    };
-
-    const disableAutomaticCompaction = (): void => {
-      if (state.markCompactionDisabled()) {
-        enqueueEvent('run.compaction_disabled', {});
-      }
-    };
+    const progress = new ProgressLog({
+      state,
+      input,
+      attemptId,
+      tenantDb: this.tenantDb,
+      logger: this.logger,
+    });
 
     // The boundary summary a quota wake resumed failed without stopping the
     // Run: the target call below still runs, under the failure class the
@@ -2233,98 +2075,8 @@ export class RunExecutionService {
     this.applyCompactionFailure({
       failure: quotaResumeFailure,
       assistantPartCollector: state.collector,
-      disableAutomaticCompaction,
+      disableAutomaticCompaction: progress.disableAutomaticCompaction,
     });
-
-    // Each buffered `model.delta` event carries the part id of the text it
-    // holds, so the durable reconstructor rebuilds the same part boundaries
-    // the live collector saw (design A7) and the live bridge can open the same
-    // parts. The buffer is drained before the id is switched, so one event
-    // never spans two ids.
-    //
-    // A wire may keep one text id for a whole step (Chat Completions sends
-    // `0` across a tool call), while a tool-call part always ends the text part
-    // (D3). Text the wire streams after a call then gets an id of its own, so
-    // the part it opens starts at its own sequence and a failed send's cut can
-    // name it in the live view too.
-
-    const persistDelta = (text: string | null) => {
-      if (text !== null) {
-        enqueueEvent('model.delta', {
-          text,
-          ...(state.cursors.textPartId !== undefined && {
-            partId: state.cursors.textPartId,
-          }),
-          stepNumber: state.currentStepNumber,
-        });
-      }
-    };
-
-    // A text part's opaque provider metadata (design A7) rides its own
-    // `model.delta`, keyed by the part's adapter id: the Responses wire
-    // attaches the item id to the part's start and end, never to a delta, so
-    // there is nothing to buffer — only the id the metadata binds to.
-    const persistTextMetadata = (
-      partId: string | undefined,
-      providerMetadata: ProviderMetadata,
-    ) => {
-      enqueueEvent('model.delta', {
-        ...(partId !== undefined && { partId }),
-        providerMetadata,
-        stepNumber: state.currentStepNumber,
-      });
-    };
-
-    // Reasoning ("thinking") deltas: coalesced in their own buffer, appended
-    // through the SAME chain as model.delta so reasoning and text land in
-    // stream order (reasoning precedes text). The full reasoning text is ALSO
-    // collected (assistantPartCollector) and persisted as `reasoning` parts in
-    // occurrence order, so thinking survives a reload and replays to the
-    // reply's own model under the model rule (D7); `partsToText` strips it, so
-    // text-only surfaces never carry it.
-    //
-    // Accumulated from EACH onReasoningDelta chunk (not the SDK's
-    // onFinish.reasoningText, which is only the FINAL step's reasoning and would
-    // silently drop step-1 thinking on a multi-step tool turn — the tool loop
-    // caps steps rather than replacing them, so a turn is several steps, and
-    // the accumulation is correct regardless of step count and matches the
-    // persistence branch).
-    //
-    // Each buffered `reasoning.delta` event carries the adapter part id of the
-    // text it holds, so the durable reconstructor can rebuild the same part
-    // boundaries the live collector saw (design D8). The buffer is drained
-    // before the id is switched, so one event never spans two ids.
-    //
-    // A reasoning part's opaque provider metadata (design D15) is recorded on
-    // its own `reasoning.delta` event: a wire attaches it to a part's start, to
-    // an empty delta (the withheld block's signature), or to the part's END, so
-    // there is nothing to buffer — only the part id the metadata is bound to,
-    // and — for a part that delivery starts (D18) — the text it must land
-    // behind.
-    const reasoningDeltas = createDeltaBuffer();
-
-    const persistReasoning = (text: string | null) => {
-      if (text !== null) {
-        enqueueEvent('reasoning.delta', {
-          text,
-          ...(state.cursors.reasoningPartId !== undefined && {
-            partId: state.cursors.reasoningPartId,
-          }),
-          stepNumber: state.currentStepNumber,
-        });
-      }
-    };
-
-    const persistReasoningMetadata = (
-      partId: string | undefined,
-      providerMetadata: ProviderMetadata,
-    ) => {
-      enqueueEvent('reasoning.delta', {
-        ...(partId !== undefined && { partId }),
-        providerMetadata,
-        stepNumber: state.currentStepNumber,
-      });
-    };
 
     // Trusted execution context for tools — built from the RUN's fields,
     // NEVER from model input, so a tool's data scope can't be widened by the
@@ -2425,7 +2177,7 @@ export class RunExecutionService {
       retainedMedia: media.retainedMedia,
       retainedBytesUsed: retainedPartsBase64(continued?.parts ?? []),
       tenantDb: this.tenantDb,
-      enqueueEvent,
+      enqueueEvent: progress.enqueueEvent,
     });
 
     const termination = new ToolTermination({
@@ -2472,8 +2224,7 @@ export class RunExecutionService {
      * written so far, exactly as `persistStepStartSequence` does.
      */
     const persistCutAnchor = (): void => {
-      persistReasoning(reasoningDeltas.flush());
-      persistDelta(deltas.flush());
+      progress.flushDeltas();
       // The call is a structurally distinct part, so the text the send
       // streams after it is a new part even under the id the wire kept (D3).
       state.cursors.endTextPart();
@@ -2486,7 +2237,7 @@ export class RunExecutionService {
 
       let sequence = 0;
 
-      const read = queueNextSequence('cut anchor', (next) => {
+      const read = progress.queueNextSequence('cut anchor', (next) => {
         sequence = next;
       });
 
@@ -2703,10 +2454,7 @@ export class RunExecutionService {
       inRunProducer,
       workspaceRoot,
       retainedMedia: media.retainedMedia,
-      flushDeltas: () => {
-        persistReasoning(reasoningDeltas.flush());
-        persistDelta(deltas.flush());
-      },
+      flushDeltas: progress.flushDeltas,
       recordInterruptedMcpResult: (toolCallId, result) =>
         this.recordInterruptedMcpResult(input, toolCallId, result),
     });
@@ -2820,7 +2568,7 @@ export class RunExecutionService {
         return true;
       }
 
-      await recordQuotaRecovery('completed');
+      await progress.recordQuotaRecovery('completed');
       state.recordStopCause(await resolveBoundaryCause());
 
       return state.stopCause !== undefined;
@@ -2933,7 +2681,10 @@ export class RunExecutionService {
         state.owedCut !== undefined &&
         superseded !== state.owedCut.superseded
       ) {
-        persistFencedModelEvent('model.superseded', state.owedCut.superseded);
+        progress.persistFencedModelEvent(
+          'model.superseded',
+          state.owedCut.superseded,
+        );
         await state.deltaWrites;
       }
 
@@ -2990,8 +2741,7 @@ export class RunExecutionService {
         return undefined;
       }
 
-      persistReasoning(reasoningDeltas.flush());
-      persistDelta(deltas.flush());
+      progress.flushDeltas();
       await state.deltaWrites;
 
       if (state.progressWriteFailed) return undefined;
@@ -3207,7 +2957,7 @@ export class RunExecutionService {
               ? 'manual'
               : undefined,
           assistantPartCollector: state.collector,
-          disableAutomaticCompaction,
+          disableAutomaticCompaction: progress.disableAutomaticCompaction,
         });
 
         state.clearAutomaticCompactionAtBoundary();
@@ -3342,8 +3092,7 @@ export class RunExecutionService {
           turnStatusForTerminalRun(status),
         );
 
-        persistReasoning(reasoningDeltas.flush());
-        persistDelta(deltas.flush());
+        progress.flushDeltas();
         await state.deltaWrites;
 
         // `settleOpenToolsAndDrain` settles the calls, drains their writes, and
@@ -3560,8 +3309,7 @@ export class RunExecutionService {
       };
 
       const deliverInterrupt = async (): Promise<void> => {
-        persistReasoning(reasoningDeltas.flush());
-        persistDelta(deltas.flush());
+        progress.flushDeltas();
         await state.deltaWrites;
         await Promise.all(tools.lateMcpWrites);
         const segmentSteps = stepBase + Math.max(callState.stepsStarted, 1);
@@ -3720,8 +3468,7 @@ export class RunExecutionService {
       ): Promise<void> => {
         try {
           state.recordStopCause('superseded');
-          persistReasoning(reasoningDeltas.flush());
-          persistDelta(deltas.flush());
+          progress.flushDeltas();
           await state.deltaWrites;
 
           if (state.progressWriteFailed) {
@@ -3747,11 +3494,11 @@ export class RunExecutionService {
           state.cursors.reset();
           state.resetInRunItems();
 
-          persistFencedModelEvent('model.superseded', {
+          progress.persistFencedModelEvent('model.superseded', {
             fromSequence: state.step.startSequence,
             step: state.currentStepNumber,
           });
-          persistFencedModelEvent('model.retrying', {
+          progress.persistFencedModelEvent('model.retrying', {
             code: failure.code,
             retry: superseded.retry,
             delayMs: superseded.delayMs,
@@ -3823,8 +3570,7 @@ export class RunExecutionService {
         awaiting: AwaitingQuota,
       ): Promise<void> => {
         state.recordStopCause('quota');
-        persistReasoning(reasoningDeltas.flush());
-        persistDelta(deltas.flush());
+        progress.flushDeltas();
         await state.deltaWrites;
 
         if (state.progressWriteFailed) {
@@ -3843,7 +3589,7 @@ export class RunExecutionService {
 
         if (parts.length > retainedParts.length) {
           state.markSendDiscarded();
-          persistFencedModelEvent('model.superseded', {
+          progress.persistFencedModelEvent('model.superseded', {
             fromSequence: state.step.startSequence,
             step: state.currentStepNumber,
           });
@@ -3916,10 +3662,11 @@ export class RunExecutionService {
         }
 
         if (!hasTools) {
-          persistReasoning(reasoningDeltas.flush());
-          persistDelta(deltas.flush());
+          progress.flushDeltas();
           state.setStepNumber(stepBase);
-          state.step.recordStartSequence(await persistStepStartSequence());
+          state.step.recordStartSequence(
+            await progress.persistStepStartSequence(),
+          );
           state.checkpointStep(partsBefore);
           state.step.recordModelOutputStart(partsBefore);
         }
@@ -3944,10 +3691,10 @@ export class RunExecutionService {
 
         const result = client.streamText({
           onRetry: async (retry) => {
-            persistReasoning(reasoningDeltas.flush());
+            progress.persistReasoning(progress.reasoningDeltas.flush());
             state.markSendDiscarded();
-            persistDelta(deltas.flush());
-            persistFencedModelEvent('model.retrying', retry);
+            progress.persistDelta(progress.deltas.flush());
+            progress.persistFencedModelEvent('model.retrying', retry);
             await state.deltaWrites;
 
             if (state.progressWriteFailed) {
@@ -3973,7 +3720,7 @@ export class RunExecutionService {
                   }),
                 })) >= compactionThreshold
             ) {
-              disableAutomaticCompaction();
+              progress.disableAutomaticCompaction();
             }
 
             state.addGenerationMs(requestGenerationMs);
@@ -4024,7 +3771,7 @@ export class RunExecutionService {
             onCapReached: () => {
               if (state.cappedAt !== null) return;
               state.recordStepCap(maxStepsPerRun);
-              enqueueEvent('run.step_cap_reached', {
+              progress.enqueueEvent('run.step_cap_reached', {
                 stepsUsed: maxStepsPerRun,
                 maxSteps: maxStepsPerRun,
               });
@@ -4104,22 +3851,22 @@ export class RunExecutionService {
     };
 
     const progressPort = {
-      deltas,
-      reasoningDeltas,
-      persistDelta,
-      persistReasoning,
+      deltas: progress.deltas,
+      reasoningDeltas: progress.reasoningDeltas,
+      persistDelta: progress.persistDelta,
+      persistReasoning: progress.persistReasoning,
     };
 
     const telemetryPort = { buildAssistantTelemetry, noteOutputDelta };
 
     const partsPort = {
       stepOffset,
-      persistTextMetadata,
-      persistReasoningMetadata,
+      persistTextMetadata: progress.persistTextMetadata,
+      persistReasoningMetadata: progress.persistReasoningMetadata,
     };
 
     const stepContextPort = {
-      persistStepStartSequence,
+      persistStepStartSequence: progress.persistStepStartSequence,
       workspaceRoot,
       inRunProducer,
       storeInRunSnapshot: (
@@ -4171,7 +3918,7 @@ export class RunExecutionService {
       postTurnWork: this.postTurnWork,
       compactionBoundary: this.compactionBoundary,
       untitled,
-      recordQuotaRecovery,
+      recordQuotaRecovery: progress.recordQuotaRecovery,
       suspendedByThisAttempt,
       suspendPendingWait,
     };
@@ -4223,33 +3970,6 @@ export class RunExecutionService {
       permissionMode,
       this.instanceConfig.config.tools.permissionModes,
     );
-  }
-
-  /**
-   * Progress events are the replay source of truth. A failed write is logged
-   * and reported to the caller, which suppresses the assistant-message
-   * projection so history cannot claim a transcript the durable event log
-   * cannot replay.
-   */
-  private async recordRunProgress(
-    userId: string,
-    runId: string,
-    write: (
-      tx: Parameters<Parameters<TenantDbService['runAs']>[1]>[0],
-    ) => Promise<void>,
-  ): Promise<boolean> {
-    try {
-      await this.tenantDb.runAs(userId, write);
-
-      return true;
-    } catch (error) {
-      this.logger.error(
-        `Failed to record run progress for run ${runId}`,
-        loggableError(error),
-      );
-
-      return false;
-    }
   }
 
   /**
