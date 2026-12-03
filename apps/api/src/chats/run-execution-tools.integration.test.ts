@@ -54,10 +54,10 @@ import type {
   LanguageModelV3StreamResult,
   LanguageModelV3Usage,
 } from '@ai-sdk/provider';
-import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { type ChatEmbedDispatcher } from '../search/search-embed-dispatch.service';
-import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { type ChatReindexDispatcher } from '../search/search-reindex-dispatch.service';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { BashJobRegistry } from '../jobs/bash-job-registry';

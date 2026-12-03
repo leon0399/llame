@@ -58,10 +58,10 @@ import type {
 import { ProviderFailure } from '../../models/provider-failure';
 import type { OpenAIModelClientConfig } from '../../models/openai-model-client';
 import { applyRequestUsageCallback } from '../../models/request-usage';
-import { noopEmbedDispatch } from '../../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../../search/chat-search-query-embedder.stub';
+import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
 import { SearchIndexService } from '../../search/search-index.service';
-import { noopReindexDispatch } from '../../search/search-reindex-dispatch.stub';
+import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
 import { RecencyDigestService } from '../../chats/recency-digest.service';
 import { RunExecutionService } from '../../runs/run-execution.service';
 import { buildRunExecutionService } from '../../testing/run-execution-service-builder.test-fixture';

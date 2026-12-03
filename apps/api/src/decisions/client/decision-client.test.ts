@@ -3,9 +3,9 @@ import path from 'node:path';
 
 import { z } from 'zod';
 
-import { type SystemOneProviderConfig } from '../instance-config/stead-config';
-import { CredentialStoreError } from '../credential-store/credential-refresh-options';
-import { createAttemptSlots } from './attempts/attempt-slots';
+import { type SystemOneProviderConfig } from '../../instance-config/stead-config';
+import { CredentialStoreError } from '../../credential-store/credential-refresh-options';
+import { createAttemptSlots } from '../attempts/attempt-slots';
 import {
   createDecisionClient,
   credentialAttemptFailure,
@@ -704,7 +704,7 @@ describe('decision client OpenRouter routes', () => {
   function recorded(name: string) {
     const file = path.join(
       __dirname,
-      '../../fixtures/decisions',
+      '../../../fixtures/decisions',
       `openrouter-${name}.json`,
     );
 

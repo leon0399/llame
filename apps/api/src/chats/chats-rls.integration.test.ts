@@ -29,9 +29,9 @@
 /* eslint-disable @typescript-eslint/no-unsafe-assignment */
 
 import { sql as dsql } from 'drizzle-orm';
-import { noopEmbedDispatch } from '../search/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../search/search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql, type TransactionSql } from 'postgres';
 

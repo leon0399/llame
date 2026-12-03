@@ -43,10 +43,6 @@ import {
   type KnowledgeWalkOpen,
 } from '../../knowledge/knowledge-filesystem';
 import {
-  type DecisionOutcome,
-  type DecisionRequest,
-} from '../../decisions/decision-protocol';
-import {
   DecisionsService,
   judgeCandidatesWith,
   type CandidateJudgement,
@@ -68,6 +64,12 @@ import {
   type ToolResult,
 } from '../types';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
+
+type DecisionClient = Parameters<typeof judgeCandidatesWith>[0];
+
+type DecisionRequest = Parameters<DecisionClient['decide']>[0];
+
+type DecisionOutcome = Awaited<ReturnType<DecisionClient['decide']>>;
 
 /** The Chat counter every write in this suite takes: seq 1. */
 const SEQ = 1;

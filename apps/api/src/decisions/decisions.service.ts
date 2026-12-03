@@ -22,7 +22,8 @@ import {
 } from './request-preparation/decision-protection';
 import type { ProviderConfig } from '../instance-config/stead-config';
 import { createAttemptSlots } from './attempts/attempt-slots';
-import { createDecisionClient, type DecisionClient } from './decision-client';
+import { createDecisionClient } from './client/decision-client';
+import type { DecisionClient } from './client/decision-client';
 import {
   fitsLimits,
   packCards,
@@ -44,7 +45,7 @@ import {
   type DecisionOutcome,
   type DecisionRequest,
   type DecisionUsage,
-} from './decision-protocol';
+} from './client/decision-protocol';
 import { decisionLogger, type DecisionLogger } from './logging/decision-logger';
 
 /**
