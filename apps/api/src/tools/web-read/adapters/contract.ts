@@ -12,7 +12,7 @@ import {
   type WebDirectory,
   type WebRender,
 } from '../pipeline';
-import { BUILT_IN_WEB_ADAPTERS } from './definitions';
+import { webAdapterDefinitions } from './point';
 import { createRewriteAdapter } from './rewrite';
 
 export type WebAdapterRoute = 'native' | 'rewrite';
@@ -338,7 +338,7 @@ export function createWebAdapters(
 function createAdapter(config: WebAdapterConfig): WebAdapter {
   if (config.use === 'rewrite') return createRewriteAdapter(config);
 
-  const definition = BUILT_IN_WEB_ADAPTERS.find(
+  const definition = webAdapterDefinitions().find(
     (candidate) => candidate.name === config.use,
   );
 

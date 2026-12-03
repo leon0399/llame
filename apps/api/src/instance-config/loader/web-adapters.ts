@@ -6,7 +6,7 @@ import type {
 } from '../stead-config';
 import {
   BUILT_IN_DEFAULTS,
-  BUILT_IN_WEB_ADAPTER_NAMES,
+  builtInWebAdapterNames,
   resolveBuiltInWebAdapters,
 } from '../stead-config-defaults';
 import {
@@ -16,10 +16,10 @@ import {
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 import { compileRegexMatcher } from '../../tools/permissions';
 import {
-  BUILT_IN_WEB_ADAPTERS,
   parseRewriteTarget,
   type WebAdapterDefinition,
   type WebAdapterSettings,
+  webAdapterDefinitions,
 } from '../../tools/web-read';
 import {
   INTERPOLATION_TOKEN_SYNTAX,
@@ -58,7 +58,7 @@ export function resolveWebAdaptersConfig(
         .filter(([, entry]) => entry === false)
         .map(([name]) => name),
       settings: Object.fromEntries(
-        BUILT_IN_WEB_ADAPTERS.map((definition) => [
+        webAdapterDefinitions().map((definition) => [
           definition.name,
           resolveSettings(definition, value[definition.name], ctx),
         ]),
@@ -90,10 +90,6 @@ function resolveSettings(
   };
 }
 
-const BUILT_IN_WEB_ADAPTER_NAME_SET: ReadonlySet<string> = new Set(
-  BUILT_IN_WEB_ADAPTER_NAMES,
-);
-
 /**
  * Runs before schema validation, which can only say "must be boolean" for a
  * built-in name that carries `use` and "must be object" for a name that is
@@ -105,10 +101,12 @@ export function assertWebAdapterNames(raw: UnknownRecord): void {
 
   if (!isRecord(adapters)) return;
 
+  const builtInNames: ReadonlySet<string> = new Set(builtInWebAdapterNames());
+
   for (const [name, entry] of Object.entries(adapters)) {
     const configPath = `tools.webAdapters.${name}`;
 
-    if (BUILT_IN_WEB_ADAPTER_NAME_SET.has(name)) {
+    if (builtInNames.has(name)) {
       if (isRecord(entry) && Object.hasOwn(entry, 'use')) {
         throw new InstanceConfigError(
           `${configPath}: ${name} is a built-in adapter name and takes no use; declare your adapter under another name`,

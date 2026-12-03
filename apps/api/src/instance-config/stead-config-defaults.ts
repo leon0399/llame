@@ -1,15 +1,16 @@
 import {
-  BUILT_IN_WEB_ADAPTERS,
   DEFAULT_DISCOURSE_HOSTS,
   type WebAdapterSettings,
+  webAdapterDefinitions,
 } from '../tools/web-read';
 import type { SteadConfig, WebAdapterConfig } from './stead-config';
 
 export { DEFAULT_DISCOURSE_HOSTS };
 
 /** The built-in adapter names, in the order they resolve. */
-export const BUILT_IN_WEB_ADAPTER_NAMES: ReadonlyArray<string> =
-  BUILT_IN_WEB_ADAPTERS.map((definition) => definition.name);
+export function builtInWebAdapterNames(): ReadonlyArray<string> {
+  return webAdapterDefinitions().map((definition) => definition.name);
+}
 
 /**
  * The enabled built-in adapters in table order; an adapter's id is its name.
@@ -22,9 +23,9 @@ export function resolveBuiltInWebAdapters({
   disabled?: ReadonlyArray<string>;
   settings?: Readonly<Record<string, WebAdapterSettings>>;
 } = {}): Array<WebAdapterConfig> {
-  return BUILT_IN_WEB_ADAPTERS.filter(
-    (definition) => !disabled.includes(definition.name),
-  ).map((definition) => definition.entry(settings[definition.name] ?? {}));
+  return webAdapterDefinitions()
+    .filter((definition) => !disabled.includes(definition.name))
+    .map((definition) => definition.entry(settings[definition.name] ?? {}));
 }
 
 /**
@@ -67,7 +68,11 @@ export const BUILT_IN_DEFAULTS: SteadConfig = {
     bash: { backgroundAfterSeconds: 120 },
     jobs: { maxSeconds: 7200, allowUnlimited: false },
     promptFiles: {},
-    webAdapters: resolveBuiltInWebAdapters(),
+    // Resolved on read: the adapters come from the installed features, which
+    // install after this module loads.
+    get webAdapters() {
+      return resolveBuiltInWebAdapters();
+    },
   },
   mcpServers: {},
   knowledge: {},

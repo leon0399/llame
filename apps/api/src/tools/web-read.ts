@@ -4,9 +4,14 @@ export type { WebAdapterIo } from './web-read/adapters/contract';
 export {
   BUILT_IN_WEB_ADAPTERS,
   DEFAULT_DISCOURSE_HOSTS,
+} from './web-read/adapters/definitions';
+
+export {
+  WEB_ADAPTER_POINT,
   type WebAdapterDefinition,
   type WebAdapterSettings,
-} from './web-read/adapters/definitions';
+  webAdapterDefinitions,
+} from './web-read/adapters/point';
 
 export { parseRewriteTarget } from './web-read/adapters/rewrite-target';
 

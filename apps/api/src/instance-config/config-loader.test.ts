@@ -35,11 +35,17 @@ import {
 import { DEFAULT_EMBEDDING_BATCH_SIZE } from './stead-config';
 import {
   BUILT_IN_DEFAULTS,
-  BUILT_IN_WEB_ADAPTER_NAMES,
   DEFAULT_DISCOURSE_HOSTS,
 } from './stead-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';
 import { matchesAllowedToolId } from '../tools/tool-id';
+import { BUILT_IN_WEB_ADAPTERS } from '../tools/web-read';
+
+// The static table, not the installed point: `it.each` reads it while the
+// file is collected, before the features install.
+const BUILT_IN_WEB_ADAPTER_NAMES = BUILT_IN_WEB_ADAPTERS.map(
+  (definition) => definition.name,
+);
 
 /** Narrows a `catch`-clause `unknown` to its message without a cast; fails the test loudly if the caught value is not an `Error`. */
 function errorMessage(err: unknown): string {
