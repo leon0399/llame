@@ -18,6 +18,7 @@ import {
   PostTurnWork,
   RunExecutionService,
   RunSettlement,
+  RunSuspension,
 } from '../runs/run-execution.service';
 import { SshTransport } from '../ssh/ssh-transport.service';
 
@@ -33,7 +34,7 @@ type PreparationArguments = ConstructorParameters<
  * Each field takes the type of the constructor parameter it is named for,
  * indexed by position. `attemptContextPreparation` (position 9),
  * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11), and
- * `runSettlement` (position 12), `attemptWorkspace` (position 13), `sshTransport` (position 14), `systemReads` (position 15), `instructionFiles` (position 16), `skillActivation` (position 17), and `gitObservation` (position 18), and `compactionCheckpoints` (position 19) have no field: the builder constructs them, and `AttemptStagedContextService`
+ * `runSettlement` (position 12), `attemptWorkspace` (position 13), `sshTransport` (position 14), `systemReads` (position 15), `instructionFiles` (position 16), `skillActivation` (position 17), and `gitObservation` (position 18), `compactionCheckpoints` (position 19), and `runSuspension` (position 20) have no field: the builder constructs them, and `AttemptStagedContextService`
  * they share, from `instanceConfig`,
  * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
  * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
@@ -63,21 +64,21 @@ type RunExecutionDependencies = {
   memory: ConstructorArguments[7];
   recencyDigest: ConstructorArguments[8];
   dynamicToolResolver?: ConstructorParameters<typeof AttemptWorkspace>[6];
-  workspaceMcp?: ConstructorArguments[20];
-  inRunProducer?: ConstructorArguments[21];
-  machineConnector?: ConstructorArguments[22];
-  machinesStatus?: ConstructorArguments[23];
+  workspaceMcp?: ConstructorArguments[21];
+  inRunProducer?: ConstructorArguments[22];
+  machineConnector?: ConstructorArguments[23];
+  machinesStatus?: ConstructorArguments[24];
   sshClientFactory?: ConstructorParameters<typeof SshTransport>[1];
-  executorGit?: ConstructorArguments[24];
-  decisions?: ConstructorArguments[25];
-  gitProducer?: ConstructorArguments[26];
+  executorGit?: ConstructorArguments[25];
+  decisions?: ConstructorArguments[26];
+  gitProducer?: ConstructorArguments[27];
   gitSnapshots?: ConstructorParameters<typeof AttemptGitObservation>[4];
-  runDispatch?: ConstructorArguments[27];
-  segmentAborts?: ConstructorArguments[28];
-  bashJobs?: ConstructorArguments[29];
-  runWait?: ConstructorArguments[30];
-  jobNoticeRuns?: ConstructorArguments[31];
-  decideModelSwitch?: ConstructorArguments[32];
+  runDispatch?: ConstructorArguments[28];
+  segmentAborts?: ConstructorArguments[29];
+  bashJobs?: ConstructorArguments[30];
+  runWait?: ConstructorArguments[31];
+  jobNoticeRuns?: ConstructorArguments[32];
+  decideModelSwitch?: ConstructorArguments[33];
 };
 
 export function buildRunExecutionService(
@@ -195,6 +196,12 @@ export function buildRunExecutionService(
       dependencies.recencyDigest,
       attemptSkillCatalogs,
       runSettlement,
+    ),
+    new RunSuspension(
+      dependencies.tenantDb,
+      dependencies.instanceConfig,
+      runSettlement,
+      dependencies.runWait,
     ),
     dependencies.workspaceMcp,
     dependencies.inRunProducer,

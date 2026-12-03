@@ -74,11 +74,7 @@ import {
   type ToolSet,
 } from 'ai';
 
-import {
-  canonicalJson,
-  compareCodePoints,
-  hashWithDomain,
-} from '../canonical-json';
+import { compareCodePoints } from '../canonical-json';
 
 import { errorMessageWithoutParams, loggableError } from '../db/loggable-error';
 
@@ -91,7 +87,6 @@ import {
   type ModelToolDeclaration,
   type Run,
   type AwaitingQuota,
-  type QuotaResumeAt,
   type TurnToolAvailabilityEntry,
   type RunOrigin,
   type PermissionDecision,
@@ -142,10 +137,7 @@ import {
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 
-import {
-  CompactionQuotaWait,
-  compactionQuotaWait,
-} from '../compaction/compaction-quota-wait';
+import { compactionQuotaWait } from '../compaction/compaction-quota-wait';
 
 import {
   readCompactionSet,
@@ -499,6 +491,7 @@ import { AttemptSkillActivation } from './execution/attempt-skill-activation.ser
 
 import { AttemptGitObservation } from './execution/attempt-git-observation.service';
 import { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
+import { RunSuspension } from './execution/run-suspension.service';
 
 import {
   RunSettlement,
@@ -507,6 +500,8 @@ import {
 } from './execution/run-settlement.service';
 
 import { retryAbortedTransaction } from './execution/retry-aborted-transaction';
+
+import { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -534,6 +529,10 @@ export { AttemptSkillActivation } from './execution/attempt-skill-activation.ser
 export { AttemptGitObservation } from './execution/attempt-git-observation.service';
 
 export { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
+
+export { RunSuspension } from './execution/run-suspension.service';
+
+export { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 
 export { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -757,29 +756,8 @@ function completesBoundaryCompaction(
   return status === 'completed' && !wakeCompaction;
 }
 
-/**
- * The identity of a boundary summary's request prefix: the exact system prompt
- * and tool declarations it would send. A resumed summary compares this against
- * the fingerprint its suspension stored, because a wake attempt rebuilds both
- * from current configuration — substituting either would summarize under a
- * prefix the original answer never rendered.
- */
-export function compactionSummaryPrefixFingerprint(input: {
-  system: string;
-  toolDeclarations: ReadonlyArray<ModelToolDeclaration>;
-}): string {
-  return hashWithDomain(
-    // Frozen pre-rename domain tag: stored hashes depend on it.
-    'llame:compaction:summary-prefix:v1',
-    canonicalJson({
-      system: input.system,
-      toolDeclarations: input.toolDeclarations,
-    }),
-  );
-}
-
 /** The assembled context+tools an execution attempt runs against. */
-type PreparedExecutionContext = {
+export type PreparedExecutionContext = {
   system: string;
   messages: ModelRequestContext['messages'];
   untitled: boolean;
@@ -839,7 +817,7 @@ export type ExecuteRunInput = {
   };
 };
 
-type ExecuteAttemptInput = {
+export type ExecuteAttemptInput = {
   input: ExecuteRunInput;
   nativeAbort: AbortController | undefined;
   /** The Run's stable execution origin, inherited by jobs it starts. */
@@ -862,7 +840,7 @@ type ExecuteAttemptInput = {
   createdMessage: RunUserMessage;
 };
 
-type PreparedAttemptExecution = {
+export type PreparedAttemptExecution = {
   workspace: ChatWorkspace;
   workspacePinAvailable: boolean;
   startDelivered: (
@@ -983,7 +961,7 @@ type FailedSend = {
 };
 
 /** The cut a failed send leaves: its window, and the notice to store (D3). */
-type FailedSendCut = {
+export type FailedSendCut = {
   readonly superseded: SupersededModelOutput;
   readonly notice: AuthoredContextItemPart;
 };
@@ -1013,19 +991,6 @@ function continuesFailedSend(failure: ProviderFailure): boolean {
 
 /** The empty command set of an automatic compaction a failed step owes. */
 const OWED_AUTOMATIC_COMPACTION: CompactionSet = { ids: [], focus: null };
-
-/**
- * The suspension fields a boundary or final-answer quota wait freezes: the
- * boundary mode, the planned command set, the summary's prefix identity, and
- * the first-epoch baselines its resume reuses.
- */
-type QuotaBoundaryFields = {
-  readonly boundaryMode?: 'automatic' | 'owner';
-  readonly compactionSet?: CompactionSet;
-  readonly summaryAttemptId?: string;
-  readonly summaryPrefixFingerprint?: string;
-  readonly baselines?: FirstEpochBaselines;
-};
 
 /**
  * The closing reply a woken cut leaves: a boundary delivery that measured
@@ -1314,6 +1279,7 @@ export class RunExecutionService {
     private readonly skillActivation: AttemptSkillActivation,
     private readonly gitObservation: AttemptGitObservation,
     private readonly compactionCheckpoints: CompactionCheckpoints,
+    private readonly runSuspension: RunSuspension,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -1404,6 +1370,12 @@ export class RunExecutionService {
     input: Parameters<RunSettlement['settleTerminalRun']>[0],
   ): ReturnType<RunSettlement['settleTerminalRun']> {
     return this.runSettlement.settleTerminalRun(input);
+  }
+
+  suspendCompactionForQuota(
+    input: Parameters<RunSuspension['suspendCompactionForQuota']>[0],
+  ): ReturnType<RunSuspension['suspendCompactionForQuota']> {
+    return this.runSuspension.suspendCompactionForQuota(input);
   }
 
   async completeCompactionRun(
@@ -1838,98 +1810,6 @@ export class RunExecutionService {
     });
 
     return this.chainSegments(attempt);
-  }
-
-  private waitService(): RunWaitService {
-    if (this.runWait === undefined)
-      throw new Error('The worker has no durable wait service.');
-
-    return this.runWait;
-  }
-
-  async suspendCompactionForQuota(input: {
-    run: Pick<ExecuteRunInput, 'runId' | 'chatId' | 'userId'>;
-    attemptId: string;
-    error: ProviderFailure | CompactionQuotaWait;
-    request: QuotaRequestState | undefined;
-    resumeAt: QuotaResumeAt;
-    parts: Array<MessagePart>;
-    assistantTurn?: AssistantTurnWrite;
-    stoppedCalls?: ReadonlyArray<StoppedCall>;
-    stepBudgetUsed?: number;
-    boundaryMode?: 'automatic' | 'owner';
-    compactionSet?: CompactionSet;
-    summaryAttemptId?: string;
-    summaryPrefixFingerprint?: string;
-    baselines?: FirstEpochBaselines;
-    /** The cut a failed send leaves; the suspension's transaction appends it. */
-    superseded?: SupersededModelOutput;
-  }): Promise<boolean> {
-    const quotaWait = compactionQuotaWait(input.error, {
-      maxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      request: input.request,
-    });
-
-    if (quotaWait === undefined) return false;
-
-    const result = await this.waitService().suspendForQuota({
-      runId: input.run.runId,
-      chatId: input.run.chatId,
-      userId: input.run.userId,
-      attemptId: input.attemptId,
-      awaiting: { ...quotaWait.awaiting, resumeAt: input.resumeAt },
-      parts: input.parts,
-      steps: {},
-      ...(input.stoppedCalls !== undefined && {
-        stoppedCalls: input.stoppedCalls,
-      }),
-      ...(input.stepBudgetUsed !== undefined && {
-        stepBudgetUsed: input.stepBudgetUsed,
-      }),
-      ...(input.boundaryMode !== undefined && {
-        boundaryMode: input.boundaryMode,
-      }),
-      ...(input.compactionSet !== undefined && {
-        compactionSet: input.compactionSet,
-      }),
-      ...(input.summaryAttemptId !== undefined && {
-        summaryAttemptId: input.summaryAttemptId,
-      }),
-      ...(input.summaryPrefixFingerprint !== undefined && {
-        summaryPrefixFingerprint: input.summaryPrefixFingerprint,
-      }),
-      ...(input.baselines !== undefined && { baselines: input.baselines }),
-      superseded: input.superseded,
-    });
-
-    if (result.kind === 'ready') {
-      const current = await this.tenantDb.runAs(input.run.userId, (tx) =>
-        new RunsRepository(tx).findById(input.run.runId, input.run.userId),
-      );
-
-      if (
-        current?.activeAttemptId === input.attemptId &&
-        current.cancelRequestedAt !== null
-      ) {
-        await this.settleTerminalRun({
-          runId: input.run.runId,
-          userId: input.run.userId,
-          attemptId: input.attemptId,
-          status: 'cancelled',
-          runPayload: { status: 'cancelled', message: 'Run was cancelled.' },
-          error: { message: 'Run was cancelled.' },
-          ...(input.assistantTurn !== undefined && {
-            assistantTurn: input.assistantTurn,
-            telemetry: input.assistantTurn.telemetry,
-          }),
-          // The reply this fallback settles still holds the cut and the notice
-          // of the failed send that parked it (D6).
-          superseded: input.superseded,
-        });
-      }
-    }
-
-    return true;
   }
   /**
    * The input of a later segment: the Run's current message in place of the
@@ -4393,7 +4273,7 @@ export class RunExecutionService {
       const request = waitRequest;
       const open = openToolCalls.get(request.toolCallId);
 
-      const suspension = await this.waitService().suspend({
+      const suspension = await this.runSuspension.waitService().suspend({
         runId: input.runId,
         chatId: input.chatId,
         userId: input.userId,
@@ -5077,13 +4957,13 @@ export class RunExecutionService {
 
         // A usage limit or rate limit with a reset in range parks the Run after
         // its started calls settled (D6).
-        const awaiting = this.failedSendQuotaWait(
+        const awaiting = this.runSuspension.failedSendQuotaWait(
           failure.failure,
           quotaRequest,
         );
 
         if (awaiting !== undefined) {
-          await this.suspendCutForQuota({
+          await this.runSuspension.suspendCutForQuota({
             attempt,
             request: quotaRequest,
             execution,
@@ -5412,23 +5292,25 @@ export class RunExecutionService {
         firstOutputDeltaMs = stepFirstOutputDeltaMs;
         outputDeltaCount = stepOutputDeltaCount;
 
-        const suspended = await this.waitService().suspendForQuota({
-          runId: input.runId,
-          chatId: input.chatId,
-          userId: input.userId,
-          attemptId,
-          awaiting,
-          parts: retainedParts,
-          steps: {},
-          // The steps this Run completed before the failed send. The step that
-          // failed never counted against the cap, and a Continue Run's kept
-          // steps are only display numbering.
-          stepBudgetUsed:
-            stepBudgetOffset +
-            wakeStepOffset +
-            stepBase +
-            Math.max(stepsStarted - 1, 0),
-        });
+        const suspended = await this.runSuspension
+          .waitService()
+          .suspendForQuota({
+            runId: input.runId,
+            chatId: input.chatId,
+            userId: input.userId,
+            attemptId,
+            awaiting,
+            parts: retainedParts,
+            steps: {},
+            // The steps this Run completed before the failed send. The step that
+            // failed never counted against the cap, and a Continue Run's kept
+            // steps are only display numbering.
+            stepBudgetUsed:
+              stepBudgetOffset +
+              wakeStepOffset +
+              stepBase +
+              Math.max(stepsStarted - 1, 0),
+          });
 
         if (suspended.kind === 'ready') {
           const telemetry = buildAssistantTelemetry(null, 'aborted');
@@ -7040,40 +6922,6 @@ export class RunExecutionService {
     };
   }
 
-  /** The fields a boundary or final-answer quota wait stores; a request wait stores none. */
-  private quotaBoundaryFields(input: {
-    resumeAt: AwaitingQuota['resumeAt'];
-    automatic: boolean;
-    request: QuotaRequestState | undefined;
-    attemptId: string;
-    compactionSet: CompactionSet;
-    prepared: PreparedExecutionContext;
-    context: PreparedAttemptContext;
-    baselines?: FirstEpochBaselines;
-  }): QuotaBoundaryFields {
-    if (input.resumeAt !== 'boundary' && input.resumeAt !== 'finalAnswer')
-      return {};
-
-    return {
-      ...(input.resumeAt === 'boundary' && {
-        boundaryMode: input.automatic ? 'automatic' : 'owner',
-      }),
-      compactionSet: input.compactionSet,
-      // The attempt that first suspended this summary owns the prefix the
-      // resume must reuse; a re-wait carries that identity, never its own.
-      summaryAttemptId: input.request?.summaryAttemptId ?? input.attemptId,
-      summaryPrefixFingerprint:
-        input.request?.summaryPrefixFingerprint ??
-        compactionSummaryPrefixFingerprint(input.prepared),
-      baselines:
-        input.request?.resumeAt === input.resumeAt
-          ? input.request.baselines
-          : (input.baselines ?? {
-              skillCatalogFreeze: input.context.skillCatalogFreeze,
-            }),
-    };
-  }
-
   private async prepareQuotaBoundary(
     input: Omit<
       Parameters<RunExecutionService['prepareBoundaryCompaction']>[0],
@@ -7113,7 +6961,7 @@ export class RunExecutionService {
 
       if (quotaWait === undefined) throw error;
 
-      await this.suspendCompactionForQuota({
+      await this.runSuspension.suspendCompactionForQuota({
         run: input.run,
         attemptId: input.attemptId,
         error: quotaWait,
@@ -7121,7 +6969,7 @@ export class RunExecutionService {
         resumeAt: input.resumeAt,
         parts: input.quotaParts(),
         stepBudgetUsed: input.stepBudgetUsed,
-        ...this.quotaBoundaryFields({
+        ...this.runSuspension.quotaBoundaryFields({
           resumeAt: input.resumeAt,
           automatic: input.automatic === true,
           request: input.quotaRequest,
@@ -7351,102 +7199,6 @@ export class RunExecutionService {
       throw new Error('Failed to finish resumed quota reply.');
 
     return 'stopped';
-  }
-
-  /** The quota wait the failed-send decision gets: the after-cut mode of the shipped rule. */
-  private failedSendQuotaWait(
-    failure: ProviderFailure,
-    request: QuotaRequestState | undefined,
-  ): AwaitingQuota | undefined {
-    return quotaWaitForFailure(
-      failure,
-      this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      request,
-      { afterCut: true },
-    );
-  }
-
-  /**
-   * Parks a Run whose failed send left a cut (continue-after-broken-send D6):
-   * the entry transaction stores the kept parts and the notice and names the
-   * cut, and the woken Run sends the next step from that checkpoint.
-   */
-  private async suspendCutForQuota(input: {
-    attempt: ExecuteAttemptInput;
-    /** The request this park continues, which carries its wait count. */
-    request: QuotaRequestState | undefined;
-    execution: PreparedAttemptExecution;
-    awaiting: AwaitingQuota;
-    /**
-     * The automatic step-boundary compaction the failed step owed: the entry
-     * freezes its fields and the wake runs the summary before the next step
-     * (continue-after-broken-send D6).
-     */
-    owedCompaction?: CompactionSet;
-    parts: Array<MessagePart>;
-    cut: FailedSendCut;
-    /**
-     * The reply's usage when a cancellation wins the entry: the failed send's
-     * own measured steps, under the terminal status this decision settles.
-     */
-    telemetry: AssistantTurnTelemetry;
-    stepBudgetOffset: number;
-    wakeStepOffset: number;
-    stepBase: number;
-    stepsStarted: number;
-  }): Promise<void> {
-    const run = input.attempt.input;
-    const owed = input.owedCompaction;
-
-    const awaiting =
-      owed === undefined
-        ? input.awaiting
-        : { ...input.awaiting, resumeAt: 'boundary' as const };
-
-    const suspended = await this.waitService().suspendForQuota({
-      runId: run.runId,
-      chatId: run.chatId,
-      userId: run.userId,
-      attemptId: input.attempt.attemptId,
-      awaiting,
-      ...this.quotaBoundaryFields({
-        resumeAt: awaiting.resumeAt,
-        automatic: owed !== undefined,
-        request: input.request,
-        attemptId: input.attempt.attemptId,
-        compactionSet: owed ?? { ids: [], focus: null },
-        prepared: input.execution.prepared,
-        context: input.execution.attemptContext,
-      }),
-      parts: input.parts,
-      steps: {},
-      superseded: input.cut.superseded,
-      // The kept part of the failed step is one step that completed its send.
-      stepBudgetUsed:
-        input.stepBudgetOffset +
-        input.wakeStepOffset +
-        input.stepBase +
-        Math.max(input.stepsStarted, 1),
-    });
-
-    // A cancellation won the entry: settle it with the cut it holds.
-    if (suspended.kind !== 'ready') return;
-
-    await this.settleTerminalRun({
-      userId: run.userId,
-      runId: run.runId,
-      attemptId: input.attempt.attemptId,
-      status: 'cancelled',
-      telemetry: input.telemetry,
-      assistantTurn: {
-        chatId: run.chatId,
-        inReplyTo: run.userMessage.id,
-        parts: input.parts,
-        telemetry: input.telemetry,
-      },
-      runPayload: { status: 'cancelled' },
-      superseded: input.cut.superseded,
-    });
   }
 
   /**
@@ -7811,7 +7563,7 @@ export class RunExecutionService {
       });
 
       if (quotaWait !== undefined) {
-        await this.suspendCompactionForQuota({
+        await this.runSuspension.suspendCompactionForQuota({
           run: input.run,
           attemptId: input.attemptId,
           error: quotaWait,

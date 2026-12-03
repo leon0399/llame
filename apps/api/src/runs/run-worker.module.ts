@@ -27,6 +27,7 @@ import { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service
 import { AttemptStagedContextService } from './execution/attempt-staged-context.service';
 import { AttemptGitObservation } from './execution/attempt-git-observation.service';
 import { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
+import { RunSuspension } from './execution/run-suspension.service';
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 import { AttemptSystemReads } from './execution/attempt-system-reads.service';
@@ -102,6 +103,7 @@ import { CompactionRunService } from './compaction-run.service';
     AttemptSkillActivation,
     AttemptGitObservation,
     CompactionCheckpoints,
+    RunSuspension,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],

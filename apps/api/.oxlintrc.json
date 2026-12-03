@@ -90,6 +90,7 @@
         "src/runs/execution/attempt-workspace.service.ts",
         "src/runs/execution/compaction-checkpoints.service.ts",
         "src/runs/execution/run-settlement.service.ts",
+        "src/runs/execution/run-suspension.service.ts",
         "src/runs/run-execution.service.ts",
         "src/runs/run-stream-bridge.ts",
         "src/runs/runs-worker.service.ts",
