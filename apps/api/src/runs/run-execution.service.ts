@@ -138,10 +138,7 @@ import { compactionQuotaWait } from '../compaction/compaction-quota-wait';
 
 import { type CompactionSet } from '../compaction/boundary-compaction';
 
-import {
-  automaticBoundaryThresholdReached,
-  compactionAttemptStarted,
-} from '../compaction/automatic-boundary-trigger';
+import { compactionAttemptStarted } from '../compaction/automatic-boundary-trigger';
 
 import { toRunUserMessage } from '../chats/chat-message-parts';
 
@@ -1641,64 +1638,6 @@ export class RunExecutionService {
     return wrapStreamTextResult(first.result, {
       consumeStream: () => ({ value: drain }),
       text: () => ({ value: drain().then(() => last.result.text) }),
-    });
-  }
-
-  private async automaticCompactionDueAtBoundary(input: {
-    hasBoundary: boolean;
-    replyParts: ReadonlyArray<MessagePart>;
-    latestRequestContextTokens: number | undefined;
-    requestMessages: PreparedExecutionContext['messages'];
-    system: string;
-    toolDeclarations: PreparedExecutionContext['toolDeclarations'];
-    thresholdTokens: number;
-    client: ExecuteRunInput['client'];
-    media: RunMediaResolver;
-  }): Promise<boolean> {
-    if (!input.hasBoundary) return false;
-
-    const projected = projectStoredReplyParts(input.replyParts, {
-      privateParts: true,
-      mediaKey: continuedMediaKey,
-    });
-
-    const mediaContext = mediaAdmissionContext(
-      input.client,
-      this.instanceConfig,
-    );
-
-    const sizingMedia: RunMediaResolver = {
-      ...input.media,
-      retainedMedia: new Map([
-        ...input.media.retainedMedia,
-        ...projected.retainedMedia,
-      ]),
-    };
-
-    const stepToolResultMedia = await loadMediaSizing(
-      projected.messages,
-      sizingMedia,
-      mediaContext,
-    );
-
-    const nextRequestMedia =
-      input.latestRequestContextTokens === undefined
-        ? await loadMediaSizing(
-            [...input.requestMessages, ...projected.messages],
-            sizingMedia,
-            mediaContext,
-          )
-        : undefined;
-
-    return automaticBoundaryThresholdReached({
-      latestRequestContextTokens: input.latestRequestContextTokens,
-      system: input.system,
-      requestMessages: input.requestMessages,
-      stepToolResults: projected.messages,
-      toolDeclarations: input.toolDeclarations,
-      stepToolResultMedia,
-      nextRequestMedia,
-      thresholdTokens: input.thresholdTokens,
     });
   }
 
@@ -3938,7 +3877,7 @@ export class RunExecutionService {
         .parts()
         .slice(stepResultStart);
 
-      return this.automaticCompactionDueAtBoundary({
+      return this.compactionTrigger.automaticCompactionDueAtBoundary({
         hasBoundary:
           stepToolsCompleted > 0 &&
           !automaticCompactionDisabled &&

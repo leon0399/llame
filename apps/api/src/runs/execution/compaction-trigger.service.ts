@@ -13,14 +13,21 @@ import {
 import { ContextIncompatibleError } from '../model-context-errors';
 import { RunsRepository } from '../runs-repository';
 import {
+  projectStoredReplyParts,
   type MessagePart,
   type ModelRequestContext,
 } from '../../chats/context-builder';
 import { type Message } from '../../db/schema';
-import { type MediaSizing } from '../../media/epoch-admission';
+import { loadMediaSizing, type MediaSizing } from '../../media/epoch-admission';
+import { continuedMediaKey } from '../../media/retained-media';
+import { automaticBoundaryThresholdReached } from '../../compaction/automatic-boundary-trigger';
+import { mediaAdmissionContext } from './media-admission-context';
 import { isContextItemPart } from '../../chats/context-item';
 import { promptImportMarkerCount } from '../../chats/prompt-imports-item';
-import { fileMediaIds } from '../../media/media-descriptors';
+import {
+  fileMediaIds,
+  type RunMediaResolver,
+} from '../../media/media-descriptors';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import type {
@@ -226,5 +233,63 @@ export class CompactionTrigger {
             media: input.media,
           }))
     );
+  }
+
+  async automaticCompactionDueAtBoundary(input: {
+    hasBoundary: boolean;
+    replyParts: ReadonlyArray<MessagePart>;
+    latestRequestContextTokens: number | undefined;
+    requestMessages: PreparedExecutionContext['messages'];
+    system: string;
+    toolDeclarations: PreparedExecutionContext['toolDeclarations'];
+    thresholdTokens: number;
+    client: ExecuteRunInput['client'];
+    media: RunMediaResolver;
+  }): Promise<boolean> {
+    if (!input.hasBoundary) return false;
+
+    const projected = projectStoredReplyParts(input.replyParts, {
+      privateParts: true,
+      mediaKey: continuedMediaKey,
+    });
+
+    const mediaContext = mediaAdmissionContext(
+      input.client,
+      this.instanceConfig,
+    );
+
+    const sizingMedia: RunMediaResolver = {
+      ...input.media,
+      retainedMedia: new Map([
+        ...input.media.retainedMedia,
+        ...projected.retainedMedia,
+      ]),
+    };
+
+    const stepToolResultMedia = await loadMediaSizing(
+      projected.messages,
+      sizingMedia,
+      mediaContext,
+    );
+
+    const nextRequestMedia =
+      input.latestRequestContextTokens === undefined
+        ? await loadMediaSizing(
+            [...input.requestMessages, ...projected.messages],
+            sizingMedia,
+            mediaContext,
+          )
+        : undefined;
+
+    return automaticBoundaryThresholdReached({
+      latestRequestContextTokens: input.latestRequestContextTokens,
+      system: input.system,
+      requestMessages: input.requestMessages,
+      stepToolResults: projected.messages,
+      toolDeclarations: input.toolDeclarations,
+      stepToolResultMedia,
+      nextRequestMedia,
+      thresholdTokens: input.thresholdTokens,
+    });
   }
 }
