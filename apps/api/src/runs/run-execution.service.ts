@@ -313,15 +313,8 @@ import {
 
 import {
   ORIGIN_INSTRUCTIONS,
-  ORIGIN_SKILL_ACTIVATION,
   type ToolActivityOrigin,
 } from './tool-activity-origin';
-
-import { activateSkills } from '../skills/skill-activation';
-
-import { parseSkillMentions } from '../skills/skill-mention';
-
-import { ActivationPartsRepository } from '../chats/activation-parts.repository';
 
 import {
   AcceptedTurnPartsRepository,
@@ -522,6 +515,8 @@ import { AttemptSystemReads } from './execution/attempt-system-reads.service';
 
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
 
+import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
+
 import {
   RunSettlement,
   type FinishRunInput,
@@ -550,6 +545,8 @@ export { AttemptWorkspace } from './execution/attempt-workspace.service';
 export { AttemptSystemReads } from './execution/attempt-system-reads.service';
 
 export { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
+
+export { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 
 export { RunNotRunnableError } from './run-not-runnable.error';
 
@@ -1327,6 +1324,7 @@ export class RunExecutionService {
     private readonly sshTransport: SshTransport,
     private readonly systemReads: AttemptSystemReads,
     private readonly instructionFiles: AttemptInstructionFiles,
+    private readonly skillActivation: AttemptSkillActivation,
     @Optional()
     @Inject(WorkspaceMcpClients)
     private readonly workspaceMcp?: WorkspaceMcpClients,
@@ -2516,7 +2514,7 @@ export class RunExecutionService {
     const attemptDynamicResolver =
       this.attemptWorkspace.attemptDynamicResolver(workspaceMcpKey);
 
-    const skillSelection = await this.activateMentionedSkills(
+    const skillSelection = await this.skillActivation.activateMentionedSkills(
       input,
       nativeDeliverySequence,
       workspaceRoot,
@@ -6631,112 +6629,6 @@ export class RunExecutionService {
       permissionMode,
       this.instanceConfig.config.tools.permissionModes,
     );
-  }
-
-  /**
-   * Load the skills this Run's triggering user message named explicitly.
-   *
-   * The mention set is derived from the STORED user text — the trusted copy,
-   * re-derivable at any time — and never from assistant output, tool results,
-   * or context items. Loading goes through `runTool` with the bound read
-   * declaration, under the same trusted context builder and permission policy
-   * a model-initiated call uses, so activation can neither invent authority nor
-   * bypass #763's admission.
-   *
-   * Activation is a `read`, so it shares a proactive read's availability: a Run
-   * without `read` in `tools.allowed` activates nothing, in every permission
-   * mode, as prompt imports and instruction loading do.
-   *
-   * Returns the turn's selection set, which every later skill read in this Run
-   * carries: a manual-only skill the user named stays readable for this Run's
-   * tool calls and refuses again on a turn that does not name it.
-   */
-  private async activateMentionedSkills(
-    input: ExecuteRunInput,
-    nativeDeliverySequence: number,
-    workspaceRoot: WorkspaceRootCell,
-    effectivePermissionMode: PermissionMode,
-    attemptId: string,
-    followUp: boolean,
-  ): Promise<ReadonlySet<string>> {
-    const config = this.instanceConfig.config;
-
-    if (
-      !config.tools.allowed.includes('read') ||
-      (config.skills.directories.length === 0 &&
-        workspaceRoot.current() === undefined)
-    ) {
-      return new Set();
-    }
-
-    // `partsToText` keeps only text parts: not context items, tool output,
-    // reasoning, or attachments. Activation scans exactly the user's own words.
-    const text = partsToText(input.userMessage.parts);
-    const mentions = parseSkillMentions(text);
-
-    if (mentions.length === 0) return new Set();
-
-    const baseContext = this.systemReads.buildSystemReadContext(
-      input,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-    );
-
-    // What a prior attempt of this Run already resolved. Reading it first is
-    // what makes recovery replay stored observations rather than re-reading a
-    // package that may have changed. A follow-up Run reads the whole message
-    // instead, so it activates no skill an earlier Run of the turn already
-    // did (turn-actions D8).
-    const resolved = await this.tenantDb.runAs(input.userId, (tx) =>
-      new ActivationPartsRepository(tx).resolvedSkills({
-        id: input.userMessage.id,
-        chatId: input.chatId,
-        // A follow-up Run reads the whole message, so it activates no skill an
-        // earlier Run of the turn already did (turn-actions D8).
-        ...(!followUp && { runId: input.runId }),
-      }),
-    );
-
-    const outcome = await activateSkills({
-      mentions,
-      resolved,
-      runId: input.runId,
-      readTool: nativeReadTool,
-      toolContext: baseContext,
-      callTimeoutSeconds: this.instanceConfig.config.tools.callTimeoutSeconds,
-      activity: {
-        admitted: (toolCallId, toolInput, decision) =>
-          this.systemReads.recordSystemReadAdmission(
-            input,
-            toolCallId,
-            toolInput,
-            ORIGIN_SKILL_ACTIVATION,
-            decision,
-          ),
-        completed: (toolCallId, result) =>
-          this.systemReads.recordSystemReadCompletion(
-            input,
-            toolCallId,
-            ORIGIN_SKILL_ACTIVATION,
-            result,
-          ),
-      },
-    });
-
-    if (outcome.items.length > 0) {
-      await this.tenantDb.runAs(input.userId, (tx) =>
-        new ActivationPartsRepository(tx).appendForRun({
-          id: input.userMessage.id,
-          chatId: input.chatId,
-          runId: input.runId,
-          items: outcome.items,
-        }),
-      );
-    }
-
-    return outcome.selection;
   }
 
   /**

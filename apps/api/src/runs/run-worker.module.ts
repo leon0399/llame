@@ -26,6 +26,7 @@ import { AttemptContextPreparation } from './execution/attempt-context-preparati
 import { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 import { AttemptStagedContextService } from './execution/attempt-staged-context.service';
 import { AttemptInstructionFiles } from './execution/attempt-instruction-files.service';
+import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 import { AttemptSystemReads } from './execution/attempt-system-reads.service';
 import { AttemptWorkspace } from './execution/attempt-workspace.service';
 import { PostTurnWork } from './execution/post-turn-work.service';
@@ -96,6 +97,7 @@ import { CompactionRunService } from './compaction-run.service';
     SshTransport,
     AttemptSystemReads,
     AttemptInstructionFiles,
+    AttemptSkillActivation,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],
