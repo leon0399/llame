@@ -234,27 +234,14 @@ import { createToolMediaStore } from '../media/tool-media-store';
 
 import {
   createRunMediaResolver,
-  fileAttachmentLines,
   fileMediaIds,
   type RunMediaResolver,
 } from '../media/media-descriptors';
-
-import { SearchIndexService } from '../search/search-index.service';
 
 import {
   ChatSearchQueryEmbedder,
   type QueryEmbedderPort,
 } from '../search/chat-search-query-embedder';
-
-import {
-  SearchEmbedDispatchService,
-  type ChatEmbedDispatcher,
-} from '../search/search-embed-dispatch.service';
-
-import {
-  SearchReindexDispatchService,
-  type ChatReindexDispatcher,
-} from '../search/search-reindex-dispatch.service';
 
 import {
   createCompactionCheckpointPart,
@@ -478,12 +465,8 @@ import { SystemPromptReceiptsRepository } from './system-prompt-receipts.reposit
 
 import { finalizeUsageCompleteness } from './usage-completeness';
 
-import { TitleService, type TitleCapability } from '../titles/title.service';
-
 import {
   aggregateTurnTelemetry,
-  emitCompletedTurnTelemetryLog,
-  turnTelemetryLogger,
   type TurnTelemetry,
 } from '../chats/turn-telemetry';
 
@@ -605,11 +588,18 @@ import { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service
 
 import { AttemptContextPreparation } from './execution/attempt-context-preparation.service';
 
+import { PostTurnWork } from './execution/post-turn-work.service';
+
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
 export { AttemptStagedContextService } from './execution/attempt-staged-context.service';
 
 export { AttemptContextPreparation } from './execution/attempt-context-preparation.service';
+
+export {
+  PostTurnWork,
+  type ChatSearchIndexer,
+} from './execution/post-turn-work.service';
 
 export const RUN_MODEL_SWITCH_DECISION = Symbol('RUN_MODEL_SWITCH_DECISION');
 
@@ -1421,9 +1411,6 @@ export type RunExecutor = Pick<
   'executeRun' | 'settleTerminalRun'
 >;
 
-/** The search capability needed after an assistant turn commits. */
-export type ChatSearchIndexer = Pick<SearchIndexService, 'reindexChat'>;
-
 /**
  * The injected instance configuration, plus the boot-time product identity
  * when the value is the real service. A test double that carries only
@@ -1496,18 +1483,10 @@ export class RunExecutionService {
     private readonly tenantDb: TenantDbService,
     @Inject(CompactionService)
     private readonly compaction: CompactionCapability,
-    @Inject(TitleService)
-    private readonly titles: TitleCapability,
     @Inject(InstanceConfigService)
     private readonly instanceConfig: InstanceConfigWithIdentity,
-    @Inject(SearchIndexService)
-    private readonly searchIndex: ChatSearchIndexer,
-    @Inject(SearchReindexDispatchService)
-    private readonly reindexDispatch: ChatReindexDispatcher,
     @Inject(KnowledgeToolRuntimeResolver)
     private readonly knowledgeResolver: KnowledgeToolResolver,
-    @Inject(SearchEmbedDispatchService)
-    private readonly embedDispatch: ChatEmbedDispatcher,
     @Inject(ChatSearchQueryEmbedder)
     private readonly queryEmbedder: QueryEmbedderPort,
     @Inject(TOOL_PERMISSION_POLICY)
@@ -1521,6 +1500,7 @@ export class RunExecutionService {
     private readonly recencyDigest: RecencyDigestResolver,
     private readonly attemptContextPreparation: AttemptContextPreparation,
     private readonly attemptSkillCatalogs: AttemptSkillCatalogs,
+    private readonly postTurnWork: PostTurnWork,
     @Optional()
     @Inject(DYNAMIC_TOOL_EXECUTOR_RESOLVER)
     private readonly dynamicToolResolver?: DynamicToolExecutorResolver,
@@ -1686,7 +1666,7 @@ export class RunExecutionService {
       throw new Error(`Could not durably settle terminal run ${input.runId}.`);
     }
 
-    await this.afterAssistantTurn(
+    await this.postTurnWork.afterAssistantTurn(
       settlement.assistantMessage,
       input.userId,
       telemetry,
@@ -2224,7 +2204,10 @@ export class RunExecutionService {
     if ('settledReply' in claim) {
       // A reply finalized in place keeps its creation time, so only the
       // post-commit touch and reindex make its settled content searchable.
-      await this.afterAssistantTurn(claim.settledReply, input.userId);
+      await this.postTurnWork.afterAssistantTurn(
+        claim.settledReply,
+        input.userId,
+      );
       throw new RunNotRunnableError(input.runId);
     }
 
@@ -4072,7 +4055,7 @@ export class RunExecutionService {
         superseded: cut?.superseded,
       });
 
-      await this.afterAssistantTurn(
+      await this.postTurnWork.afterAssistantTurn(
         finish.assistantMessage,
         input.userId,
         turn.telemetry,
@@ -4908,7 +4891,7 @@ export class RunExecutionService {
 
       if (switched === undefined) return undefined;
 
-      await this.afterAssistantTurn(
+      await this.postTurnWork.afterAssistantTurn(
         switched.closedReply,
         input.userId,
         telemetry,
@@ -5217,7 +5200,7 @@ export class RunExecutionService {
         automaticCompactionAtBoundary = false;
 
         if (boundary.kind === 'delivered') {
-          await this.afterAssistantTurn(
+          await this.postTurnWork.afterAssistantTurn(
             boundary.closedReply,
             input.userId,
             closedTelemetry(boundary, telemetry),
@@ -5387,7 +5370,7 @@ export class RunExecutionService {
           superseded: cut.superseded,
         });
 
-        await this.afterAssistantTurn(
+        await this.postTurnWork.afterAssistantTurn(
           finish.assistantMessage,
           input.userId,
           turn.telemetry,
@@ -6677,7 +6660,7 @@ export class RunExecutionService {
                   }),
               });
 
-              await this.afterAssistantTurn(
+              await this.postTurnWork.afterAssistantTurn(
                 finish.assistantMessage,
                 input.userId,
                 finish.outcome === 'delivered'
@@ -6709,7 +6692,7 @@ export class RunExecutionService {
               }
 
               if (assistantTelemetry.status === 'completed') {
-                await this.postCompletedRunWork({
+                await this.postTurnWork.postCompletedRunWork({
                   chatId: input.chatId,
                   userId: input.userId,
                   untitled,
@@ -8082,7 +8065,10 @@ export class RunExecutionService {
     input: FinishRunInput,
   ): Promise<FinishRunResult> {
     const finish = await this.finishRun(input);
-    await this.afterAssistantTurn(finish.assistantMessage, input.userId);
+    await this.postTurnWork.afterAssistantTurn(
+      finish.assistantMessage,
+      input.userId,
+    );
 
     return finish;
   }
@@ -8793,124 +8779,6 @@ export class RunExecutionService {
   }
 
   /**
-   * Bump the chat's activity time so an in-place assistant-reply update
-   * (which leaves messages.created_at unchanged) still moves the search
-   * staleness high-water mark — the reindex sweep's backstop for a lost
-   * enqueue — and so the chat list reflects the latest turn. Its own
-   * single-row transaction, called BEFORE the reindex rather than in the
-   * terminal one: the terminal transaction takes the chat row only after the
-   * Run row, for queue promotion (run-steering D5), and this touch stays
-   * separate for reindex ordering. A touch landing after the reindex would leave every
-   * completed turn looking stale (`indexed_at < updated_at`) and re-enqueue
-   * it for nothing.
-   */
-  private async touchChatActivity(
-    chatId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await this.tenantDb.runAs(userId, (tx) =>
-        new ChatsRepository(tx).touch(chatId, userId),
-      );
-    } catch (error) {
-      this.logger.error(
-        `Failed to bump activity time for chat ${chatId}`,
-        error instanceof Error ? error.stack : String(error),
-      );
-    }
-  }
-
-  /**
-   * Tier-1 synchronous lexical index: rebuild inline on the worker path
-   * (already post-model-call, so a rebuild is cheap) so the finished turn is
-   * searchable at once. Post-commit + best-effort: a chunker failure must
-   * never fail the run — on error fall back to the async reindex queue (a
-   * producer of the general per-chat reindex job).
-   */
-  private async reindexAfterTurn(
-    chatId: string,
-    userId: string,
-  ): Promise<void> {
-    try {
-      await this.searchIndex.reindexChat(chatId, userId);
-      // chat-search-embeddings design D5: the inline Tier-1 rebuild is one of
-      // the three enqueue sites embed work must fire from — the reindex
-      // worker only runs on the fallback/fork/sweep paths below, so an
-      // ordinary turn would otherwise produce no embedding work until a
-      // sweep noticed. Best-effort + off-by-default; see the dispatch
-      // service's own contract.
-      void this.embedDispatch.enqueueChatEmbed(chatId, userId);
-    } catch (error) {
-      this.logger.error(
-        `Inline reindex failed for chat ${chatId}; falling back to async`,
-        error instanceof Error ? error.stack : String(error),
-      );
-      void this.reindexDispatch.enqueueChatReindex(chatId, userId);
-    }
-  }
-
-  /**
-   * Work that must NOT share the terminal transaction: it is best-effort, and
-   * a failure here must not roll back the committed turn. No-op when nothing
-   * was persisted (dual-fire, or the chat vanished mid-stream).
-   */
-  private async afterAssistantTurn(
-    assistantMessage: Message | undefined,
-    userId: string,
-    telemetry?: AssistantTurnTelemetry,
-  ): Promise<void> {
-    if (!assistantMessage) {
-      return;
-    }
-
-    await this.touchChatActivity(assistantMessage.chatId, userId);
-    await this.reindexAfterTurn(assistantMessage.chatId, userId);
-
-    if (!telemetry || !assistantMessage.inReplyTo) {
-      return;
-    }
-
-    emitCompletedTurnTelemetryLog(turnTelemetryLogger, {
-      chatId: assistantMessage.chatId,
-      messageId: assistantMessage.id,
-      inReplyTo: assistantMessage.inReplyTo,
-      telemetry,
-      onError: (error) => {
-        this.logger.error(
-          `Failed to emit assistant turn telemetry for chat ${assistantMessage.chatId}`,
-          error instanceof Error ? error.stack : String(error),
-        );
-      },
-    });
-  }
-
-  /**
-   * Post-turn work (#78 titling) runs after the terminal result is known, and
-   * only for a turn that committed something to title.
-   *
-   * Titling is awaited only to keep it inside the job's lifetime — the client's
-   * stream already ended at `run.completed`, so a title landing here is observed
-   * by a later refetch, not this turn's (#261 comment thread; #78's "before
-   * stream completion" wording predates the queue split). Failures are swallowed
-   * by TitleService. Compaction no longer runs here: the checkpoint publishes
-   * before the Run's first model step (design D4/D5).
-   */
-  private async postCompletedRunWork(input: {
-    chatId: string;
-    userId: string;
-    untitled: boolean;
-    userMessage: RunUserMessage;
-  }): Promise<void> {
-    if (input.untitled) {
-      await this.titles.maybeGenerateTitle({
-        chatId: input.chatId,
-        userId: input.userId,
-        userText: titleInputText(input.userMessage),
-      });
-    }
-  }
-
-  /**
    * The kept parts a Continue Run's admission recorded, and the step of each
    * kept call, or undefined for a Run that did not continue one (turn-actions
    * D5). Read once per attempt, before any preparation, so the request, the
@@ -9380,8 +9248,11 @@ export class RunExecutionService {
     if (finish.outcome === 'delivered') return finish.delivery;
 
     if (!hasNoCommittedAssistantTurn(finish)) {
-      await this.afterAssistantTurn(finish.assistantMessage, input.run.userId);
-      await this.postCompletedRunWork({
+      await this.postTurnWork.afterAssistantTurn(
+        finish.assistantMessage,
+        input.run.userId,
+      );
+      await this.postTurnWork.postCompletedRunWork({
         chatId: input.run.chatId,
         userId: input.run.userId,
         untitled: input.prepared.untitled,
@@ -9561,7 +9432,10 @@ export class RunExecutionService {
     startDelivered: StartDelivered;
   }): Promise<AttemptRun | undefined> {
     if (input.boundary?.kind === 'delivered') {
-      await this.afterAssistantTurn(input.boundary.closedReply, input.userId);
+      await this.postTurnWork.afterAssistantTurn(
+        input.boundary.closedReply,
+        input.userId,
+      );
 
       return input.startDelivered(input.boundary);
     }
@@ -10766,20 +10640,6 @@ function stagedContextTexts(
 
     return [{ type: 'text' as const, text }];
   });
-}
-
-/**
- * The titled turn's text followed by one line per file part (vision-media D9,
- * pdf-media D8), so an image- or PDF-only message can still be titled.
- * Titling bounds the result like any other title input.
- */
-function titleInputText(userMessage: RunUserMessage): string {
-  return [
-    partsToText(userMessage.parts).trim(),
-    ...fileAttachmentLines(userMessage.parts),
-  ]
-    .join('\n')
-    .trim();
 }
 
 function rethrowCredentialStoreError(error: unknown): void {

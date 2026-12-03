@@ -9,10 +9,13 @@ import {
   AttemptContextPreparation,
   AttemptSkillCatalogs,
   AttemptStagedContextService,
+  PostTurnWork,
   RunExecutionService,
 } from '../runs/run-execution.service';
 
 type ConstructorArguments = ConstructorParameters<typeof RunExecutionService>;
+
+type PostTurnArguments = ConstructorParameters<typeof PostTurnWork>;
 
 type PreparationArguments = ConstructorParameters<
   typeof AttemptContextPreparation
@@ -20,50 +23,52 @@ type PreparationArguments = ConstructorParameters<
 
 /**
  * Each field takes the type of the constructor parameter it is named for,
- * indexed by position. `attemptContextPreparation` (position 13) and
- * `attemptSkillCatalogs` (position 14) have no field: the builder constructs
- * them, and `AttemptStagedContextService` they share, from `instanceConfig`,
+ * indexed by position. `attemptContextPreparation` (position 9),
+ * `attemptSkillCatalogs` (position 10), and `postTurnWork` (position 11) have
+ * no field: the builder constructs them, and `AttemptStagedContextService`
+ * they share, from `instanceConfig`,
  * `models`, `memory`, `recencyDigest`, `skillCatalog`, `systemPrompts`,
  * `personalization`, `knowledgeCandidates`, `mcpRuntime`, `workspaceMcp`, and
  * `machineConnector`, so the services share those instances. The fields only
  * `AttemptContextPreparation` consumes take that constructor's types, and
- * `skillCatalog` takes `AttemptSkillCatalogs`'s.
+ * `skillCatalog` takes `AttemptSkillCatalogs`'s, and `titles`, `searchIndex`,
+ * `reindexDispatch`, and `embedDispatch` take `PostTurnWork`'s.
  */
 type RunExecutionDependencies = {
   tenantDb: ConstructorArguments[0];
   compaction: ConstructorArguments[1];
-  titles: ConstructorArguments[2];
-  instanceConfig: ConstructorArguments[3];
-  searchIndex: ConstructorArguments[4];
-  reindexDispatch: ConstructorArguments[5];
-  knowledgeResolver: ConstructorArguments[6];
+  titles: PostTurnArguments[1];
+  instanceConfig: ConstructorArguments[2];
+  searchIndex: PostTurnArguments[2];
+  reindexDispatch: PostTurnArguments[3];
+  knowledgeResolver: ConstructorArguments[3];
   skillCatalog: ConstructorParameters<typeof AttemptSkillCatalogs>[1];
-  embedDispatch: ConstructorArguments[7];
-  queryEmbedder: ConstructorArguments[8];
-  permissionPolicy: ConstructorArguments[9];
-  models: ConstructorArguments[10];
+  embedDispatch: PostTurnArguments[4];
+  queryEmbedder: ConstructorArguments[4];
+  permissionPolicy: ConstructorArguments[5];
+  models: ConstructorArguments[6];
   systemPrompts: PreparationArguments[3];
   personalization: PreparationArguments[4];
   knowledgeCandidates: PreparationArguments[5];
   mcpRuntime: PreparationArguments[6];
-  memory: ConstructorArguments[11];
-  recencyDigest: ConstructorArguments[12];
-  dynamicToolResolver?: ConstructorArguments[15];
-  workspaceMcp?: ConstructorArguments[16];
-  inRunProducer?: ConstructorArguments[17];
-  machineConnector?: ConstructorArguments[18];
-  machinesStatus?: ConstructorArguments[19];
-  sshClientFactory?: ConstructorArguments[20];
-  executorGit?: ConstructorArguments[21];
-  decisions?: ConstructorArguments[22];
-  gitProducer?: ConstructorArguments[23];
-  gitSnapshots?: ConstructorArguments[24];
-  runDispatch?: ConstructorArguments[25];
-  segmentAborts?: ConstructorArguments[26];
-  bashJobs?: ConstructorArguments[27];
-  runWait?: ConstructorArguments[28];
-  jobNoticeRuns?: ConstructorArguments[29];
-  decideModelSwitch?: ConstructorArguments[30];
+  memory: ConstructorArguments[7];
+  recencyDigest: ConstructorArguments[8];
+  dynamicToolResolver?: ConstructorArguments[12];
+  workspaceMcp?: ConstructorArguments[13];
+  inRunProducer?: ConstructorArguments[14];
+  machineConnector?: ConstructorArguments[15];
+  machinesStatus?: ConstructorArguments[16];
+  sshClientFactory?: ConstructorArguments[17];
+  executorGit?: ConstructorArguments[18];
+  decisions?: ConstructorArguments[19];
+  gitProducer?: ConstructorArguments[20];
+  gitSnapshots?: ConstructorArguments[21];
+  runDispatch?: ConstructorArguments[22];
+  segmentAborts?: ConstructorArguments[23];
+  bashJobs?: ConstructorArguments[24];
+  runWait?: ConstructorArguments[25];
+  jobNoticeRuns?: ConstructorArguments[26];
+  decideModelSwitch?: ConstructorArguments[27];
 };
 
 export function buildRunExecutionService(
@@ -85,12 +90,8 @@ export function buildRunExecutionService(
   return new RunExecutionService(
     dependencies.tenantDb,
     dependencies.compaction,
-    dependencies.titles,
     dependencies.instanceConfig,
-    dependencies.searchIndex,
-    dependencies.reindexDispatch,
     dependencies.knowledgeResolver,
-    dependencies.embedDispatch,
     dependencies.queryEmbedder,
     dependencies.permissionPolicy,
     dependencies.models,
@@ -110,6 +111,13 @@ export function buildRunExecutionService(
       dependencies.workspaceMcp,
     ),
     attemptSkillCatalogs,
+    new PostTurnWork(
+      dependencies.tenantDb,
+      dependencies.titles,
+      dependencies.searchIndex,
+      dependencies.reindexDispatch,
+      dependencies.embedDispatch,
+    ),
     dependencies.dynamicToolResolver,
     dependencies.workspaceMcp,
     dependencies.inRunProducer,

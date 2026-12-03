@@ -24,6 +24,7 @@ import { TitlesModule } from '../titles/titles.module';
 import { AttemptContextPreparation } from './execution/attempt-context-preparation.service';
 import { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 import { AttemptStagedContextService } from './execution/attempt-staged-context.service';
+import { PostTurnWork } from './execution/post-turn-work.service';
 import {
   RunExecutionService,
   RUN_MODEL_SWITCH_DECISION,
@@ -84,6 +85,7 @@ import { CompactionRunService } from './compaction-run.service';
     AttemptStagedContextService,
     AttemptSkillCatalogs,
     AttemptContextPreparation,
+    PostTurnWork,
     {
       provide: RUN_MODEL_SWITCH_DECISION,
       inject: [InstanceConfigService],
