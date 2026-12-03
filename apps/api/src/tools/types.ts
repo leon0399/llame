@@ -344,6 +344,12 @@ export type ToolClassification = (typeof TOOL_CLASSIFICATIONS)[number];
  * bash and reads cancel, and native writes finish before delivery. */
 export type InterruptFate = 'cancel' | 'finish' | 'background';
 
+/**
+ * Where one call of a tool executes: on the Stead host, on a configured
+ * Machine, or at a remote destination the Stead process reaches itself.
+ */
+export type ExecutionPlacement = 'host' | 'machine' | 'remote';
+
 /** Whether a stored value names one of the classifications above. */
 export function isToolClassification(
   value: unknown,
@@ -419,5 +425,32 @@ export interface Tool<TArgs = UnknownRecord> {
    * keeps the SDK output type `text` on failure, with the JSON body.
    */
   readonly renderText?: (result: ToolResult) => string | undefined;
+  /**
+   * How an owner interrupt settles one call. Absent means the default by
+   * classification: read-only and MCP calls cancel, every other call finishes.
+   */
+  readonly interruptFate?: (
+    args: UnknownRecord,
+    context: ToolContext,
+  ) => InterruptFate;
+  /**
+   * Where one call executes, or `undefined` when its target cannot be
+   * resolved. Absent means the tool has one executor, so nothing is asked.
+   */
+  readonly placement?: (
+    args: UnknownRecord,
+    context: ToolContext,
+  ) => ExecutionPlacement | undefined;
+  /**
+   * Milliseconds the tool gets after an abort to report its own proven result
+   * before the runner settles the call. Absent means no grace.
+   */
+  readonly settlementGraceMs?: number;
+  /**
+   * The message of the `outcome_unknown` result for an admitted call that
+   * throws or is aborted, because the call may already have had effects.
+   * Absent means a failure is an ordinary one.
+   */
+  readonly unknownOutcomeMessage?: string;
   execute(context: ToolContext, args: TArgs): ToolResult | Promise<ToolResult>;
 }

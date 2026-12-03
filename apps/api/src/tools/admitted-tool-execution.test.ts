@@ -269,9 +269,13 @@ describe('executeAdmittedTool', () => {
       return execution;
     });
 
-    const tool = {
-      ...bashTool,
+    // Bash's traits travel with a spread copy, so build a tool that declares
+    // none of them: only bash-shaped arguments are shared.
+    const tool: Tool = {
       id: 'custom',
+      description: bashTool.description,
+      classification: bashTool.classification,
+      inputSchema: bashTool.inputSchema,
       execute,
     };
 

@@ -1,9 +1,6 @@
 import { Logger } from '@nestjs/common';
-import { isString, type UnknownRecord } from '@workspace/runtime-safety';
+import { type UnknownRecord } from '@workspace/runtime-safety';
 
-import { isBashTool } from './bash';
-import { bashTarget, isHostBashCall } from './bash-target';
-import { BASH_SETTLEMENT_GRACE_MS } from './bash-limits';
 import { isNativeFileTool } from './native-files';
 import { capToolResult } from './artifacts/spill';
 import { cancelledBeforeExecution } from './cancelled-before-execution';
@@ -27,27 +24,25 @@ export async function executeAdmittedTool(
 ): Promise<ToolResult> {
   if (context.abortSignal?.aborted) return cancelledBeforeExecution(tool.id);
 
-  const isDaemonBash = isBashTool(tool) && isDaemonBashCall(validArgs, context);
-
   const prepared = prepareToolExecution(
     tool,
     context,
     callTimeoutSeconds,
-    isDaemonBash ? 'job' : 'call',
+    isDaemonCall(tool, validArgs, context) ? 'job' : 'call',
   );
 
   return settleAdmittedExecution(tool, validArgs, context, prepared);
 }
 
-function isDaemonBashCall(args: UnknownRecord, context: ToolContext): boolean {
-  if (!isString(args.command)) return false;
+/** The call executes in a daemon, on the Stead host or on a Machine. */
+function isDaemonCall(
+  tool: Tool,
+  args: UnknownRecord,
+  context: ToolContext,
+): boolean {
+  const placement = tool.placement?.(args, context);
 
-  const routed = bashTarget(context, {
-    command: args.command,
-    cwd: isString(args.cwd) ? args.cwd : undefined,
-  });
-
-  return !('status' in routed) && routed.target !== 'ssh';
+  return placement === 'host' || placement === 'machine';
 }
 
 type ExecutionMarkers = {
@@ -96,8 +91,8 @@ function executeUnderAbortFence(
   return withAbort(
     Promise.resolve(tool.execute(executionContext, validArgs)),
     prepared.composedSignal,
-    isBashTool(tool) ? BASH_SETTLEMENT_GRACE_MS : 0,
-    isBashTool(tool) && isDaemonBashCall(validArgs, context)
+    tool.settlementGraceMs ?? 0,
+    isDaemonCall(tool, validArgs, context)
       ? () => markers.hostPromotionStarted
       : undefined,
   );
@@ -119,9 +114,8 @@ function classifyAdmittedFailure(
     markers: ExecutionMarkers;
   },
 ): ToolResult {
-  const hostBashCancelledBeforeStart =
-    isBashTool(tool) &&
-    isHostBashCall(validArgs, context) &&
+  const hostCallCancelledBeforeStart =
+    tool.placement?.(validArgs, context) === 'host' &&
     !markers.hostCommandStarted &&
     (context.abortSignal?.aborted === true ||
       context.moveSignal?.aborted === true ||
@@ -132,7 +126,7 @@ function classifyAdmittedFailure(
     timeoutSignal: prepared.timeoutSignal,
     tool,
     mcpDispatchRecorded: markers.mcpDispatchRecorded,
-    hostBashCancelledBeforeStart,
+    hostCallCancelledBeforeStart,
   });
 }
 
@@ -205,14 +199,11 @@ function notifyUnknownOutcome(
   context.onNativeMutationUnknown?.();
 }
 
-function unknownNativeExecution(tool: Tool): ToolResult {
-  return {
-    status: 'error',
-    type: 'outcome_unknown',
-    message: isBashTool(tool)
-      ? 'Command outcome could not be established; inspect the workspace before retrying. The attempt will not be replayed automatically.'
-      : 'The host command or mutation did not settle before interruption. Do not repeat it automatically.',
-  };
+const UNKNOWN_NATIVE_MUTATION_MESSAGE =
+  'The host command or mutation did not settle before interruption. Do not repeat it automatically.';
+
+function unknownOutcome(message: string): ToolResult {
+  return { status: 'error', type: 'outcome_unknown', message };
 }
 
 /** How a caught `tool.execute` failure resolves: the caller's own
@@ -226,23 +217,27 @@ function classifyToolExecutionError(
     timeoutSignal,
     tool,
     mcpDispatchRecorded,
-    hostBashCancelledBeforeStart,
+    hostCallCancelledBeforeStart,
   }: {
     context: ToolContext;
     timeoutSignal: AbortSignal;
     tool: Tool;
     mcpDispatchRecorded: boolean;
-    hostBashCancelledBeforeStart: boolean;
+    hostCallCancelledBeforeStart: boolean;
   },
 ): ToolResult {
-  if (hostBashCancelledBeforeStart) return cancelledBeforeExecution('bash');
+  if (hostCallCancelledBeforeStart) return cancelledBeforeExecution(tool.id);
 
   if (tool.id.startsWith('mcp__') && mcpDispatchRecorded) {
     return unknownMcpExecution();
   }
 
-  if (isBashTool(tool) || (isNativeFileTool(tool) && tool.id !== 'read')) {
-    return unknownNativeExecution(tool);
+  if (tool.unknownOutcomeMessage !== undefined) {
+    return unknownOutcome(tool.unknownOutcomeMessage);
+  }
+
+  if (isNativeFileTool(tool) && tool.id !== 'read') {
+    return unknownOutcome(UNKNOWN_NATIVE_MUTATION_MESSAGE);
   }
 
   return classifyOrdinaryFailure(error, context, timeoutSignal, tool.id);

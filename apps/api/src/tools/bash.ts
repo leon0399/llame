@@ -9,7 +9,14 @@ import {
   isWorkspaceTool,
   workspacePinDenied,
 } from './workspace';
-import { bashTarget, type BashInput, type BashRoute } from './bash-target';
+import { bashAdmission } from './bash-admission';
+import { BASH_SETTLEMENT_GRACE_MS } from './bash-limits';
+import {
+  bashPlacement,
+  bashTarget,
+  type BashInput,
+  type BashRoute,
+} from './bash-target';
 import { stopTool } from './stop';
 
 const REMOTE_BACKGROUND_REFUSAL =
@@ -60,7 +67,16 @@ export const bashTool: Tool<BashInput> = {
     async: z.boolean().optional(),
     unlimited: z.boolean().optional(),
   }),
+  admission: bashAdmission,
   renderText: renderBashText,
+  placement: bashPlacement,
+  // A host command yields to an interrupt by moving to a job; every other
+  // target is stopped.
+  interruptFate: (args, context) =>
+    bashPlacement(args, context) === 'host' ? 'background' : 'cancel',
+  settlementGraceMs: BASH_SETTLEMENT_GRACE_MS,
+  unknownOutcomeMessage:
+    'Command outcome could not be established; inspect the workspace before retrying. The attempt will not be replayed automatically.',
   execute: async (context, input): Promise<ToolResult> => {
     const routed = bashTarget(context, input);
 

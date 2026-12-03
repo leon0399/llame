@@ -1,12 +1,11 @@
 import { defineExtensionPoint } from '../features/extension-point';
 import { contributionsTo } from '../features/registry';
-import { isBashTool, isHostCapabilityTool } from './bash';
+import { isHostCapabilityTool } from './bash';
 import {
   isToolId,
   matchesAllowedToolId,
   matchesCodeOwnedToolId,
 } from './tool-id';
-import { isHostBashCall } from './bash-target';
 import {
   type InterruptFate,
   type Tool,
@@ -16,21 +15,18 @@ import {
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 /**
- * The fate of one call. A `bash` call on the Stead host is `background`: it
- * yields to the interrupt by moving to a job, and the Run abort alone stops it.
- * The target comes from `bashTarget`, so an omitted `cwd` inside a Machine
- * Workspace is a Machine call and stays `cancel`, as every `ssh://` call does.
+ * The fate of one call: the tool's own `interruptFate` when it declares one,
+ * else by classification. A tool whose calls run on several executors decides
+ * from the call's own target, never from its id.
  */
 export function interruptFateOf(
   tool: Tool,
-  // eslint-disable-next-line anti-slop/no-unknown-parameters -- the AI SDK validated these arguments against the tool declaration; `isHostBashCall` reads only `command` and `cwd` after its own type guards.
+  // eslint-disable-next-line anti-slop/no-unknown-parameters -- the AI SDK validated these arguments against the tool declaration; a non-record falls back to an empty record, which no `interruptFate` resolves a target from.
   args: unknown,
   context: ToolContext,
 ): InterruptFate {
-  if (isBashTool(tool))
-    return isRecord(args) && isHostBashCall(args, context)
-      ? 'background'
-      : 'cancel';
+  if (tool.interruptFate !== undefined)
+    return tool.interruptFate(isRecord(args) ? args : {}, context);
 
   return tool.classification === 'read_only' || tool.id.startsWith('mcp__')
     ? 'cancel'

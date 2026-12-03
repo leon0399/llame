@@ -87,7 +87,6 @@ const KNOWN_CORE_TOOL_EDGES = {
   "runs/run-execution.service.ts": [
     "tools/bash-limits.ts",
     "tools/bash-target.ts",
-    "tools/bash.ts",
     "tools/native-files.ts",
     "tools/wait-suspension.ts",
     "tools/wait.ts",
@@ -96,19 +95,13 @@ const KNOWN_CORE_TOOL_EDGES = {
   ],
   "runs/run-wait-completion.ts": ["tools/wait.ts"],
   "runs/snapshot-tool-execution.ts": ["tools/bash.ts"],
-  "tools/admitted-tool-execution.ts": [
-    "tools/bash-limits.ts",
-    "tools/bash-target.ts",
-    "tools/bash.ts",
-    "tools/native-files.ts",
-  ],
+  "tools/admitted-tool-execution.ts": ["tools/native-files.ts"],
   "tools/permissions/locator-projection.ts": [
     "tools/web-read/locator.ts",
     "tools/workspace-path.ts",
   ],
-  "tools/registry.ts": ["tools/bash-target.ts", "tools/bash.ts"],
+  "tools/registry.ts": ["tools/bash.ts"],
   "tools/runner.ts": [
-    "tools/bash.ts",
     "tools/native-files.ts",
     "tools/ssh.ts",
     "tools/workspace-path.ts",

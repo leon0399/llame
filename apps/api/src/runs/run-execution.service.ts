@@ -7,8 +7,6 @@ import {
   sweepArtifactDirectories,
 } from '../tools/artifacts';
 
-import { isBashTool } from '../tools/bash';
-
 import { isHostBashCall } from '../tools/bash-target';
 
 import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
@@ -3560,18 +3558,19 @@ export class RunExecutionService {
       const open = openToolCalls.get(toolCallId);
 
       if (open?.interruptSignal?.aborted && !input.abortSignal?.aborted) {
-        // An owner interrupt aborted this call. Bash gets its bounded chance to
-        // report its own proven result, which the interrupt marks; every other
+        // An owner interrupt aborted this call. A tool with a settlement grace
+        // gets its bounded chance to report its own proven result, which the
+        // interrupt marks; every other
         // call is settled by the interrupt settlement (run-steering D7). A
         // call the abort reached between admission and spawn never ran.
         const neverRan = isCancelledBeforeExecution(result, declaration.id);
 
-        const provenBash =
-          isBashTool(executor) &&
+        const provenResult =
+          executor.settlementGraceMs !== undefined &&
           !neverRan &&
           !(result.status === 'error' && result.type === 'outcome_unknown');
 
-        if (neverRan && isBashTool(executor)) {
+        if (neverRan && executor.settlementGraceMs !== undefined) {
           recordToolCompleted(
             toolCallId,
             declaration.id,
@@ -3583,7 +3582,7 @@ export class RunExecutionService {
             }).result,
             true,
           );
-        } else if (provenBash) {
+        } else if (provenResult) {
           stoppedCalls.push({ toolName: declaration.id, toolCallId });
           recordToolCompleted(
             toolCallId,
@@ -3596,12 +3595,12 @@ export class RunExecutionService {
           await interruptSettlement;
         }
       } else if (input.abortSignal?.aborted) {
-        // Bash gets a bounded chance to report its own proven result after
-        // cancellation. Other tools are settled synchronously by the
-        // parent-abort listener. An unknown bash result remains owned by
-        // that listener's synthetic settlement.
+        // A tool with a settlement grace gets a bounded chance to report its
+        // own proven result after cancellation. Other tools are settled
+        // synchronously by the parent-abort listener. An unknown result
+        // remains owned by that listener's synthetic settlement.
         const settledAfterAbort =
-          isBashTool(executor) &&
+          executor.settlementGraceMs !== undefined &&
           !(result.status === 'error' && result.type === 'outcome_unknown');
 
         if (settledAfterAbort) {

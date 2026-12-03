@@ -1,7 +1,11 @@
 import { resolve as resolvePath } from 'node:path';
 
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
-import { type ToolContext, type ToolResult } from './types';
+import {
+  type ExecutionPlacement,
+  type ToolContext,
+  type ToolResult,
+} from './types';
 import { isSshLocator } from '../ssh/ssh-locator';
 import {
   formatMachineLocator,
@@ -92,19 +96,29 @@ export function bashTarget(
   };
 }
 
-/** A call that runs on the Machine of this process, judged on its directory. */
-export function isHostBashCall(
+/** Where a call runs, or `undefined` when its target cannot be resolved. */
+export function bashPlacement(
   args: UnknownRecord,
   context: ToolContext,
-): boolean {
-  if (!isString(args.command)) return false;
+): ExecutionPlacement | undefined {
+  if (!isString(args.command)) return undefined;
 
   const routed = bashTarget(context, {
     command: args.command,
     cwd: isString(args.cwd) ? args.cwd : undefined,
   });
 
-  return !('status' in routed) && routed.target === 'host';
+  if ('status' in routed) return undefined;
+
+  return routed.target === 'ssh' ? 'remote' : routed.target;
+}
+
+/** A call that runs on the Machine of this process, judged on its directory. */
+export function isHostBashCall(
+  args: UnknownRecord,
+  context: ToolContext,
+): boolean {
+  return bashPlacement(args, context) === 'host';
 }
 
 /**
