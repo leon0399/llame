@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://stead.dev/schema/stead.config.schema.json",
   "title": "stead instance configuration",
-  "description": "Operator-owned instance configuration for Stead (config-as-code, openspec/changes/instance-config + providers-and-models-as-code). Optional; a setting absent from this file takes its documented built-in default (there is no bare environment-variable fallback — the environment reaches settings only via {env:...} tokens written in this file). String values may contain {env:NAME}, {env:NAME:-default}, {path:LOCATION}, and {path:LOCATION|json:POINTER} interpolation tokens (RFC 6901; POINTER must select a JSON string), resolved once at boot, except models[].systemPromptFile, which is always a literal host path handled by the dedicated prompt loader, skills.directories, whose intentionally public source paths reject interpolation syntax outright, machines.ssh.* file paths and machines.hosts.*.destination, which are literal (no interpolation) by construction, and models[].providerOptions, whose string values reject interpolation syntax at any depth. This document is both the editor-facing schema (referenced via the top-level $schema key) and the boot-time validator — the same artifact, so they cannot drift.",
+  "description": "Operator-owned instance configuration for Stead (config-as-code, openspec/changes/instance-config + providers-and-models-as-code). Optional; a setting absent from this file takes its documented built-in default (there is no bare environment-variable fallback — the environment reaches settings only via {env:...} tokens written in this file). String values may contain {env:NAME}, {env:NAME:-default}, {path:LOCATION}, and {path:LOCATION|json:POINTER} interpolation tokens (RFC 6901; POINTER must select a JSON string), resolved once at boot, except models[].systemPromptFile, which is always a literal host path handled by the dedicated prompt loader, skills.directories, whose intentionally public source paths reject interpolation syntax outright, machines.ssh.* file paths and machines.hosts.*.destination, which are literal (no interpolation) by construction, and models[].providerOptions, whose string values reject interpolation syntax at any depth. An {env:NAME} token with no :-default fails startup when NAME is unset, and {{ writes a literal {. This document is both the editor-facing schema (referenced via the top-level $schema key) and the boot-time validator — the same artifact, so they cannot drift.",
   "type": "object",
   "additionalProperties": false,
   "$defs": {
@@ -795,7 +795,7 @@
         },
         "compactionThresholdTokens": {
           "$ref": "#/$defs/numberOrToken",
-          "description": "Optional explicit compaction trigger threshold for this model, overriding the `contextWindowTokens x COMPACTION_WINDOW_RATIO` default. Internal execution config — not returned by `GET /api/v1/models`."
+          "description": "Optional explicit compaction trigger threshold for this model, overriding the `contextWindowTokens x COMPACTION_WINDOW_RATIO` default, which is 80% of `contextWindowTokens`. Internal execution config — not returned by `GET /api/v1/models`."
         },
         "maxOutputTokens": {
           "$ref": "#/$defs/numberOrToken",
