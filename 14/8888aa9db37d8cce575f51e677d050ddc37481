@@ -1,0 +1,24 @@
+apps/api/src/tools/locator-identity.test.ts
+  8b72a65c2e5f6f97 1-14,16,18-30,32-92,94-120
+apps/api/src/tools/locator-identity.ts
+  8b72a65c2e5f6f97 1-3,8-37,39-44,47-54,47-55,59-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "148888aa9db37d8cce575f51e677d050ddc37481",
+  "prompts": {
+    "8b72a65c2e5f6f97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3327f419-acab-48ba-8c81-9c7edd74c8e6",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 186,
+      "total_deletions": 0,
+      "accepted_lines": 171,
+      "overriden_lines": 0
+    }
+  }
+}
