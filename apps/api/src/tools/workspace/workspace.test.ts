@@ -52,7 +52,7 @@ import { AttemptToolAdditions } from '../attempt-tool-additions';
 import type { ToolContext } from '../types';
 import { MACHINE_WORKSPACE_AUTHORITY } from './workspace-binding';
 import { enterWorkspaceTool, exitWorkspaceTool } from '../workspace';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFsPromises>();

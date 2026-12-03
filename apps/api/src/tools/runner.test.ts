@@ -27,7 +27,7 @@ import { type Tool, type ToolContext, type ToolResult } from './types';
 import { compileToolPermissionMap } from './permissions/compile-permissions';
 import { READ_ONLY_REJECTION } from './permissions/messages';
 import { type ToolPermissionMap } from './permissions/types';
-import { createWorkspaceRootCell } from './workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
 

@@ -37,7 +37,7 @@ import { PATH_NOT_REGISTERED_MESSAGE } from '@workspace/machine-protocol';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { type ToolContext, type ToolResult } from '../types';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 const PERMISSIVE: ToolPermissionMap = {
   grep: { allow: true },

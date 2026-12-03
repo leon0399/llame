@@ -20,9 +20,13 @@ import {
   admitSshBash,
   admitSshRead,
   isSshBash,
-  type SshAdmission,
+  sshBashResolution,
 } from './ssh-admission';
-import { type Tool, type ToolContext } from '../types';
+import {
+  type AdmissionResolution,
+  type Tool,
+  type ToolContext,
+} from '../types';
 
 const RESOLVED: SshResolvedDestination = {
   user: 'box',
@@ -184,7 +188,7 @@ describe('admitSshBash canonical locator', () => {
 });
 
 /** The refusal one admission became, or a failure naming what arrived. */
-function refusal(admission: SshAdmission) {
+function refusal(admission: AdmissionResolution) {
   if (admission.kind !== 'refused')
     throw new Error(`expected a refusal, got ${admission.kind}`);
 
@@ -270,6 +274,7 @@ function bashProbe() {
       cwd: z.string(),
       env: z.record(z.string(), z.string()).optional(),
     }),
+    admission: { resolution: sshBashResolution },
     execute,
   };
 

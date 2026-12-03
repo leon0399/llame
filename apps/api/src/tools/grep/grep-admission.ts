@@ -41,7 +41,7 @@ import {
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
-} from '../workspace-path';
+} from '../../machines/workspace-path';
 import type { PermissionDecision } from '../../db/schema';
 
 /** A submitted scope with the identity policy matches it as. */

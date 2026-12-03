@@ -1,4 +1,4 @@
-import { isHostCapabilityTool } from '../tools/bash';
+import { isHostCapabilityTool } from '../tools/host-capability';
 import { type ModelToolDeclaration } from '../db/schema';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { toolRegistry } from '../tools/registry';

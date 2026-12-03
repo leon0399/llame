@@ -75,7 +75,7 @@ import { enterWorkspaceTool } from '../tools/workspace';
 import {
   resolveMachinePath,
   type LocatorContext,
-} from '../tools/workspace-path';
+} from '../machines/workspace-path';
 import {
   selectCandidates,
   touchedPath,

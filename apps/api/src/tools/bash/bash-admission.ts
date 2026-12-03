@@ -15,7 +15,7 @@ import {
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
-} from '../workspace-path';
+} from '../../machines/workspace-path';
 import { type ToolAdmission, type ToolContext } from '../types';
 import type { PermissionDecision } from '../../db/schema';
 

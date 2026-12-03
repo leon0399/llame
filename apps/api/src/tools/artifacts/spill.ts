@@ -27,7 +27,7 @@ import {
   type SpillRendering,
 } from '../model-text';
 import { type Tool, type ToolContext } from '../types';
-import { currentMachine, locatorContext } from '../workspace-path';
+import { currentMachine, locatorContext } from '../../machines/workspace-path';
 import { writeToolArtifact, type WrittenArtifact } from './artifact-writer';
 import { canReadArtifacts, readAdmitsArtifact } from './readable';
 

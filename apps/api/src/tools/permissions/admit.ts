@@ -9,7 +9,7 @@ import {
   type NativeFileProjection,
   type NativePathProjection,
 } from './locator-projection';
-import { locatorContext } from '../workspace-path';
+import { locatorContext } from '../../machines/workspace-path';
 import type { PermissionMode } from '../../db/schema/permission-mode';
 import type { PermissionDecision } from '../../db/schema';
 

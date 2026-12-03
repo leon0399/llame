@@ -12,7 +12,7 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { RunsRepository, RunEventsRepository } from '../runs/runs-repository';
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
-import { createWorkspaceRootCell } from '../tools/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { enterWorkspaceTool, exitWorkspaceTool } from '../tools/workspace';
 import {
   AttemptToolAdditions,

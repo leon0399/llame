@@ -1,11 +1,11 @@
+import { systemReadTool } from '../../tools/registry';
 import { Inject, Injectable } from '@nestjs/common';
-import { type WorkspaceRootCell } from '../../tools/workspace-path';
+import { type WorkspaceRootCell } from '../../machines/workspace-path';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import { partsToText } from '../../chats/context-builder';
 import { parseSkillMentions } from '../../skills/skill-mention';
 import { ActivationPartsRepository } from '../../chats/activation-parts.repository';
 import { activateSkills } from '../../skills/skill-activation';
-import { nativeReadTool } from '../../tools/native-files';
 import { ORIGIN_SKILL_ACTIVATION } from '../tool-activity-origin';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
@@ -94,7 +94,7 @@ export class AttemptSkillActivation {
       mentions,
       resolved,
       runId: input.runId,
-      readTool: nativeReadTool,
+      readTool: systemReadTool(),
       toolContext: baseContext,
       callTimeoutSeconds: this.instanceConfig.config.tools.callTimeoutSeconds,
       activity: {

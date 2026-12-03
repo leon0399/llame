@@ -12,7 +12,7 @@
 
 import { admitPermission } from '../permissions/admit';
 import { type ToolContext } from '../types';
-import { currentMachine, locatorContext } from '../workspace-path';
+import { currentMachine, locatorContext } from '../../machines/workspace-path';
 import { formatArtifactLocator } from '../artifact-locator';
 
 /**

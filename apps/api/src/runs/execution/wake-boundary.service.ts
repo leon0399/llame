@@ -30,7 +30,7 @@ import { RunNotRunnableError } from './run-not-runnable.error';
 import { type ContinueState } from '../../chats/continue-projection';
 import { currentSegmentState } from '../run-segment-queries';
 import { type RunMediaResolver } from '../../media/media-descriptors';
-import { type WorkspaceRootCell } from '../../tools/workspace-path';
+import { type WorkspaceRootCell } from '../../machines/workspace-path';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { PostTurnWork } from './post-turn-work.service';

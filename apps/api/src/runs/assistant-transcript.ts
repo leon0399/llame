@@ -34,7 +34,7 @@ import {
   type ToolResult,
 } from '../tools/types';
 import { isArtifactLocator } from '../tools/artifact-locator';
-import { type DerivedDecisionRecord } from '../tools/web-read';
+import { type DerivedDecisionRecord } from '../tools/permissions';
 import { isSystemOriginPayload } from './tool-activity-origin';
 import { TextPartTrack } from './transcript-text-parts';
 import {

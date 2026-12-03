@@ -14,7 +14,7 @@ import {
 } from '../../skills/skill-catalog';
 import { workspaceSkillSources } from '../../skills/workspace-skill-sources';
 import type { ToolContext } from '../../tools/types';
-import { machineWorkspaceRoot } from '../../tools/workspace-path';
+import { machineWorkspaceRoot } from '../../machines/workspace-path';
 import {
   prepareMachineSkills,
   type AttemptSkillCatalog,

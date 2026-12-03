@@ -33,7 +33,7 @@ import { grepInputSchema, nativeGrepTool } from '../grep';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { type ToolContext, type ToolResult } from '../types';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const d = TEST_DB_URL ? describe : describe.skip;

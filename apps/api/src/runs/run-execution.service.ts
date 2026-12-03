@@ -13,9 +13,7 @@ import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
 
 import { isCancelledBeforeExecution } from '../tools/cancelled-before-execution';
 
-import { interruptFateOf } from '../tools/registry';
-
-import { isNativeFileTool } from '../tools/native-files';
+import { interruptFateOf, systemReadTool } from '../tools/registry';
 
 import { NativeFilesRepository } from './native-files-repository';
 
@@ -265,12 +263,11 @@ import {
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
-import { type CompiledPolicy } from '../tools/permissions';
-
 import {
+  type CompiledPolicy,
   type DerivedDecision,
   type DerivedDecisionRecord,
-} from '../tools/web-read';
+} from '../tools/permissions';
 
 import {
   ORIGIN_INSTRUCTIONS,
@@ -281,8 +278,6 @@ import {
   AcceptedTurnPartsRepository,
   type AcceptedTurnPlacement,
 } from '../chats/accepted-turn-parts.repository';
-
-import { nativeReadTool } from '../tools/native-files';
 
 import {
   type InterruptFate,
@@ -402,7 +397,7 @@ import { type ChatWorkspace } from '../chats/workspace-binding';
 import {
   createWorkspaceRootCell,
   type WorkspaceRootCell,
-} from '../tools/workspace-path';
+} from '../machines/workspace-path';
 
 import { isTerminalRunStatus, type TerminalRunStatus } from './run-status';
 
@@ -3291,7 +3286,7 @@ export class RunExecutionService {
       });
 
       const result = await runTool(
-        nativeReadTool,
+        systemReadTool(),
         toolInput,
         {
           ...toolContext,
@@ -3307,7 +3302,7 @@ export class RunExecutionService {
             'read',
             toolInput,
             decision,
-            nativeReadTool.classification,
+            systemReadTool().classification,
             ORIGIN_INSTRUCTIONS,
           ),
       );
@@ -3318,7 +3313,7 @@ export class RunExecutionService {
     };
 
     const admitsRead = (path: string): boolean =>
-      previewToolPermission(nativeReadTool, { path }, toolContext);
+      previewToolPermission(systemReadTool(), { path }, toolContext);
 
     const inRunProducer = this.beginInRunAttempt(
       input,
@@ -3617,8 +3612,7 @@ export class RunExecutionService {
       // Live bash and MCP unknowns stay observations; only uncertain native
       // file mutations (edit/write) abort the model loop here.
       if (
-        isNativeFileTool(executor) &&
-        executor.id !== 'read' &&
+        executor.stopsRunOnUnknownOutcome === true &&
         result.status === 'error' &&
         result.type === 'outcome_unknown'
       ) {

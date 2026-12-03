@@ -1,3 +1,4 @@
+import { hostCapabilityTool } from './host-capability';
 import path from 'node:path';
 import { z } from 'zod';
 import { workspacePinDenied } from './workspace/workspace-pin';
@@ -54,7 +55,7 @@ import {
   locatorContext,
   resolveMachinePath,
   type MachineTarget,
-} from './workspace-path';
+} from '../machines/workspace-path';
 
 export {
   admitPinnedTarget,
@@ -349,29 +350,32 @@ function readEntry(
   };
 }
 
-export const enterWorkspaceTool: Tool<EnterWorkspaceInput> = {
-  id: 'enter_workspace',
-  classification: 'execute_code',
-  description: loadPackagedToolDescription('enter_workspace'),
-  inputSchema: z.strictObject({
-    path: z.string().min(1),
-    worktree: z
-      .strictObject({
-        name: z.string().min(1).optional(),
-        baseRef: z.string().min(1).optional(),
-      })
-      .optional(),
-  }),
-  execute: (context, input): Promise<ToolResult> => {
-    const entry = readEntry(context, input);
+export const enterWorkspaceTool: Tool<EnterWorkspaceInput> = hostCapabilityTool(
+  {
+    id: 'enter_workspace',
+    classification: 'execute_code',
+    description: loadPackagedToolDescription('enter_workspace'),
+    resolvesPathFromWorkspace: true,
+    inputSchema: z.strictObject({
+      path: z.string().min(1),
+      worktree: z
+        .strictObject({
+          name: z.string().min(1).optional(),
+          baseRef: z.string().min(1).optional(),
+        })
+        .optional(),
+    }),
+    execute: (context, input): Promise<ToolResult> => {
+      const entry = readEntry(context, input);
 
-    if ('status' in entry) return Promise.resolve(entry);
+      if ('status' in entry) return Promise.resolve(entry);
 
-    return enterMachineWorkspace(context, entry);
+      return enterMachineWorkspace(context, entry);
+    },
   },
-};
+);
 
-export const exitWorkspaceTool: Tool<ExitWorkspaceInput> = {
+export const exitWorkspaceTool: Tool<ExitWorkspaceInput> = hostCapabilityTool({
   id: 'exit_workspace',
   classification: 'write_low_risk',
   description: loadPackagedToolDescription('exit_workspace'),
@@ -409,7 +413,7 @@ export const exitWorkspaceTool: Tool<ExitWorkspaceInput> = {
 
     return exitReportedState(context, result);
   },
-};
+});
 
 /** The state an Exit reports once its committed row is applied in process. */
 async function exitReportedState(
@@ -434,8 +438,4 @@ async function exitReportedState(
   await context.workspaceMcp?.stopForChat(context.chatId);
 
   return { status: 'success', root: null, state: 'unbound' };
-}
-
-export function isWorkspaceTool(tool: Tool): boolean {
-  return tool === enterWorkspaceTool || tool === exitWorkspaceTool;
 }

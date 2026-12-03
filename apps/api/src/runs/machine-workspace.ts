@@ -35,7 +35,7 @@ import {
   evaluateCanonicalWithRejectTexts,
 } from '../tools/permissions';
 import { type CompiledPolicy } from '../tools/permissions';
-import { machineWorkspaceRoot } from '../tools/workspace-path';
+import { machineWorkspaceRoot } from '../machines/workspace-path';
 
 import { type InRunAttempt } from './in-run-context-items';
 import { machineAttemptKey, machineEnvelope } from './machine-attempt';

@@ -1,5 +1,3 @@
-import { isNativeFileTool } from './native-files';
-
 import {
   isRecord,
   isString,
@@ -8,7 +6,12 @@ import {
 import { safeParseArgs } from './schema-utils';
 import { hasValidTrustedTimeout } from './turn-tool-catalog';
 import { cancelledBeforeExecution } from './cancelled-before-execution';
-import { type Tool, type ToolContext, type ToolResult } from './types';
+import {
+  type AdmissionResolution,
+  type Tool,
+  type ToolContext,
+  type ToolResult,
+} from './types';
 import {
   admitPermission,
   evaluateCanonicalWithRejectTexts,
@@ -27,16 +30,12 @@ import {
   locatorContext,
   resolveMachinePath,
   type LocatorContext,
-} from './workspace-path';
-import { admitSshCall, isSshBash, isSshRead, type SshAdmission } from './ssh';
+} from '../machines/workspace-path';
 import { type EvaluatePermissionOptions } from './permissions/types';
 import { executeAdmittedTool } from './admitted-tool-execution';
 import type { PermissionDecision } from '../db/schema';
 
 export { unknownMcpExecution } from './admitted-tool-execution';
-
-/** The admission of a call that names no `ssh://` destination. */
-const NO_SSH: SshAdmission = { kind: 'none' };
 
 /** Structured refusal for a tool the model requested but is unavailable (D3/D6). */
 export function refusalResult(toolName: string): ToolResult {
@@ -87,7 +86,7 @@ function projectWorkspaceArguments(
   args: SubmittedToolArguments,
   locator: LocatorContext,
 ): SubmittedToolArguments {
-  if (isNativeFileTool(tool) || tool.id === 'enter_workspace')
+  if (tool.resolvesPathFromWorkspace === true)
     return projectNativeFileArguments(args, locator);
 
   return args;
@@ -385,9 +384,10 @@ export function previewToolPermission(
   // `runTool`, so no caller plans a call the attempt cannot make.
   if (readOnlyCeiling(context, tool, args) !== undefined) return false;
 
-  // A preview is synchronous: it cannot resolve an ssh destination, and the
-  // allow must be decided on the resolved locator, so it fails closed.
-  if (isSshRead(tool, args) || isSshBash(tool, args)) return false;
+  // A preview is synchronous: it cannot resolve a destination such as an ssh
+  // host, and the allow must be decided on the resolved locator, so it fails
+  // closed.
+  if (tool.admission?.resolution?.applies(args) === true) return false;
 
   return evaluateToolPermission(tool, args, context)?.decision === 'allow';
 }
@@ -428,12 +428,17 @@ export async function runTool(
     return permissionDeniedResult(ceiling.reason);
   }
 
-  // Any other call keeps the synchronous permission path; an `ssh://` read or
-  // `bash` cwd must resolve its destination first, so only those await.
-  const pendingSsh = admitSshCall(tool, submittedArgs, validContext);
-  const ssh = pendingSsh === undefined ? NO_SSH : await pendingSsh;
+  // Any other call keeps the synchronous permission path; a call whose tool
+  // resolves a destination first, such as an `ssh://` read or `bash` cwd,
+  // awaits that resolution.
+  const { resolution } = tool.admission ?? {};
 
-  if (ssh.kind === 'refused') return ssh.result;
+  const resolved: AdmissionResolution =
+    resolution?.applies(submittedArgs) === true
+      ? await resolution.admit(submittedArgs, validContext)
+      : { kind: 'none' };
+
+  if (resolved.kind === 'refused') return resolved.result;
 
   // Policy is not asked for a call the tool can never serve, such as a grep
   // scope this process cannot search.
@@ -442,8 +447,8 @@ export async function runTool(
   if (refusal !== undefined) return refusal;
 
   const decision =
-    ssh.kind === 'decided'
-      ? ssh.decision
+    resolved.kind === 'decided'
+      ? resolved.decision
       : evaluateToolPermission(tool, submittedArgs, validContext);
 
   if (decision === undefined) return permissionDeniedResult('no_allow');
@@ -456,7 +461,7 @@ export async function runTool(
   return executeAdmittedTool(
     tool,
     validArgs,
-    ssh.kind === 'decided' ? ssh.context : validContext,
+    resolved.kind === 'decided' ? resolved.context : validContext,
     callTimeoutSeconds,
   );
 }

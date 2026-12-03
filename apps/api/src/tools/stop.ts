@@ -1,3 +1,4 @@
+import { hostCapabilityTool } from './host-capability';
 import { setTimeout as delay } from 'node:timers/promises';
 import { z } from 'zod';
 
@@ -161,7 +162,7 @@ function stopOutput(rows: ReadonlyArray<ChatJob>): ToolResult {
   };
 }
 
-export const stopTool: Tool<StopInput> = {
+export const stopTool: Tool<StopInput> = hostCapabilityTool({
   id: 'stop',
   classification: 'execute_code',
   description: loadPackagedToolDescription('stop'),
@@ -199,4 +200,4 @@ export const stopTool: Tool<StopInput> = {
 
     return stopOutput(await awaitSettlement(context, rows, deadline));
   },
-};
+});

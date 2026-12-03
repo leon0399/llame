@@ -26,7 +26,10 @@ import {
   withoutReadSelector,
 } from '../permissions/locator-projection';
 import { type ToolContext } from '../types';
-import { createWorkspaceRootCell, resolveMachinePath } from '../workspace-path';
+import {
+  createWorkspaceRootCell,
+  resolveMachinePath,
+} from '../../machines/workspace-path';
 
 const UUID = '0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f';
 

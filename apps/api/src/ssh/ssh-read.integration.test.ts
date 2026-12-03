@@ -29,7 +29,7 @@ import { nativeReadTool } from '../tools/native-files';
 import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 import { type ToolContext } from '../tools/types';
-import { createWorkspaceRootCell } from '../tools/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 
 const FIXTURE = MACHINE_SSHD_FIXTURE_ROOT;
 

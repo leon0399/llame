@@ -1,7 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 
-import { isNativeFileTool } from './native-files';
 import { capToolResult } from './artifacts/spill';
 import { cancelledBeforeExecution } from './cancelled-before-execution';
 import { type Tool, type ToolContext, type ToolResult } from './types';
@@ -192,15 +191,12 @@ function notifyUnknownOutcome(
     return;
   }
 
-  if (!isNativeFileTool(tool) || tool.id === 'read') {
+  if (tool.stopsRunOnUnknownOutcome !== true) {
     return;
   }
 
   context.onNativeMutationUnknown?.();
 }
-
-const UNKNOWN_NATIVE_MUTATION_MESSAGE =
-  'The host command or mutation did not settle before interruption. Do not repeat it automatically.';
 
 function unknownOutcome(message: string): ToolResult {
   return { status: 'error', type: 'outcome_unknown', message };
@@ -234,10 +230,6 @@ function classifyToolExecutionError(
 
   if (tool.unknownOutcomeMessage !== undefined) {
     return unknownOutcome(tool.unknownOutcomeMessage);
-  }
-
-  if (isNativeFileTool(tool) && tool.id !== 'read') {
-    return unknownOutcome(UNKNOWN_NATIVE_MUTATION_MESSAGE);
   }
 
   return classifyOrdinaryFailure(error, context, timeoutSignal, tool.id);

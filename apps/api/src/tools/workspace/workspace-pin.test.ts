@@ -33,7 +33,7 @@ import {
   type Tool,
   type ToolContext,
 } from '../types';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 import { bashTool } from '../bash';
 import { type SshClient } from '../../ssh/ssh-client';
 import { enterWorkspaceTool, exitWorkspaceTool } from '../workspace';

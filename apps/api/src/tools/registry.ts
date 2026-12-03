@@ -1,6 +1,6 @@
 import { defineExtensionPoint } from '../features/extension-point';
 import { contributionsTo } from '../features/registry';
-import { isHostCapabilityTool } from './bash';
+import { isHostCapabilityTool } from './host-capability';
 import {
   isToolId,
   matchesAllowedToolId,
@@ -103,6 +103,20 @@ export function registeredTools(): ReadonlyArray<Tool> {
 
 export function registeredTool(id: string): Tool | undefined {
   return registeredTools().find((tool) => tool.id === id);
+}
+
+/**
+ * The `read` tool that system reads (instruction files, skills, Git state)
+ * run through, under the same permission rules as the model's own read. An
+ * installation without it has no system reads, so its absence is an
+ * installation error.
+ */
+export function systemReadTool(): Tool {
+  const tool = registeredTool('read');
+
+  if (tool === undefined) throw new Error('The read tool is not registered.');
+
+  return tool;
 }
 
 let registryStore: Map<string, Tool> | undefined;

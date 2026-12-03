@@ -67,7 +67,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from '../types';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 /** The Chat counter every write in this suite takes: seq 1. */
 const SEQ = 1;

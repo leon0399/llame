@@ -43,7 +43,7 @@ import { nativeReadTool } from '../native-files';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { toolRegistry } from '../registry';
-import { type DerivedDecision } from '../web-read/admission';
+import { type DerivedDecision } from '../permissions/derived-decision';
 
 const SPACE_A = '11111111-1111-4111-8111-111111111111';
 const SPACE_B = '22222222-2222-4222-8222-222222222222';

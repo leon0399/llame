@@ -42,7 +42,7 @@ import {
   webSearchOutputSchema,
 } from './text';
 import { webSearchTool } from './tool';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 /** The Chat counter every write in this suite takes: seq 5. */
 const SEQ = 5;

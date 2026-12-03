@@ -1,9 +1,4 @@
-export {
-  admitSshCall,
-  isSshBash,
-  isSshRead,
-  type SshAdmission,
-} from './ssh/ssh-admission';
+export { sshBashResolution, sshReadResolution } from './ssh/ssh-admission';
 
 export { executeSshBash } from './ssh/ssh-bash';
 

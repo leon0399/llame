@@ -52,11 +52,13 @@ import { type GitSnapshotService } from '../git-state/git-snapshot.service';
 import { normalizeGitState } from '../git-state/git-state-normalize';
 import { type GitObservation } from '../git-state/git-state-view';
 import { compileToolPermissionMap } from '../tools/permissions';
-import { type CompiledPolicy } from '../tools/permissions';
+import {
+  type CompiledPolicy,
+  type DerivedDecisionRecord,
+} from '../tools/permissions';
 import {
   createAddressAdmission,
   createDerivedAdmission,
-  type DerivedDecisionRecord,
 } from '../tools/web-read';
 import {
   nativeEditTool,
@@ -68,7 +70,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { NativeFilesRepository } from './native-files-repository';
 import { createRunMediaResolver } from '../media/media-descriptors';
-import { createWorkspaceRootCell } from '../tools/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { noopQueryEmbedder } from '../search/chat-search-query-embedder.stub';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { chatDeliveryRow } from '../testing/chat-delivery-rows';

@@ -35,7 +35,7 @@ import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
 import { type ToolContext } from '../types';
 import { type ToolMediaStore } from '../../media/tool-media-store';
-import { createWorkspaceRootCell } from '../workspace-path';
+import { createWorkspaceRootCell } from '../../machines/workspace-path';
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },

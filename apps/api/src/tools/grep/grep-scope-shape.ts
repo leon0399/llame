@@ -14,7 +14,10 @@ import {
 
 import { decodeRelativePath } from '../locator-spelling';
 import { isFileAlias } from '../file-alias';
-import { isWorkspaceRelative, machineWorkspaceRoot } from '../workspace-path';
+import {
+  isWorkspaceRelative,
+  machineWorkspaceRoot,
+} from '../../machines/workspace-path';
 import { type GrepReadAdmission } from './grep-admission';
 import { type MachineGrepScope } from './grep-machine';
 import {

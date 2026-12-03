@@ -1,6 +1,6 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { type TurnGit } from '../turn-git';
-import { type WorkspaceRootCell } from '../../tools/workspace-path';
+import { type WorkspaceRootCell } from '../../machines/workspace-path';
 import {
   type InRunContextProducer,
   type InRunGitWorld,
@@ -11,7 +11,7 @@ import { type GitObservation } from '../../git-state/git-state-view';
 import { modelGitAdmission } from '../../git-state/model-git-admission';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import { previewToolPermission } from '../../tools/runner';
-import { nativeReadTool } from '../../tools/native-files';
+import { systemReadTool } from '../../tools/registry';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { AttemptSystemReads } from './attempt-system-reads.service';
 import { ExecutorGit } from '../../machines/executor-git.service';
@@ -110,7 +110,7 @@ export class AttemptGitObservation {
 
     return this.observeGit(
       snapshots,
-      (path) => previewToolPermission(nativeReadTool, { path }, toolContext),
+      (path) => previewToolPermission(systemReadTool(), { path }, toolContext),
       {
         root,
         ...(machine !== undefined && {

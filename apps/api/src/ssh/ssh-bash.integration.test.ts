@@ -40,7 +40,7 @@ import { nativeReadTool } from '../tools/native-files';
 import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
 import { type ToolContext } from '../tools/types';
-import { createWorkspaceRootCell } from '../tools/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { createSshClient, type SshClient } from './ssh-client';
 import { spawnSshProcess, type SshSpawn } from './ssh-process';
 
