@@ -67,6 +67,36 @@ describe('placeRailPart', () => {
     expect(parts[2]).toBe(instructions);
   });
 
+  it('places an item after an existing item of the same producer', () => {
+    const earlier = item('git');
+    const parts: Array<MessagePart> = [item('workspace'), earlier];
+    const git = item('git');
+
+    placeRailPart(parts, git);
+
+    expect(parts.indexOf(git)).toBe(parts.indexOf(earlier) + 1);
+  });
+
+  it('places an item before an item whose producer this revision does not know', () => {
+    const future: MessagePart = {
+      type: 'data-context',
+      data: {
+        v: 1,
+        producer: 'future-producer',
+        runId: RUN_ID,
+        payload: {},
+        text: '<future>',
+      },
+    };
+
+    const parts: Array<MessagePart> = [item('workspace'), future];
+    const git = item('git');
+
+    placeRailPart(parts, git);
+
+    expect(parts).toEqual([item('workspace'), git, future]);
+  });
+
   it('leads the turn when no earlier producer staged an item', () => {
     const git = item('git');
     const parts: Array<MessagePart> = [{ type: 'text', text: 'hi' }];

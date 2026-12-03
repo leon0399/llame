@@ -4,6 +4,7 @@ import {
   type AuthoredContextItemPart,
 } from '../chats/context-item';
 import { type MessagePart } from '../chats/context-builder';
+import { railInsertionIndex } from '../chats/activation-parts.repository';
 import {
   advanceGitTold,
   createGitItem,
@@ -24,8 +25,9 @@ export type TurnGit = {
 };
 
 /**
- * Places a staged item at its rail position: directly after every item whose
- * producer precedes its own, and before the items that follow (design D10).
+ * Places a staged item at its rail position (design D10) by the same rule the
+ * stored-message repositories use: after every item of an equal or earlier
+ * rank, before a later rank, an unknown producer, or user text.
  */
 export function placeRailPart(
   parts: Array<MessagePart>,
@@ -35,15 +37,7 @@ export function placeRailPart(
     (known) => known === part.data.producer,
   );
 
-  const index = parts.findLastIndex(
-    (staged) =>
-      isContextItemPart(staged) &&
-      CONTEXT_ITEM_PRODUCERS.findIndex(
-        (known) => known === staged.data.producer,
-      ) < rank,
-  );
-
-  parts.splice(index + 1, 0, part);
+  parts.splice(railInsertionIndex(parts, rank), 0, part);
 }
 
 /**
