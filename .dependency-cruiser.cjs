@@ -56,25 +56,12 @@ const KNOWN_CORE_TOOL_EDGES = {
   "runs/execution/attempt-context-preparation.service.ts": [
     "tools/web-search.ts",
   ],
-  "runs/execution/attempt-git-observation.service.ts": [
-    "tools/native-files.ts",
-  ],
-  "runs/execution/attempt-instruction-files.service.ts": [
-    "tools/native-files.ts",
-    "tools/web-read.ts",
-  ],
-  "runs/execution/attempt-skill-activation.service.ts": [
-    "tools/native-files.ts",
-  ],
-  "runs/execution/attempt-system-reads.service.ts": [
-    "tools/native-files.ts",
-    "tools/web-read.ts",
-  ],
+  "runs/execution/attempt-instruction-files.service.ts": ["tools/web-read.ts"],
+  "runs/execution/attempt-system-reads.service.ts": ["tools/web-read.ts"],
   "runs/run-event-payload.ts": ["tools/web-read.ts"],
   "runs/run-execution.service.ts": [
     "tools/bash-limits.ts",
     "tools/bash-target.ts",
-    "tools/native-files.ts",
     "tools/web-read.ts",
   ],
   "tools/permissions/locator-projection.ts": ["tools/web-read/locator.ts"],

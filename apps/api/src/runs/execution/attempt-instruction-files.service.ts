@@ -24,7 +24,7 @@ import {
   machineInstructionWorld,
 } from '../machine-workspace';
 import { previewToolPermission, runTool } from '../../tools/runner';
-import { nativeReadTool } from '../../tools/native-files';
+import { systemReadTool } from '../../tools/registry';
 import { probeMachinePromptTarget } from '../machine-prompt-probe';
 import { mediaLocator, parseMediaLocator } from '../../media/media-locator';
 import {
@@ -234,7 +234,7 @@ export class AttemptInstructionFiles {
         this.sshClient !== undefined &&
         this.instanceConfig.config.tools.allowed.includes('read'),
       admitsRead: (path) =>
-        previewToolPermission(nativeReadTool, { path }, context),
+        previewToolPermission(systemReadTool(), { path }, context),
       probeMachine: (name, path) =>
         probeMachinePromptTarget(
           this.machineConnector,
@@ -445,7 +445,7 @@ export class AttemptInstructionFiles {
         },
       }),
       admitsRead: (path) =>
-        previewToolPermission(nativeReadTool, { path }, toolContext),
+        previewToolPermission(systemReadTool(), { path }, toolContext),
     };
   }
 
@@ -585,7 +585,7 @@ export class AttemptInstructionFiles {
     let admission: PermissionDecision | undefined;
 
     const observed = await runTool(
-      nativeReadTool,
+      systemReadTool(),
       toolInput,
       {
         ...toolContext,

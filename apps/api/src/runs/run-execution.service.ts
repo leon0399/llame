@@ -13,7 +13,7 @@ import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
 
 import { isCancelledBeforeExecution } from '../tools/cancelled-before-execution';
 
-import { interruptFateOf } from '../tools/registry';
+import { interruptFateOf, systemReadTool } from '../tools/registry';
 
 import { NativeFilesRepository } from './native-files-repository';
 
@@ -279,8 +279,6 @@ import {
   AcceptedTurnPartsRepository,
   type AcceptedTurnPlacement,
 } from '../chats/accepted-turn-parts.repository';
-
-import { nativeReadTool } from '../tools/native-files';
 
 import {
   type InterruptFate,
@@ -3289,7 +3287,7 @@ export class RunExecutionService {
       });
 
       const result = await runTool(
-        nativeReadTool,
+        systemReadTool(),
         toolInput,
         {
           ...toolContext,
@@ -3305,7 +3303,7 @@ export class RunExecutionService {
             'read',
             toolInput,
             decision,
-            nativeReadTool.classification,
+            systemReadTool().classification,
             ORIGIN_INSTRUCTIONS,
           ),
       );
@@ -3316,7 +3314,7 @@ export class RunExecutionService {
     };
 
     const admitsRead = (path: string): boolean =>
-      previewToolPermission(nativeReadTool, { path }, toolContext);
+      previewToolPermission(systemReadTool(), { path }, toolContext);
 
     const inRunProducer = this.beginInRunAttempt(
       input,

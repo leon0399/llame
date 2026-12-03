@@ -1,3 +1,4 @@
+import { systemReadTool } from '../../tools/registry';
 import type { SshClient } from '../../ssh/ssh-client';
 import { Inject, Injectable, Optional } from '@nestjs/common';
 import { hostFilesEnabled } from '../../tools/artifacts';
@@ -15,7 +16,6 @@ import { machineAttemptKey } from '../machine-attempt';
 import { type ToolActivityOrigin } from '../tool-activity-origin';
 import { type PermissionDecision } from '../../db/schema';
 import { RunEventsRepository } from '../runs-repository';
-import { nativeReadTool } from '../../tools/native-files';
 import { type DerivedDecisionRecord } from '../../tools/web-read';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
@@ -186,7 +186,7 @@ export class AttemptSystemReads {
         await events.append(input.runId, 'tool.started', {
           toolCallId,
           toolName: 'read',
-          classification: nativeReadTool.classification,
+          classification: systemReadTool().classification,
         });
       }
     });
