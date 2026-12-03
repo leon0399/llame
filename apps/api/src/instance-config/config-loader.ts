@@ -31,12 +31,16 @@ import {
   type SystemOneProviderConfig,
   type RawProviderEntry,
   type RawInstanceConfig,
+  type RawRewriteDeclaration,
   type RawMcpServerEntry,
   type RawModelEntry,
-  type RawWebAdapterEntry,
+  BUILT_IN_WEB_ADAPTER_NAMES,
   type WebAdapterConfig,
 } from './stead-config';
-import { BUILT_IN_DEFAULTS } from './stead-config-defaults';
+import {
+  BUILT_IN_DEFAULTS,
+  resolveBuiltInWebAdapters,
+} from './stead-config-defaults';
 import type {
   ModelRoleCandidate,
   ModelRoleConfig,
@@ -525,68 +529,84 @@ function resolveJobBounds(
 
 function resolveWebAdaptersConfig(
   raw: RawInstanceConfig | undefined,
-  { env, credentials }: LoaderContext,
+  ctx: LoaderContext,
 ): ReadonlyArray<WebAdapterConfig> {
   const value = raw?.tools?.webAdapters;
 
   if (value === undefined) return BUILT_IN_DEFAULTS.tools.webAdapters;
 
-  const resolved = new Array<WebAdapterConfig>();
-  const seenIds = new Set<string>();
+  if (value === false) return [];
 
-  for (const entry of value) {
-    resolved.push(resolveWebAdapterEntry(entry, seenIds, { env, credentials }));
-  }
+  const { github, discourse } = value;
+  const entries = Object.entries(value);
 
-  return resolved;
+  // Only a declaration carries `use`: the schema and `assertWebAdapterNames`
+  // reject it on a built-in name.
+  const declared = entries.flatMap(([name, entry]) =>
+    isRecord(entry) && 'use' in entry ? [resolveRewriteEntry(name, entry)] : [],
+  );
+
+  return [
+    ...declared,
+    ...resolveBuiltInWebAdapters({
+      disabled: entries
+        .filter(([, entry]) => entry === false)
+        .map(([name]) => name),
+      githubToken: isRecord(github)
+        ? resolveGithubToken(
+            github.token,
+            'tools.webAdapters.github.token',
+            ctx,
+          )
+        : undefined,
+      discourseHosts:
+        isRecord(discourse) && discourse.hosts !== undefined
+          ? resolveWebAdapterHosts(
+              discourse.hosts,
+              'tools.webAdapters.discourse',
+            )
+          : undefined,
+    }),
+  ];
 }
 
-function resolveWebAdapterEntry(
-  value: RawWebAdapterEntry,
-  seenIds: Set<string>,
-  { env, credentials }: LoaderContext,
-): WebAdapterConfig {
-  const { id } = value;
-  const entryPath = `tools.webAdapters[${id}]`;
-  assertAdapterFieldLiteral(id, `${entryPath}.id`);
+const BUILT_IN_WEB_ADAPTER_NAME_SET: ReadonlySet<string> = new Set(
+  BUILT_IN_WEB_ADAPTER_NAMES,
+);
 
-  if (seenIds.has(id)) {
-    throw new InstanceConfigError(`${entryPath}.id: duplicate adapter id`);
-  }
+/**
+ * Runs before schema validation, which can only say "must be boolean" for a
+ * built-in name that carries `use` and "must be object" for a name that is
+ * not built in. Neither tells the operator that the name is the problem.
+ */
+function assertWebAdapterNames(raw: UnknownRecord): void {
+  const tools = raw.tools;
+  const adapters = isRecord(tools) ? tools.webAdapters : undefined;
 
-  seenIds.add(id);
+  if (!isRecord(adapters)) return;
 
-  switch (value.use) {
-    case 'github': {
-      const token = resolveGithubToken(value.token, `${entryPath}.token`, {
-        env,
-        credentials,
-      });
+  for (const [name, entry] of Object.entries(adapters)) {
+    const configPath = `tools.webAdapters.${name}`;
 
-      return token === undefined
-        ? { id, use: 'github' }
-        : { id, use: 'github', token };
+    if (BUILT_IN_WEB_ADAPTER_NAME_SET.has(name)) {
+      if (isRecord(entry) && Object.hasOwn(entry, 'use')) {
+        throw new InstanceConfigError(
+          `${configPath}: ${name} is a built-in adapter name and takes no use; declare your adapter under another name`,
+        );
+      }
+    } else if (!isRecord(entry)) {
+      throw new InstanceConfigError(
+        `${configPath}: ${name} is not a built-in adapter name; declare an adapter with an object that sets use to "rewrite"`,
+      );
     }
-
-    case 'discourse':
-      return {
-        id,
-        use: 'discourse',
-        hosts: resolveWebAdapterHosts(value.hosts, entryPath),
-      };
-    case 'rewrite':
-      return resolveRewriteEntry(value, id, entryPath);
-    default:
-      // Every other native adapter takes no field beyond its id.
-      return { id, use: value.use };
   }
 }
 
 function resolveRewriteEntry(
-  value: Extract<RawWebAdapterEntry, { use: 'rewrite' }>,
   id: string,
-  entryPath: string,
+  value: RawRewriteDeclaration,
 ): WebAdapterConfig {
+  const entryPath = `tools.webAdapters.${id}`;
   const hosts = resolveWebAdapterHosts(value.hosts, entryPath);
 
   const pathPattern = resolveWebAdapterPathPattern(
@@ -738,7 +758,10 @@ function readValidatedConfig(env: NodeJS.ProcessEnv) {
   const configPath = resolveConfigPath(env);
   const raw = readRawConfig(configPath);
 
-  if (raw !== undefined) assertValidRaw(raw, configPath);
+  if (raw !== undefined) {
+    assertWebAdapterNames(raw);
+    assertValidRaw(raw, configPath);
+  }
 
   return { configPath, raw };
 }
@@ -1819,7 +1842,7 @@ const MACHINE_NAME_ENV_TOKEN_PATTERN = /^\{env:[A-Za-z0-9_]+(?::-[^}]*)?\}$/u;
 
 /**
  * `machines.local` / `machines.default`: a Machine name, or one whole-value
- * `{env:...}` token resolved like `webAdapters[].token`. The resolved value is
+ * `{env:...}` token resolved like `webAdapters.github.token`. The resolved value is
  * trimmed and then held to the same name grammar as a `hosts` key, so a token
  * cannot introduce a name the operator could not write directly. A resolved
  * value never reaches the error: it may be a secret (`{env:}` pointed at the

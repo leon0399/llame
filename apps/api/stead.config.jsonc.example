@@ -1,139 +1,38 @@
-// Stead operator configuration (JSONC by default; the parser also supports .json,
-// .yaml/.yml, and .toml when written in the respective format's syntax).
-// Copy this file to `stead.config.jsonc` (or point STEAD_CONFIG_PATH at it):
-//   cp apps/api/stead.config.jsonc.example apps/api/stead.config.jsonc
-//
-// File values override built-in defaults. Invalid configuration fails startup;
-// changes take effect after restart. Use {env:NAME}, {env:NAME:-default},
-// {path:/run/secrets/name}, or {path:/run/secrets/auth.json|json:/providers/openai/key}
-// (RFC 6901; pointer must select a JSON string) for string interpolation.
-// Use {{ for a literal {.
+// Copy to apps/api/stead.config.jsonc, or point STEAD_CONFIG_PATH at a copy.
+// Restart the API and every worker to apply a change.
+// Operator guide: docs/product/operator/index.md
 {
   "$schema": "./src/instance-config/stead.config.schema.json",
 
-  // Optional MCP servers, remote or local. Inspect a server's tool names with
-  // MCP Explorer: https://mcpplaygroundonline.com/mcp-test-server
-  "mcpServers": {
-    // "docs": { "type": "http", "url": "https://example.com/mcp" }
-    // A local server runs as a child process, unsandboxed, as the Stead user.
-    // Interpolating a value marks it secret; write non-secrets literally.
-    // "github": {
-    //   "type": "stdio",
-    //   "command": "docker",
-    //   "args": ["run", "-i", "--rm", "--init",
-    //            "-e", "GITHUB_PERSONAL_ACCESS_TOKEN",
-    //            "ghcr.io/github/github-mcp-server", "--read-only"],
-    //   "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "{env:GITHUB_MCP_PAT}" }
-    // }
-  },
+  // Each MCP tool also needs a tools.allowed id and a tools.permissions group.
+  // docs/product/operator/mcp-tools.md
+  "mcpServers": {},
 
-  // Installation Credentials use these keys for encryption. Generate one with
-  // `openssl rand -base64 32`; the first key encrypts new data and all listed
-  // keys decrypt existing data.
-  // "credentialStore": {
-  //   "keys": ["{env:STEAD_CREDENTIAL_KEY}"],
-  // },
-
-  // Each selector names either an id from models[] or a model role — `@`
-  // plus a key from modelRoles. A selector that names neither fails startup.
   "defaults": {
     "selector": "{env:DEFAULT_MODEL_ID:-system:openai:gpt-5.4-mini}",
     "titleGenerationSelector": "{env:TITLE_GENERATION_MODEL_ID:-system:openai:gpt-5.4-nano}",
   },
 
-  // Automatic failover is opt-in per Run origin and failure group. Cells
-  // default to off; quota can use { "switchAfterSeconds": N } to keep a
-  // near reset waiting while switching when the reset is farther away.
   "failover": {
     "agent": { "availability": "on" }
   },
 
-  // Named model roles: ordered candidate lists that a selector targets as
-  // "@" plus the role name. The first candidate is the role's primary, so a
-  // default naming the role resolves to it. Every candidate must reference a
-  // models[].id, appear once per role, and declare `effort` only when that
-  // model declares the matching reasoning.effortLevels value; all of it is
-  // checked at startup.
-  // "modelRoles": {
-  //   "coding": {
-  //     "candidates": [
-  //       { "model": "system:openai:gpt-5.6-sol", "effort": "high" },
-  //       { "model": "system:openai:gpt-5.4-mini" }
-  //     ],
-  //     "allowPaidFallback": false,
-  //     "failover": { "agent": { "quota": { "switchAfterSeconds": 3600 } } },
-  //   }
-  // },
-
-  // Provider accounts share credentials and headers across model kinds.
-  // Vendor types: openai, anthropic, openrouter, opencode-zen, opencode-go.
-  // Each model may override its default with `wire`; unknown combinations
-  // fail startup. Explicit wire profiles also support custom endpoints.
-  // Go requires a subscription key and has a fixed base URL.
-  // See docs/product/operator/providers/routing.md for the route table.
-  // Optional `billing` on providers and models accepts "usage",
-  // "subscription", or "free"; a model overrides its provider. "usage" is
-  // billed per token; "subscription" and "free" are never billed, and a
-  // declared price on them is a notional cost. Defaults are `subscription`
-  // for `openai-codex` and `opencode-go`, `usage` otherwise.
+  // Route table and vendor types: docs/product/operator/providers/routing.md
+  // An empty key boots keyless; requests then fail at the provider until it is set.
   "providers": [
     {
       "id": "openai",
       "type": "openai",
       "key": "{env:OPENAI_API_KEY:-}",
       "baseUrl": "{env:OPENAI_BASE_URL:-https://api.openai.com/v1}",
-      // Optional per-provider request headers. Chat vendor profiles default
-      // to "X-Session-Id": "{session:id}"; use null to remove that default:
-      // "headers": { "X-Session-Id": null },
     },
-    // A static provider can reference an imported installation key instead
-    // of setting `key`. Do not set both fields on one provider.
-    // {
-    //   "id": "managed-gateway",
-    //   "type": "openai-completions",
-    //   "baseUrl": "https://gw.example/v1",
-    //   "credential": "gateway",
-    // },
-
-    // Add another provider for a local or compatible endpoint; the baseUrl
-    // must resolve non-blank:
-    // {
-    //   "id": "ollama",
-    //   "type": "openai-completions",
-    //   "baseUrl": "{env:OLLAMA_BASE_URL:-http://localhost:11434/v1}"
-    // },
-    // Anthropic's Messages wire, named after the wire like the OpenAI types.
-    // A gateway or proxy that speaks Messages is this type with its own
-    // baseUrl, never a second type. The example keeps the provider available
-    // without requiring a credential at boot; requests fail at the provider
-    // until ANTHROPIC_API_KEY is set. The client always passes an explicit
-    // base URL (the configured value or https://api.anthropic.com/v1), so an
-    // ambient ANTHROPIC_BASE_URL cannot move a request off the configured endpoint.
-    // Thinking, caching, effort, and output-limit behavior is documented in
-    // README.md.
     {
       "id": "anthropic",
       "type": "anthropic-messages",
       "key": "{env:ANTHROPIC_API_KEY:-}",
     },
-    // A ChatGPT/Codex subscription uses a stored login. Run
-    // `pnpm --filter api credential:login <name>` to set one up. See
-    // docs/product/operator/providers/codex-subscription.md for configuration.
-    // {
-    //   "id": "personal-codex",
-    //   "type": "openai-codex",
-    //   "credential": "personal-codex",
-    //   "billing": "subscription"
-    // },
-    // An OpenCode Go subscription is key-only: the endpoint is fixed in
-    // Stead's code, so this entry accepts no baseUrl, and the key is required
-    // because the gateway authenticates every request. That is why the
-    // provider AND its two models ship commented out — an unconfigured
-    // required key cannot boot. Uncomment every line between the two
-    // `opencode-go block` markers in this file (this provider and the two
-    // models in `models[]`), set OPENCODE_GO_API_KEY, and restart. See
-    // docs/product/operator/providers/opencode-go.md for the credential, the fixed endpoint, the route
-    // ceiling, and the per-model privacy divergence.
+    // Ships commented out because its key is required. Uncomment both marked blocks
+    // (here and in models[]) and set OPENCODE_GO_API_KEY.
     // --- opencode-go block: start ---
     // {
     //   "id": "opencode-go",
@@ -141,83 +40,17 @@
     //   "key": "{env:OPENCODE_GO_API_KEY}"
     // },
     // --- opencode-go block: end ---
-
-    // A System One decision endpoint (experimental decision lane). It serves
-    // the `decisionModels[]` catalogue, never a models[] entry, and both the
-    // key and the baseUrl are required. These are the routes verified on
-    // 2026-11-05; the wire is the same on each, so only the destination,
-    // credential, and model id differ.
-    // {
-    //   "id": "opencode-decisions",
-    //   "type": "system-one",
-    //   "key": "{env:OPENCODE_API_KEY}",
-    //   "baseUrl": "https://opencode.ai/zen/v1"
-    // },
-    // {
-    //   "id": "openrouter-decisions",
-    //   "type": "system-one",
-    //   "key": "{env:OPENROUTER_API_KEY}",
-    //   "baseUrl": "https://openrouter.ai/api/v1"
-    // },
-
-    // A Cohere v2 rerank endpoint (experimental rank seat). It serves the
-    // `rerankModels[]` catalogue, never a models[] or embeddingModels[]
-    // entry. `baseUrl` is optional and defaults to https://api.cohere.com/v2;
-    // OpenRouter serves the same wire. `key` is optional only with an
-    // explicit `baseUrl`: a self-hosted Infinity or Jina-compatible server
-    // may run keyless, and a keyless entry sends no Authorization header
-    // unless `headers` sets one. The type has no default headers and refuses
-    // {session:id}.
-    // {
-    //   "id": "openrouter-rerank",
-    //   "type": "cohere-rerank",
-    //   "key": "{env:OPENROUTER_API_KEY}",
-    //   "baseUrl": "https://openrouter.ai/api/v1"
-    // },
-    // {
-    //   "id": "local-rerank",
-    //   "type": "cohere-rerank",
-    //   "baseUrl": "http://infinity:7997"
-    // },
   ],
 
-  // Executable model catalog. Each provider must name a providers[].id.
-  // systemPromptFile is an optional complete prompt replacement; do not put
-  // credentials or host-sensitive data in prompt files.
   "models": [
     {
       "id": "system:openai:gpt-5.6-sol",
       "provider": "openai",
       "providerModelId": "gpt-5.6-sol",
-      // "systemPromptFile": "./prompts/gpt-5.6-sol.md",
-      // Optional whole-file replacement for one Stead-owned tool description
-      // on this model, keyed by tool id. Wins over tools.promptFiles below;
-      // see docs/product/operator/tool-prompts.md.
-      // "toolPromptFiles": { "bash": "./prompts/gpt-5.6-sol-bash.md" },
       "name": "GPT-5.6 Sol",
       "description": "Flagship frontier reasoning model for complex agentic and scientific tasks.",
       "contextWindowTokens": 1050000,
-      // Optional cacheWrite rate (per million tokens) for provider-reported
-      // cache-creation tokens. Absent, those tokens are priced at `input`,
-      // which is exactly the pre-field behavior. The web usage panel shows
-      // the count as an "of which cache write" row under Input.
       "pricingUsdPer1M": { "input": 5, "cachedInput": 0.5, "output": 30 },
-      // Input modalities this model accepts, from `text`, `image` and `pdf`.
-      // Must contain "text"; absent means ["text"]. Declare "image" only for a
-      // vision model. "pdf" sends PDFs natively (Responses `input_file`, Chat
-      // Completions `file`, Anthropic `document`); declare it only for a model
-      // whose provider accepts PDFs. Stead does not check either against the
-      // provider, so a model that rejects the input fails the Run with the
-      // provider's error.
-      // "input": ["text", "image", "pdf"],
-      // Reasoning effort (add-reasoning-effort). Presence declares that this
-      // model accepts a per-request `effort`; absence means it accepts none.
-      // The levels are the PROVIDER's own tokens, passed through untouched —
-      // Stead never normalizes them, so a value the provider ships tomorrow
-      // needs only a config edit. Order is what a client presents as the scale.
-      // `cacheInvalidatedByEffortChange` is advisory: set it when CHANGING
-      // effort mid-conversation costs a full prompt-cache prefix re-read on
-      // this model, so a client can warn first. It never affects execution.
       "reasoning": {
         "effortLevels": [
           "none",
@@ -230,56 +63,6 @@
         "defaultEffort": "medium",
         "cacheInvalidatedByEffortChange": true,
       },
-      // Optional provider-native request options for the adapter this
-      // model's resolved wire selects, keyed as that adapter documents them
-      // (`reasoningSummary` on the Responses wire, `reasoningEffort` on Chat
-      // Completions, `thinking`/`effort`/`cacheControl` on the Messages
-      // wire); Stead places them under the wire's provider-options namespace
-      // itself (`openai`, `openaiCompletions` for Chat Completions, or
-      // `anthropic` for Messages). Server-only and free-form: boot checks
-      // only that the value is an object and rejects {env:...}/{path:...}
-      // syntax in any string value at any depth before resolving anything.
-      // Not a credential channel — contents are never redacted, so never put
-      // a secret in it.
-      // Precedence, highest first: client invariants (every Responses
-      // request, openai-responses and Codex alike, sends store:false; an
-      // openai-responses entry that declares `reasoning` also sends
-      // forceReasoning:true, so it asks for encrypted reasoning; Codex
-      // always sends reasoningSummary:auto; the Messages client always
-      // sends sendReasoning:true and, on adaptive thinking, the
-      // drop-on-prefix-mismatch instruction), the run's resolved effort
-      // when this model declares `reasoning`, this object, then per-request
-      // defaults (the Responses client defaults reasoningSummary:auto on
-      // streaming and compaction only; the Messages client defaults adaptive
-      // thinking with summarized display when this model declares
-      // `reasoning`, plus the request-level ephemeral cache control on every
-      // request). Objects merge recursively key by key; arrays and scalars
-      // replace the value beneath them; null at any depth removes a default,
-      // never an invariant. Reserved keys are stripped before composition:
-      // conversation, previousResponseId, instructions, systemMessageMode,
-      // allowedTools on the Responses wire; model, max_tokens, tool_choice on
-      // the Chat Completions wire; fallbacks, mcpServers, container, and
-      // thinking.blockBinding on the Messages wire. A value the adapter
-      // recognizes and rejects fails that request; an unknown key is dropped
-      // by the Responses and Anthropic adapters and forwarded into the
-      // request body by openai-completions.
-      // "providerOptions": { "reasoningSummary": "detailed" },
-      // Optional per-model output-token limit (positive integer or whole-value
-      // interpolation token, validated after resolution), sent as every
-      // request's maxOutputTokens setting: max_output_tokens on the Responses
-      // wire, max_tokens on Chat Completions (with no max_completion_tokens
-      // remapping — a model that requires that field rejects a declared
-      // limit), and max_tokens on the Messages wire, where the adapter adds a
-      // manual thinking budget to it silently and lowers a value above a
-      // ceiling it knows for a recognized model, warning only when the entry
-      // declared the limit. Absent leaves the adapter's default: no limit on
-      // the OpenAI wires; on the Messages wire the adapter fills max_tokens
-      // from its model-id table — 128k for the recognized current models and
-      // unrecognized claude- ids, 64k/32k for the 4.5 and older 4.x rows,
-      // 4096 for the Claude 3 Haiku, Claude 2, and Claude Instant rows and
-      // any id without `claude-` — with thinking tokens counted against it.
-      // This caps provider output; runs.maxOutputTokens above does not.
-      // "maxOutputTokens": 32000,
       "knowledgeCutoff": "2026-02",
       "website": "https://openai.com",
       "releasedAt": "2026-07-09",
@@ -357,7 +140,6 @@
         "cacheInvalidatedByEffortChange": true,
       },
       "website": "https://openai.com",
-      // Optional per-model compaction threshold; otherwise 80% of the context window.
       "compactionThresholdTokens": 300,
     },
     {
@@ -442,16 +224,7 @@
       "modelPage": "https://platform.claude.com/docs/en/models/sonnet-5/overview",
       "releasedAt": "2026-06-29",
     },
-    // OpenCode Go's two shipped models — uncomment with the provider block in
-    // `providers[]` above (both blocks carry the same markers). Both execute
-    // Chat Completions at the fixed gateway endpoint. No `pricingUsdPer1M`:
-    // the subscription bills per-model usage windows, not per token, so Stead
-    // records `costUsd: null` unless an operator declares a rate. The
-    // gateway's own model list reports no context window either, so the
-    // `contextWindowTokens` below is an operator-declared estimate — check it
-    // against the model's own documentation before relying on compaction
-    // thresholds derived from it. The Contributor models are deliberately
-    // absent — they train on prompts; see docs/product/operator/providers/opencode-go.md.
+    // Uncomment together with the opencode-go provider block in providers[].
     // --- opencode-go block: start ---
     // {
     //   "id": "system:opencode-go:glm-5.3-flash",
@@ -476,196 +249,8 @@
     // --- opencode-go block: end ---
   ],
 
-  // Optional declared embedding models, reusing a providers[] connection
-  // above. Declaring one and selecting it below is the entire off-by-default
-  // contract: with neither set, search behavior is unchanged.
-  // "embeddingModels": [
-  //   {
-  //     "id": "openai:text-embedding-3-large",
-  //     "provider": "openai",
-  //     "providerModelId": "text-embedding-3-large",
-  //     // TODO: make non-required
-  //     "dimensions": 3072
-  //   }
-  // ],
-
-  // Per-corpus intended-embedding-model selection. Unset (default) means no
-  // embedding work is scheduled for that corpus.
-  // "search": {
-  //   "chats": {
-  //     "embeddingModelId": "openai:text-embedding-3-large"
-  //   }
-  // },
-
-  // Optional web search. Leave this block commented unless the credentials
-  // and/or SearXNG instance are configured. If enabled, also add
-  // "web_search" to tools.allowed below and add a tools.permissions.web_search
-  // group (for example, { "allow": true }); this example does not enable it.
-  // API engines send credentials only to their own vendor. Every entry can
-  // also carry an optional "description" of 1-200 characters on one line: the
-  // model reads it in the generated engine catalog, so keep it literal text
-  // with no interpolation and no secret.
-  // "webSearch": {
-  //   "engines": [
-  //     {
-  //       "id": "brave",
-  //       "type": "brave",
-  //       "key": "{env:BRAVE_API_KEY}",
-  //       // "description": "Broad general web index",
-  //     },
-  //     // DeepSeek's search API bills per request and accepts a 128-code-point
-  //     // query; `objective` reaches it as `ori_question`.
-  //     {
-  //       "id": "deepseek",
-  //       "type": "deepseek",
-  //       "key": "{env:DEEPSEEK_API_KEY}",
-  //     },
-  //     // Parallel takes a mode: turbo | fast | basic | advanced. `fast` is the
-  //     // default and the vendor's recommendation for agents; basic/advanced
-  //     // cost five times as much.
-  //     {
-  //       "id": "parallel",
-  //       "type": "parallel",
-  //       "key": "{env:PARALLEL_API_KEY}",
-  //       // "mode": "fast",
-  //     },
-  //     // Parallel's hosted MCP is keyless, runs its fast mode, and takes no
-  //     // result count; it rejects a key.
-  //     {
-  //       "id": "parallel-mcp",
-  //       "type": "parallel-mcp",
-  //     },
-  //     // Yandex Search API bills about $4 per 1,000 requests at 10 requests per
-  //     // second, processes in Russia, and accepts a 400-code-point, 40-word
-  //     // query. The key is a service-account key with the yc.search-api.execute
-  //     // scope; `searchType` is the index: ru | tr | com | kk | be | uz.
-  //     // `folderId` is optional and defaults to that service account's folder.
-  //     {
-  //       "id": "yandex",
-  //       "type": "yandex",
-  //       "key": "{env:YANDEX_API_KEY}",
-  //       "searchType": "ru",
-  //       // "folderId": "{env:YANDEX_FOLDER_ID}",
-  //     },
-  //     {
-  //       "id": "exa",
-  //       "type": "exa",
-  //       "key": "{env:EXA_API_KEY}",
-  //     },
-  //     // Exa's hosted MCP is keyless by default; an optional key raises limits.
-  //     {
-  //       "id": "exa-mcp",
-  //       "type": "exa-mcp",
-  //       // "key": "{env:EXA_API_KEY}",
-  //     },
-  //     // DuckDuckGo is keyless and requires no credential.
-  //     {
-  //       "id": "duckduckgo",
-  //       "type": "duckduckgo",
-  //     },
-  //     {
-  //       "id": "perplexity",
-  //       "type": "perplexity",
-  //       "key": "{env:PERPLEXITY_API_KEY}",
-  //     },
-  //     // SearXNG is an operator-controlled, keyless instance.
-  //     {
-  //       "id": "searxng",
-  //       "type": "searxng",
-  //       "baseUrl": "{env:SEARXNG_BASE_URL:-http://localhost:8888}",
-  //     },
-  //     // A model-hosted engine delegates search to a configured model's provider
-  //     // hosted-search capability (supported provider types only).
-  //     {
-  //       "id": "hosted",
-  //       "type": "model-hosted",
-  //       "model": "system:openai:gpt-5.4-mini",
-  //       // "timeoutSeconds": 90,
-  //     },
-  //     // Aggregate runs all listed engines concurrently and merges ranks; a
-  //     // model-hosted child also contributes its grounded answer.
-  //     {
-  //       "id": "all",
-  //       "type": "aggregate",
-  //       "engines": ["brave", "exa-mcp"],
-  //     },
-  //   ],
-  //   "chain": ["brave", "exa", "perplexity", "searxng"],
-  //   // How many results each call asks its engines for, 1-100, default 20.
-  //   // Each vendor's own maximum still clamps it. `limit` bounds what the
-  //   // model reads inline; results beyond it stay in the call's artifact.
-  //   "fetchLimit": 20,
-  //   // Optional ranking of this call's results by a decision model from
-  //   // `decisionModels[]`. Absent means the tool never asks one; there is no
-  //   // mode or "off" value. An unknown or blank `model` fails startup.
-  //   "rerank": { "model": "jev-openrouter" },
-  // },
-
-  // Optional System One decision-model catalogue (experimental). Leave this
-  // commented unless a Jev / System One endpoint is configured: without it no
-  // decision client is built and no tool changes its order. Each entry needs a
-  // unique `id`; its `provider` must be a `providers[]` entry that resolves a
-  // decision wire: an "openrouter" account, or a "system-one" entry (see the
-  // commented entries above `models[]`), and its `providerModelId` is sent
-  // verbatim as the wire `model`. Decision calls are side calls, logged with
-  // their own usage and never folded into a Run's message usage. A TOOL opts in
-  // through its own `rerank` block (`webSearch.rerank`, `tools.grep.rerank`),
-  // which names one of these ids; see docs/product/operator/decisions.md.
-  // "decisionModels": [
-  //   {
-  //     "id": "jev-opencode",
-  //     "provider": "opencode-decisions",
-  //     "providerModelId": "jev-1.13",
-  //   },
-  //   {
-  //     "id": "jev-openrouter",
-  //     "provider": "openrouter-decisions",
-  //     "providerModelId": "~typesafe/jev-latest",
-  //     // Token ceilings of this model on this route. Omitted: 8,192 per
-  //     // question and 32,768 per request. A small self-hosted model must
-  //     // declare its own.
-  //     "limits": {
-  //       "perQuestionContextTokens": 32768,
-  //       "perRequestContextTokens": 65536,
-  //       // Attempts in flight for this entry per process (default 32).
-  //       "maxConcurrentRequests": 8,
-  //     },
-  //   },
-  // ],
-
-  // Optional rerank-model catalogue (experimental): a conventional reranker
-  // in the SAME rank seat as a decision model. Each entry needs an `id` unique
-  // across `decisionModels[]` and `rerankModels[]`, a `provider` of type
-  // "cohere-rerank", and a `providerModelId` sent verbatim. All three accept {env:…}
-  // and {path:…}. A tool's `rerank.model` may name either kind, and the
-  // stored record (`display.rerank.scores`) has the same shape. The catalogue
-  // never appears in GET /api/v1/models. Via OpenRouter the model ids are
-  // "cohere/rerank-5-fast" and "cohere/rerank-5-pro". Record both with
-  // `pnpm --filter api ranking:record rr-fast rr-pro`.
-  // "rerankModels": [
-  //   {
-  //     "id": "rr-fast",
-  //     "provider": "openrouter-rerank",
-  //     "providerModelId": "cohere/rerank-5-fast",
-  //   },
-  //   {
-  //     "id": "rr-pro",
-  //     "provider": "openrouter-rerank",
-  //     "providerModelId": "cohere/rerank-5-pro",
-  //   },
-  // ],
-
-  // Run limits — every one is OPT-IN. Interpolated numbers must be
-  // whole-value quoted tokens.
   "runs": {
-    // Reserved from the context window when checking request fit.
-    "maxOutputTokens": null,
-    // pg-boss worker-liveness window (minimum 10 seconds).
     "heartbeatSeconds": "{env:RUN_HEARTBEAT_SECONDS:-15}",
-    // Optional wall-clock budget for an active run, in seconds (must stay
-    // below the 23 h 55 m execution ceiling). Unset (as here) or null means
-    // NO budget: a run that keeps making progress is never ended by age. Set
-    // it to cap how long one run may take.
     "timeoutSeconds": "{env:RUN_TIMEOUT_SECONDS:-}",
   },
 
@@ -674,164 +259,15 @@
     "trustProxy": "{env:TRUST_PROXY:-}",
   },
 
-  // Database connection-pool size.
   "db": {
     "poolSize": "{env:DB_POOL_SIZE:-10}",
   },
 
-  // Optional private root for server-managed Knowledge Space directories.
-  // The value must resolve to an absolute path. Loading this setting does not
-  // require the path to exist or be mounted; provisioning creates one stable-ID
-  // child per owner. Mount the same logical children read-only into every runs
-  // consumer and with write access only where provisioning is served.
-  // "knowledge": {
-  //   "root": "{env:KNOWLEDGE_ROOT}",
-  // },
-
-  // Optional operator skill catalog. Each entry is a collection directory whose
-  // immediate child directories are Agent Skills packages (pdf/SKILL.md).
-  // Later entries override earlier entries by package name. Entries are
-  // literal, intentionally public paths: interpolation is rejected here.
-  // Relative entries resolve against this file's directory. See docs/product/operator/skills.md.
-  // "skills": {
-  //   "directories": ["/opt/skills", "~/.agents/skills"]
-  // },
-
-  // Empty allowed disables tools. MCP ids are mcp__<server>__<tool>.
-  // Exact ids are safer; use mcp__<server>__* only for an entirely read-only server.
-  // Workspace entry/exit are Machine tools; add both ids only when
-  // machines.default is configured and their permission groups below are
-  // intentionally enabled.
   "tools": {
-    // Built-in or discovered MCP tool ids to allow. To enable Knowledge after
-    // mounting the root above, add "knowledge_search" and "read"; search
-    // returns a kb:// locator that "read" opens. "knowledge_read" was removed
-    // and now fails boot as an unknown id.
-    // Allowlisting search_conversations makes complete canonical projection
-    // coverage a startup gate. Add "read" independently for exact Chat locators;
-    // see docs/product/operator/conversation-recall.md.
-    // Add "wait" independently to wait for owner-scoped background job records.
-    // Jobs continue after a wait timeout or interruption; they are not stopped.
-    // To enable Workspace entry/exit on the current Machine, also add
-    // "enter_workspace" and "exit_workspace" to this allowlist.
+    // `allowed` controls visibility; `permissions` authorizes each call.
     "allowed": ["search_conversations"],
-    // Ordered web adapters; absent means none, and a present array is the
-    // exact enabled list. Every adapter is enabled here. Without a token the
-    // GitHub adapter is limited to 60 requests/hour per egress IP and cannot
-    // read private repositories, job logs, or discussions; an uncommented
-    // token whose variable is unset fails boot. The Discourse hosts are public
-    // forums verified to serve topic JSON keylessly. The x rewrite sends x.com
-    // status URLs to the third-party origin x.pcstyle.dev; remove it to keep
-    // those reads on x.com. See docs/product/operator/web-adapters.md.
-    "webAdapters": [
-      {
-        "id": "github",
-        "use": "github",
-        // "token": "{env:GITHUB_READ_TOKEN}",
-      },
-      { "id": "bluesky", "use": "bluesky" },
-      { "id": "npm", "use": "npm" },
-      { "id": "huggingface", "use": "huggingface" },
-      { "id": "arxiv", "use": "arxiv" },
-      { "id": "stackexchange", "use": "stackexchange" },
-      { "id": "crates", "use": "crates" },
-      { "id": "hackernews", "use": "hackernews" },
-      { "id": "doi", "use": "doi" },
-      {
-        "id": "forums",
-        "use": "discourse",
-        "hosts": [
-          "meta.discourse.org",
-          "community.openai.com",
-          "forum.cursor.com",
-          "community.vercel.com",
-          "community.n8n.io",
-          "forum.langchain.com",
-          "discuss.huggingface.co",
-          "discuss.pytorch.org",
-          "discuss.ray.io",
-          "discuss.streamlit.io",
-          "forums.developer.nvidia.com",
-          "users.rust-lang.org",
-          "internals.rust-lang.org",
-          "discuss.python.org",
-          "forums.swift.org",
-          "discuss.kotlinlang.org",
-          "discourse.julialang.org",
-          "discuss.ocaml.org",
-          "discourse.haskell.org",
-          "forum.golangbridge.org",
-          "discourse.llvm.org",
-          "forum.djangoproject.com",
-          "discuss.gradle.org",
-          "forum.godotengine.org",
-          "forum.babylonjs.com",
-          "forum.sublimetext.com",
-          "forum.obsidian.md",
-          "discourse.nixos.org",
-          "discussion.fedoraproject.org",
-          "discourse.ubuntu.com",
-          "discourse.gnome.org",
-          "discuss.kde.org",
-          "forum.manjaro.org",
-          "discuss.linuxcontainers.org",
-          "discourse.mozilla.org",
-          "community.fly.io",
-          "community.grafana.com",
-          "discuss.elastic.co",
-          "discuss.circleci.com",
-          "discuss.dgraph.io",
-          "community.letsencrypt.org",
-          "community.home-assistant.io",
-          "community.bitwarden.com",
-          "discuss.privacyguides.net",
-          "forum.syncthing.net",
-          "forum.restic.net",
-        ],
-      },
-      { "id": "devto", "use": "devto" },
-      { "id": "substack", "use": "substack" },
-      { "id": "advisories", "use": "osv" },
-      { "id": "wikipedia", "use": "wikipedia" },
-      { "id": "telegram", "use": "telegram" },
-      { "id": "lobsters", "use": "lobsters" },
-      { "id": "luma", "use": "luma" },
-      { "id": "linkedin", "use": "linkedin" },
-      {
-        "id": "x",
-        "use": "rewrite",
-        "hosts": ["x.com", "twitter.com"],
-        "pathPattern": "^/[^/]+/status/\\d+$",
-        "target": "https://x.pcstyle.dev{path}",
-      },
-    ],
-    // Enabling "bypass" makes per-Run permission bypass available instance-wide;
-    // "read-only" caps the operator policy for one send (reads and plain
-    // Workspace entry or exit, no edits, commands, or MCP). Omit this property
-    // (default ["default"]) to keep both unavailable.
-    // "permissionModes": ["default", "read-only", "bypass"],
-    // Optional whole-file replacements for Stead-owned tool descriptions,
-    // keyed by registered tool id (bash, edit, enter_workspace, exit_workspace,
-    // grep, knowledge_search, read, search_conversations, stop, wait,
-    // web_search, write); MCP ids are rejected.
-    // A models[].toolPromptFiles entry above wins over this one,
-    // which wins over the packaged default. Paths are literal, resolve against
-    // this file, and are read when an execution process starts — editing one
-    // needs a restart. See docs/product/operator/tool-prompts.md.
-    // "promptFiles": { "search_conversations": "./prompts/search.md" },
-    // Allow/reject rules per exact tool id. There is NO built-in policy:
-    // omitting this property rejects every call. This block is the recommended
-    // portable map — code-owned tools, each with a whole-tool allow except
-    // enter_workspace, whose operator-edited field allow names trusted roots.
-    // Every admitted entry root is trusted to run code and read host secrets
-    // through its Workspace MCP configuration. W1/W2 below reject text paths to
-    // Workspace control files; in-repository aliases such as symlinks can bypass
-    // those rejects because there is no executor-level guard. A supplied map is
-    // the complete policy: list every group you intend to keep, and note that
-    // `{}` rejects every call.
-    // MCP tools need an explicit group; permission rules never change tool
-    // visibility. Regex values are engine input; operator JSON must escape
-    // backslashes and any interpolation-looking opening brace.
+    // A supplied map is the complete policy: a group you drop rejects its tool's calls.
+    // docs/product/operator/tool-call-permissions.md
     "permissions": {
       "bash": {
         "allow": true,
@@ -889,14 +325,8 @@
             "field": "path",
             "regex": "(^|[/\\\\])\\.env($|:|\\.(local|development|production|staging|test)(\\.local)?($|:))",
           },
-          // F5a-F5f refuse cleartext only to addresses outside internal ranges.
-          // Hostname text never matches these rows, so a cleartext read is decided
-          // by its resolved addresses. This widens the old `^http://` row: any
-          // cleartext locator whose host resolves into an internal range is read,
-          // including a redirect hop, alternate, or probe a public page chooses.
-          // Operators who want every cleartext read refused keep `^http://`.
-          // Upgrade every API and Run worker before replacing it; see
-          // docs/product/operator/web-read.md.
+          // F5a-F5f refuse cleartext to public addresses only, so a page can steer a read
+          // to an internal host. `^http://` instead refuses all cleartext.
           {
             "field": "path",
             "regex": "^http://(?:[1-9]|1[1-9]|[2-9]\\d|10[1-9]|11\\d|12[0-689]|1[3-5]\\d|16[0-8]|17[013-9]|18\\d|19[013-9]|2[0-4]\\d|25[0-5])\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}[:/]",
@@ -925,8 +355,7 @@
             "field": "path",
             "regex": "^https?://([^/]*\\.)?grokipedia\\.com\\.?([/:]|$)",
           },
-          // F7 refuses metadata and credential endpoints on both schemes. Keep
-          // it even if you keep `^http://`, which does not cover `https://`.
+          // F7 refuses metadata endpoints on both schemes: keep it even with `^http://`.
           {
             "field": "path",
             "regex": "^https?://(?:169\\.254\\.169\\.254|169\\.254\\.170\\.2|169\\.254\\.0\\.23|100\\.100\\.100\\.200|\\[fd00:ec2::254\\])[:/]",
@@ -948,6 +377,7 @@
             "field": "path",
             "regex": "(^|[/\\\\])(\\.docker[/\\\\]config\\.json|\\.gem[/\\\\]credentials|\\.config[/\\\\]gh)([/\\\\]|$|:)",
           },
+          // W1/W2 (here and in write) match text only; a repo symlink bypasses them.
           {
             "field": "path",
             "regex": "(?i)(^|[/\\\\])\\.mcp\\.json$",
@@ -993,6 +423,7 @@
         "allow": true,
       },
       "enter_workspace": {
+        // Edit to your own roots: each admitted root can run code and read secrets.
         "allow": [
           {
             "field": "path",
@@ -1029,100 +460,13 @@
       "exit_workspace": {
         "allow": true,
       },
-      // Ends background jobs of the Chat; the `jobs` locators match as
-      // lower-case `job://` text. Without this group the model cannot stop jobs.
       "stop": {
         "allow": true,
       },
     },
-    // Maximum tool-requesting steps per run. Unset (as here) or null means NO
-    // cap: the loop runs as many steps as the model requests. Set it to force
-    // the model to answer from accumulated context after that many steps.
-    // Per-tool-call timeout in seconds.
-    "callTimeoutSeconds": 120,
-    // Optional bound on what one `grep` call searches. Unset (as here) means
-    // no file, entry, byte, or file-size bound: a large tree runs until the
-    // timeout-derived grep deadline. Each field is a positive
-    // integer, null, or a {env:...}/{path:...} token; byte fields count bytes
-    // (33554432 = 32 MiB). Zero, a negative number, or a fraction fails boot.
-    // "grep": {
-    //   "maxFilesExamined": 5000,
-    //   "maxEntriesListed": 20000,
-    //   "maxBytesRead": 33554432,
-    //   "maxFileBytes": null,
-    //   // Optional ranking of the walk's file runs by a decision model from
-    //   // `decisionModels[]`; absent means this tool never asks one.
-    //   "rerank": { "model": "jev-openrouter" }
-    // },
-    // The largest one stored tool-result artifact part may be, in UTF-8 bytes.
-    // Unset (as here) means 8388608 (8 MiB). The range is 131072 (128 KiB), so
-    // a Machine stream always fits, to 268435456 (256 MiB), so a part can still
-    // be read back; a value outside it, a fraction, or an unknown key fails
-    // boot. A producer that streams stops at the bound and marks its result
-    // incomplete, and a whole result above it is not stored.
-    // "artifacts": {
-    //   "maxBytes": 8388608
-    // },
-    // A foreground host command that runs longer than backgroundAfterSeconds
-    // (default 120) moves to the background as a job and keeps running. The
-    // lesser of this value and callTimeoutSeconds applies. An integer of at
-    // least 1, or a {env:...}/{path:...} token.
-    // "bash": {
-    //   "backgroundAfterSeconds": 120
-    // },
-    // Lifetime of a job from command start, in seconds. Default: 7200.
-    // A safe integer of at least 60, or a whole-value interpolation token.
-    // "jobs": {
-    //   "maxSeconds": 7200,
-    //   "allowUnlimited": false // Opt in only for jobs with no lifetime.
-    // },
   },
 
-  // Optional remote Machines (experimental). Declaring one makes
-  // machine://<name>/<absolute path> locators addressable for every user whose
-  // Run passes tool eligibility and permissions; roots are registered on the
-  // Machine itself. Stead generates its own SSH configuration whose safety
-  // options win over the included file for every hop: host keys come only from
-  // knownHostsFile with strict checking, no global known-hosts file, batch
-  // mode, no agent, no connection sharing, and connect/liveness timeouts. The
-  // included configuration (configFile, defaulting to the Stead user's
-  // ~/.ssh/config) supplies aliases, jump hosts, users, ports, and identities.
-  // The whole ssh block is optional: knownHostsFile defaults to the Stead
-  // user's ~/.ssh/known_hosts and configFile to its ~/.ssh/config. Checking
-  // stays strict, so every hop must already be in the known_hosts file. These
-  // are literal paths: interpolation is
-  // rejected, a relative path resolves against this file's directory, and "~/"
-  // against the Stead user's home. A destination is an SSH host alias or
-  // [user@]host[:port], and rejects interpolation and option-shaped values.
-  // "local" names the Machine this process hosts and must be a hosts key; its
-  // entry needs no destination, because this process serves it in process.
-  // "default" names the Machine an unbound Chat uses and must be reachable
-  // from every worker, so an entry without a destination works only as the
-  // local Machine. Startup fails naming the field when either names no entry,
-  // when "default" is unreachable here, or when a native tool (read, edit,
-  // write, grep, bash, enter_workspace, exit_workspace, stop) is allowlisted
-  // and "default" is absent. Both accept one whole-value {env:...} token,
-  // resolved once at startup; configure the same "default" on every worker.
-  // See docs/product/operator/machines.md.
-  // "machines": {
-  //   "local": "{env:STEAD_MACHINE:-host}",
-  //   "default": "host",
-  //   "ssh": {
-  //     "knownHostsFile": "~/.ssh/known_hosts",
-  //     "identityFile": "/etc/stead/machine_ed25519",
-  //     "configFile": "~/.ssh/config"
-  //   },
-  //   "hosts": {
-  //     // This computer. Give it a destination only if workers on other
-  //     // computers must reach it.
-  //     "host": {},
-  //     "docker": { "destination": "box" }
-  //   }
-  // },
-
-  // Optional worker-profile concurrency overrides. See docs/product/operator/scaling.md.
-  // "workers": {
-  //   "all": { "runs": 4 },
-  //   "heavy": { "search-reindex": 2 }
-  // }
+  // read, edit, write, grep, bash, Workspace entry, and stop need this Machine.
+  // docs/product/operator/machines.md
+  // "machines": { "local": "host", "default": "host", "hosts": { "host": {} } },
 }

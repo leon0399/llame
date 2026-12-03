@@ -11,7 +11,7 @@ read_when:
   line-ranged hits, walked to the end in one call.
 - [Locators](locators/index.md): one page per scheme a `path` argument can
   name, with the tools that accept it and the authority it reaches.
-- [Web adapters](web-adapters.md): the URLs each configured web adapter
+- [Web adapters](web-adapters.md): the URLs each web adapter
   claims and the document it renders.
 - [Selectors](selectors.md): line ranges, `:raw`, `:outline`, Markdown
   ancestors, and the result bound every read shares.

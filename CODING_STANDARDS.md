@@ -2,6 +2,23 @@
 
 The correct change is the smallest one that fully solves the current task.
 
+## Priority
+
+When two rules pull apart, the earlier one wins: **YAGNI > KISS > DRY > SOC**.
+Ask each test before review.
+
+| Rule                                                      | Test                                                 | Gate                                               |
+| --------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------------- |
+| **YAGNI.** Every line serves a current requirement.       | Which issue or spec requirement needs this line?     | review, `pnpm lint:dead-code`                      |
+| **KISS.** The simplest form that passes the gates.        | Would a senior engineer call this overcomplicated?   | Oxlint size and complexity limits                  |
+| **DRY.** One authoritative source per fact, not per text. | If this fact changes, how many places change? (One.) | `pnpm lint:duplicates`, generators                 |
+| **SOC.** Split by reason to change, not by size.          | Do these change for the same reason, together?       | `pnpm lint:boundaries` (module boundaries), review |
+
+YAGNI outranks DRY: two blocks that look alike but encode different rules are
+not duplication, and merging them couples what will diverge. KISS outranks SOC:
+one deep module (a small interface over a large implementation) beats several
+shallow ones, and over-splitting costs readers as much as tangling does.
+
 ## Scope
 
 - Touch only files and behavior required by the task. Nearby debt is a note.
@@ -34,6 +51,8 @@ The correct change is the smallest one that fully solves the current task.
 - Remove imports, parameters, functions, and flags orphaned by the change.
   Leave pre-existing dead code outside scope.
 - Add no compatibility shim when nothing uses the old path.
+- Add no constructor, option, or branch only so a test can bypass production
+  behavior. Exercise the path a real caller uses.
 
 Prohibited without a present need: one-implementation interfaces; factories,
 registries, or plugin systems over a fixed set; single-caller config objects,
@@ -74,14 +93,9 @@ Test observable behavior at a real seam. A bug fix includes a test that fails
 without it. Break the implementation when a test may be tautological; if the
 test stays green, rewrite or delete it.
 
-Reject the change if any answer is no:
-
-1. Is it the smallest complete solution?
-2. Does evidence show existing behavior still works?
-3. Can any new layer, file, option, or dependency be removed?
-4. Does every addition serve a current requirement?
-5. Is unrelated code untouched?
-6. Is the main path easy to trace?
+Reject the change if a [priority](#priority) test fails, if a new layer, file,
+option, or dependency can be removed, if the main path is hard to trace, if no
+evidence shows existing behavior still works, or if it touches unrelated code.
 
 Exceptions belong in the PR evidence. A new rule must replace or delete an old
 one.

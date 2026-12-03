@@ -1,5 +1,5 @@
 ---
-summary: "What each configured web adapter claims and the document it renders"
+summary: "What each web adapter claims and the document it renders"
 read_when:
   - a web read reported method adapter and you need the shape of its content
   - you need to know whether a URL is read through an adapter
@@ -10,7 +10,7 @@ configured_by:
 
 # Web adapters
 
-An operator-configured adapter reads a URL it claims from the site's API and
+An adapter reads a URL it claims from the site's API and
 returns `method: "adapter"`. Ordering, fall-through, and failure notes are in
 [web locators](locators/web.md#behavior); which adapters exist is the
 [operator's choice](../operator/web-adapters.md). A failed secondary request

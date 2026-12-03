@@ -41,6 +41,24 @@ which alone owns permission-mode semantics. Pass the Run's effective mode, or
 `OWNER_ROUTE` from an owner HTTP route with no Run. Never branch on the mode at
 a call site; lint refuses an `evaluator` import outside `src/tools/permissions/`.
 
+## Module boundaries
+
+Each directory under `src/` is a module. The files at its root are its
+interface; its subfolders are private to it. Import another module through a
+root file, never through a subfolder. `pnpm lint:boundaries`
+(dependency-cruiser, [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs))
+enforces this, with two lists in that file:
+
+- `PUBLIC_SUBFOLDERS`: `db/schema`, every `dto/`, and `queue/generated` are
+  interface by design.
+- `KNOWN_DEEP_IMPORT_TARGETS`: subfolders other modules still reach into. The
+  list only shrinks. Never add an entry to make a new import pass; export what
+  the caller needs from a root file instead.
+
+`LEAF_MODULES` import no other module from production code. Before adding a
+root file to a module, ask whether callers need it: a helper only the module
+uses belongs in a subfolder.
+
 ## Commands
 
 ```bash
@@ -84,6 +102,13 @@ Traps:
 - Never patch shared `Handlebars.Utils`. Sanitize in
   `instance-config/authored-text.ts` and keep the web mirror byte-identical.
 - `SafeString("")` is truthy; omit absent/trimmed-empty keys.
+
+A family of built-in capabilities is configured as a map keyed by name, as
+`tools.webAdapters` is. `false` turns one built-in off, and `true` or a
+settings object turns it on. A name that is not built in declares a new
+instance and states its kind with `use`. `false` for the whole map turns the
+family off. A name that is neither built in nor an object that sets `use` fails
+startup. No shared helper exists until a third family needs one.
 
 Provider accounts own credentials, headers, and destinations. The loader
 resolves each model's `wire` from its explicit override or the account's kind

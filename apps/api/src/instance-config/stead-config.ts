@@ -442,68 +442,64 @@ export type RawModelEntry = {
   releasedAt?: string;
 };
 
-/** The still-uninterpolated web adapter entry once schema-validated. */
-export type RawWebAdapterEntry =
+/** The `use` of every adapter except `rewrite`: the native ones. */
+type NativeWebAdapterUse = Exclude<WebAdapterConfig['use'], 'rewrite'>;
+
+/**
+ * Names of the built-in adapters, in the order they resolve. `exhaustive`
+ * rejects an unknown name and a native `use` missing from the list.
+ */
+export const BUILT_IN_WEB_ADAPTER_NAMES = exhaustive([
+  'github',
+  'bluesky',
+  'npm',
+  'huggingface',
+  'arxiv',
+  'stackexchange',
+  'crates',
+  'hackernews',
+  'doi',
+  'discourse',
+  'devto',
+  'substack',
+  'osv',
+  'wikipedia',
+  'telegram',
+  'lobsters',
+  'luma',
+  'linkedin',
+]);
+
+function exhaustive<const Names extends ReadonlyArray<NativeWebAdapterUse>>(
+  names: [NativeWebAdapterUse] extends [Names[number]] ? Names : never,
+): Names {
+  return names;
+}
+
+/** An adapter a file declares: its key is the id, and `use` states the kind. */
+export type RawRewriteDeclaration = {
+  use: 'rewrite';
+  hosts: Array<string>;
+  pathPattern?: string;
+  target: string;
+};
+
+/**
+ * The still-uninterpolated `tools.webAdapters` once schema-validated: a map
+ * keyed by adapter name. A built-in name holds a boolean or its settings, and
+ * any other name holds a declaration.
+ */
+export type RawWebAdapters =
+  | false
   | {
-      id: string;
-      use: 'rewrite';
-      hosts: Array<string>;
-      pathPattern?: string;
-      target: string;
-    }
-  | {
-      id: string;
-      use: 'github';
-      token?: string;
-    }
-  | {
-      id: string;
-      use: 'bluesky';
-    }
-  | {
-      id: string;
-      use: 'npm';
-    }
-  | {
-      id: string;
-      use: 'huggingface';
-    }
-  | {
-      id: string;
-      use: 'arxiv';
-    }
-  | {
-      id: string;
-      use: 'stackexchange';
-    }
-  | {
-      id: string;
-      use: 'crates';
-    }
-  | {
-      id: string;
-      use: 'hackernews';
-    }
-  | {
-      id: string;
-      use: 'doi';
-    }
-  | {
-      id: string;
-      use: 'discourse';
-      hosts: Array<string>;
-    }
-  | {
-      id: string;
-      use:
-        | 'devto'
-        | 'substack'
-        | 'osv'
-        | 'wikipedia'
-        | 'telegram'
-        | 'lobsters'
-        | 'luma'
-        | 'linkedin';
+      github?: boolean | { token?: string };
+      discourse?: boolean | { hosts?: Array<string> };
+      [name: string]:
+        | boolean
+        | { token?: string }
+        | { hosts?: Array<string> }
+        | RawRewriteDeclaration
+        | undefined;
     };
 
 /**
@@ -747,7 +743,7 @@ export type SteadConfig = {
     jobs: { readonly maxSeconds: number; readonly allowUnlimited: boolean };
     /** Instance-wide tool description file overrides. Keys are registered Stead-owned tool IDs; null falls through to packaged defaults. */
     promptFiles?: Readonly<Record<string, string | null>>;
-    /** Ordered operator-configured web adapters. Absent means no adapters. */
+    /** Enabled web adapters in match order: declared rewrites, then built-ins. Empty only when the file sets `false`. */
     webAdapters: ReadonlyArray<WebAdapterConfig>;
   };
   /** Operator-managed remote Streamable HTTP servers. Default: empty. */

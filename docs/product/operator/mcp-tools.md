@@ -293,6 +293,9 @@ call. Write, send, delete, execute, financial, and administrative operations
 are allowed only when the source is allowlisted and the call passes its
 permission group.
 
+Prefer exact IDs. Allow the `mcp__<server>__*` wildcard only for a server whose
+tools are all read-only.
+
 The worker records each MCP dispatch before invoking it. On queue redelivery,
 any Run with a recorded native attempt or MCP dispatch fails as
 `outcome_unknown` without re-running its model loop; open calls settle from

@@ -89,7 +89,7 @@ domain](tool-call-permissions.md#restricting-reads-to-one-domain).
 
 ## Adapter configuration
 
-`tools.webAdapters` is configured in [web adapters](web-adapters.md).
+Every built-in web adapter is on by default. [Web adapters](web-adapters.md) lists them and shows how to disable one.
 
 ## GitHub line anchors
 

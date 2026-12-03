@@ -36,8 +36,8 @@ below state additional ordering where a change needs it.
   and its threats.
 - [Web reads](web-read.md): `http(s)://` reads, address pinning, and the web
   threat model.
-- [Web adapters](web-adapters.md): each `tools.webAdapters` entry, the URLs it
-  claims, its requests, and what an allowlist must admit.
+- [Web adapters](web-adapters.md): the built-in adapters on by default, how to
+  disable or configure them, and what an allowlist must admit.
 - [Web search](web-search.md): Brave engine configuration, fallback chains,
   deadlines, permissions, and result-storage terms.
 - [Tool-call permissions](tool-call-permissions.md): `tools.permissions`

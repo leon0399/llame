@@ -485,7 +485,7 @@ editing it (`docker compose up -d machine`).
 On each start the container creates what is missing and writes it to
 `.stead-dev/machine/` at the repository root: a hub key pair (`id_ed25519`)
 authorized only for the daemon, and `known_hosts` pinning the box's host key.
-The example configuration registers the box as `docker` with those two files:
+Register the box as `docker` with those two files:
 
 ```jsonc
 {

@@ -16,6 +16,7 @@ map a function unambiguously; ten API functions currently report that visible
 | Changed-line mutation score |                     `>=80%` | Pull-request mutation gate      |
 | Mutation score (MSI)        |                  trend only | Stryker scheduled/manual runs   |
 | Dead code                   |                         `0` | Knip                            |
+| Module boundary violations  |                         `0` | dependency-cruiser              |
 | Duplication                 |                    `<0.25%` | jscpd                           |
 | `any` / unparsed `unknown`  |                         `0` | Oxlint and anti-slop            |
 
@@ -46,6 +47,7 @@ pnpm lint
 pnpm lint:code
 pnpm lint:markdown
 pnpm lint:openapi
+pnpm lint:boundaries
 pnpm lint:dead-code
 pnpm lint:duplicates
 pnpm lint:complexity
