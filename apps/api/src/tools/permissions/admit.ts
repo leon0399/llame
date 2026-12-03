@@ -5,9 +5,11 @@ import { evaluatePermission } from './evaluator';
 import { DEFAULT_PERMISSION_MODE } from './permission-mode';
 import { type CompiledPolicy, type EvaluatePermissionOptions } from './types';
 import {
+  nativeFileProjection,
   type NativeFileProjection,
   type NativePathProjection,
 } from './locator-projection';
+import { locatorContext } from '../workspace-path';
 import type { PermissionMode } from '../../db/schema/permission-mode';
 import type { PermissionDecision } from '../../db/schema';
 
@@ -247,5 +249,34 @@ export function readDecision(
         })),
       ],
     }),
+  );
+}
+
+/** A call a tool judges on another tool's authority before it reveals a result. */
+export type DerivedCall = {
+  readonly tool: 'read';
+  readonly args: { readonly path: string };
+  /** Further texts of the same revealed result a reject also matches. */
+  readonly rejectTexts?: ReadonlyArray<string>;
+};
+
+/**
+ * One derived check: would the target tool's own group admit this call. The
+ * target's projection (the locator identities) decides the canonical and
+ * projected texts, an allow is decided on the canonical text alone, and a
+ * reject on the submitted, projected, or canonical text refuses. The decision
+ * goes through `admitPermission`, so permission modes behave as for a direct
+ * call, and it never admits what the direct call would refuse. The caller
+ * records it as derived, once per call, with its own count.
+ */
+export function admitDerivedCall(
+  context: ToolContext,
+  call: DerivedCall,
+): PermissionDecision | undefined {
+  return readDecision(
+    context,
+    nativeFileProjection(call.tool, locatorContext(context)),
+    call.args.path,
+    call.rejectTexts,
   );
 }
