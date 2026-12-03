@@ -117,12 +117,18 @@ export class AttemptState implements AttemptStateView {
   // Quota.
   #quotaRequest: QuotaRequestState | undefined;
 
+  // Compaction.
+  #automaticCompactionDisabled: boolean;
+  #automaticCompactionAtBoundary = false;
+
   constructor(
     quotaRequest: QuotaRequestState | undefined,
     initialMessages: PreparedExecutionContext['messages'],
+    compactionDisabledAtStart: boolean,
   ) {
     this.#quotaRequest = quotaRequest;
     this.step = new StepState(initialMessages);
+    this.#automaticCompactionDisabled = compactionDisabledAtStart;
   }
 
   get view(): AttemptStateView {
@@ -221,6 +227,15 @@ export class AttemptState implements AttemptStateView {
 
   get deferredWaitStep(): boolean {
     return this.#deferredWaitStep;
+  }
+
+  get automaticCompactionDisabled(): boolean {
+    return this.#automaticCompactionDisabled;
+  }
+
+  /** A step end owes the compaction its boundary delivery carries. */
+  get automaticCompactionAtBoundary(): boolean {
+    return this.#automaticCompactionAtBoundary;
   }
 
   clearQuotaRequest(): void {
@@ -378,6 +393,30 @@ export class AttemptState implements AttemptStateView {
   clearPendingWait(): void {
     this.#pendingWait = false;
     this.#waitRequest = undefined;
+  }
+
+  /**
+   * Turns automatic compaction off for the rest of the attempt and notes it in
+   * the reply. Returns false when it was already off.
+   */
+  markCompactionDisabled(): boolean {
+    if (this.#automaticCompactionDisabled) return false;
+
+    this.#automaticCompactionDisabled = true;
+    this.#collector.compactionNote({
+      type: 'data-compaction-disabled',
+      data: {},
+    });
+
+    return true;
+  }
+
+  recordAutomaticCompactionAtBoundary(): void {
+    this.#automaticCompactionAtBoundary = true;
+  }
+
+  clearAutomaticCompactionAtBoundary(): void {
+    this.#automaticCompactionAtBoundary = false;
   }
 
   markDeferredWaitStep(): void {

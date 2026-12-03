@@ -1874,7 +1874,11 @@ export class RunExecutionService {
       turnGit,
     } = execution;
 
-    const state = new AttemptState(preparedQuotaRequest, prepared.messages);
+    const state = new AttemptState(
+      preparedQuotaRequest,
+      prepared.messages,
+      compactionDisabledAtStart,
+    );
 
     const {
       input,
@@ -2217,22 +2221,8 @@ export class RunExecutionService {
       return state.step.startSequence;
     };
 
-    let automaticCompactionDisabled = compactionDisabledAtStart;
-
-    const markCompactionDisabled = (): boolean => {
-      if (automaticCompactionDisabled) return false;
-
-      automaticCompactionDisabled = true;
-      state.collector.compactionNote({
-        type: 'data-compaction-disabled',
-        data: {},
-      });
-
-      return true;
-    };
-
     const disableAutomaticCompaction = (): void => {
-      if (markCompactionDisabled()) {
+      if (state.markCompactionDisabled()) {
         enqueueEvent('run.compaction_disabled', {});
       }
     };
@@ -2734,8 +2724,6 @@ export class RunExecutionService {
     // Each model call of the attempt is one `streamText` (the segment's first,
     // and one more whenever a step end found nothing left to deliver), so the
     // abort listener and the workspace hold belong to the call.
-    let automaticCompactionAtBoundary = false;
-
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
@@ -2747,7 +2735,7 @@ export class RunExecutionService {
       return this.compactionTrigger.automaticCompactionDueAtBoundary({
         hasBoundary:
           state.step.toolsCompleted > 0 &&
-          !automaticCompactionDisabled &&
+          !state.automaticCompactionDisabled &&
           compactableRange,
         replyParts: projectedParts,
         // A failed send reports no usage, so the last receipt is an earlier
@@ -2806,7 +2794,7 @@ export class RunExecutionService {
       )
         return signal;
 
-      automaticCompactionAtBoundary = true;
+      state.recordAutomaticCompactionAtBoundary();
 
       return signal ?? 'compact';
     };
@@ -3130,7 +3118,7 @@ export class RunExecutionService {
         const boundaryCompaction =
           state.stopCause === 'delivery' ||
           state.stopCause === 'compact' ||
-          automaticCompactionAtBoundary ||
+          state.automaticCompactionAtBoundary ||
           extra.stoppedCalls !== undefined
             ? await this.compactionBoundary.prepareQuotaBoundary({
                 resumeAt: 'boundary',
@@ -3163,7 +3151,7 @@ export class RunExecutionService {
                   wakeStepOffset,
                 }),
                 ...((state.stopCause === 'compact' ||
-                  automaticCompactionAtBoundary) && {
+                  state.automaticCompactionAtBoundary) && {
                   ...(state.stopCause !== 'delivery' && {
                     compactionSet: { ids: [], focus: null },
                   }),
@@ -3205,9 +3193,9 @@ export class RunExecutionService {
 
         if (
           boundary.kind === 'nothing-pending' &&
-          (state.stopCause === 'compact' || automaticCompactionAtBoundary)
+          (state.stopCause === 'compact' || state.automaticCompactionAtBoundary)
         ) {
-          markCompactionDisabled();
+          state.markCompactionDisabled();
         }
 
         this.applyCompactionFailure({
@@ -3215,14 +3203,14 @@ export class RunExecutionService {
             boundary.kind === 'nothing-pending' &&
             boundary.compactionFailed === true &&
             state.stopCause !== 'compact' &&
-            !automaticCompactionAtBoundary
+            !state.automaticCompactionAtBoundary
               ? 'manual'
               : undefined,
           assistantPartCollector: state.collector,
           disableAutomaticCompaction,
         });
 
-        automaticCompactionAtBoundary = false;
+        state.clearAutomaticCompactionAtBoundary();
 
         if (boundary.kind === 'delivered') {
           await this.postTurnWork.afterAssistantTurn(
@@ -3421,7 +3409,7 @@ export class RunExecutionService {
 
         if (failure === undefined) return;
 
-        if (cause === 'delivery' || automaticCompactionAtBoundary) {
+        if (cause === 'delivery' || state.automaticCompactionAtBoundary) {
           state.recordStopCause(cause);
 
           const boundaryKind = await deliverAtBoundary(
@@ -3551,7 +3539,7 @@ export class RunExecutionService {
             request: state.quotaRequest,
             execution,
             awaiting,
-            ...(automaticCompactionAtBoundary && {
+            ...(state.automaticCompactionAtBoundary && {
               owedCompaction: OWED_AUTOMATIC_COMPACTION,
             }),
             parts: state.collector.parts(),
