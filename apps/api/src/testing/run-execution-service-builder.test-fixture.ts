@@ -6,6 +6,7 @@
  */
 
 import {
+  AttemptSkillCatalogs,
   AttemptStagedContextService,
   RunExecutionService,
 } from '../runs/run-execution.service';
@@ -14,9 +15,11 @@ type ConstructorArguments = ConstructorParameters<typeof RunExecutionService>;
 
 /**
  * Each field takes the type of the constructor parameter it is named for,
- * indexed by position. `attemptStagedContext` (position 18) has no field: the
- * builder constructs it from `instanceConfig`, `memory`, `recencyDigest`, and
- * `machineConnector`, so both services share those instances.
+ * indexed by position. `attemptStagedContext` (position 17) and
+ * `attemptSkillCatalogs` (position 18) have no field: the builder constructs
+ * them from `instanceConfig`, `memory`, `recencyDigest`, `skillCatalog`, and
+ * `machineConnector`, so the services share those instances. `skillCatalog` is
+ * consumed only by `AttemptSkillCatalogs`, so it takes that constructor's type.
  */
 type RunExecutionDependencies = {
   tenantDb: ConstructorArguments[0];
@@ -26,17 +29,17 @@ type RunExecutionDependencies = {
   searchIndex: ConstructorArguments[4];
   reindexDispatch: ConstructorArguments[5];
   knowledgeResolver: ConstructorArguments[6];
-  skillCatalog: ConstructorArguments[7];
-  embedDispatch: ConstructorArguments[8];
-  queryEmbedder: ConstructorArguments[9];
-  permissionPolicy: ConstructorArguments[10];
-  models: ConstructorArguments[11];
-  systemPrompts: ConstructorArguments[12];
-  personalization: ConstructorArguments[13];
-  knowledgeCandidates: ConstructorArguments[14];
-  mcpRuntime: ConstructorArguments[15];
-  memory: ConstructorArguments[16];
-  recencyDigest: ConstructorArguments[17];
+  skillCatalog: ConstructorParameters<typeof AttemptSkillCatalogs>[1];
+  embedDispatch: ConstructorArguments[7];
+  queryEmbedder: ConstructorArguments[8];
+  permissionPolicy: ConstructorArguments[9];
+  models: ConstructorArguments[10];
+  systemPrompts: ConstructorArguments[11];
+  personalization: ConstructorArguments[12];
+  knowledgeCandidates: ConstructorArguments[13];
+  mcpRuntime: ConstructorArguments[14];
+  memory: ConstructorArguments[15];
+  recencyDigest: ConstructorArguments[16];
   dynamicToolResolver?: ConstructorArguments[19];
   workspaceMcp?: ConstructorArguments[20];
   inRunProducer?: ConstructorArguments[21];
@@ -66,7 +69,6 @@ export function buildRunExecutionService(
     dependencies.searchIndex,
     dependencies.reindexDispatch,
     dependencies.knowledgeResolver,
-    dependencies.skillCatalog,
     dependencies.embedDispatch,
     dependencies.queryEmbedder,
     dependencies.permissionPolicy,
@@ -81,6 +83,11 @@ export function buildRunExecutionService(
       dependencies.instanceConfig,
       dependencies.memory,
       dependencies.recencyDigest,
+      dependencies.machineConnector,
+    ),
+    new AttemptSkillCatalogs(
+      dependencies.instanceConfig,
+      dependencies.skillCatalog,
       dependencies.machineConnector,
     ),
     dependencies.dynamicToolResolver,
