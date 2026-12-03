@@ -9,6 +9,7 @@ import {
   type PromptWebSearchEngineItem,
   type PromptWebSearchInput,
 } from '../../instance-config/prompt-loader';
+import type { PromptSection } from '../../prompts/prompt-section';
 
 type EngineType = WebSearchEngineConfig['type'];
 
@@ -218,3 +219,25 @@ export function webSearchEngineItems(
     engines: config.engines.map((engine) => engineItem(config, byId, engine)),
   };
 }
+
+/**
+ * The `webSearch` prompt section: the engine catalog a template may lay out,
+ * shown only while `web_search` is admitted.
+ */
+export const webSearchPromptSection: PromptSection = {
+  key: 'webSearch',
+  eligibleWhen: 'web_search',
+  itemFields: {
+    engines: new Set([
+      'id',
+      'type',
+      'kind',
+      'position',
+      'recency',
+      'queryLimit',
+      'objective',
+      'description',
+    ]),
+  },
+  data: ({ webSearch }) => webSearchEngineItems(webSearch),
+};
