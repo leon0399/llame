@@ -558,6 +558,16 @@ no tool and no capability module; `read` owns only the reader point. Web reads
 module that contributes the `http(s)://` identity and reader and owns
 `WEB_ADAPTER_POINT`; without its feature `read` refuses those schemes as unknown.
 
+The prompt renderer (`src/prompts/`) owns `PROMPT_SECTION_POINT`. A feature
+contributes a prompt section: a root key, the item fields of each collection, an
+optional tool id in `eligibleWhen`, and a `data` function. Boot validation reads
+the installed sections at each validation, so the keys and item fields they
+declare are known and an unknown root key still fails startup. A section
+renders only while its tool is admitted for the attempt, and without
+`eligibleWhen` it renders whenever its data exists. Install rejects a duplicate
+key and a core key. Web search contributes `webSearch`, so Run code imports no
+web search module.
+
 ## 14. Provider and model configuration
 
 Installation Credentials use encrypted storage. Typed provider and header
