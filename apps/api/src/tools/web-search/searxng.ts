@@ -5,7 +5,7 @@ import {
   type Engine,
   type EngineRequest,
   type RawResult,
-} from './chain';
+} from './engine';
 import { fetchVendorJson, type VendorFetch } from './http';
 
 const SearxngPayloadSchema = z.object({ results: z.array(z.unknown()) });

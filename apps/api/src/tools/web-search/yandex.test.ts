@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 import { YANDEX_SEARCH_URL, createYandexEngine } from './yandex';
 import { removalFor } from './removal-fixture';
 import { captureFetch } from '../../testing/web-search-fetch';

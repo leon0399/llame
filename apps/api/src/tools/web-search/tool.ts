@@ -7,13 +7,8 @@ import {
   type WebSearchEngineConfig,
 } from '../../instance-config/web-search-config';
 import { createAggregateEngine } from './aggregate';
-import {
-  createEngine,
-  executeSearchChain,
-  type Engine,
-  type EngineLookup,
-  type EngineRequest,
-} from './chain';
+import { type Engine, type EngineLookup, type EngineRequest } from './engine';
+import { createEngine, executeSearchChain } from './chain';
 import { splitSiteFilters } from './query';
 import { renderWebSearchText } from './text';
 import { createResultRemoval } from './removal';

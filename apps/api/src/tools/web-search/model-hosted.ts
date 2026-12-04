@@ -17,7 +17,7 @@ import {
   type Engine,
   type EngineRequest,
   type RawCitation,
-} from './chain';
+} from './engine';
 import { splitSiteFilters, type SiteFilters } from './query';
 
 type HostedConfig = Extract<

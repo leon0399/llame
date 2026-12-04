@@ -31,7 +31,6 @@ import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
 import {
   createGrepReadAdmission,
   evaluateGrepPermission,
-  grepScopeStrings,
   type GrepReadAdmission,
 } from './grep/grep-admission';
 import {
@@ -54,6 +53,7 @@ import {
   type SegmentPage,
 } from './grep/grep-page';
 import {
+  grepScopeStrings,
   refuseUnsearchableGrepScopes,
   resolveScopes,
 } from './grep/grep-scopes';

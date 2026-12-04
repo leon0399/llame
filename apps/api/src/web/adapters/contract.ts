@@ -1,6 +1,5 @@
 import type { z } from 'zod';
 
-import type { WebAdapterConfig } from '../../instance-config/stead-config';
 import { REJECTED_ADDRESS_MESSAGE } from '../../tools/permissions';
 import type {
   WebFetchFailure,
@@ -12,8 +11,6 @@ import {
   type WebDirectory,
   type WebRender,
 } from '../pipeline';
-import { webAdapterDefinitions } from './point';
-import { createRewriteAdapter } from './rewrite';
 
 export type WebAdapterRoute = 'native' | 'rewrite';
 
@@ -326,25 +323,4 @@ function truncateAdapterDocument(content: string) {
       newline === -1 ? content.slice(0, read) : content.slice(0, newline + 1),
     truncated: true,
   };
-}
-
-/** Builds configured adapters while preserving operator order. */
-export function createWebAdapters(
-  configs: ReadonlyArray<WebAdapterConfig>,
-): ReadonlyArray<WebAdapter> {
-  return configs.map((config) => createAdapter(config));
-}
-
-function createAdapter(config: WebAdapterConfig): WebAdapter {
-  if (config.use === 'rewrite') return createRewriteAdapter(config);
-
-  const definition = webAdapterDefinitions().find(
-    (candidate) => candidate.name === config.use,
-  );
-
-  if (definition === undefined) {
-    throw new Error(`no web adapter definition for "${config.use}"`);
-  }
-
-  return definition.create(config);
 }

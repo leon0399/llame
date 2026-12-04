@@ -15,7 +15,7 @@ import {
   splitGrepScope,
   type GrepScope,
 } from '@workspace/native-file-tools';
-import { type UnknownRecord } from '@workspace/runtime-safety';
+import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
 import { KNOWLEDGE_LOCATOR_IDENTITY } from '../../knowledge/knowledge-locator';
 import {
@@ -38,13 +38,7 @@ import {
   type SkillSelection,
 } from '../../skills/skill-target';
 import { workspaceSkillSources } from '../../skills/workspace-skill-sources';
-import {
-  type GrepReadAdmission,
-  grepScopeStrings,
-  type ProjectedGrepScope,
-  projectAuthorityScope,
-  projectMachineScope,
-} from './grep-admission';
+import { type GrepReadAdmission } from './grep-admission';
 import {
   resolveKnowledgeScope,
   refuseUnsearchableKnowledgeScope,
@@ -69,7 +63,12 @@ import {
   type ScopeOutcome,
 } from './grep-scope-shape';
 import { resolveSkillPackage } from './grep-skill-package';
-import { type LocatorIdentity } from '../../locators/locator-spelling';
+import {
+  authorityOf,
+  type LocatorIdentity,
+} from '../../locators/locator-spelling';
+import { GREP_SCOPES_FIELD } from '../permissions/declared-fields';
+import { projectNativeFilePath } from '../permissions/locator-projection';
 import { type ToolContext } from '../types';
 import {
   literalTargetPath,
@@ -545,4 +544,137 @@ function readSkillCatalog(
   return snapshot.available
     ? snapshot
     : { result: skillCatalogUnavailableResult() };
+}
+
+/** A submitted scope with the identity policy matches it as. */
+export interface ProjectedGrepScope {
+  readonly submitted: string;
+  /** The canonical locator prefix, canonical for its scheme; policy matches this. */
+  readonly prefix: string;
+  /** The decoded absolute prefix on its Machine, without scheme or name. */
+  readonly projectedPath?: string;
+}
+
+/**
+ * The scope strings a call admits: the submitted `scopes`, or the Workspace
+ * root when `scopes` is omitted and a Workspace is entered. `undefined` when
+ * neither exists, which the tool reports as `invalid_input` after admission.
+ */
+export function grepScopeStrings(
+  args: UnknownRecord,
+  root: string | undefined,
+): ReadonlyArray<string> | undefined {
+  const submitted = args[GREP_SCOPES_FIELD];
+
+  if (Array.isArray(submitted) && submitted.every(isString)) return submitted;
+
+  // The root names a directory, so its prefix carries the separator a
+  // directory clause is written with.
+  return root === undefined
+    ? undefined
+    : [root.endsWith('/') ? root : `${root}/`];
+}
+
+/**
+ * Project one scope to the prefix policy matches as an allow, plus the decoded
+ * absolute path a reject written as a bare path also matches. A host scope —
+ * bare, relative, or a `file:` alias — is placed by the locator rule on its
+ * Machine and normalized lexically, exactly as the walk resolves it; a
+ * `machine://` scope takes the same canonical spelling `read` matches, and a
+ * `kb://` or `skill://` prefix keeps its logical identity.
+ */
+export function projectGrepScope(
+  scope: string,
+  context: LocatorContext = {},
+): ProjectedGrepScope {
+  const alias = isFileAlias(scope);
+  const scheme = alias ? undefined : parsePathScheme(scope);
+
+  if (scheme === undefined)
+    return projectMachineScope(scope, context, false, alias);
+  const source = grepScopeSourceOf(scheme.scheme);
+
+  if (source !== undefined) return source.project(scope, context);
+
+  return {
+    submitted: scope,
+    prefix: projectNativeFilePath(prefixOf(scope), context).canonical,
+  };
+}
+
+/**
+ * A `kb://` or `skill://` scope's prefix. The grammar's logical authority is
+ * never cut: a glob in it is the reader's to refuse, and only the path part
+ * holds the literal prefix. A scope the grammar refuses has no parsed
+ * authority, so its text is cut the same way.
+ */
+export function projectAuthorityScope(
+  scope: string,
+  identity: LocatorIdentity,
+): ProjectedGrepScope {
+  const head = scope.slice(0, scope.indexOf('://') + 3);
+
+  const authority =
+    identity.parse(scope)?.authority ?? authorityOf(scope.slice(head.length));
+
+  const pathPart = scope.slice(head.length + authority.length);
+
+  const prefix = `${head}${authority}${prefixOf(pathPart)}`;
+
+  return { submitted: scope, prefix: projectNativeFilePath(prefix).canonical };
+}
+
+/**
+ * One host or `machine://` scope's canonical prefix. A Machine scope cuts its
+ * glob from the submitted text before it decodes, exactly as its own walk
+ * does; a host scope resolves whole and normalizes lexically first, so a `..`
+ * segment settles the way the engine settles it. The seven literal spellings
+ * decode in the model's part only: a Workspace root is a real path, and a
+ * `file:` alias is already decoded once by its own grammar.
+ */
+export function projectMachineScope(
+  scope: string,
+  context: LocatorContext,
+  machine: boolean,
+  alias: boolean,
+): ProjectedGrepScope {
+  const cut = splitGrepScope(scope);
+
+  if ('error' in cut) return { submitted: scope, prefix: scope };
+
+  const target = resolveMachinePath(machine ? cut.prefix : scope, context);
+
+  // A scope the resolver refuses never reaches the walk: policy matches the
+  // text the refusal names, as it does for `read`.
+  if (target.kind !== 'machine') return { submitted: scope, prefix: scope };
+
+  const normalized = normalizeHostScope(literalTargetPath(target));
+  const split = machine ? cut : splitGrepScope(normalized);
+
+  if ('error' in split) return { submitted: scope, prefix: scope };
+
+  const prefixText = machine ? normalized : split.prefix;
+
+  const start =
+    alias || machine
+      ? 0
+      : hostLiteralStart(scope, context.workspaceRoot, target.path);
+
+  const projectedPath =
+    alias || machine
+      ? prefixText
+      : prefixText.slice(0, start) +
+        decodeGrepLiteralSpelling(prefixText.slice(start));
+
+  return {
+    submitted: scope,
+    prefix: formatMachineLocator(target.name, projectedPath) ?? projectedPath,
+    projectedPath,
+  };
+}
+
+function prefixOf(pathText: string): string {
+  const split = splitGrepScope(pathText);
+
+  return 'error' in split ? pathText : split.prefix;
 }

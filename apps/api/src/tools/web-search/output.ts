@@ -1,13 +1,8 @@
 import { cutStringAtCodePointBoundary as capText } from '@workspace/runtime-safety';
 import { canonicalHref, stripFragment } from '../../web/locator';
-import {
-  type AnswerLinkRange,
-  type RawAnswer,
-  type RawCitation,
-  type RawResult,
-  type SearchChainSuccess,
-  answerLinkRanges,
-} from './chain';
+import { type RawAnswer, type RawCitation, type RawResult } from './engine';
+import { type AnswerLinkRange, answerLinkRanges } from './answer-links';
+import { type SearchChainSuccess } from './chain';
 import { renderWebSearchOutput } from './text';
 
 export const WEB_SEARCH_URL_MAX_CODE_UNITS = 2048;

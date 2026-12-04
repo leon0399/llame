@@ -10,7 +10,6 @@ import {
 } from '../http-client';
 import {
   classifyFetchFailure,
-  createWebAdapters,
   dispatchWebAdapters,
   isFatalAdapterFailure,
   omissionNote,
@@ -21,6 +20,7 @@ import {
   type WebAdapterIo,
   type WebAdapterOutcome,
 } from './contract';
+import { createWebAdapters } from './create-adapters';
 import { REJECTED_ADDRESS_MESSAGE } from '../../tools/permissions';
 
 const SOURCE = 'https://example.test/article';

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PERPLEXITY_SEARCH_URL, createPerplexityEngine } from './perplexity';
 
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 import { removalFor } from './removal-fixture';
 import { captureFetch } from '../../testing/web-search-fetch';
 

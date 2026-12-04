@@ -11,11 +11,8 @@ function renderedLength(output: WebSearchSuccess): number {
   return renderWebSearchOutput(output)?.text.length ?? 0;
 }
 
-import {
-  type RawCitation,
-  type RawResult,
-  type SearchChainSuccess,
-} from './chain';
+import { type RawCitation, type RawResult } from './engine';
+import { type SearchChainSuccess } from './chain';
 
 type ResultSource = Extract<SearchChainSuccess, { kind: 'results' }>;
 

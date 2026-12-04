@@ -1,11 +1,10 @@
 import {
-  createEngine,
   EngineFailure,
-  executeSearchChain,
   type Engine,
   type EngineOutcome,
   type EngineRequest,
-} from './chain';
+} from './engine';
+import { createEngine, executeSearchChain } from './chain';
 import { removalFor } from './removal-fixture';
 import { createAggregateEngine } from './aggregate';
 import {

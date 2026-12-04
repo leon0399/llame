@@ -8,7 +8,7 @@ import {
   type EngineRequest,
   type FailureClass,
   type RawResult,
-} from './chain';
+} from './engine';
 import { fetchVendorJson, type VendorFetch } from './http';
 import { vendorCount } from './limits';
 

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { createMcpBoundedFetch } from '@workspace/mcp-workspace';
-import { EngineFailure } from './chain';
+import { EngineFailure } from './engine';
 
 export const VENDOR_RESPONSE_MAX_BYTES = 5 * 1024 * 1024;
 

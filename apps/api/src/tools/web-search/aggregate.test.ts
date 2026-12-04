@@ -5,7 +5,7 @@ import {
   type EngineRequest,
   type RawCitation,
   type RawResult,
-} from './chain';
+} from './engine';
 import { removalFor } from './removal-fixture';
 import { createAggregateEngine, type AggregateChild } from './aggregate';
 import { createDeepseekEngine } from './deepseek';

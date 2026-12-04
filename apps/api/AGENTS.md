@@ -59,6 +59,10 @@ enforces this, with two lists in that file:
   list only shrinks. Never add an entry to make a new import pass; export what
   the caller needs from a root file instead.
 
+The `no-runtime-circular` rule fails any runtime import cycle in production
+code; type-only imports do not count, so move the shared piece into a file
+both sides import instead.
+
 A root file that no production code outside its module imports is not
 interface, so it belongs in a subfolder. `pnpm lint:module-roots`
 ([`scripts/check-module-roots.mjs`](../../scripts/check-module-roots.mjs)) fails

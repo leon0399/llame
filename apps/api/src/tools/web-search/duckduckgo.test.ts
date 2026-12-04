@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createDuckDuckGoEngine, DUCKDUCKGO_SEARCH_URL } from './duckduckgo';
 
-import { type EngineOutcome, type EngineRequest } from './chain';
+import { type EngineOutcome, type EngineRequest } from './engine';
 import { removalFor } from './removal-fixture';
 import { type VendorFetch } from './http';
 import { requestUrl } from '../../testing/web-search-fetch';

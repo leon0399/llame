@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { DEEPSEEK_SEARCH_URL, createDeepseekEngine } from './deepseek';
 
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 import { removalFor } from './removal-fixture';
 import { captureFetch } from '../../testing/web-search-fetch';
 

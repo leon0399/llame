@@ -2,7 +2,7 @@ import { createMCPClient, type MCPClient } from '@ai-sdk/mcp';
 import { type Tool } from '@ai-sdk/provider-utils';
 import { createMcpBoundedFetch } from '@workspace/mcp-workspace';
 import { z } from 'zod';
-import { EngineFailure } from './chain';
+import { EngineFailure } from './engine';
 import { VENDOR_RESPONSE_MAX_BYTES, type VendorFetch } from './http';
 
 /** Bound on the shared handshake, independent of any caller's signal. */

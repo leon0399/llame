@@ -26,8 +26,8 @@ import {
   createWebFetchSession,
 } from './http-client';
 import { anchorSelector, parseWebLocator, type WebLocator } from './locator';
+import { createWebAdapters } from './adapters/create-adapters';
 import {
-  createWebAdapters,
   dispatchWebAdapters,
   type WebAdapter,
   type WebAdapterDispatch,

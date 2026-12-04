@@ -3,7 +3,7 @@ import {
   type Engine,
   type EngineOutcome,
   type RawResult,
-} from './chain';
+} from './engine';
 import { type VendorFetch } from './http';
 import {
   createHostedMcp,
