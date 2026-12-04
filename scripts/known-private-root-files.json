@@ -48,7 +48,6 @@
   "apps/api/src/instance-config/rerank-config.ts",
   "apps/api/src/instance-config/schema.ts",
   "apps/api/src/instance-config/tool-rerank-config.ts",
-  "apps/api/src/instructions/instruction-imports.ts",
   "apps/api/src/jobs/bash-job-store.ts",
   "apps/api/src/jobs/job-notices.ts",
   "apps/api/src/jobs/job-reader.ts",

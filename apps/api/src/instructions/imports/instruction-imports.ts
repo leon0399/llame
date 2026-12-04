@@ -12,17 +12,17 @@ import {
   importTargets,
   isLocalImportTarget,
   MAX_IMPORT_HOPS,
-} from '../import-markers/import-markers';
+} from '../../import-markers/import-markers';
 import {
   KNOWLEDGE_LOCATOR_SCHEME,
   parseKnowledgeLocator,
-} from '../knowledge/knowledge-locator';
+} from '../../knowledge/knowledge-locator';
 import {
   formatMachineLocator,
   isMachineLocator,
   parseMachineLocator,
-} from '../locators/machine-locator';
-import type { LoadedInstructionFile } from '../chats/instructions-item';
+} from '../../locators/machine-locator';
+import type { LoadedInstructionFile } from '../../chats/instructions-item';
 import {
   instructionPage,
   parentKey,
@@ -32,7 +32,7 @@ import {
   type InstructionCandidate,
   type InstructionScope,
   type ReadPage,
-} from './instruction-files';
+} from '../instruction-files';
 
 /** The files and seen keys shared by one trigger set. */
 export interface InstructionImportCollector {

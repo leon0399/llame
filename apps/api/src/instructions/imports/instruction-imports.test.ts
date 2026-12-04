@@ -6,12 +6,12 @@
  * under test is the production one and no SSH process is ever started.
  */
 
-import { parseMachineLocator } from '../locators/machine-locator';
+import { parseMachineLocator } from '../../locators/machine-locator';
 import type {
   InstructionCandidate,
   InstructionScope,
   ReadPage,
-} from './instruction-files';
+} from '../instruction-files';
 import {
   collectInstructionCandidate,
   type InstructionImportCollector,
