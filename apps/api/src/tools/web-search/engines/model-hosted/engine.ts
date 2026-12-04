@@ -3,22 +3,22 @@ import { openai } from '@ai-sdk/openai';
 import { isString } from '@workspace/runtime-safety';
 import { type ModelMessage, type ToolSet } from 'ai';
 
-import { ProviderFailure } from '../../models/provider-failure';
+import { ProviderFailure } from '../../../../models/provider-failure';
 
-import { type WebSearchEngineConfig } from '../../instance-config/web-search-config';
+import { type WebSearchEngineConfig } from '../../../../instance-config/web-search-config';
 import {
   type ModelStreamInput,
   type ModelStreamResult,
-} from '../../models/model-client';
-import { loadPackagedTemplate } from '../../prompts/template-engine';
+} from '../../../../models/model-client';
+import { loadPackagedTemplate } from '../../../../prompts/template-engine';
 import {
   EngineFailure,
   throwAbort,
   type Engine,
   type EngineRequest,
   type RawCitation,
-} from './engine';
-import { splitSiteFilters, type SiteFilters } from './query';
+} from '../../engine';
+import { splitSiteFilters, type SiteFilters } from '../../query';
 
 type HostedConfig = Extract<
   WebSearchEngineConfig,

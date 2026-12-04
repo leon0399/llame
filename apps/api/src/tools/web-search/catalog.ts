@@ -3,8 +3,12 @@ import {
   type WebSearchConfig,
   type WebSearchEngineConfig,
 } from '../../instance-config/web-search-config';
-import { ORI_QUESTION_MAX_CODE_POINTS } from './deepseek';
-import { ENGINE_LIMITS, TOOL_QUERY_MAX, type EngineLimits } from './limits';
+import {
+  DEEPSEEK_ORIGINAL_QUESTION_MAX_CODE_POINTS,
+  ENGINE_LIMITS,
+  TOOL_QUERY_MAX,
+  type EngineLimits,
+} from './limits';
 import type { PromptSection } from '../../prompts/prompt-section';
 
 type EngineType = WebSearchEngineConfig['type'];
@@ -65,7 +69,7 @@ const OBJECTIVE_USE: Partial<Record<EngineType, string>> = {
   'exa-mcp': 'objective used for ranking',
   parallel: 'objective used for ranking',
   'parallel-mcp': 'objective used for ranking',
-  deepseek: `objective used for ranking, first ${ORI_QUESTION_MAX_CODE_POINTS} characters`,
+  deepseek: `objective used for ranking, first ${DEEPSEEK_ORIGINAL_QUESTION_MAX_CODE_POINTS} characters`,
   'model-hosted': 'objective stated in the hosted request as a goal',
 };
 

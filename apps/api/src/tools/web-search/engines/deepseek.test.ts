@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { DEEPSEEK_SEARCH_URL, createDeepseekEngine } from './deepseek';
 
-import { type EngineRequest } from './engine';
-import { removalFor } from './removal-fixture';
-import { captureFetch } from '../../testing/web-search-fetch';
+import { type EngineRequest } from '../engine';
+import { removalFor } from '../removal-fixture';
+import { captureFetch } from '../../../testing/web-search-fetch';
 
 const request = (overrides: Partial<EngineRequest> = {}): EngineRequest => ({
   query: 'pgvector release',

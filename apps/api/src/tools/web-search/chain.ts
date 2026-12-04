@@ -3,17 +3,17 @@ import {
   type WebSearchConfig,
   type WebSearchEngineConfig,
 } from '../../instance-config/web-search-config';
-import { createDuckDuckGoEngine } from './duckduckgo';
-import { createExaMcpEngine } from './exa-mcp';
-import { createBraveEngine } from './brave';
-import { createDeepseekEngine } from './deepseek';
-import { createExaEngine } from './exa';
-import { createParallelMcpEngine } from './parallel-mcp';
-import { createParallelEngine } from './parallel';
-import { createPerplexityEngine } from './perplexity';
-import { createSearxngEngine } from './searxng';
-import { createYandexEngine } from './yandex';
-import { createModelHostedEngine } from './model-hosted';
+import { createDuckDuckGoEngine } from './engines/duckduckgo';
+import { createExaMcpEngine } from './engines/exa/mcp';
+import { createBraveEngine } from './engines/brave';
+import { createDeepseekEngine } from './engines/deepseek';
+import { createExaEngine } from './engines/exa/rest';
+import { createParallelMcpEngine } from './engines/parallel/mcp';
+import { createParallelEngine } from './engines/parallel/rest';
+import { createPerplexityEngine } from './engines/perplexity';
+import { createSearxngEngine } from './engines/searxng';
+import { createYandexEngine } from './engines/yandex/engine';
+import { createModelHostedEngine } from './engines/model-hosted/engine';
 import { canonicalUrl } from './output';
 import { ENGINE_LIMITS, acceptsQuery } from './limits';
 import { type ResultRemoval } from './removal';

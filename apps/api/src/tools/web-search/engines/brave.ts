@@ -1,8 +1,8 @@
 import { parseHTML } from 'linkedom';
 import { z } from 'zod';
-import { type Engine, type EngineRequest, type RawResult } from './engine';
-import { fetchVendorJson, type VendorFetch } from './http';
-import { vendorCount } from './limits';
+import { type Engine, type EngineRequest, type RawResult } from '../engine';
+import { fetchVendorJson, type VendorFetch } from '../http';
+import { vendorCount } from '../limits';
 
 const BRAVE_SEARCH_URL = 'https://api.search.brave.com/res/v1/web/search';
 

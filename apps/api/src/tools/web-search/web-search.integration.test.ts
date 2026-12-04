@@ -85,9 +85,9 @@ import type { CompiledPolicy } from '../permissions/types';
 import { toolRegistry } from '../registry';
 import type { KnowledgeToolResolver, ToolContext } from '../types';
 import type { KnowledgeToolCandidateResolverPort } from '../../knowledge/knowledge-tool-candidate-resolver';
-import { BRAVE_SEARCH_URL } from './brave';
-import { YANDEX_SEARCH_URL } from './yandex';
-import { HOSTED_SEARCH_INSTRUCTIONS } from './model-hosted';
+import { BRAVE_SEARCH_URL } from './engines/brave';
+import { YANDEX_SEARCH_URL } from './engines/yandex/engine';
+import { HOSTED_SEARCH_INSTRUCTIONS } from './engines/model-hosted/engine';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

@@ -1,11 +1,11 @@
-import { EngineFailure, canonicalizeResults, type Engine } from './engine';
-import { type VendorFetch } from './http';
-import { createHostedMcp, type McpCallResult } from './hosted-mcp';
+import { EngineFailure, canonicalizeResults, type Engine } from '../../engine';
+import { type VendorFetch } from '../../http';
+import { createHostedMcp, type McpCallResult } from '../../hosted-mcp';
 import {
   ParallelPayloadSchema,
   mapParallelResults,
   type ParallelPayload,
-} from './parallel';
+} from './rest';
 
 export const PARALLEL_MCP_URL = 'https://search.parallel.ai/mcp';
 const PARALLEL_MCP_TOOL_NAME = 'web_search';

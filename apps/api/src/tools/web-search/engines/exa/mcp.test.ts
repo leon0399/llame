@@ -7,12 +7,12 @@ import {
   routedMcpFetch as routedFetch,
   type McpFixtureResponse,
   type McpTestFixture,
-} from '../../testing/mcp-test-fixture';
+} from '../../../../testing/mcp-test-fixture';
 
-import { type EngineRequest } from './engine';
-import { removalFor } from './removal-fixture';
-import { EXA_MCP_URL, createExaMcpEngine } from './exa-mcp';
-import { type CapturedRequest } from '../../testing/web-search-fetch';
+import { type EngineRequest } from '../../engine';
+import { removalFor } from '../../removal-fixture';
+import { EXA_MCP_URL, createExaMcpEngine } from './mcp';
+import { type CapturedRequest } from '../../../../testing/web-search-fetch';
 
 const exaTool = {
   name: 'web_search_exa',

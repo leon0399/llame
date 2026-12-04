@@ -28,6 +28,9 @@ export type EngineLimits = {
  */
 export const TOOL_QUERY_MAX = 1000;
 
+/** The vendor's bound on `ori_question`, in code points; the catalog states it. */
+export const DEEPSEEK_ORIGINAL_QUESTION_MAX_CODE_POINTS = 128;
+
 /**
  * The vendor bounds of each engine type, from its API reference. The tool's
  * `query` bound is `TOOL_QUERY_MAX` units, so only a shorter vendor bound

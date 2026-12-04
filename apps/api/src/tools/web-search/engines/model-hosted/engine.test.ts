@@ -3,40 +3,37 @@ import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { isString } from '@workspace/runtime-safety';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { ProviderFailure } from '../../models/provider-failure';
-import { staticCodexResolver } from '../../testing/codex-test-resolver';
-import { asDouble } from '../../testing/support';
+import { ProviderFailure } from '../../../../models/provider-failure';
+import { staticCodexResolver } from '../../../../testing/codex-test-resolver';
+import { asDouble } from '../../../../testing/support';
 
 import {
   type WebSearchConfig,
   type WebSearchEngineConfig,
-} from '../../instance-config/web-search-config';
+} from '../../../../instance-config/web-search-config';
 import {
   type ModelClient,
   type ModelStreamInput,
-} from '../../models/model-client';
+} from '../../../../models/model-client';
 import {
   answerStream,
   scriptedModelClient,
   urlSourcePart,
   type HostedStreamScript,
   type SourcePart,
-} from '../../testing/hosted-search-client';
+} from '../../../../testing/hosted-search-client';
 
-import { EngineFailure, type Engine, type EngineRequest } from './engine';
-import { executeSearchChain } from './chain';
-import { removalFor } from './removal-fixture';
+import { EngineFailure, type Engine, type EngineRequest } from '../../engine';
+import { executeSearchChain } from '../../chain';
+import { removalFor } from '../../removal-fixture';
 import {
   buildClient,
   buildHarness,
-} from '../../testing/anthropic-model-client-fixtures';
-import { createOpenAICodexModelClient } from '../../models/openai-codex-model-client';
-import { createModelClient } from '../../models/model-client-factory';
-import { createOpenAIModelClient } from '../../models/openai-model-client';
-import {
-  HOSTED_SEARCH_INSTRUCTIONS,
-  createModelHostedEngine,
-} from './model-hosted';
+} from '../../../../testing/anthropic-model-client-fixtures';
+import { createOpenAICodexModelClient } from '../../../../models/openai-codex-model-client';
+import { createModelClient } from '../../../../models/model-client-factory';
+import { createOpenAIModelClient } from '../../../../models/openai-model-client';
+import { HOSTED_SEARCH_INSTRUCTIONS, createModelHostedEngine } from './engine';
 
 vi.mock('node:timers/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof TimerPromises>()),

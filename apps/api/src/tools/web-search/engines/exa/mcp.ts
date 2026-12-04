@@ -3,13 +3,13 @@ import {
   type Engine,
   type EngineOutcome,
   type RawResult,
-} from './engine';
-import { type VendorFetch } from './http';
+} from '../../engine';
+import { type VendorFetch } from '../../http';
 import {
   createHostedMcp,
   mcpTextParts,
   type McpCallResult,
-} from './hosted-mcp';
+} from '../../hosted-mcp';
 
 export const EXA_MCP_URL = 'https://mcp.exa.ai/mcp';
 const EXA_MCP_TOOL_NAME = 'web_search_exa';
