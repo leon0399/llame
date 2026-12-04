@@ -12,13 +12,13 @@ import {
   FolderKanbanIcon,
   MonitorIcon,
   ServerIcon,
+  TriangleAlertIcon,
 } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@workspace/ui/components/button";
 import {
   SidebarMenu,
-  SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSkeleton,
@@ -133,30 +133,28 @@ function machineState(machine: MachineResponse | undefined) {
   return machine.status === "online" ? "Online" : "Offline";
 }
 
-/** The Machine's state as a dot and a word; the word carries it for
- *  assistive tech and color blindness. A skeleton while it loads. */
 function MachineStatusBadge({
   state,
+  failure,
   loading,
 }: {
-  state: string;
+  state: ReturnType<typeof machineState>;
+  failure: string | undefined;
   loading: boolean;
 }) {
   if (loading) {
-    return (
-      <SidebarMenuBadge>
-        <Skeleton className="h-3 w-12" />
-      </SidebarMenuBadge>
-    );
+    return <Skeleton className="ml-auto h-3 w-12 shrink-0" />;
   }
 
   return (
-    <SidebarMenuBadge>
-      <span className="flex items-center gap-1.5">
+    <span className="ml-auto flex shrink-0 items-center gap-1.5 text-xs font-medium whitespace-nowrap">
+      {failure ? (
+        <TriangleAlertIcon aria-hidden="true" className="text-destructive" />
+      ) : (
         <span
           aria-hidden="true"
           className={cn(
-            "size-1.5 rounded-full",
+            "size-1.5 shrink-0 rounded-full",
             state === "Online"
               ? "bg-success"
               : state === "Offline"
@@ -164,9 +162,33 @@ function MachineStatusBadge({
                 : "bg-muted-foreground",
           )}
         />
-        {state}
-      </span>
-    </SidebarMenuBadge>
+      )}
+      {state}
+    </span>
+  );
+}
+
+function MachineContactTooltip({
+  machine,
+  failure,
+}: {
+  machine: MachineResponse | undefined;
+  failure: string | undefined;
+}) {
+  return (
+    <TooltipContent side="left">
+      {failure === undefined ? (
+        <LastSeen machine={machine} />
+      ) : (
+        <div className="grid gap-1">
+          <span>{machine?.name}</span>
+          <span>Offline · {failure}</span>
+          <span>
+            <LastSeen machine={machine} />
+          </span>
+        </div>
+      )}
+    </TooltipContent>
   );
 }
 
@@ -186,6 +208,7 @@ function MachineRow({
       : undefined;
 
   const state = machineState(machine);
+  const label = [machineName, state, failure].filter(Boolean).join(", ");
 
   return (
     <SidebarMenuItem>
@@ -193,24 +216,21 @@ function MachineRow({
         <TooltipTrigger
           render={
             <SidebarMenuButton
-              // The state is part of the link's name, not only the badge
-              // beside it, so a screen reader hears "devl, Offline".
-              aria-label={`${machineName}, ${state}`}
+              aria-label={label}
               render={<Link href="/settings" prefetch={false} />}
             />
           }
         >
-          <ServerIcon />
-          <span>{machineName}</span>
+          <ServerIcon aria-hidden="true" />
+          <span className="min-w-0 truncate">{machineName}</span>
+          <MachineStatusBadge
+            state={state}
+            failure={failure}
+            loading={loading}
+          />
         </TooltipTrigger>
-        <TooltipContent side="left">
-          <LastSeen machine={machine} />
-        </TooltipContent>
+        <MachineContactTooltip machine={machine} failure={failure} />
       </Tooltip>
-      <MachineStatusBadge state={state} loading={loading} />
-      {failure === undefined ? null : (
-        <p className="px-2 pb-1 pl-8 text-xs text-destructive">{failure}</p>
-      )}
     </SidebarMenuItem>
   );
 }
