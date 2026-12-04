@@ -12,7 +12,7 @@ import { messages } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { retainedPartsBase64 } from '../media/retained-media';
 import {
-  CONTEXT_ITEM_PRODUCERS,
+  producerRank,
   isContextItemPart,
   type AuthoredContextItemPart,
   type ContextItemPart,
@@ -31,9 +31,7 @@ import {
 const PROMPT_IMPORTS_PRODUCER = 'prompt-imports';
 
 /** Where the producer sits in the rail's fixed precedence. */
-const PROMPT_IMPORTS_RANK = CONTEXT_ITEM_PRODUCERS.indexOf(
-  PROMPT_IMPORTS_PRODUCER,
-);
+const PROMPT_IMPORTS_RANK = producerRank(PROMPT_IMPORTS_PRODUCER);
 
 /**
  * A stored `prompt-imports` item. Its payload is present only when this

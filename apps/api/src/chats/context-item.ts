@@ -41,51 +41,63 @@ export const CONTEXT_ITEM_FORMS = ['notice', 'snapshot', 'checkpoint'] as const;
 export type ContextItemForm = (typeof CONTEXT_ITEM_FORMS)[number];
 
 /**
- * Producers in this revision, in the **fixed precedence order** their items
- * render in. Order is a property of the rail rather than something producers
- * negotiate between themselves; a producer added later is appended here.
+ * Producers in this revision with their rail `order`: items render in
+ * ascending `order`, ties broken by id. Order is a property of the rail rather
+ * than something producers negotiate between themselves. Bands leave room to
+ * insert a producer without renumbering; the gaps carry the reasons below.
+ * - 100s: markers that explain why the previous response stopped. An
+ *   interrupt's notice leads its delivered message; a provider failure follows
+ *   it and precedes job settlement notices.
+ * - 200s: settlement and the continuation, ahead of every other state item.
+ * - 300s: the switch that names the model making the attempt, then a
+ *   Regenerate's disclosure of the calls it discarded, which says what the new
+ *   attempt must not trust.
+ * - 400s: the tool catalog.
+ * - 500s: the Project identity (not a Workspace binding), the Workspace
+ *   snapshot, then the repository state that describes the root it names.
+ * - 600s: the instructions bundle for the paths the model is about to work
+ *   under, ahead of the notices that read like content.
+ * - 700s: the skill catalog precedes the activations it may prompt (D6), then
+ *   prompt imports.
+ * - 800s and 900s: the digest and the temporal anchor, so a turn's new
+ *   context reads before its history.
  */
-export const CONTEXT_ITEM_PRODUCERS = [
-  // An interrupt's notice leads its delivered message: it says the previous
-  // step was cut, before any other item describes the state the model sees.
-  'interrupted',
-  // A provider failure explains why the previous response stopped, after an
-  // interrupt's notice and before job settlement notices.
-  'provider-failure',
-  // A settlement notice follows the interruption and provider-failure markers,
-  // which explain why the previous response stopped, and precedes every other
-  // state description.
-  'job',
-  // The continuation follows settlement notices, then the remaining state items.
-  'compaction',
-  'effective-context-change',
-  // A Regenerate's disclosure of the calls it discarded follows the switch that
-  // names the model making the new attempt, and precedes every other notice
-  // because it says what the new attempt must not trust.
-  'regenerate',
-  'tool-availability',
-  // The selected Project identity and guidance follow the tool catalog it
-  // cannot alter, and precede the Workspace snapshot because the Project
-  // association is not a Workspace binding.
-  'project',
-  'workspace',
-  // The repository state follows the snapshot that names the root it describes
-  // and precedes the instructions bundle for the same root.
-  'git',
-  // The instructions bundle describes the paths the model is about to work
-  // under, so it follows the snapshot that names those paths and precedes the
-  // notices that read like content.
-  'instructions',
-  // The catalog notice precedes the activations it may prompt (D6), and both
-  // precede the digest so a turn's new context reads before its history.
-  'skill-catalog',
-  'skill-activation',
-  'prompt-imports',
-  'recency-digest',
-  'temporal',
+export const CONTEXT_ITEM_RAIL = [
+  { id: 'interrupted', order: 100 },
+  { id: 'provider-failure', order: 110 },
+  { id: 'job', order: 200 },
+  { id: 'compaction', order: 210 },
+  { id: 'effective-context-change', order: 300 },
+  { id: 'regenerate', order: 310 },
+  { id: 'tool-availability', order: 400 },
+  { id: 'project', order: 500 },
+  { id: 'workspace', order: 510 },
+  { id: 'git', order: 520 },
+  { id: 'instructions', order: 600 },
+  { id: 'skill-catalog', order: 700 },
+  { id: 'skill-activation', order: 710 },
+  { id: 'prompt-imports', order: 720 },
+  { id: 'recency-digest', order: 800 },
+  { id: 'temporal', order: 900 },
 ] as const;
 
-export type ContextItemProducer = (typeof CONTEXT_ITEM_PRODUCERS)[number];
+export type ContextItemProducer = (typeof CONTEXT_ITEM_RAIL)[number]['id'];
+
+/** The producer ids in rail order: by `order`, then by id. */
+export const CONTEXT_ITEM_PRODUCERS: ReadonlyArray<ContextItemProducer> =
+  CONTEXT_ITEM_RAIL.toSorted(
+    (left, right) =>
+      left.order - right.order || compareCodePoints(left.id, right.id),
+  ).map((entry) => entry.id);
+
+/**
+ * A producer's index in the rail's precedence, or -1 for a name this revision
+ * does not know, which readers treat as "after ours" so a newer revision's
+ * items keep the position that revision chose.
+ */
+export function producerRank(producer: string): number {
+  return CONTEXT_ITEM_PRODUCERS.findIndex((known) => known === producer);
+}
 
 /** The persisted envelope. Payload validation belongs to each producer. */
 export interface ContextItemPart {

@@ -12,7 +12,7 @@
 import { messages } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import {
-  CONTEXT_ITEM_PRODUCERS,
+  producerRank,
   isContextItemPart,
   type ContextItemPart,
 } from './context-item';
@@ -124,11 +124,11 @@ export function placeAcceptedTurnItems(
   }
 
   for (const item of items) {
-    const rank = CONTEXT_ITEM_PRODUCERS.findIndex(
-      (known) => known === item.data.producer,
+    placed.splice(
+      railInsertionIndex(placed, producerRank(item.data.producer)),
+      0,
+      item,
     );
-
-    placed.splice(railInsertionIndex(placed, rank), 0, item);
   }
 
   return placed;
