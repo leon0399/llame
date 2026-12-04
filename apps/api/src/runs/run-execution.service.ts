@@ -5,8 +5,6 @@ import {
   sweepArtifactDirectories,
 } from '../tools/artifacts';
 
-import { systemReadTool } from '../tools/registry';
-
 import { NativeFilesRepository } from './native-files-repository';
 
 import {
@@ -169,9 +167,6 @@ import { type ProductIdentityReader } from '../instance-config/product-identity'
 
 import { configuredCredentials } from '../instance-config/configured-credentials';
 
-import { runTool } from '../tools/runner';
-import { previewCall } from '../tools/permissions';
-
 import { type AttemptToolBinding } from '../tools/attempt-tool-additions';
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
@@ -181,10 +176,7 @@ import {
   type DerivedDecisionRecord,
 } from '../tools/permissions';
 
-import {
-  ORIGIN_INSTRUCTIONS,
-  type ToolActivityOrigin,
-} from './tool-activity-origin';
+import { type ToolActivityOrigin } from './tool-activity-origin';
 
 import {
   AcceptedTurnPartsRepository,
@@ -359,6 +351,7 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptTelemetry } from './execution/attempt-telemetry';
+import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
 import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
@@ -2055,56 +2048,20 @@ export class RunExecutionService {
     // The tool continuation awaits it, so a failed durable terminal write is
     // surfaced to the stream/worker instead of becoming a detached rejection.
 
-    // Instruction reads go through the same closure as the model's own calls:
-    // reserved before admission, settled through `recordCompleted`, and
-    // carrying the `instructions` origin so abort and finish settlement close
-    // them and the assistant transcript never gains a fabricated tool part.
-    // The attempt-scoped allocator is shared with the accepted-turn load, so
-    // the two never collide in the event log.
-    const readInstructionPage = async (
-      selectorPath: string,
-      canonicalPath?: string,
-    ): Promise<ToolResult> => {
-      const toolCallId = turnInstructions.nextToolCallId();
-      const toolInput = { path: selectorPath };
-      const call = { toolCallId, toolName: 'read', input: toolInput };
-      tools.reserveRequest(call, { origin: ORIGIN_INSTRUCTIONS });
-
-      const result = await runTool(
-        systemReadTool(),
-        toolInput,
-        {
-          ...toolContext,
-          toolCallId,
-          canonicalReadPath: canonicalPath,
-          onDerivedDecision: (decision) =>
-            tools.recordDerivedDecision(toolCallId, decision),
-        },
-        callTimeoutSeconds,
-        (decision) =>
-          tools.admit(
-            call,
-            decision,
-            systemReadTool().classification,
-            ORIGIN_INSTRUCTIONS,
-          ),
-      );
-
-      tools.recordCompleted(call, result);
-
-      return result;
-    };
-
-    const admitsRead = (path: string): boolean =>
-      previewCall(systemReadTool(), { path }, toolContext);
+    const instructionReads = new AttemptInstructionReads({
+      tools,
+      toolContext,
+      turnInstructions,
+      callTimeoutSeconds,
+    });
 
     const inRunProducer = this.beginInRunAttempt(
       input,
       turnInstructions,
       turnGit,
       workspaceRoot,
-      readInstructionPage,
-      admitsRead,
+      instructionReads.readPage,
+      instructionReads.admitsRead,
     );
 
     const toolRunner = new ToolExecution({
