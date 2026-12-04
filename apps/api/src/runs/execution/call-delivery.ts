@@ -62,7 +62,10 @@ export interface CallDeps {
   readonly tools: ToolLifecycle;
   readonly termination: Pick<
     ToolTermination,
-    'unwatchParentAbort' | 'settleOnInterrupt' | 'settleOpenAndDrain'
+    | 'watchParentAbort'
+    | 'unwatchParentAbort'
+    | 'settleOnInterrupt'
+    | 'settleOpenAndDrain'
   >;
   readonly tenantDb: TenantRunner;
   readonly logger: Pick<Logger, 'error'>;

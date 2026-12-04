@@ -8,7 +8,6 @@ import {
 import { NativeFilesRepository } from './native-files-repository';
 
 import {
-  newSegmentControl,
   RunAbortRegistry,
   type RunSegmentRegistrar,
 } from './run-abort-registry';
@@ -101,7 +100,6 @@ import {
 } from '../compaction/compaction.service';
 
 import {
-  estimateModelRequestTokens,
   requestFitsContextWindow,
   resolveCompactionThreshold,
 } from '../compaction/compaction';
@@ -339,7 +337,7 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptTelemetry } from './execution/attempt-telemetry';
-import { assembleCallPorts } from './execution/attempt-call-ports';
+import { AttemptCallStream } from './execution/attempt-call-stream';
 import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
 import {
   buildToolContext,
@@ -349,33 +347,11 @@ import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
 import { StepBoundary } from './execution/step-boundary';
-import { CallFailedSend } from './execution/call-failed-send';
-import type { CallStream, CallStreamOptions } from './execution/call-stream';
-import { ToolExecution, callAbortSignal } from './execution/tool-execution';
-import {
-  CallDelivery,
-  type CallDeps,
-  type CallScope,
-} from './execution/call-delivery';
-import { CallSendSettlement } from './execution/call-send-settlement';
+import { ToolExecution } from './execution/tool-execution';
+import { type CallDeps } from './execution/call-delivery';
 import { ProgressLog } from './execution/progress-log';
 import { ToolLifecycle } from './execution/tool-lifecycle';
 import { ToolTermination } from './execution/tool-termination';
-import {
-  handleModelCallError,
-  rethrowCredentialStoreError,
-} from './execution/model-call-error';
-import { finishModelCall } from './execution/model-call-finish';
-import {
-  streamReasoningDelta,
-  streamTextDelta,
-} from './execution/model-call-deltas';
-import { startModelStep } from './execution/model-call-step-start';
-import {
-  refuseToolCall,
-  requestToolCall,
-} from './execution/model-call-tool-calls';
-import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -744,8 +720,6 @@ class DigestConsentWithdrawnError extends Error {
     this.name = 'DigestConsentWithdrawnError';
   }
 }
-
-function noop(): void {}
 
 /** What a step end finds, or nothing: the Run's own record decides (D3). */
 export type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
@@ -1764,12 +1738,9 @@ export class RunExecutionService {
       effectivePermissionMode,
       wakeCompaction,
       workspaceRoot,
-      workspaceMcpKey,
       media,
       prepared,
       attemptContext,
-      compactionStartedThisAttempt,
-      compactionThreshold,
       turnInstructions,
       turnGit,
     } = execution;
@@ -1783,7 +1754,7 @@ export class RunExecutionService {
     const { input, effort, attemptId } = attempt;
 
     const { client } = input;
-    const { system, messages, tools: executableTools } = prepared;
+    const { messages, tools: executableTools } = prepared;
 
     const boundExecutables = new Map<string, AttemptToolBinding>(
       executableTools.map(({ declaration, executor, server }) => [
@@ -1902,8 +1873,7 @@ export class RunExecutionService {
       state,
     });
 
-    const { maxStepsPerRun, callTimeoutSeconds } =
-      this.instanceConfig.config.tools;
+    const { callTimeoutSeconds } = this.instanceConfig.config.tools;
 
     // The step cap actually reached, or `null` when no cap is configured (the
     // opt-in default) or none was reached — the value both cap reporting paths
@@ -1993,11 +1963,6 @@ export class RunExecutionService {
       ]),
     );
 
-    const hasTools = Object.keys(toolSet).length > 0;
-
-    // Each model call of the attempt is one `streamText` (the segment's first,
-    // and one more whenever a step end found nothing left to deliver), so the
-    // abort listener and the workspace hold belong to the call.
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
@@ -2061,300 +2026,7 @@ export class RunExecutionService {
       },
     };
 
-    const callStream: CallStream = async (
-      callMessages: typeof messages,
-      stepBase: number,
-      options: CallStreamOptions = {},
-    ): Promise<AttemptRun> => {
-      const {
-        requestRetriesUsed = 0,
-        skipInitialContextPreparation = false,
-        pendingFailedSend,
-      } = options;
-
-      const partsBefore = state.collector.parts().length;
-
-      // A new call is a new send: the anchor of its first step, its failure,
-      // and its cut all start over, while the collector keeps the cut the
-      // previous call left.
-      state.clearCutAnchor();
-      state.clearSendFailure();
-      state.clearFailedSendCut();
-      state.clearFailedStepBoundary();
-      state.oweCut(pendingFailedSend?.cut);
-
-      termination.watchParentAbort();
-
-      state.holdWorkspaceAttempt(
-        this.attemptWorkspace.beginWorkspaceAttempt(
-          input.chatId,
-          workspaceMcpKey,
-        ),
-      );
-
-      // This call's segment controller: the run-control listener aborts it on an
-      // owner interrupt while the call is in flight (run-steering D7).
-      const callControl =
-        this.segmentAborts?.beginSegment(input.runId, attemptId) ??
-        newSegmentControl();
-
-      const callSegment = callControl.abort;
-
-      const callState = new CallState(
-        stepBase,
-        skipInitialContextPreparation,
-        callControl,
-      );
-
-      tools.bindCall(callState);
-      state.clearInterruptOutcome();
-      const callSignal = callAbortSignal(input.abortSignal, callSegment.signal);
-
-      const onInterrupt = () => {
-        // The yield comes first, so a host command returns before the
-        // settlement waits for it.
-        callControl.yield.abort();
-        termination.settleOnInterrupt().catch(noop);
-      };
-
-      callSegment.signal.addEventListener('abort', onInterrupt, { once: true });
-
-      const closeSegment = () => {
-        callSegment.signal.removeEventListener('abort', onInterrupt);
-        this.segmentAborts?.endSegment(input.runId, callControl);
-      };
-
-      const callScope: CallScope = {
-        callState,
-        callMessages,
-        stepBase,
-        partsBefore,
-        callSignal,
-        closeSegment,
-        callStream,
-      };
-
-      const delivery = new CallDelivery(callDeps, callScope);
-
-      const sendSettlement = new CallSendSettlement(
-        callDeps,
-        callScope,
-        delivery,
-      );
-
-      const callFailedSend = new CallFailedSend(callDeps, callScope, delivery);
-
-      state.recordStopCause(undefined);
-
-      try {
-        // A steer that was admitted before this call began has no segment to
-        // signal, so the call reads the pending item itself (level trigger).
-        if (
-          this.segmentAborts !== undefined &&
-          state.quotaRequest === undefined
-        ) {
-          const pending = await this.tenantDb.runAs(input.userId, (tx) =>
-            new ChatDeliveriesRepository(tx).hasPendingSteering(
-              input.chatId,
-              input.userId,
-            ),
-          );
-
-          if (pending) callControl.yield.abort();
-        }
-
-        if (!hasTools) {
-          progress.flushDeltas();
-          state.setStepNumber(stepBase);
-          state.step.recordStartSequence(
-            await progress.persistStepStartSequence(),
-          );
-          state.checkpointStep(partsBefore);
-          state.step.recordModelOutputStart(partsBefore);
-        }
-
-        const call = {
-          messages: callMessages,
-          stepBase,
-          signal: callSignal,
-          stepsStarted: () => callState.stepsStarted,
-          closeSegment,
-          setNextCall: (next: AttemptRun['nextCall']) => {
-            callState.setNextCall(next);
-          },
-          responseMessages: async () => (await result.response).messages,
-          deliverAtBoundary: delivery.deliverAtBoundary,
-          continueAfterWait: delivery.continueAfterWait,
-          decideFailedSend: callFailedSend.decideFailedSend,
-          settlePendingAbort: sendSettlement.settlePendingAbort,
-          recoverSupersededSend: sendSettlement.recoverSupersededSend,
-          suspendQuotaSend: sendSettlement.suspendQuotaSend,
-        };
-
-        const result = client.streamText({
-          onRetry: async (retry) => {
-            progress.persistReasoning(progress.reasoningDeltas.flush());
-            state.markSendDiscarded();
-            progress.persistDelta(progress.deltas.flush());
-            progress.persistFencedModelEvent('model.retrying', retry);
-            await state.deltaWrites;
-
-            if (state.progressWriteFailed) {
-              throw new Error(
-                'Failed to persist the model retry before its delay.',
-              );
-            }
-          },
-          onRequestUsage: (usage, requestGenerationMs) => {
-            const firstReceipt = requestUsageReceipts.length === 0;
-            requestUsageReceipts.push(usage);
-
-            if (
-              firstReceipt &&
-              compactionStartedThisAttempt &&
-              (usage.inputTokens ??
-                estimateModelRequestTokens({
-                  system,
-                  messages: state.step.boundaryMessages,
-                  toolDeclarations: prepared.toolDeclarations,
-                  ...(state.step.progressCheckMedia !== undefined && {
-                    media: state.step.progressCheckMedia,
-                  }),
-                })) >= compactionThreshold
-            ) {
-              progress.disableAutomaticCompaction();
-            }
-
-            state.addGenerationMs(requestGenerationMs);
-          },
-          system,
-          messages: callMessages,
-          requestRetriesUsed,
-          // The failed send's class: the first send waits its retry delay with
-          // the carried count, and fails at the cap (D4). A call that continues
-          // a withdrawn interrupt carries only the cut it owes.
-          ...(pendingFailedSend?.failure !== undefined && {
-            pendingFailure: pendingFailedSend.failure,
-          }),
-          // The Run learns of a started-call failure while its calls run (D1).
-          onSendFailed: attemptFailedSend.noteSendFailure,
-          chat: { id: input.chatId, lane: 'main' },
-          abortSignal: callSignal,
-          media,
-          reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
-          // Absent → no provider option at all, leaving the provider default.
-          ...(effort !== undefined && { effort }),
-          // Tool loop: pass the pre-filtered set + the operator step cap.
-          // Absent when no tool is available → the answer-only single-
-          // generation path (today's pre-tool-loop behavior).
-          ...(hasTools && {
-            tools: toolSet,
-            onToolSet: (record) => toolRunner.bindToolRecord(record),
-            // A continuation inside a segment gets what the earlier calls left.
-            maxSteps:
-              maxStepsPerRun === null
-                ? null
-                : Math.max(
-                    0,
-                    maxStepsPerRun -
-                      stepBase -
-                      stepBudgetOffset -
-                      wakeStepOffset,
-                  ),
-            stopWhenExtra: stepBoundary.stopWhenExtra,
-            onStepStart: (step) =>
-              startModelStep(state, callState, ports.stepStartPorts, step),
-            // Fires once, the moment the model client disables tools for
-            // the next step because maxStepsPerRun tool-requesting steps
-            // already ran (D6) — record it as a distinct run event; the
-            // cap-marker PART is persisted in onFinish once the run
-            // actually completes (a run that errors mid-loop after
-            // capping does not claim to have "completed with the cap").
-            onCapReached: () => {
-              if (state.cappedAt !== null) return;
-              state.recordStepCap(maxStepsPerRun);
-              progress.enqueueEvent('run.step_cap_reached', {
-                stepsUsed: maxStepsPerRun,
-                maxSteps: maxStepsPerRun,
-              });
-            },
-            // A tool call the model requested but that never passed the
-            // gate/schema check (unlisted/non-read_only/hallucinated name,
-            // or schema-invalid args) — recorded for durability/UI
-            // visibility (D3/D6 "recorded, non-fatal tool error"). No
-            // 'tool.started' event: the call never genuinely ran.
-            onUnavailableToolCall: (event) =>
-              refuseToolCall(ports.toolsPort, event),
-          }),
-          // The call's opaque metadata, held before the call can execute or be
-          // refused, and copied to its `tool.requested` event and stored part
-          // (design A7).
-          onToolCallMetadata: (toolCallId, providerMetadata) => {
-            tools.holdProviderMetadata(toolCallId, providerMetadata);
-          },
-          onToolCall: (toolCall) => requestToolCall(ports.toolsPort, toolCall),
-          onTextDelta: (text, partId, providerMetadata) =>
-            streamTextDelta(state, ports.deltaPorts, {
-              text,
-              partId,
-              providerMetadata,
-            }),
-          onReasoningDelta: (text, partId, providerMetadata) =>
-            streamReasoningDelta(state, ports.deltaPorts, {
-              text,
-              partId,
-              providerMetadata,
-            }),
-          onError: (event) =>
-            handleModelCallError(state, ports.errorDeps, call, event),
-          onFinish: (event) =>
-            finishModelCall(state, ports.finishDeps, call, event),
-        });
-
-        return { result, nextCall: () => callState.nextCall() };
-      } catch (error) {
-        state.endWorkspaceAttempt();
-        termination.unwatchParentAbort();
-        closeSegment();
-
-        // A synchronous throw can happen before stream callbacks exist, so
-        // settle the Run here rather than leave it for the deadman sweep.
-        await this.attemptSettlement.settleIfAborted(input, attemptId);
-
-        if (state.progressWriteFailed) {
-          await this.attemptSettlement.settleProgressWriteFailure({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error'),
-          });
-
-          throw error;
-        }
-
-        if (error instanceof ProviderFailure && !callSignal?.aborted) {
-          const switched = await attemptModelSwitch.switchProviderFailure(
-            error,
-            state.collector.parts(),
-            state.owedCut?.superseded,
-          );
-
-          if (switched !== undefined) return switched;
-        }
-
-        rethrowCredentialStoreError(error);
-
-        await this.attemptSettlement.failSynchronousThrow(
-          input,
-          attemptId,
-          error,
-        );
-
-        throw error;
-      }
-    };
-
-    const ports = assembleCallPorts({
+    const callStream = new AttemptCallStream({
       callDeps,
       noteOutputDelta,
       toolRunner,
@@ -2364,10 +2036,13 @@ export class RunExecutionService {
       inRunProducer,
       storeInRunSnapshot: (parts, superseded) =>
         this.storeInRunSnapshot(input, attemptId, parts, superseded),
-      callStream,
+      toolSet,
+      requestUsageReceipts,
+      attemptWorkspace: this.attemptWorkspace,
+      segmentAborts: this.segmentAborts,
     });
 
-    return callStream(messages, 0, {
+    return callStream.start(messages, 0, {
       skipInitialContextPreparation: attempt.quotaWake,
     });
   }
