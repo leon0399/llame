@@ -235,9 +235,14 @@ export class AttemptCallStream {
     options: CallStreamOptions,
   ): Promise<AttemptRun> {
     const { scope, control } = opened;
-    const { client } = this.#deps.callDeps.input;
+    const { callDeps, segmentAborts } = this.#deps;
+    const { client } = callDeps.input;
 
-    await this.#yieldWhenSteered(control);
+    if (
+      segmentAborts !== undefined &&
+      callDeps.state.quotaRequest === undefined
+    )
+      await this.#yieldWhenSteered(control);
 
     if (!this.#hasTools) await this.#startStepless(scope);
 
@@ -251,10 +256,8 @@ export class AttemptCallStream {
   // A steer that was admitted before this call began has no segment to
   // signal, so the call reads the pending item itself (level trigger).
   async #yieldWhenSteered(control: SegmentControl): Promise<void> {
-    const { callDeps, segmentAborts } = this.#deps;
-    const { state, tenantDb, input } = callDeps;
-
-    if (segmentAborts === undefined || state.quotaRequest !== undefined) return;
+    const { callDeps } = this.#deps;
+    const { tenantDb, input } = callDeps;
 
     const pending = await tenantDb.runAs(input.userId, (tx) =>
       new ChatDeliveriesRepository(tx).hasPendingSteering(
