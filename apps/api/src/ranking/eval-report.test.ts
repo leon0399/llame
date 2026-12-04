@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { evaluateCase } from './eval-report';
-import { type RankingCase } from './fixtures';
+import { type RankingCase } from './recorded-answers/fixtures';
 
 const rankingCase: RankingCase = {
   name: 'demo',

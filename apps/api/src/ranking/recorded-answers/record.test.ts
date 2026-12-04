@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   type CandidateJudgement,
   type JudgeCandidatesInput,
-} from '../decisions/decisions.service';
+} from '../../decisions/decisions.service';
 import { type RankingCase, type RecordedAnswer } from './fixtures';
 import {
   fileSink,
@@ -17,7 +17,7 @@ import {
   reversedVariant,
   selectModels,
 } from './record';
-import { GREP_RERANK_RUBRIC, WEB_SEARCH_RERANK_RUBRIC } from './rubrics';
+import { GREP_RERANK_RUBRIC, WEB_SEARCH_RERANK_RUBRIC } from '../rubrics';
 
 const grepCase: RankingCase = {
   name: 'case-a',

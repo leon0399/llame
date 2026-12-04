@@ -1,5 +1,8 @@
 import { ndcgAtK, reciprocalRank } from '../search/core';
-import { type RankingCase, type RecordedAnswer } from './fixtures';
+import {
+  type RankingCase,
+  type RecordedAnswer,
+} from './recorded-answers/fixtures';
 import { orderByScores } from './rank-cards';
 
 export type EvalRow = {
