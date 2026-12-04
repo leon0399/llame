@@ -17,15 +17,7 @@ import {
 
 import { type DeliveredBoundary } from './segment-delivery';
 
-import { effortFor } from '../models/model-selection';
-
-import {
-  afterLastToolPart,
-  deliverModelSwitch,
-  failureTimingOf,
-  partsKeptBySwitch,
-  startsFailoverSegment,
-} from './model-switch';
+import { startsFailoverSegment } from './model-switch';
 
 import { machineAttemptKey } from './machine-attempt';
 
@@ -48,8 +40,6 @@ import { type LanguageModelUsage, type ModelMessage, type ToolSet } from 'ai';
 
 import { compareCodePoints } from '../canonical-json';
 
-import { errorMessageWithoutParams, loggableError } from '../db/loggable-error';
-
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 
 import {
@@ -64,8 +54,6 @@ import {
 } from '../db/schema';
 
 import {
-  isReasoningPart,
-  isTextPart,
   projectStoredReplyParts,
   type ModelRequestContext,
   type MessagePart,
@@ -153,8 +141,6 @@ import {
   type AuthoredContextItemPart,
 } from '../chats/context-item';
 
-import { createProviderFailureItem } from '../chats/provider-failure-notice';
-
 import {
   continueStateFromEvents,
   continueStepOffset,
@@ -172,11 +158,7 @@ import {
   resetRunningReply,
 } from './execution/reset-running-reply';
 
-import {
-  turnStatusForTerminalRun,
-  type AssistantTurnTelemetry,
-  type AssistantTurnWrite,
-} from './run-reply-finalizer';
+import { type AssistantTurnTelemetry } from './run-reply-finalizer';
 
 import {
   InstanceConfigService,
@@ -219,11 +201,6 @@ import {
 import { MachinesService } from '../machines/machines.service';
 
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
-
-import {
-  toolTerminationMessage,
-  toolTerminationResult,
-} from './tool-settlement';
 
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 
@@ -270,8 +247,6 @@ import {
   ModelContextExecutionError,
 } from './model-context-errors';
 
-import { modelRequestFailure } from './model-request-failure';
-
 import {
   type AttemptToolCatalog,
   type SystemPromptReceiptInput,
@@ -316,7 +291,7 @@ import {
   type WorkspaceRootCell,
 } from '../machines/workspace-path';
 
-import { isTerminalRunStatus, type TerminalRunStatus } from './run-status';
+import { isTerminalRunStatus } from './run-status';
 
 import { RunDispatchService, type RunDispatcher } from './run-dispatch.service';
 
@@ -340,10 +315,6 @@ import {
   quotaWaitCutFromEvents,
   type QuotaRequestState,
 } from './quota-wake-projection';
-
-import { MAX_SENDS, retryable } from '../models/request-retry-policy';
-
-import { WAIT_NOT_STARTED } from './run-wait-suspension';
 
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 
@@ -387,10 +358,14 @@ import { requestMessages } from './execution/request-messages';
 import {
   NATIVE_MUTATION_ABORT_REASON,
   abortedRunMessage,
-  expiredRunMessage,
   classifyAbortedRun,
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
+import { AttemptFailedSend } from './execution/attempt-failed-send';
+import { AttemptModelSwitch } from './execution/attempt-model-switch';
+import { StepBoundary } from './execution/step-boundary';
+import { CallFailedSend } from './execution/call-failed-send';
+import type { CallStream, CallStreamOptions } from './execution/call-stream';
 import { ToolExecution, callAbortSignal } from './execution/tool-execution';
 import {
   CallDelivery,
@@ -768,21 +743,6 @@ export type AttemptRun = {
   nextCall: () => Promise<AttemptRun> | undefined;
 };
 
-/** What a send that failed after its started calls hands the next call. */
-export type PendingFailedSend = {
-  readonly failure?: ProviderFailure;
-  readonly cut?: FailedSendCut;
-};
-
-/** Starts one model call of the attempt; the continuations of a call re-enter it. */
-export type CallStream = (
-  callMessages: PreparedExecutionContext['messages'],
-  stepBase: number,
-  requestRetriesUsed?: number,
-  skipInitialContextPreparation?: boolean,
-  pendingFailedSend?: PendingFailedSend,
-) => Promise<AttemptRun>;
-
 /**
  * The dispatch found a cancellation recorded on the Run: no request of this
  * attempt goes out. The dispatch transaction rolls back on it.
@@ -804,7 +764,7 @@ class DigestConsentWithdrawnError extends Error {
 function noop(): void {}
 
 /** What a step end finds, or nothing: the Run's own record decides (D3). */
-type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
+export type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
 
 /**
  * The decided cause of a failed step's boundary: the Run's own record, or the
@@ -812,40 +772,11 @@ type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
  */
 export type FailedStepCause = StepEndSignal | 'compact';
 
-/** The status a failed send's Run ends with: a completed Run never failed. */
-type FailedSendStatus = Exclude<TerminalRunStatus, 'completed'>;
-
 /** The cut a failed send leaves: its window, and the notice to store (D3). */
 export type FailedSendCut = {
   readonly superseded: SupersededModelOutput;
   readonly notice: AuthoredContextItemPart;
 };
-
-/**
- * The result of a `wait` call whose send failed after a started call (A7): the
- * wait never opened, so the Run does not suspend for it.
- */
-const FAILED_WAIT_RESULT: ToolResult = {
-  status: 'error',
-  type: 'cancelled',
-  message: WAIT_NOT_STARTED,
-};
-
-/**
- * Whether the failed send's request continues under the shared count (D4): a
- * send is left before the cap, and the shipped in-process rule retries this
- * class now — a quota or rate limit within a minute counts as one.
- */
-function continuesFailedSend(failure: ProviderFailure): boolean {
-  return (
-    failure.sends !== undefined &&
-    failure.sends < MAX_SENDS &&
-    retryable(failure, Date.now())
-  );
-}
-
-/** The empty command set of an automatic compaction a failed step owes. */
-const OWED_AUTOMATIC_COMPACTION: CompactionSet = { ids: [], focus: null };
 
 /**
  * The closing reply a woken cut leaves: a boundary delivery that measured
@@ -2188,202 +2119,21 @@ export class RunExecutionService {
       attemptSettlement: this.attemptSettlement,
       runSettlement: this.runSettlement,
       buildAssistantTelemetry,
-      applyFailedSendCut: () => applyFailedSendCut(),
+      applyFailedSendCut: () => attemptFailedSend.applyFailedSendCut(),
       recordInterruptedMcpResult: (toolCallId, result) =>
         this.recordInterruptedMcpResult(input, toolCallId, result),
     });
 
-    // --- A send that broke after a started tool call (design D1-D3) ---
-    // `callStream` resets these per call. The cut is applied once per failed
-    // send, so the abort and finish writers cannot cut twice.
-
-    /**
-     * Records a send that failed after it streamed its complete tool-call part
-     * (D1), while the send's calls still run. A send without such a part, and
-     * a failure that arrives before this step's first call, keep the shipped
-     * retry and failure paths.
-     */
-    const noteSendFailure = (error: unknown): void => {
-      if (!(error instanceof ProviderFailure) || !error.toolCallStarted) return;
-
-      if (state.cutAnchor === undefined) return;
-
-      state.recordSendFailure({
-        failure: error,
-        step: state.currentStepNumber,
-        anchor: state.cutAnchor,
-      });
-    };
-
-    /**
-     * Captures the cut anchor of a just-arrived complete tool-call part (D3):
-     * both delta buffers flush first, so a short text prefix before the call
-     * stays outside the cut, and the sequence read queues behind every event
-     * written so far, exactly as `persistStepStartSequence` does.
-     */
-    const persistCutAnchor = (): void => {
-      progress.flushDeltas();
-      // The call is a structurally distinct part, so the text the send
-      // streams after it is a new part even under the id the wire kept (D3).
-      state.cursors.endTextPart();
-
-      // Only the output parts the reply held: a call settled later takes its
-      // placeholder's slot in place, so a full count would move the boundary.
-      const keptOutput = state.collector
-        .parts()
-        .filter((part) => isTextPart(part) || isReasoningPart(part)).length;
-
-      let sequence = 0;
-
-      const read = progress.queueNextSequence('cut anchor', (next) => {
-        sequence = next;
-      });
-
-      state.recordCutAnchor({
-        sequence: read.then(() => sequence),
-        keptOutput,
-      });
-    };
-
-    /**
-     * The cut of the failed send (D3/D6): drops the text and reasoning it
-     * streamed after its last complete tool-call part, keeps its tool parts,
-     * and stores the `provider-failure` notice directly after the last of them.
-     * Applied at most once per send; every writer that persists the reply
-     * awaits it first.
-     */
-    const applyFailedSendCut = async (): Promise<FailedSendCut | undefined> => {
-      // No failure of this call: a cut an earlier call still owes is the one
-      // every writer of this reply names.
-      if (state.sendFailure === undefined) return state.owedCut;
-
-      if (state.failedSendCut !== undefined) return state.failedSendCut;
-
-      const { failure, step, anchor } = state.sendFailure;
-      const fromSequence = await anchor.sequence;
-
-      // A failed progress write settles the Run through its shipped path.
-      if (state.progressWriteFailed) return undefined;
-
-      // Keep the output the send streamed through its last complete call: the
-      // first parts its anchor counted, since text and reasoning only ever
-      // append. Every other part — calls, context items — is kept regardless
-      // of where a later settled call placed it.
-      let outputSeen = 0;
-
-      const kept = state.collector.parts().filter((part) => {
-        if (!isTextPart(part) && !isReasoningPart(part)) return true;
-        outputSeen += 1;
-
-        return outputSeen <= anchor.keptOutput;
-      });
-
-      const notice = createProviderFailureItem({
-        runId: input.runId,
-        failureClass: failure.code,
-      });
-
-      const toolEnd = afterLastToolPart(kept);
-
-      state.resetCollector();
-      state.collector.seed([
-        ...kept.slice(0, toolEnd),
-        notice,
-        ...kept.slice(toolEnd),
-      ]);
-      // The failed send reported no usage, so the reply is not complete.
-      state.markSendDiscarded();
-      state.recordFailedSendCut({
-        superseded: { fromSequence, step: stepOffset + step },
-        notice,
-      });
-
-      return state.failedSendCut;
-    };
-
-    /**
-     * Ends the Run an `onError` error that is not the failed send itself
-     * leaves: it settles the open calls, keeps the cut and the notice of an
-     * earlier failed send, and writes the reply with the terminal events (D6).
-     */
-    const settleErrorOutcome = async (
-      error: unknown,
-      status: FailedSendStatus,
-      assistantTelemetry: AssistantTurnTelemetry,
-      progressFailureTelemetry: AssistantTurnTelemetry,
-    ): Promise<void> => {
-      // A stalled model stream is a model-level failure, not an abort: it
-      // ends the run terminally `failed` under its own error code so the
-      // cause survives on the run and its event (the same treatment
-      // `outcome_unknown` gets), and the job succeeds without a retry.
-      const failure = modelRequestFailure(error);
-
-      const message =
-        status === 'expired'
-          ? expiredRunMessage(input.abortSignal)
-          : errorMessageWithoutParams(error);
-
-      // Settle before reading parts: a call still open here was rendered as
-      // running live, and an unsettled part is filtered out of history — so
-      // without this the live view and the reload disagree.
-      if (
-        !(await termination.settleOpenAndDrain(
-          status,
-          progressFailureTelemetry,
-        ))
-      )
-        return;
-
-      // A reply this error ends still keeps the cut and the notice of an
-      // earlier failed send, and names the cut (D6).
-      const cut = await applyFailedSendCut();
-
-      // One record for the payload and the error: both name the same cause.
-      const failureDetails = {
-        message,
-        ...(status === 'failed' && {
-          code: failure.code,
-          ...(failure.resetsAt !== undefined && {
-            resetsAt: failure.resetsAt,
-          }),
-          // The owner's next-candidate switch ends its hold at this hint.
-          ...(failure.hintMs !== undefined && { hintMs: failure.hintMs }),
-        }),
-      };
-
-      const turn: AssistantTurnWrite = {
-        chatId: input.chatId,
-        inReplyTo: input.userMessage.id,
-        // Same "show what the user actually saw" honesty as streamedText:
-        // reasoning and any tool activity that happened before the
-        // abort/error are kept too, not silently dropped while the partial
-        // answer survives. No cap notice here — the run didn't complete (see
-        // onFinish), so it can't claim "answered at cap".
-        parts: state.collector.parts(),
-        telemetry: assistantTelemetry,
-      };
-
-      const finish = await this.runSettlement.finishRun({
-        userId: input.userId,
-        runId: input.runId,
-        status,
-        attemptId,
-        modelCompleted: {
-          finishReason: null,
-          telemetry: assistantTelemetry,
-        },
-        runPayload: { status, ...failureDetails },
-        error: failureDetails,
-        assistantTurn: turn,
-        superseded: cut?.superseded,
-      });
-
-      await this.postTurnWork.afterAssistantTurn(
-        finish.assistantMessage,
-        input.userId,
-        turn.telemetry,
-      );
-    };
+    const attemptFailedSend = new AttemptFailedSend({
+      state,
+      progress,
+      input,
+      attemptId,
+      stepOffset,
+      termination,
+      runSettlement: this.runSettlement,
+      postTurnWork: this.postTurnWork,
+    });
 
     // Set only when a parent abort lands while at least one tool call is open.
     // The tool continuation awaits it, so a failed durable terminal write is
@@ -2473,300 +2223,47 @@ export class RunExecutionService {
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
-    const automaticCompactionDueAtBoundary = async (): Promise<boolean> => {
-      const projectedParts = state.collector
-        .parts()
-        .slice(state.step.resultStart);
+    const stepBoundary = new StepBoundary({
+      state,
+      progress,
+      tools,
+      input,
+      attemptId,
+      stepOffset,
+      execution,
+      requestUsageReceipts,
+      compactableRange,
+      tenantDb: this.tenantDb,
+      compactionTrigger: this.compactionTrigger,
+      runSuspension: this.runSuspension,
+    });
 
-      return this.compactionTrigger.automaticCompactionDueAtBoundary({
-        hasBoundary:
-          state.step.toolsCompleted > 0 &&
-          !state.automaticCompactionDisabled &&
-          compactableRange,
-        replyParts: projectedParts,
-        // A failed send reports no usage, so the last receipt is an earlier
-        // request's and cannot measure this step's request (D4).
-        latestRequestContextTokens:
-          state.sendFailure === undefined
-            ? requestUsageReceipts.at(-1)?.inputTokens
-            : undefined,
-        requestMessages: state.step.boundaryMessages,
-        system,
-        toolDeclarations: prepared.toolDeclarations,
-        thresholdTokens: compactionThreshold,
-        client,
-        media,
-      });
-    };
-
-    const suspendedByThisAttempt = async (tx: Db): Promise<boolean> => {
-      const events = await new RunEventsRepository(tx).listByRunId(
-        input.runId,
-        input.userId,
-        { eventTypes: ['run.suspended'], attemptId, limit: 1 },
-      );
-
-      return events.length !== 0;
-    };
-
-    // The suspension belongs to this attempt even if a waker already queued
-    // or claimed the Run again.
-    const resolveStepEndSignal = async (): Promise<StepEndSignal> =>
-      retryRunTransaction(() =>
-        this.tenantDb.runAs(input.userId, async (tx) => {
-          if (await suspendedByThisAttempt(tx)) return 'suspend';
-
-          return new ChatDeliveriesRepository(tx).stepEndSignal({
-            runId: input.runId,
-            chatId: input.chatId,
-            userId: input.userId,
-          });
-        }),
-      );
-
-    /**
-     * The cause a step end records: the Run's own signal, or the compaction
-     * the step owes when nothing outranks it (D1/D4). A cancellation or
-     * suspension outranks the compaction, and a spent boundary leaves the
-     * cause undefined.
-     */
-    const resolveBoundaryCause = async (): Promise<FailedStepCause> => {
-      const signal = await resolveStepEndSignal();
-
-      if (
-        signal === 'cancel' ||
-        signal === 'suspend' ||
-        !(await automaticCompactionDueAtBoundary())
-      )
-        return signal;
-
-      state.recordAutomaticCompactionAtBoundary();
-
-      return signal ?? 'compact';
-    };
-
-    /**
-     * The boundary cause of a step whose send failed after a started call,
-     * decided once (D1/D4): the SDK asks `stopWhenExtra` after a started call
-     * settles, but a `wait` call has no output, so the loop ends without asking
-     * and `onFinish` computes the same cause here.
-     */
-    const resolveFailedStepBoundary = async (): Promise<FailedStepCause> => {
-      return state.settleFailedStepBoundary(resolveBoundaryCause);
-    };
-
-    const stopWhenExtra = async (): Promise<boolean> => {
-      // A failed step ends the SDK loop with its own cause: the delivery,
-      // cancellation, suspension, and compaction checks keep their shipped
-      // meaning, `stopCause` is left alone, and no quota recovery is recorded
-      // (the counts carry over, D1).
-      if (state.sendFailure !== undefined) {
-        state.recordFailedStepBoundary(await resolveBoundaryCause());
-
-        return true;
-      }
-
-      await progress.recordQuotaRecovery('completed');
-      state.recordStopCause(await resolveBoundaryCause());
-
-      return state.stopCause !== undefined;
-    };
-
-    const suspendPendingWait = async (
-      telemetry: AssistantTurnTelemetry,
-    ): Promise<'suspended' | 'cancelled' | 'ready'> => {
-      if (
-        !state.pendingWait ||
-        state.waitRequest === undefined ||
-        tools.isSettled(state.waitRequest.toolCallId)
-      )
-        return 'ready';
-
-      const request = state.waitRequest;
-      const open = tools.openCall(request.toolCallId);
-
-      const suspension = await this.runSuspension.waitService().suspend({
-        runId: input.runId,
-        chatId: input.chatId,
-        userId: input.userId,
-        attemptId,
-        ...request,
-        parts: state.collector.parts(),
-        steps: {
-          [request.toolCallId]:
-            open?.step ?? stepOffset + state.currentStepNumber,
-        },
-        telemetry,
-      });
-
-      if (suspension.kind === 'suspended') return 'suspended';
-
-      if (suspension.cause === 'cancelled') return 'cancelled';
-
-      await tools.completePendingWait(request, suspension.cause);
-
-      return 'ready';
-    };
-
-    const commitModelSwitch = async (switching: {
-      failure: ProviderFailure;
-      parts: Array<MessagePart>;
-      superseded?: SupersededModelOutput;
-      modelId: string;
-      toModel: SystemModelCatalogEntry;
-      toEffort: string | null;
-    }): Promise<AttemptRun | undefined> => {
-      const telemetry = buildAssistantTelemetry(null, 'error');
-
-      const switched = await retryRunTransaction(() =>
-        this.tenantDb.runAs(input.userId, (tx) =>
-          deliverModelSwitch(tx, {
-            delivery: {
-              run: { runId: input.runId, userId: input.userId },
-              attemptId,
-              modelCompleted: { finishReason: null, telemetry },
-              live: {
-                chatId: input.chatId,
-                inReplyTo: input.userMessage.id,
-                parts: switching.parts,
-                telemetry,
-              },
-              models: this.instanceConfig.config.models,
-              deadWorkerAfterSeconds: workerDeadAfterSeconds(
-                this.instanceConfig.config,
-              ),
-              ...(switching.superseded !== undefined && {
-                superseded: switching.superseded,
-              }),
-            },
-            fromModel: this.models.validateModelSelection(switching.modelId),
-            toModel: switching.toModel,
-            toEffort: switching.toEffort,
-            failureClass: switching.failure.code,
-            origin: 'policy',
-            failureTiming: failureTimingOf(switching.failure),
-          }),
-        ),
-      );
-
-      if (switched === undefined) return undefined;
-
-      await this.postTurnWork.afterAssistantTurn(
-        switched.closedReply,
-        input.userId,
-        telemetry,
-      );
-
-      return await startDelivered(
-        {
-          kind: 'delivered',
-          cause: 'failover',
-          attemptId: switched.attemptId,
-          message: switched.message,
-          closedReply: switched.closedReply,
-        },
-        {
-          client: this.models.createClient(switching.toModel.id),
-          effort: switching.toEffort ?? undefined,
-        },
-      );
-    };
-
-    const persistOwedSwitchCut = async (
-      superseded: SupersededModelOutput | undefined,
-    ): Promise<boolean> => {
-      if (
-        state.owedCut !== undefined &&
-        superseded !== state.owedCut.superseded
-      ) {
-        progress.persistFencedModelEvent(
-          'model.superseded',
-          state.owedCut.superseded,
-        );
-        await state.deltaWrites;
-      }
-
-      return !state.progressWriteFailed;
-    };
-
-    const switchProviderFailure = async (
-      failure: ProviderFailure,
-      parts: Array<MessagePart>,
-      superseded?: SupersededModelOutput,
-      afterCut = false,
-    ): Promise<AttemptRun | undefined> => {
-      const modelId = input.client.model;
-
-      const target = await this.decideModelSwitch({
-        selector: attempt.selector,
-        modelId,
-        origin,
-        failure,
-        quotaRequest: state.quotaRequest,
-        afterCut,
-      });
-
-      if (target === undefined) return undefined;
-      const toModel = this.models.validateModelSelection(target.toModelId);
-
-      const toEffort = effortFor(
-        attempt.selectedEffort ?? null,
-        toModel,
-        target.candidateEffort,
-      );
-
-      if (!(await persistOwedSwitchCut(superseded))) return undefined;
-
-      return commitModelSwitch({
-        failure,
-        parts,
-        superseded,
-        modelId,
-        toModel,
-        toEffort,
-      });
-    };
-
-    const trySwitchStreamFailure = async (
-      error: unknown,
-      callSignal: AbortSignal | undefined,
-    ): Promise<AttemptRun | undefined> => {
-      if (
-        !(error instanceof ProviderFailure) ||
-        error.superseded !== undefined ||
-        callSignal?.aborted
-      ) {
-        return undefined;
-      }
-
-      progress.flushDeltas();
-      await state.deltaWrites;
-
-      if (state.progressWriteFailed) return undefined;
-
-      const retained = partsKeptBySwitch(
-        state.collector.parts(),
-        state.step.modelOutputStart,
-      );
-
-      state.markSendDiscarded();
-
-      return switchProviderFailure(error, retained, {
-        fromSequence: state.step.startSequence,
-        step: state.currentStepNumber,
-      });
-    };
+    const attemptModelSwitch = new AttemptModelSwitch({
+      state,
+      progress,
+      attempt,
+      startDelivered,
+      buildAssistantTelemetry,
+      tenantDb: this.tenantDb,
+      instanceConfig: this.instanceConfig,
+      models: this.models,
+      decideModelSwitch: this.decideModelSwitch,
+      postTurnWork: this.postTurnWork,
+    });
 
     const callDeps: CallDeps = {
       state,
+      attempt,
       input,
       attemptId,
       effort,
+      stepOffset,
       execution,
       progress,
       tools,
       termination,
       tenantDb: this.tenantDb,
+      logger: this.logger,
       instanceConfig: this.instanceConfig,
       compactionBoundary: this.compactionBoundary,
       postTurnWork: this.postTurnWork,
@@ -2774,7 +2271,9 @@ export class RunExecutionService {
       runSettlement: this.runSettlement,
       runSuspension: this.runSuspension,
       buildAssistantTelemetry,
-      applyFailedSendCut,
+      applyFailedSendCut: attemptFailedSend.applyFailedSendCut,
+      resolveFailedStepBoundary: stepBoundary.resolveFailedStepBoundary,
+      switchProviderFailure: attemptModelSwitch.switchProviderFailure,
       applyCompactionFailure: (failure) => {
         this.applyCompactionFailure({
           failure,
@@ -2787,10 +2286,14 @@ export class RunExecutionService {
     const callStream: CallStream = async (
       callMessages: typeof messages,
       stepBase: number,
-      requestRetriesUsed = 0,
-      skipInitialContextPreparation = false,
-      pendingFailedSend?: PendingFailedSend,
+      options: CallStreamOptions = {},
     ): Promise<AttemptRun> => {
+      const {
+        requestRetriesUsed = 0,
+        skipInitialContextPreparation = false,
+        pendingFailedSend,
+      } = options;
+
       const partsBefore = state.collector.parts().length;
 
       // A new call is a new send: the anchor of its first step, its failure,
@@ -2861,317 +2364,7 @@ export class RunExecutionService {
         delivery,
       );
 
-      const switchedSend = async (
-        failure: ProviderFailure,
-        parts: Array<MessagePart>,
-        superseded?: SupersededModelOutput,
-      ): Promise<boolean> => {
-        const switched = await switchProviderFailure(
-          failure,
-          parts,
-          superseded,
-          true,
-        );
-
-        if (switched === undefined) return false;
-        callState.setNextCall(() => Promise.resolve(switched));
-
-        return true;
-      };
-
-      /**
-       * Settles the calls of the failed step that have no result once the SDK
-       * loop ends (D2). A `wait` call never opened, so the Run does not enter
-       * `awaiting_jobs` for it; any other open call settles on the shipped
-       * termination terms. Calls of another step are untouched.
-       */
-      const settleFailedStepCalls = async (): Promise<void> => {
-        const failure = state.sendFailure;
-
-        if (failure === undefined) return;
-        const step = stepOffset + failure.step;
-
-        for (const [toolCallId, call] of tools.openCalls()) {
-          if (call.origin !== undefined || call.step !== step) continue;
-
-          tools.recordCompleted(
-            {
-              toolCallId,
-              toolName: call.toolName,
-              input: call.toolInput,
-            },
-            call.toolName === 'wait'
-              ? FAILED_WAIT_RESULT
-              : toolTerminationResult('failed', call.toolName),
-          );
-        }
-
-        // A settled `wait` reads as 'ready' in `suspendPendingWait` either
-        // way, so the failed step never enters `awaiting_jobs` (D2).
-        state.clearPendingWait();
-
-        await state.deltaWrites;
-      };
-
-      /** The status a failed send's Run ends with: an abort that landed first
-       * decides (Stop, expiry, a recorded cancellation), else the failure. */
-      const failedSendStatus = (): FailedSendStatus => {
-        if (input.abortSignal?.aborted)
-          return classifyAbortedRun(input.abortSignal);
-
-        return state.failedStepBoundary?.cause === 'cancel'
-          ? 'cancelled'
-          : 'failed';
-      };
-
-      /**
-       * The terminal message a failed send's Run carries: a Stop or expiry
-       * names its own cause, as the shipped abort settlement does, and only
-       * the Run's own failure names the send.
-       */
-      const failedSendMessage = (
-        status: FailedSendStatus,
-        failure: ProviderFailure,
-      ): string => {
-        if (status === 'expired') return expiredRunMessage(input.abortSignal);
-
-        if (status === 'failed') return errorMessageWithoutParams(failure);
-
-        return input.abortSignal?.aborted
-          ? toolTerminationMessage(status)
-          : 'Run was cancelled.';
-      };
-
-      /** Ends the Run with the provider failure, the cut, and the notice (D6). */
-      const settleFailedSend = async (
-        cut: FailedSendCut,
-        finishReason: TurnTelemetry['finishReason'],
-        status: FailedSendStatus = failedSendStatus(),
-      ): Promise<void> => {
-        const failure = state.sendFailure?.failure;
-
-        if (failure === undefined) return;
-
-        const assistantTelemetry = buildAssistantTelemetry(
-          finishReason,
-          turnStatusForTerminalRun(status),
-        );
-
-        progress.flushDeltas();
-        await state.deltaWrites;
-
-        // `settleOpenToolsAndDrain` settles the calls, drains their writes, and
-        // settles the progress failure itself, so no separate pre-check here.
-        if (!(await termination.settleOpenAndDrain(status, assistantTelemetry)))
-          return;
-
-        const stored = modelRequestFailure(failure);
-        const message = failedSendMessage(status, failure);
-
-        const failureDetails = {
-          message,
-          ...(status === 'failed' && {
-            code: stored.code,
-            ...(stored.resetsAt !== undefined && { resetsAt: stored.resetsAt }),
-            ...(stored.hintMs !== undefined && { hintMs: stored.hintMs }),
-          }),
-        };
-
-        const turn: AssistantTurnWrite = {
-          chatId: input.chatId,
-          inReplyTo: input.userMessage.id,
-          parts: state.collector.parts(),
-          telemetry: assistantTelemetry,
-        };
-
-        this.logger.error(
-          `Stream error for chat ${input.chatId}`,
-          loggableError(failure),
-        );
-
-        const finish = await this.runSettlement.finishRun({
-          userId: input.userId,
-          runId: input.runId,
-          status,
-          attemptId,
-          modelCompleted: { finishReason, telemetry: assistantTelemetry },
-          runPayload: { status, ...failureDetails },
-          error: failureDetails,
-          assistantTurn: turn,
-          superseded: cut.superseded,
-        });
-
-        await this.postTurnWork.afterAssistantTurn(
-          finish.assistantMessage,
-          input.userId,
-          turn.telemetry,
-        );
-      };
-
-      /**
-       * Continues after the failed send's calls settled (D4). A delivery at
-       * the boundary starts a new segment with no carried count and no retry
-       * delay; otherwise the next step's first send stores the cut and waits
-       * the retry delay of the carried count.
-       */
-      const continueFailedSend = async (
-        cut: FailedSendCut,
-        cause: FailedStepCause,
-        finishReason: TurnTelemetry['finishReason'],
-      ): Promise<void> => {
-        const failure = state.sendFailure;
-
-        if (failure === undefined) return;
-
-        if (cause === 'delivery' || state.automaticCompactionAtBoundary) {
-          state.recordStopCause(cause);
-
-          const boundaryKind = await delivery.deliverAtBoundary(
-            {
-              // The reply closes with the cut, so `discardedSend` already
-              // makes its usage incomplete; the failed send reported no
-              // receipt, so a step count would name no context size either.
-              finishReason,
-              telemetry: buildAssistantTelemetry(
-                finishReason,
-                turnStatusForTerminalRun('completed'),
-              ),
-            },
-            // The closed reply is a successful turn: it establishes the
-            // baselines its own request rendered, and names the cut (D4/D6).
-            { superseded: cut.superseded, baselines: attemptContext },
-          );
-
-          if (boundaryKind === 'fenced')
-            throw new RunNotRunnableError(input.runId);
-
-          if (boundaryKind === 'cancelled') {
-            // The delivery found a recorded cancellation: the Run still ends
-            // with the cut and the notice in its own terminal write.
-            await settleFailedSend(
-              cut,
-              finishReason,
-              input.abortSignal?.aborted
-                ? classifyAbortedRun(input.abortSignal)
-                : 'cancelled',
-            );
-
-            return;
-          }
-
-          // A quota park committed its own suspension and this attempt is done.
-          if (boundaryKind !== 'nothing-pending') return;
-        }
-
-        // The notice is part of the reply like any stored context item, so the
-        // request projects it directly after its last tool result (D4).
-        const produced = projectStoredReplyParts(
-          state.collector.parts().slice(partsBefore),
-          {
-            privateParts: true,
-            toolCallIds: attemptContext.toolCallIds,
-            mediaKey: (index) => continuedMediaKey(partsBefore + index),
-          },
-        );
-
-        mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
-        state.resetInRunItems();
-        callState.setNextCall(() =>
-          callStream(
-            [...callMessages, ...produced.messages],
-            failure.step + 1,
-            failure.failure.sends,
-            false,
-            { failure: failure.failure, cut },
-          ),
-        );
-      };
-
-      /** The one decision of a failed send, after its calls settled (D2/D4). */
-      const decideFailedSend = async (
-        finishReason: TurnTelemetry['finishReason'],
-      ): Promise<void> => {
-        const failure = state.sendFailure;
-
-        if (failure === undefined) return;
-        const cause = await resolveFailedStepBoundary();
-
-        // A suspension belongs to its waker: this attempt writes nothing, as
-        // the shipped step-end path decides.
-        if (cause === 'suspend') return;
-
-        await settleFailedStepCalls();
-        const cut = await applyFailedSendCut();
-
-        if (cut === undefined || state.progressWriteFailed) {
-          await this.attemptSettlement.settleProgressWriteFailure({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error'),
-          });
-
-          return;
-        }
-
-        // Stop, expiry, and cancellation beat the continue/fail decision (R9).
-        if (cause === 'cancel' || input.abortSignal?.aborted) {
-          await settleFailedSend(cut, finishReason);
-
-          return;
-        }
-
-        // A send the shared count still retries continues on the same model
-        // (R9). Failover is asked only once the retry rules decline (D11); a
-        // retryable failure resets within a minute, so it never owes a wait.
-        if (continuesFailedSend(failure.failure)) {
-          await continueFailedSend(cut, cause, finishReason);
-
-          return;
-        }
-
-        if (
-          await switchedSend(
-            failure.failure,
-            state.collector.parts(),
-            cut.superseded,
-          )
-        ) {
-          return;
-        }
-
-        // A usage limit or rate limit with a reset in range parks the Run after
-        // its started calls settled (D6).
-        const awaiting = this.runSuspension.failedSendQuotaWait(
-          failure.failure,
-          state.quotaRequest,
-        );
-
-        if (awaiting !== undefined) {
-          await this.runSuspension.suspendCutForQuota({
-            attempt,
-            request: state.quotaRequest,
-            execution,
-            awaiting,
-            ...(state.automaticCompactionAtBoundary && {
-              owedCompaction: OWED_AUTOMATIC_COMPACTION,
-            }),
-            parts: state.collector.parts(),
-            cut,
-            // A cancellation that wins the entry settles this reply with the
-            // tokens the steps the failed send did measure.
-            telemetry: buildAssistantTelemetry(null, 'aborted'),
-            stepBudgetOffset,
-            wakeStepOffset,
-            stepBase,
-            stepsStarted: callState.stepsStarted,
-          });
-
-          return;
-        }
-
-        await settleFailedSend(cut, finishReason);
-      };
+      const callFailedSend = new CallFailedSend(callDeps, callScope, delivery);
 
       state.recordStopCause(undefined);
 
@@ -3214,7 +2407,7 @@ export class RunExecutionService {
           responseMessages: async () => (await result.response).messages,
           deliverAtBoundary: delivery.deliverAtBoundary,
           continueAfterWait: delivery.continueAfterWait,
-          decideFailedSend,
+          decideFailedSend: callFailedSend.decideFailedSend,
           settlePendingAbort: sendSettlement.settlePendingAbort,
           recoverSupersededSend: sendSettlement.recoverSupersededSend,
           suspendQuotaSend: sendSettlement.suspendQuotaSend,
@@ -3266,7 +2459,7 @@ export class RunExecutionService {
             pendingFailure: pendingFailedSend.failure,
           }),
           // The Run learns of a started-call failure while its calls run (D1).
-          onSendFailed: noteSendFailure,
+          onSendFailed: attemptFailedSend.noteSendFailure,
           chat: { id: input.chatId, lane: 'main' },
           abortSignal: callSignal,
           media,
@@ -3290,7 +2483,7 @@ export class RunExecutionService {
                       stepBudgetOffset -
                       wakeStepOffset,
                   ),
-            stopWhenExtra,
+            stopWhenExtra: stepBoundary.stopWhenExtra,
             onStepStart: (step) =>
               startModelStep(state, callState, stepStartPorts, step),
             // Fires once, the moment the model client disables tools for
@@ -3360,7 +2553,7 @@ export class RunExecutionService {
         }
 
         if (error instanceof ProviderFailure && !callSignal?.aborted) {
-          const switched = await switchProviderFailure(
+          const switched = await attemptModelSwitch.switchProviderFailure(
             error,
             state.collector.parts(),
             state.owedCut?.superseded,
@@ -3418,7 +2611,7 @@ export class RunExecutionService {
     const deltaPorts = { ...progressPort, ...telemetryPort, ...partsPort };
 
     const toolsPort = {
-      persistCutAnchor,
+      persistCutAnchor: attemptFailedSend.persistCutAnchor,
       startDeferredWait: (call: ToolCallRecord) => {
         toolRunner.startDeferredWait(call);
       },
@@ -3450,8 +2643,8 @@ export class RunExecutionService {
       compactionBoundary: this.compactionBoundary,
       untitled,
       recordQuotaRecovery: progress.recordQuotaRecovery,
-      suspendedByThisAttempt,
-      suspendPendingWait,
+      suspendedByThisAttempt: stepBoundary.suspendedByThisAttempt,
+      suspendPendingWait: stepBoundary.suspendPendingWait,
     };
 
     const finishContextPort = {
@@ -3472,8 +2665,8 @@ export class RunExecutionService {
     const errorRecoveryPort = {
       logger: this.logger,
       quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      trySwitchStreamFailure,
-      settleErrorOutcome,
+      trySwitchStreamFailure: attemptModelSwitch.trySwitchStreamFailure,
+      settleErrorOutcome: attemptFailedSend.settleErrorOutcome,
     };
 
     const finishDeps = {
@@ -3491,7 +2684,9 @@ export class RunExecutionService {
       ...errorRecoveryPort,
     };
 
-    return callStream(messages, 0, 0, attempt.quotaWake);
+    return callStream(messages, 0, {
+      skipInitialContextPreparation: attempt.quotaWake,
+    });
   }
 
   private resolveEffectivePermissionMode(
