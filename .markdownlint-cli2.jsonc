@@ -27,6 +27,7 @@
     "apps/api/src/skills/prompts/**",
     "apps/api/src/tools/prompts/**",
     "apps/api/src/tools/chat-read/prompts/**",
+    "apps/api/src/tools/web-search/engines/model-hosted/prompts/**",
     "apps/api/src/web/prompts/**",
     "apps/api/src/decisions/prompts/**",
     "apps/api/src/ranking/prompts/**",
