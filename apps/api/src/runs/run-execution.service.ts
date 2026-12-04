@@ -5,12 +5,9 @@ import {
   sweepArtifactDirectories,
 } from '../tools/artifacts';
 
-import { systemReadTool } from '../tools/registry';
-
 import { NativeFilesRepository } from './native-files-repository';
 
 import {
-  newSegmentControl,
   RunAbortRegistry,
   type RunSegmentRegistrar,
 } from './run-abort-registry';
@@ -18,8 +15,6 @@ import {
 import { type DeliveredBoundary } from './segment-delivery';
 
 import { startsFailoverSegment } from './model-switch';
-
-import { machineAttemptKey } from './machine-attempt';
 
 import { type MachineWorkspaceState } from './machine-workspace';
 
@@ -36,7 +31,7 @@ import { SshTransport } from '../ssh/ssh-transport.service';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
-import { type LanguageModelUsage, type ModelMessage, type ToolSet } from 'ai';
+import { type ToolSet } from 'ai';
 
 import { compareCodePoints } from '../canonical-json';
 
@@ -105,14 +100,11 @@ import {
 } from '../compaction/compaction.service';
 
 import {
-  estimateModelRequestTokens,
   requestFitsContextWindow,
   resolveCompactionThreshold,
 } from '../compaction/compaction';
 
 import { loadMediaSizing, collectMediaRefs } from '../media/epoch-admission';
-
-import { MediaService } from '../media/media.service';
 
 import { mergeRetainedMedia, type RetainedMedia } from '../media/attempt-media';
 
@@ -121,8 +113,6 @@ import {
   retainedPartsBase64,
   type RetainedMediaJson,
 } from '../media/retained-media';
-
-import { createToolMediaStore } from '../media/tool-media-store';
 
 import {
   createRunMediaResolver,
@@ -167,11 +157,6 @@ import {
 
 import { type ProductIdentityReader } from '../instance-config/product-identity';
 
-import { configuredCredentials } from '../instance-config/configured-credentials';
-
-import { runTool } from '../tools/runner';
-import { previewCall } from '../tools/permissions';
-
 import { type AttemptToolBinding } from '../tools/attempt-tool-additions';
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
@@ -181,10 +166,7 @@ import {
   type DerivedDecisionRecord,
 } from '../tools/permissions';
 
-import {
-  ORIGIN_INSTRUCTIONS,
-  type ToolActivityOrigin,
-} from './tool-activity-origin';
+import { type ToolActivityOrigin } from './tool-activity-origin';
 
 import {
   AcceptedTurnPartsRepository,
@@ -194,7 +176,6 @@ import {
 import {
   type KnowledgeToolResolver,
   type MachineStatusReader,
-  type ToolContext,
   type ToolResult,
 } from '../tools/types';
 
@@ -230,10 +211,7 @@ import { type GitObservation } from '../git-state/git-state-view';
 
 import { refreshTurnGit, type TurnGit } from './turn-git';
 
-import {
-  aggregateTurnTelemetry,
-  type TurnTelemetry,
-} from '../chats/turn-telemetry';
+import { aggregateTurnTelemetry } from '../chats/turn-telemetry';
 
 import {
   type BoundExecutableTool,
@@ -318,8 +296,6 @@ import {
 
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 
-import { workerDeadAfterSeconds } from '../jobs/worker-liveness';
-
 import { type TemporalAnchor } from '../prompts/temporal-anchor';
 
 import { JobNoticeRunService } from './job-notice-run.service';
@@ -356,42 +332,26 @@ import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
 import { requestMessages } from './execution/request-messages';
 
 import {
-  NATIVE_MUTATION_ABORT_REASON,
   abortedRunMessage,
   classifyAbortedRun,
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
+import { AttemptTelemetry } from './execution/attempt-telemetry';
+import { AttemptCallStream } from './execution/attempt-call-stream';
+import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
+import {
+  buildToolContext,
+  type ToolContextServices,
+} from './execution/attempt-tool-context';
+import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
 import { StepBoundary } from './execution/step-boundary';
-import { CallFailedSend } from './execution/call-failed-send';
-import type { CallStream, CallStreamOptions } from './execution/call-stream';
-import { ToolExecution, callAbortSignal } from './execution/tool-execution';
-import {
-  CallDelivery,
-  type CallDeps,
-  type CallScope,
-} from './execution/call-delivery';
-import { CallSendSettlement } from './execution/call-send-settlement';
+import { ToolExecution } from './execution/tool-execution';
+import { type CallDeps } from './execution/call-delivery';
 import { ProgressLog } from './execution/progress-log';
 import { ToolLifecycle } from './execution/tool-lifecycle';
 import { ToolTermination } from './execution/tool-termination';
-import {
-  handleModelCallError,
-  rethrowCredentialStoreError,
-} from './execution/model-call-error';
-import { finishModelCall } from './execution/model-call-finish';
-import {
-  streamReasoningDelta,
-  streamTextDelta,
-} from './execution/model-call-deltas';
-import { startModelStep } from './execution/model-call-step-start';
-import {
-  refuseToolCall,
-  requestToolCall,
-} from './execution/model-call-tool-calls';
-import type { ToolCallRecord } from './execution/model-call';
-import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -760,8 +720,6 @@ class DigestConsentWithdrawnError extends Error {
     this.name = 'DigestConsentWithdrawnError';
   }
 }
-
-function noop(): void {}
 
 /** What a step end finds, or nothing: the Run's own record decides (D3). */
 export type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
@@ -1780,14 +1738,9 @@ export class RunExecutionService {
       effectivePermissionMode,
       wakeCompaction,
       workspaceRoot,
-      workspaceMcpKey,
-      workspaceMcpListing,
-      skillSelection,
       media,
       prepared,
       attemptContext,
-      compactionStartedThisAttempt,
-      compactionThreshold,
       turnInstructions,
       turnGit,
     } = execution;
@@ -1798,20 +1751,10 @@ export class RunExecutionService {
       compactionDisabledAtStart,
     );
 
-    const {
-      input,
-      nativeAbort,
-      selector,
-      origin,
-      selectedEffort,
-      effort,
-      attemptId,
-      nativeDeliverySequence,
-      createdMessage,
-    } = attempt;
+    const { input, effort, attemptId } = attempt;
 
     const { client } = input;
-    const { system, messages, untitled, tools: executableTools } = prepared;
+    const { messages, tools: executableTools } = prepared;
 
     const boundExecutables = new Map<string, AttemptToolBinding>(
       executableTools.map(({ declaration, executor, server }) => [
@@ -1826,52 +1769,16 @@ export class RunExecutionService {
 
     await this.attemptSettlement.settleIfAborted(input, attemptId);
 
-    const streamStartedAt = Date.now();
-    const requestUsageReceipts: Array<LanguageModelUsage> = [];
+    const telemetry = new AttemptTelemetry({
+      state,
+      input,
+      attemptId,
+      effort,
+      permissionMode: effectivePermissionMode,
+    });
 
-    // Stream performance for the turn (#155): the first streamed output delta's
-    // offset, how many arrived, and the generation time the throughput divides
-    // by. The first two are stamped from the SAME baseline `streamStartedAt`
-    // that `latencyMs` is measured from, so the usage card's Total and First
-    // token rows are comparable. A delta counts (and stamps the first) only
-    // when it carries text: an empty reasoning delivery is a part boundary
-    // whose text the provider withheld, not streamed output. `generationMs` is
-    // the model client's own sum over the attempt's provider requests — each
-    // one's window from its first delta, or from the request itself when it
-    // streamed none, to that request's finish — so the rate measures
-    // generation, not the wall clock a step spent waiting on its tools.
-    const noteOutputDelta = (text: string): void => {
-      state.noteOutputDelta(text, streamStartedAt);
-    };
-
-    const buildAssistantTelemetry = (
-      finishReason: TurnTelemetry['finishReason'],
-      status: TurnTelemetry['status'],
-      stepCount?: number,
-    ): AssistantTurnTelemetry => {
-      const telemetry = aggregateTurnTelemetry({
-        receipts: requestUsageReceipts,
-        finishReason,
-        status,
-        modelId: client.model,
-        effort,
-        permissionMode: effectivePermissionMode,
-        latencyMs: Date.now() - streamStartedAt,
-        firstTokenMs: state.firstOutputDeltaMs,
-        chunkCount: state.outputDeltaCount,
-        generationMs: state.generationMs,
-        price: client.pricing,
-        billing: client.billing,
-        stepCount,
-      });
-
-      if (state.discardedSend) {
-        telemetry.complete = false;
-        delete telemetry.tokensPerSecond;
-      }
-
-      return { ...telemetry, runId: input.runId, attemptId };
-    };
+    const { requestUsageReceipts, noteOutputDelta, buildAssistantTelemetry } =
+      telemetry;
 
     // The kept parts are the transcript's prefix, so every terminal writer of
     // this attempt persists them once, ahead of its own parts (D5). The kept
@@ -1915,60 +1822,13 @@ export class RunExecutionService {
       disableAutomaticCompaction: () => progress.disableAutomaticCompaction(),
     });
 
-    // A boundary or final-answer quota wake finishes the summary the
-    // suspension interrupted BEFORE the target request is dispatched. When
-    // that boundary delivers or stops, this Run never sent the request, so the
-    // accepted-turn items, told state and `model.requested` must not be
-    // committed for it; a summary that resolves without a delivery then
-    // dispatches the request it actually sends. The summary itself runs under
-    // the existing active-attempt fence inside `prepareBoundaryCompaction`.
-    let quotaResumeFailure: 'automatic' | 'manual' | undefined;
+    const resumed = await resumeQuotaBoundary(
+      { wakeBoundary: this.wakeBoundary, state, telemetry },
+      attempt,
+      execution,
+    );
 
-    if (
-      state.quotaRequest?.resumeAt === 'boundary' ||
-      state.quotaRequest?.resumeAt === 'finalAnswer'
-    ) {
-      const closingStatus =
-        state.quotaRequest.stoppedCalls === undefined ? 'completed' : 'aborted';
-
-      const resumed = await this.wakeBoundary.resumeQuotaAttempt({
-        run: input,
-        attemptId,
-        context: attemptContext,
-        prepared,
-        effort,
-        media,
-        workspaceRoot,
-        replyParts: [],
-        keptPartCount: continued?.parts.length ?? 0,
-        stepBudgetUsed: stepBudgetOffset + wakeStepOffset,
-        quotaRequest: state.quotaRequest,
-        resumeAt: state.quotaRequest.resumeAt,
-        quotaParts: () => state.collector.parts(),
-        telemetry: buildAssistantTelemetry(null, closingStatus),
-        createdMessage,
-        quotaAssistantTurn: () => ({
-          chatId: input.chatId,
-          inReplyTo: input.userMessage.id,
-          parts: state.collector.parts(),
-          telemetry: buildAssistantTelemetry(null, closingStatus),
-        }),
-        ...(state.quotaRequest.stoppedCalls !== undefined && {
-          quotaStoppedCalls: state.quotaRequest.stoppedCalls,
-        }),
-        userId: input.userId,
-        runId: input.runId,
-        startDelivered,
-      });
-
-      if (resumed.kind === 'delivered') return resumed.attempt;
-
-      // Applied once the disabled state it may change exists, ahead of the
-      // target call this summary failure did not prevent.
-      quotaResumeFailure = resumed.compactionFailure;
-
-      state.clearQuotaRequest();
-    }
+    if (resumed?.kind === 'delivered') return resumed.attempt;
 
     // One fenced transaction stores the accepted-turn items this request
     // carries, with the told and baseline state they account for, creates or
@@ -2002,98 +1862,18 @@ export class RunExecutionService {
     // Run: the target call below still runs, under the failure class the
     // original request carried.
     this.applyCompactionFailure({
-      failure: quotaResumeFailure,
+      failure: resumed?.compactionFailure,
       assistantPartCollector: state.collector,
       disableAutomaticCompaction: progress.disableAutomaticCompaction,
     });
 
-    // Trusted execution context for tools — built from the RUN's fields,
-    // NEVER from model input, so a tool's data scope can't be widened by the
-    // model (authorization identity from a trusted source only). Matches
-    // ToolContext (tools/types.ts) exactly.
-    const toolContext: ToolContext = {
-      workspace: execution.workspace,
-      workspacePinAvailable: execution.workspacePinAvailable,
-      runId: input.runId,
-      localMachine: this.machineConnector?.localMachine(),
-      defaultMachine: this.machineConnector?.defaultMachine(),
-      nativeDeliverySequence,
-      attemptId,
-      onNativeMutationUnknown: () =>
-        nativeAbort?.abort(NATIVE_MUTATION_ABORT_REASON),
-      productUserAgent: this.instanceConfig.productUserAgent,
-      userId: input.userId,
-      chatId: input.chatId,
-      workspaceRoot,
-      workspaceMcp: this.workspaceMcp,
-      workspaceMcpListing,
-      tenantDb: this.tenantDb,
-      abortSignal: input.abortSignal,
-      knowledgeResolver: this.knowledgeResolver,
-      skillCatalog: this.attemptSkillCatalogs.skillCatalogFor(
-        workspaceRoot.current(),
-        attemptId,
-      ),
-      skillCatalogFor: (root) =>
-        this.attemptSkillCatalogs.entrySkillCatalog(
-          toolContext,
-          root,
-          input.abortSignal,
-        ),
-      // A manual-only skill the user named stays readable for this Run's tool
-      // calls, references and scripts included; a turn that did not name it
-      // carries an empty set and refuses again.
-      skillSelection,
-      // The Run owner's media, for image reads and `media://` (vision-media
-      // D7); an image read is held in this attempt's memory only.
-      media: createToolMediaStore(
-        new MediaService(this.tenantDb),
-        input.userId,
-        media.retainedMedia,
-      ),
-      queryEmbedder: this.queryEmbedder,
-      permissionPolicy: this.permissionPolicy,
-      configuredCredentials: configuredCredentials(this.instanceConfig.config),
-      webAdapters: this.instanceConfig.config.tools.webAdapters,
-      webSearch: this.instanceConfig.config.webSearch,
-      grepBounds: this.instanceConfig.config.tools.grep,
-      ...this.systemReads.artifactReadContext(),
-      bashJobs: this.bashJobs,
-      jobSettings: {
-        selector,
-        effort: selectedEffort,
-        permissionMode: effectivePermissionMode,
-        origin,
-      },
-      allowUnlimitedJobs: this.instanceConfig.config.tools.jobs.allowUnlimited,
-      bashBackgroundAfterSeconds:
-        this.instanceConfig.config.tools.bash.backgroundAfterSeconds,
-      callTimeoutSeconds: this.instanceConfig.config.tools.callTimeoutSeconds,
-      workerDeadAfterSeconds: workerDeadAfterSeconds(
-        this.instanceConfig.config,
-      ),
-      modelClients: this.models,
-      decisions: this.decisions,
-      permissionMode: effectivePermissionMode,
-      machines: this.machineConnector,
-      machineStatus: this.machinesStatus,
-      machineAttemptKey: machineAttemptKey(input.runId, nativeDeliverySequence),
-      sshClient: this.sshClient,
-      executorGit: this.executorGit,
-      beginWaitCall: (toolCallId) => {
-        return state.step.beginWaitCall(toolCallId);
-      },
-      onWaitRequested: (request) => {
-        state.recordWaitRequest(request);
-      },
-    };
+    const toolContext = buildToolContext(this.toolContextServices(), {
+      attempt,
+      execution,
+      state,
+    });
 
-    const { maxStepsPerRun, callTimeoutSeconds } =
-      this.instanceConfig.config.tools;
-
-    // The step cap actually reached, or `null` when no cap is configured (the
-    // opt-in default) or none was reached — the value both cap reporting paths
-    // publish, so neither can ever name a cap the operator did not set.
+    const { callTimeoutSeconds } = this.instanceConfig.config.tools;
 
     // The reply's tool bookkeeping. The retained base64 this reply's message
     // already holds is the kept parts of a Continue Run, which the settled
@@ -2135,60 +1915,20 @@ export class RunExecutionService {
       postTurnWork: this.postTurnWork,
     });
 
-    // Set only when a parent abort lands while at least one tool call is open.
-    // The tool continuation awaits it, so a failed durable terminal write is
-    // surfaced to the stream/worker instead of becoming a detached rejection.
-
-    // Instruction reads go through the same closure as the model's own calls:
-    // reserved before admission, settled through `recordCompleted`, and
-    // carrying the `instructions` origin so abort and finish settlement close
-    // them and the assistant transcript never gains a fabricated tool part.
-    // The attempt-scoped allocator is shared with the accepted-turn load, so
-    // the two never collide in the event log.
-    const readInstructionPage = async (
-      selectorPath: string,
-      canonicalPath?: string,
-    ): Promise<ToolResult> => {
-      const toolCallId = turnInstructions.nextToolCallId();
-      const toolInput = { path: selectorPath };
-      const call = { toolCallId, toolName: 'read', input: toolInput };
-      tools.reserveRequest(call, { origin: ORIGIN_INSTRUCTIONS });
-
-      const result = await runTool(
-        systemReadTool(),
-        toolInput,
-        {
-          ...toolContext,
-          toolCallId,
-          canonicalReadPath: canonicalPath,
-          onDerivedDecision: (decision) =>
-            tools.recordDerivedDecision(toolCallId, decision),
-        },
-        callTimeoutSeconds,
-        (decision) =>
-          tools.admit(
-            call,
-            decision,
-            systemReadTool().classification,
-            ORIGIN_INSTRUCTIONS,
-          ),
-      );
-
-      tools.recordCompleted(call, result);
-
-      return result;
-    };
-
-    const admitsRead = (path: string): boolean =>
-      previewCall(systemReadTool(), { path }, toolContext);
+    const instructionReads = new AttemptInstructionReads({
+      tools,
+      toolContext,
+      turnInstructions,
+      callTimeoutSeconds,
+    });
 
     const inRunProducer = this.beginInRunAttempt(
       input,
       turnInstructions,
       turnGit,
       workspaceRoot,
-      readInstructionPage,
-      admitsRead,
+      instructionReads.readPage,
+      instructionReads.admitsRead,
     );
 
     const toolRunner = new ToolExecution({
@@ -2215,11 +1955,6 @@ export class RunExecutionService {
       ]),
     );
 
-    const hasTools = Object.keys(toolSet).length > 0;
-
-    // Each model call of the attempt is one `streamText` (the segment's first,
-    // and one more whenever a step end found nothing left to deliver), so the
-    // abort listener and the workspace hold belong to the call.
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
@@ -2283,410 +2018,45 @@ export class RunExecutionService {
       },
     };
 
-    const callStream: CallStream = async (
-      callMessages: typeof messages,
-      stepBase: number,
-      options: CallStreamOptions = {},
-    ): Promise<AttemptRun> => {
-      const {
-        requestRetriesUsed = 0,
-        skipInitialContextPreparation = false,
-        pendingFailedSend,
-      } = options;
-
-      const partsBefore = state.collector.parts().length;
-
-      // A new call is a new send: the anchor of its first step, its failure,
-      // and its cut all start over, while the collector keeps the cut the
-      // previous call left.
-      state.clearCutAnchor();
-      state.clearSendFailure();
-      state.clearFailedSendCut();
-      state.clearFailedStepBoundary();
-      state.oweCut(pendingFailedSend?.cut);
-
-      termination.watchParentAbort();
-
-      state.holdWorkspaceAttempt(
-        this.attemptWorkspace.beginWorkspaceAttempt(
-          input.chatId,
-          workspaceMcpKey,
-        ),
-      );
-
-      // This call's segment controller: the run-control listener aborts it on an
-      // owner interrupt while the call is in flight (run-steering D7).
-      const callControl =
-        this.segmentAborts?.beginSegment(input.runId, attemptId) ??
-        newSegmentControl();
-
-      const callSegment = callControl.abort;
-
-      const callState = new CallState(
-        stepBase,
-        skipInitialContextPreparation,
-        callControl,
-      );
-
-      tools.bindCall(callState);
-      state.clearInterruptOutcome();
-      const callSignal = callAbortSignal(input.abortSignal, callSegment.signal);
-
-      const onInterrupt = () => {
-        // The yield comes first, so a host command returns before the
-        // settlement waits for it.
-        callControl.yield.abort();
-        termination.settleOnInterrupt().catch(noop);
-      };
-
-      callSegment.signal.addEventListener('abort', onInterrupt, { once: true });
-
-      const closeSegment = () => {
-        callSegment.signal.removeEventListener('abort', onInterrupt);
-        this.segmentAborts?.endSegment(input.runId, callControl);
-      };
-
-      const callScope: CallScope = {
-        callState,
-        callMessages,
-        stepBase,
-        partsBefore,
-        callSignal,
-        closeSegment,
-        callStream,
-      };
-
-      const delivery = new CallDelivery(callDeps, callScope);
-
-      const sendSettlement = new CallSendSettlement(
-        callDeps,
-        callScope,
-        delivery,
-      );
-
-      const callFailedSend = new CallFailedSend(callDeps, callScope, delivery);
-
-      state.recordStopCause(undefined);
-
-      try {
-        // A steer that was admitted before this call began has no segment to
-        // signal, so the call reads the pending item itself (level trigger).
-        if (
-          this.segmentAborts !== undefined &&
-          state.quotaRequest === undefined
-        ) {
-          const pending = await this.tenantDb.runAs(input.userId, (tx) =>
-            new ChatDeliveriesRepository(tx).hasPendingSteering(
-              input.chatId,
-              input.userId,
-            ),
-          );
-
-          if (pending) callControl.yield.abort();
-        }
-
-        if (!hasTools) {
-          progress.flushDeltas();
-          state.setStepNumber(stepBase);
-          state.step.recordStartSequence(
-            await progress.persistStepStartSequence(),
-          );
-          state.checkpointStep(partsBefore);
-          state.step.recordModelOutputStart(partsBefore);
-        }
-
-        const call = {
-          messages: callMessages,
-          stepBase,
-          signal: callSignal,
-          stepsStarted: () => callState.stepsStarted,
-          closeSegment,
-          setNextCall: (next: AttemptRun['nextCall']) => {
-            callState.setNextCall(next);
-          },
-          responseMessages: async () => (await result.response).messages,
-          deliverAtBoundary: delivery.deliverAtBoundary,
-          continueAfterWait: delivery.continueAfterWait,
-          decideFailedSend: callFailedSend.decideFailedSend,
-          settlePendingAbort: sendSettlement.settlePendingAbort,
-          recoverSupersededSend: sendSettlement.recoverSupersededSend,
-          suspendQuotaSend: sendSettlement.suspendQuotaSend,
-        };
-
-        const result = client.streamText({
-          onRetry: async (retry) => {
-            progress.persistReasoning(progress.reasoningDeltas.flush());
-            state.markSendDiscarded();
-            progress.persistDelta(progress.deltas.flush());
-            progress.persistFencedModelEvent('model.retrying', retry);
-            await state.deltaWrites;
-
-            if (state.progressWriteFailed) {
-              throw new Error(
-                'Failed to persist the model retry before its delay.',
-              );
-            }
-          },
-          onRequestUsage: (usage, requestGenerationMs) => {
-            const firstReceipt = requestUsageReceipts.length === 0;
-            requestUsageReceipts.push(usage);
-
-            if (
-              firstReceipt &&
-              compactionStartedThisAttempt &&
-              (usage.inputTokens ??
-                estimateModelRequestTokens({
-                  system,
-                  messages: state.step.boundaryMessages,
-                  toolDeclarations: prepared.toolDeclarations,
-                  ...(state.step.progressCheckMedia !== undefined && {
-                    media: state.step.progressCheckMedia,
-                  }),
-                })) >= compactionThreshold
-            ) {
-              progress.disableAutomaticCompaction();
-            }
-
-            state.addGenerationMs(requestGenerationMs);
-          },
-          system,
-          messages: callMessages,
-          requestRetriesUsed,
-          // The failed send's class: the first send waits its retry delay with
-          // the carried count, and fails at the cap (D4). A call that continues
-          // a withdrawn interrupt carries only the cut it owes.
-          ...(pendingFailedSend?.failure !== undefined && {
-            pendingFailure: pendingFailedSend.failure,
-          }),
-          // The Run learns of a started-call failure while its calls run (D1).
-          onSendFailed: attemptFailedSend.noteSendFailure,
-          chat: { id: input.chatId, lane: 'main' },
-          abortSignal: callSignal,
-          media,
-          reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
-          // Absent → no provider option at all, leaving the provider default.
-          ...(effort !== undefined && { effort }),
-          // Tool loop: pass the pre-filtered set + the operator step cap.
-          // Absent when no tool is available → the answer-only single-
-          // generation path (today's pre-tool-loop behavior).
-          ...(hasTools && {
-            tools: toolSet,
-            onToolSet: (record) => toolRunner.bindToolRecord(record),
-            // A continuation inside a segment gets what the earlier calls left.
-            maxSteps:
-              maxStepsPerRun === null
-                ? null
-                : Math.max(
-                    0,
-                    maxStepsPerRun -
-                      stepBase -
-                      stepBudgetOffset -
-                      wakeStepOffset,
-                  ),
-            stopWhenExtra: stepBoundary.stopWhenExtra,
-            onStepStart: (step) =>
-              startModelStep(state, callState, stepStartPorts, step),
-            // Fires once, the moment the model client disables tools for
-            // the next step because maxStepsPerRun tool-requesting steps
-            // already ran (D6) — record it as a distinct run event; the
-            // cap-marker PART is persisted in onFinish once the run
-            // actually completes (a run that errors mid-loop after
-            // capping does not claim to have "completed with the cap").
-            onCapReached: () => {
-              if (state.cappedAt !== null) return;
-              state.recordStepCap(maxStepsPerRun);
-              progress.enqueueEvent('run.step_cap_reached', {
-                stepsUsed: maxStepsPerRun,
-                maxSteps: maxStepsPerRun,
-              });
-            },
-            // A tool call the model requested but that never passed the
-            // gate/schema check (unlisted/non-read_only/hallucinated name,
-            // or schema-invalid args) — recorded for durability/UI
-            // visibility (D3/D6 "recorded, non-fatal tool error"). No
-            // 'tool.started' event: the call never genuinely ran.
-            onUnavailableToolCall: (event) => refuseToolCall(toolsPort, event),
-          }),
-          // The call's opaque metadata, held before the call can execute or be
-          // refused, and copied to its `tool.requested` event and stored part
-          // (design A7).
-          onToolCallMetadata: (toolCallId, providerMetadata) => {
-            tools.holdProviderMetadata(toolCallId, providerMetadata);
-          },
-          onToolCall: (toolCall) => requestToolCall(toolsPort, toolCall),
-          onTextDelta: (text, partId, providerMetadata) =>
-            streamTextDelta(state, deltaPorts, {
-              text,
-              partId,
-              providerMetadata,
-            }),
-          onReasoningDelta: (text, partId, providerMetadata) =>
-            streamReasoningDelta(state, deltaPorts, {
-              text,
-              partId,
-              providerMetadata,
-            }),
-          onError: (event) =>
-            handleModelCallError(state, errorDeps, call, event),
-          onFinish: (event) => finishModelCall(state, finishDeps, call, event),
-        });
-
-        return { result, nextCall: () => callState.nextCall() };
-      } catch (error) {
-        state.endWorkspaceAttempt();
-        termination.unwatchParentAbort();
-        closeSegment();
-
-        // A synchronous throw can happen before stream callbacks exist, so
-        // settle the Run here rather than leave it for the deadman sweep.
-        await this.attemptSettlement.settleIfAborted(input, attemptId);
-
-        if (state.progressWriteFailed) {
-          await this.attemptSettlement.settleProgressWriteFailure({
-            userId: input.userId,
-            runId: input.runId,
-            attemptId,
-            telemetry: buildAssistantTelemetry(null, 'error'),
-          });
-
-          throw error;
-        }
-
-        if (error instanceof ProviderFailure && !callSignal?.aborted) {
-          const switched = await attemptModelSwitch.switchProviderFailure(
-            error,
-            state.collector.parts(),
-            state.owedCut?.superseded,
-          );
-
-          if (switched !== undefined) return switched;
-        }
-
-        rethrowCredentialStoreError(error);
-
-        await this.attemptSettlement.failSynchronousThrow(
-          input,
-          attemptId,
-          error,
-        );
-
-        throw error;
-      }
-    };
-
-    const progressPort = {
-      deltas: progress.deltas,
-      reasoningDeltas: progress.reasoningDeltas,
-      persistDelta: progress.persistDelta,
-      persistReasoning: progress.persistReasoning,
-    };
-
-    const telemetryPort = { buildAssistantTelemetry, noteOutputDelta };
-
-    const partsPort = {
-      stepOffset,
-      persistTextMetadata: progress.persistTextMetadata,
-      persistReasoningMetadata: progress.persistReasoningMetadata,
-    };
-
-    const stepContextPort = {
-      persistStepStartSequence: progress.persistStepStartSequence,
-      workspaceRoot,
+    const callStream = new AttemptCallStream({
+      callDeps,
+      noteOutputDelta,
+      toolRunner,
+      stepBoundary,
+      attemptFailedSend,
+      attemptModelSwitch,
       inRunProducer,
-      storeInRunSnapshot: (
-        parts: Array<MessagePart>,
-        superseded?: SupersededModelOutput,
-      ) => this.storeInRunSnapshot(input, attemptId, parts, superseded),
-      compactionStartedThisAttempt,
-      loadProgressCheckMedia: (progressMessages: Array<ModelMessage>) =>
-        loadMediaSizing(
-          progressMessages,
-          media,
-          mediaAdmissionContext(client, this.instanceConfig),
-        ),
-    };
+      storeInRunSnapshot: (parts, superseded) =>
+        this.storeInRunSnapshot(input, attemptId, parts, superseded),
+      toolSet,
+      requestUsageReceipts,
+      attemptWorkspace: this.attemptWorkspace,
+      segmentAborts: this.segmentAborts,
+    });
 
-    const stepStartPorts = { ...progressPort, ...stepContextPort };
-
-    const deltaPorts = { ...progressPort, ...telemetryPort, ...partsPort };
-
-    const toolsPort = {
-      persistCutAnchor: attemptFailedSend.persistCutAnchor,
-      startDeferredWait: (call: ToolCallRecord) => {
-        toolRunner.startDeferredWait(call);
-      },
-      recordRefusedCall: (
-        call: ToolCallRecord,
-        result: ToolResult,
-        options: { sdkRefusal: SdkRefusal; intent: string | undefined },
-      ) => {
-        tools.recordRefusedCall(call, result, options);
-      },
-    };
-
-    const modelCallDeps = {
-      input,
-      attemptId,
-      buildAssistantTelemetry,
-      ...progressPort,
-    };
-
-    const callEndPort = {
-      attemptSettlement: this.attemptSettlement,
-      termination,
-    };
-
-    const finishRunPort = {
-      tenantDb: this.tenantDb,
-      runSettlement: this.runSettlement,
-      postTurnWork: this.postTurnWork,
-      compactionBoundary: this.compactionBoundary,
-      untitled,
-      recordQuotaRecovery: progress.recordQuotaRecovery,
-      suspendedByThisAttempt: stepBoundary.suspendedByThisAttempt,
-      suspendPendingWait: stepBoundary.suspendPendingWait,
-    };
-
-    const finishContextPort = {
-      effort,
-      createdMessage,
-      startDelivered,
-      stepBudgetOffset,
-      wakeStepOffset,
-      continued,
-      wakeCompaction,
-      workspaceRoot,
-      media,
-      prepared,
-      attemptContext,
-      stepOffset,
-    };
-
-    const errorRecoveryPort = {
-      logger: this.logger,
-      quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      trySwitchStreamFailure: attemptModelSwitch.trySwitchStreamFailure,
-      settleErrorOutcome: attemptFailedSend.settleErrorOutcome,
-    };
-
-    const finishDeps = {
-      ...modelCallDeps,
-      ...callEndPort,
-      ...finishRunPort,
-      ...finishContextPort,
-      tools,
-      callStream,
-    };
-
-    const errorDeps = {
-      ...modelCallDeps,
-      ...callEndPort,
-      ...errorRecoveryPort,
-    };
-
-    return callStream(messages, 0, {
+    return callStream.start(messages, 0, {
       skipInitialContextPreparation: attempt.quotaWake,
     });
+  }
+
+  private toolContextServices(): ToolContextServices {
+    return {
+      workspaceMcp: this.workspaceMcp,
+      tenantDb: this.tenantDb,
+      knowledgeResolver: this.knowledgeResolver,
+      queryEmbedder: this.queryEmbedder,
+      permissionPolicy: this.permissionPolicy,
+      bashJobs: this.bashJobs,
+      decisions: this.decisions,
+      machines: this.machineConnector,
+      machineStatus: this.machinesStatus,
+      sshClient: this.sshClient,
+      executorGit: this.executorGit,
+      instanceConfig: this.instanceConfig,
+      models: this.models,
+      attemptSkillCatalogs: this.attemptSkillCatalogs,
+      systemReads: this.systemReads,
+    };
   }
 
   private resolveEffectivePermissionMode(
