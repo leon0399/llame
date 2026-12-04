@@ -177,6 +177,17 @@ module.exports = {
       to: { path: `^${SRC}/features\\.ts$` },
     },
     {
+      name: "no-runtime-circular",
+      comment:
+        "A runtime import cycle makes module load order matter: whichever file loads first sees the other half-initialized. Move the shared piece into a file both import, or pass the call in as a parameter. Type-only edges are ignored: they are erased at compile time, so they cannot affect load order, and the project has many type-only cycles that are harmless.",
+      severity: "error",
+      from: { pathNot: String.raw`\.test\.ts$` },
+      to: {
+        circular: true,
+        viaOnly: { dependencyTypesNot: ["type-only"] },
+      },
+    },
+    {
       name: "production-imports-no-test-support",
       comment:
         "Test support lives in src/testing and is imported only by tests, so it stays out of the production build.",
