@@ -1663,14 +1663,14 @@ export class RunExecutionService {
       callTimeoutSeconds,
     });
 
-    const inRunProducer = this.beginInRunAttempt(
+    const inRunProducer = this.beginInRunAttempt({
       input,
-      turnInstructions,
+      turn: turnInstructions,
       turnGit,
       workspaceRoot,
-      instructionReads.readPage,
-      instructionReads.admitsRead,
-    );
+      readPage: instructionReads.readPage,
+      admitsRead: instructionReads.admitsRead,
+    });
 
     const toolRunner = new ToolExecution({
       lifecycle: tools,
@@ -1906,6 +1906,19 @@ export class RunExecutionService {
     }
   }
 
+  private inRunMachines(): Pick<
+    InRunAttempt,
+    'localMachine' | 'defaultMachine'
+  > {
+    const localMachine = this.machineConnector?.localMachine();
+    const defaultMachine = this.machineConnector?.defaultMachine();
+
+    return {
+      ...(localMachine !== undefined && { localMachine }),
+      ...(defaultMachine !== undefined && { defaultMachine }),
+    };
+  }
+
   /**
    * The configured in-Run producer's state for one attempt, if any producer is
    * registered. Each world gets its own reader: the host chain only with a
@@ -1913,17 +1926,21 @@ export class RunExecutionService {
    * a trigger whose world this Run may not load is ignored before anything is
    * probed (spec: Read not allowlisted).
    */
-  private beginInRunAttempt(
-    input: ExecuteRunInput,
-    turn: TurnInstructions,
-    turnGit: TurnGit,
-    workspaceRoot: WorkspaceRootCell,
-    readPage: ReadPage,
-    admitsRead: (path: string) => boolean,
-  ): InRunAttemptProducer | undefined {
-    const localMachine = this.machineConnector?.localMachine();
-    const defaultMachine = this.machineConnector?.defaultMachine();
-
+  private beginInRunAttempt({
+    input,
+    turn,
+    turnGit,
+    workspaceRoot,
+    readPage,
+    admitsRead,
+  }: {
+    input: ExecuteRunInput;
+    turn: TurnInstructions;
+    turnGit: TurnGit;
+    workspaceRoot: WorkspaceRootCell;
+    readPage: ReadPage;
+    admitsRead: (path: string) => boolean;
+  }): InRunAttemptProducer | undefined {
     const attempt: InRunAttempt = {
       runId: input.runId,
       chatId: input.chatId,
@@ -1937,8 +1954,7 @@ export class RunExecutionService {
         readPage,
       ),
       machines: turn.machines,
-      ...(localMachine !== undefined && { localMachine }),
-      ...(defaultMachine !== undefined && { defaultMachine }),
+      ...this.inRunMachines(),
       abortSignal: input.abortSignal,
       git: this.gitObservation.gitWorld(
         input,
