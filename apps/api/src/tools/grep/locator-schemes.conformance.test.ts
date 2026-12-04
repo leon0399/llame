@@ -17,7 +17,7 @@ import {
 } from '../../locators/locator-identity';
 import { createPromptImportsItem } from '../../chats/prompt-imports-item';
 import { resolvePromptImports } from '../../prompt-imports/prompt-imports';
-import { projectGrepScope } from './grep-admission';
+import { projectGrepScope } from './grep-scopes';
 import { refuseUnsearchableGrepScopes } from './grep-scopes';
 import {
   nativeReadTool,

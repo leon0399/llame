@@ -3,9 +3,8 @@ import { describe, expect, it } from 'vitest';
 import {
   createGrepReadAdmission,
   evaluateGrepPermission,
-  grepScopeStrings,
-  projectGrepScope,
 } from './grep-admission';
+import { grepScopeStrings, projectGrepScope } from './grep-scopes';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { type DerivedDecision } from '../permissions/derived-decision';
