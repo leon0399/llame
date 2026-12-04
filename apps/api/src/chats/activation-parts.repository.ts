@@ -15,7 +15,7 @@ import { isNumber, isString } from '@workspace/runtime-safety';
 import { messages } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import {
-  CONTEXT_ITEM_PRODUCERS,
+  producerRank,
   isContextItemPart,
   type AuthoredContextItemPart,
   type ContextItemPart,
@@ -30,7 +30,7 @@ const ACTIVATION_PRODUCER = 'skill-activation';
  * item lands at its declared position rather than merely somewhere before the
  * user's text.
  */
-const ACTIVATION_RANK = CONTEXT_ITEM_PRODUCERS.indexOf(ACTIVATION_PRODUCER);
+const ACTIVATION_RANK = producerRank(ACTIVATION_PRODUCER);
 
 export class ActivationPartsRepository {
   constructor(private readonly db: Db) {}
@@ -193,15 +193,6 @@ export function messageOwner(input: { id: string; chatId: string }) {
     eq(messages.chatId, input.chatId),
     eq(messages.role, 'user'),
   );
-}
-
-/**
- * A producer's index in the rail's precedence, or -1 for a name this revision
- * does not know — which is treated as "after ours" so a newer revision's items
- * keep the position that revision chose.
- */
-function producerRank(producer: string): number {
-  return CONTEXT_ITEM_PRODUCERS.findIndex((known) => known === producer);
 }
 
 /**

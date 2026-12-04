@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   CONTEXT_ITEM_PRODUCERS,
   CONTEXT_ITEM_PROVENANCE,
+  CONTEXT_ITEM_RAIL,
   createContextItemPart,
   isContextItemPart,
   isRecognizedProducer,
+  producerRank,
+  type ContextItemProducer,
   renderContextItem,
   sanitizeClientMessageParts,
 } from './context-item';
@@ -273,5 +276,73 @@ describe('rendering', () => {
 
     expect(rendered).toContain('<system-reminder producer="tool-availability"');
     expect(rendered?.match(/<system-reminder/g)).toHaveLength(1);
+  });
+});
+
+describe('context item rail order', () => {
+  // Copied from the "Co-occurring items have a total author-time order"
+  // requirement of openspec/specs/context-injection/spec.md.
+  const SPEC_ORDER = [
+    'interrupted',
+    'provider-failure',
+    'job',
+    'compaction',
+    'effective-context-change',
+    'regenerate',
+    'tool-availability',
+    'project',
+    'workspace',
+    'git',
+    'instructions',
+    'skill-catalog',
+    'skill-activation',
+    'prompt-imports',
+    'recency-digest',
+    'temporal',
+  ];
+
+  // The band each built-in producer's order must fall in: [lowest, highest).
+  const BANDS: Record<ContextItemProducer, readonly [number, number]> = {
+    interrupted: [100, 200],
+    'provider-failure': [100, 200],
+    job: [200, 300],
+    compaction: [200, 300],
+    'effective-context-change': [300, 400],
+    regenerate: [300, 400],
+    'tool-availability': [400, 500],
+    project: [500, 600],
+    workspace: [500, 600],
+    git: [500, 600],
+    instructions: [600, 700],
+    'skill-catalog': [700, 800],
+    'skill-activation': [700, 800],
+    'prompt-imports': [700, 800],
+    'recency-digest': [800, 900],
+    temporal: [900, 1000],
+  };
+
+  it('derives the order the context-injection spec lists', () => {
+    expect([...CONTEXT_ITEM_PRODUCERS]).toEqual(SPEC_ORDER);
+  });
+
+  it('gives every built-in producer a distinct order inside its band', () => {
+    const orders = CONTEXT_ITEM_RAIL.map((entry) => entry.order);
+
+    expect(new Set(orders).size).toBe(orders.length);
+
+    for (const { id, order } of CONTEXT_ITEM_RAIL) {
+      const [low, high] = BANDS[id];
+
+      expect({ id, inBand: order >= low && order < high }).toEqual({
+        id,
+        inBand: true,
+      });
+    }
+  });
+
+  it('ranks a producer by its position and an unknown name as -1', () => {
+    expect(producerRank('interrupted')).toBe(0);
+    expect(producerRank('temporal')).toBe(SPEC_ORDER.length - 1);
+    expect(producerRank('from-a-newer-revision')).toBe(-1);
   });
 });

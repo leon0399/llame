@@ -1,5 +1,5 @@
 import {
-  CONTEXT_ITEM_PRODUCERS,
+  producerRank,
   isContextItemPart,
   type AuthoredContextItemPart,
 } from '../chats/context-item';
@@ -33,11 +33,11 @@ export function placeRailPart(
   parts: Array<MessagePart>,
   part: AuthoredContextItemPart,
 ): void {
-  const rank = CONTEXT_ITEM_PRODUCERS.findIndex(
-    (known) => known === part.data.producer,
+  parts.splice(
+    railInsertionIndex(parts, producerRank(part.data.producer)),
+    0,
+    part,
   );
-
-  parts.splice(railInsertionIndex(parts, rank), 0, part);
 }
 
 /**
