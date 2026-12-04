@@ -32,8 +32,6 @@ export const DEFAULT_LOCAL_MACHINE_NAME = 'host-a';
 export type LocalMachineConnectorOptions = {
   /** `machines.local` and `machines.default`, both this name. */
   readonly name?: string;
-  /** Replaces the real handshake check, so a test can drive the refusal. */
-  readonly verify?: () => Promise<void>;
   /** Replaces one daemon method answer for a focused refusal test. */
   readonly answer?: ProtocolPeerOptions['answer'];
 };
@@ -97,8 +95,6 @@ export function localMachineConnector(
     bindIdentity: () => Promise.resolve('match'),
     transportFactory: peer.factory,
   });
-
-  if (options.verify !== undefined) connector.verifyLocal = options.verify;
 
   return Object.assign(connector, { peer });
 }
