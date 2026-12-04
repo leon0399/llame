@@ -17,8 +17,6 @@ import { type DeliveredBoundary } from './segment-delivery';
 
 import { startsFailoverSegment } from './model-switch';
 
-import { machineAttemptKey } from './machine-attempt';
-
 import { type MachineWorkspaceState } from './machine-workspace';
 
 import { workspacePinAvailable } from './workspace-pin';
@@ -110,8 +108,6 @@ import {
 
 import { loadMediaSizing, collectMediaRefs } from '../media/epoch-admission';
 
-import { MediaService } from '../media/media.service';
-
 import { mergeRetainedMedia, type RetainedMedia } from '../media/attempt-media';
 
 import {
@@ -119,8 +115,6 @@ import {
   retainedPartsBase64,
   type RetainedMediaJson,
 } from '../media/retained-media';
-
-import { createToolMediaStore } from '../media/tool-media-store';
 
 import {
   createRunMediaResolver,
@@ -165,8 +159,6 @@ import {
 
 import { type ProductIdentityReader } from '../instance-config/product-identity';
 
-import { configuredCredentials } from '../instance-config/configured-credentials';
-
 import { type AttemptToolBinding } from '../tools/attempt-tool-additions';
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
@@ -186,7 +178,6 @@ import {
 import {
   type KnowledgeToolResolver,
   type MachineStatusReader,
-  type ToolContext,
   type ToolResult,
 } from '../tools/types';
 
@@ -307,8 +298,6 @@ import {
 
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 
-import { workerDeadAfterSeconds } from '../jobs/worker-liveness';
-
 import { type TemporalAnchor } from '../prompts/temporal-anchor';
 
 import { JobNoticeRunService } from './job-notice-run.service';
@@ -345,13 +334,16 @@ import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
 import { requestMessages } from './execution/request-messages';
 
 import {
-  NATIVE_MUTATION_ABORT_REASON,
   abortedRunMessage,
   classifyAbortedRun,
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptTelemetry } from './execution/attempt-telemetry';
 import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
+import {
+  buildToolContext,
+  type ToolContextServices,
+} from './execution/attempt-tool-context';
 import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
@@ -1773,8 +1765,6 @@ export class RunExecutionService {
       wakeCompaction,
       workspaceRoot,
       workspaceMcpKey,
-      workspaceMcpListing,
-      skillSelection,
       media,
       prepared,
       attemptContext,
@@ -1790,17 +1780,7 @@ export class RunExecutionService {
       compactionDisabledAtStart,
     );
 
-    const {
-      input,
-      nativeAbort,
-      selector,
-      origin,
-      selectedEffort,
-      effort,
-      attemptId,
-      nativeDeliverySequence,
-      createdMessage,
-    } = attempt;
+    const { input, effort, attemptId, createdMessage } = attempt;
 
     const { client } = input;
     const { system, messages, untitled, tools: executableTools } = prepared;
@@ -1916,86 +1896,11 @@ export class RunExecutionService {
       disableAutomaticCompaction: progress.disableAutomaticCompaction,
     });
 
-    // Trusted execution context for tools — built from the RUN's fields,
-    // NEVER from model input, so a tool's data scope can't be widened by the
-    // model (authorization identity from a trusted source only). Matches
-    // ToolContext (tools/types.ts) exactly.
-    const toolContext: ToolContext = {
-      workspace: execution.workspace,
-      workspacePinAvailable: execution.workspacePinAvailable,
-      runId: input.runId,
-      localMachine: this.machineConnector?.localMachine(),
-      defaultMachine: this.machineConnector?.defaultMachine(),
-      nativeDeliverySequence,
-      attemptId,
-      onNativeMutationUnknown: () =>
-        nativeAbort?.abort(NATIVE_MUTATION_ABORT_REASON),
-      productUserAgent: this.instanceConfig.productUserAgent,
-      userId: input.userId,
-      chatId: input.chatId,
-      workspaceRoot,
-      workspaceMcp: this.workspaceMcp,
-      workspaceMcpListing,
-      tenantDb: this.tenantDb,
-      abortSignal: input.abortSignal,
-      knowledgeResolver: this.knowledgeResolver,
-      skillCatalog: this.attemptSkillCatalogs.skillCatalogFor(
-        workspaceRoot.current(),
-        attemptId,
-      ),
-      skillCatalogFor: (root) =>
-        this.attemptSkillCatalogs.entrySkillCatalog(
-          toolContext,
-          root,
-          input.abortSignal,
-        ),
-      // A manual-only skill the user named stays readable for this Run's tool
-      // calls, references and scripts included; a turn that did not name it
-      // carries an empty set and refuses again.
-      skillSelection,
-      // The Run owner's media, for image reads and `media://` (vision-media
-      // D7); an image read is held in this attempt's memory only.
-      media: createToolMediaStore(
-        new MediaService(this.tenantDb),
-        input.userId,
-        media.retainedMedia,
-      ),
-      queryEmbedder: this.queryEmbedder,
-      permissionPolicy: this.permissionPolicy,
-      configuredCredentials: configuredCredentials(this.instanceConfig.config),
-      webAdapters: this.instanceConfig.config.tools.webAdapters,
-      webSearch: this.instanceConfig.config.webSearch,
-      grepBounds: this.instanceConfig.config.tools.grep,
-      ...this.systemReads.artifactReadContext(),
-      bashJobs: this.bashJobs,
-      jobSettings: {
-        selector,
-        effort: selectedEffort,
-        permissionMode: effectivePermissionMode,
-        origin,
-      },
-      allowUnlimitedJobs: this.instanceConfig.config.tools.jobs.allowUnlimited,
-      bashBackgroundAfterSeconds:
-        this.instanceConfig.config.tools.bash.backgroundAfterSeconds,
-      callTimeoutSeconds: this.instanceConfig.config.tools.callTimeoutSeconds,
-      workerDeadAfterSeconds: workerDeadAfterSeconds(
-        this.instanceConfig.config,
-      ),
-      modelClients: this.models,
-      decisions: this.decisions,
-      permissionMode: effectivePermissionMode,
-      machines: this.machineConnector,
-      machineStatus: this.machinesStatus,
-      machineAttemptKey: machineAttemptKey(input.runId, nativeDeliverySequence),
-      sshClient: this.sshClient,
-      executorGit: this.executorGit,
-      beginWaitCall: (toolCallId) => {
-        return state.step.beginWaitCall(toolCallId);
-      },
-      onWaitRequested: (request) => {
-        state.recordWaitRequest(request);
-      },
-    };
+    const toolContext = buildToolContext(this.toolContextServices(), {
+      attempt,
+      execution,
+      state,
+    });
 
     const { maxStepsPerRun, callTimeoutSeconds } =
       this.instanceConfig.config.tools;
@@ -2560,6 +2465,26 @@ export class RunExecutionService {
     return callStream(messages, 0, {
       skipInitialContextPreparation: attempt.quotaWake,
     });
+  }
+
+  private toolContextServices(): ToolContextServices {
+    return {
+      workspaceMcp: this.workspaceMcp,
+      tenantDb: this.tenantDb,
+      knowledgeResolver: this.knowledgeResolver,
+      queryEmbedder: this.queryEmbedder,
+      permissionPolicy: this.permissionPolicy,
+      bashJobs: this.bashJobs,
+      decisions: this.decisions,
+      machines: this.machineConnector,
+      machineStatus: this.machinesStatus,
+      sshClient: this.sshClient,
+      executorGit: this.executorGit,
+      instanceConfig: this.instanceConfig,
+      models: this.models,
+      attemptSkillCatalogs: this.attemptSkillCatalogs,
+      systemReads: this.systemReads,
+    };
   }
 
   private resolveEffectivePermissionMode(
