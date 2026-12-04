@@ -209,12 +209,14 @@ function engineItem(
         ? aggregateQueryLimit(byId, engine.engines)
         : boundText(LIMITS[engine.type].query ?? {}),
     ),
-    ...(objective !== undefined && { objective: catalogValue(objective) }),
+    ...(objective !== undefined && {
+      objective: catalogValue(objective).trim(),
+    }),
     ...(engine.description !== undefined && {
       // The period ends the template's entry line, so the operator's own is
       // dropped BEFORE neutralization: stripping it afterwards would leave an
       // unterminated `<engines` that the end-of-value guard had escaped.
-      description: catalogValue(engine.description.replace(/\.$/u, '')),
+      description: catalogValue(engine.description.replace(/\.$/u, '')).trim(),
     }),
   };
 }

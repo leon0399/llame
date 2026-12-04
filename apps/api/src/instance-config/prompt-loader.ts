@@ -1171,7 +1171,18 @@ function skillsContext(skills: PromptSkillsInput | undefined) {
   };
 }
 
-const keepValue = (value: string): string => value;
+/**
+ * One contributed value, verbatim. A blank or absent value is omitted so its
+ * `{{#if}}` clause drops; anything else keeps its exact text, because a value
+ * such as an engine id is matched exactly later and trimming it would advertise
+ * an id the tool then rejects. A feature that wants an optional fact trimmed
+ * trims it before contributing it.
+ */
+function sectionValue(value: string | undefined): PromptSafeValue | undefined {
+  if (value === undefined || value.trim().length === 0) return undefined;
+
+  return promptSafeString(value);
+}
 
 /**
  * Projects one installed section independently of every other namespace, so
@@ -1197,7 +1208,7 @@ function sectionItemContext(
   fields: ReadonlySet<string>,
 ) {
   return Object.fromEntries(
-    [...fields].map((field) => [field, promptValue(item[field], keepValue)]),
+    [...fields].map((field) => [field, sectionValue(item[field])]),
   );
 }
 

@@ -97,6 +97,24 @@ describe('the web search prompt section', () => {
     expect(description).toBe(golden('web-search-description.golden.txt'));
   });
 
+  it('keeps an engine id exactly as configured, surrounding spaces included', () => {
+    const spaced: WebSearchConfig = {
+      engines: [
+        {
+          id: ' brave ',
+          type: 'brave',
+          key: 'k',
+          timeoutSeconds: 60,
+          description: ' Spaced. ',
+        },
+      ],
+      chain: [' brave '],
+    };
+
+    expect(systemPrompt(spaced, ['web_search'])).toContain('-  brave  [brave]');
+    expect(systemPrompt(spaced, ['web_search'])).toContain('; Spaced.\n');
+  });
+
   it('renders no region while web_search is not admitted', () => {
     expect(systemPrompt(CONFIG, ['read'])).toBe('Base model-1.');
   });
