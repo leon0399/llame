@@ -80,3 +80,14 @@ export const promptImportsItem = {
     },
   },
 };
+
+/** The same item with one nested value replaced, so each rejection differs
+ *  from a valid part in exactly one way. */
+export const withPayload = <Item extends { data: object }>(
+  item: Item,
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- test fixture: each case deliberately hands the parser a malformed payload it must reject, so there is no valid domain type to accept here.
+  payload: unknown,
+) => ({
+  ...item,
+  data: { ...item.data, payload },
+});

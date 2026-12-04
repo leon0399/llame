@@ -12,6 +12,7 @@ import {
   instructionsItem,
   promptImportsItem,
   switchPart,
+  withPayload,
 } from "./context-part-fixtures";
 import {
   messageRenderKey,
@@ -642,16 +643,8 @@ describe("instructions context items", () => {
 });
 
 describe("prompt-imports context items", () => {
-  /** The same item with one nested value replaced, so each rejection below
-   *  differs from a valid part in exactly one way. */
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- test fixture: each case deliberately hands the parser a malformed payload it must reject, so there is no valid domain type to accept here.
-  const withPayload = (payload: unknown) => ({
-    ...promptImportsItem,
-    data: { ...promptImportsItem.data, payload },
-  });
-
   it("accepts an imported PDF entry, stored or not, through the history decode", () => {
-    const item = withPayload({
+    const item = withPayload(promptImportsItem, {
       imports: [
         {
           locator: "media://0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f",

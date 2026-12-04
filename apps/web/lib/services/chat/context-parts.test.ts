@@ -10,6 +10,7 @@ import {
   instructionsItem,
   promptImportsItem,
   switchPart,
+  withPayload,
 } from "./context-part-fixtures";
 
 describe("model-switch context items", () => {
@@ -113,18 +114,10 @@ describe("model-switch context items", () => {
 });
 
 describe("instructions context items", () => {
-  /** The same item with one nested value replaced, so each rejection below
-   *  differs from a valid part in exactly one way. */
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- test fixture: each case deliberately hands the parser a malformed payload it must reject, so there is no valid domain type to accept here.
-  const withPayload = (payload: unknown) => ({
-    ...instructionsItem,
-    data: { ...instructionsItem.data, payload },
-  });
-
   it("accepts an importedBy link on a file entry", () => {
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           ...instructionsItem.data.payload,
           files: [
             {
@@ -172,12 +165,15 @@ describe("instructions context items", () => {
     ).toBe(false);
     expect(
       isInstructionsPart(
-        withPayload({ ...instructionsItem.data.payload, extra: "leak" }),
+        withPayload(instructionsItem, {
+          ...instructionsItem.data.payload,
+          extra: "leak",
+        }),
       ),
     ).toBe(false);
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           ...instructionsItem.data.payload,
           files: [
             {
@@ -191,7 +187,7 @@ describe("instructions context items", () => {
     ).toBe(false);
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           ...instructionsItem.data.payload,
           files: [{ ...instructionsItem.data.payload.files[0], extra: "leak" }],
         }),
@@ -202,7 +198,7 @@ describe("instructions context items", () => {
   it("rejects an empty importedBy value", () => {
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           ...instructionsItem.data.payload,
           files: [
             {
@@ -228,12 +224,14 @@ describe("instructions context items", () => {
     // Non-empty files is the api's own invariant (an item exists only for a
     // bundle that loaded something), and a malformed entry must not reach
     // the chip as if it were disclosure.
-    expect(isInstructionsPart(withPayload({ files: [], denied: [] }))).toBe(
-      false,
-    );
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, { files: [], denied: [] }),
+      ),
+    ).toBe(false);
+    expect(
+      isInstructionsPart(
+        withPayload(instructionsItem, {
           files: [{ path: "/srv/AGENTS.md", truncated: false }],
           denied: [],
         }),
@@ -241,7 +239,7 @@ describe("instructions context items", () => {
     ).toBe(false);
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           files: [
             {
               path: "/srv/AGENTS.md",
@@ -255,7 +253,7 @@ describe("instructions context items", () => {
     ).toBe(false);
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           files: [
             {
               path: "   ",
@@ -269,7 +267,7 @@ describe("instructions context items", () => {
     ).toBe(false);
     expect(
       isInstructionsPart(
-        withPayload({
+        withPayload(instructionsItem, {
           files: [
             {
               path: "/srv/AGENTS.md",
@@ -285,19 +283,13 @@ describe("instructions context items", () => {
 });
 
 describe("prompt-imports context items", () => {
-  /** The same item with one nested value replaced, so each rejection below
-   *  differs from a valid part in exactly one way. */
-  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- test fixture: each case deliberately hands the parser a malformed payload it must reject, so there is no valid domain type to accept here.
-  const withPayload = (payload: unknown) => ({
-    ...promptImportsItem,
-    data: { ...promptImportsItem.data, payload },
-  });
-
   it("accepts every outcome, the optional fields, and an omitted list", () => {
     expect(isPromptImportsPart(promptImportsItem)).toBe(true);
     expect(
       isPromptImportsPart(
-        withPayload({ imports: [{ locator: "a.md", outcome: "imported" }] }),
+        withPayload(promptImportsItem, {
+          imports: [{ locator: "a.md", outcome: "imported" }],
+        }),
       ),
     ).toBe(true);
     expect(
@@ -316,7 +308,7 @@ describe("prompt-imports context items", () => {
       media: "media://0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f",
     };
 
-    const item = withPayload({
+    const item = withPayload(promptImportsItem, {
       imports: [image, ...promptImportsItem.data.payload.imports],
       omitted: ["extra.md"],
     });
@@ -344,7 +336,9 @@ describe("prompt-imports context items", () => {
       mediaType: "image/png",
     };
 
-    expect(isPromptImportsPart(withPayload({ imports: [image] }))).toBe(true);
+    expect(
+      isPromptImportsPart(withPayload(promptImportsItem, { imports: [image] })),
+    ).toBe(true);
   });
 
   it("accepts an unstored image entry whose thumbnail exceeded the cap and was left out", () => {
@@ -356,7 +350,9 @@ describe("prompt-imports context items", () => {
       mediaType: "image/png",
     };
 
-    expect(isPromptImportsPart(withPayload({ imports: [image] }))).toBe(true);
+    expect(
+      isPromptImportsPart(withPayload(promptImportsItem, { imports: [image] })),
+    ).toBe(true);
   });
 
   it("rejects an entry that carries PDF keys but is not exactly the api's PDF shape", () => {
@@ -427,7 +423,9 @@ describe("prompt-imports context items", () => {
         pages: 15,
       },
     ]) {
-      expect(isPromptImportsPart(withPayload({ imports: [bad] }))).toBe(false);
+      expect(
+        isPromptImportsPart(withPayload(promptImportsItem, { imports: [bad] })),
+      ).toBe(false);
     }
   });
 
@@ -477,18 +475,26 @@ describe("prompt-imports context items", () => {
       },
       { ...image, thumbnail: undefined },
     ]) {
-      expect(isPromptImportsPart(withPayload({ imports: [bad] }))).toBe(false);
+      expect(
+        isPromptImportsPart(withPayload(promptImportsItem, { imports: [bad] })),
+      ).toBe(false);
     }
   });
 
   it("accepts empty imports only beside a non-empty omitted list", () => {
     expect(
-      isPromptImportsPart(withPayload({ imports: [], omitted: ["a.md"] })),
+      isPromptImportsPart(
+        withPayload(promptImportsItem, { imports: [], omitted: ["a.md"] }),
+      ),
     ).toBe(true);
-    expect(isPromptImportsPart(withPayload({ imports: [] }))).toBe(false);
-    expect(isPromptImportsPart(withPayload({ imports: [], omitted: [] }))).toBe(
-      false,
-    );
+    expect(
+      isPromptImportsPart(withPayload(promptImportsItem, { imports: [] })),
+    ).toBe(false);
+    expect(
+      isPromptImportsPart(
+        withPayload(promptImportsItem, { imports: [], omitted: [] }),
+      ),
+    ).toBe(false);
   });
 
   it("rejects an unknown outcome or an untrustworthy field", () => {
@@ -516,22 +522,30 @@ describe("prompt-imports context items", () => {
         mediaType: "image/png",
       },
     ]) {
-      expect(isPromptImportsPart(withPayload({ imports: [bad] }))).toBe(false);
+      expect(
+        isPromptImportsPart(withPayload(promptImportsItem, { imports: [bad] })),
+      ).toBe(false);
     }
 
     expect(
-      isPromptImportsPart(withPayload({ imports: [entry], omitted: [""] })),
+      isPromptImportsPart(
+        withPayload(promptImportsItem, { imports: [entry], omitted: [""] }),
+      ),
     ).toBe(false);
   });
 
   it("rejects an extra key in payload or entries rather than rendering an unknown shape", () => {
     const entry = { locator: "a.md", outcome: "imported" };
     expect(
-      isPromptImportsPart(withPayload({ imports: [entry], extra: "leak" })),
+      isPromptImportsPart(
+        withPayload(promptImportsItem, { imports: [entry], extra: "leak" }),
+      ),
     ).toBe(false);
     expect(
       isPromptImportsPart(
-        withPayload({ imports: [{ ...entry, extra: "leak" }] }),
+        withPayload(promptImportsItem, {
+          imports: [{ ...entry, extra: "leak" }],
+        }),
       ),
     ).toBe(false);
   });
