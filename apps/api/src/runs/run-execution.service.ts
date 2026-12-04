@@ -63,6 +63,7 @@ import * as Sentry from '@sentry/nestjs';
 import {
   tool,
   type LanguageModelUsage,
+  type ModelMessage,
   type ProviderMetadata,
   type ToolSet,
 } from 'ai';
@@ -154,7 +155,6 @@ import {
   submittedLocator,
   collectMediaRefs,
   isUnstoredMedia,
-  type MediaSizing,
   type ReadMediaRef,
   type ToolMediaRef,
 } from '../media/epoch-admission';
@@ -240,7 +240,7 @@ import { type ProductIdentityReader } from '../instance-config/product-identity'
 
 import { configuredCredentials } from '../instance-config/configured-credentials';
 
-import { invalidCallResult, refusalResult, runTool } from '../tools/runner';
+import { runTool } from '../tools/runner';
 import { previewCall } from '../tools/permissions';
 
 import { toFlexibleSchema } from '../tools/schema-utils';
@@ -473,12 +473,23 @@ import {
   expiredRunMessage,
   classifyAbortedRun,
 } from './execution/run-abort-classification';
-import { AttemptState, type CutAnchor } from './execution/attempt-state';
+import { AttemptState } from './execution/attempt-state';
 import {
   handleModelCallError,
   rethrowCredentialStoreError,
 } from './execution/model-call-error';
 import { finishModelCall } from './execution/model-call-finish';
+import {
+  streamReasoningDelta,
+  streamTextDelta,
+} from './execution/model-call-deltas';
+import { startModelStep } from './execution/model-call-step-start';
+import {
+  refuseToolCall,
+  requestToolCall,
+} from './execution/model-call-tool-calls';
+import type { ToolCallRecord } from './execution/model-call';
+import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
@@ -857,7 +868,7 @@ type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
  * The decided cause of a failed step's boundary: the Run's own record, or the
  * step-boundary compaction that step owes (D4 step 3).
  */
-type FailedStepCause = StepEndSignal | 'compact';
+export type FailedStepCause = StepEndSignal | 'compact';
 
 /** The status a failed send's Run ends with: a completed Run never failed. */
 type FailedSendStatus = Exclude<TerminalRunStatus, 'completed'>;
@@ -1961,7 +1972,7 @@ export class RunExecutionService {
       turnGit,
     } = execution;
 
-    const state = new AttemptState(preparedQuotaRequest);
+    const state = new AttemptState(preparedQuotaRequest, prepared.messages);
 
     const {
       input,
@@ -1993,7 +2004,7 @@ export class RunExecutionService {
 
     const streamStartedAt = Date.now();
     const requestUsageReceipts: Array<LanguageModelUsage> = [];
-    let discardedSend = false;
+
     // Stream performance for the turn (#155): the first streamed output delta's
     // offset, how many arrived, and the generation time the throughput divides
     // by. The first two are stamped from the SAME baseline `streamStartedAt`
@@ -2005,14 +2016,8 @@ export class RunExecutionService {
     // one's window from its first delta, or from the request itself when it
     // streamed none, to that request's finish — so the rate measures
     // generation, not the wall clock a step spent waiting on its tools.
-    let firstOutputDeltaMs: number | undefined;
-    let outputDeltaCount = 0;
-    let generationMs = 0;
-
     const noteOutputDelta = (text: string): void => {
-      if (text.length === 0) return;
-      firstOutputDeltaMs ??= Date.now() - streamStartedAt;
-      outputDeltaCount += 1;
+      state.noteOutputDelta(text, streamStartedAt);
     };
 
     const buildAssistantTelemetry = (
@@ -2028,15 +2033,15 @@ export class RunExecutionService {
         effort,
         permissionMode: effectivePermissionMode,
         latencyMs: Date.now() - streamStartedAt,
-        firstTokenMs: firstOutputDeltaMs,
-        chunkCount: outputDeltaCount,
-        generationMs,
+        firstTokenMs: state.firstOutputDeltaMs,
+        chunkCount: state.outputDeltaCount,
+        generationMs: state.generationMs,
         price: client.pricing,
         billing: client.billing,
         stepCount,
       });
 
-      if (discardedSend) {
+      if (state.discardedSend) {
         telemetry.complete = false;
         delete telemetry.tokensPerSecond;
       }
@@ -2305,13 +2310,13 @@ export class RunExecutionService {
 
     const persistStepStartSequence = async (): Promise<number> => {
       await queueNextSequence('model request boundary', (sequence) => {
-        stepStartSequence = sequence;
+        state.step.recordStartSequence(sequence);
       });
 
       if (state.progressWriteFailed)
         throw new Error('Failed to record the model request boundary.');
 
-      return stepStartSequence;
+      return state.step.startSequence;
     };
 
     let automaticCompactionDisabled = compactionDisabledAtStart;
@@ -2354,19 +2359,14 @@ export class RunExecutionService {
     // (D3). Text the wire streams after a call then gets an id of its own, so
     // the part it opens starts at its own sequence and a failed send's cut can
     // name it in the live view too.
-    let textPartId: string | undefined;
-    // The id the wire itself carries for the open text part (undefined = none).
-    let wireTextPartId: string | undefined;
-    // Whether a complete tool-call part ended the text part since its last
-    // delivery: the next text starts a new part even under the same wire id.
-    let textPartEnded = false;
-    let textPartEpoch = 0;
 
     const persistDelta = (text: string | null) => {
       if (text !== null) {
         enqueueEvent('model.delta', {
           text,
-          ...(textPartId !== undefined && { partId: textPartId }),
+          ...(state.cursors.textPartId !== undefined && {
+            partId: state.cursors.textPartId,
+          }),
           stepNumber: state.currentStepNumber,
         });
       }
@@ -2414,13 +2414,14 @@ export class RunExecutionService {
     // and — for a part that delivery starts (D18) — the text it must land
     // behind.
     const reasoningDeltas = createDeltaBuffer();
-    let reasoningPartId: string | undefined;
 
     const persistReasoning = (text: string | null) => {
       if (text !== null) {
         enqueueEvent('reasoning.delta', {
           text,
-          ...(reasoningPartId !== undefined && { partId: reasoningPartId }),
+          ...(state.cursors.reasoningPartId !== undefined && {
+            partId: state.cursors.reasoningPartId,
+          }),
           stepNumber: state.currentStepNumber,
         });
       }
@@ -2437,7 +2438,6 @@ export class RunExecutionService {
       });
     };
 
-    let waitCallIdInStep: string | undefined;
     let deferredWaitDeclaration: ModelToolDeclaration | undefined;
     const deferredWaitCalls: Array<Promise<PromiseSettledResult<void>>> = [];
 
@@ -2515,10 +2515,7 @@ export class RunExecutionService {
       sshClient: this.sshClient,
       executorGit: this.executorGit,
       beginWaitCall: (toolCallId) => {
-        if (waitCallIdInStep !== undefined) return waitCallIdInStep;
-        waitCallIdInStep = toolCallId;
-
-        return undefined;
+        return state.step.beginWaitCall(toolCallId);
       },
       onWaitRequested: (request) => {
         state.recordWaitRequest(request);
@@ -2709,7 +2706,7 @@ export class RunExecutionService {
       }
 
       settledToolCallIds.add(toolCallId);
-      stepToolsCompleted += 1;
+      state.step.recordToolCompleted();
       const open = openToolCalls.get(toolCallId);
       const { permission, derivedDecisions, intent } = open ?? {};
       // Stored once, on the call (design A7): the request event already
@@ -2972,11 +2969,6 @@ export class RunExecutionService {
     // --- A send that broke after a started tool call (design D1-D3) ---
     // `callStream` resets these per call. The cut is applied once per failed
     // send, so the abort and finish writers cannot cut twice.
-    let cutAnchor: CutAnchor | undefined;
-    let failedSendCut: FailedSendCut | undefined;
-    // The cut a call owes the next one: a step-start snapshot carries it, and
-    // it stays owed until that write commits (D4/D6).
-    let owedCut: FailedSendCut | undefined;
 
     /**
      * Records a send that failed after it streamed its complete tool-call part
@@ -2987,12 +2979,12 @@ export class RunExecutionService {
     const noteSendFailure = (error: unknown): void => {
       if (!(error instanceof ProviderFailure) || !error.toolCallStarted) return;
 
-      if (cutAnchor === undefined) return;
+      if (state.cutAnchor === undefined) return;
 
       state.recordSendFailure({
         failure: error,
         step: state.currentStepNumber,
-        anchor: cutAnchor,
+        anchor: state.cutAnchor,
       });
     };
 
@@ -3007,7 +2999,7 @@ export class RunExecutionService {
       persistDelta(deltas.flush());
       // The call is a structurally distinct part, so the text the send
       // streams after it is a new part even under the id the wire kept (D3).
-      textPartEnded = true;
+      state.cursors.endTextPart();
 
       // Only the output parts the reply held: a call settled later takes its
       // placeholder's slot in place, so a full count would move the boundary.
@@ -3021,7 +3013,10 @@ export class RunExecutionService {
         sequence = next;
       });
 
-      cutAnchor = { sequence: read.then(() => sequence), keptOutput };
+      state.recordCutAnchor({
+        sequence: read.then(() => sequence),
+        keptOutput,
+      });
     };
 
     /**
@@ -3034,9 +3029,9 @@ export class RunExecutionService {
     const applyFailedSendCut = async (): Promise<FailedSendCut | undefined> => {
       // No failure of this call: a cut an earlier call still owes is the one
       // every writer of this reply names.
-      if (state.sendFailure === undefined) return owedCut;
+      if (state.sendFailure === undefined) return state.owedCut;
 
-      if (failedSendCut !== undefined) return failedSendCut;
+      if (state.failedSendCut !== undefined) return state.failedSendCut;
 
       const { failure, step, anchor } = state.sendFailure;
       const fromSequence = await anchor.sequence;
@@ -3071,13 +3066,13 @@ export class RunExecutionService {
         ...kept.slice(toolEnd),
       ]);
       // The failed send reported no usage, so the reply is not complete.
-      discardedSend = true;
-      failedSendCut = {
+      state.markSendDiscarded();
+      state.recordFailedSendCut({
         superseded: { fromSequence, step: stepOffset + step },
         notice,
-      };
+      });
 
-      return failedSendCut;
+      return state.failedSendCut;
     };
 
     /**
@@ -3783,25 +3778,18 @@ export class RunExecutionService {
     // and one more whenever a step end found nothing left to deliver), so the
     // abort listener and the workspace hold belong to the call.
     let automaticCompactionAtBoundary = false;
-    let boundaryCallMessages: typeof messages = messages;
-    let stepStartSequence = 1;
-    let stepModelOutputStart = 0;
-    let stepStreamedText = '';
-    let stepFirstOutputDeltaMs: number | undefined;
-    let stepOutputDeltaCount = 0;
-    let stepResultStart = 0;
-    let stepToolsCompleted = 0;
-    let progressCheckMedia: MediaSizing | undefined;
 
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
     const automaticCompactionDueAtBoundary = async (): Promise<boolean> => {
-      const projectedParts = state.collector.parts().slice(stepResultStart);
+      const projectedParts = state.collector
+        .parts()
+        .slice(state.step.resultStart);
 
       return this.compactionTrigger.automaticCompactionDueAtBoundary({
         hasBoundary:
-          stepToolsCompleted > 0 &&
+          state.step.toolsCompleted > 0 &&
           !automaticCompactionDisabled &&
           compactableRange,
         replyParts: projectedParts,
@@ -3811,7 +3799,7 @@ export class RunExecutionService {
           state.sendFailure === undefined
             ? requestUsageReceipts.at(-1)?.inputTokens
             : undefined,
-        requestMessages: boundaryCallMessages,
+        requestMessages: state.step.boundaryMessages,
         system,
         toolDeclarations: prepared.toolDeclarations,
         thresholdTokens: compactionThreshold,
@@ -3872,12 +3860,8 @@ export class RunExecutionService {
      * settles, but a `wait` call has no output, so the loop ends without asking
      * and `onFinish` computes the same cause here.
      */
-    let failedStepBoundary: { readonly cause: FailedStepCause } | undefined;
-
     const resolveFailedStepBoundary = async (): Promise<FailedStepCause> => {
-      failedStepBoundary ??= { cause: await resolveBoundaryCause() };
-
-      return failedStepBoundary.cause;
+      return state.settleFailedStepBoundary(resolveBoundaryCause);
     };
 
     const stopWhenExtra = async (): Promise<boolean> => {
@@ -3886,7 +3870,7 @@ export class RunExecutionService {
       // meaning, `stopCause` is left alone, and no quota recovery is recorded
       // (the counts carry over, D1).
       if (state.sendFailure !== undefined) {
-        failedStepBoundary = { cause: await resolveBoundaryCause() };
+        state.recordFailedStepBoundary(await resolveBoundaryCause());
 
         return true;
       }
@@ -4000,8 +3984,11 @@ export class RunExecutionService {
     const persistOwedSwitchCut = async (
       superseded: SupersededModelOutput | undefined,
     ): Promise<boolean> => {
-      if (owedCut !== undefined && superseded !== owedCut.superseded) {
-        persistFencedModelEvent('model.superseded', owedCut.superseded);
+      if (
+        state.owedCut !== undefined &&
+        superseded !== state.owedCut.superseded
+      ) {
+        persistFencedModelEvent('model.superseded', state.owedCut.superseded);
         await state.deltaWrites;
       }
 
@@ -4066,13 +4053,13 @@ export class RunExecutionService {
 
       const retained = partsKeptBySwitch(
         state.collector.parts(),
-        stepModelOutputStart,
+        state.step.modelOutputStart,
       );
 
-      discardedSend = true;
+      state.markSendDiscarded();
 
       return switchProviderFailure(error, retained, {
-        fromSequence: stepStartSequence,
+        fromSequence: state.step.startSequence,
         step: state.currentStepNumber,
       });
     };
@@ -4112,11 +4099,11 @@ export class RunExecutionService {
       // A new call is a new send: the anchor of its first step, its failure,
       // and its cut all start over, while the collector keeps the cut the
       // previous call left.
-      cutAnchor = undefined;
+      state.clearCutAnchor();
       state.clearSendFailure();
-      failedSendCut = undefined;
-      failedStepBoundary = undefined;
-      owedCut = pendingFailedSend?.cut;
+      state.clearFailedSendCut();
+      state.clearFailedStepBoundary();
+      state.oweCut(pendingFailedSend?.cut);
 
       if (input.abortSignal?.aborted) {
         settleToolsOnParentAbort();
@@ -4165,7 +4152,7 @@ export class RunExecutionService {
         callSegment.signal.reason === INTERRUPT_ABORT_REASON &&
         !input.abortSignal?.aborted;
 
-      let stepsStarted = 0;
+      const callState = new CallState(stepBase, skipInitialContextPreparation);
 
       // The stop is a delivery with cause `interrupt` (run-steering D4): the
       // reply closes `aborted`, and the Run stays live on the delivered
@@ -4221,7 +4208,7 @@ export class RunExecutionService {
                 stepBudgetUsed: boundaryStepBudgetUsed({
                   stepBudgetOffset,
                   stepBase,
-                  stepsStarted,
+                  stepsStarted: callState.stepsStarted,
                   wakeStepOffset,
                 }),
                 ...((state.stopCause === 'compact' ||
@@ -4375,7 +4362,9 @@ export class RunExecutionService {
         if (input.abortSignal?.aborted)
           return classifyAbortedRun(input.abortSignal);
 
-        return failedStepBoundary?.cause === 'cancel' ? 'cancelled' : 'failed';
+        return state.failedStepBoundary?.cause === 'cancel'
+          ? 'cancelled'
+          : 'failed';
       };
 
       /**
@@ -4618,7 +4607,7 @@ export class RunExecutionService {
             stepBudgetOffset,
             wakeStepOffset,
             stepBase,
-            stepsStarted,
+            stepsStarted: callState.stepsStarted,
           });
 
           return;
@@ -4632,7 +4621,7 @@ export class RunExecutionService {
         persistDelta(deltas.flush());
         await state.deltaWrites;
         await Promise.all(lateMcpWrites);
-        const segmentSteps = stepBase + Math.max(stepsStarted, 1);
+        const segmentSteps = stepBase + Math.max(callState.stepsStarted, 1);
 
         if (state.progressWriteFailed) {
           await this.attemptSettlement.settleProgressWriteFailure({
@@ -4803,24 +4792,20 @@ export class RunExecutionService {
             return;
           }
 
-          discardedSend = true;
+          state.markSendDiscarded();
 
           const retainedParts = state.collector
             .parts()
-            .slice(0, stepModelOutputStart);
+            .slice(0, state.step.modelOutputStart);
 
           state.resetCollector();
           state.collector.seed(retainedParts);
-          state.restoreStreamedText(stepStreamedText);
-          firstOutputDeltaMs = stepFirstOutputDeltaMs;
-          outputDeltaCount = stepOutputDeltaCount;
-          reasoningPartId = undefined;
-          textPartId = undefined;
-          wireTextPartId = undefined;
+          state.rewindToStepStart();
+          state.cursors.reset();
           state.resetInRunItems();
 
           persistFencedModelEvent('model.superseded', {
-            fromSequence: stepStartSequence,
+            fromSequence: state.step.startSequence,
             step: state.currentStepNumber,
           });
           persistFencedModelEvent('model.retrying', {
@@ -4911,12 +4896,12 @@ export class RunExecutionService {
         }
 
         const parts = state.collector.parts();
-        const retainedParts = parts.slice(0, stepModelOutputStart);
+        const retainedParts = parts.slice(0, state.step.modelOutputStart);
 
         if (parts.length > retainedParts.length) {
-          discardedSend = true;
+          state.markSendDiscarded();
           persistFencedModelEvent('model.superseded', {
-            fromSequence: stepStartSequence,
+            fromSequence: state.step.startSequence,
             step: state.currentStepNumber,
           });
           await state.deltaWrites;
@@ -4927,9 +4912,7 @@ export class RunExecutionService {
 
         state.resetCollector();
         state.collector.seed(retainedParts);
-        state.restoreStreamedText(stepStreamedText);
-        firstOutputDeltaMs = stepFirstOutputDeltaMs;
-        outputDeltaCount = stepOutputDeltaCount;
+        state.rewindToStepStart();
 
         const suspended = await this.runSuspension
           .waitService()
@@ -4948,7 +4931,7 @@ export class RunExecutionService {
               stepBudgetOffset +
               wakeStepOffset +
               stepBase +
-              Math.max(stepsStarted - 1, 0),
+              Math.max(callState.stepsStarted - 1, 0),
           });
 
         if (suspended.kind === 'ready') {
@@ -4993,19 +4976,16 @@ export class RunExecutionService {
           persistReasoning(reasoningDeltas.flush());
           persistDelta(deltas.flush());
           state.setStepNumber(stepBase);
-          stepStartSequence = await persistStepStartSequence();
-          stepResultStart = partsBefore;
-          stepModelOutputStart = partsBefore;
-          stepStreamedText = state.streamedText;
-          stepFirstOutputDeltaMs = firstOutputDeltaMs;
-          stepOutputDeltaCount = outputDeltaCount;
+          state.step.recordStartSequence(await persistStepStartSequence());
+          state.checkpointStep(partsBefore);
+          state.step.recordModelOutputStart(partsBefore);
         }
 
         const call = {
           messages: callMessages,
           stepBase,
           signal: callSignal,
-          stepsStarted: () => stepsStarted,
+          stepsStarted: () => callState.stepsStarted,
           closeSegment,
           setNextCall: (next: AttemptRun['nextCall']) => {
             nextCall = next;
@@ -5022,7 +5002,7 @@ export class RunExecutionService {
         const result = client.streamText({
           onRetry: async (retry) => {
             persistReasoning(reasoningDeltas.flush());
-            discardedSend = true;
+            state.markSendDiscarded();
             persistDelta(deltas.flush());
             persistFencedModelEvent('model.retrying', retry);
             await state.deltaWrites;
@@ -5043,17 +5023,17 @@ export class RunExecutionService {
               (usage.inputTokens ??
                 estimateModelRequestTokens({
                   system,
-                  messages: boundaryCallMessages,
+                  messages: state.step.boundaryMessages,
                   toolDeclarations: prepared.toolDeclarations,
-                  ...(progressCheckMedia !== undefined && {
-                    media: progressCheckMedia,
+                  ...(state.step.progressCheckMedia !== undefined && {
+                    media: state.step.progressCheckMedia,
                   }),
                 })) >= compactionThreshold
             ) {
               disableAutomaticCompaction();
             }
 
-            generationMs += requestGenerationMs;
+            state.addGenerationMs(requestGenerationMs);
           },
           system,
           messages: callMessages,
@@ -5090,84 +5070,8 @@ export class RunExecutionService {
                       wakeStepOffset,
                   ),
             stopWhenExtra,
-            onStepStart: async ({ messages, stepNumber }) => {
-              persistReasoning(reasoningDeltas.flush());
-              persistDelta(deltas.flush());
-              state.setStepNumber(stepBase + stepNumber);
-              // A new step's first tool-call part starts its own cut anchor.
-              cutAnchor = undefined;
-              stepStartSequence = await persistStepStartSequence();
-              stepResultStart = state.collector.parts().length;
-              stepStreamedText = state.streamedText;
-              stepFirstOutputDeltaMs = firstOutputDeltaMs;
-              stepOutputDeltaCount = outputDeltaCount;
-              stepToolsCompleted = 0;
-              waitCallIdInStep = undefined;
-              state.clearDeferredWaitStep();
-              stepsStarted += 1;
-              workspaceRoot.beginStep();
-              state.inRunItems.beginStep(messages);
-
-              // The failed send's cut is stored in ONE fenced write before
-              // this step's first send, even when that send waits a retry
-              // delay (D4). The notice itself is already collected directly
-              // after the last kept tool part and travels in `messages`, so
-              // nothing is staged or collected twice.
-              if (skipInitialContextPreparation && stepNumber === 0) {
-                skipInitialContextPreparation = false;
-                boundaryCallMessages = messages;
-                stepModelOutputStart = state.collector.parts().length;
-
-                return messages;
-              }
-
-              const cut = owedCut;
-
-              const staged: Array<AuthoredContextItemPart> = [];
-              await inRunProducer?.prepareStep({
-                messages,
-                stepNumber,
-                stage: (part) => {
-                  staged.push(part);
-                },
-              });
-
-              if (staged.length > 0 || cut !== undefined) {
-                await this.storeInRunSnapshot(
-                  input,
-                  attemptId,
-                  [...state.collector.parts(), ...staged],
-                  cut?.superseded,
-                );
-                // The write committed: the cut is no longer owed.
-                owedCut = undefined;
-              }
-
-              for (const part of staged) {
-                state.inRunItems.stage(part);
-                state.collector.contextItem(part);
-              }
-
-              // This boundary includes context committed for the step above,
-              // but no provider output from its request.
-              stepModelOutputStart = state.collector.parts().length;
-
-              const preparedMessages = state.inRunItems.applyToStep(messages);
-              boundaryCallMessages = preparedMessages ?? messages;
-
-              if (
-                compactionStartedThisAttempt &&
-                progressCheckMedia === undefined
-              ) {
-                progressCheckMedia = await loadMediaSizing(
-                  boundaryCallMessages,
-                  media,
-                  mediaAdmissionContext(client, this.instanceConfig),
-                );
-              }
-
-              return preparedMessages;
-            },
+            onStepStart: (step) =>
+              startModelStep(state, callState, stepStartPorts, step),
             // Fires once, the moment the model client disables tools for
             // the next step because maxStepsPerRun tool-requesting steps
             // already ran (D6) — record it as a distinct run event; the
@@ -5187,35 +5091,7 @@ export class RunExecutionService {
             // or schema-invalid args) — recorded for durability/UI
             // visibility (D3/D6 "recorded, non-fatal tool error"). No
             // 'tool.started' event: the call never genuinely ran.
-            onUnavailableToolCall: ({
-              toolCallId,
-              toolName,
-              input: callInput,
-              reason,
-              sdkRefusal,
-            }) => {
-              // A refused call is a complete tool-call part of this send too,
-              // so it ends the kept output the same way (D3).
-              persistCutAnchor();
-
-              const { intent } = splitToolIntent(toolName, callInput);
-
-              const result =
-                reason === 'not_available'
-                  ? refusalResult(toolName)
-                  : invalidCallResult(toolName);
-
-              // No 'tool.started': the call never genuinely ran (a refusal
-              // is distinguished downstream by requested+completed with no
-              // started in between). No permission decision: an unavailable or
-              // invalid call is not a permission rejection.
-              reserveToolRequest(toolCallId, toolName, callInput, {
-                sdkRefusal,
-                intent,
-              });
-              emitToolRequested(toolCallId, toolName, callInput, undefined);
-              recordToolCompleted(toolCallId, toolName, callInput, result);
-            },
+            onUnavailableToolCall: (event) => refuseToolCall(toolsPort, event),
           }),
           // The call's opaque metadata, held before the call can execute or be
           // refused, and copied to its `tool.requested` event and stored part
@@ -5223,174 +5099,19 @@ export class RunExecutionService {
           onToolCallMetadata: (toolCallId, providerMetadata) => {
             pendingToolMetadata.set(toolCallId, providerMetadata);
           },
-          onToolCall: (call) => {
-            // Every complete tool-call part ends the output a failed send
-            // keeps, before the call's own part exists (D3).
-            persistCutAnchor();
-
-            if (
-              call.toolName !== 'wait' ||
-              deferredWaitDeclaration === undefined
-            )
-              return;
-
-            state.markDeferredWaitStep();
-            deferredWaitCalls.push(
-              executeDeclaredTool(
-                deferredWaitDeclaration,
-                call.input,
-                call.toolCallId,
-              ).then(
-                (): PromiseFulfilledResult<void> => ({
-                  status: 'fulfilled',
-                  value: undefined,
-                }),
-                (error: unknown): PromiseRejectedResult => ({
-                  status: 'rejected',
-                  reason: error,
-                }),
-              ),
-            );
-          },
-          onTextDelta: (text, partId, providerMetadata) => {
-            // A metadata-only delivery: a text part's start or end carries the
-            // adapter's opaque metadata but no text of its own (design A7).
-            // Drain both buffers first so the durable log keeps every earlier
-            // part — another step's text included — before this one, then record
-            // the metadata under the id it names. An empty text delivery never
-            // starts a stored part.
-            if (text.length === 0) {
-              if (providerMetadata === undefined) return;
-              persistReasoning(reasoningDeltas.flush());
-              persistDelta(deltas.flush());
-
-              // Only a delivery that binds to a stored part is durable: an id
-              // that has produced no text yet holds its metadata in the
-              // collector, and a part that never produces text keeps none (A7).
-              const bound = state.collector.text(
-                '',
-                partId,
-                providerMetadata,
-                stepOffset + state.currentStepNumber,
-              );
-
-              if (bound !== undefined) persistTextMetadata(partId, bound);
-
-              return;
-            }
-
-            noteOutputDelta(text);
-            state.appendStreamedText(text);
-
-            const bound = state.collector.text(
+          onToolCall: (toolCall) => requestToolCall(state, toolsPort, toolCall),
+          onTextDelta: (text, partId, providerMetadata) =>
+            streamTextDelta(state, deltaPorts, {
               text,
               partId,
               providerMetadata,
-              stepOffset + state.currentStepNumber,
-            );
-
-            // Time-injected push: age-based flushes (#50 live-channel
-            // granularity) stay pure inside the buffer.
-            // Cross-flush on a modality switch: reasoning and text stream one at
-            // a time, so when text starts, drain any still-buffered reasoning
-            // FIRST (and vice versa in onReasoningDelta) — else a sub-threshold
-            // reasoning tail would flush only at onFinish, landing AFTER the
-            // text in the log. A no-op once the other buffer is empty, so it's
-            // cheap on the steady-state stream.
-            persistReasoning(reasoningDeltas.flush());
-            // Text intervened: the next reasoning delta opens a new part, so the
-            // id it carries is not the one the drained buffer belonged to.
-            reasoningPartId = undefined;
-
-            // Drain before adopting a new id so a buffered event never spans
-            // two adapter parts (the collector splits on the same transition).
-            // A call ended the open part, so the wire's own unchanged id names
-            // a new part and the events carry one of their own (D3).
-            if (partId !== wireTextPartId || textPartEnded) {
-              persistDelta(deltas.flush());
-              const changed = partId !== wireTextPartId;
-              wireTextPartId = partId;
-              textPartEnded = false;
-              textPartId =
-                changed || partId === undefined
-                  ? partId
-                  : `${partId}#${(textPartEpoch += 1)}`;
-            }
-
-            persistDelta(deltas.push(text, Date.now()));
-
-            // A start's held metadata binds with this text, and its part must
-            // be durable first.
-            if (bound !== undefined) {
-              persistDelta(deltas.flush());
-              persistTextMetadata(partId, bound);
-            }
-          },
-          onReasoningDelta: (text, partId, providerMetadata) => {
-            // Reasoning text is streamed output too: it stamps the first delta and
-            // counts, exactly as answer text does (#155). The metadata-only
-            // deliveries below carry no text and do not.
-            noteOutputDelta(text);
-
-            // A metadata-only delivery: a reasoning part's start/end carries the
-            // opaque provider metadata but no delta of its own (design D15/D18).
-            // Drain the buffer first so the durable log keeps the part's text
-            // before its metadata, then record the metadata under the id the
-            // adapter named — which can differ from the open part's id when one
-            // reasoning item has several summaries.
-            if (text.length === 0 && providerMetadata !== undefined) {
-              // D18: when this delivery starts a part no collected part carries
-              // (a signed block whose text the provider withheld, a reasoning
-              // item whose summary is empty), any text buffered before it must
-              // land first — else the durable replay would place the empty part
-              // ahead of text the live collector already recorded in order.
-              if (
-                state.collector.startsReasoningPart(partId, providerMetadata)
-              ) {
-                persistDelta(deltas.flush());
-              }
-
-              persistReasoning(reasoningDeltas.flush());
-              persistReasoningMetadata(partId, providerMetadata);
-              state.collector.reasoning(
-                '',
-                partId,
-                providerMetadata,
-                stepOffset + state.currentStepNumber,
-              );
-
-              return;
-            }
-
-            // Drain before adopting a new id so a buffered event never spans
-            // two adapter parts (the collector splits on the same transition).
-            if (partId !== reasoningPartId) {
-              persistReasoning(reasoningDeltas.flush());
-              reasoningPartId = partId;
-            }
-
-            // A text-bearing delivery is recorded as text alone. The opaque
-            // metadata a wire may also attach to a delta (Responses repeats the
-            // item id on every summary delta) is not the delivery a later
-            // request replays from: the part's own metadata delivery carries it
-            // in full under the same id — the Responses item's end (id, plus the
-            // encrypted content on the item's last part), the Messages withheld
-            // block's empty signature delta or redacted start — so binding it
-            // here would only duplicate plumbing, and buffering stays coalesced
-            // exactly as the live collector's part does.
-            state.collector.reasoning(
+            }),
+          onReasoningDelta: (text, partId, providerMetadata) =>
+            streamReasoningDelta(state, deltaPorts, {
               text,
               partId,
-              undefined,
-              stepOffset + state.currentStepNumber,
-            );
-            persistDelta(deltas.flush());
-            // Reasoning intervened: the next text delta opens a new part, so
-            // the id it carries is not the one the drained buffer belonged to.
-            textPartId = undefined;
-            wireTextPartId = undefined;
-            persistReasoning(reasoningDeltas.push(text, Date.now()));
-          },
+              providerMetadata,
+            }),
           onError: (event) =>
             handleModelCallError(state, callbackDeps, call, event),
           onFinish: (event) =>
@@ -5422,7 +5143,7 @@ export class RunExecutionService {
           const switched = await switchProviderFailure(
             error,
             state.collector.parts(),
-            owedCut?.superseded,
+            state.owedCut?.superseded,
           );
 
           if (switched !== undefined) return switched;
@@ -5438,6 +5159,70 @@ export class RunExecutionService {
 
         throw error;
       }
+    };
+
+    const progressPort = {
+      deltas,
+      reasoningDeltas,
+      persistDelta,
+      persistReasoning,
+    };
+
+    const telemetryPort = { buildAssistantTelemetry, noteOutputDelta };
+
+    const partsPort = {
+      stepOffset,
+      persistTextMetadata,
+      persistReasoningMetadata,
+    };
+
+    const stepContextPort = {
+      persistStepStartSequence,
+      workspaceRoot,
+      inRunProducer,
+      storeInRunSnapshot: (
+        parts: Array<MessagePart>,
+        superseded?: SupersededModelOutput,
+      ) => this.storeInRunSnapshot(input, attemptId, parts, superseded),
+      compactionStartedThisAttempt,
+      loadProgressCheckMedia: (progressMessages: Array<ModelMessage>) =>
+        loadMediaSizing(
+          progressMessages,
+          media,
+          mediaAdmissionContext(client, this.instanceConfig),
+        ),
+    };
+
+    const stepStartPorts = { ...progressPort, ...stepContextPort };
+
+    const deltaPorts = { ...progressPort, ...telemetryPort, ...partsPort };
+
+    const toolsPort = {
+      persistCutAnchor,
+      deferredWaitDeclaration: () => deferredWaitDeclaration,
+      deferredWaitCalls,
+      executeDeclaredTool: (
+        declaration: ModelToolDeclaration,
+        { input: toolInput, toolCallId }: ToolCallRecord,
+      ) => executeDeclaredTool(declaration, toolInput, toolCallId),
+      reserveToolRequest: (
+        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+        options: { sdkRefusal?: SdkRefusal; intent?: string },
+      ) => {
+        reserveToolRequest(toolCallId, toolName, toolInput, options);
+      },
+      emitToolRequested: (
+        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+        permission: PermissionDecision | undefined,
+      ) => {
+        emitToolRequested(toolCallId, toolName, toolInput, permission);
+      },
+      recordToolCompleted: (
+        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+        result: ToolResult,
+      ) => {
+        recordToolCompleted(toolCallId, toolName, toolInput, result);
+      },
     };
 
     const callbackDeps = {
