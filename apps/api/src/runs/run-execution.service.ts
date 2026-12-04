@@ -359,6 +359,7 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptTelemetry } from './execution/attempt-telemetry';
+import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
 import { StepBoundary } from './execution/step-boundary';
@@ -1877,60 +1878,13 @@ export class RunExecutionService {
       disableAutomaticCompaction: () => progress.disableAutomaticCompaction(),
     });
 
-    // A boundary or final-answer quota wake finishes the summary the
-    // suspension interrupted BEFORE the target request is dispatched. When
-    // that boundary delivers or stops, this Run never sent the request, so the
-    // accepted-turn items, told state and `model.requested` must not be
-    // committed for it; a summary that resolves without a delivery then
-    // dispatches the request it actually sends. The summary itself runs under
-    // the existing active-attempt fence inside `prepareBoundaryCompaction`.
-    let quotaResumeFailure: 'automatic' | 'manual' | undefined;
+    const resumed = await resumeQuotaBoundary(
+      { wakeBoundary: this.wakeBoundary, state, telemetry },
+      attempt,
+      execution,
+    );
 
-    if (
-      state.quotaRequest?.resumeAt === 'boundary' ||
-      state.quotaRequest?.resumeAt === 'finalAnswer'
-    ) {
-      const closingStatus =
-        state.quotaRequest.stoppedCalls === undefined ? 'completed' : 'aborted';
-
-      const resumed = await this.wakeBoundary.resumeQuotaAttempt({
-        run: input,
-        attemptId,
-        context: attemptContext,
-        prepared,
-        effort,
-        media,
-        workspaceRoot,
-        replyParts: [],
-        keptPartCount: continued?.parts.length ?? 0,
-        stepBudgetUsed: stepBudgetOffset + wakeStepOffset,
-        quotaRequest: state.quotaRequest,
-        resumeAt: state.quotaRequest.resumeAt,
-        quotaParts: () => state.collector.parts(),
-        telemetry: buildAssistantTelemetry(null, closingStatus),
-        createdMessage,
-        quotaAssistantTurn: () => ({
-          chatId: input.chatId,
-          inReplyTo: input.userMessage.id,
-          parts: state.collector.parts(),
-          telemetry: buildAssistantTelemetry(null, closingStatus),
-        }),
-        ...(state.quotaRequest.stoppedCalls !== undefined && {
-          quotaStoppedCalls: state.quotaRequest.stoppedCalls,
-        }),
-        userId: input.userId,
-        runId: input.runId,
-        startDelivered,
-      });
-
-      if (resumed.kind === 'delivered') return resumed.attempt;
-
-      // Applied once the disabled state it may change exists, ahead of the
-      // target call this summary failure did not prevent.
-      quotaResumeFailure = resumed.compactionFailure;
-
-      state.clearQuotaRequest();
-    }
+    if (resumed?.kind === 'delivered') return resumed.attempt;
 
     // One fenced transaction stores the accepted-turn items this request
     // carries, with the told and baseline state they account for, creates or
@@ -1964,7 +1918,7 @@ export class RunExecutionService {
     // Run: the target call below still runs, under the failure class the
     // original request carried.
     this.applyCompactionFailure({
-      failure: quotaResumeFailure,
+      failure: resumed?.compactionFailure,
       assistantPartCollector: state.collector,
       disableAutomaticCompaction: progress.disableAutomaticCompaction,
     });
