@@ -13,7 +13,7 @@ import {
 import {
   type McpRuntimeDefinition,
   type McpRuntimeServerState,
-} from './mcp-runtime.service';
+} from '../mcp-runtime.service';
 
 /** One server's report, before the runtime has spoken for it. */
 export type WorkspaceMcpServerState = Readonly<{

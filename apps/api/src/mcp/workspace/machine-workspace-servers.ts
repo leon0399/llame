@@ -12,11 +12,11 @@
 import {
   DEFAULT_REQUEST_BUDGET_MS,
   type MachineRequestEnvelope,
-} from '../machines/machine-session';
-import { type MachineConnector } from '../machines/machine-connector.service';
-import { MachineTransport } from '../machines/machine-mcp-transport';
-import { parseMachineLocator } from '../locators/machine-locator';
-import { readMcpServersResult } from '../machines/machine-results';
+} from '../../machines/machine-session';
+import { type MachineConnector } from '../../machines/machine-connector.service';
+import { MachineTransport } from '../../machines/machine-mcp-transport';
+import { parseMachineLocator } from '../../locators/machine-locator';
+import { readMcpServersResult } from '../../machines/machine-results';
 import {
   type JsonValue,
   type McpServerEntry,
@@ -26,8 +26,8 @@ import {
   McpServerClient,
   type McpMachineRuntimeDefinition,
   type McpMachineServerClientConfig,
-} from './mcp-server-client';
-import { type McpRuntimeClient } from './mcp-runtime.service';
+} from '../mcp-server-client';
+import { type McpRuntimeClient } from '../mcp-runtime.service';
 
 /**
  * What a Machine Workspace MCP call carries: no Run is executing when a client
