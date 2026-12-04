@@ -5,8 +5,6 @@ import {
   sweepArtifactDirectories,
 } from '../tools/artifacts';
 
-import { NativeFilesRepository } from './native-files-repository';
-
 import {
   RunAbortRegistry,
   type RunSegmentRegistrar,
@@ -269,30 +267,13 @@ import {
   type WorkspaceRootCell,
 } from '../machines/workspace-path';
 
-import { isTerminalRunStatus } from './run-status';
-
 import { RunDispatchService, type RunDispatcher } from './run-dispatch.service';
 
 import { retryRunTransaction } from './run-transaction';
 
 import { RunWaitService } from './run-wait.service';
 
-import {
-  completeWaitInTransaction,
-  clearQuotaAwaitingInTransaction,
-  pendingWakeInTransaction,
-} from './run-wait-completion';
-
-import { wakeStateFromEvents } from './wake-projection';
-
-import {
-  quotaWakeStateFromEvents,
-  quotaCompactionStateFromEvents,
-  quotaRequestFromEvents,
-  quotaResumeAttemptId,
-  quotaWaitCutFromEvents,
-  type QuotaRequestState,
-} from './quota-wake-projection';
+import { type QuotaRequestState } from './quota-wake-projection';
 
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 
@@ -327,14 +308,13 @@ import { AttemptSettlement } from './execution/attempt-settlement.service';
 
 import { RunSettlement } from './execution/run-settlement.service';
 
+import { claimRun } from './execution/run-claim';
+
 import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
 
 import { requestMessages } from './execution/request-messages';
 
-import {
-  abortedRunMessage,
-  classifyAbortedRun,
-} from './execution/run-abort-classification';
+import { abortedRunMessage } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptTelemetry } from './execution/attempt-telemetry';
 import { AttemptCallStream } from './execution/attempt-call-stream';
@@ -1026,200 +1006,13 @@ export class RunExecutionService {
     return this.runSuspension.suspendCompactionForQuota(input);
   }
 
-  private async readQuotaClaim(
-    runs: RunsRepository,
-    events: RunEventsRepository,
-    input: RunClaimInput,
-  ) {
-    const queued = await runs.findById(input.runId, input.userId);
-
-    const quotaEvents = queued?.wakeGeneration
-      ? await events.listByRunId(input.runId, input.userId, {
-          eventTypes: [
-            'run.suspended',
-            'run.resumed',
-            'run.started',
-            'run.delivered',
-            'run.quota_recovered',
-          ],
-        })
-      : [];
-
-    const quotaRequest = quotaRequestFromEvents(quotaEvents);
-
-    const quotaCompactionState = quotaCompactionStateFromEvents(
-      quotaEvents,
-      quotaRequest,
-    );
-
-    const quotaAttemptId =
-      queued?.awaiting?.kind === 'quota'
-        ? quotaResumeAttemptId(quotaEvents, queued.wakeGeneration)
-        : undefined;
-
-    if (queued?.awaiting?.kind === 'quota' && quotaAttemptId === undefined)
-      throw new Error('The quota wake has no waking attempt identity.');
-
-    return {
-      quotaEvents,
-      quotaRequest,
-      quotaAttemptId,
-      quotaCompactionState,
-      startedCallCut: quotaWaitCutFromEvents(quotaEvents, quotaRequest),
-    };
-  }
-
-  async claimRun(input: RunClaimInput): Promise<RunClaimResult> {
-    return retryRunTransaction(() =>
-      this.tenantDb.runAs(input.userId, async (tx) => {
-        const runs = new RunsRepository(tx);
-        const events = new RunEventsRepository(tx);
-
-        if (input.abortSignal?.aborted) {
-          const status = classifyAbortedRun(input.abortSignal);
-          const message = abortedRunMessage(status, input.abortSignal);
-
-          const finished = await runs.markFinished(
-            input.runId,
-            input.userId,
-            status,
-            {
-              error: { message },
-              ...(input.expectedQueueIdentity !== undefined && {
-                expectedQueueIdentity: input.expectedQueueIdentity,
-              }),
-            },
-          );
-
-          return {
-            settledReply: await this.attemptSettlement.settleAtClaim(
-              tx,
-              finished,
-              status,
-              message,
-            ),
-          };
-        }
-
-        if (!(await new ChatsRepository(tx).lock(input.chatId, input.userId))) {
-          return { settledReply: undefined };
-        }
-
-        const {
-          quotaEvents,
-          quotaRequest,
-          quotaAttemptId,
-          quotaCompactionState,
-          startedCallCut,
-        } = await this.readQuotaClaim(runs, events, input);
-
-        const started = await runs.markStarted(input.runId, input.userId, {
-          expectedQueueIdentity: input.expectedQueueIdentity,
-          attemptId: quotaAttemptId,
-        });
-
-        if (!started) {
-          const current = await runs.findById(input.runId, input.userId);
-
-          if (
-            current?.cancelRequestedAt == null ||
-            isTerminalRunStatus(current.status)
-          ) {
-            return { settledReply: undefined };
-          }
-
-          const cancelled = input.expectedQueueIdentity
-            ? await runs.markFinished(input.runId, input.userId, 'cancelled', {
-                expectedQueueIdentity: input.expectedQueueIdentity,
-              })
-            : await runs.markFinished(input.runId, input.userId, 'cancelled');
-
-          return {
-            settledReply: await this.attemptSettlement.settleAtClaim(
-              tx,
-              cancelled,
-              'cancelled',
-              abortedRunMessage('cancelled', input.abortSignal),
-            ),
-          };
-        }
-
-        const wakeCause =
-          started.awaiting === null
-            ? undefined
-            : await pendingWakeInTransaction(tx, started);
-
-        if (
-          wakeCause === undefined &&
-          (await new NativeFilesRepository(tx).hasMutation(input.runId))
-        ) {
-          return {
-            nativeRecovery: true as const,
-            attemptId: started.activeAttemptId!,
-          };
-        }
-
-        const startedEvent = await events.append(input.runId, 'run.started', {
-          attemptId: started.activeAttemptId,
-        });
-
-        let wakeState: ContinueState | undefined = quotaCompactionState;
-
-        if (wakeCause !== undefined && started.awaiting !== null) {
-          if (started.awaiting.kind === 'quota') {
-            await clearQuotaAwaitingInTransaction(tx, started, wakeCause);
-            wakeState =
-              quotaWakeStateFromEvents(
-                [...quotaEvents, startedEvent],
-                started.activeAttemptId!,
-              ) ?? quotaCompactionState;
-          } else {
-            if (wakeCause === 'cancelled')
-              throw new Error('A jobs wake cannot carry quota cancellation.');
-            await completeWaitInTransaction(
-              tx,
-              started,
-              started.awaiting,
-              wakeCause,
-            );
-            wakeState = wakeStateFromEvents(
-              await events.listByRunId(input.runId, input.userId, {
-                eventTypes: [
-                  'run.suspended',
-                  'run.resumed',
-                  'run.started',
-                  'run.delivered',
-                  'tool.requested',
-                  'tool.started',
-                  'tool.completed',
-                ],
-              }),
-              started.activeAttemptId!,
-            );
-          }
-
-          if (wakeState === undefined) {
-            throw new Error('The resumed Run has no complete wait checkpoint.');
-          }
-        }
-
-        // Effort is frozen on the Run at admission; never re-read current
-        // configuration on a retry.
-        return {
-          selector: started.selector,
-          origin: started.origin,
-          selectedEffort: started.selectedEffort ?? undefined,
-          effort: started.effort ?? undefined,
-          permissionMode: started.permissionMode,
-          attemptId: started.activeAttemptId!,
-          messageId: started.messageId,
-          nativeDeliverySequence: startedEvent.sequence,
-          wakeState,
-          quotaRequest,
-          quotaWake: started.awaiting?.kind === 'quota',
-          ...(startedCallCut && { startedCallCut: true }),
-        };
-      }),
+  claimRun(input: RunClaimInput): Promise<RunClaimResult> {
+    return claimRun(
+      {
+        tenantDb: this.tenantDb,
+        attemptSettlement: this.attemptSettlement,
+      },
+      input,
     );
   }
 
