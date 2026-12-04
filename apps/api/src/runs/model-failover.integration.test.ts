@@ -4,6 +4,7 @@ import { ProviderFailure } from '../models/provider-failure';
 import type { RunKind, RunOrigin } from '../db/schema';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { useSegmentsFixture as setupSegmentsFixture } from '../testing/run-segments.test-fixture';
+import { waitFor } from '../testing/support';
 import { dispatchRun, seedRun } from '../testing/worker-harness';
 
 if (!process.env.TEST_DATABASE_URL) {
@@ -121,14 +122,18 @@ function registerFailureModels(
   );
 }
 
+// The same budget as the fixture's `terminal`: under load a worker can take
+// well over Vitest's one-second default to claim, fail, and park the Run.
 async function awaitQuotaRun(fx: typeof policyFixture, runId: string) {
-  return vi.waitFor(async () => {
-    const current = await fx.run(runId);
+  return waitFor(
+    async () => {
+      const current = await fx.run(runId);
 
-    expect(current?.status).toBe('awaiting_quota');
-
-    return current;
-  });
+      return current?.status === 'awaiting_quota' ? current : undefined;
+    },
+    40_000,
+    `Run ${runId} to wait for quota`,
+  );
 }
 
 async function launchFailure(
