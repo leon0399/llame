@@ -9,16 +9,21 @@
  * own (bash-execution "Command results are bounded and explicit").
  */
 
-import {
-  renderBashText,
-  type BashKnownResult,
-  type BashToolResult,
-  type BashTimedOutResult,
-  type BashUnavailableResult,
-  type BashUnknownResult,
-} from './bash-contract';
+import type {
+  BashKnownResult,
+  BashToolResult,
+  BashTimedOutResult,
+  BashUnavailableResult,
+  BashUnknownResult,
+} from '../jobs/bash-contract';
 
-import { type ToolResult } from './types';
+import {
+  isNumber,
+  isString,
+  type UnknownRecord,
+} from '@workspace/runtime-safety';
+
+import type { ToolResult } from './types';
 
 /**
  * The artifact one spilled call stored: its locator and the notice line that
@@ -98,4 +103,55 @@ export function toToolResult(
   if ('type' in result) return typedFailureResult(result, spill);
 
   return commandFailedResult(result, spill);
+}
+
+const OUTPUT_CUT_MARKER = '[output cut at the bound]';
+const STDERR_LABEL = '[stderr]';
+const NO_OUTPUT = '(no output)';
+
+export function renderBashText(result: UnknownRecord): string {
+  if (result.backgrounded === true && isString(result.job)) {
+    const prefix =
+      result.cause === 'message'
+        ? 'Moved to the background to handle an incoming message. '
+        : '';
+
+    return `${prefix}The command continues in the background as ${result.job}. You get a notice when it settles. Do not poll it.`;
+  }
+
+  const seconds = isNumber(result.wallTimeMs)
+    ? `, ${(result.wallTimeMs / 1000).toFixed(1)} s`
+    : '';
+
+  const exitCode = isNumber(result.exitCode) ? result.exitCode : 0;
+
+  const header =
+    result.type === 'timed_out'
+      ? `timed out${seconds}`
+      : `exit ${exitCode}${seconds}`;
+
+  const produced = isString(result.stdout) ? result.stdout : '';
+  const failed = isString(result.stderr) ? result.stderr : '';
+  const stdout = produced.replace(/\n$/u, '');
+  const stderr = failed.replace(/\n$/u, '');
+  const lines = [header];
+
+  if (produced !== '') lines.push(stdout);
+
+  if (failed !== '') lines.push(STDERR_LABEL, stderr);
+
+  if (produced === '' && failed === '') lines.push(NO_OUTPUT);
+  const { truncationNotice } = result;
+
+  if (
+    result.cut === true ||
+    (result.truncated === true &&
+      !(isString(truncationNotice) && truncationNotice !== ''))
+  )
+    lines.push(OUTPUT_CUT_MARKER);
+
+  if (isString(truncationNotice) && truncationNotice !== '')
+    lines.push(`[${truncationNotice}]`);
+
+  return lines.join('\n');
 }

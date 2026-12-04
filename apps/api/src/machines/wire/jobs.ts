@@ -8,7 +8,7 @@ import {
   type Job,
   type ProcBashResult,
 } from '@workspace/machine-protocol';
-import { sanitizeKnownResultAtBound } from '../../tools/bash-contract';
+import { sanitizeKnownResultAtBound } from '../../jobs/bash-contract';
 
 import { type Handler } from './index';
 
