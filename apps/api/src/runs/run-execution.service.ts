@@ -17,14 +17,7 @@ import {
 
 import { type DeliveredBoundary } from './segment-delivery';
 
-import { effortFor } from '../models/model-selection';
-
-import {
-  deliverModelSwitch,
-  failureTimingOf,
-  partsKeptBySwitch,
-  startsFailoverSegment,
-} from './model-switch';
+import { startsFailoverSegment } from './model-switch';
 
 import { machineAttemptKey } from './machine-attempt';
 
@@ -369,6 +362,7 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
+import { AttemptModelSwitch } from './execution/attempt-model-switch';
 import { CallFailedSend } from './execution/call-failed-send';
 import type { CallStream, CallStreamOptions } from './execution/call-stream';
 import { ToolExecution, callAbortSignal } from './execution/tool-execution';
@@ -2363,154 +2357,18 @@ export class RunExecutionService {
       return 'ready';
     };
 
-    const commitModelSwitch = async (switching: {
-      failure: ProviderFailure;
-      parts: Array<MessagePart>;
-      superseded?: SupersededModelOutput;
-      modelId: string;
-      toModel: SystemModelCatalogEntry;
-      toEffort: string | null;
-    }): Promise<AttemptRun | undefined> => {
-      const telemetry = buildAssistantTelemetry(null, 'error');
-
-      const switched = await retryRunTransaction(() =>
-        this.tenantDb.runAs(input.userId, (tx) =>
-          deliverModelSwitch(tx, {
-            delivery: {
-              run: { runId: input.runId, userId: input.userId },
-              attemptId,
-              modelCompleted: { finishReason: null, telemetry },
-              live: {
-                chatId: input.chatId,
-                inReplyTo: input.userMessage.id,
-                parts: switching.parts,
-                telemetry,
-              },
-              models: this.instanceConfig.config.models,
-              deadWorkerAfterSeconds: workerDeadAfterSeconds(
-                this.instanceConfig.config,
-              ),
-              ...(switching.superseded !== undefined && {
-                superseded: switching.superseded,
-              }),
-            },
-            fromModel: this.models.validateModelSelection(switching.modelId),
-            toModel: switching.toModel,
-            toEffort: switching.toEffort,
-            failureClass: switching.failure.code,
-            origin: 'policy',
-            failureTiming: failureTimingOf(switching.failure),
-          }),
-        ),
-      );
-
-      if (switched === undefined) return undefined;
-
-      await this.postTurnWork.afterAssistantTurn(
-        switched.closedReply,
-        input.userId,
-        telemetry,
-      );
-
-      return await startDelivered(
-        {
-          kind: 'delivered',
-          cause: 'failover',
-          attemptId: switched.attemptId,
-          message: switched.message,
-          closedReply: switched.closedReply,
-        },
-        {
-          client: this.models.createClient(switching.toModel.id),
-          effort: switching.toEffort ?? undefined,
-        },
-      );
-    };
-
-    const persistOwedSwitchCut = async (
-      superseded: SupersededModelOutput | undefined,
-    ): Promise<boolean> => {
-      if (
-        state.owedCut !== undefined &&
-        superseded !== state.owedCut.superseded
-      ) {
-        progress.persistFencedModelEvent(
-          'model.superseded',
-          state.owedCut.superseded,
-        );
-        await state.deltaWrites;
-      }
-
-      return !state.progressWriteFailed;
-    };
-
-    const switchProviderFailure = async (
-      failure: ProviderFailure,
-      parts: Array<MessagePart>,
-      superseded?: SupersededModelOutput,
-      afterCut = false,
-    ): Promise<AttemptRun | undefined> => {
-      const modelId = input.client.model;
-
-      const target = await this.decideModelSwitch({
-        selector: attempt.selector,
-        modelId,
-        origin,
-        failure,
-        quotaRequest: state.quotaRequest,
-        afterCut,
-      });
-
-      if (target === undefined) return undefined;
-      const toModel = this.models.validateModelSelection(target.toModelId);
-
-      const toEffort = effortFor(
-        attempt.selectedEffort ?? null,
-        toModel,
-        target.candidateEffort,
-      );
-
-      if (!(await persistOwedSwitchCut(superseded))) return undefined;
-
-      return commitModelSwitch({
-        failure,
-        parts,
-        superseded,
-        modelId,
-        toModel,
-        toEffort,
-      });
-    };
-
-    const trySwitchStreamFailure = async (
-      error: unknown,
-      callSignal: AbortSignal | undefined,
-    ): Promise<AttemptRun | undefined> => {
-      if (
-        !(error instanceof ProviderFailure) ||
-        error.superseded !== undefined ||
-        callSignal?.aborted
-      ) {
-        return undefined;
-      }
-
-      progress.flushDeltas();
-      await state.deltaWrites;
-
-      if (state.progressWriteFailed) return undefined;
-
-      const retained = partsKeptBySwitch(
-        state.collector.parts(),
-        state.step.modelOutputStart,
-      );
-
-      state.markSendDiscarded();
-
-      return switchProviderFailure(error, retained, {
-        fromSequence: state.step.startSequence,
-        step: state.currentStepNumber,
-      });
-    };
+    const attemptModelSwitch = new AttemptModelSwitch({
+      state,
+      progress,
+      attempt,
+      startDelivered,
+      buildAssistantTelemetry,
+      tenantDb: this.tenantDb,
+      instanceConfig: this.instanceConfig,
+      models: this.models,
+      decideModelSwitch: this.decideModelSwitch,
+      postTurnWork: this.postTurnWork,
+    });
 
     const callDeps: CallDeps = {
       state,
@@ -2534,7 +2392,7 @@ export class RunExecutionService {
       buildAssistantTelemetry,
       applyFailedSendCut: attemptFailedSend.applyFailedSendCut,
       resolveFailedStepBoundary,
-      switchProviderFailure,
+      switchProviderFailure: attemptModelSwitch.switchProviderFailure,
       applyCompactionFailure: (failure) => {
         this.applyCompactionFailure({
           failure,
@@ -2814,7 +2672,7 @@ export class RunExecutionService {
         }
 
         if (error instanceof ProviderFailure && !callSignal?.aborted) {
-          const switched = await switchProviderFailure(
+          const switched = await attemptModelSwitch.switchProviderFailure(
             error,
             state.collector.parts(),
             state.owedCut?.superseded,
@@ -2926,7 +2784,7 @@ export class RunExecutionService {
     const errorRecoveryPort = {
       logger: this.logger,
       quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      trySwitchStreamFailure,
+      trySwitchStreamFailure: attemptModelSwitch.trySwitchStreamFailure,
       settleErrorOutcome: attemptFailedSend.settleErrorOutcome,
     };
 
