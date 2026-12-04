@@ -23,7 +23,7 @@ import {
   unavailableWorkspaceConfig,
   type MachineWorkspaceTarget,
   type WorkspaceServerConfig,
-} from './machine-workspace-servers';
+} from './workspace/machine-workspace-servers';
 import {
   McpRuntimeService,
   type McpRuntimeClientFactory,
@@ -35,7 +35,7 @@ import {
   runtimeState,
   unavailable,
   type WorkspaceMcpServerState,
-} from './workspace-mcp-entries';
+} from './workspace/workspace-mcp-entries';
 
 const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const CLEANUP_INTERVAL_MS = 5 * 60 * 1000;

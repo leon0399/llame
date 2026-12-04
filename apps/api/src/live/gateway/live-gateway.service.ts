@@ -30,14 +30,14 @@ import { Server } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { WebSocket, WebSocketServer } from 'ws';
 
-import { getAllowedWebOrigins } from '../app.setup';
-import { AuthService } from '../auth/auth.service';
-import { getRequestToken } from '../auth/request-token';
+import { getAllowedWebOrigins } from '../../app.setup';
+import { AuthService } from '../../auth/auth.service';
+import { getRequestToken } from '../../auth/request-token';
 import {
   ChangeHubService,
   type ChangeHubSubscriptions,
-} from './change-hub.service';
-import { LIVE_CHANNEL_ADDRESS } from './generated/live-protocol';
+} from '../changes/change-hub.service';
+import { LIVE_CHANNEL_ADDRESS } from '../generated/live-protocol';
 
 export const LIVE_PATH = LIVE_CHANNEL_ADDRESS;
 

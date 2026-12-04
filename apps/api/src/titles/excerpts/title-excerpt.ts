@@ -1,8 +1,8 @@
 import { isRecord, isString } from '@workspace/runtime-safety';
-import { type Message } from '../db/schema';
-import { sanitizeAuthoredText } from '../instance-config/authored-text';
-import { fileAttachmentLines } from '../media/media-descriptors';
-import { renderTitleExcerpt, TITLE_INPUT_MAX_CHARS } from './title';
+import { type Message } from '../../db/schema';
+import { sanitizeAuthoredText } from '../../instance-config/authored-text';
+import { fileAttachmentLines } from '../../media/media-descriptors';
+import { renderTitleExcerpt, TITLE_INPUT_MAX_CHARS } from '../title';
 
 function rowLines(message: Message): Array<string> {
   const parts: Array<string> = [];

@@ -17,7 +17,7 @@ export type PersonalizationUpdate = UpdatePersonalizationDto;
  * — this is a courtesy, never the enforcement.
  *
  * Keep in sync with `PERSONALIZATION_CAPS` in
- * `apps/api/src/personalization/personalization.constants.ts`.
+ * `apps/api/src/personalization/profile/personalization.constants.ts`.
  */
 export const PERSONALIZATION_CAPS = {
   preferredName: 255,

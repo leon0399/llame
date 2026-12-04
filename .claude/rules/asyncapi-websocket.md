@@ -59,7 +59,7 @@ schemas. The job queues have their own document and rules
    parser).
 3. `pnpm generate:api-client`, which builds the API (OpenAPI, then the live
    protocol) and regenerates the web client; commit both generated copies.
-4. Server: produce the message in `apps/api/src/live/live-messages.ts`
+4. Server: produce the message in `apps/api/src/live/changes/live-messages.ts`
    (`recordJobFor` or the run tracker). Read records as their owner through
    `LiveRecordLoader`, reusing the HTTP repositories and response mappers.
 5. Add the message to `apps/api/src/live/live-protocol.contract.test.ts`,

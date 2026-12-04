@@ -90,7 +90,7 @@ import {
   type InstructionImportCollector,
   type InstructionImportGroup,
   type InstructionImportState,
-} from './instruction-imports';
+} from './imports/instruction-imports';
 
 /** The tool ids whose input names a local path to load for. */
 const FILE_TOOL_IDS: ReadonlyArray<string> = [

@@ -27,7 +27,7 @@ import {
   liveProjectRecord,
   liveRunRecord,
 } from '../testing/live-records';
-import { toWireMessage } from './change-hub.service';
+import { toWireMessage } from './changes/change-hub.service';
 import {
   type ChatListItemResponse as ChatWire,
   liveMessageSchema,
@@ -35,7 +35,10 @@ import {
   type ProjectUpsertedMessage,
   type RunResponse as RunWire,
 } from './generated/live-protocol';
-import { RunProgressTracker, type ServerLiveMessage } from './live-messages';
+import {
+  RunProgressTracker,
+  type ServerLiveMessage,
+} from './changes/live-messages';
 
 const asyncApiMessagesSchema = z.object({
   components: z.object({

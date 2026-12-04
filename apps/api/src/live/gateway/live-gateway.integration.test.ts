@@ -22,22 +22,28 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
-import { AppModule } from '../app.module';
-import { configureApp } from '../app.setup';
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { TenantDbService } from '../db/tenant-db.service';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { newChatJob } from '../testing/chat-job-rows';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { MachinesStatusRepository } from '../machines/machines-status.repository';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
-import { cookieOf, expectRegisteredUserId } from '../testing/support';
+import { AppModule } from '../../app.module';
+import { configureApp } from '../../app.setup';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import {
+  ChatsRepository,
+  MessagesRepository,
+} from '../../chats/chats-repository';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { newChatJob } from '../../testing/chat-job-rows';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { MachinesStatusRepository } from '../../machines/machines-status.repository';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { CanonicalSearchCoverageService } from '../../search/canonical-search-activation.service';
+import { cookieOf, expectRegisteredUserId } from '../../testing/support';
 import { LIVE_PATH } from './live-gateway.service';
-import { ChangeHubService } from './change-hub.service';
-import { LIVE_CHANGE_LISTENER, ChangeListener } from './change-listener';
-import { LIVE_RECORD_LOADER, LiveRecordLoader } from './live-record-loader';
+import { ChangeHubService } from '../changes/change-hub.service';
+import { LIVE_CHANGE_LISTENER, ChangeListener } from '../change-listener';
+import { LIVE_RECORD_LOADER, LiveRecordLoader } from '../live-record-loader';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

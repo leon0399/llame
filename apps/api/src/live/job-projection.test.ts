@@ -7,7 +7,7 @@ import {
   liveChatRecord,
   liveRunRecord,
 } from '../testing/live-records';
-import { ChangeHubService } from './change-hub.service';
+import { ChangeHubService } from './changes/change-hub.service';
 import { liveMessageSchema, type LiveMessage } from './generated/live-protocol';
 import { type LiveRecordLoader } from './live-record-loader';
 

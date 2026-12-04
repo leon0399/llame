@@ -20,13 +20,13 @@ import {
   type AdmittedMcpToolDefinition,
   type McpDeclarationAdmissionResult,
   type McpDeclarationRefusalReason,
-} from './declaration-admission';
+} from './declarations/declaration-admission';
 import {
   classifyMcpFailure,
   type McpFailureDisposition,
   type McpFailureKind,
   type McpFailureStage,
-} from './mcp-failure-policy';
+} from './failures/mcp-failure-policy';
 
 import {
   DiagnosticBuffer,

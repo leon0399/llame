@@ -6,11 +6,11 @@ import { type PromptUserInput } from '../models/model-catalog';
 import {
   resolvePromptUserInput,
   wantsAccountIdentity,
-} from './personalization-context';
+} from './context/personalization-context';
 import {
   PersonalizationRepository,
   type PersonalizationUpdate,
-} from './personalization-repository';
+} from './profile/personalization-repository';
 
 /**
  * The only capability the send path needs. Narrower than the whole service on

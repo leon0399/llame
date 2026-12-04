@@ -31,8 +31,8 @@ import {
   OnModuleInit,
 } from '@nestjs/common';
 
-import { LIVE_CHANGE_LISTENER, type ChangeListener } from './change-listener';
-import { liveMessageSchema } from './generated/live-protocol';
+import { LIVE_CHANGE_LISTENER, type ChangeListener } from '../change-listener';
+import { liveMessageSchema } from '../generated/live-protocol';
 import {
   parseChangeNotification,
   recordJobFor,
@@ -45,12 +45,12 @@ import {
 import {
   LIVE_RECORD_LOADER,
   type LiveRecordLoader,
-} from './live-record-loader';
+} from '../live-record-loader';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
-import { heartbeatSeconds } from '../runs/run-queues';
+} from '../../instance-config/instance-config.service';
+import { heartbeatSeconds } from '../../runs/run-queues';
 
 /** Receives one serialized, schema-valid message frame. */
 type LiveSubscriber = (frame: string) => void;

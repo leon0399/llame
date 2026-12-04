@@ -1,4 +1,4 @@
-import type { RunStatus } from '../db/schema/chats';
+import type { RunStatus } from '../../db/schema/chats';
 import {
   parseChangeNotification,
   phaseOfEvent,
@@ -6,7 +6,7 @@ import {
   RunProgressTracker,
   type ChangeNotification,
 } from './live-messages';
-import type { LiveRecordLoader } from './live-record-loader';
+import type { LiveRecordLoader } from '../live-record-loader';
 import {
   LIVE_MACHINE_NAME,
   liveChatRecord,
@@ -15,7 +15,7 @@ import {
   livePinRecords,
   liveProjectRecord,
   liveRunRecord,
-} from '../testing/live-records';
+} from '../../testing/live-records';
 
 const owner = 'user-a';
 const chat = '11111111-1111-4111-8111-111111111111';

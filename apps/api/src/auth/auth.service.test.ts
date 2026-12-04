@@ -8,7 +8,7 @@ import {
   toSessionResponse,
 } from './auth.service';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
-import { SessionTokenService } from './session-token.service';
+import { SessionTokenService } from './sessions/session-token.service';
 import type { Session, User } from '../db/schema';
 
 import type { Mocked } from 'vitest';

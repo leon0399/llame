@@ -17,7 +17,7 @@ import { configureApp } from '../app.setup';
 import { cookieOf, expectRegisteredUserId } from '../testing/support';
 import { isRecord } from '@workspace/runtime-safety';
 import { type UpdatePersonalizationDto } from './dto/personalization.dto';
-import { PERSONALIZATION_CAPS } from './personalization.constants';
+import { PERSONALIZATION_CAPS } from './profile/personalization.constants';
 
 type PersonalizationPatchBody =
   | UpdatePersonalizationDto

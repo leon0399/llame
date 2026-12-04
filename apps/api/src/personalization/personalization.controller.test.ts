@@ -3,7 +3,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Personalization } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { type UpdatePersonalizationDto } from './dto/personalization.dto';
-import { type PersonalizationUpdate } from './personalization-repository';
+import { type PersonalizationUpdate } from './profile/personalization-repository';
 import { PersonalizationController } from './personalization.controller';
 import { PersonalizationService } from './personalization.service';
 

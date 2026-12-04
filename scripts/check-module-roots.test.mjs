@@ -35,6 +35,17 @@ test("a src root file counts as an outside importer", () => {
   assert.deepEqual(findPrivateRootFiles(graph, new Set()), []);
 });
 
+test("an eval script counts as an outside importer, even under a module's name", () => {
+  const graph = [
+    {
+      source: "apps/api/evals/ranking/eval.ts",
+      dependencies: [{ resolved: `${SRC}/ranking/fixtures.ts` }],
+    },
+    module("ranking/fixtures.ts"),
+  ];
+  assert.deepEqual(findPrivateRootFiles(graph, new Set()), []);
+});
+
 test("exempts wiring, entries, and files a script runs", () => {
   const graph = [
     module("a/a.module.ts"),

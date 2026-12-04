@@ -11,20 +11,20 @@ import {
   type McpServerEntry,
 } from '@workspace/machine-protocol';
 
-import { MachineConnector } from '../machines/machine-connector.service';
-import { DEFAULT_REQUEST_BUDGET_MS } from '../machines/machine-session';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { DEFAULT_REQUEST_BUDGET_MS } from '../../machines/machine-session';
 import {
   createProtocolPeer,
   type PeerSession,
   type ProtocolPeer,
   type ProtocolPeerOptions,
   wireJson,
-} from '../testing/machine-protocol-peer';
+} from '../../testing/machine-protocol-peer';
 import {
   installMachineMcpSession,
   machineMcpJsonRpc,
   openedMachineMcpSession,
-} from '../testing/machine-mcp-session';
+} from '../../testing/machine-mcp-session';
 import {
   machineServerClientFactory,
   machineWorkspaceTarget,
@@ -33,7 +33,7 @@ import {
   unavailableWorkspaceConfig,
   type WorkspaceServerConfig,
 } from './machine-workspace-servers';
-import { type McpMachineRuntimeDefinition } from './mcp-server-client';
+import { type McpMachineRuntimeDefinition } from '../mcp-server-client';
 
 /** Machine names as the operator configuration declares them. */
 const MACHINES = {

@@ -1,6 +1,6 @@
-import { canonicalize } from '../canonical-json';
-import { sanitizeAuthoredText } from '../instance-config/authored-text';
-import { admitToolInputSchema } from '../tools/schema-utils';
+import { canonicalize } from '../../canonical-json';
+import { sanitizeAuthoredText } from '../../instance-config/authored-text';
+import { admitToolInputSchema } from '../../tools/schema-utils';
 import {
   PROTECTED_VALUE_REDACTION_MARKER,
   containsProtectedValueJson,
@@ -13,7 +13,7 @@ import {
   createMcpToolId,
   findAsciiCaseFoldedCollisionIndexes,
 } from '@workspace/mcp-workspace';
-import type { JsonSchemaDocument } from '../db/schema';
+import type { JsonSchemaDocument } from '../../db/schema';
 
 export const MCP_REDACTION_MARKER = PROTECTED_VALUE_REDACTION_MARKER;
 

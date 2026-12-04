@@ -4,7 +4,11 @@ import { PgBossService } from '@wavezync/nestjs-pgboss';
 
 import type { Db } from '../db/tenant-db.service';
 
-import { processTraced, publishTraced, type TracedJob } from './job-trace';
+import {
+  processTraced,
+  publishTraced,
+  type TracedJob,
+} from './tracing/job-trace';
 
 // Structural subset of pg-boss's JobWithMetadata — a type-only import of
 // pg-boss (ESM-only package) from this CommonJS build needs resolution-mode
