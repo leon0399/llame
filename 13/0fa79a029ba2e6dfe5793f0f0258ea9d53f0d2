@@ -1,0 +1,26 @@
+apps/api/src/runs/execution/tool-execution.ts
+  8b72a65c2e5f6f97 1-2,4-14,16-278,288-294,300-325,327-448
+apps/api/src/runs/execution/tool-lifecycle.ts
+  8b72a65c2e5f6f97 1-37,40-313,315-320,327-328,330-333,335-337,345,347-357,366-553,556-590,612-673
+apps/api/src/runs/execution/model-call-step-start.ts
+  8b72a65c2e5f6f97 1-5,7-8,11-15,17-47,49-79,81-120
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.1.6",
+  "base_commit_sha": "130fa79a029ba2e6dfe5793f0f0258ea9d53f0d2",
+  "prompts": {
+    "8b72a65c2e5f6f97": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "3327f419-acab-48ba-8c81-9c7edd74c8e6",
+        "model": "claude-fable-5-2"
+      },
+      "human_author": "Leonid Meleshin <leon.03.99@gmail.com>",
+      "total_additions": 1430,
+      "total_deletions": 0,
+      "accepted_lines": 1168,
+      "overriden_lines": 0
+    }
+  }
+}
