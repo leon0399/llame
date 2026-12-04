@@ -1,4 +1,4 @@
-import { EngineFailure, canonicalizeResults, type Engine } from './chain';
+import { EngineFailure, canonicalizeResults, type Engine } from './engine';
 import { type VendorFetch } from './http';
 import { createHostedMcp, type McpCallResult } from './hosted-mcp';
 import {

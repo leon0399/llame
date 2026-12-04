@@ -23,12 +23,8 @@ import {
   type SourcePart,
 } from '../../testing/hosted-search-client';
 
-import {
-  EngineFailure,
-  executeSearchChain,
-  type Engine,
-  type EngineRequest,
-} from './chain';
+import { EngineFailure, type Engine, type EngineRequest } from './engine';
+import { executeSearchChain } from './chain';
 import { removalFor } from './removal-fixture';
 import {
   buildClient,

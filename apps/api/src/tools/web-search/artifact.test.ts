@@ -25,12 +25,8 @@ import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolContext, type ToolResult } from '../types';
 import { type VendorFetch } from './http';
 import { spillWebSearchResult } from './artifact';
-import {
-  type RawAnswer,
-  type RawCitation,
-  type RawResult,
-  type SearchChainSuccess,
-} from './chain';
+import { type RawAnswer, type RawCitation, type RawResult } from './engine';
+import { type SearchChainSuccess } from './chain';
 import {
   normalizeFullOutput,
   normalizeOutput,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createSearxngEngine } from './searxng';
 
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 import { removalFor } from './removal-fixture';
 import { captureFetch } from '../../testing/web-search-fetch';
 

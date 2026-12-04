@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { type Engine, type EngineRequest, type RawResult } from './chain';
+import { type Engine, type EngineRequest, type RawResult } from './engine';
 import { fetchVendorJson, type VendorFetch } from './http';
 import { ENGINE_LIMITS, acceptsQuery, vendorCount } from './limits';
 import { recencyDate } from './query';

@@ -9,7 +9,7 @@ import {
   type McpTestFixture,
 } from '../../testing/mcp-test-fixture';
 
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 import { removalFor } from './removal-fixture';
 import { EXA_MCP_URL, createExaMcpEngine } from './exa-mcp';
 import { type CapturedRequest } from '../../testing/web-search-fetch';

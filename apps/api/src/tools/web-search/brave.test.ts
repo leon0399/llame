@@ -1,6 +1,6 @@
 import { BRAVE_SEARCH_URL, createBraveEngine } from './brave';
 
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 import { removalFor } from './removal-fixture';
 import { type VendorFetch } from './http';
 

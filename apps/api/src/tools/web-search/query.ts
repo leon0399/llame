@@ -1,4 +1,4 @@
-import { type EngineRequest } from './chain';
+import { type EngineRequest } from './engine';
 
 export type SiteFilters = {
   readonly query: string;

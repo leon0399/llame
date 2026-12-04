@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EngineFailure, type FailureClass } from './chain';
+import { EngineFailure, type FailureClass } from './engine';
 import {
   fetchVendorHtml,
   fetchVendorJson,

@@ -27,8 +27,8 @@ import {
   type RawAnswer,
   type RawCitation,
   type RawResult,
-  type SearchChainSuccess,
-} from './chain';
+} from './engine';
+import { type SearchChainSuccess } from './chain';
 import { canonicalUrl } from './output';
 
 /** One card's wire text stays under this many UTF-16 code units. */

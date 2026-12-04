@@ -25,7 +25,7 @@ import { oneLine } from '@workspace/native-file-tools';
 import { artifactLinePieces } from '../artifacts/lines';
 
 import { type ToolResult } from '../types';
-import { type RawAnswer, type RawResult } from './chain';
+import { type RawAnswer, type RawResult } from './engine';
 import { type WebSearchSuccess } from './output';
 
 /** The marker fields the generic result cap writes on a shortened result. */

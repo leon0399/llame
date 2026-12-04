@@ -4,9 +4,7 @@ import {
   canonicalizeResults,
   distinctResults,
   groupingKey,
-  isFailureClass,
   isGrounded,
-  runOne,
   throwAbort,
   type Engine,
   type EngineOutcome,
@@ -15,7 +13,8 @@ import {
   type RawAnswer,
   type RawCitation,
   type RawResult,
-} from './chain';
+} from './engine';
+import { isFailureClass, runOne } from './chain';
 import { acceptsQuery, type EngineLimits } from './limits';
 
 export type AggregateChild = {
