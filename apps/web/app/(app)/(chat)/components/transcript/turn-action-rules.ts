@@ -21,7 +21,7 @@ import {
 } from "@/lib/services/models/next-candidate";
 
 import { hasVisibleContent } from "./message-visibility";
-import { parseTurnUsage } from "./message-usage";
+import { parseTurnUsage } from "./message-usage-line";
 
 export type TurnActionVisibility = {
   continueTurn: boolean;
