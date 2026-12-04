@@ -76,7 +76,6 @@
   "apps/api/src/personalization/personalization-context.ts",
   "apps/api/src/personalization/personalization-repository.ts",
   "apps/api/src/personalization/personalization.constants.ts",
-  "apps/api/src/queue/job-trace.ts",
   "apps/api/src/queue/pgboss-queue.service.ts",
   "apps/api/src/ranking/eval-report.ts",
   "apps/api/src/ranking/fixtures.ts",
