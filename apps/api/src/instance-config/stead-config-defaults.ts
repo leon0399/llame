@@ -1,10 +1,8 @@
 import {
-  BUILT_IN_WEB_ADAPTERS,
   DEFAULT_DISCOURSE_HOSTS,
-  type WebAdapterDefinition,
   type WebAdapterSettings,
   webAdapterDefinitions,
-} from '../web/web-read';
+} from '../web/web-adapter-settings';
 import type { SteadConfig, WebAdapterConfig } from './stead-config';
 
 export { DEFAULT_DISCOURSE_HOSTS };
@@ -16,20 +14,17 @@ export function builtInWebAdapterNames(): ReadonlyArray<string> {
 
 /**
  * The enabled adapters in table order; an adapter's id is its name.
- * `settings` holds each adapter's resolved settings, by adapter name.
- * `definitions` defaults to the installed features' adapters, which exist only
- * after install; the static defaults pass the built-in table instead.
+ * `settings` holds each adapter's resolved settings, by adapter name. The
+ * adapters are the installed features', which exist only after install.
  */
 export function resolveBuiltInWebAdapters({
   disabled = [],
   settings = {},
-  definitions = webAdapterDefinitions(),
 }: {
   disabled?: ReadonlyArray<string>;
   settings?: Readonly<Record<string, WebAdapterSettings>>;
-  definitions?: ReadonlyArray<WebAdapterDefinition>;
 } = {}): Array<WebAdapterConfig> {
-  return definitions
+  return webAdapterDefinitions()
     .filter((definition) => !disabled.includes(definition.name))
     .map((definition) => definition.entry(settings[definition.name] ?? {}));
 }
@@ -74,12 +69,9 @@ export const BUILT_IN_DEFAULTS: SteadConfig = {
     bash: { backgroundAfterSeconds: 120 },
     jobs: { maxSeconds: 7200, allowUnlimited: false },
     promptFiles: {},
-    // The built-in table, not the installed point: the point is empty until
-    // features install, and this value is built at module load. The loader
-    // resolves the effective set from the point.
-    webAdapters: resolveBuiltInWebAdapters({
-      definitions: BUILT_IN_WEB_ADAPTERS,
-    }),
+    // The effective set resolves from the installed point, which is empty
+    // until features install, and this value is built at module load.
+    webAdapters: [],
   },
   mcpServers: {},
   knowledge: {},
