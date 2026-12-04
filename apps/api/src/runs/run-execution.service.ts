@@ -44,7 +44,6 @@ import {
 } from '../db/schema';
 
 import {
-  projectStoredReplyParts,
   type ModelRequestContext,
   type MessagePart,
 } from '../chats/context-builder';
@@ -71,8 +70,6 @@ import type { SupersededModelOutput } from './superseded-output';
 
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 
-import { compactionQuotaWait } from '../compaction/compaction-quota-wait';
-
 import { type CompactionSet } from '../compaction/boundary-compaction';
 
 import { compactionAttemptStarted } from '../compaction/automatic-boundary-trigger';
@@ -88,17 +85,9 @@ import {
   type CompactionCapability,
 } from '../compaction/compaction.service';
 
-import {
-  requestFitsContextWindow,
-  resolveCompactionThreshold,
-} from '../compaction/compaction';
-
-import { loadMediaSizing, collectMediaRefs } from '../media/epoch-admission';
-
-import { mergeRetainedMedia, type RetainedMedia } from '../media/attempt-media';
+import { resolveCompactionThreshold } from '../compaction/compaction';
 
 import {
-  continuedMediaKey,
   retainedPartsBase64,
   type RetainedMediaJson,
 } from '../media/retained-media';
@@ -124,8 +113,6 @@ import {
 import { readCompactionStepBudget } from './compaction-step-budget';
 
 import { createAssistantPartCollector } from './assistant-transcript';
-
-import { mediaAdmissionContext } from './execution/media-admission-context';
 
 import { ReplyAlreadyCompletedError } from './execution/reset-running-reply';
 
@@ -176,29 +163,15 @@ import type { ReadPage } from '../instructions/instruction-files';
 
 import { type ProjectBoundPayload } from './project-selection';
 
-import { resolveRunProjectSelection } from './project-selection.repository';
-
 import { GIT_CONTEXT_PRODUCER } from '../git-state/git-context-producer';
 
 import { type GitToldState } from '../git-state/git-item';
 
-import { type GitObservation } from '../git-state/git-state-view';
-
-import { refreshTurnGit, type TurnGit } from './turn-git';
+import { type TurnGit } from './turn-git';
 
 import { aggregateTurnTelemetry } from '../chats/turn-telemetry';
 
-import {
-  type BoundExecutableTool,
-  type DynamicToolExecutorResolver,
-  constrainDynamicToolResolver,
-  resolveBoundExecutableTools,
-} from './snapshot-tool-execution';
-
-import {
-  ContextIncompatibleError,
-  ModelContextExecutionError,
-} from './model-context-errors';
+import { type BoundExecutableTool } from './snapshot-tool-execution';
 
 import {
   type AttemptToolCatalog,
@@ -248,8 +221,6 @@ import { retryRunTransaction } from './run-transaction';
 
 import { RunWaitService } from './run-wait.service';
 
-import { type QuotaRequestState } from './quota-wake-projection';
-
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 
 import { type TemporalAnchor } from '../prompts/temporal-anchor';
@@ -273,17 +244,38 @@ import { AttemptInstructionFiles } from './execution/attempt-instruction-files.s
 import { AttemptSkillActivation } from './execution/attempt-skill-activation.service';
 
 import { AttemptGitObservation } from './execution/attempt-git-observation.service';
+
 import { CompactionCheckpoints } from './execution/compaction-checkpoints.service';
+
 import { RunSuspension } from './execution/run-suspension.service';
+
 import { CompactionBoundary } from './execution/compaction-boundary.service';
+
 import { WakeBoundary } from './execution/wake-boundary.service';
+
 import { CompactionTrigger } from './execution/compaction-trigger.service';
+
 import { CompactionCompletion } from './execution/compaction-completion.service';
+
 import { AttemptSettlement } from './execution/attempt-settlement.service';
 
 import { RunSettlement } from './execution/run-settlement.service';
 
 import { claimRun } from './execution/run-claim';
+
+import {
+  prepareAttemptForFirstStep,
+  settleFirstStepFailure,
+  startsAutomaticCompaction,
+  type FirstStepInput,
+  type FirstStepServices,
+  type PreparedFirstStep,
+  type QuotaFirstStepInput,
+} from './execution/first-step-preparation';
+
+import { resolveRunProjectSelection } from './project-selection.repository';
+
+import { type QuotaRequestState } from './quota-wake-projection';
 
 import {
   CancellationRecordedError,
@@ -293,25 +285,37 @@ import {
 
 import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
 
-import { requestMessages } from './execution/request-messages';
-
 import { abortedRunMessage } from './execution/run-abort-classification';
+
 import { AttemptState } from './execution/attempt-state';
+
 import { AttemptTelemetry } from './execution/attempt-telemetry';
+
 import { AttemptCallStream } from './execution/attempt-call-stream';
+
 import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
+
 import {
   buildToolContext,
   type ToolContextServices,
 } from './execution/attempt-tool-context';
+
 import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
+
 import { AttemptFailedSend } from './execution/attempt-failed-send';
+
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
+
 import { StepBoundary } from './execution/step-boundary';
+
 import { ToolExecution } from './execution/tool-execution';
+
 import { type CallDeps } from './execution/call-delivery';
+
 import { ProgressLog } from './execution/progress-log';
+
 import { ToolLifecycle } from './execution/tool-lifecycle';
+
 import { ToolTermination } from './execution/tool-termination';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
@@ -497,14 +501,6 @@ export type PreparedAttemptContext = ModelRequestContext & {
  * attempt actually dispatches, its prepared context, and the turn instructions
  * that complete it.
  */
-type PreparedFirstStep = {
-  readonly request: PreparedExecutionContext;
-  readonly context: PreparedAttemptContext;
-  readonly turnInstructions: TurnInstructions;
-  readonly turnGit: TurnGit;
-  readonly preStepCompactionStarted: boolean;
-};
-
 export type AttemptPromptInputs = {
   shareRecentChats: ResolvedMemorySettings;
   chat: Chat;
@@ -519,13 +515,6 @@ export type AttemptPromptInputs = {
 export type AttemptPromptContext = AttemptPromptInputs & {
   systemPrompt: string;
 };
-
-function startsAutomaticCompaction(
-  firstSegment: boolean,
-  wakeCompaction: boolean,
-): boolean {
-  return firstSegment && !wakeCompaction;
-}
 
 /** The assembled context+tools an execution attempt runs against. */
 export type PreparedExecutionContext = {
@@ -1811,6 +1800,79 @@ export class RunExecutionService {
     };
   }
 
+  private async prepareQuotaFirstStep(input: QuotaFirstStepInput): Promise<{
+    firstStep: PreparedFirstStep;
+    quotaRequest?: QuotaRequestState;
+  }> {
+    let quotaRequest = input.quotaRequest;
+
+    try {
+      // The attempt's Project selection is resolved exactly once, before any
+      // target dispatch, inside this try so a selection failure settles the
+      // Run through the same context-failure path as the passes below. A
+      // dispatched Run restores its recorded selection; an undispatched Run
+      // reads the Chat's current affiliation. The same value feeds the estimate
+      // and re-baked passes, so live edits never reach a bound Run.
+      const projectSelection = await this.tenantDb.runAs(
+        input.run.userId,
+        (tx) =>
+          resolveRunProjectSelection(tx, {
+            runId: input.run.runId,
+            chatId: input.run.chatId,
+            userId: input.run.userId,
+          }),
+      );
+
+      const firstStep = await this.prepareAttemptForFirstStep({
+        ...input,
+        projectSelection,
+        firstSegment:
+          input.switchSegment ||
+          (startsAutomaticCompaction(
+            input.firstSegment,
+            input.wakeCompaction,
+          ) &&
+            (quotaRequest === undefined ||
+              quotaRequest.resumeAt === 'preDispatch')),
+        quotaRequest: input.wakeCompaction ? undefined : quotaRequest,
+      });
+
+      if (!input.wakeCompaction && quotaRequest?.resumeAt === 'preDispatch')
+        quotaRequest = undefined;
+
+      return { firstStep, quotaRequest };
+    } catch (error) {
+      return settleFirstStepFailure(
+        this.firstStepServices(),
+        input,
+        quotaRequest,
+        error,
+      );
+    }
+  }
+
+  private prepareAttemptForFirstStep(
+    input: FirstStepInput,
+  ): Promise<PreparedFirstStep> {
+    return prepareAttemptForFirstStep(this.firstStepServices(), input);
+  }
+
+  private firstStepServices(): FirstStepServices {
+    return {
+      tenantDb: this.tenantDb,
+      instanceConfig: this.instanceConfig,
+      compaction: this.compaction,
+      attemptContextPreparation: this.attemptContextPreparation,
+      instructionFiles: this.instructionFiles,
+      compactionTrigger: this.compactionTrigger,
+      compactionCheckpoints: this.compactionCheckpoints,
+      compactionBoundary: this.compactionBoundary,
+      runSettlement: this.runSettlement,
+      attemptSettlement: this.attemptSettlement,
+      runSuspension: this.runSuspension,
+    };
+  }
+
   private resolveEffectivePermissionMode(
     permissionMode: PermissionMode,
   ): PermissionMode {
@@ -1930,400 +1992,6 @@ export class RunExecutionService {
     }
   }
 
-  private async prepareQuotaFirstStep(
-    input: Omit<
-      Parameters<RunExecutionService['prepareAttemptForFirstStep']>[0],
-      'firstSegment' | 'projectSelection'
-    > & {
-      firstSegment: boolean;
-      switchSegment: boolean;
-      quotaRequest?: QuotaRequestState;
-      stepBudgetUsed: number;
-      compactionDisabledAtStart: boolean;
-    },
-  ): Promise<{
-    firstStep: PreparedFirstStep;
-    quotaRequest?: QuotaRequestState;
-  }> {
-    let quotaRequest = input.quotaRequest;
-
-    try {
-      // The attempt's Project selection is resolved exactly once, before any
-      // target dispatch, inside this try so a selection failure settles the
-      // Run through the same context-failure path as the passes below. A
-      // dispatched Run restores its recorded selection; an undispatched Run
-      // reads the Chat's current affiliation. The same value feeds the estimate
-      // and re-baked passes, so live edits never reach a bound Run.
-      const projectSelection = await this.tenantDb.runAs(
-        input.run.userId,
-        (tx) =>
-          resolveRunProjectSelection(tx, {
-            runId: input.run.runId,
-            chatId: input.run.chatId,
-            userId: input.run.userId,
-          }),
-      );
-
-      const firstStep = await this.prepareAttemptForFirstStep({
-        ...input,
-        projectSelection,
-        firstSegment:
-          input.switchSegment ||
-          (startsAutomaticCompaction(
-            input.firstSegment,
-            input.wakeCompaction,
-          ) &&
-            (quotaRequest === undefined ||
-              quotaRequest.resumeAt === 'preDispatch')),
-        quotaRequest: input.wakeCompaction ? undefined : quotaRequest,
-      });
-
-      if (!input.wakeCompaction && quotaRequest?.resumeAt === 'preDispatch')
-        quotaRequest = undefined;
-
-      return { firstStep, quotaRequest };
-    } catch (error) {
-      await this.attemptSettlement.settleIfAborted(input.run, input.attemptId);
-
-      const quotaWait = compactionQuotaWait(error, {
-        maxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-        request: quotaRequest,
-      });
-
-      if (quotaWait !== undefined) {
-        await this.runSuspension.suspendCompactionForQuota({
-          run: input.run,
-          attemptId: input.attemptId,
-          error: quotaWait,
-          request: quotaRequest,
-          resumeAt: 'preDispatch',
-          parts: input.continued?.parts.slice() ?? [],
-          stepBudgetUsed: input.stepBudgetUsed,
-        });
-        throw new RunNotRunnableError(input.run.runId);
-      }
-
-      if (error instanceof ModelContextExecutionError) {
-        const message = error.message;
-        await this.attemptSettlement.finishRunWithoutCollector({
-          userId: input.run.userId,
-          runId: input.run.runId,
-          status: 'failed',
-          attemptId: input.attemptId,
-          runPayload: { status: 'failed', message, code: error.code },
-          error: { message, code: error.code },
-        });
-      }
-
-      throw error;
-    }
-  }
-
-  /** Re-bake after publication so the receipt binds the request actually sent. */
-  private async prepareAttemptForFirstStep(input: {
-    run: ExecuteRunInput;
-    attemptId: string;
-    workspacePreparation: WorkspacePreparation;
-    workspaceMcpKey: WorkspaceMcpKey | undefined;
-    dynamicResolver: DynamicToolExecutorResolver | undefined;
-    effectivePermissionMode: PermissionMode;
-    nativeDeliverySequence: number;
-    workspaceRootCell: WorkspaceRootCell;
-    effort: string | undefined;
-    /** The attempt's owner-scoped media resolver (vision-media D6). */
-    media: RunMediaResolver;
-    /** The kept parts of a Continue Run, and the step of each kept call. */
-    continued: ContinueState | undefined;
-    /** The attempt's one git observation; absent for an unbound Chat. */
-    gitObservation: Promise<GitObservation> | undefined;
-    /** False for a segment a delivery started. */
-    firstSegment: boolean;
-
-    /** A requested wake compaction gets to attempt before window admission. */
-    wakeCompaction: boolean;
-    quotaRequest?: QuotaRequestState;
-    compactionDisabledAtStart: boolean;
-    /**
-     * The selection this attempt resolved once before its first dispatch. Both
-     * passes use it unchanged; neither live-resolves Project state.
-     */
-    projectSelection: ProjectBoundPayload;
-  }): Promise<PreparedFirstStep> {
-    const estimatePass =
-      await this.attemptContextPreparation.prepareAttemptContext(
-        input.run,
-        input.attemptId,
-        input.workspacePreparation.chat,
-        input.workspacePreparation.root,
-        input.workspaceMcpKey,
-        false,
-        input.workspacePreparation.machine,
-        input.continued,
-        input.projectSelection,
-      );
-
-    // The kept steps resolve through the same map as the history they follow
-    // (D13), so one request never sends an id twice.
-    let kept = projectKeptReplyParts(
-      input.continued?.parts,
-      estimatePass.toolCallIds,
-    );
-
-    const turnInstructions = await this.instructionFiles.loadTurnInstructions(
-      input.run,
-      input.workspacePreparation,
-      input.workspaceRootCell,
-      input.effectivePermissionMode,
-      input.nativeDeliverySequence,
-      input.attemptId,
-      estimatePass.seenInstructionPaths,
-      estimatePass.stagedParts,
-    );
-
-    const turnGit: TurnGit = {
-      observation: await input.gitObservation,
-      part: undefined,
-      toldText: undefined,
-    };
-
-    refreshTurnGit({
-      turn: turnGit,
-      stagedParts: estimatePass.stagedParts,
-      history: estimatePass.toldGit,
-      runId: input.run.runId,
-    });
-    // Every retained entry this request's markers name, from the rows the
-    // build read and from the kept parts it sends after them.
-    mergeRetainedMedia(input.media.retainedMedia, estimatePass.retainedMedia);
-    mergeRetainedMedia(input.media.retainedMedia, kept.retainedMedia);
-
-    const estimated = await this.assembleAttemptRequest(
-      estimatePass,
-      input.dynamicResolver,
-      kept.messages,
-    );
-
-    // The same admission the step composer will make on this request, so the
-    // trigger sees the not-attached result the request will carry.
-    // Compaction plans before a Run's first model step and before a switch
-    // segment's first model step. Retries inside either segment use its history
-    // as it stands (run-steering D3).
-    const trigger = input.firstSegment
-      ? await this.compactionTrigger.evaluateCompactionTrigger({
-          run: input.run,
-          prepared: estimated,
-          stagedParts: estimatePass.stagedParts,
-          historyRows: estimatePass.historyRows,
-          keptMessages: kept.messages,
-          keptRefCount: collectMediaRefs(kept.messages).length,
-          boundarySeq: estimatePass.latestCheckpoint?.absorbedThroughSeq ?? 0,
-          compactionDisabledAtStart: input.compactionDisabledAtStart,
-          media:
-            input.media &&
-            (await loadMediaSizing(
-              estimated.messages,
-              input.media,
-              mediaAdmissionContext(input.run.client, this.instanceConfig),
-            )),
-        })
-      : undefined;
-
-    const summary =
-      trigger === undefined
-        ? undefined
-        : await this.compaction.summarizeCheckpoint(
-            trigger.variant === 'window'
-              ? {
-                  variant: 'window',
-                  chatId: input.run.chatId,
-                  userId: input.run.userId,
-                  triggeringUserSeq: input.run.userMessage.seq,
-                  plan: trigger.plan,
-                  reservedOutputTokens:
-                    this.instanceConfig.config.runs.maxOutputTokens,
-                  abortSignal: input.run.abortSignal,
-                  media: input.media,
-                  onRetry: (retry) =>
-                    this.recordModelRetry(
-                      { ...input.run, attemptId: input.attemptId },
-                      retry,
-                    ),
-                  // The window variant may summarize through the source Run's
-                  // model instead; only this exact entry carries the current
-                  // Run's quota policy.
-                  quotaWait: {
-                    maxSeconds:
-                      this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-                    request: input.quotaRequest,
-                    modelId: input.run.client.model,
-                  },
-                }
-              : {
-                  variant: 'threshold',
-                  chatId: input.run.chatId,
-                  userId: input.run.userId,
-                  triggeringUserSeq: input.run.userMessage.seq,
-                  plan: trigger.plan,
-                  client: input.run.client,
-                  // The pre-re-bake render: the summary request continues the
-                  // prefix this very pass produced, cache included.
-                  system: estimated.system,
-                  toolDeclarations: estimated.toolDeclarations,
-                  ...(input.effort !== undefined && { effort: input.effort }),
-                  reservedOutputTokens:
-                    this.instanceConfig.config.runs.maxOutputTokens,
-                  abortSignal: input.run.abortSignal,
-                  onRetry: (retry) =>
-                    this.recordModelRetry(
-                      { ...input.run, attemptId: input.attemptId },
-                      retry,
-                    ),
-                  media: input.media,
-                  quotaWait: {
-                    maxSeconds:
-                      this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-                    request: input.quotaRequest,
-                  },
-                },
-          );
-
-    let context = estimatePass;
-    let request = estimated;
-
-    if (summary !== undefined && summary !== null) {
-      await this.compactionCheckpoints.publishPreStepCompaction({
-        run: input.run,
-        attemptId: input.attemptId,
-        summary,
-        model: estimatePass.model,
-        workspaceRoot: input.workspacePreparation.root,
-        quotaRequest: input.quotaRequest,
-      });
-
-      // The publication resets the skill and Workspace epochs. Re-read their
-      // Chat state rather than render the values used for the estimate.
-      const rebakedChat = await this.tenantDb.runAs(input.run.userId, (tx) =>
-        new ChatsRepository(tx).findById(input.run.chatId, input.run.userId),
-      );
-
-      context = await this.attemptContextPreparation.prepareAttemptContext(
-        input.run,
-        input.attemptId,
-        rebakedChat,
-        input.workspacePreparation.root,
-        input.workspaceMcpKey,
-        true,
-        input.workspacePreparation.machine,
-        input.continued,
-        input.projectSelection,
-      );
-      // The published history decides the accepted-turn bundle: the item the
-      // estimate pass staged can no longer be what made its files seen.
-      await this.instructionFiles.refreshTurnInstructions(
-        turnInstructions,
-        context.stagedParts,
-        input.run,
-        context.seenInstructionPaths,
-      );
-      // A checkpoint starts a new epoch: the same observation is compared with
-      // what the published history told, and no second git read runs.
-      refreshTurnGit({
-        turn: turnGit,
-        stagedParts: context.stagedParts,
-        history: context.toldGit,
-        runId: input.run.runId,
-      });
-      // The re-baked epoch begins at the checkpoint, so its rows carry their
-      // own entries; the ones the absorbed rows named are unreferenced now.
-      mergeRetainedMedia(input.media.retainedMedia, context.retainedMedia);
-      // The rebaked pass is a new request with its own map, so its kept steps
-      // resolve through it rather than the estimate's.
-      kept = projectKeptReplyParts(input.continued?.parts, context.toolCallIds);
-      mergeRetainedMedia(input.media.retainedMedia, kept.retainedMedia);
-      request = await this.assembleAttemptRequest(
-        context,
-        input.dynamicResolver,
-        kept.messages,
-      );
-    } else {
-      await this.tenantDb.runAs(input.run.userId, async (tx) => {
-        await this.attemptContextPreparation.persistAttemptPromptReceipt(
-          tx,
-          input.run,
-          input.attemptId,
-          context.effectiveContext,
-        );
-
-        if (input.quotaRequest?.resumeAt === 'preDispatch') {
-          await this.runSettlement.appendQuotaRecovered(
-            tx,
-            input.run.runId,
-            input.quotaRequest,
-          );
-        }
-      });
-    }
-
-    if (
-      input.quotaRequest?.resumeAt !== 'finalAnswer' &&
-      !requestFitsContextWindow({
-        system: request.system,
-        messages: request.messages,
-        toolDeclarations: request.toolDeclarations,
-        contextWindowTokens: input.run.client.contextWindowTokens,
-        reservedOutputTokens: this.instanceConfig.config.runs.maxOutputTokens,
-        media:
-          input.media &&
-          (await loadMediaSizing(
-            request.messages,
-            input.media,
-            mediaAdmissionContext(input.run.client, this.instanceConfig),
-          )),
-      })
-    ) {
-      throw new ContextIncompatibleError(
-        'The complete request still exceeds the target model context window after one compaction.',
-      );
-    }
-
-    return {
-      request,
-      context,
-      turnInstructions,
-      turnGit,
-      preStepCompactionStarted: summary !== undefined && summary !== null,
-    };
-  }
-
-  /**
-   * The dispatchable request for one pass: the triggering message carries its
-   * stored parts with the staged items placed as the dispatch transaction will
-   * store them, so items an earlier attempt stored replay once, in place. A
-   * Continue Run then carries the kept steps, so the trigger's own position
-   * comes from the history rows rather than from "the last message"
-   * (turn-actions D6).
-   */
-  private async assembleAttemptRequest(
-    context: PreparedAttemptContext,
-    dynamicResolver: DynamicToolExecutorResolver | undefined,
-    keptMessages: ReadonlyArray<ModelRequestContext['messages'][number]>,
-  ): Promise<PreparedExecutionContext> {
-    return {
-      system: context.system,
-      messages: requestMessages(context, keptMessages),
-      untitled: context.untitled,
-      toolDeclarations: context.toolCatalog.declarations,
-      tools: await resolveBoundExecutableTools(
-        context.toolCatalog.declarations,
-        undefined,
-        constrainDynamicToolResolver(
-          dynamicResolver,
-          context.toolCatalog.sourceById ?? new Map(),
-        ),
-      ),
-    };
-  }
-
   /**
    * Writes an in-Run item onto the running reply with the collector's part
    * snapshot, in one transaction fenced by the attempt, before the request
@@ -2366,24 +2034,4 @@ export class RunExecutionService {
       }
     });
   }
-}
-
-/**
- * The kept steps of a Continue Run as request messages (turn-actions D5): the
- * same Turn as the source Run, so only the model rule of `reasoning-output`
- * applies (D7), and their ids resolve through the request's own map (D13).
- */
-function projectKeptReplyParts(
-  parts: ReadonlyArray<MessagePart> | undefined,
-  toolCallIds: ToolCallIdMap,
-): Pick<ModelRequestContext, 'messages' | 'retainedMedia'> {
-  if (parts === undefined) {
-    return { messages: [], retainedMedia: new Map<string, RetainedMedia>() };
-  }
-
-  return projectStoredReplyParts(parts, {
-    privateParts: true,
-    toolCallIds,
-    mediaKey: continuedMediaKey,
-  });
 }
