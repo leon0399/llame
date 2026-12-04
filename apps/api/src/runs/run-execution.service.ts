@@ -1875,10 +1875,6 @@ export class RunExecutionService {
 
     const { callTimeoutSeconds } = this.instanceConfig.config.tools;
 
-    // The step cap actually reached, or `null` when no cap is configured (the
-    // opt-in default) or none was reached — the value both cap reporting paths
-    // publish, so neither can ever name a cap the operator did not set.
-
     // The reply's tool bookkeeping. The retained base64 this reply's message
     // already holds is the kept parts of a Continue Run, which the settled
     // reads add to.
@@ -1918,10 +1914,6 @@ export class RunExecutionService {
       runSettlement: this.runSettlement,
       postTurnWork: this.postTurnWork,
     });
-
-    // Set only when a parent abort lands while at least one tool call is open.
-    // The tool continuation awaits it, so a failed durable terminal write is
-    // surfaced to the stream/worker instead of becoming a detached rejection.
 
     const instructionReads = new AttemptInstructionReads({
       tools,
