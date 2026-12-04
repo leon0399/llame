@@ -17,18 +17,18 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
-import type { ChatDeliveryResponse } from '../chats/dto/chat-deliveries.dto';
-import type { ChatListItemResponse } from '../chats/dto/chats.dto';
-import { runStatus, type RunStatus } from '../db/schema/chats';
-import type { MachineResponse } from '../machines/dto/machines.dto';
-import type { PinnedItemResponse } from '../pins/dto/pins.dto';
-import type { ProjectResponse } from '../projects/dto/projects.dto';
-import type { RunResponse } from '../runs/dto/runs.dto';
-import { TERMINAL_RUN_STATUSES } from '../runs/run-status';
-import type { RunProgressMessage } from './generated/live-protocol';
-import type { LiveRecordLoader } from './live-record-loader';
+import type { ChatDeliveryResponse } from '../../chats/dto/chat-deliveries.dto';
+import type { ChatListItemResponse } from '../../chats/dto/chats.dto';
+import { runStatus, type RunStatus } from '../../db/schema/chats';
+import type { MachineResponse } from '../../machines/dto/machines.dto';
+import type { PinnedItemResponse } from '../../pins/dto/pins.dto';
+import type { ProjectResponse } from '../../projects/dto/projects.dto';
+import type { RunResponse } from '../../runs/dto/runs.dto';
+import { TERMINAL_RUN_STATUSES } from '../../runs/run-status';
+import type { RunProgressMessage } from '../generated/live-protocol';
+import type { LiveRecordLoader } from '../live-record-loader';
 
-export type { LiveMessage } from './generated/live-protocol';
+export type { LiveMessage } from '../generated/live-protocol';
 
 export type RunPhase = RunProgressMessage['phase'];
 

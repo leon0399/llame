@@ -3,13 +3,13 @@ import { ConfigService } from '@nestjs/config';
 
 import { AuthModule } from '../auth/auth.module';
 import { MachinesModule } from '../machines/machines.module';
-import { ChangeHubService } from './change-hub.service';
+import { ChangeHubService } from './changes/change-hub.service';
 import {
   LIVE_CHANGE_LISTENER,
   PostgresChangeListener,
 } from './change-listener';
-import { LiveGatewayService } from './live-gateway.service';
-import { LIVE_CHANGES_CHANNEL } from './live-messages';
+import { LiveGatewayService } from './gateway/live-gateway.service';
+import { LIVE_CHANGES_CHANNEL } from './changes/live-messages';
 import {
   LIVE_RECORD_LOADER,
   TenantLiveRecordLoader,
