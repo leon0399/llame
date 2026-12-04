@@ -79,6 +79,17 @@ describe('packaged default prompt — recalled conversation evidence', () => {
   });
 });
 
+describe('packaged default prompt — native file mutations', () => {
+  it('distinguishes partial edits from explicit whole-file replacement', () => {
+    const prompt = render(undefined, ['edit', 'write']);
+    expect(prompt).toContain('`edit` for a partial change');
+    expect(prompt).toContain(
+      '`replace: true` only to replace the entire existing file',
+    );
+    expect(prompt).not.toContain('`write` creates only');
+  });
+});
+
 describe('packaged default prompt — host bash', () => {
   it('states that bash calls do not persist process state', () => {
     const rendered = render();
