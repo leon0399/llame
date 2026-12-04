@@ -36,7 +36,7 @@ import { SshTransport } from '../ssh/ssh-transport.service';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
-import { type LanguageModelUsage, type ModelMessage, type ToolSet } from 'ai';
+import { type ModelMessage, type ToolSet } from 'ai';
 
 import { compareCodePoints } from '../canonical-json';
 
@@ -230,10 +230,7 @@ import { type GitObservation } from '../git-state/git-state-view';
 
 import { refreshTurnGit, type TurnGit } from './turn-git';
 
-import {
-  aggregateTurnTelemetry,
-  type TurnTelemetry,
-} from '../chats/turn-telemetry';
+import { aggregateTurnTelemetry } from '../chats/turn-telemetry';
 
 import {
   type BoundExecutableTool,
@@ -361,6 +358,7 @@ import {
   classifyAbortedRun,
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
+import { AttemptTelemetry } from './execution/attempt-telemetry';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
 import { StepBoundary } from './execution/step-boundary';
@@ -1826,52 +1824,16 @@ export class RunExecutionService {
 
     await this.attemptSettlement.settleIfAborted(input, attemptId);
 
-    const streamStartedAt = Date.now();
-    const requestUsageReceipts: Array<LanguageModelUsage> = [];
+    const telemetry = new AttemptTelemetry({
+      state,
+      input,
+      attemptId,
+      effort,
+      permissionMode: effectivePermissionMode,
+    });
 
-    // Stream performance for the turn (#155): the first streamed output delta's
-    // offset, how many arrived, and the generation time the throughput divides
-    // by. The first two are stamped from the SAME baseline `streamStartedAt`
-    // that `latencyMs` is measured from, so the usage card's Total and First
-    // token rows are comparable. A delta counts (and stamps the first) only
-    // when it carries text: an empty reasoning delivery is a part boundary
-    // whose text the provider withheld, not streamed output. `generationMs` is
-    // the model client's own sum over the attempt's provider requests — each
-    // one's window from its first delta, or from the request itself when it
-    // streamed none, to that request's finish — so the rate measures
-    // generation, not the wall clock a step spent waiting on its tools.
-    const noteOutputDelta = (text: string): void => {
-      state.noteOutputDelta(text, streamStartedAt);
-    };
-
-    const buildAssistantTelemetry = (
-      finishReason: TurnTelemetry['finishReason'],
-      status: TurnTelemetry['status'],
-      stepCount?: number,
-    ): AssistantTurnTelemetry => {
-      const telemetry = aggregateTurnTelemetry({
-        receipts: requestUsageReceipts,
-        finishReason,
-        status,
-        modelId: client.model,
-        effort,
-        permissionMode: effectivePermissionMode,
-        latencyMs: Date.now() - streamStartedAt,
-        firstTokenMs: state.firstOutputDeltaMs,
-        chunkCount: state.outputDeltaCount,
-        generationMs: state.generationMs,
-        price: client.pricing,
-        billing: client.billing,
-        stepCount,
-      });
-
-      if (state.discardedSend) {
-        telemetry.complete = false;
-        delete telemetry.tokensPerSecond;
-      }
-
-      return { ...telemetry, runId: input.runId, attemptId };
-    };
+    const { requestUsageReceipts, noteOutputDelta, buildAssistantTelemetry } =
+      telemetry;
 
     // The kept parts are the transcript's prefix, so every terminal writer of
     // this attempt persists them once, ahead of its own parts (D5). The kept
