@@ -15,7 +15,7 @@ import {
   type InstructionScope,
 } from '../instructions/instruction-files';
 import { formatKnowledgeLocator } from './knowledge-locator';
-import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
+import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-errors';
 import { type KnowledgeFilesystemAdapterPort } from './knowledge-filesystem';
 import { type KnowledgeToolResolver } from '../tools/types';
 

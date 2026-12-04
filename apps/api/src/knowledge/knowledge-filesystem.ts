@@ -9,19 +9,19 @@ import {
 import {
   KnowledgeFilesystemError,
   type KnowledgeFilesystemErrorCode,
-} from './knowledge-filesystem-errors';
+} from './filesystem/knowledge-filesystem-errors';
 import {
   isErrno,
   observe,
   observeResource,
   throwIfAborted,
-} from './knowledge-filesystem-io';
+} from './filesystem/knowledge-filesystem-io';
 import {
   compareNames,
   compareSearchMatches,
   collectKnowledgePassages,
   decodeUtf8,
-} from './knowledge-filesystem-search';
+} from './filesystem/knowledge-filesystem-search';
 import {
   closeDirectoryAndTranslateFailure,
   closeFileAndTranslateFailure,
@@ -29,28 +29,28 @@ import {
   readAllDirectoryEntries,
   readDirectoryEntriesUpTo,
   readWholeFileBytes,
-} from './knowledge-filesystem-read';
+} from './filesystem/knowledge-filesystem-read';
 import {
   isMarkdownPath,
   joinRelativePath,
   validatePath,
   validateSearchInput,
 } from './knowledge-filesystem-validation';
-import { resolveKnowledgeBindingDirectory } from './knowledge-filesystem-binding';
+import { resolveKnowledgeBindingDirectory } from './filesystem/knowledge-filesystem-binding';
 import {
   resolveKnowledgeHostPath,
   type KnowledgeHostPathOptions,
-} from './knowledge-filesystem-host-path';
-import { NODE_FILESYSTEM } from './knowledge-filesystem-node-port';
+} from './filesystem/knowledge-filesystem-host-path';
+import { NODE_FILESYSTEM } from './filesystem/knowledge-filesystem-node-port';
 
 export * from './knowledge-filesystem-limits';
 
 export {
   KnowledgeFilesystemError,
   type KnowledgeFilesystemErrorCode,
-} from './knowledge-filesystem-errors';
+} from './filesystem/knowledge-filesystem-errors';
 
-export { collectKnowledgePassages } from './knowledge-filesystem-search';
+export { collectKnowledgePassages } from './filesystem/knowledge-filesystem-search';
 
 export type KnowledgeFilesystemBinding = {
   readonly id: string;

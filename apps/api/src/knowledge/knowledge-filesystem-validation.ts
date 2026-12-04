@@ -11,7 +11,7 @@ import {
   KNOWLEDGE_MAX_PATH_BYTES,
   KNOWLEDGE_MAX_PATH_COMPONENTS,
 } from './knowledge-filesystem-limits';
-import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
+import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-errors';
 import type { KnowledgeFilesystemBinding } from './knowledge-filesystem';
 
 const SPACE_ID_PATTERN =

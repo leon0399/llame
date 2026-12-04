@@ -16,7 +16,7 @@ import {
   type OrgRole,
   type OrgUnitType,
 } from '../../db/schema';
-import { type OrgUnitWithSummary } from '../identity-repository';
+import { type OrgUnitWithSummary } from '../org-units/identity-repository';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 
 const ORG_UNIT_TYPES = [

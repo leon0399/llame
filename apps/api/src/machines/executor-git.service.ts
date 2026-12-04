@@ -32,7 +32,7 @@ import {
   machineGitBudget,
   statOn,
   type ExecutorGitCallOptions,
-} from './executor-git-machine';
+} from './git/executor-git-machine';
 import { MachineConnector } from './machine-connector.service';
 import {
   readGitInspectResult,
@@ -41,9 +41,9 @@ import {
   readGitWorktreeAddResult,
   readGitWorktreeListResult,
   readGitWorktreeRemoveResult,
-} from './git-results';
+} from './git/git-results';
 
-export type { ExecutorGitCallOptions } from './executor-git-machine';
+export type { ExecutorGitCallOptions } from './git/executor-git-machine';
 
 /*
  * The typed git surface of one Machine (openspec `repositories` "Executors

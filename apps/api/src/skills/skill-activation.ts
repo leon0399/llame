@@ -36,8 +36,8 @@ import {
   readSkillActivationFile,
   type SkillActivationActivity,
   type SkillImport,
-} from './skill-imports';
-import { skillInstructionBody } from './skill-package';
+} from './reading/skill-imports';
+import { skillInstructionBody } from './packages/skill-package';
 
 /**
  * Distinct selections one turn attempts. Eight is comfortably more than a

@@ -46,7 +46,7 @@ import {
   trackAbortSettlement,
   type AbortSettlement,
 } from './stream-channel';
-import { generateToolBoundObject } from './model-object-generation';
+import { generateToolBoundObject } from './object-generation/model-object-generation';
 import {
   mergeRequestHeaders,
   renderRequestHeaders,
@@ -63,7 +63,10 @@ import {
   type RequestCredential,
 } from '../credential-store/credential-request';
 import { applyRequestUsageCallback } from './request-usage';
-import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
+import {
+  applyRequestRecovery,
+  withRequestRecovery,
+} from './request-recovery/request-recovery';
 import { forwardChunk } from './stream-parts';
 import { createToolCallGate, type ToolCallGate } from './tool-call-gate';
 
@@ -72,7 +75,7 @@ import { classifyCompletions } from './provider-failure/classify-completions';
 import {
   classifiedFailure,
   captureRequestFailure,
-} from './provider-failure-middleware';
+} from './provider-failure/provider-failure-middleware';
 
 /**
  * Wire identity of this adapter: `@ai-sdk/openai-compatible` is Chat

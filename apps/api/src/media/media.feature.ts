@@ -6,7 +6,7 @@ import {
   unknownSchemeResult,
 } from '../tools/locator-reader';
 import { MEDIA_LOCATOR_IDENTITY } from './media-locator';
-import { executeMediaRead } from './media-read';
+import { executeMediaRead } from './reading/media-read';
 
 /** `media://`: the owner's stored images and PDFs, read through `read`. */
 export const mediaFeature = defineFeature({

@@ -19,8 +19,8 @@ import {
 import { CHUNKER_VERSION } from '../search/chat';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { ChatCreationRecordRepository } from '../chats/chat-creation-record.repository';
-import * as schema from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import * as schema from './schema';
+import { TenantDbService, type Db } from './tenant-db.service';
 import { ProjectsRepository } from '../projects/projects-repository';
 import {
   getProjectionCoverageReport,

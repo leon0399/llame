@@ -8,7 +8,7 @@ import type {
   ModelStreamInput,
 } from './model-client';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
-import { createOpenCodeGoModelClient } from './opencode-go-model-client';
+import { createOpenCodeGoModelClient } from './opencode-go/opencode-go-model-client';
 import {
   buildClient as buildAnthropicClient,
   buildHarness,

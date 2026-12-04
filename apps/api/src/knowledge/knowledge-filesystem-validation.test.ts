@@ -5,7 +5,7 @@ import {
   validatePath,
   validateSearchInput,
 } from './knowledge-filesystem-validation';
-import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
+import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-errors';
 import {
   KNOWLEDGE_MAX_PATH_BYTES,
   KNOWLEDGE_MAX_PATH_COMPONENTS,

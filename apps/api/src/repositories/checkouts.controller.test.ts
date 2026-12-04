@@ -4,16 +4,19 @@ import { Writable } from 'node:stream';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { asDouble } from '../testing/support';
 import { localMachineConnector } from '../testing/local-machine';
-import { type CheckoutRegistrationService } from './checkout-registration.service';
-import { type CheckoutInventoryService } from './checkout-inventory.service';
+import { type CheckoutRegistrationService } from './checkouts/checkout-registration.service';
+import { type CheckoutInventoryService } from './checkouts/checkout-inventory.service';
 import {
   CheckoutsController,
   readWorktreeRemovalForce,
 } from './checkouts.controller';
-import { type CheckoutSummary, CheckoutsService } from './checkouts.service';
+import {
+  type CheckoutSummary,
+  CheckoutsService,
+} from './checkouts/checkouts.service';
 import { type CheckoutResponse, toCheckoutResponse } from './dto/checkouts.dto';
 import { type ChatStreamResponse } from '../chats/chat-stream-response';
-import { WorktreeRemovalService } from './worktree-removal.service';
+import { WorktreeRemovalService } from './checkouts/worktree-removal.service';
 
 const summary: CheckoutSummary = {
   id: '0b6f5499-dde4-43cf-89fe-037998a0fe64',

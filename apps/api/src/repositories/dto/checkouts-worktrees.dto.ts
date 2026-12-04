@@ -6,7 +6,7 @@ import {
 } from '@nestjs/swagger';
 
 import { type CheckoutKind } from '../../db/schema';
-import { type CheckoutSummary } from '../checkouts.service';
+import { type CheckoutSummary } from '../checkouts/checkouts.service';
 
 export type CheckoutWorktreeObservation =
   | {

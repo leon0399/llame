@@ -6,7 +6,7 @@ import postgres from 'postgres';
 
 import { knowledgeSpaces } from '../db/schema/knowledge-spaces';
 import { TenantDbService } from '../db/tenant-db.service';
-import { KnowledgeSpaceRepository } from './knowledge-space.repository';
+import { KnowledgeSpaceRepository } from './spaces/knowledge-space.repository';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const d = TEST_DB_URL ? describe : describe.skip;

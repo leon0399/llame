@@ -39,12 +39,12 @@
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { AppModule } from './../src/app.module';
-import { configureApp } from './../src/app.setup';
-import { TenantDbService } from './../src/db/tenant-db.service';
-import { MessagesRepository } from './../src/chats/chats-repository';
-import { type Message } from './../src/db/schema';
-import { readCheckpointText } from './../src/chats/context-item-producers';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { TenantDbService } from '../src/db/tenant-db.service';
+import { MessagesRepository } from '../src/chats/chats-repository';
+import { type Message } from '../src/db/schema';
+import { readCheckpointText } from '../src/chats/context-item-producers';
 import {
   cookieOf,
   expectRegisteredUserId,

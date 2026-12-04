@@ -5,7 +5,7 @@ import { LOCATOR_READER_POINT } from '../tools/locator-reader';
 import { TOOL_POINT } from '../tools/registry';
 import { knowledgeSearchTool } from './knowledge-tools';
 import { KNOWLEDGE_LOCATOR_IDENTITY } from './knowledge-locator';
-import { executeKnowledge } from './knowledge-reader';
+import { executeKnowledge } from './reading/knowledge-reader';
 
 export const knowledgeFeature = defineFeature({
   id: 'knowledge',

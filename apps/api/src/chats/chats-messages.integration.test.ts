@@ -17,11 +17,11 @@ import { CanonicalSearchCoverageService } from '../search/canonical-search-activ
 import { configureApp } from '../app.setup';
 import { projects, runs, type Message } from '../db/schema';
 import { TenantDbService } from '../db/tenant-db.service';
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
+import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { ModelsService } from '../models/models.service';
-import { turnTelemetryLogger } from '../chats/turn-telemetry';
+import { turnTelemetryLogger } from './turn-telemetry';
 import { createCompactionCheckpointPart } from './context-item-producers';
 import { isRecord } from '@workspace/runtime-safety';
 import {

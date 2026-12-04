@@ -19,7 +19,7 @@ import { ExecutorGit } from './executor-git.service';
 import { MachineBindingsRepository } from './machine-bindings.repository';
 import { MachineConnector } from './machine-connector.service';
 import { MachinesController } from './machines.controller';
-import { MachinesProbeService } from './machines-probe.service';
+import { MachinesProbeService } from './probe/machines-probe.service';
 import { MachinesService } from './machines.service';
 import { MachinesStatusRepository } from './machines-status.repository';
 

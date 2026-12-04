@@ -2,10 +2,10 @@ import { Test } from '@nestjs/testing';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { z } from 'zod';
 
-import { CheckoutInventoryService } from '../checkout-inventory.service';
+import { CheckoutInventoryService } from '../checkouts/checkout-inventory.service';
 import { CheckoutsController } from '../checkouts.controller';
-import { CheckoutsService } from '../checkouts.service';
-import { WorktreeRemovalService } from '../worktree-removal.service';
+import { CheckoutsService } from '../checkouts/checkouts.service';
+import { WorktreeRemovalService } from '../checkouts/worktree-removal.service';
 import { registeredEntry } from './checkouts-worktrees.dto';
 
 const PATH = '/api/v1/checkouts/{id}/worktrees';

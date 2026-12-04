@@ -23,7 +23,7 @@ import { CanonicalSearchCoverageService } from '../search/canonical-search-activ
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
 import { MessagesRepository } from '../chats/messages-repository';
-import { COMPACTION_INSTRUCTION } from '../compaction/compaction';
+import { COMPACTION_INSTRUCTION } from './compaction';
 import { readCheckpointText } from '../chats/context-item-producers';
 import { ModelsService } from '../models/models.service';
 import {

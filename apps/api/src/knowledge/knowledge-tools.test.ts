@@ -15,7 +15,7 @@ import { runTool } from '../tools/runner';
 import { isZodSchema } from '../tools/schema-utils';
 import { isString } from '@workspace/runtime-safety';
 import { type KnowledgeSpaceCursor } from './knowledge-space.cursor';
-import { encodeKnowledgeSearchCursor } from './knowledge-search.cursor';
+import { encodeKnowledgeSearchCursor } from './search/knowledge-search.cursor';
 import {
   type KnowledgeToolSpaceReference,
   type ToolResult,

@@ -13,7 +13,7 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 import type { MachineRequestOptions } from './machine-session';
 
 import { ExecutorGitError } from './executor-git-error';
-import { MACHINE_GIT_BUDGET_MS } from './executor-git-machine';
+import { MACHINE_GIT_BUDGET_MS } from './git/executor-git-machine';
 import { ExecutorGit } from './executor-git.service';
 import { MachineConnector } from './machine-connector.service';
 

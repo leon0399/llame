@@ -10,7 +10,7 @@ import {
   mediaLocator,
   parseMediaLocator,
 } from './media-locator';
-import { mediaSourceLabel } from './media-source-label';
+import { mediaSourceLabel } from './source-labels/media-source-label';
 import { PDF_MEDIA_TYPE } from './pdf-preparation';
 
 /** The formats ingest writes for a model variant (vision-media D2). */

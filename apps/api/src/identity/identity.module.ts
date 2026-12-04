@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { IdentityController } from './identity.controller';
-import { IdentityService } from './identity.service';
+import { IdentityService } from './org-units/identity.service';
 
 /**
  * Identity module (#44, org-units change): org units, memberships, external

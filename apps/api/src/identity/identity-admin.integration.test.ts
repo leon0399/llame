@@ -27,7 +27,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { IdentityService } from './identity.service';
+import { IdentityService } from './org-units/identity.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

@@ -14,7 +14,7 @@ import {
   toMemoryResponse,
   UpdateMemoryDto,
 } from './dto/memory.dto';
-import { type MemorySettingsUpdate } from './memory-repository';
+import { type MemorySettingsUpdate } from './settings/memory-repository';
 import { MemoryService } from './memory.service';
 
 type MemorySettingsApi = Pick<MemoryService, 'getForOwner' | 'updateForOwner'>;

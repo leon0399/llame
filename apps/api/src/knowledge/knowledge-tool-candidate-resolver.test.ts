@@ -12,7 +12,7 @@ import {
   KnowledgeToolCandidateResolver,
   type KnowledgeToolCandidateResolverInput,
 } from './knowledge-tool-candidate-resolver';
-import { KnowledgeSpaceRepository } from './knowledge-space.repository';
+import { KnowledgeSpaceRepository } from './spaces/knowledge-space.repository';
 import { bashTool } from '../tools/bash';
 import { stopTool } from '../tools/stop';
 import { toolRegistry, resolveAdvertisedTools } from '../tools/registry';

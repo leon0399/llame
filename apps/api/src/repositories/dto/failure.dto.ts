@@ -3,7 +3,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import {
   REPOSITORY_FAILURE_CODES,
   type RepositoryFailureCode,
-} from '../failure';
+} from '../registration/failure';
 
 /**
  * The documented error envelope of the repository and checkout routes. Every

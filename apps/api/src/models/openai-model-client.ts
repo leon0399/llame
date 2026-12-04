@@ -5,8 +5,11 @@ import { classifyResponses } from './provider-failure/classify-responses';
 import {
   classifiedFailure,
   type ProviderFailureMiddlewareOptions,
-} from './provider-failure-middleware';
-import { applyRequestRecovery, withRequestRecovery } from './request-recovery';
+} from './provider-failure/provider-failure-middleware';
+import {
+  applyRequestRecovery,
+  withRequestRecovery,
+} from './request-recovery/request-recovery';
 
 import {
   agentTelemetry,
@@ -18,7 +21,7 @@ import {
   type ModelStreamInput,
   type ModelStreamResult,
 } from './model-client';
-import { generateToolBoundObject } from './model-object-generation';
+import { generateToolBoundObject } from './object-generation/model-object-generation';
 import {
   mergeRequestHeaders,
   renderRequestHeaders,

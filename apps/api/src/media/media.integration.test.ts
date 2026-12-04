@@ -25,7 +25,7 @@ import {
   expectMessageParts,
   expectRegisteredUserId,
 } from '../testing/support';
-import { executeMediaRead } from './media-read';
+import { executeMediaRead } from './reading/media-read';
 import { randomPng } from './media-fixtures';
 import { MEDIA_REFUSAL } from './media-ingest';
 import { MediaService } from './media.service';

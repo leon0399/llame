@@ -26,7 +26,7 @@ import {
 } from '@nestjs/swagger';
 import { CurrentUser } from '../auth/auth-context';
 import { type PinItemType } from '../db/schema';
-import { PinsService } from './pins.service';
+import { PinsService } from './pinning/pins.service';
 import {
   ChatPinnedItemResponse,
   PIN_ITEM_TYPES,

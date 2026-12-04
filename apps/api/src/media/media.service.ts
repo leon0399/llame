@@ -21,7 +21,7 @@ import {
 } from './media-descriptors';
 import { prepareMedia, type PreparedMedia } from './media-ingest';
 import { isCanonicalMediaId } from './media-locator';
-import { mediaSourceLabel } from './media-source-label';
+import { mediaSourceLabel } from './source-labels/media-source-label';
 import { isPdfSignature, PDF_MEDIA_TYPE, preparePdf } from './pdf-preparation';
 
 export type MediaIngestInput = {

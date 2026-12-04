@@ -19,18 +19,18 @@ import { machineUnknownResult } from '../tools/machine-call';
 import { type ToolContext, type ToolResult } from '../tools/types';
 import { ChatJobsRepository } from './chat-jobs.repository';
 import { formatJobLocator } from './job-locator';
-import { waitForSettlement as waitForSettlementStage } from './bash-job-registry-wait';
-import { startBashJob as startBashJobStage } from './bash-job-registry-start';
+import { waitForSettlement as waitForSettlementStage } from './bash-registry/bash-job-registry-wait';
+import { startBashJob as startBashJobStage } from './bash-registry/bash-job-registry-start';
 import {
   releaseDaemonJob,
   stopDaemonJob as stopDaemonJobStage,
-} from './bash-job-registry-release';
+} from './bash-registry/bash-job-registry-release';
 import {
   findRunningJob,
   listMachineJobs,
   observeDaemonJob,
-} from './bash-job-registry-reconcile';
-import { readBashJobResult } from './bash-job-registry-result';
+} from './bash-registry/bash-job-registry-reconcile';
+import { readBashJobResult } from './bash-registry/bash-job-registry-result';
 import { BashJobRegistryRunStageService } from './bash-job-registry-run-stage.service';
 
 const RECONCILE_INTERVAL_MS = 60_000;

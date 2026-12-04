@@ -25,12 +25,12 @@ import * as schema from '../db/schema';
 import { type Message, type Run } from '../db/schema';
 import { type CompactionCapability } from '../compaction/compaction.service';
 import { TenantDbService } from '../db/tenant-db.service';
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { isContextItemPart } from '../chats/context-item';
-import { createTemporalItem } from '../chats/context-item-producers';
-import { type MessagePart } from '../chats/context-builder';
-import { createRunForMessage } from '../chats/run-creation';
+import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { ChatDeliveriesRepository } from './chat-deliveries.repository';
+import { isContextItemPart } from './context-item';
+import { createTemporalItem } from './context-item-producers';
+import { type MessagePart } from './context-builder';
+import { createRunForMessage } from './run-creation';
 
 import {
   continuedCallSteps,
@@ -38,8 +38,8 @@ import {
   withKeptSteps,
   type ContinuedEvent,
   type KeptStepNumbers,
-} from '../chats/continue-projection';
-import { RunningReplyRepository } from '../chats/running-reply-repository';
+} from './continue-projection';
+import { RunningReplyRepository } from './running-reply-repository';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { type ModelClient } from '../models/model-client';

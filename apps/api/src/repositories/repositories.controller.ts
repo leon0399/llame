@@ -38,7 +38,7 @@ import {
   UpdateRepositoryDto,
 } from './dto/repositories.dto';
 import { RepositoryFailureResponse } from './dto/failure.dto';
-import { RepositoriesService } from './repositories.service';
+import { RepositoriesService } from './registration/repositories.service';
 
 // The owner comes only from the verified session: no route parameter, query,
 // or body field names a user, so a caller cannot target another owner's

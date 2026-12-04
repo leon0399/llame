@@ -4,7 +4,7 @@ import { type streamText, type ToolSet } from 'ai';
 import {
   captureRequestFailure,
   promiseFailureOverrides,
-} from './provider-failure-middleware';
+} from './provider-failure/provider-failure-middleware';
 import type {
   ModelFailureSanitizer,
   ModelStreamInput,

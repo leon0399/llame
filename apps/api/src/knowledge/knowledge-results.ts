@@ -7,7 +7,7 @@
 
 import { type ToolResult } from '@workspace/runtime-safety';
 
-import { KnowledgeFilesystemError } from './knowledge-filesystem-errors';
+import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-errors';
 
 /** The error half of a tool result; every refusal on this surface is one. */
 export type KnowledgeToolError = Extract<ToolResult, { status: 'error' }>;
