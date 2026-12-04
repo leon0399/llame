@@ -59,7 +59,11 @@ export function findPrivateRootFiles(modules, exemptEntries) {
   const outsideImported = new Set();
   for (const { source, dependencies } of modules) {
     if (!isProduction(source)) continue;
-    const owner = rootFile.exec(source)?.[1] ?? source.split("/")[3];
+    // Only a file under src belongs to a module; an eval script whose path
+    // repeats a module's name (evals/ranking) still imports from outside.
+    const owner = source.startsWith(`${SRC}/`)
+      ? source.split("/")[3]
+      : undefined;
     for (const { resolved } of dependencies) {
       const target = rootFile.exec(resolved);
       if (target && target[1] !== owner) outsideImported.add(resolved);
