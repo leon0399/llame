@@ -4,7 +4,7 @@ import {
   type CandidateJudgement,
   type DecisionJudge,
 } from '../decisions/decisions.service';
-import { CARD_BOUND, loadRankingCases } from './recorded-answers/fixtures';
+import { CARD_BOUND, loadRankingCases } from './fixtures';
 import { assertPermutation, rankCards } from './rank-cards';
 
 const cards = ['a', 'b', 'c', 'd'].map((key) => ({ key, text: key }));

@@ -32,7 +32,7 @@ export type RecordedAnswer = z.infer<typeof recordedAnswerSchema>;
 
 export const RANKING_FIXTURES_DIR = path.resolve(
   __dirname,
-  '../../../fixtures/ranking',
+  '../../fixtures/ranking',
 );
 
 export const RANKING_ANSWERS_DIR = path.join(RANKING_FIXTURES_DIR, 'answers');

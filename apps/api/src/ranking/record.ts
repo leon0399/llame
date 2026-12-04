@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { type DecisionJudge } from '../../decisions/decisions.service';
+import { type DecisionJudge } from '../decisions/decisions.service';
 import { CARD_BOUND, type RankingCase, type RecordedAnswer } from './fixtures';
-import { rankCards } from '../rank-cards';
-import { GREP_RERANK_RUBRIC, WEB_SEARCH_RERANK_RUBRIC } from '../rubrics';
+import { rankCards } from './rank-cards';
+import { GREP_RERANK_RUBRIC, WEB_SEARCH_RERANK_RUBRIC } from './rubrics';
 
 const RUBRICS = {
   grep: GREP_RERANK_RUBRIC,

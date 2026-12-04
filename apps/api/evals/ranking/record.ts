@@ -16,13 +16,13 @@ import { loadInstanceConfig } from '../../src/instance-config/config-loader';
 import {
   loadRankingCases,
   RANKING_ANSWERS_DIR,
-} from '../../src/ranking/recorded-answers/fixtures';
+} from '../../src/ranking/fixtures';
 import {
   fileSink,
   recordAll,
   reversedVariant,
   selectModels,
-} from '../../src/ranking/recorded-answers/record';
+} from '../../src/ranking/record';
 
 config({ path: '.env.local' });
 

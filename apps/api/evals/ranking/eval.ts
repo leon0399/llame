@@ -9,7 +9,7 @@ import { evaluateCase } from '../../src/ranking/eval-report';
 import {
   loadRankingCases,
   loadRecordedAnswers,
-} from '../../src/ranking/recorded-answers/fixtures';
+} from '../../src/ranking/fixtures';
 
 const rows = loadRankingCases().flatMap((rankingCase) =>
   evaluateCase(rankingCase, loadRecordedAnswers(rankingCase.name)),
