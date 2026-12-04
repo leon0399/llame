@@ -12,7 +12,7 @@ import {
   mediaCaption,
 } from "@workspace/ui/components/custom/media-lightbox";
 
-import type { PromptImportsPayload } from "@/lib/services/chat/history";
+import type { PromptImportsPayload } from "@/lib/services/chat/context-parts";
 import { storedImageSources } from "@/lib/services/media/urls";
 
 import {

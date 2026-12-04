@@ -8,7 +8,7 @@ import {
   MarkerIcon,
 } from "@workspace/ui/components/marker";
 
-import type { RegenerateNoticePart as RegenerateNoticePartData } from "@/lib/services/chat/history";
+import type { RegenerateNoticePart as RegenerateNoticePartData } from "@/lib/services/chat/context-parts";
 
 /** The owner-facing sentence for each reason the api records. The stored
  *  `text` is the model's `<system-reminder>` envelope, which never renders. */
