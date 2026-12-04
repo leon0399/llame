@@ -6,14 +6,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { toChatUiMessages } from "@/lib/services/chat/history";
 
+import { MessageUsage } from "./message-usage";
 import {
-  MessageUsage,
   buildUsageLine,
   formatCost,
   parseTurnUsage,
   usageStatusLabel,
   type TurnUsage,
-} from "./message-usage";
+} from "./message-usage-line";
 
 const MODELS = [
   {
