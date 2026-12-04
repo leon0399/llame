@@ -5,8 +5,8 @@ import {
   type Engine,
   type EngineRequest,
   type RawResult,
-} from './engine';
-import { fetchVendorHtml, type VendorFetch } from './http';
+} from '../engine';
+import { fetchVendorHtml, type VendorFetch } from '../http';
 
 export const DUCKDUCKGO_SEARCH_URL = 'https://html.duckduckgo.com/html/';
 

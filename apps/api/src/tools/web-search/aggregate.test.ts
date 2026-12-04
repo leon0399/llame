@@ -8,8 +8,8 @@ import {
 } from './engine';
 import { removalFor } from './removal-fixture';
 import { createAggregateEngine, type AggregateChild } from './aggregate';
-import { createDeepseekEngine } from './deepseek';
-import { createParallelEngine } from './parallel';
+import { createDeepseekEngine } from './engines/deepseek';
+import { createParallelEngine } from './engines/parallel/rest';
 import { ENGINE_LIMITS } from './limits';
 import { type VendorFetch } from './http';
 import { jsonResponse, requestUrl } from '../../testing/web-search-fetch';

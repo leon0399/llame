@@ -1,6 +1,6 @@
 import { DOMParser } from 'linkedom';
 import { z } from 'zod';
-import { type YandexSearchType } from '../../instance-config/web-search-config';
+import { type YandexSearchType } from '../../../../instance-config/web-search-config';
 import {
   EngineFailure,
   type Engine,
@@ -8,9 +8,9 @@ import {
   type EngineRequest,
   type FailureClass,
   type RawResult,
-} from './engine';
-import { fetchVendorJson, type VendorFetch } from './http';
-import { vendorCount } from './limits';
+} from '../../engine';
+import { fetchVendorJson, type VendorFetch } from '../../http';
+import { vendorCount } from '../../limits';
 
 export const YANDEX_SEARCH_URL =
   'https://searchapi.api.cloud.yandex.net/v2/web/search';

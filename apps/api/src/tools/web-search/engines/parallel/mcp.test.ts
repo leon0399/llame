@@ -7,12 +7,12 @@ import {
   routedMcpFetch as routedFetch,
   type McpFixtureResponse,
   type McpTestFixture,
-} from '../../testing/mcp-test-fixture';
+} from '../../../../testing/mcp-test-fixture';
 
-import { type EngineRequest } from './engine';
-import { removalFor } from './removal-fixture';
-import { PARALLEL_MCP_URL, createParallelMcpEngine } from './parallel-mcp';
-import { type CapturedRequest } from '../../testing/web-search-fetch';
+import { type EngineRequest } from '../../engine';
+import { removalFor } from '../../removal-fixture';
+import { PARALLEL_MCP_URL, createParallelMcpEngine } from './mcp';
+import { type CapturedRequest } from '../../../../testing/web-search-fetch';
 
 const parallelTool = {
   name: 'web_search',

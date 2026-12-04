@@ -1,13 +1,16 @@
 import { z } from 'zod';
-import { type Engine, type EngineRequest, type RawResult } from './engine';
-import { fetchVendorJson, type VendorFetch } from './http';
-import { ENGINE_LIMITS, acceptsQuery, vendorCount } from './limits';
-import { recencyDate } from './query';
+import { type Engine, type EngineRequest, type RawResult } from '../engine';
+import { fetchVendorJson, type VendorFetch } from '../http';
+import {
+  DEEPSEEK_ORIGINAL_QUESTION_MAX_CODE_POINTS,
+  ENGINE_LIMITS,
+  acceptsQuery,
+  vendorCount,
+} from '../limits';
+import { recencyDate } from '../query';
 
 export const DEEPSEEK_SEARCH_URL = 'https://api.deepseek.com/v1/tools/search';
 
-/** The vendor's bound on `ori_question`, in code points; the catalog states it. */
-export const ORI_QUESTION_MAX_CODE_POINTS = 128;
 const RECENCY_NOTE = 'recency not applied by deepseek';
 
 const DeepseekResultSchema = z.object({
@@ -59,7 +62,7 @@ function requestBody(request: EngineRequest, query: string) {
     count: vendorCount('deepseek', request.limit),
     ...(request.objective !== undefined && {
       ori_question: Array.from(request.objective)
-        .slice(0, ORI_QUESTION_MAX_CODE_POINTS)
+        .slice(0, DEEPSEEK_ORIGINAL_QUESTION_MAX_CODE_POINTS)
         .join(''),
     }),
   };
