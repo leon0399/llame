@@ -19,7 +19,7 @@ import {
   type WebAdapterDefinition,
   type WebAdapterSettings,
   webAdapterDefinitions,
-} from '../../web/web-read';
+} from '../../web/web-adapter-settings';
 import {
   INTERPOLATION_TOKEN_SYNTAX,
   type LoaderContext,

@@ -2,9 +2,8 @@ import type {
   WebFetchFailure,
   WebRequestInit,
   WebResponse,
-} from '../web/web-read';
+} from '../web/http-client';
 import type { GithubWebAdapterConfig } from '../instance-config/stead-config';
-import type { WebAdapterIo } from '../web/web-read';
 
 export type Reply = WebResponse | WebFetchFailure;
 
@@ -30,7 +29,13 @@ export type RecordedRequest = {
 };
 
 export type ScriptedIo = {
-  readonly io: WebAdapterIo;
+  /** Structurally a `WebAdapterIo`, which the web module keeps private. */
+  readonly io: {
+    readonly fetch: (
+      url: string,
+      init?: WebRequestInit,
+    ) => Promise<WebResponse | WebFetchFailure>;
+  };
   readonly requests: Array<RecordedRequest>;
 };
 

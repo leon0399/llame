@@ -18,7 +18,7 @@ import {
 } from '../models/model-catalog';
 import { isValidSkillName } from '../skills/skill-name';
 import { isRecord } from '@workspace/runtime-safety';
-import { parseWebLocator } from '../web/web-read';
+import { parseWebLocator } from '../web/locator';
 import type {
   PromptSection,
   ResolvedPromptSection,

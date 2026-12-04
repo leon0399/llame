@@ -36,16 +36,11 @@ import { DEFAULT_EMBEDDING_BATCH_SIZE } from './stead-config';
 import {
   BUILT_IN_DEFAULTS,
   DEFAULT_DISCOURSE_HOSTS,
+  builtInWebAdapterNames,
+  resolveBuiltInWebAdapters,
 } from './stead-config-defaults';
 import { RUN_EXECUTION_CEILING_SECONDS } from '../runs/run-queues';
 import { matchesAllowedToolId } from '../tools/tool-id';
-import { BUILT_IN_WEB_ADAPTERS } from '../web/web-read';
-
-// The static table, not the installed point: `it.each` reads it while the
-// file is collected, before the features install.
-const BUILT_IN_WEB_ADAPTER_NAMES = BUILT_IN_WEB_ADAPTERS.map(
-  (definition) => definition.name,
-);
 
 /** Narrows a `catch`-clause `unknown` to its message without a cast; fails the test loudly if the caught value is not an `Error`. */
 function errorMessage(err: unknown): string {
@@ -284,6 +279,9 @@ describe('loadInstanceConfig — file presence', () => {
       tools: {
         ...BUILT_IN_DEFAULTS.tools,
         allowed: ['wait', 'search_conversations'],
+        // The built-in defaults hold no adapters: the loader resolves them
+        // from the installed point.
+        webAdapters: resolveBuiltInWebAdapters(),
       },
     });
   });
@@ -1343,10 +1341,10 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     const adapters = loadInstanceConfig().tools.webAdapters;
 
     expect(adapters.map((adapter) => adapter.id)).toEqual([
-      ...BUILT_IN_WEB_ADAPTER_NAMES,
+      ...builtInWebAdapterNames(),
     ]);
     expect(adapters.map((adapter) => adapter.use)).toEqual([
-      ...BUILT_IN_WEB_ADAPTER_NAMES,
+      ...builtInWebAdapterNames(),
     ]);
     expect(adapters).toContainEqual({
       id: 'discourse',
@@ -1358,7 +1356,7 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
   it('keeps all 18 built-in adapters on for an empty object', () => {
     configure({});
     expect(loadInstanceConfig().tools.webAdapters).toEqual(
-      BUILT_IN_DEFAULTS.tools.webAdapters,
+      resolveBuiltInWebAdapters(),
     );
     expect(resolvedIds()).toHaveLength(18);
   });
@@ -1384,7 +1382,7 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     configure({ linkedin: false, npm: false });
 
     expect(resolvedIds()).toEqual(
-      BUILT_IN_WEB_ADAPTER_NAMES.filter(
+      builtInWebAdapterNames().filter(
         (name) => name !== 'linkedin' && name !== 'npm',
       ),
     );
@@ -1394,16 +1392,19 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
     configure({ npm: true });
 
     expect(loadInstanceConfig().tools.webAdapters).toEqual(
-      BUILT_IN_DEFAULTS.tools.webAdapters,
+      resolveBuiltInWebAdapters(),
     );
   });
 
-  it.each(BUILT_IN_WEB_ADAPTER_NAMES)('turns %s off with false', (name) => {
-    configure({ [name]: false });
+  it('turns each built-in off with false', () => {
+    // Read at run time: the features install after the file is collected.
+    for (const name of builtInWebAdapterNames()) {
+      configure({ [name]: false });
 
-    expect(resolvedIds()).toEqual(
-      BUILT_IN_WEB_ADAPTER_NAMES.filter((builtIn) => builtIn !== name),
-    );
+      expect(resolvedIds()).toEqual(
+        builtInWebAdapterNames().filter((builtIn) => builtIn !== name),
+      );
+    }
   });
 
   it('rejects a settings object on a built-in that takes none', () => {
@@ -1519,14 +1520,14 @@ describe('loadInstanceConfig — tools.webAdapters', () => {
       },
     ]);
     expect(adapters.slice(2).map((adapter) => adapter.id)).toEqual(
-      BUILT_IN_WEB_ADAPTER_NAMES.filter((name) => name !== 'luma'),
+      builtInWebAdapterNames().filter((name) => name !== 'luma'),
     );
   });
 
   it('keeps a declared rewrite when every built-in is off', () => {
     configure({
       ...Object.fromEntries(
-        BUILT_IN_WEB_ADAPTER_NAMES.map((name) => [name, false]),
+        builtInWebAdapterNames().map((name) => [name, false]),
       ),
       x: rewrite(),
     });

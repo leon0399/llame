@@ -159,6 +159,26 @@ module.exports = {
       },
     },
     {
+      name: "instance-config-reaches-no-web-adapter",
+      comment:
+        "Loading the configuration must not load the web adapter implementations: the platform does not depend on a capability's code. Read the adapter point and its settings through web/web-adapter-settings.ts. The discourse hosts list is data with no imports.",
+      severity: "error",
+      from: {
+        path: `^${SRC}/instance-config/`,
+        // A build contract, not configuration loading: it installs every
+        // built-in feature through src/features.ts.
+        pathNot: [
+          String.raw`\.test\.ts$`,
+          `^${SRC}/instance-config/prompt-built-runtime\\.contract\\.ts$`,
+        ],
+      },
+      to: {
+        path: `^${SRC}/web/adapters/[^/]+/`,
+        pathNot: `^${SRC}/web/adapters/discourse/hosts\\.ts$`,
+        reachable: true,
+      },
+    },
+    {
       name: "built-in-features-entry-layer-only",
       comment:
         "src/features.ts lists every capability module's feature, so only a process entry, test support, or a test imports it.",

@@ -15,7 +15,7 @@ import {
 } from './schema';
 import { isRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
-import { BUILT_IN_WEB_ADAPTERS } from '../web/web-read';
+import { webAdapterDefinitions } from '../web/web-adapter-settings';
 
 function assertIsString(
   value: unknown,
@@ -185,18 +185,20 @@ describe('published schema — built-in web adapters', () => {
 
   it('names exactly the adapters in the definition table', () => {
     expect(Object.keys(publishedAdapters() ?? {}).sort()).toEqual(
-      BUILT_IN_WEB_ADAPTERS.map((definition) => definition.name).sort(),
+      webAdapterDefinitions()
+        .map((definition) => definition.name)
+        .sort(),
     );
   });
 
   it('names exactly the settings each definition declares', () => {
     const adapters = publishedAdapters() ?? {};
 
-    const published = BUILT_IN_WEB_ADAPTERS.map((definition) =>
+    const published = webAdapterDefinitions().map((definition) =>
       Object.keys(adapters[definition.name]?.properties ?? {}).sort(),
     );
 
-    const declared = BUILT_IN_WEB_ADAPTERS.map((definition) =>
+    const declared = webAdapterDefinitions().map((definition) =>
       Object.keys(definition.settings).sort(),
     );
 
