@@ -191,29 +191,6 @@ export class MachineConnector {
   }
 
   /**
-   * Open (or reuse) the identity-checked session to `machines.local`. Every
-   * in-process host operation calls this first: the host runs tool code inside
-   * this process, so the daemon behind its Machine must be alive and bound to
-   * the same instance id a remote one would have to be.
-   */
-  async verifyLocal(): Promise<void> {
-    const name = this.localMachine();
-
-    if (name === undefined)
-      throw new MachineUnavailableError(
-        'machine',
-        'unreachable',
-        false,
-        'No local Machine is configured.',
-      );
-
-    await this.session(name);
-    // A successful open is the most recent outcome: `lastRefusal` must not
-    // keep answering for a refusal the Machine already recovered from.
-    this.refusals.delete(name);
-  }
-
-  /**
    * Whether this Machine answered during this attempt. Decided once: the
    * verdict (either way) is cached for the attempt key, so preparation,
    * instructions, skills, and MCP do not each wait out a timeout, and a later
