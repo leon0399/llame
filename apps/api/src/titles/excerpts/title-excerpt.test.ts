@@ -1,5 +1,5 @@
-import type { Message } from '../db/schema';
-import { titleUserPrompt, TITLE_INPUT_MAX_CHARS } from './title';
+import type { Message } from '../../db/schema';
+import { titleUserPrompt, TITLE_INPUT_MAX_CHARS } from '../title';
 import { buildTitleExcerpt } from './title-excerpt';
 
 function row(

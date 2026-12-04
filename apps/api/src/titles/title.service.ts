@@ -8,7 +8,7 @@ import {
   type TitleModelCandidates,
 } from '../models/models.service';
 import { ChatsRepository } from '../chats/chats-repository';
-import { buildTitleExcerpt } from './title-excerpt';
+import { buildTitleExcerpt } from './excerpts/title-excerpt';
 import { queryLatestTitleMessages } from '../chats/title-message-query';
 import {
   sanitizeTitle,

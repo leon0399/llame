@@ -124,7 +124,6 @@
   "apps/api/src/search/operations.ts",
   "apps/api/src/search/search-embed.worker.ts",
   "apps/api/src/skills/skill-catalog.stub.ts",
-  "apps/api/src/titles/title-excerpt.ts",
   "apps/api/src/tools/abort-promise.ts",
   "apps/api/src/tools/admitted-tool-execution.ts",
   "apps/api/src/tools/bash-result.ts",
