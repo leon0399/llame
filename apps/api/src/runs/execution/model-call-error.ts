@@ -14,9 +14,10 @@ import type { AssistantTurnTelemetry } from '../run-reply-finalizer';
 import type { TerminalRunStatus } from '../run-status';
 import type { AttemptState } from './attempt-state';
 import { classifyAbortedRun } from './run-abort-classification';
-import type { ModelCall, ModelCallDeps } from './model-call';
+import type { CallEndPort, ModelCall, ModelCallDeps } from './model-call';
 
-export interface ModelCallErrorDeps extends ModelCallDeps {
+/** How an errored call recovers: another model, a quota wait, or a failed Run. */
+export interface ErrorRecoveryPort {
   readonly logger: Logger;
   readonly quotaWaitMaxSeconds: number;
   readonly trySwitchStreamFailure: (
@@ -30,6 +31,9 @@ export interface ModelCallErrorDeps extends ModelCallDeps {
     progressFailureTelemetry: AssistantTurnTelemetry,
   ) => Promise<void>;
 }
+
+export interface ModelCallErrorDeps
+  extends ModelCallDeps, CallEndPort, ErrorRecoveryPort {}
 
 export interface ModelCallError extends ModelCall {
   readonly settlePendingAbort: (cancelRequested: boolean) => Promise<boolean>;
@@ -57,12 +61,12 @@ export async function handleModelCallError(
     logger,
     quotaWaitMaxSeconds,
     attemptSettlement,
+    termination,
     deltas,
     reasoningDeltas,
     buildAssistantTelemetry,
     persistDelta,
     persistReasoning,
-    removeParentAbortListener,
     trySwitchStreamFailure,
     settleErrorOutcome,
   } = deps;
@@ -89,7 +93,7 @@ export async function handleModelCallError(
 
   if (!restarting) {
     state.endWorkspaceAttempt();
-    removeParentAbortListener();
+    termination.unwatchParentAbort();
     closeSegment();
   }
 

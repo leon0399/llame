@@ -28,11 +28,27 @@ import {
 } from './run-settlement.service';
 import type { CompactionBoundary } from './compaction-boundary.service';
 import type { PostTurnWork } from './post-turn-work.service';
-import type { ModelCall, ModelCallDeps } from './model-call';
+import type { CallEndPort, ModelCall, ModelCallDeps } from './model-call';
+import type { ToolLifecycle } from './tool-lifecycle';
+import type { ToolTermination } from './tool-termination';
 
-export interface ModelCallFinishDeps
+/** The terminal writes a finished call makes, and the waits that gate them. */
+export interface FinishRunPort {
+  readonly tenantDb: TenantRunner;
+  readonly runSettlement: RunSettlement;
+  readonly postTurnWork: PostTurnWork;
+  readonly compactionBoundary: CompactionBoundary;
+  readonly untitled: PreparedExecutionContext['untitled'];
+  readonly recordQuotaRecovery: (status: TerminalRunStatus) => Promise<void>;
+  readonly suspendedByThisAttempt: (tx: Db) => Promise<boolean>;
+  readonly suspendPendingWait: (
+    telemetry: AssistantTurnTelemetry,
+  ) => Promise<'suspended' | 'cancelled' | 'ready'>;
+}
+
+/** What the attempt prepared, which the finished call's Run write reads. */
+export interface FinishContextPort
   extends
-    ModelCallDeps,
     Pick<ExecuteAttemptInput, 'effort' | 'createdMessage'>,
     Pick<
       PreparedAttemptExecution,
@@ -46,23 +62,25 @@ export interface ModelCallFinishDeps
       | 'prepared'
       | 'attemptContext'
     > {
-  readonly tenantDb: TenantRunner;
-  readonly runSettlement: RunSettlement;
-  readonly postTurnWork: PostTurnWork;
-  readonly compactionBoundary: CompactionBoundary;
-  readonly untitled: PreparedExecutionContext['untitled'];
   readonly stepOffset: number;
-  readonly deferredWaitCalls: Array<Promise<PromiseSettledResult<void>>>;
-  readonly lateMcpWrites: Array<Promise<void>>;
-  readonly recordQuotaRecovery: (status: TerminalRunStatus) => Promise<void>;
-  readonly settleOpenToolsAndDrain: (
-    status: Exclude<TerminalRunStatus, 'completed'>,
-    telemetry: AssistantTurnTelemetry,
-  ) => Promise<boolean>;
-  readonly suspendedByThisAttempt: (tx: Db) => Promise<boolean>;
-  readonly suspendPendingWait: (
-    telemetry: AssistantTurnTelemetry,
-  ) => Promise<'suspended' | 'cancelled' | 'ready'>;
+}
+
+/** The tool calls a finished call drains and settles before it writes. */
+export interface FinishToolsPort {
+  readonly tools: Pick<ToolLifecycle, 'deferredWaitCalls' | 'lateMcpWrites'>;
+  readonly termination: Pick<
+    ToolTermination,
+    'settleOpenAndDrain' | 'unwatchParentAbort'
+  >;
+}
+
+export interface ModelCallFinishDeps
+  extends
+    ModelCallDeps,
+    Pick<CallEndPort, 'attemptSettlement'>,
+    FinishRunPort,
+    FinishContextPort,
+    FinishToolsPort {
   readonly callStream: (
     messages: PreparedExecutionContext['messages'],
     stepBase: number,
@@ -129,18 +147,16 @@ export async function finishModelCall(
     attemptSettlement,
     untitled,
     stepOffset,
-    deferredWaitCalls,
-    lateMcpWrites,
+    tools,
+    termination,
     deltas,
     reasoningDeltas,
     buildAssistantTelemetry,
     persistDelta,
     persistReasoning,
     recordQuotaRecovery,
-    settleOpenToolsAndDrain,
     suspendedByThisAttempt,
     suspendPendingWait,
-    removeParentAbortListener,
     callStream,
   } = deps;
 
@@ -153,13 +169,13 @@ export async function finishModelCall(
     decideFailedSend,
   } = call;
 
-  const deferred = await Promise.all(deferredWaitCalls);
-  deferredWaitCalls.length = 0;
+  const deferred = await Promise.all(tools.deferredWaitCalls);
+  tools.deferredWaitCalls.length = 0;
 
   const failed = deferred.find((result) => result.status === 'rejected');
 
   state.endWorkspaceAttempt();
-  removeParentAbortListener();
+  termination.unwatchParentAbort();
   closeSegment();
 
   if (state.stopCause === 'superseded' || state.stopCause === 'quota') return;
@@ -215,7 +231,7 @@ export async function finishModelCall(
   persistReasoning(reasoningDeltas.flush());
   persistDelta(deltas.flush());
   await state.deltaWrites;
-  await Promise.all(lateMcpWrites);
+  await Promise.all(tools.lateMcpWrites);
 
   if (await tenantDb.runAs(input.userId, (tx) => suspendedByThisAttempt(tx))) {
     state.recordStopCause('suspend');
@@ -348,7 +364,10 @@ export async function finishModelCall(
     // where a call can still be open when this path wins.
     if (
       settling !== 'completed' &&
-      !(await settleOpenToolsAndDrain(settling, progressFailureTelemetry))
+      !(await termination.settleOpenAndDrain(
+        settling,
+        progressFailureTelemetry,
+      ))
     ) {
       return;
     }

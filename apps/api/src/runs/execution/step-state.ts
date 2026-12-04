@@ -1,5 +1,9 @@
 import type { MediaSizing } from '../../media/epoch-admission';
-import type { PreparedExecutionContext } from '../run-execution.service';
+import type { SegmentControl } from '../run-abort-registry';
+import type {
+  AttemptRun,
+  PreparedExecutionContext,
+} from '../run-execution.service';
 
 type RequestMessages = PreparedExecutionContext['messages'];
 
@@ -120,18 +124,56 @@ export class StepState {
   }
 }
 
+const noNextCall: AttemptRun['nextCall'] = () => undefined;
+
 /**
  * What one `streamText` call of the attempt tracks. Built inside each call:
  * `callStream` re-enters while an earlier call's callbacks are still live.
  */
 export class CallState {
   readonly stepBase: number;
+  readonly #control: SegmentControl;
   #stepsStarted = 0;
   #skipInitialContextPreparation: boolean;
+  #nextCall = noNextCall;
+  #interruptSettlement: Promise<void> | undefined;
 
-  constructor(stepBase: number, skipInitialContextPreparation: boolean) {
+  constructor(
+    stepBase: number,
+    skipInitialContextPreparation: boolean,
+    control: SegmentControl,
+  ) {
     this.stepBase = stepBase;
     this.#skipInitialContextPreparation = skipInitialContextPreparation;
+    this.#control = control;
+  }
+
+  /** The call's controller: an owner interrupt aborts it (run-steering D7). */
+  get segment(): AbortController {
+    return this.#control.abort;
+  }
+
+  /** The yield signal of the same call (background-jobs D13). */
+  get segmentYield(): AbortSignal {
+    return this.#control.yield.signal;
+  }
+
+  get interruptSettlement(): Promise<void> | undefined {
+    return this.#interruptSettlement;
+  }
+
+  /** The interrupt settles the open calls once; later callers share it. */
+  settleInterruptionOnce(settle: () => Promise<void>): Promise<void> {
+    return (this.#interruptSettlement ??= settle());
+  }
+
+  /** The call the segment loop starts once this one is drained. */
+  nextCall(): ReturnType<AttemptRun['nextCall']> {
+    return this.#nextCall();
+  }
+
+  setNextCall(next: AttemptRun['nextCall']): void {
+    this.#nextCall = next;
   }
 
   get stepsStarted(): number {

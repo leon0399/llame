@@ -1,19 +1,13 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
-import { isRecord, isString } from '@workspace/runtime-safety';
+import { isRecord } from '@workspace/runtime-safety';
 
 import {
   reconcileArtifactFiles,
   sweepArtifactDirectories,
 } from '../tools/artifacts';
 
-import { isHostBashCall } from '../tools/bash-target';
-
-import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
-
-import { isCancelledBeforeExecution } from '../tools/cancelled-before-execution';
-
-import { interruptFateOf, systemReadTool } from '../tools/registry';
+import { systemReadTool } from '../tools/registry';
 
 import { NativeFilesRepository } from './native-files-repository';
 
@@ -61,7 +55,6 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
 import {
-  tool,
   type LanguageModelUsage,
   type ModelMessage,
   type ProviderMetadata,
@@ -149,25 +142,11 @@ import {
   resolveCompactionThreshold,
 } from '../compaction/compaction';
 
-import {
-  mediaResultRef,
-  loadMediaSizing,
-  submittedLocator,
-  collectMediaRefs,
-  isUnstoredMedia,
-  type ReadMediaRef,
-  type ToolMediaRef,
-} from '../media/epoch-admission';
+import { loadMediaSizing, collectMediaRefs } from '../media/epoch-admission';
 
 import { MediaService } from '../media/media.service';
 
-import {
-  boundRetained,
-  exceededEntry,
-  mergeRetainedMedia,
-  type RetainedMedia,
-  type RetainedSettlement,
-} from '../media/attempt-media';
+import { mergeRetainedMedia, type RetainedMedia } from '../media/attempt-media';
 
 import {
   continuedMediaKey,
@@ -211,12 +190,7 @@ import {
 
 import { createDeltaBuffer } from './delta-buffer';
 
-import {
-  createAssistantPartCollector,
-  toolActivityPart,
-} from './assistant-transcript';
-
-import { appendDerivedDecision } from './execution/append-derived-decision';
+import { createAssistantPartCollector } from './assistant-transcript';
 
 import { mediaAdmissionContext } from './execution/media-admission-context';
 
@@ -243,20 +217,12 @@ import { configuredCredentials } from '../instance-config/configured-credentials
 import { runTool } from '../tools/runner';
 import { previewCall } from '../tools/permissions';
 
-import { toFlexibleSchema } from '../tools/schema-utils';
-
-import { splitToolIntent } from '../tools/tool-intent';
-
-import {
-  AttemptToolAdditions,
-  type AttemptToolBinding,
-} from '../tools/attempt-tool-additions';
+import { type AttemptToolBinding } from '../tools/attempt-tool-additions';
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
 import {
   type CompiledPolicy,
-  type DerivedDecision,
   type DerivedDecisionRecord,
 } from '../tools/permissions';
 
@@ -271,23 +237,17 @@ import {
 } from '../chats/accepted-turn-parts.repository';
 
 import {
-  type InterruptFate,
   type KnowledgeToolResolver,
   type MachineStatusReader,
-  type Tool,
-  type ToolClassification,
   type ToolContext,
   type ToolResult,
 } from '../tools/types';
-
-import { modelToolOutput, renderToolResultForModel } from '../tools/model-text';
 
 import { MachinesService } from '../machines/machines.service';
 
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 
 import {
-  interruptSettlementOf,
   toolTerminationMessage,
   toolTerminationResult,
 } from './tool-settlement';
@@ -393,8 +353,6 @@ import { isTerminalRunStatus, type TerminalRunStatus } from './run-status';
 
 import { RunDispatchService, type RunDispatcher } from './run-dispatch.service';
 
-import { parseJobLocatorText } from '../jobs/job-locator';
-
 import { retryRunTransaction } from './run-transaction';
 
 import { RunWaitService } from './run-wait.service';
@@ -418,13 +376,7 @@ import {
 
 import { MAX_SENDS, retryable } from '../models/request-retry-policy';
 
-import {
-  WAIT_NOT_STARTED,
-  WAIT_SUSPENSION,
-  type WaitRequest,
-} from './run-wait-suspension';
-
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
+import { WAIT_NOT_STARTED } from './run-wait-suspension';
 
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 
@@ -474,6 +426,9 @@ import {
   classifyAbortedRun,
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
+import { ToolExecution, callAbortSignal } from './execution/tool-execution';
+import { ToolLifecycle } from './execution/tool-lifecycle';
+import { ToolTermination } from './execution/tool-termination';
 import {
   handleModelCallError,
   rethrowCredentialStoreError,
@@ -939,18 +894,6 @@ function closingCutTelemetry(input: {
   };
 }
 
-/** The Run's own signal, with a call's interrupt signal when its fate is `cancel`. */
-function callAbortSignal(
-  run: AbortSignal | undefined,
-  interrupt: AbortSignal | undefined,
-): AbortSignal | undefined {
-  if (run === undefined) return interrupt;
-
-  return interrupt === undefined ? run : AbortSignal.any([run, interrupt]);
-}
-
-const noNextCall: AttemptRun['nextCall'] = () => undefined;
-
 /**
  * Resolve the permission mode accepted on a Run against the modes available
  * to the worker. Kept standalone so the worker's frozen mode decision can be
@@ -986,28 +929,6 @@ function toTurnToolAvailability(
     .map(({ id, state }) => ({ id, state }))
     .sort((left, right) => compareCodePoints(left.id, right.id));
 }
-
-/** A durably recorded tool request, with safe decision metadata once admitted. */
-type ToolRequestedEventPayload = {
-  toolCallId: string;
-  toolName: string;
-  input: unknown;
-  intent?: string;
-  /**
-   * The AI SDK step that requested this call. A Continue Run groups the kept
-   * parts by it, so two sequential steps with no text between them stay two
-   * steps (turn-actions D6).
-   */
-  stepNumber: number;
-  permission?: PermissionDecision;
-  /** Absent means model-origin; see tool-activity-origin.ts. */
-  origin?: ToolActivityOrigin;
-  /**
-   * The call's opaque provider metadata (design A7), copied to its stored tool
-   * part by the event-log rebuild so a later request sends it back unchanged.
-   */
-  providerMetadata?: ProviderMetadata;
-};
 
 /** A durably recorded tool completion, carrying the decision for history. */
 export type ToolCompletedEventPayload = {
@@ -1063,25 +984,6 @@ export type InstanceConfigWithIdentity = InstanceConfigReader &
 
 /** The model capabilities needed while a claimed Run is executing. */
 export type RunModelCapability = ModelSelectionValidator & ModelClientFactory;
-
-async function recoverHostPromotionWithRetry(
-  tenantDb: TenantDbService,
-  input: {
-    runId: string;
-    userId: string;
-    attemptId: string;
-    toolCallId: string;
-    result: ToolResult;
-  },
-): Promise<ToolResult> {
-  return (
-    await retryAbortedTransaction(() =>
-      tenantDb.runAs(input.userId, (tx) =>
-        new NativeFilesRepository(tx).recoverHostPromotion(input),
-      ),
-    )
-  ).result;
-}
 
 /**
  * RunExecutionService (#48/#50, SPEC §9.5) — executes one run: context
@@ -1972,7 +1874,11 @@ export class RunExecutionService {
       turnGit,
     } = execution;
 
-    const state = new AttemptState(preparedQuotaRequest, prepared.messages);
+    const state = new AttemptState(
+      preparedQuotaRequest,
+      prepared.messages,
+      compactionDisabledAtStart,
+    );
 
     const {
       input,
@@ -2176,10 +2082,6 @@ export class RunExecutionService {
     // Everything streamed so far — if the stream dies mid-flight, the failed
     // turn persists the partial text instead of a blank reply (honest and
     // consistent: a failed run whose turn shows what the user actually saw).
-    // The retained base64 this reply's message already holds: the kept parts
-    // of a Continue Run, which the settled reads below add to. A read past the
-    // rest of the bound keeps no bytes and records that instead (D5).
-    let retainedBytesUsed = retainedPartsBase64(continued?.parts ?? []);
     // In-Run rail items for this attempt: staged at step boundaries, written
     // onto the running reply with the collector's snapshot before the step's
     // request, and spliced into every later step by the model client's step
@@ -2319,22 +2221,8 @@ export class RunExecutionService {
       return state.step.startSequence;
     };
 
-    let automaticCompactionDisabled = compactionDisabledAtStart;
-
-    const markCompactionDisabled = (): boolean => {
-      if (automaticCompactionDisabled) return false;
-
-      automaticCompactionDisabled = true;
-      state.collector.compactionNote({
-        type: 'data-compaction-disabled',
-        data: {},
-      });
-
-      return true;
-    };
-
     const disableAutomaticCompaction = (): void => {
-      if (markCompactionDisabled()) {
+      if (state.markCompactionDisabled()) {
         enqueueEvent('run.compaction_disabled', {});
       }
     };
@@ -2438,9 +2326,6 @@ export class RunExecutionService {
       });
     };
 
-    let deferredWaitDeclaration: ModelToolDeclaration | undefined;
-    const deferredWaitCalls: Array<Promise<PromiseSettledResult<void>>> = [];
-
     // Trusted execution context for tools — built from the RUN's fields,
     // NEVER from model input, so a tool's data scope can't be widened by the
     // model (authorization identity from a trusted source only). Matches
@@ -2529,442 +2414,34 @@ export class RunExecutionService {
     // opt-in default) or none was reached — the value both cap reporting paths
     // publish, so neither can ever name a cap the operator did not set.
 
-    // Tool activity accumulated in occurrence order, for persistence on the
-    // assistant message (design D5) — both genuinely-executed calls and
-    // gate-refused/hallucinated calls push here, so both render through the
-    // exact same ToolCallPart component web-side.
+    // The reply's tool bookkeeping. The retained base64 this reply's message
+    // already holds is the kept parts of a Continue Run, which the settled
+    // reads add to.
+    const tools = new ToolLifecycle({
+      state,
+      input,
+      attemptId,
+      stepOffset,
+      retainedMedia: media.retainedMedia,
+      retainedBytesUsed: retainedPartsBase64(continued?.parts ?? []),
+      tenantDb: this.tenantDb,
+      enqueueEvent,
+    });
 
-    // One place each for the two tool events that both the executed path and
-    // the gate-refused path emit identically — the only difference between the
-    // paths is the 'tool.started' event, which the executed path emits on its
-    // own between these two.
-    // Calls requested but not yet settled, with what they need to be settled
-    // on the abort path (#293). Name and input live here rather than in the
-    // part collector so termination settles through recordToolCompleted, and
-    // the durable event and the persisted part can never disagree.
-    // The step the live stream is in, for `tool.requested`'s step number
-    // (turn-actions D6). `onStepStart` stamps it before each step's request, so
-    // every call a step makes carries that step. A stored part carries the
-    // reply-wide number instead: `stepOffset + currentStepNumber`, so a
-    // Continue Run's own parts continue after the steps it kept (design D5)
-    // and a run with no tool step at all still numbers its parts from the
-    // offset.
-
-    const openToolCalls = new Map<
-      string,
-      {
-        toolName: string;
-        /** The input as the model submitted it, `i` included; recorded as-is. */
-        toolInput: unknown;
-        intent?: string;
-        /** The step of the reply that requested the call (design D5). */
-        step: number;
-        /**
-         * The SDK's own error text and input for a call its repair hook
-         * refused, on the path that never ran the tool (design D3, A8).
-         */
-        sdkRefusal?: SdkRefusal;
-        permission?: PermissionDecision;
-        /** Derived-locator decisions, collected while the executor runs. */
-        derivedDecisions?: Array<DerivedDecisionRecord>;
-        /** Absent means model-origin (tool-activity-origin.ts). */
-        origin?: ToolActivityOrigin;
-        /**
-         * The executing tool's classification, recorded only for a call that
-         * started; a rejected call stores `classification: null` on its part
-         * (turn-actions D10).
-         */
-        classification?: ToolClassification;
-        /** The signal an owner interrupt aborts, for a call whose fate is `cancel`. */
-        interruptSignal?: AbortSignal;
-        /** What an interrupt does to this call, decided from its target. */
-        fate?: InterruptFate;
-        /** `tool.requested` was emitted for the call. */
-        requested?: true;
-        /** The call recorded its MCP `native.attempt`, so it was sent. */
-        mcpDispatched?: boolean;
-        /** Settles when the tool body returns; an interrupt waits on `finish` calls. */
-        done?: Promise<void>;
-      }
-    >();
-
-    // The opaque provider metadata each call's stream part carried (design
-    // A7), keyed by its id. A SEPARATE map from `openToolCalls`: the consumer
-    // reports the metadata before the SDK executes the call, i.e. before
-    // `reserveToolRequest` and admission, so the entry exists first and the
-    // request records what it holds. The call's settlement consumes it.
-    const pendingToolMetadata = new Map<string, ProviderMetadata>();
-
-    // Reserve the persisted part and the open-call entry at request time (before
-    // admission), so part order stays correct even if the call is later
-    // rejected and settled by the completion path.
-    // System-origin calls (skill activation) are recorded durably but are NOT
-    // assistant activity: they take no collector slot, so no tool part is
-    // persisted and no fabricated call enters the transcript the UI replays.
-    // The origin rides on the payload, so recovery on another worker reaches
-    // the same conclusion.
-    const reserveToolRequest = (
-      toolCallId: string,
-      toolName: string,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- the AI SDK's own inputSchema validation (`toFlexibleSchema`, wired into `tool({...})` below) already ran before this callback fires; `toolInput` here is that already-admitted, per-tool-schema-shaped value forwarded for durable recording.
-      toolInput: unknown,
-      {
-        origin,
-        sdkRefusal,
-        intent,
-      }: {
-        origin?: ToolActivityOrigin;
-        sdkRefusal?: SdkRefusal;
-        intent?: string;
-      } = {},
-    ) => {
-      openToolCalls.set(toolCallId, {
-        toolName,
-        toolInput,
-        ...(intent !== undefined && { intent }),
-        step: stepOffset + state.currentStepNumber,
-        ...(origin !== undefined && { origin }),
-        ...(sdkRefusal !== undefined && { sdkRefusal }),
-      });
-
-      if (origin === undefined) state.collector.toolRequested(toolCallId);
-    };
-
-    // Emit `tool.requested` with the trusted decision once admission resolves.
-    // Its durable write is awaited before `tool.started`, so a rejection never
-    // produces a false start and an allowed call cannot dispatch first.
-    const emitToolRequested = (
-      toolCallId: string,
-      toolName: string,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- same rationale as `reserveToolRequest` above.
-      toolInput: unknown,
-      permission: PermissionDecision | undefined,
-      origin?: ToolActivityOrigin,
-    ) => {
-      const payload: ToolRequestedEventPayload = {
-        toolCallId,
-        toolName,
-        input: toolInput,
-        ...(openToolCalls.get(toolCallId)?.intent !== undefined && {
-          intent: openToolCalls.get(toolCallId)?.intent,
-        }),
-        // The step the call was requested in, stamped by `onStepStart` in the
-        // SDK's own numbering (it restarts at 0 in every request). A call
-        // outside any step (the step cap's forced answer) keeps the last one.
-        // The stored part carries the reply-wide number instead (design D5).
-        stepNumber: state.currentStepNumber,
-      };
-
-      if (permission !== undefined) payload.permission = permission;
-
-      if (origin !== undefined) payload.origin = origin;
-      const providerMetadata = pendingToolMetadata.get(toolCallId);
-
-      if (providerMetadata !== undefined) {
-        payload.providerMetadata = providerMetadata;
-      }
-
-      enqueueEvent('tool.requested', payload);
-      const open = openToolCalls.get(toolCallId);
-
-      if (open !== undefined) open.requested = true;
-    };
-
-    // Ids whose outcome has already been durably recorded. At-most-once per
-    // call across BOTH the event log and the persisted part — the collector
-    // has its own guard, but without this one enqueueEvent fires a second
-    // tool.completed for a call the collector correctly ignored.
-    const settledToolCallIds = new Set<string>();
-
-    // A derived-locator decision (a hop, probe candidate, adapter target, or
-    // refused address) reaches run execution through the tool context while
-    // the executor runs — after `tool.requested` is already durable — so it
-    // is collected on the open call and recorded at settlement. A call that
-    // never settles loses its records with its result. Address and adapter
-    // refusals have their own bounds and cannot displace hop or probe records.
-    const recordDerivedDecision = (
-      toolCallId: string,
-      decision: DerivedDecision,
-    ): void => {
-      const open = openToolCalls.get(toolCallId);
-
-      if (open === undefined) return;
-      const decisions = (open.derivedDecisions ??= []);
-      appendDerivedDecision(decisions, decision);
-    };
-
-    const recordToolCompleted = (
-      toolCallId: string,
-      toolName: string,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- same rationale as `reserveToolRequest` above: the AI SDK's inputSchema validation already ran before this value ever reaches either function.
-      toolInput: unknown,
-      result: ToolResult,
-      interrupted = false,
-    ) => {
-      if (settledToolCallIds.has(toolCallId)) {
-        return;
-      }
-
-      settledToolCallIds.add(toolCallId);
-      state.step.recordToolCompleted();
-      const open = openToolCalls.get(toolCallId);
-      const { permission, derivedDecisions, intent } = open ?? {};
-      // Stored once, on the call (design A7): the request event already
-      // carries it, and every settlement path copies it from here.
-      const providerMetadata = pendingToolMetadata.get(toolCallId);
-      pendingToolMetadata.delete(toolCallId);
-      openToolCalls.delete(toolCallId);
-
-      // A model `read` of an unstored file keeps its bytes on the result's
-      // part and event; the bound is decided here, once, before either is
-      // written, so the live step, the event, the stored part, and a rebuilt
-      // reply all agree (D5). A call that records no bytes names no marker:
-      // its entry (a failed read, a dropped import, an instruction read) would
-      // only hold base64 for the rest of the attempt.
-      const retained = settleRetainedMedia({
-        retainedMedia: media.retainedMedia,
-        toolCallId,
-        toolName,
-        origin: open?.origin,
-        status: result.status,
-        used: retainedBytesUsed,
-      });
-
-      retainedBytesUsed = retained.used;
-
-      if (retained.record === undefined) {
-        media.retainedMedia.delete(toolCallId);
-      }
-
-      const payload: ToolCompletedEventPayload = {
-        toolCallId,
-        toolName,
-        status: result.status,
-        output: result,
-        ...(retained.record !== undefined && {
-          retainedMedia: retained.record,
-        }),
-        // Model-only, so a reply rebuilt from the log carries it too (D3/A8).
-        ...(open?.sdkRefusal !== undefined && {
-          sdkRefusal: open.sdkRefusal,
-        }),
-        ...(interrupted && { interrupted: true as const }),
-      };
-
-      if (permission !== undefined) payload.permission = permission;
-
-      if (derivedDecisions?.length) {
-        payload.derivedDecisions = derivedDecisions;
-      }
-
-      if (open?.origin !== undefined) payload.origin = open.origin;
-      enqueueEvent(
-        'tool.completed',
-        payload,
-        toolName === 'stop' && result.status === 'success'
-          ? async (tx) => {
-              const fenced = await new RunsRepository(tx).updateForAttempt(
-                input.runId,
-                input.userId,
-                attemptId,
-                { activeAttemptId: attemptId },
-              );
-
-              if (
-                !fenced ||
-                fenced.cancelRequestedAt !== null ||
-                !(await new ChatsRepository(tx).lock(
-                  input.chatId,
-                  input.userId,
-                ))
-              ) {
-                return { ...payload, consumedJobNoticeIds: [] };
-              }
-
-              const reportedJobs =
-                isRecord(result) && Array.isArray(result['jobs'])
-                  ? result['jobs']
-                  : [];
-
-              const settledJobIds: Array<string> = [];
-              const jobs = new ChatJobsRepository(tx);
-
-              for (const entry of reportedJobs) {
-                if (
-                  !isRecord(entry) ||
-                  !isString(entry['job']) ||
-                  !isString(entry['state']) ||
-                  (entry['state'] !== 'succeeded' &&
-                    entry['state'] !== 'failed' &&
-                    entry['state'] !== 'cancelled' &&
-                    entry['state'] !== 'timed_out' &&
-                    entry['state'] !== 'lost')
-                ) {
-                  continue;
-                }
-
-                const locator = parseJobLocatorText(entry['job']);
-
-                if (!locator) continue;
-
-                const job = await jobs.findByLocator(
-                  input.chatId,
-                  input.userId,
-                  locator.kind,
-                  locator.seq,
-                );
-
-                if (
-                  job &&
-                  job.state !== 'running' &&
-                  job.state === entry['state']
-                ) {
-                  settledJobIds.push(job.id);
-                }
-              }
-
-              const consumedJobNoticeIds = await new ChatDeliveriesRepository(
-                tx,
-              ).consumeJobNotices({
-                chatId: input.chatId,
-                ownerUserId: input.userId,
-                runId: input.runId,
-                jobIds: settledJobIds,
-              });
-
-              return { ...payload, consumedJobNoticeIds };
-            }
-          : undefined,
-      );
-
-      // A system-origin call is durable audit, not assistant activity.
-      if (open?.origin !== undefined) return;
-      state.collector.tool(
-        toolActivityPart({
-          toolCallId,
-          toolName,
-          input: toolInput,
-          intent,
-          result,
-          step: open?.step ?? stepOffset + state.currentStepNumber,
-          sdkRefusal: open?.sdkRefusal,
-          providerMetadata,
-          permission,
-          derivedDecisions,
-          classification: open?.classification ?? null,
-          retainedMedia: retained.record,
-          interrupted,
-        }),
-      );
-    };
-
-    const completePendingWait = async (
-      request: WaitRequest,
-      cause: 'settled' | 'interrupted' | 'timeout',
-    ): Promise<void> => {
-      const open = openToolCalls.get(request.toolCallId);
-
-      const result = await retryRunTransaction(() =>
-        this.tenantDb.runAs(input.userId, async (tx) => {
-          if (!(await new ChatsRepository(tx).lock(input.chatId, input.userId)))
-            throw new RunNotRunnableError(input.runId);
-
-          const run = await new RunsRepository(tx).findById(
-            input.runId,
-            input.userId,
-          );
-
-          if (run?.activeAttemptId !== attemptId)
-            throw new RunNotRunnableError(input.runId);
-
-          return completeWaitInTransaction(tx, run, request, cause);
-        }),
-      );
-
-      settledToolCallIds.add(request.toolCallId);
-      openToolCalls.delete(request.toolCallId);
-      const providerMetadata = pendingToolMetadata.get(request.toolCallId);
-      pendingToolMetadata.delete(request.toolCallId);
-      state.collector.tool(
-        toolActivityPart({
-          toolCallId: request.toolCallId,
-          toolName: 'wait',
-          input: open?.toolInput ?? request.toolInput,
-          intent: open?.intent,
-          result,
-          step: open?.step ?? stepOffset + state.currentStepNumber,
-          providerMetadata,
-          permission: open?.permission,
-          classification: 'read_only',
-        }),
-      );
-    };
-
-    /**
-     * Settle selected still-open tool calls when the run terminates (#293).
-     * Runs through recordToolCompleted so each settlement emits its durable
-     * `tool.completed` event AND fills its reserved part — the live stream,
-     * the event log and history then agree. Host bash calls stay open during
-     * the bounded parent-abort grace so a known result can win; after it, a
-     * Run-row-fenced `native.result` arbitrates with any pending promotion
-     * before the tool activity is completed.
-     * The part collector ignores a genuine late result for an already-settled
-     * call.
-     */
-    const settleOpenToolCalls = async (
-      status: 'cancelled' | 'expired' | 'failed',
-      shouldSettle: (toolName: string) => boolean = () => true,
-    ) => {
-      // recordToolCompleted deletes the current key; removing the entry being
-      // visited is well-defined for a Map iterator.
-      for (const [
-        toolCallId,
-        { toolName, toolInput, classification },
-      ] of openToolCalls) {
-        if (!shouldSettle(toolName)) continue;
-
-        let result = toolTerminationResult(status, toolName);
-
-        if (
-          toolName === 'bash' &&
-          classification !== undefined &&
-          isRecord(toolInput) &&
-          isHostBashCall(toolInput, toolContext)
-        ) {
-          await state.deltaWrites;
-          result = await recoverHostPromotionWithRetry(this.tenantDb, {
-            runId: input.runId,
-            userId: input.userId,
-            attemptId,
-            toolCallId,
-            result,
-          });
-        }
-
-        recordToolCompleted(toolCallId, toolName, toolInput, result);
-      }
-    };
-
-    const settleOpenToolsAndDrain = async (
-      status: Exclude<TerminalRunStatus, 'completed'>,
-      telemetry: AssistantTurnTelemetry,
-    ): Promise<boolean> => {
-      await settleOpenToolCalls(status);
-      // settleOpenToolCalls enqueued new events via recordToolCompleted.
-      // Without this await, finishRun's terminal event can commit before the
-      // settlement events, and a process kill in that window permanently loses them.
-      await state.deltaWrites;
-
-      if (!state.progressWriteFailed) return true;
-      await this.attemptSettlement.settleProgressWriteFailure({
-        userId: input.userId,
-        runId: input.runId,
-        attemptId,
-        telemetry,
-      });
-
-      return false;
-    };
+    const termination = new ToolTermination({
+      lifecycle: tools,
+      state,
+      input,
+      attemptId,
+      tenantDb: this.tenantDb,
+      toolContext,
+      attemptSettlement: this.attemptSettlement,
+      runSettlement: this.runSettlement,
+      buildAssistantTelemetry,
+      applyFailedSendCut: () => applyFailedSendCut(),
+      recordInterruptedMcpResult: (toolCallId, result) =>
+        this.recordInterruptedMcpResult(input, toolCallId, result),
+    });
 
     // --- A send that broke after a started tool call (design D1-D3) ---
     // `callStream` resets these per call. The cut is applied once per failed
@@ -3100,7 +2577,12 @@ export class RunExecutionService {
       // Settle before reading parts: a call still open here was rendered as
       // running live, and an unsettled part is filtered out of history — so
       // without this the live view and the reload disagree.
-      if (!(await settleOpenToolsAndDrain(status, progressFailureTelemetry)))
+      if (
+        !(await termination.settleOpenAndDrain(
+          status,
+          progressFailureTelemetry,
+        ))
+      )
         return;
 
       // A reply this error ends still keeps the cut and the notice of an
@@ -3158,53 +2640,8 @@ export class RunExecutionService {
     // The tool continuation awaits it, so a failed durable terminal write is
     // surfaced to the stream/worker instead of becoming a detached rejection.
 
-    // The admission outcome every tool call commits — the model's own calls
-    // and the system-origin instruction reads alike: record the trusted
-    // decision on the open call, emit `tool.requested`, emit `tool.started`
-    // only for an allowed call and only after the request is durable, and
-    // surface a failed durable write to the caller.
-    const admitToolCall = async (
-      toolCallId: string,
-      toolName: string,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- the AI SDK's own inputSchema validation already ran before this callback fires; `args` is that already-admitted value forwarded for durable recording.
-      args: unknown,
-      decision: PermissionDecision,
-      classification: ToolClassification,
-      origin?: ToolActivityOrigin,
-    ): Promise<void> => {
-      const open = openToolCalls.get(toolCallId);
-      const started = decision.decision === 'allow';
-
-      if (open !== undefined) {
-        open.permission = decision;
-
-        // Only a started call has a classification; its part records the tool
-        // that ran it, and a rejected call's part records `null`.
-        if (started) open.classification = classification;
-      }
-
-      // The record keeps the input the model submitted, `i` included.
-      emitToolRequested(
-        toolCallId,
-        toolName,
-        open?.toolInput ?? args,
-        decision,
-        origin,
-      );
-
-      if (started) {
-        enqueueEvent('tool.started', { toolCallId, toolName, classification });
-      }
-
-      await state.deltaWrites;
-
-      if (state.progressWriteFailed) {
-        throw new Error('Tool activity could not be recorded.');
-      }
-    };
-
     // Instruction reads go through the same closure as the model's own calls:
-    // reserved before admission, settled through `recordToolCompleted`, and
+    // reserved before admission, settled through `recordCompleted`, and
     // carrying the `instructions` origin so abort and finish settlement close
     // them and the assistant transcript never gains a fabricated tool part.
     // The attempt-scoped allocator is shared with the accepted-turn load, so
@@ -3215,9 +2652,8 @@ export class RunExecutionService {
     ): Promise<ToolResult> => {
       const toolCallId = turnInstructions.nextToolCallId();
       const toolInput = { path: selectorPath };
-      reserveToolRequest(toolCallId, 'read', toolInput, {
-        origin: ORIGIN_INSTRUCTIONS,
-      });
+      const call = { toolCallId, toolName: 'read', input: toolInput };
+      tools.reserveRequest(call, { origin: ORIGIN_INSTRUCTIONS });
 
       const result = await runTool(
         systemReadTool(),
@@ -3227,21 +2663,19 @@ export class RunExecutionService {
           toolCallId,
           canonicalReadPath: canonicalPath,
           onDerivedDecision: (decision) =>
-            recordDerivedDecision(toolCallId, decision),
+            tools.recordDerivedDecision(toolCallId, decision),
         },
         callTimeoutSeconds,
         (decision) =>
-          admitToolCall(
-            toolCallId,
-            'read',
-            toolInput,
+          tools.admit(
+            call,
             decision,
             systemReadTool().classification,
             ORIGIN_INSTRUCTIONS,
           ),
       );
 
-      recordToolCompleted(toolCallId, 'read', toolInput, result);
+      tools.recordCompleted(call, result);
 
       return result;
     };
@@ -3258,527 +2692,38 @@ export class RunExecutionService {
       admitsRead,
     );
 
-    let toolAdditions: AttemptToolAdditions;
-    // --- Owner interrupt (run-steering D7) ---
-    // The controller of the model call in flight; every call that follows a
-    // withdrawn interrupt gets a new one.
-    let segment: AbortController | undefined;
-    // The yield signal of the same model call (background-jobs D13).
-    let segmentYield: AbortSignal | undefined;
-    let interruptSettlement: Promise<void> | undefined;
-    // The step's interrupt settlement and delivery, recorded once per model
-    // call: it reports whether the delivery ran, so a later `onFinish` on a
-    // step the SDK already recorded waits for it instead of deciding the Run
-    // again, and a Stop that lands during the delivery is not mistaken for a
-    // delivery that never happened (D2/D6).
-    // The `bash` and MCP calls that started and that the interrupt stopped.
-    const stoppedCalls: Array<StoppedCall> = [];
-    // `native.result` writes of MCP calls whose attempt committed mid-interrupt.
-    const lateMcpWrites: Array<Promise<void>> = [];
-
-    const settleInterrupted = (
-      shouldSettle: (call: {
-        toolName: string;
-        started: boolean;
-        fate?: InterruptFate;
-      }) => boolean,
-      mcpWrites: Array<Promise<void>>,
-    ) => {
-      for (const [toolCallId, call] of openToolCalls) {
-        // System-origin reads finish on their own and are no model call.
-        if (call.origin !== undefined) continue;
-        const started = call.classification !== undefined;
-
-        if (
-          !shouldSettle({ toolName: call.toolName, started, fate: call.fate })
-        )
-          continue;
-
-        const { result, stopped } = interruptSettlementOf({
-          toolName: call.toolName,
-          started,
-          mcpDispatched: call.mcpDispatched === true,
-        });
-
-        if (stopped) {
-          stoppedCalls.push({ toolName: call.toolName, toolCallId });
-
-          // A later retry of a sent MCP call must not find a bare attempt.
-          if (call.toolName.startsWith('mcp__')) {
-            mcpWrites.push(
-              this.recordInterruptedMcpResult(input, toolCallId, result),
-            );
-          }
-        }
-
-        // A call still waiting on admission has no request event yet; the
-        // stream and the event-rebuilt reply drop a completion without one.
-        // No classification is set, so the call stays not started.
-        if (call.requested !== true) {
-          emitToolRequested(
-            toolCallId,
-            call.toolName,
-            call.toolInput,
-            undefined,
-          );
-        }
-
-        recordToolCompleted(
-          toolCallId,
-          call.toolName,
-          call.toolInput,
-          result,
-          true,
-        );
-      }
-    };
-
-    /**
-     * Settles the open calls once, by fate: a call that never started, and each
-     * started `cancel` call but bash, at once; a `finish` or `background` call
-     * after it completes (a host command returns when its segment yields);
-     * bash after its bounded grace, so a proven result can win.
-     */
-    const settleOnInterrupt = (): Promise<void> =>
-      (interruptSettlement ??= (async () => {
-        const mcpWrites: Array<Promise<void>> = [];
-        settleInterrupted(
-          (call) =>
-            (call.fate ?? 'cancel') === 'cancel' &&
-            (call.toolName !== 'bash' || !call.started),
-          mcpWrites,
-        );
-        await Promise.all(
-          [...openToolCalls.values()].flatMap((call) =>
-            call.done !== undefined && (call.fate ?? 'cancel') !== 'cancel'
-              ? [call.done]
-              : [],
-          ),
-        );
-
-        if (
-          [...openToolCalls.values()].some(
-            (call) =>
-              call.origin === undefined && (call.fate ?? 'cancel') === 'cancel',
-          )
-        ) {
-          await new Promise<void>((resolve) => {
-            setTimeout(resolve, BASH_SETTLEMENT_GRACE_MS);
-          });
-          settleInterrupted(
-            (call) => (call.fate ?? 'cancel') === 'cancel',
-            mcpWrites,
-          );
-        }
-
-        await Promise.all(mcpWrites);
-        await state.deltaWrites;
-      })());
-
-    const executeBoundTool = async (
-      declaration: ModelToolDeclaration,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- the AI SDK validates tool arguments against the declaration schema before this trusted wrapper runs.
-      args: unknown,
-      toolCallId: string,
-    ) => {
-      // Reasoning that directly precedes a call has no text to cross-flush
-      // it, so drain both buffers before the call's events.
-      persistReasoning(reasoningDeltas.flush());
-      persistDelta(deltas.flush());
-      const executor = toolAdditions.executorFor(declaration.id);
-
-      if (executor === undefined) {
-        throw new Error(`Tool "${declaration.id}" has no executor.`);
-      }
-
-      // A `cancel` call also stops on its segment's interrupt signal, which is
-      // separate from the Run's cancellation (run-steering D7).
-      const open = openToolCalls.get(toolCallId);
-
-      // The fate is decided from the call's own target, never from its tool
-      // name: a host command yields, and a remote one is stopped (D13).
-      const fate = interruptFateOf(executor, args, {
-        ...toolContext,
-        toolCallId,
-      });
-
-      const interruptSignal = fate === 'cancel' ? segment?.signal : undefined;
-
-      if (open !== undefined) open.fate = fate;
-
-      if (open !== undefined && interruptSignal !== undefined) {
-        open.interruptSignal = interruptSignal;
-      }
-
-      const result = await runTool(
-        executor,
-        args,
-        {
-          ...toolContext,
-          toolCallId,
-          ...(open?.intent !== undefined && { toolIntent: open.intent }),
-          yieldSignal: segmentYield,
-          abortSignal: callAbortSignal(input.abortSignal, interruptSignal),
-          onDerivedDecision: (decision) =>
-            recordDerivedDecision(toolCallId, decision),
-          onMcpDispatchRecorded: () => {
-            if (open !== undefined) open.mcpDispatched = true;
-
-            // The attempt committed after the interrupt settled the call as
-            // not run: record its result so a retry finds no bare attempt.
-            if (settledToolCallIds.has(toolCallId)) {
-              lateMcpWrites.push(
-                this.recordInterruptedMcpResult(
-                  input,
-                  toolCallId,
-                  interruptSettlementOf({
-                    toolName: declaration.id,
-                    started: true,
-                    mcpDispatched: true,
-                  }).result,
-                ),
-              );
-            }
-          },
-        },
-        callTimeoutSeconds,
-        async (decision) => {
-          // The interrupt already settled a call that was not admitted yet.
-          if (settledToolCallIds.has(toolCallId)) return;
-          await admitToolCall(
-            toolCallId,
-            declaration.id,
-            args,
-            decision,
-            executor.classification,
-          );
-
-          if (decision.decision === 'allow') {
-            // The trigger follows admission, not the result: a call that is
-            // allowed loads its directory whether or not it then failed, and a
-            // denied or never-admitted call loads nothing.
-            inRunProducer?.observeToolCall?.({
-              toolName: declaration.id,
-              input: args,
-              workspaceRoot: workspaceRoot.current(),
-            });
-          }
-        },
-      );
-
-      return { executor, result };
-    };
-
-    const settleBoundTool = async (
-      declaration: ModelToolDeclaration,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- the schema-validated input the model submitted, `i` included, recorded as-is.
-      submitted: unknown,
-      toolCallId: string,
-      executor: Tool,
-      result: ToolResult,
-    ) => {
-      // The settled observation is what names an entry's canonical root: only
-      // the result knows whether the binding was established or switched.
-      inRunProducer?.observeToolCall?.({
-        toolName: declaration.id,
-        input: splitToolIntent(declaration.id, submitted).input,
-        workspaceRoot: workspaceRoot.current(),
-        result,
-      });
-      const open = openToolCalls.get(toolCallId);
-
-      if (open?.interruptSignal?.aborted && !input.abortSignal?.aborted) {
-        // An owner interrupt aborted this call. A tool with a settlement grace
-        // gets its bounded chance to report its own proven result, which the
-        // interrupt marks; every other
-        // call is settled by the interrupt settlement (run-steering D7). A
-        // call the abort reached between admission and spawn never ran.
-        const neverRan = isCancelledBeforeExecution(result, declaration.id);
-
-        const provenResult =
-          executor.settlementGraceMs !== undefined &&
-          !neverRan &&
-          !(result.status === 'error' && result.type === 'outcome_unknown');
-
-        if (neverRan && executor.settlementGraceMs !== undefined) {
-          recordToolCompleted(
-            toolCallId,
-            declaration.id,
-            submitted,
-            interruptSettlementOf({
-              toolName: declaration.id,
-              started: false,
-              mcpDispatched: false,
-            }).result,
-            true,
-          );
-        } else if (provenResult) {
-          stoppedCalls.push({ toolName: declaration.id, toolCallId });
-          recordToolCompleted(
-            toolCallId,
-            declaration.id,
-            submitted,
-            result,
-            true,
-          );
-        } else {
-          await interruptSettlement;
-        }
-      } else if (input.abortSignal?.aborted) {
-        // A tool with a settlement grace gets a bounded chance to report its
-        // own proven result after cancellation. Other tools are settled
-        // synchronously by the parent-abort listener. An unknown result
-        // remains owned by that listener's synthetic settlement.
-        const settledAfterAbort =
-          executor.settlementGraceMs !== undefined &&
-          !(result.status === 'error' && result.type === 'outcome_unknown');
-
-        if (settledAfterAbort) {
-          recordToolCompleted(toolCallId, declaration.id, submitted, result);
-        } else {
-          await state.parentAbortSettlement;
-        }
-      } else {
-        recordToolCompleted(toolCallId, declaration.id, submitted, result);
-      }
-
-      // Live bash and MCP unknowns stay observations; only uncertain native
-      // file mutations (edit/write) abort the model loop here.
-      if (
-        executor.stopsRunOnUnknownOutcome === true &&
-        result.status === 'error' &&
-        result.type === 'outcome_unknown'
-      ) {
-        await state.deltaWrites;
-        throw new Error(
-          'Host command or mutation outcome is unknown; the Run cannot continue.',
-        );
-      }
-
-      return result;
-    };
-
-    const executeDeclaredTool = (
-      declaration: ModelToolDeclaration,
-      // eslint-disable-next-line anti-slop/no-unknown-parameters -- both SDK execution and the observed-call path have passed the declaration schema.
-      submitted: unknown,
-      toolCallId: string,
-    ): Promise<ToolResult> => {
-      const { input: args, intent } = splitToolIntent(
-        declaration.id,
-        submitted,
-      );
-
-      reserveToolRequest(toolCallId, declaration.id, submitted, { intent });
-
-      const completion = Promise.withResolvers<void>();
-      const open = openToolCalls.get(toolCallId);
-
-      if (open !== undefined) open.done = completion.promise;
-
-      return executeBoundTool(declaration, args, toolCallId)
-        .then(({ executor, result }) => {
-          if (
-            declaration.id === 'wait' &&
-            result === WAIT_SUSPENSION &&
-            state.waitRequest?.toolCallId === toolCallId &&
-            !input.abortSignal?.aborted &&
-            !open?.interruptSignal?.aborted &&
-            !settledToolCallIds.has(toolCallId)
-          ) {
-            state.markWaitPending();
-
-            return WAIT_SUSPENSION;
-          }
-
-          return settleBoundTool(
-            declaration,
-            submitted,
-            toolCallId,
-            executor,
-            result,
-          );
-        })
-        .finally(completion.resolve);
-    };
-
-    const createModelToolDefinition = (
-      declaration: ModelToolDeclaration,
-    ): ToolSet[string] => {
-      const initialExecutor = boundExecutables.get(declaration.id)?.executor;
-
-      if (initialExecutor === undefined) {
-        throw new Error(`Tool "${declaration.id}" has no executor.`);
-      }
-
-      if (declaration.id === 'wait') {
-        deferredWaitDeclaration = declaration;
-
-        return tool({
-          description: declaration.description,
-          inputSchema: toFlexibleSchema(declaration.inputSchema)!,
-          strict: false,
-        });
-      }
-
-      // Every result reaches the model through the one rendering: a native
-      // file tool as its serialized text — the SDK output type its media
-      // reference needs — and every other tool as its JSON value. An image
-      // result adds only its reference, which the step composer projects on
-      // every step (vision-media D6), so no bytes stay in the Run's response
-      // messages.
-      const definition = tool<unknown, ToolResult>({
-        description: declaration.description,
-        inputSchema: toFlexibleSchema(declaration.inputSchema)!,
-        execute: (
-          // eslint-disable-next-line anti-slop/no-unknown-parameters -- the SDK validates this call against the declaration schema before execution.
-          args: unknown,
-          { toolCallId }: { toolCallId: string },
-        ) => executeDeclaredTool(declaration, args, toolCallId),
-        toModelOutput: ({
-          input: call,
-          output,
-          toolCallId,
-        }: {
-          input: unknown;
-          output: ToolResult;
-          toolCallId: string;
-        }) =>
-          modelToolOutput(
-            renderToolResultForModel(declaration.id, output),
-            // A result without a stored locator is a reference only while
-            // this attempt holds its bytes: the step composer then attaches
-            // them or the matching placeholder (D2).
-            retainedReadRef(
-              media.retainedMedia,
-              toolCallId,
-              mediaResultRef(output, submittedLocator(call)),
-            ),
-          ),
-      });
-
-      return definition.type === 'provider'
-        ? definition
-        : { ...definition, strict: false };
-    };
-
-    toolAdditions = new AttemptToolAdditions({
-      allowedToolRules: this.instanceConfig.config.tools.allowed,
+    const toolRunner = new ToolExecution({
+      lifecycle: tools,
+      state,
+      input,
+      toolContext,
       callTimeoutSeconds,
+      allowedToolRules: this.instanceConfig.config.tools.allowed,
       boundExecutables,
-      createTool: createModelToolDefinition,
+      inRunProducer,
+      workspaceRoot,
+      retainedMedia: media.retainedMedia,
+      flushDeltas: () => {
+        persistReasoning(reasoningDeltas.flush());
+        persistDelta(deltas.flush());
+      },
+      recordInterruptedMcpResult: (toolCallId, result) =>
+        this.recordInterruptedMcpResult(input, toolCallId, result),
     });
-    Object.assign(toolContext, { toolAdditions });
 
     // The attempt-local catalog is the authority for what the model sees.
     const toolSet: ToolSet = Object.fromEntries(
       executableTools.map(({ declaration }) => [
         declaration.id,
-        createModelToolDefinition(declaration),
+        toolRunner.createModelToolDefinition(declaration),
       ]),
     );
 
     const hasTools = Object.keys(toolSet).length > 0;
 
-    // Reserve termination settlement synchronously on the PARENT run signal.
-    // Ordinary tools settle immediately. Bash stays open for the bounded grace
-    // so a proven cancellation can persist its own result before the unknown
-    // fallback. A per-call timeout aborts only runTool's derived signal and
-    // never reaches this listener, so ordinary timeout completions are
-    // unchanged.
-    const settleToolsOnParentAbort = () => {
-      if (openToolCalls.size === 0 || state.parentAbortSettlement) {
-        return;
-      }
-
-      const status = classifyAbortedRun(input.abortSignal);
-
-      // An expired run's terminal message names its abort REASON (a configured
-      // budget or the execution ceiling) rather than "a tool was interrupted",
-      // so it reads like every other expired settlement.
-      const message =
-        status === 'expired'
-          ? expiredRunMessage(input.abortSignal)
-          : toolTerminationMessage(status);
-
-      const hasBashCall = [...openToolCalls.values()].some(
-        ({ toolName }) => toolName === 'bash',
-      );
-
-      state.trackParentAbortSettlement(
-        (async () => {
-          await settleOpenToolCalls(status, (toolName) => toolName !== 'bash');
-
-          if (hasBashCall) {
-            await new Promise<void>((resolve) => {
-              setTimeout(resolve, BASH_SETTLEMENT_GRACE_MS);
-            });
-          }
-
-          await settleOpenToolCalls(status);
-
-          await state.deltaWrites;
-
-          if (state.progressWriteFailed) {
-            await this.attemptSettlement.failRunProgressPersistence({
-              userId: input.userId,
-              runId: input.runId,
-              attemptId,
-              telemetry: buildAssistantTelemetry(null, 'error'),
-            });
-
-            return;
-          }
-
-          // A Stop or expiry during the wait for a failed send's calls keeps the
-          // cut and the notice, and names the cut in the terminal write (D6).
-          // The cut performs no write, and `await deltaWrites` above already
-          // covered the anchor read, so no new progress failure can appear here.
-          const cut = await applyFailedSendCut();
-
-          const assistantTelemetry = buildAssistantTelemetry(
-            null,
-            turnStatusForTerminalRun(status),
-          );
-
-          try {
-            await this.settleTerminalRun({
-              userId: input.userId,
-              runId: input.runId,
-              status,
-              attemptId,
-              telemetry: assistantTelemetry,
-              assistantTurn: {
-                chatId: input.chatId,
-                inReplyTo: input.userMessage.id,
-                parts: state.collector.parts(),
-                telemetry: assistantTelemetry,
-              },
-              runPayload: { status, message },
-              error: { message },
-              superseded: cut?.superseded,
-            });
-          } catch {
-            await this.attemptSettlement.failRunProgressPersistence({
-              userId: input.userId,
-              runId: input.runId,
-              attemptId,
-              telemetry: buildAssistantTelemetry(null, 'error'),
-            });
-          }
-        })(),
-      );
-    };
-
-    const removeParentAbortListener = () => {
-      input.abortSignal?.removeEventListener('abort', settleToolsOnParentAbort);
-    };
-
     // Each model call of the attempt is one `streamText` (the segment's first,
     // and one more whenever a step end found nothing left to deliver), so the
     // abort listener and the workspace hold belong to the call.
-    let automaticCompactionAtBoundary = false;
-
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
@@ -3790,7 +2735,7 @@ export class RunExecutionService {
       return this.compactionTrigger.automaticCompactionDueAtBoundary({
         hasBoundary:
           state.step.toolsCompleted > 0 &&
-          !automaticCompactionDisabled &&
+          !state.automaticCompactionDisabled &&
           compactableRange,
         replyParts: projectedParts,
         // A failed send reports no usage, so the last receipt is an earlier
@@ -3849,7 +2794,7 @@ export class RunExecutionService {
       )
         return signal;
 
-      automaticCompactionAtBoundary = true;
+      state.recordAutomaticCompactionAtBoundary();
 
       return signal ?? 'compact';
     };
@@ -3887,12 +2832,12 @@ export class RunExecutionService {
       if (
         !state.pendingWait ||
         state.waitRequest === undefined ||
-        settledToolCallIds.has(state.waitRequest.toolCallId)
+        tools.isSettled(state.waitRequest.toolCallId)
       )
         return 'ready';
 
       const request = state.waitRequest;
-      const open = openToolCalls.get(request.toolCallId);
+      const open = tools.openCall(request.toolCallId);
 
       const suspension = await this.runSuspension.waitService().suspend({
         runId: input.runId,
@@ -3912,7 +2857,7 @@ export class RunExecutionService {
 
       if (suspension.cause === 'cancelled') return 'cancelled';
 
-      await completePendingWait(request, suspension.cause);
+      await tools.completePendingWait(request, suspension.cause);
 
       return 'ready';
     };
@@ -4074,26 +3019,6 @@ export class RunExecutionService {
         readonly cut?: FailedSendCut;
       },
     ): Promise<AttemptRun> => {
-      let nextCall = noNextCall;
-
-      const switchedSend = async (
-        failure: ProviderFailure,
-        parts: Array<MessagePart>,
-        superseded?: SupersededModelOutput,
-      ): Promise<boolean> => {
-        const switched = await switchProviderFailure(
-          failure,
-          parts,
-          superseded,
-          true,
-        );
-
-        if (switched === undefined) return false;
-        nextCall = () => Promise.resolve(switched);
-
-        return true;
-      };
-
       const partsBefore = state.collector.parts().length;
 
       // A new call is a new send: the anchor of its first step, its failure,
@@ -4105,13 +3030,7 @@ export class RunExecutionService {
       state.clearFailedStepBoundary();
       state.oweCut(pendingFailedSend?.cut);
 
-      if (input.abortSignal?.aborted) {
-        settleToolsOnParentAbort();
-      } else {
-        input.abortSignal?.addEventListener('abort', settleToolsOnParentAbort, {
-          once: true,
-        });
-      }
+      termination.watchParentAbort();
 
       state.holdWorkspaceAttempt(
         this.attemptWorkspace.beginWorkspaceAttempt(
@@ -4127,18 +3046,22 @@ export class RunExecutionService {
         newSegmentControl();
 
       const callSegment = callControl.abort;
-      segment = callSegment;
-      segmentYield = callControl.yield.signal;
-      interruptSettlement = undefined;
+
+      const callState = new CallState(
+        stepBase,
+        skipInitialContextPreparation,
+        callControl,
+      );
+
+      tools.bindCall(callState);
       state.clearInterruptOutcome();
-      stoppedCalls.length = 0;
       const callSignal = callAbortSignal(input.abortSignal, callSegment.signal);
 
       const onInterrupt = () => {
         // The yield comes first, so a host command returns before the
         // settlement waits for it.
         callControl.yield.abort();
-        settleOnInterrupt().catch(noop);
+        termination.settleOnInterrupt().catch(noop);
       };
 
       callSegment.signal.addEventListener('abort', onInterrupt, { once: true });
@@ -4152,7 +3075,23 @@ export class RunExecutionService {
         callSegment.signal.reason === INTERRUPT_ABORT_REASON &&
         !input.abortSignal?.aborted;
 
-      const callState = new CallState(stepBase, skipInitialContextPreparation);
+      const switchedSend = async (
+        failure: ProviderFailure,
+        parts: Array<MessagePart>,
+        superseded?: SupersededModelOutput,
+      ): Promise<boolean> => {
+        const switched = await switchProviderFailure(
+          failure,
+          parts,
+          superseded,
+          true,
+        );
+
+        if (switched === undefined) return false;
+        callState.setNextCall(() => Promise.resolve(switched));
+
+        return true;
+      };
 
       // The stop is a delivery with cause `interrupt` (run-steering D4): the
       // reply closes `aborted`, and the Run stays live on the delivered
@@ -4179,7 +3118,7 @@ export class RunExecutionService {
         const boundaryCompaction =
           state.stopCause === 'delivery' ||
           state.stopCause === 'compact' ||
-          automaticCompactionAtBoundary ||
+          state.automaticCompactionAtBoundary ||
           extra.stoppedCalls !== undefined
             ? await this.compactionBoundary.prepareQuotaBoundary({
                 resumeAt: 'boundary',
@@ -4212,7 +3151,7 @@ export class RunExecutionService {
                   wakeStepOffset,
                 }),
                 ...((state.stopCause === 'compact' ||
-                  automaticCompactionAtBoundary) && {
+                  state.automaticCompactionAtBoundary) && {
                   ...(state.stopCause !== 'delivery' && {
                     compactionSet: { ids: [], focus: null },
                   }),
@@ -4254,9 +3193,9 @@ export class RunExecutionService {
 
         if (
           boundary.kind === 'nothing-pending' &&
-          (state.stopCause === 'compact' || automaticCompactionAtBoundary)
+          (state.stopCause === 'compact' || state.automaticCompactionAtBoundary)
         ) {
-          markCompactionDisabled();
+          state.markCompactionDisabled();
         }
 
         this.applyCompactionFailure({
@@ -4264,14 +3203,14 @@ export class RunExecutionService {
             boundary.kind === 'nothing-pending' &&
             boundary.compactionFailed === true &&
             state.stopCause !== 'compact' &&
-            !automaticCompactionAtBoundary
+            !state.automaticCompactionAtBoundary
               ? 'manual'
               : undefined,
           assistantPartCollector: state.collector,
           disableAutomaticCompaction,
         });
 
-        automaticCompactionAtBoundary = false;
+        state.clearAutomaticCompactionAtBoundary();
 
         if (boundary.kind === 'delivered') {
           await this.postTurnWork.afterAssistantTurn(
@@ -4279,7 +3218,7 @@ export class RunExecutionService {
             input.userId,
             closedTelemetry(boundary, telemetry),
           );
-          nextCall = () => startDelivered(boundary);
+          callState.setNextCall(() => startDelivered(boundary));
         }
 
         return boundary.kind;
@@ -4318,8 +3257,9 @@ export class RunExecutionService {
 
         mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
         state.resetInRunItems();
-        nextCall = () =>
-          callStream([...callMessages, ...produced.messages], segmentSteps);
+        callState.setNextCall(() =>
+          callStream([...callMessages, ...produced.messages], segmentSteps),
+        );
 
         return true;
       };
@@ -4336,13 +3276,15 @@ export class RunExecutionService {
         if (failure === undefined) return;
         const step = stepOffset + failure.step;
 
-        for (const [toolCallId, call] of openToolCalls) {
+        for (const [toolCallId, call] of tools.openCalls()) {
           if (call.origin !== undefined || call.step !== step) continue;
 
-          recordToolCompleted(
-            toolCallId,
-            call.toolName,
-            call.toolInput,
+          tools.recordCompleted(
+            {
+              toolCallId,
+              toolName: call.toolName,
+              input: call.toolInput,
+            },
             call.toolName === 'wait'
               ? FAILED_WAIT_RESULT
               : toolTerminationResult('failed', call.toolName),
@@ -4406,7 +3348,7 @@ export class RunExecutionService {
 
         // `settleOpenToolsAndDrain` settles the calls, drains their writes, and
         // settles the progress failure itself, so no separate pre-check here.
-        if (!(await settleOpenToolsAndDrain(status, assistantTelemetry)))
+        if (!(await termination.settleOpenAndDrain(status, assistantTelemetry)))
           return;
 
         const stored = modelRequestFailure(failure);
@@ -4467,7 +3409,7 @@ export class RunExecutionService {
 
         if (failure === undefined) return;
 
-        if (cause === 'delivery' || automaticCompactionAtBoundary) {
+        if (cause === 'delivery' || state.automaticCompactionAtBoundary) {
           state.recordStopCause(cause);
 
           const boundaryKind = await deliverAtBoundary(
@@ -4520,14 +3462,15 @@ export class RunExecutionService {
 
         mergeRetainedMedia(media.retainedMedia, produced.retainedMedia);
         state.resetInRunItems();
-        nextCall = () =>
+        callState.setNextCall(() =>
           callStream(
             [...callMessages, ...produced.messages],
             failure.step + 1,
             failure.failure.sends,
             false,
             { failure: failure.failure, cut },
-          );
+          ),
+        );
       };
 
       /** The one decision of a failed send, after its calls settled (D2/D4). */
@@ -4596,7 +3539,7 @@ export class RunExecutionService {
             request: state.quotaRequest,
             execution,
             awaiting,
-            ...(automaticCompactionAtBoundary && {
+            ...(state.automaticCompactionAtBoundary && {
               owedCompaction: OWED_AUTOMATIC_COMPACTION,
             }),
             parts: state.collector.parts(),
@@ -4620,7 +3563,7 @@ export class RunExecutionService {
         persistReasoning(reasoningDeltas.flush());
         persistDelta(deltas.flush());
         await state.deltaWrites;
-        await Promise.all(lateMcpWrites);
+        await Promise.all(tools.lateMcpWrites);
         const segmentSteps = stepBase + Math.max(callState.stepsStarted, 1);
 
         if (state.progressWriteFailed) {
@@ -4647,13 +3590,13 @@ export class RunExecutionService {
         const boundaryKind = await deliverAtBoundary(
           { finishReason: null, telemetry: closing },
           {
-            stoppedCalls: [...stoppedCalls],
+            stoppedCalls: [...tools.stoppedCalls],
             superseded: cut?.superseded,
           },
         );
 
         if (boundaryKind === 'nothing-pending') {
-          nextCall = () => {
+          callState.setNextCall(() => {
             // The settled calls carry their results, and the projection leaves
             // out the reasoning part the stop cut. The delivery wrote nothing,
             // so the cut this call ended still owes its event to the next
@@ -4678,7 +3621,7 @@ export class RunExecutionService {
               false,
               { cut },
             );
-          };
+          });
         } else if (boundaryKind === 'cancelled') {
           // The items stay pending; preserve explicit cancellation, and classify aborts.
           const status = input.abortSignal?.aborted
@@ -4722,7 +3665,7 @@ export class RunExecutionService {
           // Stop that lands while it is in flight cannot make the caller
           // settle the same step a second time.
           const delivered = await state.settleInterruptOnce(async () => {
-            await settleOnInterrupt();
+            await termination.settleOnInterrupt();
 
             if (input.abortSignal?.aborted) return false;
             await deliverInterrupt();
@@ -4848,7 +3791,7 @@ export class RunExecutionService {
             return;
           }
 
-          nextCall = async () => {
+          callState.setNextCall(async () => {
             const produced = projectStoredReplyParts(
               state.collector.parts().slice(partsBefore),
               {
@@ -4866,12 +3809,12 @@ export class RunExecutionService {
               superseded.retry,
               true,
             );
-          };
+          });
 
           return;
         } finally {
           state.endWorkspaceAttempt();
-          removeParentAbortListener();
+          termination.unwatchParentAbort();
           closeSegment();
         }
       };
@@ -4988,7 +3931,7 @@ export class RunExecutionService {
           stepsStarted: () => callState.stepsStarted,
           closeSegment,
           setNextCall: (next: AttemptRun['nextCall']) => {
-            nextCall = next;
+            callState.setNextCall(next);
           },
           responseMessages: async () => (await result.response).messages,
           deliverAtBoundary,
@@ -5057,7 +4000,7 @@ export class RunExecutionService {
           // generation path (today's pre-tool-loop behavior).
           ...(hasTools && {
             tools: toolSet,
-            onToolSet: (record) => toolAdditions.bindToolRecord(record),
+            onToolSet: (record) => toolRunner.bindToolRecord(record),
             // A continuation inside a segment gets what the earlier calls left.
             maxSteps:
               maxStepsPerRun === null
@@ -5097,9 +4040,9 @@ export class RunExecutionService {
           // refused, and copied to its `tool.requested` event and stored part
           // (design A7).
           onToolCallMetadata: (toolCallId, providerMetadata) => {
-            pendingToolMetadata.set(toolCallId, providerMetadata);
+            tools.holdProviderMetadata(toolCallId, providerMetadata);
           },
-          onToolCall: (toolCall) => requestToolCall(state, toolsPort, toolCall),
+          onToolCall: (toolCall) => requestToolCall(toolsPort, toolCall),
           onTextDelta: (text, partId, providerMetadata) =>
             streamTextDelta(state, deltaPorts, {
               text,
@@ -5113,15 +4056,14 @@ export class RunExecutionService {
               providerMetadata,
             }),
           onError: (event) =>
-            handleModelCallError(state, callbackDeps, call, event),
-          onFinish: (event) =>
-            finishModelCall(state, callbackDeps, call, event),
+            handleModelCallError(state, errorDeps, call, event),
+          onFinish: (event) => finishModelCall(state, finishDeps, call, event),
         });
 
-        return { result, nextCall: () => nextCall() };
+        return { result, nextCall: () => callState.nextCall() };
       } catch (error) {
         state.endWorkspaceAttempt();
-        removeParentAbortListener();
+        termination.unwatchParentAbort();
         closeSegment();
 
         // A synchronous throw can happen before stream callbacks exist, so
@@ -5199,35 +4141,42 @@ export class RunExecutionService {
 
     const toolsPort = {
       persistCutAnchor,
-      deferredWaitDeclaration: () => deferredWaitDeclaration,
-      deferredWaitCalls,
-      executeDeclaredTool: (
-        declaration: ModelToolDeclaration,
-        { input: toolInput, toolCallId }: ToolCallRecord,
-      ) => executeDeclaredTool(declaration, toolInput, toolCallId),
-      reserveToolRequest: (
-        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
-        options: { sdkRefusal?: SdkRefusal; intent?: string },
-      ) => {
-        reserveToolRequest(toolCallId, toolName, toolInput, options);
+      startDeferredWait: (call: ToolCallRecord) => {
+        toolRunner.startDeferredWait(call);
       },
-      emitToolRequested: (
-        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
-        permission: PermissionDecision | undefined,
-      ) => {
-        emitToolRequested(toolCallId, toolName, toolInput, permission);
-      },
-      recordToolCompleted: (
-        { toolCallId, toolName, input: toolInput }: ToolCallRecord,
+      recordRefusedCall: (
+        call: ToolCallRecord,
         result: ToolResult,
+        options: { sdkRefusal: SdkRefusal; intent: string | undefined },
       ) => {
-        recordToolCompleted(toolCallId, toolName, toolInput, result);
+        tools.recordRefusedCall(call, result, options);
       },
     };
 
-    const callbackDeps = {
+    const modelCallDeps = {
       input,
       attemptId,
+      buildAssistantTelemetry,
+      ...progressPort,
+    };
+
+    const callEndPort = {
+      attemptSettlement: this.attemptSettlement,
+      termination,
+    };
+
+    const finishRunPort = {
+      tenantDb: this.tenantDb,
+      runSettlement: this.runSettlement,
+      postTurnWork: this.postTurnWork,
+      compactionBoundary: this.compactionBoundary,
+      untitled,
+      recordQuotaRecovery,
+      suspendedByThisAttempt,
+      suspendPendingWait,
+    };
+
+    const finishContextPort = {
       effort,
       createdMessage,
       startDelivered,
@@ -5239,30 +4188,29 @@ export class RunExecutionService {
       media,
       prepared,
       attemptContext,
-      tenantDb: this.tenantDb,
-      runSettlement: this.runSettlement,
-      postTurnWork: this.postTurnWork,
-      compactionBoundary: this.compactionBoundary,
-      attemptSettlement: this.attemptSettlement,
+      stepOffset,
+    };
+
+    const errorRecoveryPort = {
       logger: this.logger,
       quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      untitled,
-      stepOffset,
-      deferredWaitCalls,
-      lateMcpWrites,
-      deltas,
-      reasoningDeltas,
-      buildAssistantTelemetry,
-      persistDelta,
-      persistReasoning,
-      recordQuotaRecovery,
-      settleOpenToolsAndDrain,
-      suspendedByThisAttempt,
-      suspendPendingWait,
-      removeParentAbortListener,
       trySwitchStreamFailure,
       settleErrorOutcome,
+    };
+
+    const finishDeps = {
+      ...modelCallDeps,
+      ...callEndPort,
+      ...finishRunPort,
+      ...finishContextPort,
+      tools,
       callStream,
+    };
+
+    const errorDeps = {
+      ...modelCallDeps,
+      ...callEndPort,
+      ...errorRecoveryPort,
     };
 
     return callStream(messages, 0, 0, attempt.quotaWake);
@@ -6032,63 +4980,6 @@ export class RunExecutionService {
       }
     });
   }
-}
-
-/**
- * Settle one model `read` of an unstored file against the message bound
- * (`media-attachments`): while its base64 fits what the reply already holds,
- * its entry stays and the result's part and event carry the bytes; past it, the
- * entry becomes the exceeded record, which the window latches at the limit, and
- * both carry `{ exceeded: true }`. Only a successful read keeps anything: a
- * cancelled or failed one names no marker, so its entry is dropped. A
- * system-origin read keeps its bytes in its own item, and every other call has
- * no entry, so neither records anything here.
- */
-function settleRetainedMedia(input: {
-  readonly retainedMedia: Map<string, RetainedMedia>;
-  readonly toolCallId: string;
-  readonly toolName: string;
-  readonly origin: ToolActivityOrigin | undefined;
-  readonly status: ToolResult['status'];
-  readonly used: number;
-}): RetainedSettlement {
-  const { retainedMedia, toolCallId, used } = input;
-
-  if (
-    input.toolName !== 'read' ||
-    input.origin !== undefined ||
-    input.status !== 'success'
-  ) {
-    return { used };
-  }
-
-  const entry = retainedMedia.get(toolCallId);
-
-  if (entry === undefined) return { used };
-  const settled = boundRetained(entry, used);
-
-  if (settled.record !== undefined && 'exceeded' in settled.record) {
-    retainedMedia.set(toolCallId, exceededEntry(entry));
-  }
-
-  return settled;
-}
-
-/**
- * The media reference a live `read` sends the model: its stored locator, or the
- * keyed marker of an unstored file, emitted only while this attempt holds the
- * entry its key names. A result without either is text alone.
- */
-function retainedReadRef(
-  retainedMedia: ReadonlyMap<string, RetainedMedia>,
-  toolCallId: string,
-  ref: ReadMediaRef | undefined,
-): ToolMediaRef | undefined {
-  if (ref === undefined || !isUnstoredMedia(ref)) return ref;
-
-  return retainedMedia.has(toolCallId)
-    ? { ...ref, key: toolCallId }
-    : undefined;
 }
 
 /**

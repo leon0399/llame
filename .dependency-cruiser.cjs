@@ -52,7 +52,7 @@ const TOOL_CODE = [
 // only shrinks: remove an edge when it is gone, and never add one. Move what
 // the core needs into the Tool contract instead.
 const KNOWN_CORE_TOOL_EDGES = {
-  "runs/run-execution.service.ts": [
+  "runs/execution/tool-termination.ts": [
     "tools/bash-limits.ts",
     "tools/bash-target.ts",
   ],
