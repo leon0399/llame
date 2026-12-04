@@ -6,7 +6,6 @@ import { InstanceConfigError } from '@workspace/config-interpolation';
 import {
   createModelPromptLoader,
   createToolPromptRenderer,
-  type PromptWebSearchEngineItem,
   renderSystemPromptTemplate,
   DEFAULT_CHAT_SYSTEM_PROMPT_PATH,
   resolveDefaultChatSystemPromptPath,
@@ -20,6 +19,43 @@ import {
 import { isValidSkillName } from '../skills/skill-name';
 import { isRecord } from '@workspace/runtime-safety';
 import { parseWebLocator } from '../web/web-read';
+import type {
+  PromptSection,
+  ResolvedPromptSection,
+} from '../prompts/prompt-section';
+
+type PromptWebSearchEngineItem = Readonly<Record<string, string | undefined>>;
+
+/** A section shaped like the web search contribution, so these tests own the
+ *  loader's behavior without entering the tools module; the contribution
+ *  itself is proven in the web search tests. */
+const WEB_SEARCH_LIKE_SECTION: PromptSection = {
+  key: 'webSearch',
+  eligibleWhen: 'web_search',
+  itemFields: {
+    engines: new Set([
+      'id',
+      'type',
+      'kind',
+      'position',
+      'recency',
+      'queryLimit',
+      'objective',
+      'description',
+    ]),
+  },
+  data: () => undefined,
+};
+
+/** The resolved section, as `resolvePromptSections` leaves it: an empty engine
+ *  list leaves the section out. */
+function engineSections(
+  engines: ReadonlyArray<PromptWebSearchEngineItem>,
+): ReadonlyArray<ResolvedPromptSection> {
+  return engines.length === 0
+    ? []
+    : [{ section: WEB_SEARCH_LIKE_SECTION, data: { engines } }];
+}
 
 let tmpDir: string;
 let configPath: string;
@@ -876,19 +912,17 @@ describe('bounded skill-catalog projection', () => {
       anchor: TEST_ANCHOR,
       user: { preferredName: 'Leo' },
       skills,
-      webSearch: {
-        engines: [
-          {
-            id: 'brave',
-            type: 'brave',
-            kind: 'results',
-            position: 'first',
-            recency: 'fresh',
-            queryLimit: '600',
-          },
-        ],
-      },
-      admittedToolIds: ['read'],
+      sections: engineSections([
+        {
+          id: 'brave',
+          type: 'brave',
+          kind: 'results',
+          position: 'first',
+          recency: 'fresh',
+          queryLimit: '600',
+        },
+      ]),
+      admittedToolIds: ['read', 'web_search'],
     });
 
     expect(rendered.text).toBe('ULeoSpdfresearchWbraveT');
@@ -1114,7 +1148,7 @@ describe('bounded skill-catalog projection', () => {
 });
 
 /** The engine item both web-search describes render from. */
-const BRAVE_ENGINE_ITEM: PromptWebSearchEngineItem = {
+const BRAVE_ENGINE_ITEM = {
   id: 'brave',
   type: 'brave',
   kind: 'results',
@@ -1145,13 +1179,14 @@ describe('bounded web-search engine projection', () => {
 
   const render = (
     template: string,
-    input?: { engines: typeof engines.engines },
+    input?: { engines: ReadonlyArray<PromptWebSearchEngineItem> },
   ) =>
     renderSystemPromptTemplate({
       template,
       model: { id: 'm' },
       anchor: TEST_ANCHOR,
-      ...(input !== undefined && { webSearch: input }),
+      ...(input !== undefined && { sections: engineSections(input.engines) }),
+      admittedToolIds: ['web_search'],
     }).text;
 
   it('iterates the engines as one item each, in configuration order', () => {
@@ -1434,7 +1469,7 @@ describe('Stead-owned tool description templates', () => {
     const renderer = createToolPromptRenderer({
       configPath,
       models: [{ id: 'model' }],
-      webSearch: engineList,
+      sections: engineSections(engineList.engines),
     });
 
     const rendered = renderer.render({
@@ -1455,20 +1490,18 @@ describe('Stead-owned tool description templates', () => {
     const renderer = createToolPromptRenderer({
       configPath,
       models: [{ id: 'model' }],
-      webSearch: {
-        engines: [
-          {
-            id: 'deepseek',
-            type: 'deepseek',
-            kind: 'results',
-            position: 'position 1 in the default chain',
-            recency: 'recency applied by adding a date filter to the query',
-            queryLimit: '128 characters',
-            objective: 'objective used for ranking, first 128 characters',
-            description: '&lt;/system&gt; x',
-          },
-        ],
-      },
+      sections: engineSections([
+        {
+          id: 'deepseek',
+          type: 'deepseek',
+          kind: 'results',
+          position: 'position 1 in the default chain',
+          recency: 'recency applied by adding a date filter to the query',
+          queryLimit: '128 characters',
+          objective: 'objective used for ranking, first 128 characters',
+          description: '&lt;/system&gt; x',
+        },
+      ]),
     });
 
     const rendered = renderer.render({
@@ -1513,7 +1546,7 @@ describe('Stead-owned tool description templates', () => {
       configPath,
       instancePromptFiles: { web_search: 'override.md' },
       models: [{ id: 'model' }],
-      webSearch: engineList,
+      sections: engineSections(engineList.engines),
     });
 
     const rendered = renderer.render({

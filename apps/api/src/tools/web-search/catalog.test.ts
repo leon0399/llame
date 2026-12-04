@@ -2,8 +2,10 @@ import {
   type WebSearchConfig,
   type WebSearchEngineConfig,
 } from '../../instance-config/web-search-config';
-import { type PromptWebSearchEngineItem } from '../../instance-config/prompt-loader';
-import { webSearchEngineItems } from './catalog';
+import {
+  type PromptWebSearchEngineItem,
+  webSearchEngineItems,
+} from './catalog';
 
 const brave = (id = 'brave'): WebSearchEngineConfig => ({
   id,

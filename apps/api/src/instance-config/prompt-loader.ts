@@ -22,13 +22,19 @@ import {
 } from '../prompts/template-engine';
 import { parseMcpToolId } from '@workspace/mcp-workspace';
 import { isToolId } from '../tools/tool-id';
+import { contributionsTo } from '../features/registry';
+import {
+  PROMPT_SECTION_POINT,
+  type PromptSection,
+  type PromptSectionItem,
+  type ResolvedPromptSection,
+} from '../prompts/prompt-section';
 import type {
   PromptSkillsInput,
   PromptUserInput,
   SystemPromptSource,
 } from '../models/model-catalog';
 import type { TemporalAnchor } from '../prompts/temporal-anchor';
-import type { WebSearchEngineConfig } from './web-search-config';
 
 export type { TemporalAnchor } from '../prompts/temporal-anchor';
 
@@ -55,8 +61,8 @@ export type ToolPromptRendererOptions = {
   configPath: string;
   instancePromptFiles?: ToolPromptFileMap;
   models?: ReadonlyArray<PromptModel>;
-  /** The boot-resolved engine list every tool description renders with. */
-  webSearch?: PromptWebSearchInput;
+  /** The boot-resolved sections every tool description renders with. */
+  sections?: ReadonlyArray<ResolvedPromptSection>;
   access?: PromptFileAccess;
 };
 
@@ -77,7 +83,7 @@ export const PROMPT_CONTEXT_PATHS: ReadonlyArray<string> = [
   'user.name',
   'user.email',
   // Temporal anchor — unconditional, server-computed. The first namespace that
-  // is always present; `context` stays out of PROMPT_GATE_KEYS deliberately.
+  // is always present; `context` stays out of the gate keys deliberately.
   'context.systemTime',
   'context.systemTimezone',
   // The skill catalog's omission count is a raw integer (system-provided-skills D4).
@@ -103,62 +109,50 @@ const SKILL_CATALOG_ITEM_FIELDS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The configured web-search engine vocabulary (extend-web-search D5). Each item
- * is a short set of fact phrases the web-search module builds from the resolved
- * configuration, so a template owns the wording around them; `objective` and
- * `description` are empty when the engine has none, which the projection turns
- * into an omission so `{{#if}}` can drop the clause.
- */
-export type PromptWebSearchEngineItem = {
-  readonly id: string;
-  readonly type: WebSearchEngineConfig['type'];
-  /** What the engine returns: results, a cited answer, or results and answers. */
-  readonly kind: 'results' | 'answer' | 'results with answers';
-  readonly position: string;
-  readonly recency: string;
-  readonly queryLimit: string;
-  /** Absent when the engine ignores `objective`. */
-  readonly objective?: string;
-  /** Absent when the operator sets none; its entry period is already gone. */
-  readonly description?: string;
-};
-
-/** The resolved `webSearch` projection; absent when no engine is configured. */
-export type PromptWebSearchInput = {
-  readonly engines: ReadonlyArray<PromptWebSearchEngineItem>;
-};
-
-/** The item vocabulary a `webSearch.engines` iteration may reference. */
-const WEB_SEARCH_ENGINE_ITEM_FIELDS: ReadonlySet<string> = new Set([
-  'id',
-  'type',
-  'kind',
-  'position',
-  'recency',
-  'queryLimit',
-  'objective',
-  'description',
-]);
-
-/**
  * Collections are declared with their complete item vocabulary. The same
  * segment-key discipline as scalar paths prevents bracketed paths from
  * spoofing a declared collection, while keeping later collection additions a
  * data change rather than a validator change.
  */
-const PROMPT_COLLECTION_ITEM_FIELDS: ReadonlyMap<
+const CORE_COLLECTION_ITEM_FIELDS: ReadonlyMap<
   string,
   ReadonlySet<string>
-> = new Map([
-  [toContextKey('skills.entries'), SKILL_CATALOG_ITEM_FIELDS],
-  [toContextKey('webSearch.engines'), WEB_SEARCH_ENGINE_ITEM_FIELDS],
-]);
+> = new Map([[toContextKey('skills.entries'), SKILL_CATALOG_ITEM_FIELDS]]);
 
-/** Paths valid only as a conditional's subject, never as output. */
-const PROMPT_GATE_KEYS: ReadonlySet<string> = new Set([
-  ...['user', 'user.personalization', 'skills', 'webSearch'].map(toContextKey),
-  ...PROMPT_COLLECTION_ITEM_FIELDS.keys(),
-]);
+/** Core paths valid only as a conditional's subject, never as output. */
+const CORE_GATE_KEYS: ReadonlySet<string> = new Set(
+  ['user', 'user.personalization', 'skills'].map(toContextKey),
+);
+
+/**
+ * The collections an iteration may select: the core ones and those the
+ * installed sections declare. Read at each validation, never at module load:
+ * the features install after this module loads.
+ */
+function promptCollectionItemFields(): ReadonlyMap<
+  string,
+  ReadonlySet<string>
+> {
+  const collections = new Map(CORE_COLLECTION_ITEM_FIELDS);
+
+  for (const { key, itemFields } of contributionsTo(PROMPT_SECTION_POINT)) {
+    for (const [collection, fields] of Object.entries(itemFields)) {
+      collections.set(toContextKey(`${key}.${collection}`), fields);
+    }
+  }
+
+  return collections;
+}
+
+/** The paths a conditional may test: core gates, each section's root key, and
+ *  every collection. */
+function promptGateKeys(): ReadonlySet<string> {
+  return new Set([
+    ...CORE_GATE_KEYS,
+    ...contributionsTo(PROMPT_SECTION_POINT).map(({ key }) => key),
+    ...promptCollectionItemFields().keys(),
+  ]);
+}
 
 /**
  * Tool predicate keys are validated as provider-safe exact ids without looking
@@ -203,7 +197,7 @@ export type RenderSystemPromptInput = {
   anchor: TemporalAnchor;
   user?: PromptUserInput;
   skills?: PromptSkillsInput;
-  webSearch?: PromptWebSearchInput;
+  sections?: ReadonlyArray<ResolvedPromptSection>;
   admittedToolIds?: ReadonlyArray<string>;
 };
 
@@ -215,7 +209,7 @@ export type RenderSystemPromptInput = {
  */
 export type ToolPromptRenderInput = Omit<
   RenderSystemPromptInput,
-  'template' | 'webSearch'
+  'template' | 'sections'
 > & {
   toolId: ToolPromptId;
 };
@@ -278,47 +272,59 @@ const PROBE_SKILLS: PromptSkillsInput = {
   omitted: 0,
 };
 
-// The engine list gates independently too: a template whose only content is
-// the list renders empty for a deployment without a `webSearch` section.
-const PROBE_WEB_SEARCH: PromptWebSearchInput = {
-  engines: [
-    {
-      id: 'probe',
-      type: 'brave',
-      kind: 'results',
-      position: 'probe',
-      recency: 'probe',
-      queryLimit: 'probe',
-      description: 'probe',
-    },
-  ],
-};
-
-/** Independent combinations of optional render context for boot probes. */
+/** One state of the independent optional gates a boot probe renders. */
 type PromptProbeGates = {
   readonly user?: PromptUserInput;
   readonly skills?: PromptSkillsInput;
-  readonly webSearch?: PromptWebSearchInput;
+  readonly sections: ReadonlyArray<ResolvedPromptSection>;
 };
 
-const SYSTEM_PROMPT_EMPTY_RENDER_PROBES: ReadonlyArray<PromptProbeGates> = [
-  {},
-  { user: PROBE_USER },
-  { skills: PROBE_SKILLS },
-  { webSearch: PROBE_WEB_SEARCH },
-  { user: PROBE_USER, skills: PROBE_SKILLS },
-  { user: PROBE_USER, webSearch: PROBE_WEB_SEARCH },
-  { skills: PROBE_SKILLS, webSearch: PROBE_WEB_SEARCH },
-  { user: PROBE_USER, skills: PROBE_SKILLS, webSearch: PROBE_WEB_SEARCH },
-];
+/** A section holding one placeholder item for each collection it declares, so
+ *  a contributor supplies no probe data of its own. */
+function probeSection(section: PromptSection): ResolvedPromptSection {
+  return {
+    section,
+    data: Object.fromEntries(
+      Object.entries(section.itemFields).map(([collection, fields]) => [
+        collection,
+        [Object.fromEntries([...fields].map((field) => [field, 'probe']))],
+      ]),
+    ),
+  };
+}
+
+/**
+ * The independent combinations of optional render context for boot probes:
+ * `user`, `skills`, and each installed section, each present or absent. A
+ * template whose only content is one gated region renders empty in the state
+ * without it. A fourth section doubles the probes (design P5).
+ */
+function emptyRenderProbes(): ReadonlyArray<PromptProbeGates> {
+  const gates: ReadonlyArray<(state: PromptProbeGates) => PromptProbeGates> = [
+    (state) => ({ ...state, user: PROBE_USER }),
+    (state) => ({ ...state, skills: PROBE_SKILLS }),
+    ...contributionsTo(PROMPT_SECTION_POINT).map(
+      (section) => (state: PromptProbeGates) => ({
+        ...state,
+        sections: [...state.sections, probeSection(section)],
+      }),
+    ),
+  ];
+
+  return gates.reduce<ReadonlyArray<PromptProbeGates>>(
+    (states, add) => states.flatMap((state) => [state, add(state)]),
+    [{ sections: [] }],
+  );
+}
 
 /**
  * Whether some gate state renders the template as whitespace alone under BOTH
  * probed tool memberships — no tools admitted and every tool the template
- * names. Such a state is one no attempt can serve, and it fails boot. Shared
- * by the system prompt and the tool descriptions: both render through this
- * projection, so the two must not disagree about which templates cannot be
- * served.
+ * names. Such a state is one no attempt can serve, and it fails boot. A state
+ * that holds a section also admits the section's tool in both memberships,
+ * because a present section implies an eligible tool. Shared by the system
+ * prompt and the tool descriptions: both render through this projection, so the
+ * two must not disagree about which templates cannot be served.
  */
 function rendersEmptyForSomeGateState(
   template: string,
@@ -329,7 +335,7 @@ function rendersEmptyForSomeGateState(
     toolPredicateIds.length === 0 ? [[]] : [[], toolPredicateIds];
 
   // user/skills probe empty, so an absent tool cannot be the reason.
-  return SYSTEM_PROMPT_EMPTY_RENDER_PROBES.some(({ user, skills, webSearch }) =>
+  return emptyRenderProbes().some(({ user, skills, sections }) =>
     toolProbeMemberships.every(
       (probeToolIds) =>
         renderSystemPromptTemplate({
@@ -338,8 +344,11 @@ function rendersEmptyForSomeGateState(
           anchor: PROBE_ANCHOR,
           user,
           skills,
-          webSearch,
-          admittedToolIds: probeToolIds,
+          sections,
+          admittedToolIds: [
+            ...probeToolIds,
+            ...sections.flatMap(({ section }) => section.eligibleWhen ?? []),
+          ],
         }).text.trim().length === 0,
     ),
   );
@@ -720,7 +729,7 @@ export function createToolPromptRenderer(
         model: input.model,
         anchor: input.anchor,
         user: input.user,
-        webSearch: options.webSearch,
+        sections: options.sections,
         admittedToolIds: input.admittedToolIds,
       });
     },
@@ -818,7 +827,7 @@ function assertPath(
         itemFields?.has(expression.parts[0]) === true
       : PROMPT_CONTEXT_KEYS.has(key) ||
         (position === 'conditional' &&
-          (PROMPT_GATE_KEYS.has(key) || toolPredicateId !== undefined)));
+          (promptGateKeys().has(key) || toolPredicateId !== undefined)));
 
   // `depth > 0` is `../`, which climbs out of the projected context.
   if (expression.depth > 0 || !permitted) {
@@ -851,7 +860,7 @@ function assertCollectionPath(
     );
   }
 
-  const itemFields = PROMPT_COLLECTION_ITEM_FIELDS.get(
+  const itemFields = promptCollectionItemFields().get(
     expression.parts.join('\0'),
   );
 
@@ -1163,36 +1172,60 @@ function skillsContext(skills: PromptSkillsInput | undefined) {
 }
 
 /**
- * Projects the resolved engine list independently of every other namespace, so
- * `{{#if webSearch}}` gates the whole section and an absent or empty
- * configuration renders no list at all.
- *
- * Every value arrives already neutralized — the web-search module applies the
- * tag sanitizer and the list-fence neutralization — so each one is wrapped
- * verbatim: escaping it again would render `&lt;` as `&amp;lt;`. The two
- * optional facts take `promptValue`'s identity neutralizer, whose omission rule
- * is what drops a `{{#if}}` clause it has nothing to say about.
+ * One contributed value, verbatim. A blank or absent value is omitted so its
+ * `{{#if}}` clause drops; anything else keeps its exact text, because a value
+ * such as an engine id is matched exactly later and trimming it would advertise
+ * an id the tool then rejects. A feature that wants an optional fact trimmed
+ * trims it before contributing it.
  */
-function webSearchContext(webSearch: PromptWebSearchInput | undefined) {
-  if (webSearch === undefined || webSearch.engines.length === 0) {
-    return undefined;
-  }
+function sectionValue(value: string | undefined): PromptSafeValue | undefined {
+  if (value === undefined || value.trim().length === 0) return undefined;
 
-  return {
-    engines: webSearch.engines.map((engine) => ({
-      id: promptSafeString(engine.id),
-      type: promptSafeString(engine.type),
-      kind: promptSafeString(engine.kind),
-      position: promptSafeString(engine.position),
-      recency: promptSafeString(engine.recency),
-      queryLimit: promptSafeString(engine.queryLimit),
-      // The identity neutralizer: these values reach the projection already
-      // neutralized, and `promptValue`'s omission rule is what makes an absent
-      // fact drop its `{{#if}}` clause.
-      objective: promptValue(engine.objective, (value) => value),
-      description: promptValue(engine.description, (value) => value),
-    })),
-  };
+  return promptSafeString(value);
+}
+
+/**
+ * Projects one installed section independently of every other namespace, so
+ * `{{#if <key>}}` gates the whole section.
+ *
+ * Every value arrives already neutralized by its feature, so each one is
+ * wrapped verbatim: escaping it again would render `&lt;` as `&amp;lt;`. Only
+ * the declared item fields are projected, and `promptValue`'s identity
+ * neutralizer supplies the omission rule that drops a `{{#if}}` clause an
+ * absent fact has nothing to say about.
+ */
+function sectionContext({ section, data }: ResolvedPromptSection) {
+  return Object.fromEntries(
+    Object.entries(section.itemFields).map(([collection, fields]) => [
+      collection,
+      (data[collection] ?? []).map((item) => sectionItemContext(item, fields)),
+    ]),
+  );
+}
+
+function sectionItemContext(
+  item: PromptSectionItem,
+  fields: ReadonlySet<string>,
+) {
+  return Object.fromEntries(
+    [...fields].map((field) => [field, sectionValue(item[field])]),
+  );
+}
+
+/** The sections an attempt renders: those whose tool, when they name one, is
+ *  admitted. A section without a tool renders whenever it has data. */
+function eligibleSectionContexts(
+  sections: ReadonlyArray<ResolvedPromptSection>,
+  admittedToolIds: ReadonlyArray<string>,
+) {
+  return Object.fromEntries(
+    sections.flatMap((resolved) =>
+      resolved.section.eligibleWhen === undefined ||
+      admittedToolIds.includes(resolved.section.eligibleWhen)
+        ? [[resolved.section.key, sectionContext(resolved)] as const]
+        : [],
+    ),
+  );
 }
 
 function projectToolPredicates(
@@ -1218,7 +1251,6 @@ type RenderPromptContext = {
   };
   user?: ReturnType<typeof userContext>;
   skills?: ReturnType<typeof skillsContext>;
-  webSearch?: ReturnType<typeof webSearchContext>;
   tools: Readonly<Record<string, boolean>>;
 };
 
@@ -1230,11 +1262,10 @@ type RenderPromptContext = {
 function promptContext(
   fields: Omit<RenderSystemPromptInput, 'template'>,
 ): RenderPromptContext {
-  const { model, anchor, user, skills, webSearch, admittedToolIds } = fields;
+  const { model, anchor, user, skills, sections, admittedToolIds } = fields;
 
   const projectedUser = userContext(user);
   const projectedSkills = skillsContext(skills);
-  const projectedWebSearch = webSearchContext(webSearch);
 
   const renderContext: RenderPromptContext = {
     model: {
@@ -1252,10 +1283,10 @@ function promptContext(
 
   if (projectedSkills !== undefined) renderContext.skills = projectedSkills;
 
-  if (projectedWebSearch !== undefined)
-    renderContext.webSearch = projectedWebSearch;
-
-  return renderContext;
+  return {
+    ...eligibleSectionContexts(sections ?? [], admittedToolIds ?? []),
+    ...renderContext,
+  };
 }
 
 function renderPrompt(

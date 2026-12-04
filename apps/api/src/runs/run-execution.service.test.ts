@@ -34,7 +34,6 @@ import { bashTool } from '../tools/bash';
 import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { BASH_SETTLEMENT_GRACE_MS } from '../tools/bash-limits';
-import { webSearchTool } from '../tools/web-search';
 import { fakeResolveSelection } from '../testing/fake-model-selection';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { createProtocolPeer } from '../testing/machine-protocol-peer';
@@ -298,6 +297,7 @@ import {
   KnowledgeFilesystemError,
 } from '../knowledge/knowledge-filesystem';
 import {
+  registeredTool,
   toolRegistry,
   registerTestOnlyTool,
   unregisterTestOnlyTool,
@@ -11739,6 +11739,11 @@ describe('RunExecutionService executeRun — tool loop', () => {
       ],
     };
 
+    const webSearchTool = registeredTool('web_search');
+
+    if (webSearchTool === undefined)
+      throw new Error('web_search is not installed');
+
     vi.spyOn(webSearchTool, 'execute').mockResolvedValue(result);
     const capturing = makeCapturingClient();
 
@@ -14128,6 +14133,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
           systemPromptTemplate:
             'Engines:{{#each webSearch.engines}} {{id}}{{/each}}',
         },
+        allowed: ['web_search'],
         webSearch,
       },
     );
@@ -14152,6 +14158,7 @@ describe('RunExecutionService executeRun — context preparation', () => {
           systemPromptTemplate:
             'Engines:{{#each webSearch.engines}} {{id}}{{/each}}',
         },
+        allowed: ['web_search'],
         webSearch,
       },
     );
@@ -14161,6 +14168,68 @@ describe('RunExecutionService executeRun — context preparation', () => {
     // Both template kinds read one boot-resolved collection.
     expect(capturing.streamOptions().system).toBe('Engines: brave exa');
   });
+
+  it('renders no engine region in the system prompt while web_search is not offered', async () => {
+    mockNormalExecutionRepositories();
+    const capturing = makeCapturingClient();
+
+    const execution = makeExecutionService(
+      capturing.client,
+      undefined,
+      undefined,
+      {
+        model: {
+          ...testModelEntry,
+          systemPromptTemplate:
+            'Engines:{{#if webSearch}}{{#each webSearch.engines}} {{id}}{{/each}}{{/if}}',
+        },
+        allowed: [],
+        webSearch,
+      },
+    );
+
+    await execution.service.executeRun(executionInput(capturing.client));
+
+    // The engines are configured, but the model cannot call the tool.
+    expect(capturing.streamOptions().tools?.['web_search']).toBeUndefined();
+    expect(capturing.streamOptions().system).toBe('Engines:');
+  });
+
+  it.each(['default', 'read-only', 'bypass'] as const)(
+    'keeps web_search and its engine region admitted in a %s Run',
+    async (permissionMode) => {
+      const spies = mockNormalExecutionRepositories();
+      spies.markStarted.mockResolvedValue({
+        ...run,
+        activeAttemptId: testAttemptId,
+        permissionMode,
+        followUpAction: null,
+        sourceRunId: null,
+      });
+      const capturing = makeCapturingClient();
+
+      const execution = makeExecutionService(
+        capturing.client,
+        undefined,
+        undefined,
+        {
+          model: {
+            ...testModelEntry,
+            systemPromptTemplate:
+              'Engines:{{#each webSearch.engines}} {{id}}{{/each}}',
+          },
+          allowed: ['web_search'],
+          permissionModes: ['default', 'read-only', 'bypass'],
+          webSearch,
+        },
+      );
+
+      await execution.service.executeRun(executionInput(capturing.client));
+
+      expect(capturing.streamOptions().tools?.['web_search']).toBeDefined();
+      expect(capturing.streamOptions().system).toBe('Engines: brave exa');
+    },
+  );
 
   it('declares no engine list on another Stead-owned tool', async () => {
     mockNormalExecutionRepositories();

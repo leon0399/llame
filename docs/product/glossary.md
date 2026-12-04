@@ -584,6 +584,12 @@ The content an import marker in an owner's message brings in before the first
 model request.
 _Avoid_: attachment, mention
 
+**Prompt section**:
+A root key of the prompt projection that a feature contributes, such as
+`webSearch`, with the collections and item fields a template may reference. It
+renders only while the tool it names is admitted.
+_Avoid_: prompt variable, template namespace
+
 **Skill**:
 A package of instructions, provided by the operator or a Workspace, that the
 assistant loads by name or on its own judgment.

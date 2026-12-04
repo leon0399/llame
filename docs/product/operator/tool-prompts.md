@@ -91,7 +91,8 @@ never be emitted as a value:
 - `skills` — true when the Chat's frozen skill catalog admits at least one
   skill. System-prompt templates only: a tool description never receives the
   catalog, so `{{#if skills}}` is always false there.
-- `webSearch` — true when the instance configures a `webSearch` section.
+- `webSearch` — true when the instance configures a `webSearch` section and
+  `web_search` is admitted on the current attempt.
 - `tools.<exact-id>` — tool membership for this attempt.
 
 `{{#if tools.read}}` is true exactly when that exact tool id is advertised on
@@ -156,8 +157,9 @@ Configured web search engines. `engines` runs only the ids it lists, in their or
 
 An override that does not iterate the collection declares no engine list; the
 `engines` input still accepts every configured id. `{{#if webSearch}}` is false
-when the instance has no `webSearch` section, so the whole region renders
-empty.
+when the instance has no `webSearch` section, and also when `web_search` is not
+admitted on the attempt, for example when `tools.permissions.web_search` is
+`false`. In both cases the whole region renders empty.
 
 ### Restrictions
 

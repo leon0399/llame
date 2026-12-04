@@ -6,7 +6,7 @@ import {
   type RawCitation,
   type RawResult,
 } from './chain';
-import { removalFor } from '../../testing/web-search-removal';
+import { removalFor } from './removal-fixture';
 import { createAggregateEngine, type AggregateChild } from './aggregate';
 import { createDeepseekEngine } from './deepseek';
 import { createParallelEngine } from './parallel';
