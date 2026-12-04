@@ -1328,6 +1328,53 @@ export const ExpandGrowsAndSendCollapses: Story = {
 };
 
 /**
+ * Collapsing while the expand animation still runs returns the field to its
+ * resting size. The animation overrides the field's height, so a measurement
+ * taken then reads the animated height, which exceeds `maxHeight`, and the
+ * clamped value stuck.
+ *
+ * @summary collapsing mid-animation returns to the resting height
+ */
+export const CollapseMidAnimationReturnsToResting: Story = {
+  tags: ["ai-generated"],
+  render: (args) => (
+    <TypingComposer
+      {...args}
+      initialInput={Array.from({ length: 6 }, (_, i) => `Line ${i + 1}`).join(
+        "\n",
+      )}
+    />
+  ),
+  play: async ({ canvas, userEvent }) => {
+    const textarea = canvas.getByRole<HTMLTextAreaElement>("textbox");
+
+    await afterResize();
+    const resting = textarea.offsetHeight;
+
+    // The bug needs a field that rests below `maxHeight` (164).
+    await expect(resting).toBeLessThan(164);
+
+    const toggle = canvas.getByRole("button", { name: "Expand the composer" });
+
+    await userEvent.click(toggle);
+
+    // Hold the expand part-way, past `maxHeight`, instead of racing its 200 ms.
+    const [animation] = textarea
+      .getAnimations()
+      .filter((candidate) => !(candidate instanceof CSSTransition));
+
+    if (animation === undefined) throw new Error("expected the expand");
+    animation.pause();
+    animation.currentTime = 150;
+    await expect(textarea.offsetHeight).toBeGreaterThan(164);
+
+    await userEvent.click(toggle);
+
+    await waitFor(() => expect(textarea.offsetHeight).toBe(resting));
+  },
+};
+
+/**
  * Queueing with Mod+Enter during a Run is a send too: the expanded field
  * returns to its resting size, as Send does.
  *

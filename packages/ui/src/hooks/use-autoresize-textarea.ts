@@ -19,6 +19,15 @@ function applyAutoResize(
   // restoring the offset, every keystroke past `maxHeight` jumps to the top.
   const scrollTop = textarea.scrollTop;
 
+  // A running animation overrides the inline `auto` below, so the box
+  // would be measured at its animated height, not its content's, and a clamp
+  // of that stale reading sticks. Cancelling it ends the animation; its
+  // owner has already captured the height it started from.
+  for (const animation of textarea.getAnimations()) {
+    // A CSS transition (focus ring, border) is not a resize.
+    if (!("transitionProperty" in animation)) animation.cancel();
+  }
+
   textarea.style.height = "auto";
 
   let scrollHeight = textarea.scrollHeight;
