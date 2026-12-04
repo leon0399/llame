@@ -363,6 +363,7 @@ import {
 import { AttemptState } from './execution/attempt-state';
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 import { AttemptModelSwitch } from './execution/attempt-model-switch';
+import { StepBoundary } from './execution/step-boundary';
 import { CallFailedSend } from './execution/call-failed-send';
 import type { CallStream, CallStreamOptions } from './execution/call-stream';
 import { ToolExecution, callAbortSignal } from './execution/tool-execution';
@@ -763,7 +764,7 @@ class DigestConsentWithdrawnError extends Error {
 function noop(): void {}
 
 /** What a step end finds, or nothing: the Run's own record decides (D3). */
-type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
+export type StepEndSignal = 'cancel' | 'delivery' | 'suspend' | undefined;
 
 /**
  * The decided cause of a failed step's boundary: the Run's own record, or the
@@ -2222,140 +2223,20 @@ export class RunExecutionService {
     const compactableRange =
       boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
 
-    const automaticCompactionDueAtBoundary = async (): Promise<boolean> => {
-      const projectedParts = state.collector
-        .parts()
-        .slice(state.step.resultStart);
-
-      return this.compactionTrigger.automaticCompactionDueAtBoundary({
-        hasBoundary:
-          state.step.toolsCompleted > 0 &&
-          !state.automaticCompactionDisabled &&
-          compactableRange,
-        replyParts: projectedParts,
-        // A failed send reports no usage, so the last receipt is an earlier
-        // request's and cannot measure this step's request (D4).
-        latestRequestContextTokens:
-          state.sendFailure === undefined
-            ? requestUsageReceipts.at(-1)?.inputTokens
-            : undefined,
-        requestMessages: state.step.boundaryMessages,
-        system,
-        toolDeclarations: prepared.toolDeclarations,
-        thresholdTokens: compactionThreshold,
-        client,
-        media,
-      });
-    };
-
-    const suspendedByThisAttempt = async (tx: Db): Promise<boolean> => {
-      const events = await new RunEventsRepository(tx).listByRunId(
-        input.runId,
-        input.userId,
-        { eventTypes: ['run.suspended'], attemptId, limit: 1 },
-      );
-
-      return events.length !== 0;
-    };
-
-    // The suspension belongs to this attempt even if a waker already queued
-    // or claimed the Run again.
-    const resolveStepEndSignal = async (): Promise<StepEndSignal> =>
-      retryRunTransaction(() =>
-        this.tenantDb.runAs(input.userId, async (tx) => {
-          if (await suspendedByThisAttempt(tx)) return 'suspend';
-
-          return new ChatDeliveriesRepository(tx).stepEndSignal({
-            runId: input.runId,
-            chatId: input.chatId,
-            userId: input.userId,
-          });
-        }),
-      );
-
-    /**
-     * The cause a step end records: the Run's own signal, or the compaction
-     * the step owes when nothing outranks it (D1/D4). A cancellation or
-     * suspension outranks the compaction, and a spent boundary leaves the
-     * cause undefined.
-     */
-    const resolveBoundaryCause = async (): Promise<FailedStepCause> => {
-      const signal = await resolveStepEndSignal();
-
-      if (
-        signal === 'cancel' ||
-        signal === 'suspend' ||
-        !(await automaticCompactionDueAtBoundary())
-      )
-        return signal;
-
-      state.recordAutomaticCompactionAtBoundary();
-
-      return signal ?? 'compact';
-    };
-
-    /**
-     * The boundary cause of a step whose send failed after a started call,
-     * decided once (D1/D4): the SDK asks `stopWhenExtra` after a started call
-     * settles, but a `wait` call has no output, so the loop ends without asking
-     * and `onFinish` computes the same cause here.
-     */
-    const resolveFailedStepBoundary = async (): Promise<FailedStepCause> => {
-      return state.settleFailedStepBoundary(resolveBoundaryCause);
-    };
-
-    const stopWhenExtra = async (): Promise<boolean> => {
-      // A failed step ends the SDK loop with its own cause: the delivery,
-      // cancellation, suspension, and compaction checks keep their shipped
-      // meaning, `stopCause` is left alone, and no quota recovery is recorded
-      // (the counts carry over, D1).
-      if (state.sendFailure !== undefined) {
-        state.recordFailedStepBoundary(await resolveBoundaryCause());
-
-        return true;
-      }
-
-      await progress.recordQuotaRecovery('completed');
-      state.recordStopCause(await resolveBoundaryCause());
-
-      return state.stopCause !== undefined;
-    };
-
-    const suspendPendingWait = async (
-      telemetry: AssistantTurnTelemetry,
-    ): Promise<'suspended' | 'cancelled' | 'ready'> => {
-      if (
-        !state.pendingWait ||
-        state.waitRequest === undefined ||
-        tools.isSettled(state.waitRequest.toolCallId)
-      )
-        return 'ready';
-
-      const request = state.waitRequest;
-      const open = tools.openCall(request.toolCallId);
-
-      const suspension = await this.runSuspension.waitService().suspend({
-        runId: input.runId,
-        chatId: input.chatId,
-        userId: input.userId,
-        attemptId,
-        ...request,
-        parts: state.collector.parts(),
-        steps: {
-          [request.toolCallId]:
-            open?.step ?? stepOffset + state.currentStepNumber,
-        },
-        telemetry,
-      });
-
-      if (suspension.kind === 'suspended') return 'suspended';
-
-      if (suspension.cause === 'cancelled') return 'cancelled';
-
-      await tools.completePendingWait(request, suspension.cause);
-
-      return 'ready';
-    };
+    const stepBoundary = new StepBoundary({
+      state,
+      progress,
+      tools,
+      input,
+      attemptId,
+      stepOffset,
+      execution,
+      requestUsageReceipts,
+      compactableRange,
+      tenantDb: this.tenantDb,
+      compactionTrigger: this.compactionTrigger,
+      runSuspension: this.runSuspension,
+    });
 
     const attemptModelSwitch = new AttemptModelSwitch({
       state,
@@ -2391,7 +2272,7 @@ export class RunExecutionService {
       runSuspension: this.runSuspension,
       buildAssistantTelemetry,
       applyFailedSendCut: attemptFailedSend.applyFailedSendCut,
-      resolveFailedStepBoundary,
+      resolveFailedStepBoundary: stepBoundary.resolveFailedStepBoundary,
       switchProviderFailure: attemptModelSwitch.switchProviderFailure,
       applyCompactionFailure: (failure) => {
         this.applyCompactionFailure({
@@ -2602,7 +2483,7 @@ export class RunExecutionService {
                       stepBudgetOffset -
                       wakeStepOffset,
                   ),
-            stopWhenExtra,
+            stopWhenExtra: stepBoundary.stopWhenExtra,
             onStepStart: (step) =>
               startModelStep(state, callState, stepStartPorts, step),
             // Fires once, the moment the model client disables tools for
@@ -2762,8 +2643,8 @@ export class RunExecutionService {
       compactionBoundary: this.compactionBoundary,
       untitled,
       recordQuotaRecovery: progress.recordQuotaRecovery,
-      suspendedByThisAttempt,
-      suspendPendingWait,
+      suspendedByThisAttempt: stepBoundary.suspendedByThisAttempt,
+      suspendPendingWait: stepBoundary.suspendPendingWait,
     };
 
     const finishContextPort = {
