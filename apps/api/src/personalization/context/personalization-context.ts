@@ -1,6 +1,6 @@
-import { type Personalization } from '../db/schema';
-import { type PromptUserInput } from '../models/model-catalog';
-import { type AccountIdentity } from './personalization-repository';
+import { type Personalization } from '../../db/schema';
+import { type PromptUserInput } from '../../models/model-catalog';
+import { type AccountIdentity } from '../profile/personalization-repository';
 
 /**
  * Whether this owner's account identity may render at all.

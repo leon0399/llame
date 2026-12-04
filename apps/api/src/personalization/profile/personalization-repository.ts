@@ -7,8 +7,8 @@
  */
 
 import { eq } from 'drizzle-orm';
-import { type Personalization, personalization, users } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+import { type Personalization, personalization, users } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 
 /** The account fields that per-user prompt context can render. */
 export type AccountIdentity = {

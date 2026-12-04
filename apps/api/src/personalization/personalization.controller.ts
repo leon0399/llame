@@ -13,7 +13,7 @@ import {
   toPersonalizationResponse,
   UpdatePersonalizationDto,
 } from './dto/personalization.dto';
-import { type PersonalizationUpdate } from './personalization-repository';
+import { type PersonalizationUpdate } from './profile/personalization-repository';
 import { PersonalizationService } from './personalization.service';
 
 // HTTP endpoints are safe to expose only because SessionAuthGuard derives the

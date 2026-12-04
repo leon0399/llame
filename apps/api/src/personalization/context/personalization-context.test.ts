@@ -1,4 +1,4 @@
-import { type Personalization } from '../db/schema';
+import { type Personalization } from '../../db/schema';
 import { resolvePromptUserInput } from './personalization-context';
 
 const profile = (

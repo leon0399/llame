@@ -7,7 +7,7 @@ import {
   ValidateIf,
 } from 'class-validator';
 import type { Personalization } from '../../db/schema';
-import { PERSONALIZATION_CAPS } from '../personalization.constants';
+import { PERSONALIZATION_CAPS } from '../profile/personalization.constants';
 
 /**
  * PATCH /api/v1/me/personalization — partial update of the caller's own
