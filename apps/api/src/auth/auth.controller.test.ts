@@ -11,7 +11,7 @@ import {
   type AuthUserDirectory,
 } from './auth.service';
 import { SESSION_COOKIE_NAME } from './constants';
-import { SessionTokenService } from './session-token.service';
+import { SessionTokenService } from './sessions/session-token.service';
 
 function responseWithClearCookie(
   clearCookie: Response['clearCookie'],

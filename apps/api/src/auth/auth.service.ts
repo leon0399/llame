@@ -17,9 +17,9 @@ import {
   SessionRevocationResponse,
   SessionsResponse,
 } from './dto/auth.responses';
-import { SessionTokenService } from './session-token.service';
+import { SessionTokenService } from './sessions/session-token.service';
 import { type SessionRecord, SessionsRepository } from './sessions.repository';
-import { PasswordService } from './password.service';
+import { PasswordService } from './passwords/password.service';
 import type { User } from '../db/schema';
 import { PublicUserResponse } from '../users/public-user.response';
 import { toPublicUser, UsersService } from '../users/users.service';

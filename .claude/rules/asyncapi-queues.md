@@ -2,7 +2,7 @@
 paths:
   # One brace-expanded entry: multi-entry lists did not match before Claude
   # Code 2.1.84 (https://github.com/anthropics/claude-code/issues/16853).
-  - "{apps/api/asyncapi.queues.yaml,apps/api/src/queue/**,apps/api/src/runs/run-queues.ts,apps/api/src/search/reindex/reindex-queues.ts,apps/api/src/auth/session-cleanup.service.ts,scripts/generate-asyncapi-module*.mjs}"
+  - "{apps/api/asyncapi.queues.yaml,apps/api/src/queue/**,apps/api/src/runs/run-queues.ts,apps/api/src/search/reindex/reindex-queues.ts,apps/api/src/auth/sessions/session-cleanup.service.ts,scripts/generate-asyncapi-module*.mjs}"
 ---
 
 # AsyncAPI job queues

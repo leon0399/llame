@@ -1,7 +1,4 @@
 [
-  "apps/api/src/auth/password.service.ts",
-  "apps/api/src/auth/session-cleanup.service.ts",
-  "apps/api/src/auth/session-token.service.ts",
   "apps/api/src/auth/sessions.repository.ts",
   "apps/api/src/chats/absorbed-message-count.ts",
   "apps/api/src/chats/assistant-completion.ts",

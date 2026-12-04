@@ -1,11 +1,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import type { Queue } from '../queue/queue';
-import type { Db } from '../db/tenant-db.service';
-import { SessionsRepository } from './sessions.repository';
-import { SESSION_IDLE_TTL_MS } from './constants';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import type { Queue } from '../../queue/queue';
+import type { Db } from '../../db/tenant-db.service';
+import { SessionsRepository } from '../sessions.repository';
+import { SESSION_IDLE_TTL_MS } from '../constants';
 import {
   SessionCleanupService,
   SESSIONS_CLEANUP_QUEUE,
