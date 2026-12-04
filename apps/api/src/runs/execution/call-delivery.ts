@@ -7,9 +7,11 @@ import { workerDeadAfterSeconds } from '../../jobs/worker-liveness';
 import { mergeRetainedMedia } from '../../media/attempt-media';
 import { boundaryStepBudgetUsed } from '../compaction-step-budget';
 import type {
-  CallStream,
+  AttemptRun,
+  ExecuteAttemptInput,
   ExecuteRunInput,
   FailedSendCut,
+  FailedStepCause,
   PreparedAttemptExecution,
   PreparedExecutionContext,
 } from '../run-execution.service';
@@ -31,6 +33,7 @@ import {
 } from './run-abort-classification';
 import type { AttemptSettlement } from './attempt-settlement.service';
 import type { AttemptState } from './attempt-state';
+import type { CallStream } from './call-stream';
 import type { CompactionBoundary } from './compaction-boundary.service';
 import type { PostTurnWork } from './post-turn-work.service';
 import type { ProgressLog } from './progress-log';
@@ -41,22 +44,28 @@ import type { CallState } from './step-state';
 import type { ToolLifecycle } from './tool-lifecycle';
 import type { ToolTermination } from './tool-termination';
 import type { TenantRunner } from '../../db/tenant-db.service';
+import type { Logger } from '@nestjs/common';
+import type { MessagePart } from '../../chats/context-builder';
+import type { ProviderFailure } from '../../models/provider-failure';
 import type { RunSuspension } from './run-suspension.service';
 
 /** What every call of one attempt shares. Built per attempt, never on the service. */
 export interface CallDeps {
   readonly state: AttemptState;
+  readonly attempt: ExecuteAttemptInput;
   readonly input: ExecuteRunInput;
   readonly attemptId: string;
   readonly effort: string | undefined;
+  readonly stepOffset: number;
   readonly execution: PreparedAttemptExecution;
   readonly progress: ProgressLog;
   readonly tools: ToolLifecycle;
   readonly termination: Pick<
     ToolTermination,
-    'unwatchParentAbort' | 'settleOnInterrupt'
+    'unwatchParentAbort' | 'settleOnInterrupt' | 'settleOpenAndDrain'
   >;
   readonly tenantDb: TenantRunner;
+  readonly logger: Pick<Logger, 'error'>;
   readonly instanceConfig: InstanceConfigReader;
   readonly compactionBoundary: CompactionBoundary;
   readonly postTurnWork: PostTurnWork;
@@ -69,6 +78,13 @@ export interface CallDeps {
     stepCount?: number,
   ) => AssistantTurnTelemetry;
   readonly applyFailedSendCut: () => Promise<FailedSendCut | undefined>;
+  readonly resolveFailedStepBoundary: () => Promise<FailedStepCause>;
+  readonly switchProviderFailure: (
+    failure: ProviderFailure,
+    parts: Array<MessagePart>,
+    superseded?: SupersededModelOutput,
+    afterCut?: boolean,
+  ) => Promise<AttemptRun | undefined>;
   readonly applyCompactionFailure: (
     failure: 'automatic' | 'manual' | undefined,
   ) => void;
@@ -421,13 +437,9 @@ export class CallDelivery {
 
       state.resetInRunItems();
 
-      return callStream(
-        [...callMessages, ...produced.messages],
-        segmentSteps,
-        0,
-        false,
-        { cut },
-      );
+      return callStream([...callMessages, ...produced.messages], segmentSteps, {
+        pendingFailedSend: { cut },
+      });
     });
   }
 

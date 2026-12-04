@@ -229,8 +229,10 @@ export class CallSendSettlement {
       return callStream(
         [...callMessages, ...produced.messages],
         state.currentStepNumber,
-        superseded.retry,
-        true,
+        {
+          requestRetriesUsed: superseded.retry,
+          skipInitialContextPreparation: true,
+        },
       );
     });
   }
