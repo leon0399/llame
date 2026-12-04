@@ -54,6 +54,8 @@ import {
   isInstructionsPart,
   isPromptImportsPart,
   isRegenerateNoticePart,
+} from "@/lib/services/chat/context-parts";
+import {
   isHostMessageMetadata,
   messageSeqFromMetadata,
   runIdFromMessageMetadata,

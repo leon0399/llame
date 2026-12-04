@@ -2,7 +2,7 @@
 
 import { BookOpenIcon } from "lucide-react";
 
-import type { InstructionsPayload } from "@/lib/services/chat/history";
+import type { InstructionsPayload } from "@/lib/services/chat/context-parts";
 
 import {
   ContextChipGroup,

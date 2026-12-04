@@ -5,7 +5,8 @@ import { ModelSwitchBoundary } from "@workspace/ui/components/custom/model-switc
 import { CompactionBoundary } from "./compaction-boundary";
 
 import type { AvailableModel } from "@/lib/services/models/queries";
-import { modelSwitchPart, type Compaction } from "@/lib/services/chat/history";
+import { modelSwitchPart } from "@/lib/services/chat/context-parts";
+import type { Compaction } from "@/lib/services/chat/history";
 import {
   FAILURE_LABELS,
   type ModelSwitchPayload,

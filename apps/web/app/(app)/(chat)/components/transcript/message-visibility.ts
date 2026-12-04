@@ -4,7 +4,7 @@ import { z } from "zod";
 import {
   isInstructionsPart,
   isPromptImportsPart,
-} from "@/lib/services/chat/history";
+} from "@/lib/services/chat/context-parts";
 
 import {
   groupAssistantParts,
