@@ -32,7 +32,7 @@ import { SshTransport } from '../ssh/ssh-transport.service';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
-import { type ModelMessage, type ToolSet } from 'ai';
+import { type ToolSet } from 'ai';
 
 import { compareCodePoints } from '../canonical-json';
 
@@ -339,6 +339,7 @@ import {
 } from './execution/run-abort-classification';
 import { AttemptState } from './execution/attempt-state';
 import { AttemptTelemetry } from './execution/attempt-telemetry';
+import { assembleCallPorts } from './execution/attempt-call-ports';
 import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
 import {
   buildToolContext,
@@ -374,7 +375,6 @@ import {
   refuseToolCall,
   requestToolCall,
 } from './execution/model-call-tool-calls';
-import type { ToolCallRecord } from './execution/model-call';
 import { CallState } from './execution/step-state';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
@@ -1780,10 +1780,10 @@ export class RunExecutionService {
       compactionDisabledAtStart,
     );
 
-    const { input, effort, attemptId, createdMessage } = attempt;
+    const { input, effort, attemptId } = attempt;
 
     const { client } = input;
-    const { system, messages, untitled, tools: executableTools } = prepared;
+    const { system, messages, tools: executableTools } = prepared;
 
     const boundExecutables = new Map<string, AttemptToolBinding>(
       executableTools.map(({ declaration, executor, server }) => [
@@ -2263,7 +2263,7 @@ export class RunExecutionService {
                   ),
             stopWhenExtra: stepBoundary.stopWhenExtra,
             onStepStart: (step) =>
-              startModelStep(state, callState, stepStartPorts, step),
+              startModelStep(state, callState, ports.stepStartPorts, step),
             // Fires once, the moment the model client disables tools for
             // the next step because maxStepsPerRun tool-requesting steps
             // already ran (D6) — record it as a distinct run event; the
@@ -2283,7 +2283,8 @@ export class RunExecutionService {
             // or schema-invalid args) — recorded for durability/UI
             // visibility (D3/D6 "recorded, non-fatal tool error"). No
             // 'tool.started' event: the call never genuinely ran.
-            onUnavailableToolCall: (event) => refuseToolCall(toolsPort, event),
+            onUnavailableToolCall: (event) =>
+              refuseToolCall(ports.toolsPort, event),
           }),
           // The call's opaque metadata, held before the call can execute or be
           // refused, and copied to its `tool.requested` event and stored part
@@ -2291,22 +2292,23 @@ export class RunExecutionService {
           onToolCallMetadata: (toolCallId, providerMetadata) => {
             tools.holdProviderMetadata(toolCallId, providerMetadata);
           },
-          onToolCall: (toolCall) => requestToolCall(toolsPort, toolCall),
+          onToolCall: (toolCall) => requestToolCall(ports.toolsPort, toolCall),
           onTextDelta: (text, partId, providerMetadata) =>
-            streamTextDelta(state, deltaPorts, {
+            streamTextDelta(state, ports.deltaPorts, {
               text,
               partId,
               providerMetadata,
             }),
           onReasoningDelta: (text, partId, providerMetadata) =>
-            streamReasoningDelta(state, deltaPorts, {
+            streamReasoningDelta(state, ports.deltaPorts, {
               text,
               partId,
               providerMetadata,
             }),
           onError: (event) =>
-            handleModelCallError(state, errorDeps, call, event),
-          onFinish: (event) => finishModelCall(state, finishDeps, call, event),
+            handleModelCallError(state, ports.errorDeps, call, event),
+          onFinish: (event) =>
+            finishModelCall(state, ports.finishDeps, call, event),
         });
 
         return { result, nextCall: () => callState.nextCall() };
@@ -2352,115 +2354,18 @@ export class RunExecutionService {
       }
     };
 
-    const progressPort = {
-      deltas: progress.deltas,
-      reasoningDeltas: progress.reasoningDeltas,
-      persistDelta: progress.persistDelta,
-      persistReasoning: progress.persistReasoning,
-    };
-
-    const telemetryPort = { buildAssistantTelemetry, noteOutputDelta };
-
-    const partsPort = {
-      stepOffset,
-      persistTextMetadata: progress.persistTextMetadata,
-      persistReasoningMetadata: progress.persistReasoningMetadata,
-    };
-
-    const stepContextPort = {
-      persistStepStartSequence: progress.persistStepStartSequence,
-      workspaceRoot,
+    const ports = assembleCallPorts({
+      callDeps,
+      noteOutputDelta,
+      toolRunner,
+      stepBoundary,
+      attemptFailedSend,
+      attemptModelSwitch,
       inRunProducer,
-      storeInRunSnapshot: (
-        parts: Array<MessagePart>,
-        superseded?: SupersededModelOutput,
-      ) => this.storeInRunSnapshot(input, attemptId, parts, superseded),
-      compactionStartedThisAttempt,
-      loadProgressCheckMedia: (progressMessages: Array<ModelMessage>) =>
-        loadMediaSizing(
-          progressMessages,
-          media,
-          mediaAdmissionContext(client, this.instanceConfig),
-        ),
-    };
-
-    const stepStartPorts = { ...progressPort, ...stepContextPort };
-
-    const deltaPorts = { ...progressPort, ...telemetryPort, ...partsPort };
-
-    const toolsPort = {
-      persistCutAnchor: attemptFailedSend.persistCutAnchor,
-      startDeferredWait: (call: ToolCallRecord) => {
-        toolRunner.startDeferredWait(call);
-      },
-      recordRefusedCall: (
-        call: ToolCallRecord,
-        result: ToolResult,
-        options: { sdkRefusal: SdkRefusal; intent: string | undefined },
-      ) => {
-        tools.recordRefusedCall(call, result, options);
-      },
-    };
-
-    const modelCallDeps = {
-      input,
-      attemptId,
-      buildAssistantTelemetry,
-      ...progressPort,
-    };
-
-    const callEndPort = {
-      attemptSettlement: this.attemptSettlement,
-      termination,
-    };
-
-    const finishRunPort = {
-      tenantDb: this.tenantDb,
-      runSettlement: this.runSettlement,
-      postTurnWork: this.postTurnWork,
-      compactionBoundary: this.compactionBoundary,
-      untitled,
-      recordQuotaRecovery: progress.recordQuotaRecovery,
-      suspendedByThisAttempt: stepBoundary.suspendedByThisAttempt,
-      suspendPendingWait: stepBoundary.suspendPendingWait,
-    };
-
-    const finishContextPort = {
-      effort,
-      createdMessage,
-      startDelivered,
-      stepBudgetOffset,
-      wakeStepOffset,
-      continued,
-      wakeCompaction,
-      workspaceRoot,
-      media,
-      prepared,
-      attemptContext,
-      stepOffset,
-    };
-
-    const errorRecoveryPort = {
-      logger: this.logger,
-      quotaWaitMaxSeconds: this.instanceConfig.config.runs.quotaWaitMaxSeconds,
-      trySwitchStreamFailure: attemptModelSwitch.trySwitchStreamFailure,
-      settleErrorOutcome: attemptFailedSend.settleErrorOutcome,
-    };
-
-    const finishDeps = {
-      ...modelCallDeps,
-      ...callEndPort,
-      ...finishRunPort,
-      ...finishContextPort,
-      tools,
+      storeInRunSnapshot: (parts, superseded) =>
+        this.storeInRunSnapshot(input, attemptId, parts, superseded),
       callStream,
-    };
-
-    const errorDeps = {
-      ...modelCallDeps,
-      ...callEndPort,
-      ...errorRecoveryPort,
-    };
+    });
 
     return callStream(messages, 0, {
       skipInitialContextPreparation: attempt.quotaWake,

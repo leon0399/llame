@@ -18,7 +18,7 @@ import type { CallEndPort, ModelCall, ModelCallDeps } from './model-call';
 
 /** How an errored call recovers: another model, a quota wait, or a failed Run. */
 export interface ErrorRecoveryPort {
-  readonly logger: Logger;
+  readonly logger: Pick<Logger, 'error'>;
   readonly quotaWaitMaxSeconds: number;
   readonly trySwitchStreamFailure: (
     error: unknown,
