@@ -9,7 +9,7 @@ import {
   buildHybridSearchQuery,
   RRF_DEFAULT_K,
   type HybridSearchResult,
-} from '../search/core';
+} from '../retrieval/fusion';
 import { EMBED_INPUT_VERSION } from '../search/embed-input-version';
 import {
   resolveSearchScopes,

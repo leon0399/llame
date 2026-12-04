@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CanonicalSearchMessage } from '../../search/chat';
-import type { HybridSearchResult } from '../../search/core';
+import type { HybridSearchResult } from '../../retrieval/fusion';
 import { buildSearchConversationsContentResult } from './search-conversation-content-result';
 
 const CHAT_ID = '00000000-0000-4000-8000-000000000001';

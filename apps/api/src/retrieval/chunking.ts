@@ -1,7 +1,7 @@
 import { codePointSafeCutIndex } from '@workspace/runtime-safety';
 
 /**
- * Corpus-agnostic chunking toolkit (search/core). Groups an ordered list of
+ * Corpus-agnostic chunking toolkit (retrieval). Groups an ordered list of
  * atomic items (for chat search: whole messages; for knowledge/RAG later:
  * document blocks) into character-budgeted, boundary-respecting chunks with
  * trailing overlap. Deterministic and pure — the same input always yields the

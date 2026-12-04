@@ -42,7 +42,7 @@ import {
   type EmbeddingBackend,
   type EmbeddingDocumentInput,
   type EmbeddingResult,
-} from './core';
+} from '../retrieval/embedding-backend';
 import { EmbeddingBackendError } from './openai-embedding-backend';
 import {
   EMBED_MAX_BATCHES_PER_JOB,

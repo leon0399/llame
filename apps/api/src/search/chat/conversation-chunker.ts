@@ -2,16 +2,12 @@ import {
   isImmutableEvidenceMessage,
   visibleMessageText,
 } from '../../chats/conversation-evidence';
-import {
-  chunkByCharBudget,
-  chunkContentHash,
-  cutTextAtBoundary,
-  normalizeForSearch,
-} from '../core';
+import { chunkByCharBudget, cutTextAtBoundary } from '../../retrieval/chunking';
+import { chunkContentHash, normalizeForSearch } from '../../retrieval/text';
 
 /**
  * Conversation chunker (search/chat) — the chat-corpus adapter over the generic
- * search/core toolkit. Turns an ordered chat transcript into contextual multi-
+ * retrieval toolkit. Turns an ordered chat transcript into contextual multi-
  * message chunks for the lexical projection (#195).
  *
  * Corpus-boundary policy (episodic memory = "what was said"): only the TEXT parts

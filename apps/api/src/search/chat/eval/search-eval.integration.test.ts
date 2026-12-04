@@ -19,7 +19,7 @@ import {
   ChatsRepository,
   MessagesRepository,
 } from '../../../chats/chats-repository';
-import { summarizeEval, type EvalQueryResult } from '../../core';
+import { summarizeEval, type EvalQueryResult } from '../../../retrieval/eval';
 import { resolveEvalEmbedBackend } from './resolve-eval-backend';
 import { SearchIndexService } from '../../search-index.service';
 import { CHUNK_MAX_CHARS } from '../conversation-chunker';

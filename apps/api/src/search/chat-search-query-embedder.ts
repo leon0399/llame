@@ -3,7 +3,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { CredentialResolver } from '../credential-store/credential-resolver';
 
-import { type EmbeddingBackend } from './core';
+import { type EmbeddingBackend } from '../retrieval/embedding-backend';
 import { createOpenAIEmbeddingBackend } from './openai-embedding-backend';
 import { resolveEmbeddingBackendConfig } from './search-embed.worker';
 

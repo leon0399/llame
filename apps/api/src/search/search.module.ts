@@ -30,7 +30,7 @@ import { SearchReindexWorker } from './reindex/search-reindex.worker';
  * so it reuses their owner-scoped reads without a module-level dependency or
  * cycle. Retrieval itself is NOT here — it lives in ChatsRepository.searchByOwner
  * (one search path, tool-calling D7) and only consumes the corpus-agnostic
- * search/core builder. SearchEmbedWorker builds its provider client directly
+ * retrieval builder. SearchEmbedWorker builds its provider client directly
  * from `@ai-sdk/openai` (design D15), so this stays a leaf even with a
  * network-calling consumer added — no ModelsModule import.
  */

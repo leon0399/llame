@@ -13,7 +13,7 @@ import {
   evaluateCanonicalLinePredicates,
   matchCanonicalSearchPreview,
 } from '../search/chat';
-import { type HybridSearchResult } from '../search/core';
+import { type HybridSearchResult } from '../retrieval/fusion';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import {
   buildSearchConversationsContentResult,

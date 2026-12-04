@@ -8,7 +8,7 @@ import {
   type CanonicalSearchPreviewPassage,
   type CanonicalSearchMessage,
 } from '../../search/chat';
-import type { HybridSearchResult } from '../../search/core';
+import type { HybridSearchResult } from '../../retrieval/fusion';
 import {
   conversationSourceCoordinatesSchema,
   type ConversationSourceCoordinates,

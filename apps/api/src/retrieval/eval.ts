@@ -1,5 +1,5 @@
 /**
- * Corpus-agnostic relevance metrics (search/core), consumed by the opt-in eval
+ * Corpus-agnostic relevance metrics (retrieval), consumed by the opt-in eval
  * harness. Pure functions over ranked result-id lists + the expected-relevant set
  * per query — no DB, no corpus knowledge.
  */
