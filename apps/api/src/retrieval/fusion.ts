@@ -1,7 +1,7 @@
 import { sql, type SQL } from 'drizzle-orm';
 
 /**
- * Reciprocal Rank Fusion (search/core) — the drift-prone relevance kernel, shared
+ * Reciprocal Rank Fusion (retrieval) — the drift-prone relevance kernel, shared
  * by every searchable corpus (chat search now; knowledge/RAG and curated memory
  * later) so the fusion math lives in exactly one place. Fuses independent ranked
  * candidate legs by RANK, never by mixing raw scores (cosine, ts_rank, and

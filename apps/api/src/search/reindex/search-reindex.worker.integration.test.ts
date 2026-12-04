@@ -29,7 +29,7 @@ import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { WorkerProfileService } from '../../instance-config/worker-profile.service';
 import { QUEUE } from '../../queue/queue';
 import { type UnknownRecord } from '@workspace/runtime-safety';
-import { type EmbeddingBackend } from '../core';
+import { type EmbeddingBackend } from '../../retrieval/embedding-backend';
 import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
 import { SearchEmbedWorker } from '../search-embed.worker';
 import { SearchIndexService } from '../search-index.service';

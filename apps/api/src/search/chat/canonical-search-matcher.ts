@@ -5,7 +5,7 @@ import {
   type ConversationLogicalLine,
 } from '../../chats/conversation-logical-lines';
 import type { Db } from '../../db/tenant-db.service';
-import { normalizeForSearch } from '../core/text';
+import { normalizeForSearch } from '../../retrieval/text';
 import type {
   CanonicalSearchMessage,
   HydratedCanonicalSearchDocument,

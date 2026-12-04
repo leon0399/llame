@@ -1,7 +1,7 @@
 /**
  * The corpus-agnostic embedding provider boundary (chat-search-embeddings,
- * design D8). `search/core` imports nothing corpus-specific (see
- * `search/core.ts`'s header) — this file declares only the interface and its
+ * design D8). `retrieval` imports nothing corpus-specific (see
+ * the chat-search-platform D10 decision) — this file declares only the interface and its
  * DI token; construction (resolving a `providers[]` connection, building the
  * `@ai-sdk/openai` client) is a later layer's job, kept out of `SearchModule`
  * to preserve its leaf-module constraint.

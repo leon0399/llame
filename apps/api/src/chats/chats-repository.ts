@@ -44,7 +44,8 @@ import { isCompletedAssistantTurn } from './assistant-completion';
 
 export { isCompletedAssistantTurn };
 
-import { normalizeForSearch, type HybridSearchResult } from '../search/core';
+import { type HybridSearchResult } from '../retrieval/fusion';
+import { normalizeForSearch } from '../retrieval/text';
 import type { SearchByOwnerOptions } from './chats-search-scope';
 import {
   buildChatSearchQuery,
@@ -371,7 +372,7 @@ export class ChatsRepository {
    * Phase 1 of #194 (#195): hybrid lexical retrieval over the derived
    * `search_chat_documents` projection — full-text (`simple` config) + trigram
    * (`word_similarity`) legs, plus a live title leg over `chats`, fused by
-   * Reciprocal Rank Fusion via the shared search/core builder (mandatory scope
+   * Reciprocal Rank Fusion via the shared retrieval builder (mandatory scope
    * predicate = fail-closed tenant isolation). Ordering is PURE RELEVANCE with a
    * recency + id tie-break (replacing the MVP's recency-first order). RLS
    * (chats_owner / search_chat_documents_owner, FORCE) is the tenant guard; the in-CTE

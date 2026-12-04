@@ -1,7 +1,7 @@
 /**
  * UTF-16 surrogate-pair-safe string cutting. Corpus- and feature-agnostic: any
  * code that cuts a string at a budget-derived index needs this, whether the
- * budget is a search chunk (`search/core/chunking.ts`) or a tool-result cap
+ * budget is a search chunk (`retrieval/chunking.ts`) or a tool-result cap
  * (`tools/result-truncation.ts`) — both used to carry their own copy of this
  * logic, which is exactly how a mid-pair-cut bug gets introduced twice. This
  * is the single source of truth; do not reimplement it locally.

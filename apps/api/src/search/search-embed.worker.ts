@@ -30,7 +30,7 @@ import {
   type EmbeddingBackend,
   type EmbeddingDocumentInput,
   type EmbeddingResult,
-} from './core';
+} from '../retrieval/embedding-backend';
 import {
   ensureBindingLedgerRow,
   findEmbeddingBinding,

@@ -4,7 +4,7 @@ import type { CredentialResolver } from '../../../credential-store/credential-re
 import { loadInstanceConfig } from '../../../instance-config/config-loader';
 import { createOpenAIEmbeddingBackend } from '../../openai-embedding-backend';
 import { resolveEmbeddingBackendConfig } from '../../search-embed.worker';
-import type { EmbeddingBackend } from '../../core/embedding-backend';
+import type { EmbeddingBackend } from '../../../retrieval/embedding-backend';
 
 export type EvalEmbedBackend = {
   backend: EmbeddingBackend;
