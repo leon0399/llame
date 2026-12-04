@@ -43,7 +43,7 @@ import { join } from "node:path";
 
 import { encode } from "gpt-tokenizer/encoding/o200k_base";
 
-import { renderBashText } from "../apps/api/src/tools/bash-contract.ts";
+import { renderBashText } from "../apps/api/src/tools/bash-result.ts";
 import {
   createFile,
   editFile,

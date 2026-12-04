@@ -447,7 +447,7 @@ sources admit `read` without admitting absolute-path host authority. See
 The API exposes the model-facing `bash` tool through the Rust Machine daemon's
 `proc.bash`/`JobService` path when `bash` is offered and
 `machines.default` is configured. The shared API contract and model-facing text
-live in `apps/api/src/tools/bash-contract.ts`. A command whose working directory
+live in `apps/api/src/jobs/bash-contract.ts` (execution contract) and `apps/api/src/tools/bash-result.ts` (text). A command whose working directory
 resolves on the process's `machines.local` Machine runs in the worker
 as `bash -c` under that Machine's OS user. A `machine://` `cwd` naming another
 Machine runs it through that Machine's daemon, and an `ssh://` `cwd` runs it on

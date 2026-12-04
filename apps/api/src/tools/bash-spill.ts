@@ -27,7 +27,7 @@ import type {
   BashKnownResult,
   BashResult,
   BashTimedOutResult,
-} from './bash-contract';
+} from '../jobs/bash-contract';
 import { loadPackagedTemplate } from '../prompts/template-engine';
 import {
   writeToolArtifact,
