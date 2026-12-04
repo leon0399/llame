@@ -411,9 +411,11 @@ export const RefusalOffersForce: Story = {
       [],
     );
     await userEvent.click(force.getByRole("button", { name: "Cancel" }));
-    await waitFor(() =>
-      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument(),
-    );
+    // Both overlays must be gone before the menu opens again.
+    await waitFor(() => {
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    });
     await expect(routes.filter((request) => request.includes("force"))).toEqual(
       [],
     );

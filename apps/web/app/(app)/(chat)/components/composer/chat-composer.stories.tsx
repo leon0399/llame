@@ -1238,6 +1238,16 @@ function expandedHeight() {
   return Math.round(viewport * 0.55);
 }
 
+/** Wait for the height animation an expand or collapse plays. The animated
+ *  height overrides the inline one, so a collapse that starts while it runs
+ *  has the auto-resize measure the in-flight height and keep it. Callers
+ *  have already seen the change land, so the animation exists. */
+async function afterHeightAnimation(textarea: HTMLTextAreaElement) {
+  await Promise.all(
+    textarea.getAnimations().map((animation) => animation.finished),
+  );
+}
+
 /**
  * A short message shows no expand toggle. Past five lines the toggle appears
  * over the input's top-right corner, and the text keeps clear of it: the
@@ -1317,6 +1327,7 @@ export const ExpandGrowsAndSendCollapses: Story = {
         Math.abs(textarea.offsetHeight - expandedHeight()),
       ).toBeLessThanOrEqual(2),
     );
+    await afterHeightAnimation(textarea);
     await expect(textarea.offsetHeight).toBeGreaterThan(resting);
 
     await userEvent.click(canvas.getByRole("button", { name: "Send message" }));
@@ -1406,6 +1417,7 @@ export const ExpandShortcutAtAnyLength: Story = {
         Math.abs(textarea.offsetHeight - expandedHeight()),
       ).toBeLessThanOrEqual(2),
     );
+    await afterHeightAnimation(textarea);
 
     await userEvent.keyboard("{Control>}{Shift>}E{/Shift}{/Control}");
     await waitFor(() =>
