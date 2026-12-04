@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, fn, screen, waitFor } from "storybook/test";
+import { expect, fn, screen, waitFor, within } from "storybook/test";
 
 import {
   Sidebar,
@@ -428,9 +428,32 @@ export const MachineOffline: Story = {
       failureReason: "host_key_mismatch",
     },
   },
-  play: async ({ canvas }) => {
-    await expect(canvas.getByText("Offline")).toBeVisible();
-    await expect(canvas.getByText("Host key does not match")).toBeVisible();
+  play: async ({ canvas, userEvent }) => {
+    const machine = canvas.getByRole("link", {
+      name: "devbox, Offline, Host key does not match",
+    });
+
+    await expect(within(machine).getByText("Offline")).toBeVisible();
+    await userEvent.hover(machine);
+    await waitFor(() =>
+      expect(
+        screen.getByText("Offline · Host key does not match"),
+      ).toBeVisible(),
+    );
+  },
+};
+
+export const MachineIdentityChanged: Story = {
+  tags: ["ai-generated"],
+  args: {
+    machineName: "ubuntu-16gb-hel1-2",
+    workspaceRoot: "machine://ubuntu-16gb-hel1-2/home/box/work/shop",
+    machine: {
+      ...onlineDevbox,
+      name: "ubuntu-16gb-hel1-2",
+      status: "offline",
+      failureReason: "identity_mismatch",
+    },
   },
 };
 
