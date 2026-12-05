@@ -1,9 +1,4 @@
 import {
-  reconcileArtifactFiles,
-  sweepArtifactDirectories,
-} from '../tools/artifacts';
-
-import {
   RunAbortRegistry,
   type RunSegmentRegistrar,
 } from './run-abort-registry';
@@ -62,7 +57,7 @@ import { ProviderFailure } from '../models/provider-failure';
 
 import type { SupersededModelOutput } from './superseded-output';
 
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
+import { MessagesRepository } from '../chats/chats-repository';
 
 import { type CompactionSet } from '../compaction/boundary-compaction';
 
@@ -81,10 +76,7 @@ import { resolveCompactionThreshold } from '../compaction/compaction';
 
 import { type RetainedMediaJson } from '../media/retained-media';
 
-import {
-  createRunMediaResolver,
-  type RunMediaResolver,
-} from '../media/media-descriptors';
+import { type RunMediaResolver } from '../media/media-descriptors';
 
 import {
   ChatSearchQueryEmbedder,
@@ -136,6 +128,8 @@ import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtim
 import { RunEventsRepository } from './runs-repository';
 
 import { loadAttemptStartFacts } from './execution/attempt-start-facts';
+
+import { prepareAttemptEnvironment } from './execution/attempt-environment';
 
 import {
   IN_RUN_CONTEXT_PRODUCER,
@@ -862,31 +856,6 @@ export class RunExecutionService {
     this.sshClient = sshTransport.client;
   }
 
-  /**
-   * Attempt start (D10): restore this Chat's artifact files before the first
-   * model request, and sweep the Chat directories no attempt touched for seven
-   * days. The sweep runs in the background so it never delays the attempt; it
-   * cannot reject. A failure here never fails the Run: Postgres still holds
-   * every artifact, and the next reconcile writes the files again.
-   */
-  private async restoreArtifactFiles(
-    input: ExecuteRunInput,
-    chat: Chat | undefined,
-  ): Promise<void> {
-    if (!this.systemReads.artifactHostFilesEnabled()) return;
-    void sweepArtifactDirectories();
-
-    if ((chat?.artifactSeq ?? 0) === 0) return;
-    await reconcileArtifactFiles({
-      tenantDb: this.tenantDb,
-      userId: input.userId,
-      chatId: input.chatId,
-      abortSignal: input.abortSignal,
-    }).catch((error: unknown) => {
-      this.logger.warn(`Artifact file reconcile failed: ${String(error)}`);
-    });
-  }
-
   settleTerminalRun(
     input: Parameters<RunSettlement['settleTerminalRun']>[0],
   ): ReturnType<RunSettlement['settleTerminalRun']> {
@@ -1251,72 +1220,30 @@ export class RunExecutionService {
       return { kind: 'delivered', attempt: deliveredWakeAttempt };
     const wakeCompaction = wakeAttempt === 'compact';
 
-    const workspaceChat = await this.tenantDb.runAs(input.userId, (tx) =>
-      new ChatsRepository(tx).findById(input.chatId, input.userId),
-    );
-
-    if (workspaceChat === undefined)
-      throw new Error(
-        `Chat ${input.chatId} was deleted before context preparation.`,
-      );
-
-    const workspacePreparation = await this.attemptWorkspace.prepareWorkspace(
-      input,
-      nativeDeliverySequence,
-      attemptId,
-      workspaceChat,
+    const environment = await prepareAttemptEnvironment(
+      {
+        tenantDb: this.tenantDb,
+        logger: this.logger,
+        attemptWorkspace: this.attemptWorkspace,
+        gitObservation: this.gitObservation,
+        skillActivation: this.skillActivation,
+        instructionFiles: this.instructionFiles,
+        systemReads: this.systemReads,
+      },
+      attempt,
       effectivePermissionMode,
+      continued,
     );
 
-    const workspaceRoot = createWorkspaceRootCell(workspacePreparation.root);
-
-    const gitObservation = this.gitObservation.startGitObservation(
-      input,
-      nativeDeliverySequence,
+    const {
+      workspaceChat,
       workspacePreparation,
       workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-    );
-
-    const workspaceMcpListing: WorkspaceMcpListingCell = {};
-
-    const boundWorkspaceMcpKey =
-      this.attemptWorkspace.workspaceMcpKey(workspacePreparation);
-
-    await this.restoreArtifactFiles(input, workspaceChat);
-
-    const workspaceMcpKey = await this.attemptWorkspace.startWorkspaceMcp(
-      input.chatId,
-      boundWorkspaceMcpKey,
-      effectivePermissionMode,
+      workspaceMcpKey,
       workspaceMcpListing,
-    );
-
-    const attemptDynamicResolver =
-      this.attemptWorkspace.attemptDynamicResolver(workspaceMcpKey);
-
-    const skillSelection = await this.skillActivation.activateMentionedSkills(
-      input,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-      continued !== undefined,
-    );
-
-    const media = createRunMediaResolver(this.tenantDb, input.userId);
-    await this.instructionFiles.resolvePromptImports({
-      input,
-      attemptId,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
       skillSelection,
-      detaching: workspacePreparation.detaching,
-      retainedMedia: media.retainedMedia,
-      followUp: continued !== undefined,
-    });
+      media,
+    } = environment;
 
     const { firstStep, quotaRequest: preparedQuotaRequest } =
       await this.prepareQuotaFirstStep({
@@ -1324,14 +1251,14 @@ export class RunExecutionService {
         attemptId,
         workspacePreparation,
         workspaceMcpKey,
-        dynamicResolver: attemptDynamicResolver,
+        dynamicResolver: environment.dynamicResolver,
         effectivePermissionMode,
         nativeDeliverySequence,
         workspaceRootCell: workspaceRoot,
         effort,
         media,
         continued,
-        gitObservation,
+        gitObservation: environment.gitObservation,
         firstSegment,
         wakeCompaction,
         quotaRequest,
