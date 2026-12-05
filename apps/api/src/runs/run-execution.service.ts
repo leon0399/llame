@@ -291,7 +291,7 @@ import {
   type ToolContextServices,
 } from './execution/attempt-tool-context';
 
-import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
+import { resumeBeforeDispatch } from './execution/attempt-quota-resume';
 
 import { AttemptFailedSend } from './execution/attempt-failed-send';
 
@@ -1475,7 +1475,6 @@ export class RunExecutionService {
       compactionDisabledAtStart,
       continued,
       effectivePermissionMode,
-      wakeCompaction,
       workspaceRoot,
       media,
       prepared,
@@ -1530,39 +1529,31 @@ export class RunExecutionService {
     // new ones stay separate in the reply it stores.
     const stepOffset = continueStepOffset(continued);
 
-    const wakeBoundary = await this.wakeBoundary.deliverWakeBoundary({
-      attempt,
-      execution,
-      replyParts: () => state.collector.parts(),
+    const progress = new ProgressLog({
+      state,
+      input,
+      attemptId,
+      tenantDb: this.tenantDb,
+      logger: this.logger,
     });
 
-    if (wakeCompaction && state.quotaRequest?.resumeAt === 'preDispatch')
-      state.clearQuotaRequest();
-
-    if (wakeCompaction) {
-      const resumedWake = await this.wakeBoundary.finishWakeCompactionBoundary({
-        boundary: wakeBoundary,
-        userId: input.userId,
-        runId: input.runId,
-        attemptId,
-        startDelivered,
+    const applyCompactionFailure = (
+      failure: 'automatic' | 'manual' | undefined,
+    ): void => {
+      this.applyCompactionFailure({
+        failure,
+        assistantPartCollector: state.collector,
+        disableAutomaticCompaction: progress.disableAutomaticCompaction,
       });
+    };
 
-      if (resumedWake !== undefined) return resumedWake;
-    }
-
-    this.applyCompactionFailure({
-      failure:
-        wakeBoundary?.kind === 'nothing-pending' &&
-        wakeBoundary.compactionFailed
-          ? 'manual'
-          : undefined,
-      assistantPartCollector: state.collector,
-      disableAutomaticCompaction: () => progress.disableAutomaticCompaction(),
-    });
-
-    const resumed = await resumeQuotaBoundary(
-      { wakeBoundary: this.wakeBoundary, state, telemetry },
+    const resumed = await resumeBeforeDispatch(
+      {
+        wakeBoundary: this.wakeBoundary,
+        state,
+        telemetry,
+        applyCompactionFailure,
+      },
       attempt,
       execution,
     );
@@ -1589,22 +1580,10 @@ export class RunExecutionService {
 
     if (dispatched !== undefined) return dispatched;
 
-    const progress = new ProgressLog({
-      state,
-      input,
-      attemptId,
-      tenantDb: this.tenantDb,
-      logger: this.logger,
-    });
-
     // The boundary summary a quota wake resumed failed without stopping the
     // Run: the target call below still runs, under the failure class the
     // original request carried.
-    this.applyCompactionFailure({
-      failure: resumed?.compactionFailure,
-      assistantPartCollector: state.collector,
-      disableAutomaticCompaction: progress.disableAutomaticCompaction,
-    });
+    applyCompactionFailure(resumed?.compactionFailure);
 
     const toolContext = buildToolContext(this.toolContextServices(), {
       attempt,
@@ -1767,13 +1746,7 @@ export class RunExecutionService {
       applyFailedSendCut: attemptFailedSend.applyFailedSendCut,
       resolveFailedStepBoundary: stepBoundary.resolveFailedStepBoundary,
       switchProviderFailure: attemptModelSwitch.switchProviderFailure,
-      applyCompactionFailure: (failure) => {
-        this.applyCompactionFailure({
-          failure,
-          assistantPartCollector: state.collector,
-          disableAutomaticCompaction: progress.disableAutomaticCompaction,
-        });
-      },
+      applyCompactionFailure,
     };
 
     const callStream = new AttemptCallStream({

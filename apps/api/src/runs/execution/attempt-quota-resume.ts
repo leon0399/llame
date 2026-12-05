@@ -103,3 +103,64 @@ export async function resumeQuotaBoundary(
 
   return resumed;
 }
+
+export interface PreDispatchResumeDeps {
+  readonly wakeBoundary: Pick<
+    WakeBoundary,
+    | 'deliverWakeBoundary'
+    | 'finishWakeCompactionBoundary'
+    | 'resumeQuotaAttempt'
+  >;
+  readonly state: AttemptState;
+  readonly telemetry: Pick<AttemptTelemetry, 'buildAssistantTelemetry'>;
+  readonly applyCompactionFailure: (
+    failure: 'automatic' | 'manual' | undefined,
+  ) => void;
+}
+
+/**
+ * Everything a woken attempt settles before its target request is dispatched:
+ * the wake boundary's pending items, the wake compaction it asked for, and a
+ * quota wake's interrupted boundary summary. Delivered when one of them hands
+ * the Run on, so the attempt never dispatches; otherwise the quota resume's
+ * outcome, whose compaction failure the dispatch step applies.
+ */
+export async function resumeBeforeDispatch(
+  deps: PreDispatchResumeDeps,
+  attempt: ExecuteAttemptInput,
+  execution: PreparedAttemptExecution,
+): Promise<QuotaResumeAttemptResult | undefined> {
+  const { wakeBoundary, state, applyCompactionFailure } = deps;
+  const { input, attemptId } = attempt;
+  const { wakeCompaction, startDelivered } = execution;
+
+  const boundary = await wakeBoundary.deliverWakeBoundary({
+    attempt,
+    execution,
+    replyParts: () => state.collector.parts(),
+  });
+
+  if (wakeCompaction && state.quotaRequest?.resumeAt === 'preDispatch')
+    state.clearQuotaRequest();
+
+  if (wakeCompaction) {
+    const resumedWake = await wakeBoundary.finishWakeCompactionBoundary({
+      boundary,
+      userId: input.userId,
+      runId: input.runId,
+      attemptId,
+      startDelivered,
+    });
+
+    if (resumedWake !== undefined)
+      return { kind: 'delivered', attempt: resumedWake };
+  }
+
+  applyCompactionFailure(
+    boundary?.kind === 'nothing-pending' && boundary.compactionFailed
+      ? 'manual'
+      : undefined,
+  );
+
+  return resumeQuotaBoundary(deps, attempt, execution);
+}
