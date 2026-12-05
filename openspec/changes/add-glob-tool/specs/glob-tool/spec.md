@@ -69,7 +69,12 @@ The tool MUST apply the `walk-policy` capability to each scope. It MUST include 
 
 ### Requirement: The glob group admits every scope before the walk
 
-The tool MUST use the scope admission model of `grep` with the `glob` permission group. It MUST evaluate the normalized directory scope before any filesystem probe. A rejection of any scope MUST reject the call before it walks any scope. The Machine root guard MUST still apply to every scope.
+The tool MUST use the scope admission model of `grep` with the `glob` permission group. It MUST evaluate the normalized directory scope before any filesystem probe. A rejection of any scope MUST reject the call before it walks any scope. The Machine root guard MUST still apply to every scope. The walk MUST NOT follow a symbolic link in the scope or its ancestors.
+
+#### Scenario: An admitted alias cannot redirect the walk
+
+- **WHEN** an admitted scope names a link to a different directory in the same registered root
+- **THEN** the daemon does not walk the target
 
 #### Scenario: A later denial prevents all walks
 
@@ -79,7 +84,7 @@ The tool MUST use the scope admission model of `grep` with the `glob` permission
 
 ### Requirement: Each result is one admitted read locator
 
-The tool MUST return only matching regular files and directories below a scope. It MUST check the `read` group on the canonical locator before disclosure. It MUST NOT disclose a refused path or its refusal count in a result, artifact, or rank request. It MUST emit each locator at most once. It MUST omit any entry that it cannot represent as a locator for the same entry.
+The tool MUST return only matching regular files and directories below a scope. It MUST check the `read` group on the canonical locator before disclosure. It MUST NOT disclose a refused path or its refusal count in a result, artifact, or rank request. It MUST emit each locator at most once. It MUST omit any entry that it cannot represent as a locator for the same entry. A subsequent directory listing MUST use the existing `read` contract.
 
 #### Scenario: An encoded name keeps its identity
 
@@ -112,9 +117,19 @@ The tool MUST use finite time, entry, and result budgets across all scopes. It M
 - **WHEN** the entry budget stops the walk before it finds a match
 - **THEN** the result identifies the entry bound and states that the walk is incomplete
 
+### Requirement: The result budget counts distinct admitted entries
+
+The tool MUST count every examined entry against traversal work. Only distinct admitted locators MUST count against the result budget. A full result budget MUST NOT mark a walk incomplete unless another admitted locator does not fit.
+
+#### Scenario: Refused paths do not consume the result budget
+
+- **WHEN** the walk finds two refused paths before a permitted path and the result budget permits one entry
+- **THEN** the tool returns the permitted path
+- **AND** the walk can finish as complete
+
 ### Requirement: Only an ended walk can be complete
 
-The tool MUST report a complete walk only after it confirms completion of every scope. If an admitted scope fails or a subtree cannot be read, it MUST keep collected results and report an incomplete walk. It MUST NOT expose an unchecked path in diagnostics. After an execution failure, it MUST NOT start another scope. An explicit Run cancellation follows the tool runtime's cancellation contract.
+The tool MUST report a complete walk only after it confirms completion of every scope. A scope failure, unreadable subtree, or invalid Machine response MUST stop the walk. The tool MUST keep admitted results and report an incomplete walk. Diagnostics MUST NOT expose an unchecked path. An explicit Run cancellation follows the tool runtime's cancellation contract.
 
 #### Scenario: The second Machine disconnects before its terminal response
 
@@ -125,8 +140,9 @@ The tool MUST report a complete walk only after it confirms completion of every 
 
 #### Scenario: An unreadable subtree prevents a complete empty result
 
-- **WHEN** the Machine cannot list a subtree and finds no matches
-- **THEN** the result reports an incomplete walk and does not name a refused path
+- **WHEN** the Machine cannot list `b/` and later paths hold matches
+- **THEN** the tool preserves earlier results and does not examine later paths
+- **AND** it reports an incomplete walk without an unchecked path
 
 ### Requirement: An artifact preserves the collected result
 
@@ -164,7 +180,7 @@ The tool MUST apply the installation's protected-value rules to names, pattern, 
 
 ### Requirement: One order applies to both result forms
 
-The tool MUST use the same final order in the inline result and the artifact.
+The tool MUST use the same final order in the inline result and the artifact. The inline entries MUST be the longest prefix that fits after the tool reserves space for status and continuation. The prefix can hold zero entries.
 
 #### Scenario: An objective changes the inline head
 
