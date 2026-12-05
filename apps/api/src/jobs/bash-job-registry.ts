@@ -355,12 +355,14 @@ export class BashJobRegistry implements OnModuleInit {
           await this.connector.jobsClient(machineName);
 
         const controller = new AbortController();
+        const watchOptions = callOptions({ signal: controller.signal });
+
+        // The watch lives as long as the session; the per-request budget would
+        // end it every 30 seconds and force a reconnect with a full snapshot.
+        delete watchOptions.timeoutMs;
 
         const consume = async () => {
-          for await (const response of client.watchJobs(
-            {},
-            callOptions({ signal: controller.signal }),
-          )) {
+          for await (const response of client.watchJobs({}, watchOptions)) {
             if (response.event.case !== 'job') continue;
             const job = response.event.value;
             await this.observe(instanceId, client, callOptions, job);

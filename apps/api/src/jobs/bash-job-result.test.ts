@@ -23,7 +23,11 @@ import {
 } from '@workspace/machine-protocol';
 import type { ChatJob } from '../db/schema';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import type { MachineSessionEnd } from '../machines/machine-session';
+import {
+  DEFAULT_REQUEST_BUDGET_MS,
+  MachineSession,
+  type MachineSessionEnd,
+} from '../machines/machine-session';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachineUnavailableError } from '../machines/machine-session-errors';
 import { BashJobRegistry } from './bash-job-registry';
@@ -659,4 +663,49 @@ describe('BashJobRegistry result retention', () => {
   });
 
   afterEach(() => vi.restoreAllMocks());
+});
+
+describe('BashJobRegistry Machine watch', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('keeps one jobs watch open past the per-request budget', async () => {
+    vi.useFakeTimers();
+    let watches = 0;
+
+    const rpc = createRouterTransport((router) => {
+      router.service(JobService, {
+        async *watchJobs(_request, context) {
+          watches += 1;
+          const aborted = Promise.withResolvers<void>();
+          context.signal.addEventListener('abort', () => aborted.resolve(), {
+            once: true,
+          });
+          await aborted.promise;
+          yield* [];
+        },
+      });
+    });
+
+    const machines = connector();
+    vi.spyOn(machines, 'names').mockReturnValue([row.machineName]);
+    vi.spyOn(machines, 'jobsClient').mockResolvedValue({
+      client: createClient(JobService, rpc),
+      callOptions: (options) => MachineSession.prototype.callOptions(options),
+      ended: new Promise<never>(() => undefined),
+      instanceId: row.daemonInstanceId,
+    });
+
+    const bashJobs = registry(undefined, machines);
+    bashJobs.onModuleInit();
+
+    try {
+      await vi.advanceTimersByTimeAsync(DEFAULT_REQUEST_BUDGET_MS + 5000);
+      expect(watches).toBe(1);
+    } finally {
+      await bashJobs.shutdown();
+    }
+  });
 });
