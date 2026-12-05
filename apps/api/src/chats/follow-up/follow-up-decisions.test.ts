@@ -1,12 +1,12 @@
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Message, type Run } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type SystemModelCatalogEntry } from '../models/model-catalog';
-import { NextCandidateUnavailableError } from '../models/models.service';
-import { RunsRepository } from '../runs/runs-repository';
-import { MessagesRepository } from './chats-repository';
+import { type Message, type Run } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type SystemModelCatalogEntry } from '../../models/model-catalog';
+import { NextCandidateUnavailableError } from '../../models/models.service';
+import { RunsRepository } from '../../runs/runs-repository';
+import { MessagesRepository } from '../chats-repository';
 import { continueNextDecision } from './follow-up-decisions';
 
 const now = new Date('2026-11-23T13:00:00.000Z');

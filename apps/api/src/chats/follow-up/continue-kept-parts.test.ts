@@ -4,7 +4,7 @@
  * parts are built from the same producers a live Run uses.
  */
 
-import { createContextItemPart } from './context-item';
+import { createContextItemPart } from '../context-item';
 import { continueKeptParts, isSettledToolPart } from './continue-kept-parts';
 
 const runId = '11111111-1111-4111-8111-111111111111';

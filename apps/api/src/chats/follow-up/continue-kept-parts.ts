@@ -15,8 +15,8 @@
 
 import { isRecord, isString } from '@workspace/runtime-safety';
 
-import { isContextItemPart } from './context-item';
-import { TOOL_PART_PREFIX } from './tool-observation-part';
+import { isContextItemPart } from '../context-item';
+import { TOOL_PART_PREFIX } from '../tool-observation-part';
 
 /** A stored tool part that holds its result, success or error. */
 export type SettledToolPart = {

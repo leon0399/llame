@@ -27,7 +27,7 @@ import {
 import { waitFor } from '../testing/support';
 import { MessagesRepository } from './chats-repository';
 import { type MessagePart } from './context-builder';
-import { continueKeptParts } from './continue-kept-parts';
+import { continueKeptParts } from './follow-up/continue-kept-parts';
 import { continuedCallSteps, withKeptSteps } from './continue-projection';
 import { createRunForMessage } from './run-creation';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';

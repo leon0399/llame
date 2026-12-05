@@ -11,30 +11,33 @@ import { ConflictException, HttpException } from '@nestjs/common';
 
 import { isRecord } from '@workspace/runtime-safety';
 
-import { type Message, type Run, type RunStatus } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type NextCandidate } from '../models/model-selection';
+import { type Message, type Run, type RunStatus } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type NextCandidate } from '../../models/model-selection';
 import {
   EffortNotAvailableError,
   ModelNotAvailableError,
   NextCandidateUnavailableError,
   type ModelSelectionValidator,
-} from '../models/models.service';
-import { isCompletedAssistantTurn } from './messages/assistant-completion';
-import { MessagesRepository } from './chats-repository';
+} from '../../models/models.service';
+import { isCompletedAssistantTurn } from '../messages/assistant-completion';
+import { MessagesRepository } from '../chats-repository';
 import { continueKeptParts } from './continue-kept-parts';
-import { isContextItemPart } from './context-item';
-import { type MessagePart } from './context-builder';
-import { discardsNonReadOnlyCall } from './regenerate-notice';
+import { isContextItemPart } from '../context-item';
+import { type MessagePart } from '../context-builder';
+import { discardsNonReadOnlyCall } from '../regenerate-notice';
 import {
   continueStateFromEvents,
   continuedCallSteps,
   withKeptSteps,
   type KeptStepNumbers,
-} from './continue-projection';
-import { type FollowUpRunInput } from './run-creation';
-import { isTerminalRunStatus } from '../runs/run-status';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
+} from '../continue-projection';
+import { type FollowUpRunInput } from '../run-creation';
+import { isTerminalRunStatus } from '../../runs/run-status';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
 
 /** The terminal statuses a Continue Run resumes from. */
 const CONTINUABLE_RUN_STATUSES: ReadonlyArray<RunStatus> = [

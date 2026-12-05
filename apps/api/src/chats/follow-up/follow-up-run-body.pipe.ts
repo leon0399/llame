@@ -9,7 +9,7 @@ import { isRecord } from '@workspace/runtime-safety';
 import {
   ContinueFollowUpRunDto,
   RegenerateFollowUpRunDto,
-} from './dto/follow-up-run.dto';
+} from '../dto/follow-up-run.dto';
 
 /**
  * The follow-up body is a discriminated union on `action`, and a union type

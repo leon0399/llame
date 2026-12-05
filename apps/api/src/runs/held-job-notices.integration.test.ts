@@ -1,6 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { newChatJob } from '../testing/chat-job-rows';
-import { FollowUpAdmissionService } from '../chats/follow-up-admission.service';
+import { FollowUpAdmissionService } from '../chats/follow-up/follow-up-admission.service';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { MediaService } from '../media/media.service';

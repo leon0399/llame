@@ -22,7 +22,7 @@ import { ChatCreationController } from './chat-creation.controller';
 import { ChatCreationService } from './creation/chat-creation.service';
 import { ChatCreationWorkspace } from './creation/chat-creation-workspace';
 import { ChatLoopService } from './sending/chat-loop.service';
-import { FollowUpAdmissionService } from './follow-up-admission.service';
+import { FollowUpAdmissionService } from './follow-up/follow-up-admission.service';
 import { ChatsController } from './chats.controller';
 import { ChatsService } from './chats.service';
 import { MeRunsController } from './me-runs.controller';

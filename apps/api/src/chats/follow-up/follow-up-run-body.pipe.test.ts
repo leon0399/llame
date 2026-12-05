@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ContinueFollowUpRunDto,
   RegenerateFollowUpRunDto,
-} from './dto/follow-up-run.dto';
+} from '../dto/follow-up-run.dto';
 import { FollowUpRunBodyPipe } from './follow-up-run-body.pipe';
 
 /** What the global pipe hands a route-scoped pipe for a union-typed body. */

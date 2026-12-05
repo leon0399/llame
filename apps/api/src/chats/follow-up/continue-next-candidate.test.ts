@@ -1,14 +1,17 @@
 import { type MockInstance } from 'vitest';
 
-import { asDouble } from '../testing/support';
+import { asDouble } from '../../testing/support';
 
-import { type Chat, type Message, type Run } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import type { SystemModelCatalogEntry } from '../models/model-catalog';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type NextCandidate } from '../models/model-selection';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { type Chat, type Message, type Run } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import type { SystemModelCatalogEntry } from '../../models/model-catalog';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { type NextCandidate } from '../../models/model-selection';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import { type ContinueNextDecision } from './follow-up-decisions';
 import { openContinueNextCandidate } from './continue-next-candidate';
 

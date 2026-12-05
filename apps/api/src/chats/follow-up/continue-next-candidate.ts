@@ -12,26 +12,29 @@ import { randomUUID } from 'node:crypto';
 
 import { isNumber, isRecord } from '@workspace/runtime-safety';
 
-import { type Chat, type Message, type Run } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { type SystemModelCatalogEntry } from '../models/model-catalog';
+import { type Chat, type Message, type Run } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { type SystemModelCatalogEntry } from '../../models/model-catalog';
 import {
   effortAfterSwitch,
   revertAtFor,
   type FailureTiming,
-} from '../models/model-selection';
-import { FAILURE_CLASSES, type FailureClass } from '../models/provider-failure';
-import { storeDeliveredMessage } from '../runs/segment-delivery-close';
+} from '../../models/model-selection';
+import {
+  FAILURE_CLASSES,
+  type FailureClass,
+} from '../../models/provider-failure';
+import { storeDeliveredMessage } from '../../runs/segment-delivery-close';
 import {
   createModelChangeItem,
   type ModelChangeModel,
-} from './context-item-producers';
+} from '../context-item-producers';
 import { type ContinueNextDecision } from './follow-up-decisions';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { createRunForMessage } from './run-creation';
-import { recordOwnerSwitch } from './selection-update';
-import type { PermissionMode } from '../db/schema/permission-mode';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
+import { createRunForMessage } from '../run-creation';
+import { recordOwnerSwitch } from '../selection-update';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 /** The opened turn: the host message's Run, its message, and its model. */
 export type ContinueNextOutcome = {

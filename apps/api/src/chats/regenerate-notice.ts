@@ -13,7 +13,7 @@ import { isRecord } from '@workspace/runtime-safety';
 
 import { toolRegistry } from '../tools/registry';
 import { loadPackagedTemplate } from '../prompts/template-engine';
-import { isSettledToolPart } from './continue-kept-parts';
+import { isSettledToolPart } from './follow-up/continue-kept-parts';
 import { TOOL_PART_PREFIX } from './tool-observation-part';
 import { type AuthoredContextItemPart } from './context-item';
 import {

@@ -24,27 +24,30 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 import { isRecord } from '@workspace/runtime-safety';
 
-import { type Message, type ChatModelSelection } from '../db/schema';
-import { type ContextItemPart, isContextItemPart } from './context-item';
-import { TenantDbService } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import type { SystemModelCatalogEntry } from '../models/model-catalog';
-import { type ModelClient } from '../models/model-client';
-import { type FailureClass } from '../models/provider-failure';
-import { ModelsService } from '../models/models.service';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import { RunExecutionService } from '../runs/run-execution.service';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
+import { type Message, type ChatModelSelection } from '../../db/schema';
+import { type ContextItemPart, isContextItemPart } from '../context-item';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
+import type { SystemModelCatalogEntry } from '../../models/model-catalog';
+import { type ModelClient } from '../../models/model-client';
+import { type FailureClass } from '../../models/provider-failure';
+import { ModelsService } from '../../models/models.service';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import { RunExecutionService } from '../../runs/run-execution.service';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
 import {
   answerChunks,
   makeRunExecutionService,
   scriptedClient,
   scriptedModel,
-} from '../testing/run-execution-integration-fixture';
-import { type AcceptedRun } from './sending/chat-loop.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+} from '../../testing/run-execution-integration-fixture';
+import { type AcceptedRun } from '../sending/chat-loop.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import {
   FollowUpAdmissionService,
   type FollowUpRequestInput,
