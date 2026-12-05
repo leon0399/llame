@@ -33,7 +33,7 @@ import {
   type WebAdapterDispatch,
   type WebAdapterIo,
 } from './adapters/contract';
-import { renderWebContent } from './pipeline';
+import { renderWebContent } from './rendering/pipeline';
 import { buildWebMediaResult, buildWebReadResult } from './result';
 
 /** The locator-bearing call the native file tools dispatch by scheme. */

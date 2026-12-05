@@ -1,6 +1,6 @@
 import { parseHTML } from 'linkedom';
 
-import { convertToMarkdown } from '../../pipeline';
+import { convertToMarkdown } from '../../rendering/pipeline';
 
 export type TelegramRender =
   | { readonly content: string }

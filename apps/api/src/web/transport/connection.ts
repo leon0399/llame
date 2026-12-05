@@ -3,13 +3,13 @@ import type { ConnectionOptions } from 'node:tls';
 
 import { Agent, type Response as UndiciResponse } from 'undici';
 
-import { type AdmitAddress } from './admission';
+import { type AdmitAddress } from '../admission';
 import {
   addressLocator,
   canonicalAddress,
   hostLiteralAddress,
 } from './address';
-import { canonicalHref } from './locator';
+import { canonicalHref } from '../locator';
 import type {
   ResolveHost,
   ResolvedAddress,
@@ -17,7 +17,7 @@ import type {
   WebFetchFailure,
   WebFetchOptions,
   WebRequestInit,
-} from './http-client';
+} from '../http-client';
 import {
   abortFailure,
   transportFailure,

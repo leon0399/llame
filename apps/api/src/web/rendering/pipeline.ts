@@ -3,11 +3,11 @@ import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 import TurndownService from 'turndown';
 import { gfm } from 'turndown-plugin-gfm';
-import type { DerivedLocatorKind } from '../tools/permissions';
-import type { AdmitDerivedLocator } from './admission';
-import type { WebFetchFailure, WebResponse } from './http-client';
-import { canonicalHref } from './locator';
-import type { WebAdapterProvenance } from './adapters/contract';
+import type { DerivedLocatorKind } from '../../tools/permissions';
+import type { AdmitDerivedLocator } from '../admission';
+import type { WebFetchFailure, WebResponse } from '../http-client';
+import { canonicalHref } from '../locator';
+import type { WebAdapterProvenance } from '../adapters/contract';
 
 export type WebRenderMethod =
   | 'adapter'

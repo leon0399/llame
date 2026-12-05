@@ -1,13 +1,13 @@
-import { REJECTED_HOP_MESSAGE } from '../tools/permissions';
-import type { DerivedLocatorKind } from '../tools/permissions';
-import type { WebFetchFailure, WebResponse } from './http-client';
+import { REJECTED_HOP_MESSAGE } from '../../tools/permissions';
+import type { DerivedLocatorKind } from '../../tools/permissions';
+import type { WebFetchFailure, WebResponse } from '../http-client';
 import {
   passesQualityGate,
   renderWebContent,
   renderWebDocument,
 } from './pipeline';
 import type { WebPipelineDeps, WebRender } from './pipeline';
-import type { PermissionDecision } from '../db/schema';
+import type { PermissionDecision } from '../../db/schema';
 
 const BASE_URL = 'https://docs.example.test/guides/adapter-pipelines';
 

@@ -32,7 +32,7 @@ import {
   type AdmitAddress,
   type AdmitDerivedLocator,
 } from './admission';
-import { pinnedLookup } from './connection';
+import { pinnedLookup } from './transport/connection';
 import { createWebFetchSession } from './http-client';
 import type {
   ResolveHost,

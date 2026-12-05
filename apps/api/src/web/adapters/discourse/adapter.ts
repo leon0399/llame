@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { DiscourseWebAdapterConfig } from '../../../instance-config/stead-config';
 import type { WebFetchFailure, WebRequestInit } from '../../http-client';
-import { convertToMarkdown } from '../../pipeline';
+import { convertToMarkdown } from '../../rendering/pipeline';
 import {
   loadSection,
   parseJsonBody,

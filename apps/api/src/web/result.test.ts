@@ -8,7 +8,7 @@ import {
 } from '@workspace/native-file-tools';
 import { RESULT_TRUNCATE_CHARS } from '@workspace/runtime-safety';
 
-import { type WebRender } from './pipeline';
+import { type WebRender } from './rendering/pipeline';
 import { buildWebReadResult } from './result';
 
 const GUIDE_URL = 'https://example.test/guide';

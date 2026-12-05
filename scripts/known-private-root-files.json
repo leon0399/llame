@@ -95,11 +95,6 @@
   "apps/api/src/tools/native-mutation-traits.ts",
   "apps/api/src/tools/tool-execution-signals.ts",
   "apps/api/src/tools/wait.ts",
-  "apps/api/src/web/address.ts",
-  "apps/api/src/web/call-deadline.ts",
-  "apps/api/src/web/connection.ts",
   "apps/api/src/web/http-client.ts",
-  "apps/api/src/web/pipeline.ts",
-  "apps/api/src/web/response-body.ts",
   "apps/api/src/web/result.ts"
 ]
