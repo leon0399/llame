@@ -115,7 +115,7 @@ describe('NativeReceiptsRepository (PostgreSQL)', () => {
       await superuser.unsafe(
         await readSqlFixture(
           '03-vector-extension.sql',
-          '../../../../../docker/postgres/initdb/03-vector-extension.sql',
+          '../../../../docker/postgres/initdb/03-vector-extension.sql',
         ),
       );
       await superuser.unsafe(`ALTER SCHEMA public OWNER TO app`);
@@ -143,7 +143,7 @@ describe('NativeReceiptsRepository (PostgreSQL)', () => {
       await ownerFixup.unsafe(
         await readSqlFixture(
           'rls-function-owner.sql',
-          '../../../../../docker/postgres/rls-function-owner.sql',
+          '../../../../docker/postgres/rls-function-owner.sql',
         ),
       );
     } finally {
