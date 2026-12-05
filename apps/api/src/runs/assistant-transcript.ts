@@ -36,7 +36,7 @@ import {
 import { isArtifactLocator } from '../tools/artifact-locator';
 import { type DerivedDecisionRecord } from '../tools/permissions';
 import { isSystemOriginPayload } from './tool-activity-origin';
-import { TextPartTrack } from './transcript-text-parts';
+import { TextPartTrack } from './stream-bridge/transcript-text-parts';
 import {
   derivedDecisionsFromPayload,
   eventPayloadField,

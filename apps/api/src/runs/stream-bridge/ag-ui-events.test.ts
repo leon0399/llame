@@ -2,8 +2,8 @@ import { EventType } from '@ag-ui/core';
 import { EventSchemas } from '@ag-ui/core/schemas';
 
 import { createAgUiEncoder } from './ag-ui-events';
-import type { UiChunk } from './run-event-chunks';
-import { createRunEventTranslator } from './run-stream-bridge';
+import type { UiChunk } from '../run-event-chunks';
+import { createRunEventTranslator } from '../run-stream-bridge';
 
 const THREAD_ID = 'chat-1';
 const RUN_ID = 'run-1';

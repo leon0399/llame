@@ -1,5 +1,5 @@
 import { supersededWindow } from '../superseded-output';
-import { keptPartEvents } from '../kept-parts-events';
+import { keptPartEvents } from './kept-parts-events';
 import { toolTerminationMessage } from '../tool-settlement';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import {
@@ -13,7 +13,7 @@ import { isSystemOriginPayload } from '../tool-activity-origin';
 import {
   StreamPartTracker,
   type StreamPartKind,
-} from '../run-stream-part-tracker';
+} from './run-stream-part-tracker';
 
 /**
  * Stateful implementation of `RunEventTranslator`. A class rather than a

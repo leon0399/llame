@@ -4,7 +4,7 @@ import type { TurnTelemetry } from '../../chats/turn-telemetry';
 import type { MediaSizing } from '../../media/epoch-admission';
 import type { ModelClient, SdkRefusal } from '../../models/model-client';
 import type { ToolResult } from '../../tools/types';
-import type { DeltaBuffer } from '../delta-buffer';
+import type { DeltaBuffer } from '../stream-bridge/delta-buffer';
 import type { InRunAttemptProducer } from '../in-run-context-items';
 import type {
   ExecuteAttemptInput,

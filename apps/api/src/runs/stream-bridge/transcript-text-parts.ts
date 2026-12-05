@@ -6,7 +6,7 @@
 import { isString } from '@workspace/runtime-safety';
 import type { ProviderMetadata } from 'ai';
 
-import type { MessagePart } from '../chats/context-builder';
+import type { MessagePart } from '../../chats/context-builder';
 
 /** A call the collector reserved but has not settled yet. */
 type PendingToolPart = { readonly type: 'pending-tool'; toolCallId: string };
