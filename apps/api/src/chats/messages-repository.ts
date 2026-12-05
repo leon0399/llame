@@ -9,7 +9,7 @@
  * The `db` parameter accepts a PostgresJsDatabase from drizzle-orm/postgres-js.
  * It is typed loosely here so it can be injected by NestJS DI or mocked in tests.
  */
-import { findCheckpoint as findCheckpointQuery } from './checkpoint-message-query';
+import { findCheckpoint as findCheckpointQuery } from './messages/checkpoint-message-query';
 
 import {
   and,
@@ -36,15 +36,15 @@ import { type Db } from '../db/tenant-db.service';
 import {
   insertWithChatSequence,
   type MessageInsertWithoutSequence,
-} from './message-sequence';
+} from './messages/message-sequence';
 import {
   findConversationMessage,
   type ConversationMessageLookup,
-} from './conversation-message-lookup';
+} from './messages/conversation-message-lookup';
 import { selectEffectiveDigestMessages } from './recency-digest-replay';
 import { digestOnlyHostMessagePredicate } from './message-eligibility';
 import type { ContextItemPart } from './context-item';
-import { messageInsertChunks } from './message-insert-chunks';
+import { messageInsertChunks } from './messages/message-insert-chunks';
 
 /** A checkpoint row; the repository guarantees its boundary is present. */
 export type CheckpointMessage = Message & { absorbedThroughSeq: number };

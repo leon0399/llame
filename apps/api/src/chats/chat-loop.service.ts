@@ -32,7 +32,7 @@ import {
   type ResolvedSendSettings,
 } from '../models/models.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { resolveSendChat, takeCreationLock } from './chat-send-chat';
+import { resolveSendChat, takeCreationLock } from './creation/chat-send-chat';
 import { type RunUserMessage } from '../runs/run-execution.service';
 import {
   RunStreamBridgeService,

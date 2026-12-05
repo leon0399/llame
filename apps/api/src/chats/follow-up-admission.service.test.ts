@@ -31,7 +31,7 @@ import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { asDouble } from '../testing/support';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { type CheckpointMessage } from './messages-repository';
-import { continueKeptParts } from './continue-kept-parts';
+import { continueKeptParts } from './follow-up/continue-kept-parts';
 import {
   FollowUpAdmissionService,
   type FollowUpRequestInput,

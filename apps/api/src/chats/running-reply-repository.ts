@@ -7,7 +7,7 @@
 import { and, eq, sql, type SQL } from 'drizzle-orm';
 import { type FollowUpAction, type Message, messages } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { insertWithChatSequence } from './message-sequence';
+import { insertWithChatSequence } from './messages/message-sequence';
 import { replaceableReply } from './messages-repository';
 import { type RunningReplyUsage } from '../runs/run-reply-finalizer';
 

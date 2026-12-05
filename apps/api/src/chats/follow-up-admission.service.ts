@@ -45,7 +45,7 @@ import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { clearActiveRunSlot } from './chat-admission';
 import { type AcceptedRun } from './chat-loop.service';
 import { toRunUserMessage } from './chat-message-parts';
-import { openContinueNextCandidate } from './continue-next-candidate';
+import { openContinueNextCandidate } from './follow-up/continue-next-candidate';
 import {
   continueDecision,
   continueFollowUp,
@@ -54,7 +54,7 @@ import {
   regenerateDecision,
   type ContinueDecision,
   type RegenerateDecision,
-} from './follow-up-decisions';
+} from './follow-up/follow-up-decisions';
 import {
   createRunForMessage,
   runSelectionFields,

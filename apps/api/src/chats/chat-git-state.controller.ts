@@ -15,7 +15,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 
 import { CurrentUser } from '../auth/auth-context';
-import { ChatGitStateService } from './chat-git-state.service';
+import { ChatGitStateService } from './inspection/chat-git-state.service';
 import {
   GIT_STATE_RESPONSE_MODELS,
   GIT_STATE_RESPONSE_SCHEMA,

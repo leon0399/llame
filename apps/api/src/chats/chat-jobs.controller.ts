@@ -22,7 +22,7 @@ import {
 } from '@nestjs/swagger';
 
 import { CurrentUser } from '../auth/auth-context';
-import { ChatJobsService } from './chat-jobs.service';
+import { ChatJobsService } from './inspection/chat-jobs.service';
 import {
   CHAT_JOB_OUTPUT_RESPONSE_MODELS,
   CHAT_JOB_OUTPUT_RESPONSE_SCHEMA,

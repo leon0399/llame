@@ -5,9 +5,9 @@ import {
   formatChatExcerpt,
 } from './chat-row';
 import { type Db } from '../db/tenant-db.service';
-import { findConversationMessage } from './conversation-message-lookup';
+import { findConversationMessage } from './messages/conversation-message-lookup';
 import { eligibleMessagePredicate } from './message-eligibility';
-import { messageJsonb } from './message-json';
+import { messageJsonb } from './messages/message-json';
 
 export type ChatReadMessage = {
   chatId: string;

@@ -51,7 +51,7 @@ import {
   RECOVERY_REASON_BY_UNAVAILABLE_REASON,
   TOOL_RECOVERY_REASON_LABELS,
   TOOL_RECOVERY_REASONS,
-} from './tool-availability-context-item';
+} from './context-items/tool-availability-context-item';
 import {
   WORKSPACE_DETACH_REASONS,
   type WorkspaceDetachReason,

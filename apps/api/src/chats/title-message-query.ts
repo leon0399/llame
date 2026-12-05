@@ -2,7 +2,7 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { type Message, chats, messages } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { messageJsonb } from './message-json';
+import { messageJsonb } from './messages/message-json';
 
 /** Hides in-flight assistant replies until their Run reaches a terminal state. */
 export const notRunningReply = sql`(${messages.usage} ->> 'status') is distinct from 'running'`;

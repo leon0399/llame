@@ -42,8 +42,8 @@ import { CurrentUser } from '../auth/auth-context';
 import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
 import { ChatLoopService, type ChatMessageStream } from './chat-loop.service';
 import { FollowUpAdmissionService } from './follow-up-admission.service';
-import { ChatJobsService } from './chat-jobs.service';
-import { FollowUpRunBodyPipe } from './follow-up-run-body.pipe';
+import { ChatJobsService } from './inspection/chat-jobs.service';
+import { FollowUpRunBodyPipe } from './follow-up/follow-up-run-body.pipe';
 import {
   ContinueFollowUpRunDto,
   type CreateFollowUpRunDto,
