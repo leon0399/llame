@@ -13,9 +13,10 @@ import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
  *
  * Resolved relative to THIS module's own compiled location (`__dirname`),
  * NOT the runtime cwd: a source checkout (`nest start`, vitest) has
- * `__dirname` at `src/instance-config`, right next to this file, and a
- * dist-only deploy has it at `dist/instance-config` because `nest build`
- * copies the schema there too (nest-cli.json `compilerOptions.assets`) — the
+ * `__dirname` at `src/instance-config/loader`, and the schema sits one folder
+ * up, at `src/instance-config`. A dist-only deploy has it at
+ * `dist/instance-config/loader` because `nest build` copies the schema to
+ * `dist/instance-config` too (nest-cli.json `compilerOptions.assets`) — the
  * same relative layout either way, so no separate "dist mode" branch.
  */
 export const SCHEMA_PATH = path.resolve(
