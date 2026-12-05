@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { McpServerClient } from './mcp-server-client';
+import { McpServerClient } from './client/mcp-server-client';
 import {
   BoundedReadBuffer,
   BoundedStdioTransport,

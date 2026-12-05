@@ -29,7 +29,7 @@ import {
   constrainDynamicToolResolver,
   resolveBoundExecutableTools,
 } from '../runs/snapshot-tool-execution';
-import { type McpDiscoveryResult } from './mcp-server-client';
+import { type McpDiscoveryResult } from './client/mcp-server-client';
 import {
   McpRuntimeService,
   type McpRuntimeClient,

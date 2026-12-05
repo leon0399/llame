@@ -19,7 +19,7 @@ import {
   type McpMachineServerClientConfig,
   type McpServerClientConfig,
   type McpStdioServerClientConfig,
-} from './mcp-server-client';
+} from './client/mcp-server-client';
 import { hashToolDeclaration } from '../tools/turn-tool-catalog';
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { type ToolContext } from '../tools/types';

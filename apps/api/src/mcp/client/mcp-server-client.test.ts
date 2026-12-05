@@ -16,7 +16,7 @@ import {
   createMcpTestFixture,
   mcpStreamableHttpInitialize,
   type McpFixtureResponse,
-} from '../testing/mcp-test-fixture';
+} from '../../testing/mcp-test-fixture';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 
 const emptyToolSchema = { type: 'object' as const, properties: {} };

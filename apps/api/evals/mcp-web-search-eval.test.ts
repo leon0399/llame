@@ -19,7 +19,7 @@
 import {
   McpServerClient,
   type McpDiscoveredTool,
-} from '../src/mcp/mcp-server-client';
+} from '../src/mcp/client/mcp-server-client';
 import { isRecord } from '@workspace/runtime-safety';
 
 const ENV_NAMES = [

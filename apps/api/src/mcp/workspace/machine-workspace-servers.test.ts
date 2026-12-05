@@ -33,7 +33,7 @@ import {
   unavailableWorkspaceConfig,
   type WorkspaceServerConfig,
 } from './machine-workspace-servers';
-import { type McpMachineRuntimeDefinition } from '../mcp-server-client';
+import { type McpMachineRuntimeDefinition } from '../client/mcp-server-client';
 
 /** Machine names as the operator configuration declares them. */
 const MACHINES = {
