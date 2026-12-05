@@ -32,6 +32,7 @@ import {
 import type { ResolveHost } from './http-client';
 import { createWebFetchSession } from './http-client';
 import { renderWebContent } from './rendering/pipeline';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const READ_POLICY = compileToolPermissionMap(
   { read: { allow: true } },
@@ -251,9 +252,12 @@ function webContext(overrides: Partial<ToolContext> = {}): ToolContext {
     chatId: 'chat',
     productUserAgent: 'stead/0.0.0-test',
     permissionPolicy: READ_POLICY,
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('Database unavailable')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('Database unavailable')),
+      },
+      'owner',
+    ),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
   };
@@ -340,7 +344,7 @@ describe('web locator dispatch', () => {
     const url = fixtureUrl('/guide');
 
     const result = await nativeReadTool.execute(
-      webContext({ tenantDb: { runAs } }),
+      webContext({ ownerDb: { run: runAs } }),
       { path: url },
     );
 

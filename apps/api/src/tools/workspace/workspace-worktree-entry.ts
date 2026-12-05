@@ -181,16 +181,14 @@ async function createWorktree(creation: Creation): Promise<WorktreeOutcome> {
   // else the source HEAD the plan pinned. The reported head is the commit the
   // guard compares.
   try {
-    return await creation.context.tenantDb.runAs(
-      creation.context.userId,
-      (db) =>
-        commitWorktree(db, {
-          ...creation,
-          inspection,
-          plan,
-          leaseBaseRef: plan.baseRef ?? added.head,
-          baseCommit: added.head,
-        }),
+    return await creation.context.ownerDb.run((db) =>
+      commitWorktree(db, {
+        ...creation,
+        inspection,
+        plan,
+        leaseBaseRef: plan.baseRef ?? added.head,
+        baseCommit: added.head,
+      }),
     );
   } catch (error) {
     if (error instanceof Rollback) return error.outcome;
@@ -376,7 +374,7 @@ async function settledFailure(
   failed: Failed,
 ): Promise<Failed> {
   if (failed.result.type !== 'outcome_unknown') {
-    await creation.context.tenantDb.runAs(creation.context.userId, (db) =>
+    await creation.context.ownerDb.run((db) =>
       new RunEventsRepository(db).append(creation.runId, 'native.result', {
         toolCallId: creation.toolCallId,
         result: {
@@ -401,7 +399,7 @@ async function recordAttempt(
 ): Promise<Failed | undefined> {
   const { context } = creation;
 
-  const guarded = await context.tenantDb.runAs(context.userId, (db) =>
+  const guarded = await context.ownerDb.run((db) =>
     new NativeFilesRepository(db).begin({
       runId: creation.runId,
       userId: context.userId,
@@ -484,7 +482,7 @@ async function placement(
 ): Promise<(slug: string) => string> {
   const { context, machine, worktree } = creation;
 
-  const source = await context.tenantDb.runAs(context.userId, async (db) => {
+  const source = await context.ownerDb.run(async (db) => {
     const catalog = new RepositoriesRepository(db);
 
     const row = await catalog.findCheckoutByPath(

@@ -9,7 +9,7 @@ import {
 import { isString } from '@workspace/runtime-safety';
 
 import { type ChatJob } from '../db/schema';
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
 import { localMachineConnector } from '../testing/local-machine';
 import { type ToolContext, type ToolResult } from '../tools/types';
 import { ChatJobsRepository } from './chat-jobs.repository';
@@ -100,7 +100,7 @@ function contextOf(
     configuredCredentials: [SECRET],
     userId: USER_ID,
     chatId: CHAT_ID,
-    tenantDb: { runAs },
+    ownerDb: bindOwnerRunner({ runAs }, USER_ID),
     machines,
   };
 }

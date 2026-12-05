@@ -3,7 +3,7 @@ import { ChatsRepository } from '../../chats/chats-repository';
 import type { ContinueState } from '../../chats/continue-projection';
 import type { Chat } from '../../db/schema';
 import type { PermissionMode } from '../../db/schema/permission-mode';
-import type { TenantRunner } from '../../db/tenant-db.service';
+import { bindOwnerRunner, type TenantRunner } from '../../db/tenant-db.service';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
 import {
   type WorkspaceMcpKey,
@@ -71,7 +71,7 @@ async function restoreArtifactFiles(
 
   if ((chat?.artifactSeq ?? 0) === 0) return;
   await reconcileArtifactFiles({
-    tenantDb: services.tenantDb,
+    ownerDb: bindOwnerRunner(services.tenantDb, input.userId),
     userId: input.userId,
     chatId: input.chatId,
     abortSignal: input.abortSignal,

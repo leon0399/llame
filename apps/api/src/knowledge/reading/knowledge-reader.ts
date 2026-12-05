@@ -104,7 +104,7 @@ async function mutateKnowledge(
 
   if (target.selector !== undefined) return selectorOnMutationResult();
 
-  const prior = await context.tenantDb.runAs(userId, (db) =>
+  const prior = await context.ownerDb.run((db) =>
     new NativeFilesRepository(db).begin({
       runId,
       userId,
@@ -120,7 +120,7 @@ async function mutateKnowledge(
   if (prior) return prior;
   context.abortSignal?.throwIfAborted();
   const settled = await settleKnowledgeMutation(context, call, target);
-  await context.tenantDb.runAs(userId, async (db) => {
+  await context.ownerDb.run(async (db) => {
     await new RunEventsRepository(db).append(runId, 'native.result', {
       toolCallId,
       // Persist what the model is given: recovery replays this event, and an

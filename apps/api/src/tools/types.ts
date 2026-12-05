@@ -2,7 +2,7 @@ import { type WaitRequest } from '../runs/run-wait-suspension';
 import { type ToolResult, type UnknownRecord } from '@workspace/runtime-safety';
 import { type z } from 'zod';
 
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type OwnerRunner } from '../db/tenant-db.service';
 import { type BashJobRegistry } from '../jobs/bash-job-registry';
 import {
   type ChatDeliverySettings,
@@ -133,7 +133,8 @@ export interface ToolContext {
   readonly productUserAgent?: string;
   readonly userId: string;
   readonly chatId: string;
-  readonly tenantDb: TenantRunner;
+  /** The Run owner's RLS-scoped transactions; no other owner is reachable. */
+  readonly ownerDb: OwnerRunner;
   readonly abortSignal?: AbortSignal;
   /** Trusted per-call deadline signal; distinct from parent Run cancellation. */
   readonly timeoutSignal?: AbortSignal;

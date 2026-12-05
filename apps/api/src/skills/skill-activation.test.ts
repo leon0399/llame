@@ -18,6 +18,7 @@ import { machineFilesConnector } from '../testing/machine-files-peer';
 import { compileToolPermissionMap } from '../tools/permissions';
 import { CONTEXT_ITEM_TAG } from '../chats/context-item';
 import type { PermissionDecision } from '../db/schema';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const RUN_ID = '11111111-2222-4333-8444-555555555555';
 
@@ -130,9 +131,12 @@ function harness(
     timeoutMs: 5000,
     localMachine: 'host-a',
     machines: options.machines ?? machineFilesConnector({ name: 'host-a' }),
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('no database in this test')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('no database in this test')),
+      },
+      'owner',
+    ),
     ...(options.workspaceRoot !== undefined && {
       workspaceRoot: createWorkspaceRootCell(options.workspaceRoot),
     }),

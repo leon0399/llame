@@ -17,6 +17,7 @@ import {
 import { dispatchRun, seedRun } from '../testing/worker-harness';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { RunWaitService } from './run-wait.service';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(
@@ -120,7 +121,7 @@ describe('job notice producer-to-live-Run activation', () => {
       {
         userId: fx.userId,
         chatId: followUp.chatId,
-        tenantDb: fx.harness.tenantDb,
+        ownerDb: bindOwnerRunner(fx.harness.tenantDb, fx.userId),
         configuredCredentials: [],
         permissionPolicy: compileTestPermissionPolicy(),
       },

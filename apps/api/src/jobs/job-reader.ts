@@ -72,7 +72,7 @@ export async function readJob(
 
   context.abortSignal?.throwIfAborted();
 
-  return context.tenantDb.runAs(context.userId, async (db) => {
+  return context.ownerDb.run(async (db) => {
     const jobs = new ChatJobsRepository(db);
 
     return locator === undefined

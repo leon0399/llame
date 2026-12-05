@@ -19,6 +19,7 @@ import { resolveScopes, refuseUnsearchableGrepScopes } from './grep-scopes';
 import { type ScopeOutcome } from './grep-scope-shape';
 import { type ToolContext } from '../types';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const admission: GrepReadAdmission = {
   admit: () => true,
@@ -68,7 +69,10 @@ function contextOf(
     configuredCredentials: [],
     userId: 'owner-a',
     chatId: 'chat-a',
-    tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+    ownerDb: bindOwnerRunner(
+      { runAs: () => Promise.reject(new Error('unused')) },
+      'owner-a',
+    ),
     skillCatalog: options.catalog,
     skillSelection: options.selection,
     workspaceRoot:

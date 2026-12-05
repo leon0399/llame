@@ -71,7 +71,7 @@ export async function readArtifact(
 
   context.abortSignal?.throwIfAborted();
 
-  return context.tenantDb.runAs(context.userId, (db) =>
+  return context.ownerDb.run((db) =>
     readLocator(context, repository(db), {
       chatId: context.chatId,
       path,
@@ -134,7 +134,7 @@ async function listChatArtifacts(
   context: ToolContext,
   selector: string | undefined,
 ): Promise<ToolResult> {
-  const rows = await context.tenantDb.runAs(context.userId, (db) =>
+  const rows = await context.ownerDb.run((db) =>
     new ArtifactsRepository(db).listChat(context.chatId),
   );
 

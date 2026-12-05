@@ -31,7 +31,7 @@ import {
   projects,
   repositories,
 } from '../../db/schema';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   nativeEditTool,
   nativeReadTool,
@@ -79,7 +79,7 @@ function contextFor(userId: string): ToolContext {
   return {
     userId,
     chatId: randomUUID(),
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, userId),
     configuredCredentials: [],
   };
 }

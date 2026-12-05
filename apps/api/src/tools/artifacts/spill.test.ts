@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolContext, type ToolResult } from '../types';
 
-import { type TenantRunner } from '../../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../../db/tenant-db.service';
 import { ArtifactsRepository } from './artifacts-repository';
 import { artifactDirectory } from './host-files';
 import {
@@ -49,7 +49,7 @@ function context(overrides: Partial<ToolContext> = {}): ToolContext {
     localMachine: 'host-a',
     defaultMachine: 'host-a',
     artifactReadable: true,
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
     permissionPolicy: compileToolPermissionMap(
       { read: { allow: true } },
       'test-policy',

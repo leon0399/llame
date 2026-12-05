@@ -2,7 +2,7 @@ import { type GitWorktreeAddResult } from '@workspace/machine-protocol';
 
 import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
 import { type Checkout, type Repository } from '../../db/schema';
-import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { type Db, type OwnerRunner } from '../../db/tenant-db.service';
 import { type ExecutorTarget } from '../../machines/executor-git.service';
 import { RepositoriesRepository } from '../../repositories/repositories.repository';
 import { type ToolErrorResult, type WorktreeGit } from '../types';
@@ -44,7 +44,7 @@ import {
 
 /** The trusted, Run-free context of a chat-creation worktree. */
 export type CreationEntryContext = {
-  readonly tenantDb: TenantRunner;
+  readonly ownerDb: OwnerRunner;
   readonly userId: string;
   readonly chatId: string;
 };
@@ -291,7 +291,7 @@ async function commitCreation(
   plan: CreationPlan,
   baseCommit: string,
 ): Promise<CreationWorktreeOutcome> {
-  await context.tenantDb.runAs(context.userId, async (db) => {
+  await context.ownerDb.run(async (db) => {
     const created = await recordWorktree(db, context, input, plan);
     await new RepositoriesRepository(db).createLease({
       ownerUserId: context.userId,

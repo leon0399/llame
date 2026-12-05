@@ -5,7 +5,7 @@
 
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type TenantRunner } from '../../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../../db/tenant-db.service';
 import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
 import { ArtifactsRepository } from './artifacts-repository';
 import { nativeEditTool, nativeReadTool } from '../native-files';
@@ -23,7 +23,7 @@ function contextOf(): ToolContext {
     configuredCredentials: [],
     userId: USER_ID,
     chatId: CHAT_ID,
-    tenantDb: { runAs },
+    ownerDb: bindOwnerRunner({ runAs }, USER_ID),
     permissionPolicy: compileTestPermissionPolicy(),
   };
 }

@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import { MachineConnector } from '../../machines/machine-connector.service';
 import { type MachineStatusView } from '../../machines/machines-status';
 import { configuredMachines } from './machine-listing';
@@ -70,10 +70,13 @@ function context(
     chatId: 'chat',
     nativeDeliverySequence: 1,
     toolCallId: 'call',
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     machines,
     machineStatus: { list: () => Promise.resolve(STATUS) },
     ...overrides,

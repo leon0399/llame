@@ -1,7 +1,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type ChatJob } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { ChatsRepository } from '../chats/chats-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
@@ -91,7 +95,7 @@ function setup(rows: Readonly<Record<string, ChatJob | undefined>>) {
   const context: ToolContext = {
     userId: 'owner-id',
     chatId: 'chat-id',
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner-id'),
     configuredCredentials: [],
     toolCallId: 'call-id',
     beginWaitCall,

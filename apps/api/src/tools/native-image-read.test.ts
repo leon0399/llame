@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 import type { MediaObject } from '../db/schema';
 import type { Db } from '../db/tenant-db.service';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge/knowledge-content-notice';
 import { KnowledgeFilesystemAdapter } from '../knowledge/knowledge-filesystem';
 import type { RetainedMedia } from '../media/attempt-media';
@@ -149,10 +150,13 @@ describe('native media reads', () => {
       nativeDeliverySequence: 1,
       toolCallId: 'call',
       permissionPolicy: compileTestPermissionPolicy(),
-      tenantDb: {
-        runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-          callback(db),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+            callback(db),
+        },
+        'owner',
+      ),
       media: createToolMediaStore(media.service, 'owner', memory),
       ...overrides,
       configuredCredentials: overrides.configuredCredentials ?? [],

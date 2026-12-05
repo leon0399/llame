@@ -13,6 +13,7 @@ import { compileToolPermissionMap } from './compile-permissions';
 import { evaluatePermission } from './evaluator';
 import { type ToolContext } from '../types';
 import type { PermissionDecision } from '../../db/schema';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const policy = compileToolPermissionMap(
   { echo: { allow: [{ field: 'text', literal: 'allowed' }] } },
@@ -43,7 +44,10 @@ function context(
     configuredCredentials: [],
     userId: 'owner',
     chatId: 'chat',
-    tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+    ownerDb: bindOwnerRunner(
+      { runAs: () => Promise.reject(new Error('unused')) },
+      'owner',
+    ),
     permissionPolicy: policy,
     ...(permissionMode !== undefined && { permissionMode }),
   };
@@ -87,7 +91,10 @@ describe('admitPermission', () => {
       configuredCredentials: [],
       userId: 'owner',
       chatId: 'chat',
-      tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+      ownerDb: bindOwnerRunner(
+        { runAs: () => Promise.reject(new Error('unused')) },
+        'owner',
+      ),
     };
 
     expect(admitPermission(noPolicy, decide)).toBeUndefined();

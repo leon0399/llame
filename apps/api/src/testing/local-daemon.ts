@@ -216,10 +216,7 @@ export function daemonReadContext(
     configuredCredentials: [],
     userId: 'owner',
     chatId: 'chat',
-    tenantDb: {
-      runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
-        operation(db),
-    },
+    ownerDb: { run: <T>(operation: (tx: Db) => Promise<T>) => operation(db) },
     localMachine: daemon.name,
     defaultMachine: daemon.name,
     machines: daemon.connector,

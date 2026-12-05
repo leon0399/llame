@@ -18,6 +18,7 @@ import {
   type Db,
   TenantDbService,
   type TenantRunner,
+  bindOwnerRunner,
 } from '../../db/tenant-db.service';
 import { ExecutorGit } from '../../machines/executor-git.service';
 import { MachineConnector } from '../../machines/machine-connector.service';
@@ -230,7 +231,11 @@ function context() {
       callback(tx),
   );
 
-  return { tenantDb, userId: OWNER, chatId: CHAT_ID };
+  return {
+    ownerDb: bindOwnerRunner(tenantDb, OWNER),
+    userId: OWNER,
+    chatId: CHAT_ID,
+  };
 }
 
 describe('planCreationWorktree', () => {

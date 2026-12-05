@@ -22,6 +22,7 @@ import {
   type ToolContext,
 } from '../tools/types';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const binding: KnowledgeFilesystemBinding = {
   id: '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e',
@@ -64,9 +65,12 @@ function context(
     userId: 'owner-a',
     chatId: 'chat-a',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('not used')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('not used')),
+      },
+      'owner-a',
+    ),
     knowledgeResolver: {
       listForOwnerPage: vi.fn(() => {
         if (resolverError !== undefined) return Promise.reject(resolverError);
@@ -106,7 +110,10 @@ function multiSpaceContext(
     userId: 'owner-a',
     chatId: 'chat-a',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: { runAs: () => Promise.reject(new Error('not used')) },
+    ownerDb: bindOwnerRunner(
+      { runAs: () => Promise.reject(new Error('not used')) },
+      'owner-a',
+    ),
     knowledgeResolver: {
       listForOwnerPage: vi.fn(() => Promise.resolve({ spaces })),
       resolveBindingForOwnerById: vi.fn((_owner: string, id: string) =>

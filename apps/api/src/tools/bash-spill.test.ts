@@ -1,5 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import type { Db } from '../db/tenant-db.service';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 import type { TenantRunner } from '../db/tenant-db.service';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
@@ -34,7 +35,7 @@ function testContext(overrides: Partial<ToolContext> = {}): ToolContext {
     toolCallId: 'call-1',
     permissionPolicy: compileTestPermissionPolicy(),
     artifactReadable: true,
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner'),
     configuredCredentials: [],
     ...overrides,
   };

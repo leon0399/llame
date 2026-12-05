@@ -43,6 +43,7 @@ import type {
   WebResponse,
 } from './http-client';
 import type { PermissionDecision } from '../db/schema';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const URL_ = 'https://docs.example.test/guides/adapter-pipelines.html';
 const USER_AGENT = 'stead/1.2.3';
@@ -1657,9 +1658,12 @@ describe('web fetch redirects', () => {
         userId: 'owner',
         chatId: 'chat',
         permissionPolicy: compiled,
-        tenantDb: {
-          runAs: () => Promise.reject(new Error('no database in this test')),
-        },
+        ownerDb: bindOwnerRunner(
+          {
+            runAs: () => Promise.reject(new Error('no database in this test')),
+          },
+          'owner',
+        ),
       }),
     );
 

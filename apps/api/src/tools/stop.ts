@@ -56,7 +56,7 @@ function recordRequests(
   locators: ReadonlyArray<JobLocator>,
 ): Promise<Array<ChatJob> | undefined> {
   return retryRunTransaction(() =>
-    context.tenantDb.runAs(context.userId, async (tx: Db) => {
+    context.ownerDb.run(async (tx: Db) => {
       const jobs = new ChatJobsRepository(tx);
       const rows: Array<ChatJob> = [];
 
@@ -96,7 +96,7 @@ function readRows(
   context: ToolContext,
   rows: ReadonlyArray<ChatJob>,
 ): Promise<Array<ChatJob>> {
-  return context.tenantDb.runAs(context.userId, async (tx: Db) => {
+  return context.ownerDb.run(async (tx: Db) => {
     const jobs = new ChatJobsRepository(tx);
     const current: Array<ChatJob> = [];
 

@@ -6,7 +6,7 @@
 
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type TenantRunner } from '../../db/tenant-db.service';
+import { type OwnerRunner } from '../../db/tenant-db.service';
 import { ArtifactsRepository } from './artifacts-repository';
 import {
   writeToolArtifact,
@@ -19,11 +19,10 @@ const CHAT_ID = '00000000-0000-4000-8000-000000000001';
 const USER_ID = 'owner-1';
 const CREATED_AT = new Date('2026-11-02T12:00:00.000Z');
 
-function tenantRunner(): TenantRunner {
+function tenantRunner(): OwnerRunner {
   const db = drizzle.mock();
-  const runAs: TenantRunner['runAs'] = (_userId, fn) => fn(db);
 
-  return { runAs };
+  return { run: (fn) => fn(db) };
 }
 
 function request(

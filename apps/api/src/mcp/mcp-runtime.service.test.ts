@@ -21,7 +21,11 @@ import {
   type McpStdioServerClientConfig,
 } from './client/mcp-server-client';
 import { hashToolDeclaration } from '../tools/turn-tool-catalog';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { type ToolContext } from '../tools/types';
 
 import { NativeFilesRepository } from '../runs/native-files-repository';
@@ -243,7 +247,7 @@ describe('McpRuntimeService', () => {
           configuredCredentials: [],
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb: fakeTenantDb,
+          ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
           toolCallId: 'call-1',
         },
         { query: 'evidence' },
@@ -330,7 +334,7 @@ describe('McpRuntimeService', () => {
         nativeDeliverySequence: 1,
         userId: 'user-1',
         chatId: 'chat-1',
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
         toolCallId: 'call-1',
         onMcpDispatchRecorded: recorded,
       },
@@ -411,7 +415,7 @@ describe('McpRuntimeService', () => {
           nativeDeliverySequence: 1,
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
           toolCallId: 'call-persist-failure',
           onNativeMutationUnknown: unknown,
         },
@@ -490,7 +494,7 @@ describe('McpRuntimeService', () => {
         nativeDeliverySequence: 1,
         userId: 'user-1',
         chatId: 'chat-1',
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
         toolCallId: 'call-truncated',
       },
       {},
@@ -531,9 +535,12 @@ describe('McpRuntimeService', () => {
       { read: { allow: true } },
       'test-policy',
     ),
-    tenantDb: {
-      runAs: (_userId, fn) => Promise.resolve(fn(fakeDispatchDb)),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: (_userId, fn) => Promise.resolve(fn(fakeDispatchDb)),
+      },
+      'user-1',
+    ),
     toolCallId: 'call-spill',
   });
 
@@ -733,7 +740,7 @@ describe('McpRuntimeService', () => {
       nativeDeliverySequence: 2,
       userId: 'user-1',
       chatId: 'chat-1',
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
       toolCallId: 'call-2',
     };
 
@@ -788,7 +795,7 @@ describe('McpRuntimeService', () => {
           nativeDeliverySequence: 1,
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
           toolCallId: 'call-aborted-before-record',
           abortSignal: controller.signal,
         },
@@ -845,7 +852,7 @@ describe('McpRuntimeService', () => {
           nativeDeliverySequence: 1,
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
           toolCallId: 'call-aborted-after-record',
           abortSignal: controller.signal,
         },
@@ -1323,7 +1330,7 @@ describe('McpRuntimeService', () => {
           configuredCredentials: [],
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb: fakeTenantDb,
+          ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
           toolCallId: 'call-1',
           abortSignal: abortController.signal,
         },
@@ -1517,7 +1524,7 @@ describe('McpRuntimeService', () => {
           configuredCredentials: [],
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb: fakeTenantDb,
+          ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
           toolCallId: 'call-1',
         },
         { query: 'evidence' },
@@ -1586,7 +1593,7 @@ describe('McpRuntimeService', () => {
             configuredCredentials: [],
             userId: 'user-1',
             chatId: 'chat-1',
-            tenantDb: fakeTenantDb,
+            ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
             toolCallId: 'call-1',
           },
           { query: 'evidence' },
@@ -1636,7 +1643,7 @@ describe('McpRuntimeService', () => {
           configuredCredentials: [],
           userId: 'user-1',
           chatId: 'chat-1',
-          tenantDb: fakeTenantDb,
+          ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
           toolCallId: 'call-1',
         },
         { query: 'evidence' },

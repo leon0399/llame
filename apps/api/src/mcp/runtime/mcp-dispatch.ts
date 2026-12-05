@@ -22,7 +22,7 @@ export async function executeMcpDispatch(
   if (runId !== undefined) {
     context.abortSignal?.throwIfAborted();
 
-    const prior = await context.tenantDb.runAs(context.userId, (db) =>
+    const prior = await context.ownerDb.run((db) =>
       new NativeFilesRepository(db).begin({
         runId,
         userId: context.userId,
@@ -66,7 +66,7 @@ async function persistMcpResult(
   outcome: McpCallOutcome,
 ): Promise<McpCallOutcome> {
   try {
-    await context.tenantDb.runAs(context.userId, (db) =>
+    await context.ownerDb.run((db) =>
       new RunEventsRepository(db).append(runId, 'native.result', {
         toolCallId,
         result: outcome.result,

@@ -14,7 +14,11 @@ import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import {
+  TenantDbService,
+  type Db,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { CompactionCapability } from '../compaction/compaction.service';
@@ -575,7 +579,7 @@ describe('operator-configured MCP production acceptance', () => {
         nativeDeliverySequence: seeded.deliverySequence,
         userId,
         chatId,
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, userId),
         toolCallId: 'same-mcp-call',
       };
 
@@ -730,7 +734,7 @@ describe('operator-configured MCP production acceptance', () => {
           configuredCredentials: [],
           userId,
           chatId: crypto.randomUUID(),
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, userId),
           toolCallId: 'worker-disconnect-call',
         },
         { query: 'disconnect now' },
@@ -759,7 +763,7 @@ describe('operator-configured MCP production acceptance', () => {
             configuredCredentials: [],
             userId,
             chatId: crypto.randomUUID(),
-            tenantDb,
+            ownerDb: bindOwnerRunner(tenantDb, userId),
             toolCallId: 'diverged-call',
           },
           { query: 'must fail closed' },
@@ -984,7 +988,7 @@ describe('operator-configured MCP production acceptance', () => {
           configuredCredentials: [],
           userId,
           chatId,
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, userId),
           toolCallId: 'disconnect-call',
         },
         { query: 'disconnect now' },

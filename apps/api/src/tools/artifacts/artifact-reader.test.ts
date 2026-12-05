@@ -6,7 +6,7 @@
 
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type TenantRunner } from '../../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../../db/tenant-db.service';
 import { isNumber, isString } from '@workspace/runtime-safety';
 import { type ToolContext, type ToolResult } from '../types';
 import { readArtifact } from './artifact-reader';
@@ -29,7 +29,7 @@ function contextOf(chatId = CHAT_ID): ToolContext {
     configuredCredentials: [],
     userId: USER_ID,
     chatId,
-    tenantDb: { runAs },
+    ownerDb: bindOwnerRunner({ runAs }, USER_ID),
   };
 }
 

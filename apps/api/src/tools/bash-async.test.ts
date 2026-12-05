@@ -5,6 +5,7 @@ import { createWorkspaceRootCell } from '../machines/workspace-path';
 import { type ToolContext } from './types';
 import { localMachineConnector } from '../testing/local-machine';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const context: ToolContext = {
   userId: 'owner',
@@ -18,11 +19,14 @@ const context: ToolContext = {
   toolCallId: 'call-1',
   configuredCredentials: [],
   permissionPolicy: compileTestPermissionPolicy(),
-  tenantDb: {
-    runAs: () => {
-      throw new Error('No durable admission expected');
+  ownerDb: bindOwnerRunner(
+    {
+      runAs: () => {
+        throw new Error('No durable admission expected');
+      },
     },
-  },
+    'owner',
+  ),
 };
 
 const inputSchema = bashTool.inputSchema;

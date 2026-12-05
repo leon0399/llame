@@ -25,8 +25,7 @@ export async function readChatResource(
 
   if (!context.userId.trim()) return error('not_found', CLOSED_NOT_FOUND);
 
-  return context.tenantDb.runAs(
-    context.userId,
+  return context.ownerDb.run(
     (tx) =>
       readOwnedResource(new ChatReadRepository(tx), context.userId, parsed),
     { isolationLevel: 'repeatable read' },

@@ -5,7 +5,7 @@ import {
   type ModelToolDeclaration,
   type JsonSchemaDocument,
 } from '../db/schema';
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
 import { type Tool } from '../tools/types';
 import { toolRegistry } from '../tools/registry';
 import { hashToolDeclaration } from '../tools/turn-tool-catalog';
@@ -261,7 +261,7 @@ describe('resolveBoundExecutableTools — dynamic tools', () => {
             configuredCredentials: [],
             userId: 'user-1',
             chatId: 'chat-1',
-            tenantDb: fakeTenantDb,
+            ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
           },
           { query: 'stead' },
         ),
@@ -340,7 +340,7 @@ describe('resolveBoundExecutableTools — dynamic tools', () => {
             configuredCredentials: [],
             userId: 'user-1',
             chatId: 'chat-1',
-            tenantDb: fakeTenantDb,
+            ownerDb: bindOwnerRunner(fakeTenantDb, 'user-1'),
           },
           { query: 'stead' },
         ),

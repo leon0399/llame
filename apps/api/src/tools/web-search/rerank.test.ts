@@ -10,7 +10,7 @@ import { z } from 'zod';
 
 import { isRecord } from '@workspace/runtime-safety';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   type CandidateJudgement,
   type DecisionJudge,
@@ -62,10 +62,13 @@ function testContext(overrides: Partial<ToolContext> = {}): ToolContext {
     ),
     artifactReadable: true,
     configuredCredentials: [],
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     ...overrides,
   };
 }

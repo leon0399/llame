@@ -300,7 +300,7 @@ async function executeTimeline(
   const before = input.before ? new Date(input.before) : undefined;
   const limit = input.limit ?? TIMELINE_LIMIT_DEFAULT;
 
-  return context.tenantDb.runAs(context.userId, async (tx) => {
+  return context.ownerDb.run(async (tx) => {
     const rows = await timelineByOwner(tx, context.userId, {
       after,
       before,
@@ -369,7 +369,7 @@ async function executeContent(
 
   const vectorParams = await resolveVectorParams(context, query);
 
-  return context.tenantDb.runAs(context.userId, async (tx) => {
+  return context.ownerDb.run(async (tx) => {
     const rows = await new ChatsRepository(tx).searchByOwner(
       context.userId,
       query,

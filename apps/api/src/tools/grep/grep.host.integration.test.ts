@@ -22,7 +22,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 import { describe, expect, it, vi, type MockInstance } from 'vitest';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import { type GrepBoundsConfig } from '../../instance-config/stead-config';
 import { type SkillCatalogPort } from '../../skills/skill-catalog';
 import { startLocalDaemon, type LocalDaemon } from '../../testing/local-daemon';
@@ -151,7 +151,7 @@ function contextOf(options: ContextOptions = {}): ToolContext {
       options.map ?? PERMISSIVE,
       'test',
     ),
-    tenantDb:
+    ownerDb: bindOwnerRunner(
       options.artifacts === true
         ? {
             runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
@@ -163,6 +163,8 @@ function contextOf(options: ContextOptions = {}): ToolContext {
                 new Error('grep never opens a tenant transaction'),
               ),
           },
+      'owner-a',
+    ),
     ...(options.artifacts === true && { artifactReadable: true }),
     skillCatalog: NO_CATALOG,
     grepBounds: options.grepBounds,
@@ -1083,7 +1085,7 @@ describe('host authority', () => {
 
       const context: ToolContext = {
         ...contextOf({ root }),
-        tenantDb: { runAs },
+        ownerDb: { run: runAs },
       };
 
       const result = await run(context, { patterns: ['needle'] });

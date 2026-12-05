@@ -9,6 +9,7 @@ import {
 } from './attempt-tool-additions';
 import { type ModelToolDeclaration } from '../db/schema';
 import { type Tool } from './types';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const SERVER = 'workspace';
 const TOOL_ID = 'mcp__workspace__lookup';
@@ -178,7 +179,7 @@ describe('AttemptToolAdditions', () => {
           configuredCredentials: [],
           userId: 'u',
           chatId: 'c',
-          tenantDb: { runAs: vi.fn() },
+          ownerDb: bindOwnerRunner({ runAs: vi.fn() }, 'u'),
         },
         {},
       ),
@@ -210,7 +211,7 @@ describe('AttemptToolAdditions', () => {
           configuredCredentials: [],
           userId: 'u',
           chatId: 'c',
-          tenantDb: { runAs: vi.fn() },
+          ownerDb: bindOwnerRunner({ runAs: vi.fn() }, 'u'),
         },
         {},
       ),
@@ -271,7 +272,7 @@ describe('AttemptToolAdditions', () => {
           configuredCredentials: [],
           userId: 'u',
           chatId: 'c',
-          tenantDb: { runAs: vi.fn() },
+          ownerDb: bindOwnerRunner({ runAs: vi.fn() }, 'u'),
         },
         {},
       ),
@@ -335,7 +336,7 @@ describe('AttemptToolAdditions', () => {
           configuredCredentials: [],
           userId: 'u',
           chatId: 'c',
-          tenantDb: { runAs: vi.fn() },
+          ownerDb: bindOwnerRunner({ runAs: vi.fn() }, 'u'),
         },
         {},
       ),

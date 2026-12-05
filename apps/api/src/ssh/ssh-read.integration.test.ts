@@ -24,7 +24,7 @@ import {
 } from '../testing/machine-sshd';
 import { createSshClient, type SshClient } from './ssh-client';
 
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
 import { nativeReadTool } from '../tools/native-files';
 import { compileToolPermissionMap } from '../tools/permissions';
 import { runTool } from '../tools/runner';
@@ -82,7 +82,7 @@ describe('ssh reads over a real sshd', () => {
     return {
       userId: 'owner',
       chatId: 'chat',
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, 'owner'),
       permissionPolicy: policy,
       sshClient,
       ...overrides,

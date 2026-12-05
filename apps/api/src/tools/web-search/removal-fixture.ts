@@ -20,8 +20,8 @@ export function removalFor(
       configuredCredentials: [],
       userId: 'owner',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('no database in this test')),
+      ownerDb: {
+        run: () => Promise.reject(new Error('no database in this test')),
       },
       ...(read !== undefined && {
         permissionPolicy: compileToolPermissionMap({ read }, 'test-policy'),

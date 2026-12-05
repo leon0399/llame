@@ -57,7 +57,7 @@ let rootWarned = false;
 /** The trusted fields a reconcile reads; a `bash` call has all of them. */
 export type ArtifactHostContext = Pick<
   ToolContext,
-  | 'tenantDb'
+  | 'ownerDb'
   | 'userId'
   | 'chatId'
   | 'abortSignal'
@@ -348,7 +348,7 @@ export async function reconcileArtifactFiles(
     return;
   }
 
-  const parts = await context.tenantDb.runAs(context.userId, (db) =>
+  const parts = await context.ownerDb.run((db) =>
     new ArtifactsRepository(db).listChatPartFiles(context.chatId),
   );
 
@@ -391,7 +391,7 @@ async function repairPart(
   part: ChatPartFile,
 ): Promise<void> {
   try {
-    const [row] = await context.tenantDb.runAs(context.userId, (db) =>
+    const [row] = await context.ownerDb.run((db) =>
       new ArtifactsRepository(db).findPartContent(
         context.chatId,
         part.artifactId,

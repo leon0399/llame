@@ -103,7 +103,7 @@ const mcpTool: Tool = {
     const { runId } = context;
 
     if (runId === undefined) throw new Error('The call has no Run.');
-    await context.tenantDb.runAs(context.userId, (tx) =>
+    await context.ownerDb.run((tx) =>
       new NativeFilesRepository(tx).begin({
         runId,
         userId: context.userId,

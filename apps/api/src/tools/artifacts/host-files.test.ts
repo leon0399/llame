@@ -23,7 +23,7 @@ import path from 'node:path';
 import { Logger } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, type OwnerRunner } from '../../db/tenant-db.service';
 import { ArtifactsRepository, type ChatPartFile } from './artifacts-repository';
 import { writeToolArtifact } from './artifact-writer';
 import {
@@ -44,13 +44,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 let temporaryRoot: string;
 
-function tenantDb() {
+function ownerDb(): OwnerRunner {
   const db: Db = drizzle.mock();
 
-  return {
-    runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-      callback(db),
-  };
+  return { run: (callback) => callback(db) };
 }
 
 /** Directories the writer would create, at the mode it creates them. */
@@ -100,7 +97,7 @@ function bashParts() {
 
 function write(chatId: string, overrides: { hostFiles?: boolean } = {}) {
   return writeToolArtifact(
-    tenantDb(),
+    ownerDb(),
     {
       chatId,
       userId: 'owner',
@@ -606,7 +603,7 @@ describe('reconciling host files', () => {
   }
 
   function context(chatId = CHAT) {
-    return { tenantDb: tenantDb(), userId: 'owner', chatId };
+    return { ownerDb: ownerDb(), userId: 'owner', chatId };
   }
 
   function scriptParts(parts: ReadonlyArray<ChatPartFile>): void {

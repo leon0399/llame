@@ -6,7 +6,7 @@ import {
   PATH_NOT_REGISTERED_MESSAGE,
 } from '@workspace/machine-protocol';
 
-import { type Db } from '../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../db/tenant-db.service';
 import { MachineConnector } from '../machines/machine-connector.service';
 import {
   MachineIdentityMismatchError,
@@ -71,10 +71,13 @@ function context(overrides: Partial<ToolContext> = {}): ToolContext {
     nativeDeliverySequence: 1,
     toolCallId: 'call',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     machineAttemptKey: 'attempt-1',
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],

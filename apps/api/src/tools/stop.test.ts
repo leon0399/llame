@@ -2,8 +2,9 @@ import { compileToolPermissionMap } from './permissions/compile-permissions';
 import { runTool } from './runner';
 import { stopTool } from './stop';
 import { type ToolContext } from './types';
+import { bindOwnerRunner, type TenantRunner } from '../db/tenant-db.service';
 
-const unreachableDb: ToolContext['tenantDb'] = {
+const unreachableDb: TenantRunner = {
   runAs: () => {
     throw new Error('The database must not be reached');
   },
@@ -16,7 +17,7 @@ function context(over: Partial<ToolContext> = {}): ToolContext {
     chatId: 'chat',
     localMachine: 'host-a',
     defaultMachine: 'host-a',
-    tenantDb: unreachableDb,
+    ownerDb: bindOwnerRunner(unreachableDb, 'owner'),
     permissionPolicy: compileToolPermissionMap({ stop: { allow: true } }, 'p'),
     ...over,
   };

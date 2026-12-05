@@ -24,7 +24,11 @@ import { MachineConnector } from '../machines/machine-connector.service';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type ModelToolDeclaration } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import {
   constrainDynamicToolResolver,
   resolveBoundExecutableTools,
@@ -298,7 +302,7 @@ const toolContext: ToolContext = {
   userId: 'user-1',
   chatId: 'chat-1',
   configuredCredentials: [],
-  tenantDb,
+  ownerDb: bindOwnerRunner(tenantDb, 'user-1'),
 };
 
 const declaration = (id: string): ModelToolDeclaration => ({

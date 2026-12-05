@@ -11,6 +11,7 @@ import { type ToolContext } from '../tools/types';
 import { createAddressAdmission, createDerivedAdmission } from './admission';
 import type { DerivedDecision, DerivedLocatorKind } from '../tools/permissions';
 import type { PermissionDecision } from '../db/schema';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const POLICY_ID = 'test-policy';
 const DOCS_URL = 'https://docs.example.test/guides/pipelines.html';
@@ -34,9 +35,12 @@ function contextOf(
     permissionPolicy: compiled,
     onDerivedDecision,
     ...(permissionMode !== undefined && { permissionMode }),
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('no database in this test')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('no database in this test')),
+      },
+      'owner',
+    ),
   };
 }
 

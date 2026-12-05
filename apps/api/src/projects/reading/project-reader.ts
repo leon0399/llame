@@ -59,7 +59,7 @@ export async function readProjectResource(
 
   // One owner-scoped transaction, with each repository built from its handle:
   // a Project read never opens a second transaction behind a service.
-  return context.tenantDb.runAs(context.userId, async (db) => {
+  return context.ownerDb.run(async (db) => {
     const source =
       locator.kind === 'listing'
         ? await listingSource(

@@ -24,6 +24,7 @@ import {
   type PermissionGroup,
   type ToolPermissionMap,
 } from '../permissions/types';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 describe('web search tool declaration', () => {
   it('rejects an engine argument and defaults limit to ten', () => {
@@ -120,9 +121,12 @@ describe('web search tool declaration', () => {
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
     };
 
     expect(webSearchTool.id).toBe('web_search');
@@ -170,9 +174,12 @@ it('passes the chat id and each call’s model clients to hosted search', async 
   const baseContext: Omit<ToolContext, 'chatId' | 'modelClients'> = {
     configuredCredentials: [],
     userId: 'user',
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('unused')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('unused')),
+      },
+      'user',
+    ),
     webSearch: config,
   };
 
@@ -245,9 +252,12 @@ it('forwards recency and the product user agent to the configured engine', async
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       productUserAgent: 'stead/test',
       webSearch: {
         engines: [
@@ -304,9 +314,12 @@ it('forwards the objective to an engine that accepts one', async () => {
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           { id: 'exa', type: 'exa', key: 'test-key', timeoutSeconds: 60 },
@@ -366,9 +379,12 @@ it('wires aggregate children and merges their results', async () => {
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           {
@@ -434,9 +450,12 @@ it('skips an over-long aggregate child and calls only the other engine', async (
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           { id: 'brave', type: 'brave', key: 'brave-key', timeoutSeconds: 60 },
@@ -479,9 +498,12 @@ it('refuses an unknown selected engine before any request', async () => {
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           { id: 'brave', type: 'brave', key: 'brave-key', timeoutSeconds: 60 },
@@ -534,9 +556,12 @@ it('runs only the engine the call selects, also an aggregate child', async () =>
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           {
@@ -643,9 +668,12 @@ it('reuses one Exa MCP client across tool executions', async () => {
     configuredCredentials: [],
     userId: 'user',
     chatId: 'chat',
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('unused')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('unused')),
+      },
+      'user',
+    ),
     webSearch: {
       engines: [
         {
@@ -727,7 +755,10 @@ function searchContext(
     configuredCredentials: [],
     userId: 'user',
     chatId: 'chat',
-    tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+    ownerDb: bindOwnerRunner(
+      { runAs: () => Promise.reject(new Error('unused')) },
+      'user',
+    ),
     permissionPolicy,
     webSearch: options.webSearch ?? braveSearch(),
     ...(options.mode !== undefined && { permissionMode: options.mode }),
@@ -1005,7 +1036,10 @@ it('runs a hosted child inside an aggregate and returns its answer', async () =>
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+      ownerDb: bindOwnerRunner(
+        { runAs: () => Promise.reject(new Error('unused')) },
+        'user',
+      ),
       webSearch: config,
       modelClients: { createClient: clientFor },
     },
@@ -1057,9 +1091,12 @@ it('asks each engine for the fetch size and clamps it to the vendor maximum', as
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           { id: 'brave', type: 'brave', key: 'test-key', timeoutSeconds: 60 },
@@ -1101,9 +1138,12 @@ it('passes a fetch size below the vendor maximum through unchanged', async () =>
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           {
@@ -1157,9 +1197,12 @@ it('cuts the aggregate merge to the fetch size', async () => {
       configuredCredentials: [],
       userId: 'user',
       chatId: 'chat',
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('unused')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('unused')),
+        },
+        'user',
+      ),
       webSearch: {
         engines: [
           { id: 'first', type: 'brave', key: 'first-key', timeoutSeconds: 60 },

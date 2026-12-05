@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { type TenantRunner } from '../../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   type SshClient,
   type SshResolution,
@@ -49,7 +49,7 @@ function context(
   return {
     userId: 'owner',
     chatId: 'chat',
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner'),
     permissionPolicy: permissionPolicy(map),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],

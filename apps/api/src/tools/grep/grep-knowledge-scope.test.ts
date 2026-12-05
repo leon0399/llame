@@ -14,6 +14,7 @@ import { type GrepReadAdmission } from './grep-admission';
 import { resolveKnowledgeScope } from './grep-knowledge-scope';
 import { type ScopeOutcome } from './grep-scope-shape';
 import { type KnowledgeToolResolver, type ToolContext } from '../types';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const SPACE_A = '11111111-1111-4111-8111-111111111111';
 const SPACE_B = '22222222-2222-4222-8222-222222222222';
@@ -46,7 +47,10 @@ function contextOf(resolver?: KnowledgeToolResolver): ToolContext {
     configuredCredentials: [],
     userId: 'owner-a',
     chatId: 'chat-a',
-    tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+    ownerDb: bindOwnerRunner(
+      { runAs: () => Promise.reject(new Error('unused')) },
+      'owner-a',
+    ),
     knowledgeResolver: resolver,
   };
 }

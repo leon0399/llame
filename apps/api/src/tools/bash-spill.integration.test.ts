@@ -14,7 +14,7 @@ import { isString } from '@workspace/runtime-safety';
 import { describe, expect, it } from 'vitest';
 
 import { ChatsRepository } from '../chats/chats-repository';
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../db/tenant-db.service';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { readArtifact } from './artifacts/artifact-reader';
 import { spillBashResult } from './bash-spill';
@@ -69,7 +69,7 @@ describe('bash stream spill', () => {
       chatId: chat.id,
       runId: crypto.randomUUID(),
       toolCallId: crypto.randomUUID(),
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, owner),
       permissionPolicy: compileTestPermissionPolicy(),
       artifactReadable: true,
       artifactMaxBytes: MAX_BYTES,

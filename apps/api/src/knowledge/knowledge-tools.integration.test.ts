@@ -17,7 +17,7 @@ import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 
 import * as schema from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../db/tenant-db.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { runTool } from '../tools/runner';
 import { type ToolContext, type ToolResult } from '../tools/types';
@@ -84,7 +84,7 @@ describe('Knowledge tools — real Postgres owner binding', () => {
       configuredCredentials: [],
       userId,
       chatId: 'knowledge-tools-chat',
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, userId),
       knowledgeResolver: resolver,
       permissionPolicy: compileTestPermissionPolicy(),
     };

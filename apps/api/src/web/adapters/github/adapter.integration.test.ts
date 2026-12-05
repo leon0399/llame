@@ -19,6 +19,7 @@ import {
   type WebAdapterIo,
 } from '../contract';
 import { createGithubAdapter } from './adapter';
+import { bindOwnerRunner } from '../../../db/tenant-db.service';
 
 type JsonValue =
   | null
@@ -345,9 +346,12 @@ function testContext(policy: CompiledPolicy): ToolContext {
     userId: 'owner',
     chatId: 'chat',
     productUserAgent: USER_AGENT,
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('Database unavailable')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('Database unavailable')),
+      },
+      'owner',
+    ),
     permissionPolicy: policy,
   };
 }

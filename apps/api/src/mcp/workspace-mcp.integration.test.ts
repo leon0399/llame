@@ -8,7 +8,11 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import postgres from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import {
+  TenantDbService,
+  type Db,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { RunsRepository, RunEventsRepository } from '../runs/runs-repository';
 import { WorkspaceBindingRepository } from '../chats/workspace-binding.repository';
@@ -213,7 +217,12 @@ describe('Workspace MCP production integration', () => {
       }
 
       const firstResult = await first.executor.execute(
-        { configuredCredentials: [], userId, chatId: firstChat, tenantDb },
+        {
+          configuredCredentials: [],
+          userId,
+          chatId: firstChat,
+          ownerDb: bindOwnerRunner(tenantDb, userId),
+        },
         {},
       );
 
@@ -222,7 +231,7 @@ describe('Workspace MCP production integration', () => {
           configuredCredentials: [],
           userId: secondOwnerId,
           chatId: secondChat,
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, secondOwnerId),
         },
         {},
       );
@@ -384,7 +393,12 @@ describe('Workspace MCP production integration', () => {
         throw new Error('Workspace redaction tool unavailable.');
 
       const result = await resolution.executor.execute(
-        { configuredCredentials: [], userId, chatId, tenantDb },
+        {
+          configuredCredentials: [],
+          userId,
+          chatId,
+          ownerDb: bindOwnerRunner(tenantDb, userId),
+        },
         {},
       );
 
@@ -597,7 +611,7 @@ describe('Workspace MCP production integration', () => {
         toolCallId: 'enter-workspace',
         userId,
         chatId,
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, userId),
         permissionPolicy: compileTestPermissionPolicy(),
         workspaceRoot: createWorkspaceRootCell(undefined),
         workspaceMcp: clients,
@@ -622,7 +636,7 @@ describe('Workspace MCP production integration', () => {
           nativeDeliverySequence: seeded.deliverySequence,
           userId,
           chatId,
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, userId),
           toolCallId: 'added-tool-call',
         },
         {},
@@ -696,7 +710,7 @@ describe('Workspace MCP production integration', () => {
             nativeDeliverySequence: seeded.deliverySequence,
             userId,
             chatId,
-            tenantDb,
+            ownerDb: bindOwnerRunner(tenantDb, userId),
             toolCallId: 'after-exit',
           },
           {},
@@ -781,7 +795,7 @@ describe('Workspace MCP production integration', () => {
       toolCallId,
       userId,
       chatId,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, userId),
       permissionPolicy: compileTestPermissionPolicy(),
       permissionMode: 'read-only' as const,
       workspaceRoot: createWorkspaceRootCell(undefined),
@@ -1071,7 +1085,7 @@ describe('Workspace MCP production integration', () => {
         toolCallId: 'enter-malformed',
         userId,
         chatId,
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, userId),
         permissionPolicy: compileTestPermissionPolicy(),
         workspaceMcp: clients,
       };
