@@ -16,7 +16,7 @@ import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { type Message } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import {
   createCompactionCheckpointPart,
   readCheckpointText,

@@ -7,8 +7,8 @@ import {
   LostCause,
   MachineProtocolError,
 } from '@workspace/machine-protocol';
-import type { ChatJob } from '../db/schema';
-import type { MachineSession } from '../machines/machine-session';
+import type { ChatJob } from '../../db/schema';
+import type { MachineSession } from '../../machines/machine-session';
 import { stopAndReleaseJob } from './chat-deletion-stages';
 
 type DeletionConnector = NonNullable<Parameters<typeof stopAndReleaseJob>[1]>;

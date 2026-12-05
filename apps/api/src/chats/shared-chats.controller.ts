@@ -23,7 +23,7 @@ import {
 
 import { CurrentUser } from '../auth/auth-context';
 import { Public } from '../auth/public.decorator';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import {
   ChatResponse,
   SharedChatResponse,

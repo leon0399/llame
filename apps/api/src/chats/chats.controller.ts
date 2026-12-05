@@ -53,7 +53,7 @@ import {
   followUpRunBodySchema,
   RegenerateFollowUpRunDto,
 } from './dto/follow-up-run.dto';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import {
   RunStreamBridgeService,
   type RunStreamResponder,

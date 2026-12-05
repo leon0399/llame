@@ -23,7 +23,7 @@ import { chats } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { RunningReplyRepository } from './running-reply-repository';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import { toSharedChatResponse } from './dto/chats.dto';
 import { isTextPart } from './context-builder';
 

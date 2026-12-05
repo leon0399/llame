@@ -12,7 +12,7 @@ import {
 } from '@workspace/machine-protocol';
 
 import { ChatDeliveriesService } from '../chats/sending/chat-deliveries.service';
-import { ChatsService } from '../chats/chats.service';
+import { ChatsService } from '../chats/management/chats.service';
 import { ChatLoopService } from '../chats/sending/chat-loop.service';
 import { chatJobs, runs, type ChatJob } from '../db/schema';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
