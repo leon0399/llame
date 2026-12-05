@@ -5,11 +5,17 @@
  * surface through (docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md).
  * Two rules keep it honest, each with a baseline that only shrinks:
  *
- * - `leaks`: what `sdk.ts` reaches must not enter `src/db/`, `@nestjs/*`, or
- *   `drizzle-orm`. Each entry is the first file on a path from `sdk.ts` that
- *   imports one of them, and the target it imports. The list is the backlog
- *   for narrowing `ToolContext` and `Tool`. Way out: remove the import, or
- *   move the type to a module that does not reach them.
+ * - `leaks`: the modules `sdk.ts` re-exports from must not import `src/db/`,
+ *   `@nestjs/*`, or `drizzle-orm`. Only their own imports count; the walk does
+ *   not follow the transitive closure. That closure is the type graph of
+ *   `ToolContext` and reaches most of the app (about 400 file-level edges), so
+ *   a file-level list would fail unrelated PRs that add a db-importing file in
+ *   `runs/` or `chats/`, and would go stale on every file move. A direct import
+ *   is what the SDK's own modules control. Each entry is `importer -> target`.
+ *   The list is the backlog for L1, which narrows `ToolContext` and `Tool` and
+ *   empties it. Way out: remove the import from the module, or move the type to
+ *   a module that does not import them. Known blind spot: a leak that sits
+ *   behind a module that is not itself listed stays unseen until L1.
  * - `featureImports`: a `*.feature.ts` imports the extension points and
  *   `defineFeature` through `sdk.ts`, never from the module that defines them.
  *   Way out: import the name from `sdk.ts`.
@@ -53,26 +59,21 @@ function forbiddenTarget(dependency) {
 }
 
 /**
- * `importer -> target` for every file `sdk.ts` reaches through local imports
- * that imports `src/db/`, `@nestjs/*` or `drizzle-orm`. The walk stops at such
- * a target: what lies behind it is the same leak.
+ * `importer -> target` for each module `sdk.ts` imports (the sources of its
+ * re-exports) that itself imports `src/db/`, `@nestjs/*` or `drizzle-orm`.
+ * `sdk.ts` own imports count too.
  */
 export function findSdkLeaks(modules, entry = ENTRY) {
   const byPath = new Map(modules.map((module) => [module.source, module]));
-  const seen = new Set([entry]);
-  const queue = [entry];
+  const sources = new Set([entry]);
+  for (const dependency of byPath.get(entry)?.dependencies ?? []) {
+    if (!isNpm(dependency)) sources.add(dependency.resolved);
+  }
   const leaks = new Set();
-  while (queue.length > 0) {
-    const module = byPath.get(queue.shift());
-    if (!module) continue;
-    for (const dependency of module.dependencies) {
+  for (const source of sources) {
+    for (const dependency of byPath.get(source)?.dependencies ?? []) {
       const target = forbiddenTarget(dependency);
-      if (target !== null) {
-        leaks.add(`${module.source} -> ${target}`);
-      } else if (!isNpm(dependency) && !seen.has(dependency.resolved)) {
-        seen.add(dependency.resolved);
-        queue.push(dependency.resolved);
-      }
+      if (target !== null) leaks.add(`${source} -> ${target}`);
     }
   }
   return [...leaks].sort();
@@ -155,7 +156,7 @@ function main() {
       findSdkLeaks(modules),
       baseline.leaks,
       "leaks",
-      "reached from src/sdk.ts, this import enters src/db/, Nest or Drizzle. Narrow the type so the SDK surface does not reach it.",
+      "a module src/sdk.ts re-exports from imports src/db/, Nest or Drizzle. Move the type out of that module.",
     ),
     ...compareToBaseline(
       findFeatureImports(modules),

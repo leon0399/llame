@@ -22,29 +22,28 @@ const file = (source, ...dependencies) => ({
   dependencies,
 });
 
-test("a leak is the first reached file that imports db, Nest or Drizzle", () => {
+test("a leak is a direct import of db, Nest or Drizzle by a re-export source", () => {
   const graph = [
     file("sdk.ts", local("tools/types.ts", "type-only")),
     file(
       "tools/types.ts",
       local("db/schema/index.ts", "type-only"),
       local("jobs/registry.ts", "type-only"),
+      npm("@nestjs/common/decorators"),
       npm("zod"),
     ),
+    // Reached only through a source: not followed.
     file("jobs/registry.ts", npm("@nestjs/common"), npm("drizzle-orm/pg-core")),
-    // Behind a forbidden target: the same leak, so not listed again.
-    file("db/schema/index.ts", npm("drizzle-orm")),
-    // Not reachable from sdk.ts.
+    // Not a source.
     file("elsewhere.ts", npm("@nestjs/common")),
   ];
   assert.deepEqual(findSdkLeaks(graph, `${SRC}/sdk.ts`), [
-    `${SRC}/jobs/registry.ts -> @nestjs/common`,
-    `${SRC}/jobs/registry.ts -> drizzle-orm`,
+    `${SRC}/tools/types.ts -> @nestjs/common`,
     `${SRC}/tools/types.ts -> ${SRC}/db/schema/index.ts`,
   ]);
 });
 
-test("a surface that reaches nothing forbidden has no leak", () => {
+test("a surface whose sources import nothing forbidden has no leak", () => {
   const graph = [
     file("sdk.ts", local("features/feature.ts")),
     file("features/feature.ts", npm("zod")),
