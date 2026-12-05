@@ -13,21 +13,30 @@ const module = (source, ...imports) => ({
   dependencies: imports.map((resolved) => ({ resolved: `${SRC}/${resolved}` })),
 });
 
-test("a root file imported only inside its module or by tests is private", () => {
+test("a root file imported only inside its module, tests included, is private", () => {
   const graph = [
     module("a/entry.ts", "a/helper.ts", "a/deep/x.ts"),
     module("a/helper.ts"),
     module("a/deep/x.ts"),
-    module("a/used-by-test.ts"),
-    module("a/used-by-test.test.ts", "a/used-by-test.ts"),
+    module("a/own-test-only.ts"),
+    module("a/own-test-only.test.ts", "a/own-test-only.ts"),
     module("b/other.ts", "a/entry.ts"),
-    module("testing/support.ts", "a/used-by-test.ts"),
     module("main.ts", "b/other.ts"),
   ];
   assert.deepEqual(findPrivateRootFiles(graph, new Set()), [
     `${SRC}/a/helper.ts`,
-    `${SRC}/a/used-by-test.ts`,
+    `${SRC}/a/own-test-only.ts`,
   ]);
+});
+
+test("another module's test or src/testing counts as an outside importer", () => {
+  const graph = [
+    module("a/used-by-b-test.ts"),
+    module("a/used-by-support.ts"),
+    module("b/b.integration.test.ts", "a/used-by-b-test.ts"),
+    module("testing/support.ts", "a/used-by-support.ts"),
+  ];
+  assert.deepEqual(findPrivateRootFiles(graph, new Set()), []);
 });
 
 test("a src root file counts as an outside importer", () => {

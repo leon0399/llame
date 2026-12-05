@@ -3,8 +3,10 @@
  *
  * Each directory under apps/api/src is a module: the files at its root are its
  * interface, and its subfolders are private (apps/api/AGENTS.md, "Module
- * boundaries"). A root file that no production code outside its module imports
- * is not interface, so it belongs in a subfolder. dependency-cruiser's
+ * boundaries"). A root file that no code outside its module imports is not
+ * interface, so it belongs in a subfolder. Tests and src/testing count as
+ * importers: `subfolders-are-private` in .dependency-cruiser.cjs applies to
+ * them too, so a file another module's test imports cannot leave the root. dependency-cruiser's
  * dependent-count rules cannot say "outside this module", so this script reads
  * its JSON graph instead.
  *
@@ -54,11 +56,10 @@ export function scriptEntries(scripts) {
   return entries;
 }
 
-/** Root files of a module that no production file outside it imports. */
+/** Root files of a module that no file outside it imports. */
 export function findPrivateRootFiles(modules, exemptEntries) {
   const outsideImported = new Set();
   for (const { source, dependencies } of modules) {
-    if (!isProduction(source)) continue;
     // Only a file under src belongs to a module; an eval script whose path
     // repeats a module's name (evals/ranking) still imports from outside.
     const owner = source.startsWith(`${SRC}/`)
