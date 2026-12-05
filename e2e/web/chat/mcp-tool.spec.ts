@@ -101,10 +101,8 @@ test("operator MCP search settles and reconstructs from durable chat history", a
 
   await expect(settledToolActivities).toHaveCount(1, { timeout: 20_000 });
   await expect(log.getByText(FIXTURE_ANSWER)).toBeVisible({ timeout: 20_000 });
-  // The modal is rendered inside the streamed message tree. Wait for the run
-  // to settle before interacting with it so the close button cannot be
-  // replaced by a final stream update between Playwright's actionability
-  // check and click.
+  // The streamed message owns the dialog's open state. Wait for the run to
+  // settle so a final stream update cannot replace the link before the click.
   await expect(page.getByRole("button", { name: "Send message" })).toBeVisible({
     timeout: 15_000,
   });
@@ -115,7 +113,10 @@ test("operator MCP search settles and reconstructs from durable chat history", a
     name: "Fixture source opens in a new tab",
   });
 
-  const linkSafetyModal = page.locator('[data-streamdown="link-safety-modal"]');
+  const linkSafetyModal = page.getByRole("dialog", {
+    name: "Open external link?",
+  });
+
   await expect(fixtureSource).toBeVisible();
   await fixtureSource.click();
   await expect(

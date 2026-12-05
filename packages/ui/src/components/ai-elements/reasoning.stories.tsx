@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { ReasoningContent } from "./reasoning-content.js";
 import { Reasoning, ReasoningTrigger } from "./reasoning.js";
@@ -83,6 +83,50 @@ export const MathDelimiters: Story = {
   ),
   play: async ({ canvasElement }) => {
     await expect(canvasElement.querySelectorAll(".katex")).toHaveLength(3);
+  },
+};
+
+/**
+ * The confirmation covers the viewport even when the link is inside the
+ * paint-contained reasoning panel.
+ *
+ * @summary for confirming an external link from reasoning
+ */
+export const ExternalLinkConfirmation: Story = {
+  tags: ["ai-generated"],
+  args: { defaultOpen: true },
+  render: (args) => (
+    <Reasoning {...args}>
+      <ReasoningTrigger />
+      <ReasoningContent>{"[Docs](https://example.com/docs)"}</ReasoningContent>
+    </Reasoning>
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const link = await canvas.findByRole("button", {
+      name: "Docs opens in a new tab",
+    });
+
+    const { ownerDocument } = canvasElement;
+    const page = within(ownerDocument.body);
+
+    await userEvent.click(link);
+    const title = await page.findByText("Open external link?");
+    await expect(canvasElement).not.toContainElement(title);
+    const dialog = page.getByRole("dialog", { name: "Open external link?" });
+    const open = within(dialog).getByRole("button", { name: "Open link" });
+    await waitFor(async () => {
+      await expect(open).toBeVisible();
+
+      const { x, y, width, height } = open.getBoundingClientRect();
+      const hit = ownerDocument.elementFromPoint(x + width / 2, y + height / 2);
+      await expect(open.contains(hit)).toBe(true);
+    });
+
+    await userEvent.keyboard("{Escape}");
+    await waitFor(async () => {
+      await expect(dialog).not.toBeVisible();
+      await expect(link).toHaveFocus();
+    });
   },
 };
 

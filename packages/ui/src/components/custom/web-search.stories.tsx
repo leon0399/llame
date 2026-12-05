@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect } from "storybook/test";
+import { expect, waitFor, within } from "storybook/test";
 
 import { MessageResponse } from "@workspace/ui/components/ai-elements/message-response";
 
@@ -82,7 +82,7 @@ export const Results: Story = {
   args: {
     output: resultsOutput,
   },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
     await userEvent.click(canvas.getByRole("button", { name: /web_search/iu }));
 
     const releaseNotes = canvas.getByRole("button", {
@@ -111,18 +111,19 @@ export const Results: Story = {
     ).toBeInTheDocument();
 
     await userEvent.click(releaseNotes);
-    await expect(canvas.getByText("Open external link?")).toBeVisible();
-    await expect(
-      canvas.getByText("You're about to visit an external website."),
-    ).toBeVisible();
 
-    // Streamdown's link-safety overlay nests focusable controls inside a
-    // `role="button"` backdrop (axe nested-interactive) — a third-party defect
-    // outside this component, so dismiss it before the a11y check runs.
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+      "dialog",
+      { name: "Open external link?" },
+    );
+
+    await expect(dialog).toHaveAccessibleDescription(
+      "You're about to visit an external website.",
+    );
     await userEvent.keyboard("{Escape}");
-    await expect(
-      canvas.queryByText("Open external link?"),
-    ).not.toBeInTheDocument();
+    await waitFor(async () => {
+      await expect(dialog).not.toBeInTheDocument();
+    });
   },
 };
 

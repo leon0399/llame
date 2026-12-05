@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
-import { expect, within } from "storybook/test";
+import { expect, spyOn, waitFor, within } from "storybook/test";
 
 import { ModelOutputStreamdown } from "./model-output-streamdown.js";
 
@@ -30,7 +30,9 @@ export const OutboundLinks: Story = {
     children:
       "[Docs](https://example.com/docs), [Email](mailto:owner@example.com), [Phone](tel:+15551212), [Settings](/settings), [Section](#section), and [Broken](http://%5B).",
   },
-  play: async ({ canvas, userEvent }) => {
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+
     const docs = await canvas.findByRole("button", {
       name: "Docs opens in a new tab",
     });
@@ -69,21 +71,64 @@ export const OutboundLinks: Story = {
     await expect(broken.closest("a")).toBeNull();
     await expect(broken.querySelector("svg")).toBeNull();
 
-    await userEvent.click(docs);
-    await expect(canvas.getByText("Open external link?")).toBeVisible();
-    await expect(
-      canvas.getByText("You're about to visit an external website."),
-    ).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await expect(
-      canvas.queryByText("Open external link?"),
-    ).not.toBeInTheDocument();
+    for (const link of [docs, settings]) {
+      await userEvent.click(link);
 
-    await userEvent.click(settings);
-    await expect(canvas.getByText("Open external link?")).toBeVisible();
-    await userEvent.keyboard("{Escape}");
-    await expect(
-      canvas.queryByText("Open external link?"),
-    ).not.toBeInTheDocument();
+      const dialog = await page.findByRole("dialog", {
+        name: "Open external link?",
+      });
+
+      await expect(dialog).toHaveAccessibleDescription(
+        "You're about to visit an external website.",
+      );
+      await userEvent.keyboard("{Escape}");
+      await waitFor(async () => {
+        await expect(dialog).not.toBeInTheDocument();
+      });
+    }
+  },
+};
+
+/**
+ * Copying a destination keeps the dialog open; confirming opens the link.
+ *
+ * @summary for copying or opening a confirmed destination
+ */
+export const ConfirmationActions: Story = {
+  tags: ["ai-generated"],
+  args: { children: "[Docs](https://example.com/docs)" },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const url = "https://example.com/docs";
+    const open = spyOn(window, "open").mockReturnValue(null);
+    const copy = spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+
+    try {
+      await userEvent.click(
+        await canvas.findByRole("button", { name: "Docs opens in a new tab" }),
+      );
+
+      const dialog = await within(canvasElement.ownerDocument.body).findByRole(
+        "dialog",
+        { name: "Open external link?" },
+      );
+
+      const actions = within(dialog);
+
+      await userEvent.click(actions.getByRole("button", { name: "Copy link" }));
+      await expect(copy).toHaveBeenCalledWith(url);
+      await expect(
+        await actions.findByRole("button", { name: "Copied" }),
+      ).toBeVisible();
+      await expect(open).not.toHaveBeenCalled();
+
+      await userEvent.click(actions.getByRole("button", { name: "Open link" }));
+      await expect(open).toHaveBeenCalledWith(url, "_blank", "noreferrer");
+      await waitFor(async () => {
+        await expect(dialog).not.toBeInTheDocument();
+      });
+    } finally {
+      copy.mockRestore();
+      open.mockRestore();
+    }
   },
 };
