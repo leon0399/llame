@@ -39,7 +39,7 @@ import { notifyRunControl } from './run-control';
 import {
   findLatestReplyRunIdBefore,
   findTriggerSeq,
-} from './run-reply-lookups';
+} from './persistence/run-reply-lookups';
 import {
   claimableRunPredicate,
   markFinishedPredicate,

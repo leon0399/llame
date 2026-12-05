@@ -4,7 +4,7 @@ import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import * as schema from '../db/schema';
 import { type Run, type RunEvent } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { NativeReceiptsRepository } from './native-receipts-repository';
+import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunRowFenceRepository } from './run-row-fence.repository';
 

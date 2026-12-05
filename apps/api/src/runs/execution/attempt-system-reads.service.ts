@@ -13,7 +13,7 @@ import {
 import { configuredCredentials } from '../../instance-config/configured-credentials';
 import { workerDeadAfterSeconds } from '../../jobs/worker-liveness';
 import { machineAttemptKey } from '../machine-attempt';
-import { type ToolActivityOrigin } from '../tool-activity-origin';
+import { type ToolActivityOrigin } from '../run-events/tool-activity-origin';
 import { type PermissionDecision } from '../../db/schema';
 import { RunEventsRepository } from '../runs-repository';
 import { type DerivedDecisionRecord } from '../../tools/permissions';

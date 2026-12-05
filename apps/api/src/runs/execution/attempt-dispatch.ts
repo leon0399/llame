@@ -14,7 +14,7 @@ import { type AttemptToolCatalog } from '../effective-context-resolver';
 import {
   discardedJobNoticeIds,
   sourceSegmentJobNoticeIds,
-} from '../job-notice-recovery';
+} from '../job-notices/job-notice-recovery';
 import { recordRunProjectSelection } from '../project-selection.repository';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
 import type {

@@ -8,7 +8,7 @@ import {
 } from '../db/schema';
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { NextCandidateUnavailableError } from '../models/models.service';
-import { type NextCandidateService } from './next-candidate.service';
+import { type NextCandidateService } from './control/next-candidate.service';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunsController } from './runs.controller';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';

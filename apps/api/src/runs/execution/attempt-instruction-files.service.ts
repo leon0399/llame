@@ -32,7 +32,7 @@ import {
   ORIGIN_INSTRUCTIONS,
   ORIGIN_PROMPT_IMPORT,
   type ToolActivityOrigin,
-} from '../tool-activity-origin';
+} from '../run-events/tool-activity-origin';
 import { renderToolResultText } from '../../tools/model-text';
 import {
   KNOWLEDGE_LOCATOR_SCHEME,

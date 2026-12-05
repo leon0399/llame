@@ -12,7 +12,7 @@ import {
   type RunStatus,
   type SystemPromptReceipt,
 } from '../../db/schema';
-import { eventPayloadString } from '../run-event-payload';
+import { eventPayloadString } from '../run-events/run-event-payload';
 import { toQuotaWaitResponse, QuotaWaitResponse } from './quota-wait.dto';
 import { isTerminalRunStatus } from '../run-status';
 import {

@@ -25,7 +25,7 @@ import type {
   PreparedAttemptExecution,
 } from '../run-execution.service';
 import { WAIT_SUSPENSION } from '../run-wait-suspension';
-import { interruptSettlementOf } from '../tool-settlement';
+import { interruptSettlementOf } from './tool-settlement';
 import type { AttemptState } from './attempt-state';
 import type { ToolCallRecord } from './model-call';
 import type { OpenToolCall, ToolLifecycle } from './tool-lifecycle';

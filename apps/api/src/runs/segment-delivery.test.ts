@@ -25,7 +25,7 @@ import {
   type DeliveredBoundary,
   type DeliveryCause,
 } from './segment-delivery';
-import { deliveryCause } from './boundary-compaction-delivery';
+import { deliveryCause } from './compaction/boundary-compaction-delivery';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
 
 const runId = '11111111-1111-4111-8111-111111111111';

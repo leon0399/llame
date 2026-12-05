@@ -1,6 +1,6 @@
 import { CredentialStoreError } from '../credential-store/credential-refresh-options';
 import { type DecisionJudge } from '../decisions/decisions.service';
-import * as jobNoticeRecovery from './job-notice-recovery';
+import * as jobNoticeRecovery from './job-notices/job-notice-recovery';
 import { selectEffectiveDigestMessages } from '../chats/recency-digest-replay';
 import { runningReplyUsage } from './run-reply-finalizer';
 import type {
@@ -222,7 +222,7 @@ import {
 } from './runs-repository';
 import * as projectSelectionRepository from './project-selection.repository';
 import type { ProjectBoundPayload } from './project-selection';
-import { NativeReceiptsRepository } from './native-receipts-repository';
+import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
 import { RunRowFenceRepository } from './run-row-fence.repository';
 import {
   createAssistantPartCollector,

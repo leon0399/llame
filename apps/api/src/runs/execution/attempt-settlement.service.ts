@@ -3,7 +3,7 @@ import { errorMessageWithoutParams } from '../../db/loggable-error';
 import { type Db } from '../../db/tenant-db.service';
 import { type Message, type Run } from '../../db/schema';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { modelRequestFailure } from '../model-request-failure';
+import { modelRequestFailure } from '../errors/model-request-failure';
 import {
   finalizeRunReply,
   type AssistantTurnTelemetry,

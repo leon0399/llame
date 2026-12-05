@@ -5,7 +5,7 @@ import type {
 import {
   MAX_ADDRESS_DECISIONS,
   MAX_DERIVED_DECISIONS,
-} from '../run-event-payload';
+} from '../run-events/run-event-payload';
 
 /** Adapter locator decisions have their own cap and cannot crowd out hops or probes. */
 const MAX_ADAPTER_DECISIONS = 16;

@@ -6,7 +6,7 @@ import { ChatsRepository } from '../../chats/chats-repository';
 import { loggableError } from '../../db/loggable-error';
 import type { Db, TenantRunner } from '../../db/tenant-db.service';
 import type { ModelRequestRetry } from '../../models/model-client';
-import { createDeltaBuffer } from '../delta-buffer';
+import { createDeltaBuffer } from '../stream-bridge/delta-buffer';
 import type { QuotaRequestState } from '../quota-wake-projection';
 import type { ExecuteRunInput } from '../run-execution.service';
 import { RunRowFenceRepository } from '../run-row-fence.repository';

@@ -1,4 +1,4 @@
-import { toolTerminationMessage } from './tool-settlement';
+import { toolTerminationMessage } from './execution/tool-settlement';
 /**
  * Run-event → UI-chunk translator unit tests (#50) — pure state machine.
  */

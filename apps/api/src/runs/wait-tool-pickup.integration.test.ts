@@ -8,7 +8,7 @@ import { JobNoticeRunService } from './job-notice-run.service';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RUNS_QUEUE } from './run-queues';
 import { RunsController } from './runs.controller';
-import { eventPayloadString } from './run-event-payload';
+import { eventPayloadString } from './run-events/run-event-payload';
 import { answer, call } from '../testing/run-segments.test-fixture';
 import {
   bootWorkerHarness,

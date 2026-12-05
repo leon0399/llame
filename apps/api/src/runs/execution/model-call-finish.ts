@@ -5,7 +5,7 @@ import type {
 } from '../segment-delivery';
 import { normalizeStepToolCallIds } from '../../chats/tool-call-ids';
 import type { TurnTelemetry } from '../../chats/turn-telemetry';
-import { boundaryStepBudgetUsed } from '../compaction-step-budget';
+import { boundaryStepBudgetUsed } from '../compaction/compaction-step-budget';
 import type { ModelStreamFinishEvent } from '../../models/model-client';
 import type {
   AttemptRun,

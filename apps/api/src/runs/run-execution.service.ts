@@ -7,7 +7,7 @@ import { type DeliveredBoundary } from './segment-delivery';
 
 import { type MachineWorkspaceState } from './machine-workspace';
 
-import { workspacePinAvailable } from './workspace-pin';
+import { workspacePinAvailable } from './execution/workspace-pin';
 
 import { MachineConnector } from '../machines/machine-connector.service';
 
@@ -111,7 +111,7 @@ import {
   type DerivedDecisionRecord,
 } from '../tools/permissions';
 
-import { type ToolActivityOrigin } from './tool-activity-origin';
+import { type ToolActivityOrigin } from './run-events/tool-activity-origin';
 
 import { type AcceptedTurnPlacement } from '../chats/accepted-turn-parts.repository';
 

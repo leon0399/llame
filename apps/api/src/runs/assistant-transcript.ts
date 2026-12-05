@@ -35,8 +35,8 @@ import {
 } from '../tools/types';
 import { isArtifactLocator } from '../tools/artifact-locator';
 import { type DerivedDecisionRecord } from '../tools/permissions';
-import { isSystemOriginPayload } from './tool-activity-origin';
-import { TextPartTrack } from './transcript-text-parts';
+import { isSystemOriginPayload } from './run-events/tool-activity-origin';
+import { TextPartTrack } from './stream-bridge/transcript-text-parts';
 import {
   derivedDecisionsFromPayload,
   eventPayloadField,
@@ -46,7 +46,7 @@ import {
   permissionFromPayload,
   sdkRefusalFromPayload,
   toolResultFromPayload,
-} from './run-event-payload';
+} from './run-events/run-event-payload';
 import {
   parseRetainedMedia,
   RETAINED_MEDIA_KEY,

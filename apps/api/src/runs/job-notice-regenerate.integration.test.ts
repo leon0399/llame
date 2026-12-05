@@ -13,7 +13,7 @@ import {
 import {
   discardedJobNoticeIds,
   sourceSegmentJobNoticeIds,
-} from './job-notice-recovery';
+} from './job-notices/job-notice-recovery';
 import { newChatJob } from '../testing/chat-job-rows';
 
 if (!process.env['TEST_DATABASE_URL']) {

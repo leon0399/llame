@@ -14,7 +14,7 @@ import { Injectable } from '@nestjs/common';
 import { setTimeout as delay } from 'node:timers/promises';
 
 import { TenantDbService } from '../db/tenant-db.service';
-import { createAgUiEncoder } from './ag-ui-events';
+import { createAgUiEncoder } from './stream-bridge/ag-ui-events';
 import { type RunEventLike, type UiChunk } from './run-event-chunks';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { isTerminalRunStatus } from './run-status';

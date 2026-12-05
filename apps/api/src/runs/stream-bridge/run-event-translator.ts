@@ -1,6 +1,6 @@
 import { supersededWindow } from '../superseded-output';
-import { keptPartEvents } from '../kept-parts-events';
-import { toolTerminationMessage } from '../tool-settlement';
+import { keptPartEvents } from './kept-parts-events';
+import { toolTerminationMessage } from '../execution/tool-settlement';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import {
   payloadField,
@@ -9,11 +9,11 @@ import {
   type RunEventLike,
   type UiChunk,
 } from '../run-event-chunks';
-import { isSystemOriginPayload } from '../tool-activity-origin';
+import { isSystemOriginPayload } from '../run-events/tool-activity-origin';
 import {
   StreamPartTracker,
   type StreamPartKind,
-} from '../run-stream-part-tracker';
+} from './run-stream-part-tracker';
 
 /**
  * Stateful implementation of `RunEventTranslator`. A class rather than a

@@ -18,7 +18,7 @@ import {
 import { isTerminalRunStatus } from '../run-status';
 import { retryRunTransaction } from '../run-transaction';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
-import { wakeStateFromEvents } from '../wake-projection';
+import { wakeStateFromEvents } from '../suspension/wake-projection';
 import type { RunClaimInput, RunClaimResult } from '../run-execution.service';
 import type { AttemptSettlement } from './attempt-settlement.service';
 import {
