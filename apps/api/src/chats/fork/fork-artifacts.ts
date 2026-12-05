@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { isRecord, isString } from '@workspace/runtime-safety';
 
-import { type Db } from '../db/tenant-db.service';
-import { parseArtifactLocatorText } from '../tools/artifact-locator';
+import { type Db } from '../../db/tenant-db.service';
+import { parseArtifactLocatorText } from '../../tools/artifact-locator';
 
 /** One artifact a copied tool part names. */
 export type ArtifactCitation = {

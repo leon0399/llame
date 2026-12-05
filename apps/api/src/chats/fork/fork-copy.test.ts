@@ -4,18 +4,18 @@
  * identity remapping, and inherited Chat state without a database.
  */
 
-import { type Chat } from '../db/schema';
+import { type Chat } from '../../db/schema';
 import {
   copiedMessageRows,
   inheritForkedChatState,
   selectForkMessages,
   type CopyableMessage,
 } from './fork-copy';
-import { isContextItemPart } from './context-item';
+import { isContextItemPart } from '../context-item';
 import {
   createRecencyDigestItem,
   readDigestPayload,
-} from './recency-digest-item';
+} from '../recency-digest-item';
 
 const NOW = new Date('2026-09-14T00:00:00.000Z');
 const CHAT_ID = 'ca7e63ce-66a2-41aa-8a03-4fd8f76d76ab';

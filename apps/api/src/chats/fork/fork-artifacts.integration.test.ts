@@ -11,15 +11,15 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 import { isNumber, isString } from '@workspace/runtime-safety';
 
-import { TenantDbService } from '../db/tenant-db.service';
-import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
-import { type ToolContext } from '../tools/types';
-import { readArtifact } from '../tools/artifacts';
-import { writeToolArtifact } from '../tools/artifacts';
-import { ChatsService } from './chats.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
+import { type ToolContext } from '../../tools/types';
+import { readArtifact } from '../../tools/artifacts';
+import { writeToolArtifact } from '../../tools/artifacts';
+import { ChatsService } from '../chats.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const d = TEST_DB_URL ? describe : describe.skip;

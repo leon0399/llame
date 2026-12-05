@@ -11,8 +11,8 @@ import {
   inheritForkedChatState,
   selectForkMessages,
   type CopyableMessage,
-} from '../fork-copy';
-import { citedArtifacts, copyCitedArtifacts } from '../fork-artifacts';
+} from './fork-copy';
+import { citedArtifacts, copyCitedArtifacts } from './fork-artifacts';
 import { type SharedChatMessageResponse } from '../dto/chats.dto';
 import { fileMediaIds } from '../../media/media-descriptors';
 

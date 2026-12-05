@@ -27,8 +27,6 @@
   "apps/api/src/chats/follow-up-admission.service.ts",
   "apps/api/src/chats/follow-up-decisions.ts",
   "apps/api/src/chats/follow-up-run-body.pipe.ts",
-  "apps/api/src/chats/fork-artifacts.ts",
-  "apps/api/src/chats/fork-copy.ts",
   "apps/api/src/chats/inflight-unique-violation.ts",
   "apps/api/src/chats/job-notice-terminal-recovery.ts",
   "apps/api/src/chats/message-insert-chunks.ts",
