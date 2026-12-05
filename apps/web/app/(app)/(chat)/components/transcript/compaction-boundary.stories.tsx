@@ -134,6 +134,63 @@ export const WithStats: Story = {
   },
 };
 
+const LONG_WORD = "checkpoint".repeat(16);
+
+/**
+ * The marker and its expanded details fit a phone-width transcript, even
+ * when the summary, focus, or model name contains an unbroken string.
+ *
+ * @summary compaction fits a narrow transcript without horizontal overflow
+ */
+export const NarrowTranscript: Story = {
+  tags: ["ai-generated"],
+  decorators: [
+    (Story) => (
+      <div className="w-64 max-w-full" data-testid="narrow-transcript">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    compaction: {
+      ...COMPACTION,
+      absorbedMessageCount: 1234,
+      summary: LONG_WORD,
+      focus: `Check ${LONG_WORD}`,
+      stats: FULL_STATS,
+    },
+    models: [{ ...MODELS[0], name: LONG_WORD }],
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const transcript = canvas.getByTestId("narrow-transcript");
+    const trigger = canvas.getByRole("button", { name: /context compacted/i });
+    await expect(trigger).toHaveTextContent(
+      "1234 messages · saved 58.6k tokens",
+    );
+    await expect(transcript.scrollWidth).toBeLessThanOrEqual(
+      transcript.clientWidth,
+    );
+
+    await userEvent.click(trigger);
+    await expect(canvas.getByText("Compaction result")).toBeVisible();
+
+    for (const text of [
+      LONG_WORD,
+      `Check ${LONG_WORD}`,
+      `71.4k → 12.8k tokens · ${LONG_WORD}`,
+    ]) {
+      const detail = canvas.getByText(text);
+      await expect(detail).toBeVisible();
+      await expect(detail.scrollWidth).toBeLessThanOrEqual(detail.clientWidth);
+    }
+
+    await expect(transcript.scrollWidth).toBeLessThanOrEqual(
+      transcript.clientWidth,
+    );
+  },
+};
+
 /**
  * Degraded-stats fallback: a checkpoint may carry only the API-computed
  * message count (no token usage) — the chip shows the count alone.
