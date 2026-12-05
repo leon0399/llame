@@ -43,6 +43,14 @@ On GPT-6 Luna Max, Codex scores 25.89, Claude Code 22.22, Pi 21.21, and GitHub C
 
 None of the 69 configuration rows names OMP or oh-my-pi. The two Pi rows use GLM-5.3-Flash Max and GPT-6 Luna Max. Neither is evidence about [oh-my-pi](../harnesses/oh-my-pi.md), which remains Stead's primary reference for tool design. Absence from the roster is not a low score.[^board]
 
+## What the public source lets us compare
+
+The five references trace seven versioned checkouts. They answer different questions from the scores. GitHub's SDK identifies which send owns the reply, even when a child produces output. Anthropic's SDK keeps the control channel open when a child can wake the parent. Together these address two different mistakes: accepting the wrong reply and ending the correct Run too early.
+
+Google's local SDK separates receiving steps from waiting for idle. The latter drains queued observations. Meta's SDK instead provides a useful recovery test: distinguish an unacknowledged client command, a queued turn, and work the host can prove it executed. Cognition publishes its launcher's signal handling, but observing the local child exit cannot establish that cloud work stopped. None of these client contracts establishes which model chose a tool on a benchmark task.
+
+The CSV records the evaluator's reported CLI versions per component. The Fable and Copilot rows can be matched to public release tags. Devin's Fusion row spans two builds. The SDK revisions cited in the references identify inspected code, not necessarily the SDK or server build used by Artificial Analysis.
+
 ## A comparison worth running in Stead
 
 Use one set of repository questions, patches with executable checks, and terminal repair tasks. Start with one model and Stead's current tools. Hold the model, repository revision, permissions and total budget fixed when comparing tool behavior with OMP. Grade the final tree or cited answer independently of the agent's claim that it finished.
@@ -50,6 +58,8 @@ Use one set of repository questions, patches with executable checks, and termina
 Then compare direct execution with a conditional read-only critic. Give both arms the same budget and count all side calls. Record when the critic catches a real defect, when it rejects correct work, and when its advice causes a regression. Report cost per accepted result, elapsed time, and failures by task family. This tests a specific Fusion mechanism without building a general router or changing Stead's Run ownership.
 
 ## Evidence and limits
+
+The [offline probe record](./2026-12-05-coding-agent-probes.json) gives the revisions, commands and observations for the two launchers and the Muse durability reader. These probes test specific client behavior, not task quality.
 
 The [configuration snapshot](./2026-12-05-coding-agent-index.csv) projects the public leaderboard's embedded row records into CSV. It keeps row IDs, component rewards, mean cost, tokens, cache tokens and elapsed seconds. Scores are fractions in the file. Blank cells mean unavailable, not zero. The [announcement][^release] identifies the release behind the article. The live page may change. We inspected published results and product documentation, not private routing traces, and did not rerun the benchmarks.
 
