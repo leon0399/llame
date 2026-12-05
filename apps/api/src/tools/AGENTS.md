@@ -44,12 +44,13 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
 - `features/` imports nothing specific (`features-import-nothing-specific`).
 - `src/sdk.ts` is the entry a feature imports `defineFeature`, `contribute`, and
   the points through. `src/sdk.test.ts` snapshots its export names, so a change
-  to the surface is a reviewed diff. `pnpm lint:sdk-entry`
-  (`scripts/check-sdk-entry.mjs`) fails a new import from `src/db/`, Nest, or
-  Drizzle by a module `sdk.ts` re-exports from (its list in
-  `scripts/known-sdk-entry.json` only shrinks), and fails any `*.feature.ts`
-  import of an SDK name from its defining module: features import through
-  `sdk.ts`.
+  to the surface is a reviewed diff. `pnpm lint:boundaries` enforces two rules from
+  `.dependency-cruiser.cjs`, both derived from `sdk.ts`'s own `from` lines.
+  `sdk-sources-reach-no-infrastructure` fails an import of `src/db/`, Nest, or
+  Drizzle by a module `sdk.ts` re-exports from (own imports only); it has three
+  commented exceptions on `tools/types.ts`, removed by L1, and no other may be
+  added. `features-import-through-sdk` fails any `*.feature.ts` import of an SDK
+  value name from its defining module: features import through `sdk.ts`.
   `src/testing/sdk-fixture.feature.ts` imports only `sdk.ts`; keep it so.
 - The runner admits a call through `admitCall` (`permissions/admit-call.ts`),
   never its own sequence. A call on another tool's authority goes through

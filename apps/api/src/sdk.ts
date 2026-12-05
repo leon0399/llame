@@ -7,8 +7,9 @@
 // host lifecycle: no install, freeze or discard, no point definition, no
 // admission internals, no host-capability mark. `sdk.test.ts` snapshots the
 // export names, so a change to this surface is a reviewed diff. Nothing is
-// published and no shape here is frozen; `scripts/check-sdk-entry.mjs` lists
-// what the surface still leaks from `db/` and Nest.
+// published and no shape here is frozen. The `sdk-sources-reach-no-infrastructure`
+// and `features-import-through-sdk` rules in `.dependency-cruiser.cjs` keep the
+// surface off `db/`, Nest and Drizzle, and keep features importing through here.
 export { contribute } from './features/extension-point';
 
 export { type Feature, defineFeature } from './features/feature';
