@@ -50,6 +50,8 @@ The SDK reads the handshake's `sessionDurability` before it needs recovery. Its 
 
 The upstream cookbook distinguishes a release-binary crash scenario from a synthetic ephemeral session. For a durable host, it writes a fact after session creation and checks that fact after resuming on a fresh process. For an ephemeral host it marks unfinished items terminal-unknown and gives pending inputs back without automatic resubmission. A bare session ID is a poor recovery test: the host can reclaim a session containing only its start records.[^death] We read those scenarios rather than executing them. For Stead, the useful acceptance condition is recovering a known fact, not obtaining an ID again.
 
+The [versioned vendor excerpts](../tool-harness/2026-12-05-coding-agent-vendor-evidence.json) preserve the passages cited here under `muse`. The `observed.revision` identifies the checkout, not those pages.
+
 [^muse]: [Meta, Muse Code workers, reviewers, and supported models](https://dev.meta.ai/lp/muse-code).
 
 [^profile]: [Durability negotiation and survival predicate](https://github.com/meta-models/muse-code-sdk/blob/e6ef4a64473d9865d3dfb385688ec2caab09e5dc/clients/sdk-ts/src/facade/host-death.ts#L40-L71).

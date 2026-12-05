@@ -52,6 +52,8 @@ A result frame does not always mean the CLI can close stdin. A delegated agent m
 
 Exercise a child finishing just before the parent's result, and a dev server still running after the parent finishes. A host that equates the first result with completion loses the follow-up in the first case. A host that waits for every subprocess hangs in the second. These are source-derived adapter cases, not measurements of Fable's editing quality. We inspected release, mod and SDK code without starting a Claude session.
 
+The [versioned vendor excerpts](../tool-harness/2026-12-05-coding-agent-vendor-evidence.json) preserve the passages cited here under `loop`. The `observed.revision` identifies the checkout, not those pages.
+
 [^loop]: [Anthropic, the Claude Code agentic loop and built-in tools](https://code.claude.com/docs/en/how-claude-code-works).
 
 [^tag]: [Tested release and hook changes](https://github.com/anthropics/claude-code/blob/8e60c4cac989c0e0cc6d2c49407a5c67f5a4a8e6/CHANGELOG.md#L3-L14).

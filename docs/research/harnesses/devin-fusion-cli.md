@@ -49,6 +49,8 @@ Cognition's [permission reference](https://docs.devin.ai/cli/reference/permissio
 
 Cognition reports that a better sidekick can reduce the lead's correction work. Its own FrontierCode example changes the sidekick, keeps the lead, and reports a lower cost per task despite the new sidekick's higher token price.[^cognition] Test this with the lead fixed and count repeated exploration, review rounds and rejected patches. The AA row alone cannot separate model choice, cache reuse, and brief quality. It even spans CLI builds: `3000.11.34` on FrontierCode and `3000.11.31` on the other two components. The routing loop itself is not in the inspected checkout.
 
+The [versioned vendor excerpts](../tool-harness/2026-12-05-coding-agent-vendor-evidence.json) preserve the passages cited here under `cognition`, `devin-permissions`. The `observed.revision` identifies the checkout, not those pages.
+
 [^cognition]: [Cognition, Fusion architecture and model-pair tuning](https://cognition.com/blog/local-fusion).
 
 [^release]: [Release automation scope and package ordering](https://github.com/CognitionAI/devin-cli/blob/eb11ea01cfa276b37cf1ffb00cca7dd097fdb5f9/DEVELOPMENT.md#L1-L21).

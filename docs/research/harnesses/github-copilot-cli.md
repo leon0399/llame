@@ -62,6 +62,8 @@ GitHub's [HydraFusion engineering account](https://github.blog/ai-and-ml/github-
 
 A useful experiment gives the critic a patch and test output, but no write tool. Have one solver own revisions. Check the final tree independently, and record whether a timeout merely ended the wait or actually stopped the solver. Otherwise an apparent cost saving can be unfinished work running outside the measurement.
 
+The [versioned vendor excerpts](../tool-harness/2026-12-05-coding-agent-vendor-evidence.json) preserve the passages cited here under `fusion`, `delegation`, `hydrafusion`. The `observed.revision` identifies the checkout, not those pages.
+
 [^fusion]: [GitHub, Copilot Fusion workflows and model policy](https://github.blog/changelog/2026-11-17-route-and-orchestrate-models-with-github-copilot-fusion/).
 
 [^delegation]: [GitHub, smarter delegation in CLI 1.0.42](https://github.blog/ai-and-ml/how-we-made-github-copilot-cli-more-selective-about-delegation/).

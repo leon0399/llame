@@ -58,6 +58,8 @@ The Python evaluator sorts an exact tool name before a group wildcard and a glob
 
 These are inspectable adapter and policy behaviors. The source does not identify which tools, subprocess transport, or policy rules the benchmark configured for Neon. We did not run `agy` or a model.
 
+The [versioned vendor excerpts](../tool-harness/2026-12-05-coding-agent-vendor-evidence.json) preserve the passages cited here under `headless`, `boost`. The `observed.revision` identifies the checkout, not those pages.
+
 [^headless]: [Google, Antigravity CLI headless output and subagent events](https://antigravity.google/docs/cli/headless/).
 
 [^transport]: [Local harness subprocess and WebSocket handshake](https://github.com/google-antigravity/antigravity-sdk-python/blob/97c5c53d0741c601ea8c2401497cad3b5ee8dc98/google/antigravity/connections/local/local_connection.py#L1634-L1695).
