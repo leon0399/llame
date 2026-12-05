@@ -1,5 +1,3 @@
-import { isRecord } from '@workspace/runtime-safety';
-
 import {
   reconcileArtifactFiles,
   sweepArtifactDirectories,
@@ -11,8 +9,6 @@ import {
 } from './run-abort-registry';
 
 import { type DeliveredBoundary } from './segment-delivery';
-
-import { startsFailoverSegment } from './model-switch';
 
 import { type MachineWorkspaceState } from './machine-workspace';
 
@@ -103,8 +99,6 @@ import {
   type ContinueState,
 } from '../chats/continue-projection';
 
-import { readCompactionStepBudget } from './compaction-step-budget';
-
 import { createAssistantPartCollector } from './assistant-transcript';
 
 import { ReplyAlreadyCompletedError } from './execution/reset-running-reply';
@@ -140,6 +134,8 @@ import { MachinesService } from '../machines/machines.service';
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 
 import { RunEventsRepository } from './runs-repository';
+
+import { loadAttemptStartFacts } from './execution/attempt-start-facts';
 
 import {
   IN_RUN_CONTEXT_PRODUCER,
@@ -1199,38 +1195,13 @@ export class RunExecutionService {
     const { client } = input;
     let quotaRequest = attempt.quotaRequest;
 
-    const events = await this.tenantDb.runAs(input.userId, (tx) =>
-      new RunEventsRepository(tx).listByRunId(input.runId, input.userId, {
-        eventTypes: [
-          'run.delivered',
-          'run.compaction_disabled',
-          'model.requested',
-        ],
-      }),
-    );
-
-    const startsAfterFailoverDelivery = startsFailoverSegment(events);
-
-    const compactionDisabledAtStart = events.some(
-      (event) => event.eventType === 'run.compaction_disabled',
-    );
-
-    const lastDelivery = events.findLast(
-      (event) => event.eventType === 'run.delivered',
-    );
-
-    const stepBudgetOffset = readCompactionStepBudget(events);
-
-    const wakeStepOffset =
-      attempt.quotaRequest?.stepBudgetUsed === undefined
-        ? continueStepOffset(attempt.wakeState)
-        : Math.max(0, attempt.quotaRequest.stepBudgetUsed - stepBudgetOffset);
-
-    const startsAfterCompaction =
-      lastDelivery !== undefined &&
-      isRecord(lastDelivery.payload) &&
-      (lastDelivery.payload['cause'] === 'compaction' ||
-        lastDelivery.payload['checkpointId'] !== undefined);
+    const {
+      startsAfterFailoverDelivery,
+      compactionDisabledAtStart,
+      startsAfterCompaction,
+      stepBudgetOffset,
+      wakeStepOffset,
+    } = await loadAttemptStartFacts(this.tenantDb, attempt);
 
     const continued =
       attempt.wakeState ??
