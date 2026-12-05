@@ -4,8 +4,8 @@ import {
   type ChatCreationAttempt,
   type ChatCreationPathDecision,
   chatCreationRecords,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 
 /*
  * The owner-only creation record of one Chat (openspec `chat-start-location`,

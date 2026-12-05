@@ -55,7 +55,7 @@ and the Run continues without compaction.
 
 ### 2.2 Owner forks
 
-An owner fork is a literal same-owner copy of a selected durable prefix: every user and assistant message in the prefix with its original timestamp and usage, and every checkpoint whose `absorbed_through_seq` boundary is in the prefix, with copied boundaries and re-bake markers remapped onto copied checkpoint rows. The copy renders the same model-facing context its source would, creates no Run, and mutates no source, while the shared fork path stays a text-only public projection carrying no checkpoint, baseline, usage, timestamp, or copied creation time. See [`chats.service.ts`](apps/api/src/chats/chats.service.ts) and [`owner-chat-forks`](openspec/specs/owner-chat-forks/spec.md).
+An owner fork is a literal same-owner copy of a selected durable prefix: every user and assistant message in the prefix with its original timestamp and usage, and every checkpoint whose `absorbed_through_seq` boundary is in the prefix, with copied boundaries and re-bake markers remapped onto copied checkpoint rows. The copy renders the same model-facing context its source would, creates no Run, and mutates no source, while the shared fork path stays a text-only public projection carrying no checkpoint, baseline, usage, timestamp, or copied creation time. See [`chats.service.ts`](apps/api/src/chats/management/chats.service.ts) and [`owner-chat-forks`](openspec/specs/owner-chat-forks/spec.md).
 
 ## 6. Identity and ownership
 

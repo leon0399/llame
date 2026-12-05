@@ -4,20 +4,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { type Chat, type Run, type ChatModelSelection } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { type ModelSelectionValidator } from '../models/models.service';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import type { RunWaitService } from '../runs/run-wait.service';
-import { RunsRepository } from '../runs/runs-repository';
-import { chatDeliveryRow } from '../testing/chat-delivery-rows';
-import { asDouble } from '../testing/support';
-import { ChatDeliveriesRepository } from './chat-deliveries.repository';
+import { type Chat, type Run, type ChatModelSelection } from '../../db/schema';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { type ModelSelectionValidator } from '../../models/models.service';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import type { RunWaitService } from '../../runs/run-wait.service';
+import { RunsRepository } from '../../runs/runs-repository';
+import { chatDeliveryRow } from '../../testing/chat-delivery-rows';
+import { asDouble } from '../../testing/support';
+import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
 import { ChatDeliveriesService } from './chat-deliveries.service';
-import { ChatsRepository } from './chats-repository';
-import { MessagesRepository } from './messages-repository';
-import { toChatDeliveryResponse } from './dto/chat-deliveries.dto';
+import { ChatsRepository } from '../chats-repository';
+import { MessagesRepository } from '../messages-repository';
+import { toChatDeliveryResponse } from '../dto/chat-deliveries.dto';
 
 const chatId = '3f9b2ab7-8ba1-4f34-9a4e-0f6e3f6a2b10';
 const otherChatId = '9b2f1c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d';

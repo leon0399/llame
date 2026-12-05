@@ -7,37 +7,40 @@ import {
 
 import { type Mock } from 'vitest';
 
-import { type Chat, type Message, type Run } from '../db/schema';
+import { type Chat, type Message, type Run } from '../../db/schema';
 import {
   type Db,
   TenantDbService,
   type TenantRunner,
-} from '../db/tenant-db.service';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
+} from '../../db/tenant-db.service';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import {
   EffortNotAvailableError,
   type ModelSelectionValidator,
-} from '../models/models.service';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import type { RunWaitService } from '../runs/run-wait.service';
-import { heartbeatSeconds } from '../runs/run-queues';
-import { chatDeliveryRow } from '../testing/chat-delivery-rows';
-import { asDouble } from '../testing/support';
-import { runningReplyUsage } from '../runs/run-reply-finalizer';
-import { type RunStreamResponder } from '../runs/run-stream-bridge';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { SystemPromptsService } from '../system-prompts/system-prompts.service';
-import { ChatDeliveriesRepository } from './chat-deliveries.repository';
+} from '../../models/models.service';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import type { RunWaitService } from '../../runs/run-wait.service';
+import { heartbeatSeconds } from '../../runs/run-queues';
+import { chatDeliveryRow } from '../../testing/chat-delivery-rows';
+import { asDouble } from '../../testing/support';
+import { runningReplyUsage } from '../../runs/run-reply-finalizer';
+import { type RunStreamResponder } from '../../runs/run-stream-bridge';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { SystemPromptsService } from '../../system-prompts/system-prompts.service';
+import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
 import { ChatLoopService } from './chat-loop.service';
 import { isInflightUniqueViolation } from './inflight-unique-violation';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
-import type { MediaDescriptor } from '../media/media-descriptors';
-import { descriptor } from '../testing/media-fixtures';
-import { MediaService } from '../media/media.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
+import type { MediaDescriptor } from '../../media/media-descriptors';
+import { descriptor } from '../../testing/media-fixtures';
+import { MediaService } from '../../media/media.service';
 
-import type { SystemModelCatalogEntry } from '../models/model-catalog';
-import type { PermissionMode } from '../db/schema/permission-mode';
+import type { SystemModelCatalogEntry } from '../../models/model-catalog';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 const model: SystemModelCatalogEntry = {
   id: 'system:openai:gpt-5.4-mini',

@@ -10,7 +10,7 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 import {
   clearActiveRunSlot,
   claimActiveRunSlot,
-} from '../chats/chat-admission';
+} from '../chats/admission/chat-admission';
 import { RunWaitService } from './run-wait.service';
 import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 import { RUNS_QUEUE } from './run-queues';

@@ -24,11 +24,11 @@
       // Nest DI and decorated handlers own these signatures.
       "files": [
         "src/chats/creation/chat-creation.service.ts",
-        "src/chats/chat-deliveries.service.ts",
-        "src/chats/chat-loop.service.ts",
+        "src/chats/deliveries/chat-deliveries.service.ts",
+        "src/chats/admission/chat-loop.service.ts",
         "src/chats/commands/chat-commands.service.ts",
         "src/chats/chats.controller.ts",
-        "src/chats/chats.service.ts",
+        "src/chats/management/chats.service.ts",
         "src/runs/execution/attempt-context-preparation.service.ts",
         "src/runs/execution/attempt-git-observation.service.ts",
         "src/runs/execution/attempt-instruction-files.service.ts",

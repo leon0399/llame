@@ -50,7 +50,7 @@ import {
   expectRegisteredUserId,
   openSseStream,
 } from '../../testing/support';
-import { ChatCreationRecordRepository } from '../chat-creation-record.repository';
+import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 
 // A git hook exports GIT_DIR and friends; clear them so the fixtures' own git
 // commands cannot be redirected at this checkout.

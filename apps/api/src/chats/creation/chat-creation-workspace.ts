@@ -12,7 +12,7 @@ import {
   type ExecutorTarget,
 } from '../../machines/executor-git.service';
 import { MachineConnector } from '../../machines/machine-connector.service';
-import { ChatCreationRecordRepository } from '../chat-creation-record.repository';
+import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 import {
   type BindFailureCode,

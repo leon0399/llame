@@ -11,56 +11,56 @@ import {
   TenantDbService,
   type Db,
   type TenantRunner,
-} from '../db/tenant-db.service';
-import { assertNotArchived } from '../db/assert-not-archived';
+} from '../../db/tenant-db.service';
+import { assertNotArchived } from '../../db/assert-not-archived';
 import {
   type Chat,
   type ChatDelivery,
   type Message,
   type Run,
-} from '../db/schema';
+} from '../../db/schema';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
-import { type ModelClient } from '../models/model-client';
+} from '../../instance-config/instance-config.service';
+import { type ModelClient } from '../../models/model-client';
 import {
   ModelsService,
   resolvePermissionMode,
   resolveSendSettings,
   type ModelSelectionValidator,
   type ResolvedSendSettings,
-} from '../models/models.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { resolveSendChat, takeCreationLock } from './creation/chat-send-chat';
-import { type RunUserMessage } from '../runs/run-execution.service';
+} from '../../models/models.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
+import { resolveSendChat, takeCreationLock } from '../creation/chat-send-chat';
+import { type RunUserMessage } from '../../runs/run-execution.service';
 import {
   RunStreamBridgeService,
   type RunStreamResponder,
-} from '../runs/run-stream-bridge';
+} from '../../runs/run-stream-bridge';
 import {
   RunDispatchService,
   type RunDispatcher,
-} from '../runs/run-dispatch.service';
+} from '../../runs/run-dispatch.service';
 import {
   sanitizeClientMessageParts,
   type ClientMessagePart,
-} from './context-item';
-import { MediaService, type MediaDescriber } from '../media/media.service';
-import { type MessagePart } from './context-builder';
-import { resolveOwnerFileParts, toRunUserMessage } from './chat-message-parts';
+} from '../context-item';
+import { MediaService, type MediaDescriber } from '../../media/media.service';
+import { type MessagePart } from '../context-builder';
+import { resolveOwnerFileParts, toRunUserMessage } from '../chat-message-parts';
 import {
   claimActiveRunSlot,
   clearActiveRunSlot,
   notifyLiveRunSteering,
 } from './chat-admission';
-import { RunWaitService } from '../runs/run-wait.service';
-import { retryRunTransaction } from '../runs/run-transaction';
-import { type SendableDeliveryMode } from './dto/chat-deliveries.dto';
-import { ChatDeliveriesRepository } from './chat-deliveries.repository';
-import { createRunForMessage, runSelectionFields } from './run-creation';
-import { storeSelectionUpdate } from './selection-update';
-import type { PermissionMode } from '../db/schema/permission-mode';
+import { RunWaitService } from '../../runs/run-wait.service';
+import { retryRunTransaction } from '../../runs/run-transaction';
+import { type SendableDeliveryMode } from '../dto/chat-deliveries.dto';
+import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
+import { createRunForMessage, runSelectionFields } from '../run-creation';
+import { storeSelectionUpdate } from '../selection-update';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 /**
  * A Run that passed admission, and the identity its dispatch needs: what

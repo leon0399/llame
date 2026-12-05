@@ -20,38 +20,41 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import * as schema from '../db/schema';
-import type { FollowUpAction, Run } from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { MediaService } from '../media/media.service';
+import * as schema from '../../db/schema';
+import type { FollowUpAction, Run } from '../../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { MediaService } from '../../media/media.service';
 import {
   EffortNotAvailableError,
   ModelNotAvailableError,
   PermissionModeNotAvailableError,
   resolveEffortSelection,
   type ModelSelectionValidator,
-} from '../models/models.service';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import type { RunWaitService } from '../runs/run-wait.service';
-import { runningReplyUsage } from '../runs/run-reply-finalizer';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { type RunStreamResponder } from '../runs/run-stream-bridge';
-import { type TerminalRunStatus } from '../runs/run-status';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import type { SystemModelCatalogEntry } from '../models/model-catalog';
-import { fakeResolveSelection } from '../testing/fake-model-selection';
-import { ChatLoopService } from './chat-loop.service';
+} from '../../models/models.service';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import type { RunWaitService } from '../../runs/run-wait.service';
+import { runningReplyUsage } from '../../runs/run-reply-finalizer';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { type RunStreamResponder } from '../../runs/run-stream-bridge';
+import { type TerminalRunStatus } from '../../runs/run-status';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
+import type { SystemModelCatalogEntry } from '../../models/model-catalog';
+import { fakeResolveSelection } from '../../testing/fake-model-selection';
+import { ChatLoopService } from '../admission/chat-loop.service';
 import { FollowUpAdmissionService } from './follow-up-admission.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import type { FollowUpRequestInput } from './follow-up-admission.service';
 
-import { ChatDeliveriesRepository } from './chat-deliveries.repository';
-import { createCompactionCheckpointPart } from './context-item-producers';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { deliverPendingSteering } from '../runs/segment-delivery';
-import { newChatJob } from '../testing/chat-job-rows';
-import type { PermissionMode } from '../db/schema/permission-mode';
+import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
+import { createCompactionCheckpointPart } from '../context-item-producers';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { deliverPendingSteering } from '../../runs/segment-delivery';
+import { newChatJob } from '../../testing/chat-job-rows';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

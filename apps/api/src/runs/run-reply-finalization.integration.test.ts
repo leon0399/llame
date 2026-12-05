@@ -29,7 +29,7 @@ import {
 } from '../testing/fake-model-selection';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 import { TenantDbService } from '../db/tenant-db.service';
-import { ChatLoopService } from '../chats/chat-loop.service';
+import { ChatLoopService } from '../chats/admission/chat-loop.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import {
   createContextItemPart,

@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { type ContextItemPart, isContextItemPart } from '../chats/context-item';
-import { FollowUpAdmissionService } from '../chats/follow-up-admission.service';
+import { FollowUpAdmissionService } from '../chats/follow-up/follow-up-admission.service';
 import { createRunForMessage } from '../chats/run-creation';
 import { type Message, runs } from '../db/schema';
 import { InstanceConfigService } from '../instance-config/instance-config.service';

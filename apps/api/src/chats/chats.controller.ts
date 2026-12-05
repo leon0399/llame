@@ -40,8 +40,11 @@ import { ChatCommandsService } from './commands/chat-commands.service';
 import { respondToChatCommand } from './commands/respond-to-chat-command';
 import { CurrentUser } from '../auth/auth-context';
 import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
-import { ChatLoopService, type ChatMessageStream } from './chat-loop.service';
-import { FollowUpAdmissionService } from './follow-up-admission.service';
+import {
+  ChatLoopService,
+  type ChatMessageStream,
+} from './admission/chat-loop.service';
+import { FollowUpAdmissionService } from './follow-up/follow-up-admission.service';
 import { ChatJobsService } from './inspection/chat-jobs.service';
 import { FollowUpRunBodyPipe } from './follow-up/follow-up-run-body.pipe';
 import {
@@ -50,7 +53,7 @@ import {
   followUpRunBodySchema,
   RegenerateFollowUpRunDto,
 } from './dto/follow-up-run.dto';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import {
   RunStreamBridgeService,
   type RunStreamResponder,
@@ -58,7 +61,7 @@ import {
 import { RunsRepository } from '../runs/runs-repository';
 import { latestDeliverySequence } from '../runs/run-segment-queries';
 import { ModelDomainErrorResponse } from '../models/dto/models.dto';
-import { throwModelDomainError } from './model-domain-error';
+import { throwModelDomainError } from './admission/model-domain-error';
 import {
   ChatListItemResponse,
   ChatMessagesResponse,

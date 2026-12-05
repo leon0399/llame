@@ -31,7 +31,7 @@ import {
   ChatCreationWorkspace,
   type CreationWorkspaceInput,
 } from './chat-creation-workspace';
-import { ChatCreationRecordRepository } from '../chat-creation-record.repository';
+import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 
 /*

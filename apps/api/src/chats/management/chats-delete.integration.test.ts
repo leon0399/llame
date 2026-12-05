@@ -12,15 +12,15 @@
 
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
-import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
+import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
 
-import * as schema from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+import * as schema from '../../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import { ChatsService } from './chats.service';
-import { RUN_CONTROL_CHANNEL } from '../runs/run-control';
+import { RUN_CONTROL_CHANNEL } from '../../runs/run-control';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

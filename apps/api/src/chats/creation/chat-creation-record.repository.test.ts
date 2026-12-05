@@ -1,9 +1,9 @@
 import { type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import * as schema from '../db/schema';
-import { type ChatCreationAttempt } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+import * as schema from '../../db/schema';
+import { type ChatCreationAttempt } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 
 // Database-backed append behavior is covered in chat-creation.integration.test.ts.

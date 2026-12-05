@@ -23,63 +23,66 @@
 import type { LanguageModelV3StreamPart } from '@ai-sdk/provider';
 import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 import { streamText } from 'ai';
-import { expectMessageParts } from '../testing/support';
-import { fakeResolveSelection } from '../testing/fake-model-selection';
+import { expectMessageParts } from '../../testing/support';
+import { fakeResolveSelection } from '../../testing/fake-model-selection';
 
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 
 import { eq } from 'drizzle-orm';
-import * as schema from '../db/schema';
-import { type ModelToolDeclaration, type Run } from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { MediaService } from '../media/media.service';
+import * as schema from '../../db/schema';
+import { type ModelToolDeclaration, type Run } from '../../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { MediaService } from '../../media/media.service';
 import {
   type ModelClientFactory,
   type ModelSelectionValidator,
-} from '../models/models.service';
+} from '../../models/models.service';
 import {
   type ModelClient,
   type ModelStreamInput,
-} from '../models/model-client';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import type { RunWaitService } from '../runs/run-wait.service';
-import { RunExecutionService } from '../runs/run-execution.service';
-import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
-import { type RunJob } from '../runs/run-queues';
-import { type RunStreamResponder } from '../runs/run-stream-bridge';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
-import { type DynamicToolExecutorResolver } from '../runs/snapshot-tool-execution';
+} from '../../models/model-client';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import type { RunWaitService } from '../../runs/run-wait.service';
+import { RunExecutionService } from '../../runs/run-execution.service';
+import { buildRunExecutionService } from '../../testing/run-execution-service-builder.test-fixture';
+import { type RunJob } from '../../runs/run-queues';
+import { type RunStreamResponder } from '../../runs/run-stream-bridge';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { SystemPromptReceiptsRepository } from '../../runs/system-prompt-receipts.repository';
+import { type DynamicToolExecutorResolver } from '../../runs/snapshot-tool-execution';
 import { ChatLoopService } from './chat-loop.service';
 import type { Mock } from 'vitest';
-import { MemoryService } from '../memory/memory.service';
-import { RecencyDigestService } from './recency-digest.service';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { heartbeatSeconds } from '../runs/run-queues';
-import { type CompactionCapability } from '../compaction/compaction.service';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
-import { type KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
-import { type KnowledgeToolResolver } from '../tools/types';
-import { toolRegistry } from '../tools/registry';
-import { noopSkillCatalog } from '../testing/skill-catalog.stub';
-import { SystemPromptsService } from '../system-prompts/system-prompts.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { canonicalJson } from '../runs/effective-context-resolver';
-import * as effectiveContextResolver from '../runs/effective-context-resolver';
-import { hashWithDomain } from '../canonical-json';
+import { MemoryService } from '../../memory/memory.service';
+import { RecencyDigestService } from '../recency-digest.service';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { heartbeatSeconds } from '../../runs/run-queues';
+import { type CompactionCapability } from '../../compaction/compaction.service';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
+import { type KnowledgeToolCandidateResolverPort } from '../../knowledge/knowledge-tool-candidate-resolver';
+import { type KnowledgeToolResolver } from '../../tools/types';
+import { toolRegistry } from '../../tools/registry';
+import { noopSkillCatalog } from '../../testing/skill-catalog.stub';
+import { SystemPromptsService } from '../../system-prompts/system-prompts.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
+import { canonicalJson } from '../../runs/effective-context-resolver';
+import * as effectiveContextResolver from '../../runs/effective-context-resolver';
+import { hashWithDomain } from '../../canonical-json';
 import {
   type ToolAvailabilityManifestV1,
   type ToolUnavailableReason,
-} from '../tools/turn-tool-catalog';
-import { createCompactionCheckpointPart } from './context-item-producers';
-import { isContextItemPart } from './context-item';
-import { readDigestPayload } from './recency-digest-item';
+} from '../../tools/turn-tool-catalog';
+import { createCompactionCheckpointPart } from '../context-item-producers';
+import { isContextItemPart } from '../context-item';
+import { readDigestPayload } from '../recency-digest-item';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;
