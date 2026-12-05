@@ -22,7 +22,7 @@ import {
   regexTokenAllowedTags,
 } from "#regex-tester/markdown";
 import { REGEX_TOKEN_TAG } from "#regex-tester/token";
-import { usePortaledLinkSafety } from "./external-link-confirmation.js";
+import { usePortaledLinkSafety } from "@workspace/ui/components/custom/external-link-confirmation";
 
 /**
  * The intentionally narrow presentation surface for model-authored output.
