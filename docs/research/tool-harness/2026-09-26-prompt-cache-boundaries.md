@@ -131,7 +131,7 @@ messages     history, replayed byte-identically       [per chat, append-only]
   `knowledge_search` depends on the owner's Knowledge Spaces
   ([run-execution.service.ts L2835-L2839](../../../apps/api/src/runs/run-execution.service.ts#L2835-L2839)).
 - The Anthropic client sends only the top-level automatic breakpoint
-  ([anthropic-model-client.ts L69-L71](../../../apps/api/src/models/anthropic-model-client.ts#L69-L71)),
+  ([anthropic-model-client.ts L69-L71](../../../apps/api/src/models/clients/anthropic-model-client.ts#L69-L71)),
   as its spec requires
   ([anthropic-messages-provider](../../../openspec/specs/anthropic-messages-provider/spec.md)).
   The Responses and Codex clients send no `prompt_cache_key` and no breakpoint, and the

@@ -10,7 +10,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { bytea, timestamptz } from '../columns';
+import { bytea, timestamptz } from './columns';
 import { chats } from './chats';
 
 /**

@@ -12,7 +12,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 import { type ChatDeliverySettings } from './chat-deliveries';
 import { chats } from './chats';
 import { toolArtifacts } from './tool-artifacts';

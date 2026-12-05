@@ -37,7 +37,8 @@ const LEAF_MODULES = ["common", "db", "import-markers", "retrieval"];
 // registry, never a specific tool: deleting a tool's code and its line in
 // src/features.ts should leave them compiling.
 const CORE_FILES = [
-  `^${SRC}/tools/(?:runner|turn-tool-catalog|attempt-tool-additions|registry|model-text|admitted-tool-execution|tool-intent)\\.ts$`,
+  `^${SRC}/tools/(?:runner|turn-tool-catalog|attempt-tool-additions|registry|model-text|tool-intent)\\.ts$`,
+  `^${SRC}/tools/runner/admitted-tool-execution\\.ts$`,
   `^${SRC}/tools/permissions/`,
   `^${SRC}/runs/`,
 ];

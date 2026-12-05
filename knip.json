@@ -22,7 +22,7 @@
         "evals/**/*.test.ts",
         "stryker.config.json",
         "src/instance-config/prompt-built-runtime.contract.ts",
-        "src/media/pdf-parse-entry.ts",
+        "src/media/pdf/pdf-parse-entry.ts",
         "src/testing/credential-refresh-peer.ts"
       ],
       "project": ["src/**/*.ts", "evals/**/*.ts"],

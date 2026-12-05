@@ -6,7 +6,7 @@
  */
 
 import { buffer } from 'node:stream/consumers';
-import { inspectPdfDocument } from './pdf/pdf-document';
+import { inspectPdfDocument } from './pdf-document';
 
 async function main(): Promise<void> {
   try {

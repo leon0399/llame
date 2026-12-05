@@ -1,3 +1,4 @@
+import path from 'node:path';
 import {
   NativeFileError,
   applySelectorSuffix,
@@ -15,15 +16,15 @@ import {
 } from '@workspace/native-file-tools';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 
-import { loadPackagedTemplate } from '../prompts/template-engine';
-import { readAttributionReserve } from '../tools/model-text';
-import { anchorSelector, type WebLocator } from './locator';
-import { type WebAdapterProvenance } from './adapters/contract';
+import { loadPackagedTemplate } from '../../prompts/template-engine';
+import { readAttributionReserve } from '../../tools/model-text';
+import { anchorSelector, type WebLocator } from '../locator';
+import { type WebAdapterProvenance } from '../adapters/contract';
 import {
   type WebDirectory,
   type WebRender,
   type WebRenderMethod,
-} from './rendering/pipeline';
+} from './pipeline';
 
 /** The native read success object, extended with the web envelope. */
 export type WebReadSuccess = (ReadSuccess | DirectorySuccess) & UnknownRecord;
@@ -267,7 +268,7 @@ const renderAnchorMissed = loadPackagedTemplate<{
   anchor: string;
   count: string;
   range?: string;
-}>(__dirname, 'anchor-missed');
+}>(path.resolve(__dirname, '..'), 'anchor-missed');
 
 /**
  * A selector the render could not serve carries no message of its own, and a

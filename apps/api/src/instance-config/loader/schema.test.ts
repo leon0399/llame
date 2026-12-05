@@ -15,7 +15,7 @@ import {
 } from './schema';
 import { isRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
-import { webAdapterDefinitions } from '../web/web-adapter-settings';
+import { webAdapterDefinitions } from '../../web/web-adapter-settings';
 
 function assertIsString(
   value: unknown,

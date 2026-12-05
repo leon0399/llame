@@ -1,5 +1,5 @@
-import { foregroundBoundMs, BASH_SETTLEMENT_GRACE_MS } from './bash-limits';
-import type { Tool, ToolContext } from './types';
+import { foregroundBoundMs, BASH_SETTLEMENT_GRACE_MS } from '../bash-limits';
+import type { Tool, ToolContext } from '../types';
 
 export type PreparedToolExecution = {
   readonly context: ToolContext;

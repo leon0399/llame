@@ -1,14 +1,14 @@
 import { Logger } from '@nestjs/common';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 
-import { capToolResult } from './artifacts/spill';
-import { cancelledBeforeExecution } from './cancelled-before-execution';
-import { type Tool, type ToolContext, type ToolResult } from './types';
+import { capToolResult } from '../artifacts/spill';
+import { cancelledBeforeExecution } from '../cancelled-before-execution';
+import { type Tool, type ToolContext, type ToolResult } from '../types';
 import {
   prepareToolExecution,
   type PreparedToolExecution,
 } from './tool-execution-signals';
-import { withAbort } from './admitted-tool-execution/abort-promise';
+import { withAbort } from './abort-promise';
 
 const logger = new Logger('ToolRunner');
 

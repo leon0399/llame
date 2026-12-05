@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 import { users } from './auth';
 
 // DB-enforced set of pinnable item types (rework-item-pinning). Two values

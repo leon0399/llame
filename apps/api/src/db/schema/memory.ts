@@ -1,7 +1,7 @@
 import { InferSelectModel, sql } from 'drizzle-orm';
 import { boolean, pgPolicy, pgTable, text } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 import { users } from './auth';
 
 // One owner-scoped memory-settings row per user. Absence is the natural

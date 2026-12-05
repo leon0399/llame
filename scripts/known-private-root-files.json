@@ -1,14 +1,8 @@
 [
-  "apps/api/src/db/columns.ts",
   "apps/api/src/git-state/git-state-normalize.ts",
-  "apps/api/src/instance-config/schema.ts",
   "apps/api/src/jobs/job-reader.ts",
-  "apps/api/src/media/pdf-parse-entry.ts",
   "apps/api/src/queue/pgboss-queue.service.ts",
-  "apps/api/src/tools/admitted-tool-execution.ts",
   "apps/api/src/tools/bash-result.ts",
   "apps/api/src/tools/grep.ts",
-  "apps/api/src/tools/tool-execution-signals.ts",
-  "apps/api/src/tools/wait.ts",
-  "apps/api/src/web/result.ts"
+  "apps/api/src/tools/wait.ts"
 ]

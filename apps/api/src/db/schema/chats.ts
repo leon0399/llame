@@ -17,7 +17,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 import { sql } from 'drizzle-orm';
 import { users } from './auth';
 import { projects } from './projects';

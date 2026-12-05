@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { bytea, timestamptz } from '../columns';
+import { bytea, timestamptz } from './columns';
 import { users } from './auth';
 
 export const mediaVariant = pgEnum('media_variant', ['original', 'model']);

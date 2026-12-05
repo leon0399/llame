@@ -22,7 +22,7 @@ import { isRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
 import { loadInstanceConfig } from './config-loader';
 import { configuredCredentials } from './configured-credentials';
-import { SCHEMA_PATH } from './schema';
+import { SCHEMA_PATH } from './loader/schema';
 import { webAdapterDefinitions } from '../web/web-adapter-settings';
 
 /**

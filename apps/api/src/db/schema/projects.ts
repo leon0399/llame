@@ -9,7 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 import { users } from './auth';
 
 // A project: a terminal, user-owned chat group (projects-foundation). Its own
