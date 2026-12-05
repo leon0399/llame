@@ -127,9 +127,9 @@ The tool MUST count every examined entry against traversal work. Only distinct a
 - **THEN** the tool returns the permitted path
 - **AND** the walk can finish as complete
 
-### Requirement: Only an ended walk can be complete
+### Requirement: Only a valid terminal outcome can complete a walk
 
-The tool MUST report a complete walk only after it confirms completion of every scope. A scope failure, unreadable subtree, or invalid Machine response MUST stop the walk. The tool MUST keep admitted results and report an incomplete walk. Diagnostics MUST NOT expose an unchecked path. An explicit Run cancellation follows the tool runtime's cancellation contract.
+The tool MUST report a complete walk only after every scope provides exactly one valid terminal outcome with a successful stream close. A scope failure, unreadable subtree, or invalid Machine response MUST stop the walk. The tool MUST keep admitted results and report an incomplete walk. Diagnostics MUST NOT expose an unchecked path. An explicit Run cancellation follows the tool runtime's cancellation contract.
 
 #### Scenario: The second Machine disconnects before its terminal response
 
@@ -138,10 +138,10 @@ The tool MUST report a complete walk only after it confirms completion of every 
 - **AND** it reports the walk as incomplete
 - **AND** it does not start scope three
 
-#### Scenario: An unreadable subtree prevents a complete empty result
+#### Scenario: An unreadable subtree stops canonical visits
 
 - **WHEN** the Machine cannot list `b/` and later paths hold matches
-- **THEN** the tool preserves earlier results and does not examine later paths
+- **THEN** the tool preserves earlier results and emits no candidate after the failed visit
 - **AND** it reports an incomplete walk without an unchecked path
 
 ### Requirement: An artifact preserves the collected result
