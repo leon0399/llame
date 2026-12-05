@@ -42,6 +42,13 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
   `.dependency-cruiser.cjs` only shrinks. Move a shared type to the module
   that owns its concept, or add a `Tool` field.
 - `features/` imports nothing specific (`features-import-nothing-specific`).
+- `src/sdk.ts` is the entry a feature imports `defineFeature`, `contribute`, and
+  the points through. `src/sdk.test.ts` snapshots its export names, so a change
+  to the surface is a reviewed diff. `pnpm lint:sdk-entry`
+  (`scripts/check-sdk-entry.mjs`) fails a new import from `src/db/`, Nest, or
+  Drizzle that `sdk.ts` reaches, and a `*.feature.ts` import of an SDK name from
+  its defining module. Both lists in `scripts/known-sdk-entry.json` only shrink.
+  `src/testing/sdk-fixture.feature.ts` imports only `sdk.ts`; keep it so.
 - The runner admits a call through `admitCall` (`permissions/admit-call.ts`),
   never its own sequence. A call on another tool's authority goes through
   `admitDerivedCall`, never around `permissions/admit.ts`.
