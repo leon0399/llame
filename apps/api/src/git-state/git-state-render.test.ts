@@ -1,6 +1,6 @@
 import { type GitStateSuccess } from '@workspace/machine-protocol';
 
-import { normalizeGitState } from './git-state-normalize';
+import { normalizeGitState } from './normalize/git-state-normalize';
 import { quoteGitPath, renderGitObservation } from './git-state-render';
 import { GIT_ABSENCE_LABELS, type GitAbsenceReason } from './git-state-view';
 

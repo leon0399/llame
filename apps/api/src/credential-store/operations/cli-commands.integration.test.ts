@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { CoreInfraModule } from '../../core-infra.module';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { PgBossQueueService } from '../../queue/pgboss-queue.service';
+import { PgBossQueueService } from '../../queue/pgboss/pgboss-queue.service';
 import {
   CredentialCommandModule,
   CredentialMaintenanceModule,

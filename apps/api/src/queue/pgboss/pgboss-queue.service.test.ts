@@ -27,7 +27,7 @@ import { PgBossService } from '@wavezync/nestjs-pgboss';
 
 import { isRecord } from '@workspace/runtime-safety';
 import { PgBossQueueService } from './pgboss-queue.service';
-import { defineQueue } from './queue';
+import { defineQueue } from '../queue';
 
 function makeQueueService() {
   const createQueue = vi.fn().mockResolvedValue(undefined);

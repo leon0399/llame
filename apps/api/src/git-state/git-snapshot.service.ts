@@ -6,7 +6,7 @@ import {
   ExecutorGit,
   type ExecutorTarget,
 } from '../machines/executor-git.service';
-import { normalizeGitState } from './git-state-normalize';
+import { normalizeGitState } from './normalize/git-state-normalize';
 import { type GitAbsenceReason, type GitObservation } from './git-state-view';
 
 /** One wall-clock deadline over the whole observation. */

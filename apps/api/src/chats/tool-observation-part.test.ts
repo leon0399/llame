@@ -2,7 +2,7 @@ import {
   projectStoredToolPart,
   type ProjectedToolObservationPair,
 } from './tool-observation-part';
-import { toToolResult } from '../tools/bash-result';
+import { toToolResult } from '../tools/bash-spill/bash-result';
 import {
   modelToolOutput,
   renderToolResultForModel,

@@ -5,7 +5,7 @@ import {
   LOCATOR_READER_POINT,
 } from '../sdk';
 import { JOB_LOCATOR_IDENTITY } from './job-locator';
-import { readJob } from './job-reader';
+import { readJob } from './reading/job-reader';
 
 /** `job://`: a Chat's background jobs, read through `read`. */
 export const jobsFeature = defineFeature({

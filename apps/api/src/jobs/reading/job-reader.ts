@@ -13,30 +13,33 @@ import {
 import {
   sanitizeKnownResultAtBound,
   type BashKnownResult,
-} from './bash-contract';
+} from '../bash-contract';
 import { type CallOptions, type Client } from '@connectrpc/connect';
 import { JobService } from '@workspace/machine-protocol';
 
-import { type Db } from '../db/tenant-db.service';
-import { type ChatJob } from '../db/schema';
-import { ArtifactsRepository } from '../tools/artifacts';
-import { artifactLineCount, artifactText } from '../tools/artifacts';
+import { type Db } from '../../db/tenant-db.service';
+import { type ChatJob } from '../../db/schema';
+import { ArtifactsRepository } from '../../tools/artifacts';
+import { artifactLineCount, artifactText } from '../../tools/artifacts';
 import {
   BARE_NUMBER_NOTE,
   LISTING_RANGE_FORMS,
   renderListing,
   type ListingRefusal,
-} from '../tools/listing-window';
-import { nativeErrorResult, selectInMemoryText } from '../tools/text-selection';
-import { type ToolContext, type ToolResult } from '../tools/types';
-import { ChatJobsRepository } from './chat-jobs.repository';
+} from '../../tools/listing-window';
+import {
+  nativeErrorResult,
+  selectInMemoryText,
+} from '../../tools/text-selection';
+import { type ToolContext, type ToolResult } from '../../tools/types';
+import { ChatJobsRepository } from '../chat-jobs.repository';
 import {
   formatJobLocator,
   JOB_SCHEME,
   jobArtifactLocatorOf,
   parseJobLocatorText,
   type JobLocator,
-} from './job-locator';
+} from '../job-locator';
 
 type JobsClient = Client<typeof JobService>;
 

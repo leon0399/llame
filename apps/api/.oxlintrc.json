@@ -111,7 +111,10 @@
     },
     {
       // Queue variance escape is documented at the boundary in queue.ts.
-      "files": ["src/queue/pgboss-queue.service.ts", "src/queue/queue.ts"],
+      "files": [
+        "src/queue/pgboss/pgboss-queue.service.ts",
+        "src/queue/queue.ts"
+      ],
       "rules": {
         "typescript/no-explicit-any": "off"
       }

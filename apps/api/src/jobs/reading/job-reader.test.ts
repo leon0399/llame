@@ -8,11 +8,11 @@ import {
 } from '@workspace/machine-protocol';
 import { isString } from '@workspace/runtime-safety';
 
-import { type ChatJob } from '../db/schema';
-import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
-import { localMachineConnector } from '../testing/local-machine';
-import { type ToolContext, type ToolResult } from '../tools/types';
-import { ChatJobsRepository } from './chat-jobs.repository';
+import { type ChatJob } from '../../db/schema';
+import { type TenantRunner, bindOwnerRunner } from '../../db/tenant-db.service';
+import { localMachineConnector } from '../../testing/local-machine';
+import { type ToolContext, type ToolResult } from '../../tools/types';
+import { ChatJobsRepository } from '../chat-jobs.repository';
 import { readJob } from './job-reader';
 
 const SECRET = 'configured-secret-canary-123456789';

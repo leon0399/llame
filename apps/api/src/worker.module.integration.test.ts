@@ -43,7 +43,7 @@ import { type Sql } from 'postgres';
 import { InstanceConfigService } from './instance-config/instance-config.service';
 import { BUILT_IN_DEFAULTS } from './instance-config/stead-config-defaults';
 import { McpRuntimeService } from './mcp/mcp-runtime.service';
-import { PgBossQueueService } from './queue/pgboss-queue.service';
+import { PgBossQueueService } from './queue/pgboss/pgboss-queue.service';
 import { DYNAMIC_TOOL_EXECUTOR_RESOLVER } from './runs/snapshot-tool-execution';
 import { CanonicalSearchCoverageService } from './search/canonical-search-activation.service';
 import { WorkerModule } from './worker.module';

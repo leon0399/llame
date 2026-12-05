@@ -48,7 +48,7 @@ import { ExecutorGit } from '../machines/executor-git.service';
 import { createGitProducer } from '../git-state/git-context-producer';
 import { createGitItem } from '../git-state/git-item';
 import { type GitSnapshotService } from '../git-state/git-snapshot.service';
-import { normalizeGitState } from '../git-state/git-state-normalize';
+import { normalizeGitState } from '../git-state/normalize/git-state-normalize';
 import { type GitObservation } from '../git-state/git-state-view';
 import { compileToolPermissionMap } from '../tools/permissions';
 import {

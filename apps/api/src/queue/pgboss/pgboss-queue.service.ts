@@ -2,13 +2,13 @@ import { Inject, Injectable } from '@nestjs/common';
 import { sql } from 'drizzle-orm';
 import { PgBossService } from '@wavezync/nestjs-pgboss';
 
-import type { Db } from '../db/tenant-db.service';
+import type { Db } from '../../db/tenant-db.service';
 
 import {
   processTraced,
   publishTraced,
   type TracedJob,
-} from './tracing/job-trace';
+} from '../tracing/job-trace';
 
 // Structural subset of pg-boss's JobWithMetadata — a type-only import of
 // pg-boss (ESM-only package) from this CommonJS build needs resolution-mode
@@ -25,7 +25,7 @@ import {
   type Queue,
   type QueueDefinition,
   type QueueOptions,
-} from './queue';
+} from '../queue';
 
 // pg-boss send() binds its whole job batch as JSON.stringify([job]). Drizzle
 // v1 expects JSON values, not pre-encoded text. Decode only this enqueue

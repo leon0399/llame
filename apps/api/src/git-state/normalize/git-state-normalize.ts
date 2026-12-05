@@ -1,7 +1,7 @@
 import { type GitStateSuccess } from '@workspace/machine-protocol';
 
-import { normalizeRemote } from '../repositories/remote';
-import { type GitStateView } from './git-state-view';
+import { normalizeRemote } from '../../repositories/remote';
+import { type GitStateView } from '../git-state-view';
 
 const MAX_REMOTES = 10;
 const MAX_COMMITS = 5;

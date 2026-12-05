@@ -4,7 +4,7 @@ import {
 } from '../chats/context-item-producers';
 import { createWorkspaceMachineAvailabilityItem } from '../chats/machine-context-item-producers';
 import { createGitItem, gitToldState } from './git-item';
-import { normalizeGitState } from './git-state-normalize';
+import { normalizeGitState } from './normalize/git-state-normalize';
 import { type GitObservation } from './git-state-view';
 
 const RUN_ID = '3b0f5b8e-6d2e-4c0a-9c1d-0f6a7c8d9e10';
