@@ -100,7 +100,7 @@ function CompactionChip({
         onClick={onToggle}
         aria-expanded={open}
         className={cn(
-          "inline-flex shrink-0 items-center gap-2 rounded-full border border-border",
+          "inline-flex min-w-0 flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-full border border-border",
           "bg-background px-3 py-1.5 text-foreground shadow-xs transition-colors",
           "hover:bg-accent",
         )}
@@ -131,17 +131,17 @@ function CompactionResultCard({
 }) {
   return (
     <div className="mt-2.5 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-      <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center gap-2 border-b border-border px-3.5 py-2.5">
         <span className="text-sm font-semibold">Compaction result</span>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">
+        <span className="ml-auto font-mono text-xs wrap-anywhere text-muted-foreground">
           {cardMeta}
         </span>
       </div>
-      <div className="px-3.5 py-3 text-sm leading-relaxed whitespace-pre-wrap">
+      <div className="px-3.5 py-3 text-sm leading-relaxed wrap-anywhere whitespace-pre-wrap">
         {summary}
       </div>
       {focus !== null && (
-        <div className="px-3.5 pb-3 text-xs leading-relaxed whitespace-pre-wrap text-muted-foreground">
+        <div className="px-3.5 pb-3 text-xs leading-relaxed wrap-anywhere whitespace-pre-wrap text-muted-foreground">
           <span className="font-medium text-foreground">Focus:</span> {focus}
         </div>
       )}
