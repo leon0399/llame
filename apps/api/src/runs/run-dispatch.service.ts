@@ -10,7 +10,7 @@ import {
 } from '../queue/queue';
 import { failRunTransactionally } from './run-reply-finalizer';
 import { RUNS_QUEUE, runsQueueDefinition, type RunJob } from './run-queues';
-import { RunEnqueueCollisionError } from './run-enqueue-collision-error';
+import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 
 /** The chat send path's view of the publish side: enqueue a committed run and
  *  read that run's job state (#268). */

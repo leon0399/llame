@@ -21,7 +21,7 @@ import { isTerminalRunStatus } from './run-status';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { formatJobLocator, jobArtifactLocatorOf } from '../jobs/job-locator';
 import { ArtifactsRepository } from '../tools/artifacts';
-import { readJobNoticeOutputs } from './job-notice-context';
+import { readJobNoticeOutputs } from './job-notices/job-notice-context';
 
 const RUNNING_PROMISE =
   'The jobs continue in the background. You get a notice when one of them settles.';

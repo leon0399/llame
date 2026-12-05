@@ -6,7 +6,7 @@ import { z } from "zod";
  * AG-UI events → the reply of one Run segment.
  *
  * The api writes a reply's ordered parts as AG-UI events (see
- * `apps/api/src/runs/ag-ui-events.ts`); this is the inverse. AG-UI messages are
+ * `apps/api/src/runs/stream-bridge/ag-ui-events.ts`); this is the inverse. AG-UI messages are
  * flat — each text part and each reasoning part is a message of its own — so
  * the reply is every event of the run, in arrival order, as the same parts the
  * stored transcript holds. A live reply and its reloaded copy therefore render

@@ -22,10 +22,10 @@ import {
   type AssistantTurnTelemetry,
   type AssistantTurnWrite,
 } from '../run-reply-finalizer';
-import { markCompactItemsDelivered } from '../mark-compact-items-delivered';
+import { markCompactItemsDelivered } from '../compaction/mark-compact-items-delivered';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
-import { finalizeUsageCompleteness } from '../usage-completeness';
+import { finalizeUsageCompleteness } from '../persistence/usage-completeness';
 import { ModelsService } from '../../models/models.service';
 import { isTerminalRunStatus, type TerminalRunStatus } from '../run-status';
 import { promoteNextQueueItem } from '../queue-promotion';

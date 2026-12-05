@@ -6,7 +6,7 @@ import * as schema from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { type Chat, type Run, type RunEvent } from '../db/schema';
 import { ChatsRepository } from '../chats/chats-repository';
-import { NativeReceiptsRepository } from './native-receipts-repository';
+import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunRowFenceRepository } from './run-row-fence.repository';
 import { NativeFilesRepository } from './native-files-repository';

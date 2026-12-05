@@ -12,7 +12,7 @@ import {
   claimActiveRunSlot,
 } from '../chats/chat-admission';
 import { RunWaitService } from './run-wait.service';
-import { RunEnqueueCollisionError } from './run-enqueue-collision-error';
+import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 import { RUNS_QUEUE } from './run-queues';
 import {
   useSegmentsFixture,

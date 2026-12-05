@@ -14,7 +14,7 @@ import { RUNS_QUEUE } from './run-queues';
 import { settleBashJob } from '../jobs/bash-job-store';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { PersonalizationService } from '../personalization/personalization.service';
-import { eventPayloadString } from './run-event-payload';
+import { eventPayloadString } from './run-events/run-event-payload';
 import {
   bootWorkerHarness,
   createUser,

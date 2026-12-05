@@ -10,7 +10,7 @@ import { QUEUE, type Queue } from '../queue/queue';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { RunDispatchService } from './run-dispatch.service';
 import { type RunJob } from './run-queues';
-import { RunEnqueueCollisionError } from './run-enqueue-collision-error';
+import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

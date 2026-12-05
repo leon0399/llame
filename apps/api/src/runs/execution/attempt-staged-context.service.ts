@@ -43,12 +43,12 @@ import {
 } from '../../memory/memory.service';
 import { currentMachine } from '../../machines/workspace-path';
 import type { AttemptToolCatalog } from '../effective-context-resolver';
-import { createJobNoticeContext } from '../job-notice-context';
+import { createJobNoticeContext } from '../job-notices/job-notice-context';
 import {
   machineAvailabilityNarration,
   type MachineWorkspaceState,
 } from '../machine-workspace';
-import { readCreatedFlags } from '../run-created-flags';
+import { readCreatedFlags } from '../persistence/run-created-flags';
 import {
   currentSegmentState,
   findEarlierSegmentBaseline,

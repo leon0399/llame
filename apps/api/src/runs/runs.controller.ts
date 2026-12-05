@@ -36,7 +36,7 @@ import { type Run, type RunEvent } from '../db/schema';
 import { isRecord } from '@workspace/runtime-safety';
 import { RunWaitService } from './run-wait.service';
 import { retryRunTransaction } from './run-transaction';
-import { NextCandidateService } from './next-candidate.service';
+import { NextCandidateService } from './control/next-candidate.service';
 import { NextCandidateUnavailableError } from '../models/models.service';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';

@@ -47,7 +47,7 @@ import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { isTerminalRunStatus, isWaitingRunStatus } from './run-status';
 import { RunWaitService } from './run-wait.service';
 import { retryRunTransaction } from './run-transaction';
-import { quotaWaitElapsedMs } from './quota-budget';
+import { quotaWaitElapsedMs } from './run-events/quota-budget';
 import {
   CanonicalSearchCoverageService,
   type CanonicalSearchCoverageGate,

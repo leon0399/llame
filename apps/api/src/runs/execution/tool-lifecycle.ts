@@ -32,7 +32,7 @@ import { retryRunTransaction } from '../run-transaction';
 import { completeWaitInTransaction } from '../run-wait-completion';
 import type { WaitRequest } from '../run-wait-suspension';
 import { RunsRepository } from '../runs-repository';
-import type { ToolActivityOrigin } from '../tool-activity-origin';
+import type { ToolActivityOrigin } from '../run-events/tool-activity-origin';
 import { appendDerivedDecision } from './append-derived-decision';
 import type { AttemptState } from './attempt-state';
 import type { ToolCallRecord } from './model-call';

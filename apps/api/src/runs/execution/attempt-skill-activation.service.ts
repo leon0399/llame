@@ -6,7 +6,7 @@ import { partsToText } from '../../chats/context-builder';
 import { parseSkillMentions } from '../../skills/skill-mention';
 import { ActivationPartsRepository } from '../../chats/activation-parts.repository';
 import { activateSkills } from '../../skills/skill-activation';
-import { ORIGIN_SKILL_ACTIVATION } from '../tool-activity-origin';
+import { ORIGIN_SKILL_ACTIVATION } from '../run-events/tool-activity-origin';
 import { TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { AttemptSystemReads } from './attempt-system-reads.service';

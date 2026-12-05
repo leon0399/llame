@@ -30,8 +30,11 @@ import {
 import { NativeFilesRepository } from './native-files-repository';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { type TerminalRunStatus } from './run-status';
-import { toolTerminationResult } from './tool-settlement';
-import { attemptWindow, wakeStateFromEvents } from './wake-projection';
+import { toolTerminationResult } from './execution/tool-settlement';
+import {
+  attemptWindow,
+  wakeStateFromEvents,
+} from './suspension/wake-projection';
 import {
   quotaPendingReplyFromEvents,
   quotaCompactionStateFromEvents,

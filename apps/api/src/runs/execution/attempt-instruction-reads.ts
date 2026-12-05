@@ -3,7 +3,7 @@ import { previewCall } from '../../tools/permissions';
 import { systemReadTool } from '../../tools/registry';
 import type { ToolContext, ToolResult } from '../../tools/types';
 import type { TurnInstructions } from '../run-execution.service';
-import { ORIGIN_INSTRUCTIONS } from '../tool-activity-origin';
+import { ORIGIN_INSTRUCTIONS } from '../run-events/tool-activity-origin';
 import type { ToolLifecycle } from './tool-lifecycle';
 
 export interface AttemptInstructionReadsDeps {

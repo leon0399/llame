@@ -6,7 +6,7 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 import { MediaService } from '../media/media.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { RunWaitService } from './run-wait.service';
-import { eventPayloadString } from './run-event-payload';
+import { eventPayloadString } from './run-events/run-event-payload';
 
 import { JobNoticeRunService } from './job-notice-run.service';
 import { settleBashJob } from '../jobs/bash-job-store';

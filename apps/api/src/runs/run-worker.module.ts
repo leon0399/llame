@@ -47,7 +47,7 @@ import { RunStreamBridgeService } from './run-stream-bridge';
 import { RunsModule } from './runs.module';
 import { RunQueueModule } from './run-queue.module';
 import { RUN_CONTROL_CHANNEL, RUN_CONTROL_LISTENER } from './run-control';
-import { RunControlListenerService } from './run-control-listener.service';
+import { RunControlListenerService } from './control/run-control-listener.service';
 import { RunsWorkerService } from './runs-worker.service';
 import { DYNAMIC_TOOL_EXECUTOR_RESOLVER } from './snapshot-tool-execution';
 import { IN_RUN_CONTEXT_PRODUCER } from './in-run-context-items';

@@ -1,4 +1,4 @@
-import { RunEnqueueCollisionError } from './run-enqueue-collision-error';
+import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 import { pgErrorCode } from '../db/pg-error';
 
 const MAX_ATTEMPTS = 5;

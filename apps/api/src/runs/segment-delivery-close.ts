@@ -14,7 +14,7 @@ import {
 } from './run-reply-finalizer';
 import { RunEventsRepository } from './runs-repository';
 import { type SupersededModelOutput } from './superseded-output';
-import { finalizeUsageCompleteness } from './usage-completeness';
+import { finalizeUsageCompleteness } from './persistence/usage-completeness';
 
 /** First-epoch skill-catalog freeze, frozen from a successful target attempt. */
 export type FirstEpochBaselines = {

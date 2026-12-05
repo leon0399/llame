@@ -3,7 +3,10 @@ import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatsRepository } from '../chats/chats-repository';
-import { enqueueSuspendedRun, persistRunSuspension } from './run-suspension';
+import {
+  enqueueSuspendedRun,
+  persistRunSuspension,
+} from './suspension/run-suspension';
 import {
   chatJobs,
   runs,

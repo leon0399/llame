@@ -7,7 +7,7 @@ import {
 import { createProviderFailureItem } from '../../chats/provider-failure-notice';
 import { ProviderFailure } from '../../models/provider-failure';
 import { afterLastToolPart } from '../model-switch';
-import { modelRequestFailure } from '../model-request-failure';
+import { modelRequestFailure } from '../errors/model-request-failure';
 import type { ExecuteRunInput, FailedSendCut } from '../run-execution.service';
 import type {
   AssistantTurnTelemetry,

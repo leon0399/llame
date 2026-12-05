@@ -1,7 +1,7 @@
 import { isRecord } from '@workspace/runtime-safety';
 import { continueStepOffset } from '../../chats/continue-projection';
 import type { TenantRunner } from '../../db/tenant-db.service';
-import { readCompactionStepBudget } from '../compaction-step-budget';
+import { readCompactionStepBudget } from '../compaction/compaction-step-budget';
 import { startsFailoverSegment } from '../model-switch';
 import type { ExecuteAttemptInput } from '../run-execution.service';
 import { RunEventsRepository } from '../runs-repository';

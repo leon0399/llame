@@ -11,7 +11,7 @@ import {
   interruptSettlementOf,
   toolTerminationMessage,
   toolTerminationResult,
-} from '../tool-settlement';
+} from './tool-settlement';
 import type { AttemptSettlement } from './attempt-settlement.service';
 import type { AttemptState } from './attempt-state';
 import type { TelemetryPort } from './model-call';

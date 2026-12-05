@@ -30,8 +30,8 @@ import {
   type ModelStreamInput,
 } from '../models/model-client';
 import { TenantDbService } from '../db/tenant-db.service';
-import { modelRequestFailure } from './model-request-failure';
-import { readCreatedFlags } from './run-created-flags';
+import { modelRequestFailure } from './errors/model-request-failure';
+import { readCreatedFlags } from './persistence/run-created-flags';
 import {
   InstanceConfigService,
   type InstanceConfigReader,

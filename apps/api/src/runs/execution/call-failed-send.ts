@@ -9,7 +9,7 @@ import type { ProviderFailure } from '../../models/provider-failure';
 import { MAX_SENDS, retryable } from '../../models/request-retry-policy';
 import type { SupersededModelOutput } from '../superseded-output';
 import type { ToolResult } from '../../tools/types';
-import { modelRequestFailure } from '../model-request-failure';
+import { modelRequestFailure } from '../errors/model-request-failure';
 import type { FailedSendCut, FailedStepCause } from '../run-execution.service';
 import type {
   AssistantTurnTelemetry,
@@ -20,7 +20,7 @@ import { WAIT_NOT_STARTED } from '../run-wait-suspension';
 import {
   toolTerminationMessage,
   toolTerminationResult,
-} from '../tool-settlement';
+} from './tool-settlement';
 import { failureDetailsOf } from './attempt-failed-send';
 import type { FailedSendStatus } from './attempt-failed-send';
 import { projectCallParts, settleProgressFailure } from './call-delivery';

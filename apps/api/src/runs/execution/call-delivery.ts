@@ -5,7 +5,7 @@ import type { TurnTelemetry } from '../../chats/turn-telemetry';
 import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
 import { workerDeadAfterSeconds } from '../../jobs/worker-liveness';
 import { mergeRetainedMedia } from '../../media/attempt-media';
-import { boundaryStepBudgetUsed } from '../compaction-step-budget';
+import { boundaryStepBudgetUsed } from '../compaction/compaction-step-budget';
 import type {
   AttemptRun,
   ExecuteAttemptInput,

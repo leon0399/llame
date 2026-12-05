@@ -1,4 +1,4 @@
-import { RunEnqueueCollisionError } from './run-enqueue-collision-error';
+import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 import { retryRunTransaction } from './run-transaction';
 
 describe('retryRunTransaction', () => {

@@ -53,7 +53,7 @@ const unitTest = {
     'src/chats/chat-read.query.unit.test.ts',
     // Runs its own migrated PostgreSQL Testcontainer; only Stryker's mutation
     // Vitest config includes it, not the ordinary unit project.
-    'src/runs/native-receipts-repository.test.ts',
+    'src/runs/persistence/native-receipts-repository.test.ts',
     'src/runs/run-enqueue.query.unit.test.ts',
     // The upgrade regressions also run in the integration project for coverage.
     'src/db/migration-ledger-upgrade.query.unit.test.ts',
