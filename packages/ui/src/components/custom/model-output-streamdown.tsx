@@ -22,6 +22,7 @@ import {
   regexTokenAllowedTags,
 } from "#regex-tester/markdown";
 import { REGEX_TOKEN_TAG } from "#regex-tester/token";
+import { usePortaledLinkSafety } from "@workspace/ui/components/custom/external-link-confirmation";
 
 /**
  * The intentionally narrow presentation surface for model-authored output.
@@ -69,11 +70,10 @@ const modelOutputRehypePlugins = [
 
 /**
  * Trailing mark for a link that leaves Stead, appended inside Streamdown's
- * link control so the confirmation modal stays that renderer's. The icon is
- * decorative. The accessible-name algorithm joins child text with spaces, so
- * the suffix is its own element and the name reads as "<label> opens in a
- * new tab". `createElement` avoids a whitespace text node that would join as
- * a second space. `ms-0.5` is the gap after the label (the same 0.5 step app
+ * link control. The icon is decorative. The accessible-name algorithm joins
+ * child text with spaces, so the suffix is its own element and the name reads
+ * as "<label> opens in a new tab". `createElement` avoids a whitespace text
+ * node that would join as a second space. `ms-0.5` is the gap after the label (the same 0.5 step app
  * chrome uses) and keeps the icon on the last line when the label wraps.
  * Tailwind's preflight sets `svg { display: block }`, so the icon is
  * `inline-block`.
@@ -135,6 +135,8 @@ export const ModelOutputStreamdown = ({
     [ownOrigin],
   );
 
+  const linkSafety = usePortaledLinkSafety(props.translations);
+
   return (
     <RegexTesterProvider resolveOverlayContainer={resolveOverlayContainer}>
       <Streamdown
@@ -145,7 +147,7 @@ export const ModelOutputStreamdown = ({
         rehypePlugins={rehypePlugins}
         components={modelOutputComponents}
         allowedTags={regexTokenAllowedTags}
-        linkSafety={{ enabled: true }}
+        linkSafety={linkSafety}
         disallowedElements={["img"]}
       >
         {children}
