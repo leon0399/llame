@@ -1,7 +1,0 @@
-{
-  "leaks": [
-    "apps/api/src/tools/types.ts -> apps/api/src/db/schema/index.ts",
-    "apps/api/src/tools/types.ts -> apps/api/src/db/schema/permission-mode.ts",
-    "apps/api/src/tools/types.ts -> apps/api/src/db/tenant-db.service.ts"
-  ]
-}
