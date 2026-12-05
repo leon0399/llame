@@ -15,7 +15,6 @@
   "apps/api/src/credential-store/credential-cipher.ts",
   "apps/api/src/credential-store/stored-credential.repository.ts",
   "apps/api/src/db/columns.ts",
-  "apps/api/src/db/db.ts",
   "apps/api/src/git-state/git-state-normalize.ts",
   "apps/api/src/instance-config/rerank-config.ts",
   "apps/api/src/instance-config/schema.ts",

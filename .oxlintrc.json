@@ -50,7 +50,6 @@
           "apps/api/src/chats/recency-digest-upgrade/recency-digest-upgrade.cli.ts",
           "apps/api/src/chats/turn-telemetry.ts",
           "apps/api/src/core-infra.module.ts",
-          "apps/api/src/db/db.ts",
           "apps/api/src/db/migrate.ts",
           "apps/api/src/decisions/logging/decision-logger.ts",
           "apps/api/src/generate-openapi.ts",
