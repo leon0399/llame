@@ -1,18 +1,9 @@
-import { isRecord } from '@workspace/runtime-safety';
-
-import {
-  reconcileArtifactFiles,
-  sweepArtifactDirectories,
-} from '../tools/artifacts';
-
 import {
   RunAbortRegistry,
   type RunSegmentRegistrar,
 } from './run-abort-registry';
 
 import { type DeliveredBoundary } from './segment-delivery';
-
-import { startsFailoverSegment } from './model-switch';
 
 import { type MachineWorkspaceState } from './machine-workspace';
 
@@ -29,8 +20,6 @@ import { SshTransport } from '../ssh/ssh-transport.service';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
-import { type ToolSet } from 'ai';
-
 import { TenantDbService } from '../db/tenant-db.service';
 
 import {
@@ -68,7 +57,7 @@ import { ProviderFailure } from '../models/provider-failure';
 
 import type { SupersededModelOutput } from './superseded-output';
 
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
+import { MessagesRepository } from '../chats/chats-repository';
 
 import { type CompactionSet } from '../compaction/boundary-compaction';
 
@@ -78,8 +67,6 @@ import { toRunUserMessage } from '../chats/chat-message-parts';
 
 import { type CheckpointMessage } from '../chats/messages-repository';
 
-import { RunningReplyRepository } from '../chats/running-reply-repository';
-
 import {
   CompactionService,
   type CompactionCapability,
@@ -87,15 +74,9 @@ import {
 
 import { resolveCompactionThreshold } from '../compaction/compaction';
 
-import {
-  retainedPartsBase64,
-  type RetainedMediaJson,
-} from '../media/retained-media';
+import { type RetainedMediaJson } from '../media/retained-media';
 
-import {
-  createRunMediaResolver,
-  type RunMediaResolver,
-} from '../media/media-descriptors';
+import { type RunMediaResolver } from '../media/media-descriptors';
 
 import {
   ChatSearchQueryEmbedder,
@@ -110,8 +91,6 @@ import {
   type ContinueState,
 } from '../chats/continue-projection';
 
-import { readCompactionStepBudget } from './compaction-step-budget';
-
 import { createAssistantPartCollector } from './assistant-transcript';
 
 import { ReplyAlreadyCompletedError } from './execution/reset-running-reply';
@@ -124,8 +103,6 @@ import {
 } from '../instance-config/instance-config.service';
 
 import { type ProductIdentityReader } from '../instance-config/product-identity';
-
-import { type AttemptToolBinding } from '../tools/attempt-tool-additions';
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
@@ -148,18 +125,18 @@ import { MachinesService } from '../machines/machines.service';
 
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 
-import { RunEventsRepository, RunsRepository } from './runs-repository';
+import { RunEventsRepository } from './runs-repository';
+
+import { loadAttemptStartFacts } from './execution/attempt-start-facts';
+
+import { prepareAttemptEnvironment } from './execution/attempt-environment';
 
 import {
   IN_RUN_CONTEXT_PRODUCER,
-  composeAttemptProducers,
-  type InRunAttemptProducer,
   type InRunAttempt,
   type InRunContextProducer,
   type PromptImportTrigger,
 } from './in-run-context-items';
-
-import type { ReadPage } from '../instructions/instruction-files';
 
 import { type ProjectBoundPayload } from './project-selection';
 
@@ -210,10 +187,7 @@ import type { SkillTurnState } from '../chats/skill-turn-state';
 
 import { type ChatWorkspace } from '../chats/workspace-binding';
 
-import {
-  createWorkspaceRootCell,
-  type WorkspaceRootCell,
-} from '../machines/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 
 import { RunDispatchService, type RunDispatcher } from './run-dispatch.service';
 
@@ -283,42 +257,24 @@ import {
   dispatchAttempt,
 } from './execution/attempt-dispatch';
 
-import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
-
 import { abortedRunMessage } from './execution/run-abort-classification';
 
 import { AttemptState } from './execution/attempt-state';
 
 import { AttemptTelemetry } from './execution/attempt-telemetry';
 
-import { AttemptCallStream } from './execution/attempt-call-stream';
+import { type ToolContextServices } from './execution/attempt-tool-context';
 
-import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
-
-import {
-  buildToolContext,
-  type ToolContextServices,
-} from './execution/attempt-tool-context';
-
-import { resumeQuotaBoundary } from './execution/attempt-quota-resume';
-
-import { AttemptFailedSend } from './execution/attempt-failed-send';
-
-import { AttemptModelSwitch } from './execution/attempt-model-switch';
-
-import { StepBoundary } from './execution/step-boundary';
-
-import { ToolExecution } from './execution/tool-execution';
-
-import { type CallDeps } from './execution/call-delivery';
+import { resumeBeforeDispatch } from './execution/attempt-quota-resume';
 
 import { ProgressLog } from './execution/progress-log';
 
-import { ToolLifecycle } from './execution/tool-lifecycle';
-
-import { ToolTermination } from './execution/tool-termination';
-
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
+
+import {
+  assembleAttemptCallStream,
+  type AttemptCallServices,
+} from './execution/attempt-call-assembly';
 
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
@@ -900,31 +856,6 @@ export class RunExecutionService {
     this.sshClient = sshTransport.client;
   }
 
-  /**
-   * Attempt start (D10): restore this Chat's artifact files before the first
-   * model request, and sweep the Chat directories no attempt touched for seven
-   * days. The sweep runs in the background so it never delays the attempt; it
-   * cannot reject. A failure here never fails the Run: Postgres still holds
-   * every artifact, and the next reconcile writes the files again.
-   */
-  private async restoreArtifactFiles(
-    input: ExecuteRunInput,
-    chat: Chat | undefined,
-  ): Promise<void> {
-    if (!this.systemReads.artifactHostFilesEnabled()) return;
-    void sweepArtifactDirectories();
-
-    if ((chat?.artifactSeq ?? 0) === 0) return;
-    await reconcileArtifactFiles({
-      tenantDb: this.tenantDb,
-      userId: input.userId,
-      chatId: input.chatId,
-      abortSignal: input.abortSignal,
-    }).catch((error: unknown) => {
-      this.logger.warn(`Artifact file reconcile failed: ${String(error)}`);
-    });
-  }
-
   settleTerminalRun(
     input: Parameters<RunSettlement['settleTerminalRun']>[0],
   ): ReturnType<RunSettlement['settleTerminalRun']> {
@@ -1233,38 +1164,13 @@ export class RunExecutionService {
     const { client } = input;
     let quotaRequest = attempt.quotaRequest;
 
-    const events = await this.tenantDb.runAs(input.userId, (tx) =>
-      new RunEventsRepository(tx).listByRunId(input.runId, input.userId, {
-        eventTypes: [
-          'run.delivered',
-          'run.compaction_disabled',
-          'model.requested',
-        ],
-      }),
-    );
-
-    const startsAfterFailoverDelivery = startsFailoverSegment(events);
-
-    const compactionDisabledAtStart = events.some(
-      (event) => event.eventType === 'run.compaction_disabled',
-    );
-
-    const lastDelivery = events.findLast(
-      (event) => event.eventType === 'run.delivered',
-    );
-
-    const stepBudgetOffset = readCompactionStepBudget(events);
-
-    const wakeStepOffset =
-      attempt.quotaRequest?.stepBudgetUsed === undefined
-        ? continueStepOffset(attempt.wakeState)
-        : Math.max(0, attempt.quotaRequest.stepBudgetUsed - stepBudgetOffset);
-
-    const startsAfterCompaction =
-      lastDelivery !== undefined &&
-      isRecord(lastDelivery.payload) &&
-      (lastDelivery.payload['cause'] === 'compaction' ||
-        lastDelivery.payload['checkpointId'] !== undefined);
+    const {
+      startsAfterFailoverDelivery,
+      compactionDisabledAtStart,
+      startsAfterCompaction,
+      stepBudgetOffset,
+      wakeStepOffset,
+    } = await loadAttemptStartFacts(this.tenantDb, attempt);
 
     const continued =
       attempt.wakeState ??
@@ -1314,72 +1220,30 @@ export class RunExecutionService {
       return { kind: 'delivered', attempt: deliveredWakeAttempt };
     const wakeCompaction = wakeAttempt === 'compact';
 
-    const workspaceChat = await this.tenantDb.runAs(input.userId, (tx) =>
-      new ChatsRepository(tx).findById(input.chatId, input.userId),
-    );
-
-    if (workspaceChat === undefined)
-      throw new Error(
-        `Chat ${input.chatId} was deleted before context preparation.`,
-      );
-
-    const workspacePreparation = await this.attemptWorkspace.prepareWorkspace(
-      input,
-      nativeDeliverySequence,
-      attemptId,
-      workspaceChat,
+    const environment = await prepareAttemptEnvironment(
+      {
+        tenantDb: this.tenantDb,
+        logger: this.logger,
+        attemptWorkspace: this.attemptWorkspace,
+        gitObservation: this.gitObservation,
+        skillActivation: this.skillActivation,
+        instructionFiles: this.instructionFiles,
+        systemReads: this.systemReads,
+      },
+      attempt,
       effectivePermissionMode,
+      continued,
     );
 
-    const workspaceRoot = createWorkspaceRootCell(workspacePreparation.root);
-
-    const gitObservation = this.gitObservation.startGitObservation(
-      input,
-      nativeDeliverySequence,
+    const {
+      workspaceChat,
       workspacePreparation,
       workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-    );
-
-    const workspaceMcpListing: WorkspaceMcpListingCell = {};
-
-    const boundWorkspaceMcpKey =
-      this.attemptWorkspace.workspaceMcpKey(workspacePreparation);
-
-    await this.restoreArtifactFiles(input, workspaceChat);
-
-    const workspaceMcpKey = await this.attemptWorkspace.startWorkspaceMcp(
-      input.chatId,
-      boundWorkspaceMcpKey,
-      effectivePermissionMode,
+      workspaceMcpKey,
       workspaceMcpListing,
-    );
-
-    const attemptDynamicResolver =
-      this.attemptWorkspace.attemptDynamicResolver(workspaceMcpKey);
-
-    const skillSelection = await this.skillActivation.activateMentionedSkills(
-      input,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
-      attemptId,
-      continued !== undefined,
-    );
-
-    const media = createRunMediaResolver(this.tenantDb, input.userId);
-    await this.instructionFiles.resolvePromptImports({
-      input,
-      attemptId,
-      nativeDeliverySequence,
-      workspaceRoot,
-      effectivePermissionMode,
       skillSelection,
-      detaching: workspacePreparation.detaching,
-      retainedMedia: media.retainedMedia,
-      followUp: continued !== undefined,
-    });
+      media,
+    } = environment;
 
     const { firstStep, quotaRequest: preparedQuotaRequest } =
       await this.prepareQuotaFirstStep({
@@ -1387,14 +1251,14 @@ export class RunExecutionService {
         attemptId,
         workspacePreparation,
         workspaceMcpKey,
-        dynamicResolver: attemptDynamicResolver,
+        dynamicResolver: environment.dynamicResolver,
         effectivePermissionMode,
         nativeDeliverySequence,
         workspaceRootCell: workspaceRoot,
         effort,
         media,
         continued,
-        gitObservation,
+        gitObservation: environment.gitObservation,
         firstSegment,
         wakeCompaction,
         quotaRequest,
@@ -1469,43 +1333,13 @@ export class RunExecutionService {
     attempt: ExecuteAttemptInput,
     execution: PreparedAttemptExecution,
   ): Promise<AttemptRun> {
-    const {
-      startDelivered,
-      quotaRequest: preparedQuotaRequest,
-      stepBudgetOffset,
-      wakeStepOffset,
-      compactionDisabledAtStart,
-      continued,
-      effectivePermissionMode,
-      wakeCompaction,
-      workspaceRoot,
-      media,
-      prepared,
-      attemptContext,
-      turnInstructions,
-      turnGit,
-    } = execution;
-
-    const state = new AttemptState(
-      preparedQuotaRequest,
-      prepared.messages,
-      compactionDisabledAtStart,
-    );
-
+    const { startDelivered, continued, effectivePermissionMode } = execution;
     const { input, effort, attemptId } = attempt;
 
-    const { client } = input;
-    const { messages, tools: executableTools } = prepared;
-
-    const boundExecutables = new Map<string, AttemptToolBinding>(
-      executableTools.map(({ declaration, executor, server }) => [
-        declaration.id,
-        {
-          declaration,
-          executor,
-          ...(server !== undefined && { server, available: true }),
-        },
-      ]),
+    const state = new AttemptState(
+      execution.quotaRequest,
+      execution.prepared.messages,
+      execution.compactionDisabledAtStart,
     );
 
     await this.attemptSettlement.settleIfAborted(input, attemptId);
@@ -1518,9 +1352,6 @@ export class RunExecutionService {
       permissionMode: effectivePermissionMode,
     });
 
-    const { requestUsageReceipts, noteOutputDelta, buildAssistantTelemetry } =
-      telemetry;
-
     // The kept parts are the transcript's prefix, so every terminal writer of
     // this attempt persists them once, ahead of its own parts (D5). The kept
     // boundary ends on a settled tool part or an in-Run item, which is why no
@@ -1532,39 +1363,31 @@ export class RunExecutionService {
     // new ones stay separate in the reply it stores.
     const stepOffset = continueStepOffset(continued);
 
-    const wakeBoundary = await this.wakeBoundary.deliverWakeBoundary({
-      attempt,
-      execution,
-      replyParts: () => state.collector.parts(),
+    const progress = new ProgressLog({
+      state,
+      input,
+      attemptId,
+      tenantDb: this.tenantDb,
+      logger: this.logger,
     });
 
-    if (wakeCompaction && state.quotaRequest?.resumeAt === 'preDispatch')
-      state.clearQuotaRequest();
-
-    if (wakeCompaction) {
-      const resumedWake = await this.wakeBoundary.finishWakeCompactionBoundary({
-        boundary: wakeBoundary,
-        userId: input.userId,
-        runId: input.runId,
-        attemptId,
-        startDelivered,
+    const applyCompactionFailure = (
+      failure: 'automatic' | 'manual' | undefined,
+    ): void => {
+      this.applyCompactionFailure({
+        failure,
+        assistantPartCollector: state.collector,
+        disableAutomaticCompaction: progress.disableAutomaticCompaction,
       });
+    };
 
-      if (resumedWake !== undefined) return resumedWake;
-    }
-
-    this.applyCompactionFailure({
-      failure:
-        wakeBoundary?.kind === 'nothing-pending' &&
-        wakeBoundary.compactionFailed
-          ? 'manual'
-          : undefined,
-      assistantPartCollector: state.collector,
-      disableAutomaticCompaction: () => progress.disableAutomaticCompaction(),
-    });
-
-    const resumed = await resumeQuotaBoundary(
-      { wakeBoundary: this.wakeBoundary, state, telemetry },
+    const resumed = await resumeBeforeDispatch(
+      {
+        wakeBoundary: this.wakeBoundary,
+        state,
+        telemetry,
+        applyCompactionFailure,
+      },
       attempt,
       execution,
     );
@@ -1580,204 +1403,56 @@ export class RunExecutionService {
 
     const dispatched = await this.dispatchOrSettleAttempt({
       attempt,
-      context: attemptContext,
-      modelId: client.model,
+      context: execution.attemptContext,
+      modelId: input.client.model,
       effort,
       permissionMode: effectivePermissionMode,
       startDelivered,
-      stepBudgetOffset,
-      wakeStepOffset,
+      stepBudgetOffset: execution.stepBudgetOffset,
+      wakeStepOffset: execution.wakeStepOffset,
     });
 
     if (dispatched !== undefined) return dispatched;
 
-    const progress = new ProgressLog({
-      state,
-      input,
-      attemptId,
-      tenantDb: this.tenantDb,
-      logger: this.logger,
-    });
-
     // The boundary summary a quota wake resumed failed without stopping the
     // Run: the target call below still runs, under the failure class the
     // original request carried.
-    this.applyCompactionFailure({
-      failure: resumed?.compactionFailure,
-      assistantPartCollector: state.collector,
-      disableAutomaticCompaction: progress.disableAutomaticCompaction,
-    });
+    applyCompactionFailure(resumed?.compactionFailure);
 
-    const toolContext = buildToolContext(this.toolContextServices(), {
+    const callStream = assembleAttemptCallStream(this.attemptCallServices(), {
       attempt,
       execution,
       state,
-    });
-
-    const { callTimeoutSeconds } = this.instanceConfig.config.tools;
-
-    // The reply's tool bookkeeping. The retained base64 this reply's message
-    // already holds is the kept parts of a Continue Run, which the settled
-    // reads add to.
-    const tools = new ToolLifecycle({
-      state,
-      input,
-      attemptId,
-      stepOffset,
-      retainedMedia: media.retainedMedia,
-      retainedBytesUsed: retainedPartsBase64(continued?.parts ?? []),
-      tenantDb: this.tenantDb,
-      enqueueEvent: progress.enqueueEvent,
-    });
-
-    const termination = new ToolTermination({
-      lifecycle: tools,
-      state,
-      input,
-      attemptId,
-      tenantDb: this.tenantDb,
-      toolContext,
-      attemptSettlement: this.attemptSettlement,
-      runSettlement: this.runSettlement,
-      buildAssistantTelemetry,
-      applyFailedSendCut: () => attemptFailedSend.applyFailedSendCut(),
-      recordInterruptedMcpResult: (toolCallId, result) =>
-        this.recordInterruptedMcpResult(input, toolCallId, result),
-    });
-
-    const attemptFailedSend = new AttemptFailedSend({
-      state,
+      telemetry,
       progress,
-      input,
-      attemptId,
       stepOffset,
-      termination,
-      runSettlement: this.runSettlement,
-      postTurnWork: this.postTurnWork,
+      applyCompactionFailure,
     });
 
-    const instructionReads = new AttemptInstructionReads({
-      tools,
-      toolContext,
-      turnInstructions,
-      callTimeoutSeconds,
-    });
-
-    const inRunProducer = this.beginInRunAttempt({
-      input,
-      turn: turnInstructions,
-      turnGit,
-      workspaceRoot,
-      readPage: instructionReads.readPage,
-      admitsRead: instructionReads.admitsRead,
-    });
-
-    const toolRunner = new ToolExecution({
-      lifecycle: tools,
-      state,
-      input,
-      toolContext,
-      callTimeoutSeconds,
-      allowedToolRules: this.instanceConfig.config.tools.allowed,
-      boundExecutables,
-      inRunProducer,
-      workspaceRoot,
-      retainedMedia: media.retainedMedia,
-      flushDeltas: progress.flushDeltas,
-      recordInterruptedMcpResult: (toolCallId, result) =>
-        this.recordInterruptedMcpResult(input, toolCallId, result),
-    });
-
-    // The attempt-local catalog is the authority for what the model sees.
-    const toolSet: ToolSet = Object.fromEntries(
-      executableTools.map(({ declaration }) => [
-        declaration.id,
-        toolRunner.createModelToolDefinition(declaration),
-      ]),
-    );
-
-    const compactableRange =
-      boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
-
-    const stepBoundary = new StepBoundary({
-      state,
-      progress,
-      tools,
-      input,
-      attemptId,
-      stepOffset,
-      execution,
-      requestUsageReceipts,
-      compactableRange,
-      tenantDb: this.tenantDb,
-      compactionTrigger: this.compactionTrigger,
-      runSuspension: this.runSuspension,
-    });
-
-    const attemptModelSwitch = new AttemptModelSwitch({
-      state,
-      progress,
-      attempt,
-      startDelivered,
-      buildAssistantTelemetry,
-      tenantDb: this.tenantDb,
-      instanceConfig: this.instanceConfig,
-      models: this.models,
-      decideModelSwitch: this.decideModelSwitch,
-      postTurnWork: this.postTurnWork,
-    });
-
-    const callDeps: CallDeps = {
-      state,
-      attempt,
-      input,
-      attemptId,
-      effort,
-      stepOffset,
-      execution,
-      progress,
-      tools,
-      termination,
-      tenantDb: this.tenantDb,
-      logger: this.logger,
-      instanceConfig: this.instanceConfig,
-      compactionBoundary: this.compactionBoundary,
-      postTurnWork: this.postTurnWork,
-      attemptSettlement: this.attemptSettlement,
-      runSettlement: this.runSettlement,
-      runSuspension: this.runSuspension,
-      buildAssistantTelemetry,
-      applyFailedSendCut: attemptFailedSend.applyFailedSendCut,
-      resolveFailedStepBoundary: stepBoundary.resolveFailedStepBoundary,
-      switchProviderFailure: attemptModelSwitch.switchProviderFailure,
-      applyCompactionFailure: (failure) => {
-        this.applyCompactionFailure({
-          failure,
-          assistantPartCollector: state.collector,
-          disableAutomaticCompaction: progress.disableAutomaticCompaction,
-        });
-      },
-    };
-
-    const callStream = new AttemptCallStream({
-      callDeps,
-      noteOutputDelta,
-      toolRunner,
-      stepBoundary,
-      attemptFailedSend,
-      attemptModelSwitch,
-      inRunProducer,
-      storeInRunSnapshot: (parts, superseded) =>
-        this.storeInRunSnapshot(input, attemptId, parts, superseded),
-      toolSet,
-      requestUsageReceipts,
-      attemptWorkspace: this.attemptWorkspace,
-      segmentAborts: this.segmentAborts,
-    });
-
-    return callStream.start(messages, 0, {
+    return callStream.start(execution.prepared.messages, 0, {
       skipInitialContextPreparation: attempt.quotaWake,
     });
+  }
+
+  private attemptCallServices(): AttemptCallServices {
+    return {
+      ...this.toolContextServices(),
+      logger: this.logger,
+      models: this.models,
+      attemptSettlement: this.attemptSettlement,
+      runSettlement: this.runSettlement,
+      runSuspension: this.runSuspension,
+      postTurnWork: this.postTurnWork,
+      compactionBoundary: this.compactionBoundary,
+      compactionTrigger: this.compactionTrigger,
+      attemptWorkspace: this.attemptWorkspace,
+      segmentAborts: this.segmentAborts,
+      decideModelSwitch: this.decideModelSwitch,
+      instructionFiles: this.instructionFiles,
+      gitObservation: this.gitObservation,
+      gitProducer: this.gitProducer,
+      inRunProducer: this.inRunProducer,
+    };
   }
 
   private toolContextServices(): ToolContextServices {
@@ -1883,95 +1558,6 @@ export class RunExecutionService {
   }
 
   /**
-   * Records the `native.result` of an MCP call that an interrupt stopped after
-   * its dispatch, so a later retry of the call finds a result, not a bare
-   * attempt. A failed write leaves the attempt, which a retry reads as unknown.
-   */
-  private async recordInterruptedMcpResult(
-    input: ExecuteRunInput,
-    toolCallId: string,
-    result: ToolResult,
-  ): Promise<void> {
-    try {
-      await this.tenantDb.runAs(input.userId, (tx) =>
-        new RunEventsRepository(tx).append(input.runId, 'native.result', {
-          toolCallId,
-          result,
-        }),
-      );
-    } catch (error) {
-      this.logger.warn(
-        `Could not record the result of interrupted MCP call ${toolCallId}: ${error instanceof Error ? error.message : 'unknown'}`,
-      );
-    }
-  }
-
-  private inRunMachines(): Pick<
-    InRunAttempt,
-    'localMachine' | 'defaultMachine'
-  > {
-    const localMachine = this.machineConnector?.localMachine();
-    const defaultMachine = this.machineConnector?.defaultMachine();
-
-    return {
-      ...(localMachine !== undefined && { localMachine }),
-      ...(defaultMachine !== undefined && { defaultMachine }),
-    };
-  }
-
-  /**
-   * The configured in-Run producer's state for one attempt, if any producer is
-   * registered. Each world gets its own reader: the host chain only with a
-   * native executor, the Space chain only with a configured Knowledge root, so
-   * a trigger whose world this Run may not load is ignored before anything is
-   * probed (spec: Read not allowlisted).
-   */
-  private beginInRunAttempt({
-    input,
-    turn,
-    turnGit,
-    workspaceRoot,
-    readPage,
-    admitsRead,
-  }: {
-    input: ExecuteRunInput;
-    turn: TurnInstructions;
-    turnGit: TurnGit;
-    workspaceRoot: WorkspaceRootCell;
-    readPage: ReadPage;
-    admitsRead: (path: string) => boolean;
-  }): InRunAttemptProducer | undefined {
-    const attempt: InRunAttempt = {
-      runId: input.runId,
-      chatId: input.chatId,
-      userId: input.userId,
-      // The accepted-turn load's keys count as disclosed: a file it staged
-      // must not reload on the attempt's first in-Run trigger.
-      seenKeys: turn.seenCanonicalPaths,
-      admitsRead,
-      knowledge: this.instructionFiles.knowledgeInstructionWorld(
-        input,
-        readPage,
-      ),
-      machines: turn.machines,
-      ...this.inRunMachines(),
-      abortSignal: input.abortSignal,
-      git: this.gitObservation.gitWorld(
-        input,
-        turnGit,
-        workspaceRoot,
-        admitsRead,
-      ),
-    };
-
-    // The rail's order: the git item of one step precedes its instructions.
-    return composeAttemptProducers([
-      this.gitProducer?.beginAttempt(attempt),
-      this.inRunProducer?.beginAttempt(attempt),
-    ]);
-  }
-
-  /**
    * The kept parts a Continue Run's admission recorded, and the step of each
    * kept call, or undefined for a Run that did not continue one (turn-actions
    * D5). Read once per attempt, before any preparation, so the request, the
@@ -2006,48 +1592,5 @@ export class RunExecutionService {
         data: {},
       });
     }
-  }
-
-  /**
-   * Writes an in-Run item onto the running reply with the collector's part
-   * snapshot, in one transaction fenced by the attempt, before the request
-   * that first carries it (design D3). A lost fence or a reply no longer
-   * running under this attempt fails the step. The `superseded` cut of a
-   * failed send rides the same transaction, so a reply never stores one
-   * without the other (continue-after-broken-send D4/D6).
-   */
-  private async storeInRunSnapshot(
-    input: ExecuteRunInput,
-    attemptId: string,
-    parts: Array<MessagePart>,
-    superseded?: SupersededModelOutput,
-  ): Promise<void> {
-    await this.tenantDb.runAs(input.userId, async (tx) => {
-      const fenced = await new RunsRepository(tx).updateForAttempt(
-        input.runId,
-        input.userId,
-        attemptId,
-        { activeAttemptId: attemptId },
-      );
-
-      const stored =
-        fenced !== undefined &&
-        (await new RunningReplyRepository(tx).updateRunningReplyParts({
-          chatId: input.chatId,
-          inReplyTo: input.userMessage.id,
-          attemptId,
-          parts,
-        }));
-
-      if (!stored) throw new RunNotRunnableError(input.runId);
-
-      if (superseded !== undefined) {
-        await new RunEventsRepository(tx).append(
-          input.runId,
-          'model.superseded',
-          superseded,
-        );
-      }
-    });
   }
 }
