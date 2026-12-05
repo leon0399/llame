@@ -1,0 +1,45 @@
+# Design
+
+## Context
+
+The [proposal](proposal.md) owns the scope decision. `grep` has two scan paths: Machine content search over `FileService.SearchFiles`, and TypeScript search for sources that the daemon does not own. `glob` needs only the Machine path on this release. The [internal SDK ADR](../../../docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md) keeps tool registration out of core execution.
+
+## Goals / Non-Goals
+
+Keep name traversal a local operation on the Machine. Keep scope permission checks, candidate disclosure, result layout, and model calls in the API. Do not copy the walk policy into the API or widen the public or internal SDK exports by default.
+
+## Decisions
+
+### Register `glob` as an SDK tool
+
+Declare its schema, admission, execution, and rendering on a `Tool`. Contribute it through `src/sdk.ts` and the built-in feature list. Reuse shared Machine resolution and derived `read` admission. Extract only the scope projection and admission helpers that both search tools use. Do not introduce a generic search-adapter extension point or a core branch on the new tool ID. Verify that core compiles without the `glob` contribution.
+
+### Put path discovery beside, not inside, content search
+
+Add a read-only, bounded path-match RPC to `FileService`. Reuse the walker and policy decisions in `crates/machine-grep`, beneath the content consumer. Emit regular-file or directory kind and a lossless relative path. The path operation never opens a candidate file for content. It can read ignore files as policy. The API turns each candidate into a canonical Machine locator and admits it via `read`. Relative candidate names are data, not selectors, absolute paths, or instructions. Reject corrupt or out-of-scope wire entries before disclosure.
+
+Do not use a match-all `SearchFiles` call: it opens candidate contents, cannot return directory matches, and inherits content bounds. Do not recurse via repeated `ListDirectory` calls: that moves traversal and its state across RPC boundaries. Keep the existing `SearchFiles` request, terminal semantics, and tests intact.
+
+### Keep permission roots separate from pattern selection
+
+Use the explicit, normalized scope for admission and the daemon root guard. A pattern such as `src/**/*.ts` selects paths relative to that scope. Its literal prefix does not carry the named-root exception to the ignore policy. If the implementation uses that prefix to reduce the walk, it must apply the same walk and ignore policy on the path from the explicit scope. A denied directory match is omitted as a result. It does not add a new subtree-pruning policy; descendant matches still need their own `read` allow.
+
+### Separate collection, preview, and rank
+
+Collect and deduplicate admitted locators in canonical order, with the first scope retaining the occurrence. Bound bytes as well as entry work. Use one deadline for all scope walks and propagate cancellation. Check work and time while enumerating siblings, not just between emitted entries. If a directory cannot be sorted within the bound, do not claim that its unsorted remainder was visited.
+
+Reuse Chat-owned artifact storage and the shared rank kernel from [#1519](https://github.com/usestead/stead/issues/1519) and [#1521](https://github.com/usestead/stead/issues/1521). Use one candidate card per distinct admitted locator with its file or directory kind. Only a configured rank model and an overflowing preview trigger a rank request. Use the pattern as the query and the supplied objective as the goal. Render the inline head, remainder, and artifact from one ordered collection. Treat ranking unavailability independently from walk completeness. Operator configuration must state that ranking can disclose admitted path names and the query to the configured endpoint.
+
+### Prior art
+
+[OMP](https://github.com/can1357/oh-my-pi/blob/2122b1aec1bff80d7c13a56e7a12312327f66b10/packages/coding-agent/src/tools/glob.ts#L36-L100) explains why an empty timeout is not proof of absence. [OpenCode](https://github.com/anomalyco/opencode/blob/67e59247f17f44bf631a58db8896f6b590834169/packages/core/src/tool/plugin/glob.ts#L16-L43) separates the root and pattern. [Claude Code](https://code.claude.com/docs/en/agent-sdk/typescript#glob-1) exposes truncation in its SDK. Keep Stead's canonical order rather than doing an mtime sort. A configured rank model can choose what appears first without changing the match set.
+
+## Risks / Trade-offs
+
+- **Locator alias or disclosure:** Format and check path identity before ranking, display, or artifact storage. Do not reconstruct a name from lossy Unicode or normalize a literal backslash as a separator on POSIX. Omit a candidate when current locator spelling or protected-value rules cannot represent it safely. Cover these cases at the `read` boundary.
+- **Directory width and stop behavior:** Sorted traversal can incur work before its first match. Add deterministic small-budget fixtures, a wide-directory daemon check, and cancellation coverage. Choose the code-owned time and entry defaults from that evidence without changing the contract that a bound cannot report an exhaustive result.
+- **Existing `grep` behavior:** A shared walker changes a code seam, not a product contract. Run Machine grep conformance, including nested repositories, ignores, bounds, and continuation. Do not take a cleanup of the TypeScript Knowledge walker into this change.
+
+## Migration Plan
+
+Check the last released Machine protocol version and any reserved unreleased number before editing the schema. Regenerate bindings and the fingerprint under the Machine protocol rules. Roll out the matching installation and daemon revisions together wherever the bootstrap fingerprint requires it. Do not fall back to a shell command or an old content scan. Roll back the installation and daemon as a matching pair. Existing read and grep permission groups do not grant the new tool's scope permission.
