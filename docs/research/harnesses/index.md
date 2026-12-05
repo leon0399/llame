@@ -223,6 +223,14 @@ assessment.
 92. [Command Code](./command-code.md) — Closed terminal coding agent whose public GitHub tree is a mods registry; the docs describe an append-only JSONL session, a host-drawn TUI, a permission ladder, and ripgrep code search.
 93. [CopilotKit OpenBot](./copilotkit-openbot.md). MIT coworker workspace whose threads live in CopilotKit Intelligence. The browser joins an AG-UI gateway socket. The composer parks a send while the turn is busy.
 
+94. [GitHub Copilot CLI](./github-copilot-cli.md). Fusion chooses direct execution, conditional escalation, or read-only critique.
+95. [Antigravity CLI](./antigravity-cli.md). Headless events identify tool results, child agents, and token usage.
+96. [Claude Code](./claude-code.md). Search, edit, and verification feed command results back to the editor.
+97. [Devin Fusion CLI](./devin-fusion-cli.md). A lead and sidekick keep separate contexts and exchange briefs and results.
+98. [Muse Code](./muse-code.md). Meta describes parallel workers and background reviewers as the default.
+
+The [Coding Agent Index v2.1 study](../tool-harness/2026-12-05-coding-agent-index.md) compares their measured configurations, component strengths, and fixed-model controls. This catalog ranks implementation relevance to Stead rather than benchmark scores.
+
 ## Multi-machine and container placement
 
 Which References document **execution placement** beyond one local worktree host.

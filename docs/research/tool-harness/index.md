@@ -21,6 +21,8 @@ and extraction models.
 - [Workspaces with several roots in agent tools](./2026-11-27-multi-root-workspaces.md) - Compares added-root permissions, instructions, naming and manifest-managed hub-spoke checkouts across agent CLIs and IDEs.
 - [Model-chosen workspaces and skills from added roots](./2026-11-27-model-chosen-workspaces.md) - Compares model-triggered workspace changes across agent harnesses and skill discovery and collisions in oh-my-pi, Claude Code, Codex, Gemini CLI, and OpenCode.
 
+- [What wins the Coding Agent Index v2.1?](./2026-12-05-coding-agent-index.md) compares Copilot Fusion with the terminal, repository-editing, and codebase-question contenders and checks Pi against the OMP catalog entry.
+
 ## Research bundles
 
 - [System One and Jev](./2026-09-23-system-one-jev/index.md) - TypeSafe Jev, OMP's JUDGE role, extractive compaction, community implementations and applicability to Stead.
