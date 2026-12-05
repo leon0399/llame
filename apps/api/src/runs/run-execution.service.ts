@@ -29,8 +29,6 @@ import { SshTransport } from '../ssh/ssh-transport.service';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import * as Sentry from '@sentry/nestjs';
-import { type ToolSet } from 'ai';
-
 import { TenantDbService } from '../db/tenant-db.service';
 
 import {
@@ -85,10 +83,7 @@ import {
 
 import { resolveCompactionThreshold } from '../compaction/compaction';
 
-import {
-  retainedPartsBase64,
-  type RetainedMediaJson,
-} from '../media/retained-media';
+import { type RetainedMediaJson } from '../media/retained-media';
 
 import {
   createRunMediaResolver,
@@ -122,8 +117,6 @@ import {
 } from '../instance-config/instance-config.service';
 
 import { type ProductIdentityReader } from '../instance-config/product-identity';
-
-import { type AttemptToolBinding } from '../tools/attempt-tool-additions';
 
 import { TOOL_PERMISSION_POLICY } from '../tools/permission-policy.module';
 
@@ -274,49 +267,24 @@ import {
   dispatchAttempt,
 } from './execution/attempt-dispatch';
 
-import { boundaryCompactionPlan } from './execution/compaction-boundary-plan';
-
 import { abortedRunMessage } from './execution/run-abort-classification';
 
 import { AttemptState } from './execution/attempt-state';
 
 import { AttemptTelemetry } from './execution/attempt-telemetry';
 
-import { AttemptCallStream } from './execution/attempt-call-stream';
-
-import { AttemptInstructionReads } from './execution/attempt-instruction-reads';
-
-import {
-  buildToolContext,
-  type ToolContextServices,
-} from './execution/attempt-tool-context';
+import { type ToolContextServices } from './execution/attempt-tool-context';
 
 import { resumeBeforeDispatch } from './execution/attempt-quota-resume';
 
-import { AttemptFailedSend } from './execution/attempt-failed-send';
-
-import { AttemptModelSwitch } from './execution/attempt-model-switch';
-
-import { StepBoundary } from './execution/step-boundary';
-
-import { ToolExecution } from './execution/tool-execution';
-
-import { type CallDeps } from './execution/call-delivery';
-
 import { ProgressLog } from './execution/progress-log';
-
-import { ToolLifecycle } from './execution/tool-lifecycle';
-
-import { ToolTermination } from './execution/tool-termination';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
 
-import { beginInRunAttempt } from './execution/attempt-in-run-producer';
-
 import {
-  recordInterruptedMcpResult,
-  storeInRunSnapshot,
-} from './execution/attempt-run-records';
+  assembleAttemptCallStream,
+  type AttemptCallServices,
+} from './execution/attempt-call-assembly';
 
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
@@ -1467,42 +1435,13 @@ export class RunExecutionService {
     attempt: ExecuteAttemptInput,
     execution: PreparedAttemptExecution,
   ): Promise<AttemptRun> {
-    const {
-      startDelivered,
-      quotaRequest: preparedQuotaRequest,
-      stepBudgetOffset,
-      wakeStepOffset,
-      compactionDisabledAtStart,
-      continued,
-      effectivePermissionMode,
-      workspaceRoot,
-      media,
-      prepared,
-      attemptContext,
-      turnInstructions,
-      turnGit,
-    } = execution;
-
-    const state = new AttemptState(
-      preparedQuotaRequest,
-      prepared.messages,
-      compactionDisabledAtStart,
-    );
-
+    const { startDelivered, continued, effectivePermissionMode } = execution;
     const { input, effort, attemptId } = attempt;
 
-    const { client } = input;
-    const { messages, tools: executableTools } = prepared;
-
-    const boundExecutables = new Map<string, AttemptToolBinding>(
-      executableTools.map(({ declaration, executor, server }) => [
-        declaration.id,
-        {
-          declaration,
-          executor,
-          ...(server !== undefined && { server, available: true }),
-        },
-      ]),
+    const state = new AttemptState(
+      execution.quotaRequest,
+      execution.prepared.messages,
+      execution.compactionDisabledAtStart,
     );
 
     await this.attemptSettlement.settleIfAborted(input, attemptId);
@@ -1514,9 +1453,6 @@ export class RunExecutionService {
       effort,
       permissionMode: effectivePermissionMode,
     });
-
-    const { requestUsageReceipts, noteOutputDelta, buildAssistantTelemetry } =
-      telemetry;
 
     // The kept parts are the transcript's prefix, so every terminal writer of
     // this attempt persists them once, ahead of its own parts (D5). The kept
@@ -1569,13 +1505,13 @@ export class RunExecutionService {
 
     const dispatched = await this.dispatchOrSettleAttempt({
       attempt,
-      context: attemptContext,
-      modelId: client.model,
+      context: execution.attemptContext,
+      modelId: input.client.model,
       effort,
       permissionMode: effectivePermissionMode,
       startDelivered,
-      stepBudgetOffset,
-      wakeStepOffset,
+      stepBudgetOffset: execution.stepBudgetOffset,
+      wakeStepOffset: execution.wakeStepOffset,
     });
 
     if (dispatched !== undefined) return dispatched;
@@ -1585,194 +1521,40 @@ export class RunExecutionService {
     // original request carried.
     applyCompactionFailure(resumed?.compactionFailure);
 
-    const toolContext = buildToolContext(this.toolContextServices(), {
+    const callStream = assembleAttemptCallStream(this.attemptCallServices(), {
       attempt,
       execution,
       state,
-    });
-
-    const { callTimeoutSeconds } = this.instanceConfig.config.tools;
-
-    // The reply's tool bookkeeping. The retained base64 this reply's message
-    // already holds is the kept parts of a Continue Run, which the settled
-    // reads add to.
-    const tools = new ToolLifecycle({
-      state,
-      input,
-      attemptId,
-      stepOffset,
-      retainedMedia: media.retainedMedia,
-      retainedBytesUsed: retainedPartsBase64(continued?.parts ?? []),
-      tenantDb: this.tenantDb,
-      enqueueEvent: progress.enqueueEvent,
-    });
-
-    const termination = new ToolTermination({
-      lifecycle: tools,
-      state,
-      input,
-      attemptId,
-      tenantDb: this.tenantDb,
-      toolContext,
-      attemptSettlement: this.attemptSettlement,
-      runSettlement: this.runSettlement,
-      buildAssistantTelemetry,
-      applyFailedSendCut: () => attemptFailedSend.applyFailedSendCut(),
-      recordInterruptedMcpResult: (toolCallId, result) =>
-        recordInterruptedMcpResult(
-          { tenantDb: this.tenantDb, logger: this.logger },
-          input,
-          toolCallId,
-          result,
-        ),
-    });
-
-    const attemptFailedSend = new AttemptFailedSend({
-      state,
+      telemetry,
       progress,
-      input,
-      attemptId,
       stepOffset,
-      termination,
-      runSettlement: this.runSettlement,
-      postTurnWork: this.postTurnWork,
-    });
-
-    const instructionReads = new AttemptInstructionReads({
-      tools,
-      toolContext,
-      turnInstructions,
-      callTimeoutSeconds,
-    });
-
-    const inRunProducer = beginInRunAttempt(
-      {
-        instructionFiles: this.instructionFiles,
-        gitObservation: this.gitObservation,
-        machines: this.machineConnector,
-        gitProducer: this.gitProducer,
-        inRunProducer: this.inRunProducer,
-      },
-      {
-        input,
-        turn: turnInstructions,
-        turnGit,
-        workspaceRoot,
-        readPage: instructionReads.readPage,
-        admitsRead: instructionReads.admitsRead,
-      },
-    );
-
-    const toolRunner = new ToolExecution({
-      lifecycle: tools,
-      state,
-      input,
-      toolContext,
-      callTimeoutSeconds,
-      allowedToolRules: this.instanceConfig.config.tools.allowed,
-      boundExecutables,
-      inRunProducer,
-      workspaceRoot,
-      retainedMedia: media.retainedMedia,
-      flushDeltas: progress.flushDeltas,
-      recordInterruptedMcpResult: (toolCallId, result) =>
-        recordInterruptedMcpResult(
-          { tenantDb: this.tenantDb, logger: this.logger },
-          input,
-          toolCallId,
-          result,
-        ),
-    });
-
-    // The attempt-local catalog is the authority for what the model sees.
-    const toolSet: ToolSet = Object.fromEntries(
-      executableTools.map(({ declaration }) => [
-        declaration.id,
-        toolRunner.createModelToolDefinition(declaration),
-      ]),
-    );
-
-    const compactableRange =
-      boundaryCompactionPlan(attemptContext, input.userMessage.seq) !== null;
-
-    const stepBoundary = new StepBoundary({
-      state,
-      progress,
-      tools,
-      input,
-      attemptId,
-      stepOffset,
-      execution,
-      requestUsageReceipts,
-      compactableRange,
-      tenantDb: this.tenantDb,
-      compactionTrigger: this.compactionTrigger,
-      runSuspension: this.runSuspension,
-    });
-
-    const attemptModelSwitch = new AttemptModelSwitch({
-      state,
-      progress,
-      attempt,
-      startDelivered,
-      buildAssistantTelemetry,
-      tenantDb: this.tenantDb,
-      instanceConfig: this.instanceConfig,
-      models: this.models,
-      decideModelSwitch: this.decideModelSwitch,
-      postTurnWork: this.postTurnWork,
-    });
-
-    const callDeps: CallDeps = {
-      state,
-      attempt,
-      input,
-      attemptId,
-      effort,
-      stepOffset,
-      execution,
-      progress,
-      tools,
-      termination,
-      tenantDb: this.tenantDb,
-      logger: this.logger,
-      instanceConfig: this.instanceConfig,
-      compactionBoundary: this.compactionBoundary,
-      postTurnWork: this.postTurnWork,
-      attemptSettlement: this.attemptSettlement,
-      runSettlement: this.runSettlement,
-      runSuspension: this.runSuspension,
-      buildAssistantTelemetry,
-      applyFailedSendCut: attemptFailedSend.applyFailedSendCut,
-      resolveFailedStepBoundary: stepBoundary.resolveFailedStepBoundary,
-      switchProviderFailure: attemptModelSwitch.switchProviderFailure,
       applyCompactionFailure,
-    };
-
-    const callStream = new AttemptCallStream({
-      callDeps,
-      noteOutputDelta,
-      toolRunner,
-      stepBoundary,
-      attemptFailedSend,
-      attemptModelSwitch,
-      inRunProducer,
-      storeInRunSnapshot: (parts, superseded) =>
-        storeInRunSnapshot(
-          this.tenantDb,
-          { input, attemptId },
-          parts,
-          superseded,
-        ),
-      toolSet,
-      requestUsageReceipts,
-      attemptWorkspace: this.attemptWorkspace,
-      segmentAborts: this.segmentAborts,
     });
 
-    return callStream.start(messages, 0, {
+    return callStream.start(execution.prepared.messages, 0, {
       skipInitialContextPreparation: attempt.quotaWake,
     });
+  }
+
+  private attemptCallServices(): AttemptCallServices {
+    return {
+      ...this.toolContextServices(),
+      logger: this.logger,
+      models: this.models,
+      attemptSettlement: this.attemptSettlement,
+      runSettlement: this.runSettlement,
+      runSuspension: this.runSuspension,
+      postTurnWork: this.postTurnWork,
+      compactionBoundary: this.compactionBoundary,
+      compactionTrigger: this.compactionTrigger,
+      attemptWorkspace: this.attemptWorkspace,
+      segmentAborts: this.segmentAborts,
+      decideModelSwitch: this.decideModelSwitch,
+      instructionFiles: this.instructionFiles,
+      gitObservation: this.gitObservation,
+      gitProducer: this.gitProducer,
+      inRunProducer: this.inRunProducer,
+    };
   }
 
   private toolContextServices(): ToolContextServices {
