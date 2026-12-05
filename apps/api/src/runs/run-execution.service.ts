@@ -78,8 +78,6 @@ import { toRunUserMessage } from '../chats/chat-message-parts';
 
 import { type CheckpointMessage } from '../chats/messages-repository';
 
-import { RunningReplyRepository } from '../chats/running-reply-repository';
-
 import {
   CompactionService,
   type CompactionCapability,
@@ -148,18 +146,14 @@ import { MachinesService } from '../machines/machines.service';
 
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 
-import { RunEventsRepository, RunsRepository } from './runs-repository';
+import { RunEventsRepository } from './runs-repository';
 
 import {
   IN_RUN_CONTEXT_PRODUCER,
-  composeAttemptProducers,
-  type InRunAttemptProducer,
   type InRunAttempt,
   type InRunContextProducer,
   type PromptImportTrigger,
 } from './in-run-context-items';
-
-import type { ReadPage } from '../instructions/instruction-files';
 
 import { type ProjectBoundPayload } from './project-selection';
 
@@ -210,10 +204,7 @@ import type { SkillTurnState } from '../chats/skill-turn-state';
 
 import { type ChatWorkspace } from '../chats/workspace-binding';
 
-import {
-  createWorkspaceRootCell,
-  type WorkspaceRootCell,
-} from '../machines/workspace-path';
+import { createWorkspaceRootCell } from '../machines/workspace-path';
 
 import { RunDispatchService, type RunDispatcher } from './run-dispatch.service';
 
@@ -319,6 +310,13 @@ import { ToolLifecycle } from './execution/tool-lifecycle';
 import { ToolTermination } from './execution/tool-termination';
 
 import { RunNotRunnableError } from './execution/run-not-runnable.error';
+
+import { beginInRunAttempt } from './execution/attempt-in-run-producer';
+
+import {
+  recordInterruptedMcpResult,
+  storeInRunSnapshot,
+} from './execution/attempt-run-records';
 
 export { AttemptSkillCatalogs } from './execution/attempt-skill-catalogs.service';
 
@@ -1642,7 +1640,12 @@ export class RunExecutionService {
       buildAssistantTelemetry,
       applyFailedSendCut: () => attemptFailedSend.applyFailedSendCut(),
       recordInterruptedMcpResult: (toolCallId, result) =>
-        this.recordInterruptedMcpResult(input, toolCallId, result),
+        recordInterruptedMcpResult(
+          { tenantDb: this.tenantDb, logger: this.logger },
+          input,
+          toolCallId,
+          result,
+        ),
     });
 
     const attemptFailedSend = new AttemptFailedSend({
@@ -1663,14 +1666,23 @@ export class RunExecutionService {
       callTimeoutSeconds,
     });
 
-    const inRunProducer = this.beginInRunAttempt({
-      input,
-      turn: turnInstructions,
-      turnGit,
-      workspaceRoot,
-      readPage: instructionReads.readPage,
-      admitsRead: instructionReads.admitsRead,
-    });
+    const inRunProducer = beginInRunAttempt(
+      {
+        instructionFiles: this.instructionFiles,
+        gitObservation: this.gitObservation,
+        machines: this.machineConnector,
+        gitProducer: this.gitProducer,
+        inRunProducer: this.inRunProducer,
+      },
+      {
+        input,
+        turn: turnInstructions,
+        turnGit,
+        workspaceRoot,
+        readPage: instructionReads.readPage,
+        admitsRead: instructionReads.admitsRead,
+      },
+    );
 
     const toolRunner = new ToolExecution({
       lifecycle: tools,
@@ -1685,7 +1697,12 @@ export class RunExecutionService {
       retainedMedia: media.retainedMedia,
       flushDeltas: progress.flushDeltas,
       recordInterruptedMcpResult: (toolCallId, result) =>
-        this.recordInterruptedMcpResult(input, toolCallId, result),
+        recordInterruptedMcpResult(
+          { tenantDb: this.tenantDb, logger: this.logger },
+          input,
+          toolCallId,
+          result,
+        ),
     });
 
     // The attempt-local catalog is the authority for what the model sees.
@@ -1768,7 +1785,12 @@ export class RunExecutionService {
       attemptModelSwitch,
       inRunProducer,
       storeInRunSnapshot: (parts, superseded) =>
-        this.storeInRunSnapshot(input, attemptId, parts, superseded),
+        storeInRunSnapshot(
+          this.tenantDb,
+          { input, attemptId },
+          parts,
+          superseded,
+        ),
       toolSet,
       requestUsageReceipts,
       attemptWorkspace: this.attemptWorkspace,
@@ -1883,95 +1905,6 @@ export class RunExecutionService {
   }
 
   /**
-   * Records the `native.result` of an MCP call that an interrupt stopped after
-   * its dispatch, so a later retry of the call finds a result, not a bare
-   * attempt. A failed write leaves the attempt, which a retry reads as unknown.
-   */
-  private async recordInterruptedMcpResult(
-    input: ExecuteRunInput,
-    toolCallId: string,
-    result: ToolResult,
-  ): Promise<void> {
-    try {
-      await this.tenantDb.runAs(input.userId, (tx) =>
-        new RunEventsRepository(tx).append(input.runId, 'native.result', {
-          toolCallId,
-          result,
-        }),
-      );
-    } catch (error) {
-      this.logger.warn(
-        `Could not record the result of interrupted MCP call ${toolCallId}: ${error instanceof Error ? error.message : 'unknown'}`,
-      );
-    }
-  }
-
-  private inRunMachines(): Pick<
-    InRunAttempt,
-    'localMachine' | 'defaultMachine'
-  > {
-    const localMachine = this.machineConnector?.localMachine();
-    const defaultMachine = this.machineConnector?.defaultMachine();
-
-    return {
-      ...(localMachine !== undefined && { localMachine }),
-      ...(defaultMachine !== undefined && { defaultMachine }),
-    };
-  }
-
-  /**
-   * The configured in-Run producer's state for one attempt, if any producer is
-   * registered. Each world gets its own reader: the host chain only with a
-   * native executor, the Space chain only with a configured Knowledge root, so
-   * a trigger whose world this Run may not load is ignored before anything is
-   * probed (spec: Read not allowlisted).
-   */
-  private beginInRunAttempt({
-    input,
-    turn,
-    turnGit,
-    workspaceRoot,
-    readPage,
-    admitsRead,
-  }: {
-    input: ExecuteRunInput;
-    turn: TurnInstructions;
-    turnGit: TurnGit;
-    workspaceRoot: WorkspaceRootCell;
-    readPage: ReadPage;
-    admitsRead: (path: string) => boolean;
-  }): InRunAttemptProducer | undefined {
-    const attempt: InRunAttempt = {
-      runId: input.runId,
-      chatId: input.chatId,
-      userId: input.userId,
-      // The accepted-turn load's keys count as disclosed: a file it staged
-      // must not reload on the attempt's first in-Run trigger.
-      seenKeys: turn.seenCanonicalPaths,
-      admitsRead,
-      knowledge: this.instructionFiles.knowledgeInstructionWorld(
-        input,
-        readPage,
-      ),
-      machines: turn.machines,
-      ...this.inRunMachines(),
-      abortSignal: input.abortSignal,
-      git: this.gitObservation.gitWorld(
-        input,
-        turnGit,
-        workspaceRoot,
-        admitsRead,
-      ),
-    };
-
-    // The rail's order: the git item of one step precedes its instructions.
-    return composeAttemptProducers([
-      this.gitProducer?.beginAttempt(attempt),
-      this.inRunProducer?.beginAttempt(attempt),
-    ]);
-  }
-
-  /**
    * The kept parts a Continue Run's admission recorded, and the step of each
    * kept call, or undefined for a Run that did not continue one (turn-actions
    * D5). Read once per attempt, before any preparation, so the request, the
@@ -2006,48 +1939,5 @@ export class RunExecutionService {
         data: {},
       });
     }
-  }
-
-  /**
-   * Writes an in-Run item onto the running reply with the collector's part
-   * snapshot, in one transaction fenced by the attempt, before the request
-   * that first carries it (design D3). A lost fence or a reply no longer
-   * running under this attempt fails the step. The `superseded` cut of a
-   * failed send rides the same transaction, so a reply never stores one
-   * without the other (continue-after-broken-send D4/D6).
-   */
-  private async storeInRunSnapshot(
-    input: ExecuteRunInput,
-    attemptId: string,
-    parts: Array<MessagePart>,
-    superseded?: SupersededModelOutput,
-  ): Promise<void> {
-    await this.tenantDb.runAs(input.userId, async (tx) => {
-      const fenced = await new RunsRepository(tx).updateForAttempt(
-        input.runId,
-        input.userId,
-        attemptId,
-        { activeAttemptId: attemptId },
-      );
-
-      const stored =
-        fenced !== undefined &&
-        (await new RunningReplyRepository(tx).updateRunningReplyParts({
-          chatId: input.chatId,
-          inReplyTo: input.userMessage.id,
-          attemptId,
-          parts,
-        }));
-
-      if (!stored) throw new RunNotRunnableError(input.runId);
-
-      if (superseded !== undefined) {
-        await new RunEventsRepository(tx).append(
-          input.runId,
-          'model.superseded',
-          superseded,
-        );
-      }
-    });
   }
 }
