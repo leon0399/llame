@@ -61,6 +61,20 @@ test("exempts wiring, entries, and files a script runs", () => {
   ]);
 });
 
+test("exempts a tools cluster entry that has its folder, not a lone tool file", () => {
+  const graph = [
+    module("tools/grep.ts", "tools/grep/page.ts"),
+    module("tools/grep/page.ts"),
+    module("tools/wait.ts"),
+    module("a/wait.ts"),
+    module("a/wait/x.ts"),
+  ];
+  assert.deepEqual(findPrivateRootFiles(graph, new Set()), [
+    `${SRC}/a/wait.ts`,
+    `${SRC}/tools/wait.ts`,
+  ]);
+});
+
 test("reads src and dist paths from scripts", () => {
   assert.deepEqual(
     [

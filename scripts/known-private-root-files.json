@@ -1,8 +1,1 @@
-[
-  "apps/api/src/git-state/git-state-normalize.ts",
-  "apps/api/src/jobs/job-reader.ts",
-  "apps/api/src/queue/pgboss-queue.service.ts",
-  "apps/api/src/tools/bash-result.ts",
-  "apps/api/src/tools/grep.ts",
-  "apps/api/src/tools/wait.ts"
-]
+["apps/api/src/tools/wait.ts"]

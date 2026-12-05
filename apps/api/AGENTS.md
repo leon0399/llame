@@ -71,7 +71,7 @@ such a file unless it is listed in `KNOWN_PRIVATE_ROOT_FILES`
 ([`scripts/known-private-root-files.json`](../../scripts/known-private-root-files.json)).
 Only a test, `src/testing/`, or the module itself importing a file does not
 count. The list only shrinks: the check also fails an entry that is no longer
-private or no longer exists, and a new root file is never added to it. Exempt
+private or no longer exists, and a new root file is never added to it. A tools cluster entry, `tools/X.ts` with a folder `tools/X/`, is exempt too. Exempt
 by name: `*.module.ts`, `*.controller.ts`, `*.feature.ts`, `cli.ts` and
 `*.cli.ts`, and the process entries and files a `package.json` script runs by
 path. Files directly in `src/` are out of scope.

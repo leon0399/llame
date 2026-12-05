@@ -8,6 +8,10 @@
  * dependent-count rules cannot say "outside this module", so this script reads
  * its JSON graph instead.
  *
+ * A tools cluster entry is exempt: `tools/X.ts` with a folder `tools/X/` is the
+ * interface the tools cluster rules route every other tools file through
+ * (`tools-root-file-enters-only-its-folder`), so it is designed, not private.
+ *
  * The files that fail today are listed in `known-private-root-files.json`.
  * That list only shrinks: the check fails a new offender, and fails an entry
  * that is no longer an offender or no longer exists.
@@ -54,8 +58,17 @@ export function scriptEntries(scripts) {
   return entries;
 }
 
+/** `tools/X.ts` is a cluster entry when the folder `tools/X/` exists. */
+const toolsEntry = new RegExp(`^${SRC}/tools/([^/.]+)\\.ts$`);
+
 /** Root files of a module that no production file outside it imports. */
 export function findPrivateRootFiles(modules, exemptEntries) {
+  const clusterFolders = new Set(
+    modules.flatMap(({ source }) => {
+      const folder = new RegExp(`^${SRC}/tools/([^/]+)/`).exec(source);
+      return folder ? [folder[1]] : [];
+    }),
+  );
   const outsideImported = new Set();
   for (const { source, dependencies } of modules) {
     if (!isProduction(source)) continue;
@@ -77,6 +90,7 @@ export function findPrivateRootFiles(modules, exemptEntries) {
         isProduction(source) &&
         !EXEMPT_NAME.test(source) &&
         !exemptEntries.has(source) &&
+        !clusterFolders.has(toolsEntry.exec(source)?.[1]) &&
         !outsideImported.has(source),
     )
     .sort();
