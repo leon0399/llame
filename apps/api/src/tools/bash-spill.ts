@@ -37,11 +37,8 @@ import { artifactLineCount, artifactLinePieces } from './artifacts/lines';
 import { formatArtifactLocator } from './artifact-locator';
 import { canReadArtifacts, readAdmitsArtifact } from './artifacts/readable';
 import { artifactHostFiles, artifactMaxBytes } from './artifacts/spill';
-import { toToolResult } from './bash-spill/bash-result';
+import { toToolResult } from './bash-result';
 import { type ToolContext } from './types';
-
-// The shared bash result mapping is entered through this cluster entry.
-export { renderBashText, toToolResult } from './bash-spill/bash-result';
 
 /** A stream that carries the executor's own output. */
 export type BashObservedResult = BashKnownResult | BashTimedOutResult;

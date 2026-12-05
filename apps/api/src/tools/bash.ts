@@ -2,7 +2,7 @@ import { hostCapabilityTool } from './host-capability';
 import { z } from 'zod';
 import { executeSshBash, sshBashResolution } from './ssh';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
-import { renderBashText } from './bash-spill';
+import { renderBashText } from './bash-result';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { admitPinnedTarget, workspacePinDenied } from './workspace';
 import { bashAdmission } from './bash/bash-admission';

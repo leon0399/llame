@@ -15,7 +15,7 @@ import type {
   BashTimedOutResult,
   BashUnavailableResult,
   BashUnknownResult,
-} from '../../jobs/bash-contract';
+} from '../jobs/bash-contract';
 
 import {
   isNumber,
@@ -23,7 +23,7 @@ import {
   type UnknownRecord,
 } from '@workspace/runtime-safety';
 
-import type { ToolResult } from '../types';
+import type { ToolResult } from './types';
 
 /**
  * The artifact one spilled call stored: its locator and the notice line that

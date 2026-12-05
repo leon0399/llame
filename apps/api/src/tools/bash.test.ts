@@ -26,7 +26,7 @@ import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-st
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { bashTool } from './bash';
-import { toToolResult } from './bash-spill/bash-result';
+import { toToolResult } from './bash-result';
 import { runTool } from './runner';
 import { type ToolContext } from './types';
 

@@ -43,7 +43,8 @@ import {
   type SshBashFrames,
 } from '../../ssh/ssh-script';
 import { managedBashContext } from '../bash-limits';
-import { spillBashResult, toToolResult } from '../bash-spill';
+import { toToolResult } from '../bash-result';
+import { spillBashResult } from '../bash-spill';
 import { sshUnavailableResult, sshUnsupportedHostResult } from './ssh-results';
 import { type ToolContext, type ToolResult } from '../types';
 
