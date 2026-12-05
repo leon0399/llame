@@ -40,7 +40,7 @@ import { type Db } from '../db/tenant-db.service';
 
 export { type Db } from '../db/tenant-db.service';
 
-import { isCompletedAssistantTurn } from './assistant-completion';
+import { isCompletedAssistantTurn } from './messages/assistant-completion';
 
 export { isCompletedAssistantTurn };
 
@@ -50,7 +50,7 @@ import type { SearchByOwnerOptions } from './chats-search-scope';
 import {
   buildChatSearchQuery,
   toHybridSearchResult,
-} from './chats-search-query';
+} from './messages/chats-search-query';
 
 export { MessagesRepository } from './messages-repository';
 

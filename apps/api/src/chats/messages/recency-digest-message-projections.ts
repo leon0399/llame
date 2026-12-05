@@ -1,8 +1,8 @@
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm';
-import { type Message, chats, messages } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { eligibleMessagePredicate } from './message-eligibility';
-import { hasVisibleText } from './title-message-query';
+import { type Message, chats, messages } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { eligibleMessagePredicate } from '../message-eligibility';
+import { hasVisibleText } from '../title-message-query';
 
 /** Latest immutable assistant excerpt source for a bounded owned Chat set. */
 export async function findLatestAssistantPerOwnedChat(

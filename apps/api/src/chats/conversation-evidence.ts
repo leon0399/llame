@@ -1,5 +1,5 @@
 import { loadPackagedTemplate } from '../prompts/template-engine';
-import { isCompletedAssistantTurn } from './assistant-completion';
+import { isCompletedAssistantTurn } from './messages/assistant-completion';
 import { isDigestOnlyHostMessage } from './message-eligibility';
 import { isTextPart } from './context-builder';
 

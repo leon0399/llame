@@ -33,9 +33,9 @@ import {
   countEligiblePerOwnedChat,
   findEarliestUserMessagePerChat,
   findLatestAssistantPerOwnedChat,
-} from '../chats/recency-digest-message-projections';
+} from '../chats/messages/recency-digest-message-projections';
 import { createRecencyDigestItem } from '../chats/recency-digest-item';
-import { countAbsorbedMessages } from '../chats/absorbed-message-count';
+import { countAbsorbedMessages } from '../chats/messages/absorbed-message-count';
 
 const text = (value: string) => [{ type: 'text', text: value }];
 

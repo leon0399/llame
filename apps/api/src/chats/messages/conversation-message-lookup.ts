@@ -4,8 +4,8 @@
  * delegates `findConversationMessage` here).
  */
 import { sql, type SQL } from 'drizzle-orm';
-import { type Db } from '../db/tenant-db.service';
-import { eligibleMessagePredicate } from './message-eligibility';
+import { type Db } from '../../db/tenant-db.service';
+import { eligibleMessagePredicate } from '../message-eligibility';
 
 export type ConversationMessageLookup = {
   chatId: string;

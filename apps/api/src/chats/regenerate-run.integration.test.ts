@@ -17,7 +17,7 @@ import * as schema from '../db/schema';
 import { type Message } from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { findConversationMessage } from './conversation-message-lookup';
+import { findConversationMessage } from './messages/conversation-message-lookup';
 import { isContextItemPart } from './context-item';
 import { createTemporalItem } from './context-item-producers';
 import { type MessagePart } from './context-builder';

@@ -1,6 +1,6 @@
 import { sql, type SQL } from 'drizzle-orm';
 import { isContextItemPart } from './context-item';
-import { messageJsonb } from './message-json';
+import { messageJsonb } from './messages/message-json';
 
 function digestContextPartPredicate(part: SQL): SQL {
   const data = sql`(${part}->'data')`;

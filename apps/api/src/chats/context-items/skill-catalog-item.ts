@@ -17,11 +17,11 @@
 
 import { z } from 'zod';
 
-import { sanitizeAuthoredText } from '../instance-config/authored-text';
-import { loadPackagedTemplate } from '../prompts/template-engine';
+import { sanitizeAuthoredText } from '../../instance-config/authored-text';
+import { loadPackagedTemplate } from '../../prompts/template-engine';
 
-import { createRenderedContextItem } from './context-item-shared';
-import { type AuthoredContextItemPart } from './context-item';
+import { createRenderedContextItem } from '../context-item-shared';
+import { type AuthoredContextItemPart } from '../context-item';
 
 /** One advertised entry: a name and the description it currently carries. */
 const entrySchema = z.strictObject({

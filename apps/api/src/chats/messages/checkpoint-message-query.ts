@@ -1,6 +1,6 @@
 import { and, desc, eq, type SQL } from 'drizzle-orm';
-import { chats, messages, type Message } from '../db/schema';
-import type { Db } from '../db/tenant-db.service';
+import { chats, messages, type Message } from '../../db/schema';
+import type { Db } from '../../db/tenant-db.service';
 
 type CheckpointMessage = Message & { absorbedThroughSeq: number };
 

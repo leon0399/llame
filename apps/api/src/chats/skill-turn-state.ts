@@ -16,7 +16,7 @@ import { type AuthoredContextItemPart } from './context-item';
 import {
   createSkillCatalogNoticeItem,
   createSkillCatalogSnapshotItem,
-} from './skill-catalog-item';
+} from './context-items/skill-catalog-item';
 import { type SkillCatalogPort } from '../skills/skill-catalog';
 import {
   deriveSkillCatalogDelta,

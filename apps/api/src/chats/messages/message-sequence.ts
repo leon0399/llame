@@ -6,8 +6,8 @@
  */
 import { eq, max } from 'drizzle-orm';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
-import { type Message, messages } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+import { type Message, messages } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 
 // Fixed application budget, not operator configuration. Current writers are
 // bounded to assistant finalization/salvage after accepted-turn admission has

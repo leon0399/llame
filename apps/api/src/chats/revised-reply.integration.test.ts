@@ -15,7 +15,7 @@ import postgres, { type Sql } from 'postgres';
 import * as schema from '../db/schema';
 import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { findConversationMessage } from './conversation-message-lookup';
+import { findConversationMessage } from './messages/conversation-message-lookup';
 import { timelineByOwner } from './chats-timeline-repository';
 import { SearchIndexService } from '../search/search-index.service';
 

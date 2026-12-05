@@ -20,7 +20,7 @@ import {
   NextCandidateUnavailableError,
   type ModelSelectionValidator,
 } from '../models/models.service';
-import { isCompletedAssistantTurn } from './assistant-completion';
+import { isCompletedAssistantTurn } from './messages/assistant-completion';
 import { MessagesRepository } from './chats-repository';
 import { continueKeptParts } from './continue-kept-parts';
 import { isContextItemPart } from './context-item';

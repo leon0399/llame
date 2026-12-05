@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 
-import type { Message } from '../db/schema';
-import type { Db } from '../db/tenant-db.service';
-import { asDouble } from '../testing/support';
+import type { Message } from '../../db/schema';
+import type { Db } from '../../db/tenant-db.service';
+import { asDouble } from '../../testing/support';
 import { findCheckpoint } from './checkpoint-message-query';
 
 const message = (absorbedThroughSeq: number | null): Message => ({

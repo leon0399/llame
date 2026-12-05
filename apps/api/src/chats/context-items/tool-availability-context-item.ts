@@ -5,10 +5,10 @@
  * diff) purely to keep that file under its line budget. Re-exported from
  * context-item-producers.ts so existing importers are unaffected.
  */
-import { type AuthoredContextItemPart } from './context-item';
-import { compareCodePoints } from '../canonical-json';
-import { loadPackagedTemplate } from '../prompts/template-engine';
-import { isToolId } from '../tools/tool-id';
+import { type AuthoredContextItemPart } from '../context-item';
+import { compareCodePoints } from '../../canonical-json';
+import { loadPackagedTemplate } from '../../prompts/template-engine';
+import { isToolId } from '../../tools/tool-id';
 import {
   parseToolAvailabilityManifest,
   TOOL_UNAVAILABLE_REASON_LABELS,
@@ -17,12 +17,12 @@ import {
   type ToolAvailabilityManifest,
   type ToolAvailabilityManifestV1,
   type ToolUnavailableReason,
-} from '../tools/turn-tool-catalog';
+} from '../../tools/turn-tool-catalog';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 import {
   createRenderedContextItem,
   isExactRecord,
-} from './context-item-shared';
+} from '../context-item-shared';
 
 export const TOOL_RECOVERY_REASONS = [
   'source_reconnected',

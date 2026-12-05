@@ -35,7 +35,7 @@ import {
 import { toMessageParts, toRunUserMessage } from './chat-message-parts';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { ChatsService } from './chats.service';
-import { findEarliestUserMessagePerChat } from './recency-digest-message-projections';
+import { findEarliestUserMessagePerChat } from './messages/recency-digest-message-projections';
 
 import { newChatJob } from '../testing/chat-job-rows';
 import { createCompactionContinueItem } from './compaction-continue-item';
