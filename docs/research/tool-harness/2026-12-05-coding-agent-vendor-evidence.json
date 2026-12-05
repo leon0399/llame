@@ -1,0 +1,89 @@
+{
+  "captured": "2026-12-05",
+  "method": "Selected passages from publisher responses. HTML tags were removed and whitespace normalized. Digests identify the response bytes; the excerpts, not the full pages, are preserved here.",
+  "sources": {
+    "headless": {
+      "url": "https://antigravity.google/docs/cli/headless/",
+      "responseSha256": "06f91eae2d4a6275f64b3ecaa03b17e5437a2a76a0996628e75e811c63a71601",
+      "excerpts": [
+        "Headless mode (also called print mode) sends a single prompt to the agent, streams or returns the response, and exits.",
+        "The stream begins with one init event, followed by any number of step_update events, and ends with one result event",
+        "tool_info holds name , parameters , output , and—when the tool fails—an error object with type and message . Steps that spawn subagents carry subagent_info instead, listing each subagent under subagents (with type_name , role , conversation_id , log_uri , and workspace_uris",
+        "usage object Token counts: input_tokens , output_tokens , thinking_tokens , cache_read_tokens , total_tokens"
+      ]
+    },
+    "boost": {
+      "url": "https://antigravity.google/docs/boost/",
+      "responseSha256": "ea3baac3ce1c6a3b06a40239ae2f242a7e3047a378c886307f051650fb8757b2",
+      "excerpts": [
+        "The primary orchestrator receives your prompt, evaluates whether the task requires implementation ( DeepCoder ) or root-cause analysis ( DeepInvestigator ), and hands your verbatim task and relevant conversation context to a pipeline coordinator.",
+        "Improvement rounds : Follow-up improvement workers review the original requirements independently, attempt to break or find gaps in the prior worker’s output, fix any flaws, and re-run tests.",
+        "The orchestrator spot-checks the code changes and test record against every requirement in your prompt. If any edge case, limitation, or test failure remains, the orchestrator starts another delegation round with the updated progress context.",
+        "Current workspace across isolated subagent contexts"
+      ]
+    },
+    "loop": {
+      "url": "https://code.claude.com/docs/en/how-claude-code-works",
+      "responseSha256": "0cf32d72d4ab50ae95d5e842e770f3678aa63b2e3af0be8c9906b727e0064c39",
+      "excerpts": [
+        "When you give Claude a task, it works through three phases: gather context , take action , and verify results",
+        "Run the test suite to see what’s failing Read the error output Search for the relevant source files Read those files to understand the code Edit the files to fix the issue Run the tests again to verify",
+        "See type errors and warnings after edits, jump to definitions, find references (requires code intelligence plugins"
+      ]
+    },
+    "cognition": {
+      "url": "https://cognition.com/blog/local-fusion",
+      "responseSha256": "3d511e5e84ef072229e43ee948faf0590a4e643c38556ffe23f6c8da67e566a1",
+      "excerpts": [
+        "running two parallel agents, each with its own persistent context and tools.",
+        "The lead owns the plan, interpretation of ambiguity, and review. It hands the sidekick a brief of each task it delegates, with constraints and success criteria. The sidekick explores code, implements changes, runs tests, and reports back.",
+        "only exchange briefs, results, and feedback.",
+        "The lead always reviews the work, identifies problems, and can take control back when the sidekick is out of its depth.",
+        "A stronger sidekick also makes the lead cheaper. Its work needs less review and correction rounds."
+      ]
+    },
+    "devin-permissions": {
+      "url": "https://docs.devin.ai/cli/reference/permissions",
+      "responseSha256": "cfac9198165557de171e1b2cb8c9ee053fd67e5a72e475c40c157d54797e1d29",
+      "excerpts": [
+        "In Autonomous mode , shell commands and network fetches auto-approve because the OS-level sandbox enforces what they can touch. Direct file edits via the edit / write tools still prompt, because those tools operate outside the sandbox.",
+        "If it is clearly safe, the action runs without a prompt; if it is not, or the model is uncertain or unavailable, you get the normal approval prompt."
+      ]
+    },
+    "fusion": {
+      "url": "https://github.blog/changelog/2026-11-17-route-and-orchestrate-models-with-github-copilot-fusion/",
+      "responseSha256": "4ded866ecb37a099e0031baed0aa4821a2b782a87b889b0b8ee6e072d4bb7d57",
+      "excerpts": [
+        "One model solves the task directly. Cascade: An efficient model drafts a response. A quality check determines whether to accept it or escalate to a stronger model. Critique: One model drafts an initial response, another model reviews it, and the original model revises.",
+        "Copilot Fusion only uses the models that are enabled in your enterprise and organization model policies"
+      ]
+    },
+    "delegation": {
+      "url": "https://github.blog/ai-and-ml/how-we-made-github-copilot-cli-more-selective-about-delegation/",
+      "responseSha256": "e1ccab664f69adc9848e549f658d2d68ff273c90a724d6aa7b07b0fa22f9f5b1",
+      "excerpts": [
+        "In a production A/B test, this improvement reduced tool failures per session by 23% , including a 27% reduction in search tool failures and an 18% reduction in edit tool failures. It also improved total user wait time by 5% at P95 and 3% at P75, with no quality regression",
+        "When a subagent is used, the handoff should also be specific: what the user asked, what is already known, what the subagent owns, and what kind of result the main agent needs back."
+      ]
+    },
+    "hydrafusion": {
+      "url": "https://github.blog/ai-and-ml/github-copilot/project-hydrafusion-frontier-quality-via-multi-model-orchestration/",
+      "responseSha256": "7e255c24073909ee41564f26aa667afccbb832be4153b124f1e0e72dad583109",
+      "excerpts": [
+        "an independent read-only critic from a different model family reviews it (following the same review pattern as Rubber Duck ), and the drafting model revises once.",
+        "Aggregate cost and usage across every workflow leg, including drafting, critique, revision, escalation, retry, and fallback.",
+        "Run review steps in isolated, tool-less contexts, while solver steps use the shared workspace and normal permission-aware agent loop.",
+        "Apply no patch when the workflow is cancelled or fails validation, preventing incomplete changes from reaching the repository."
+      ]
+    },
+    "muse": {
+      "url": "https://dev.meta.ai/lp/muse-code",
+      "responseSha256": "e5526f43ab75864747490870fced450f99ede2f54f612207841767748ad16eb5",
+      "excerpts": [
+        "Multiple agents coordinate on every task. Workers in parallel, reviewers in the background, so you ship faster without sacrificing quality.",
+        "Built for Muse Spark Co-trained for tight integration.",
+        "Access to the most powerful Muse models, including Muse Wonder Full"
+      ]
+    }
+  }
+}

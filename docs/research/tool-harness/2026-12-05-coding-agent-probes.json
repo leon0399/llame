@@ -1,0 +1,35 @@
+{
+  "scope": "Offline launcher and SDK checks. No credentials, model requests, or benchmark tasks.",
+  "workingDirectory": "Root of the checkout named by each probe",
+  "platform": "linux-arm64",
+  "node": "22.23.1",
+  "probes": [
+    {
+      "repository": "github/copilot-cli",
+      "revision": "cacfc26a2e3196a4ac29c713859a020c8b9de518",
+      "command": "env -i PATH=/usr/bin:/bin sh container/entrypoint.sh",
+      "exitCode": 1,
+      "diagnostic": "Set COPILOT_CONNECTION_TOKEN to a shared secret, or set COPILOT_CONNECTION_TOKEN_GENERATE=true for local use."
+    },
+    {
+      "repository": "CognitionAI/devin-cli",
+      "revision": "eb11ea01cfa276b37cf1ffb00cca7dd097fdb5f9",
+      "precondition": "No devin-linux-arm64 optional dependency installed in the checkout.",
+      "command": "env -i PATH=\"$PATH\" node npm/bin/devin.js",
+      "exitCode": 1,
+      "diagnostic": "devin: the devin-linux-arm64 package is not installed. It is an optional dependency of devin; reinstall without --omit=optional / --no-optional."
+    },
+    {
+      "repository": "meta-models/muse-code-sdk",
+      "revision": "e6ef4a64473d9865d3dfb385688ec2caab09e5dc",
+      "command": "node --input-type=module -e 'import {readSessionDurability as read, survivesHostDeath as survives} from \"./clients/sdk-ts/src/facade/host-death.ts\"; for (const arg of [{},{sessionDurability:\"durable\"},{sessionDurability:\"ephemeral\"},{sessionDurability:\"future\"}]) { const profile = read(arg); console.log(profile.kind, survives(profile)); }'",
+      "exitCode": 0,
+      "observed": [
+        "durable true",
+        "durable true",
+        "ephemeral false",
+        "unrecognized false"
+      ]
+    }
+  ]
+}
