@@ -4,13 +4,13 @@ import {
   type BoundaryDelivery,
   type DeliveredBoundary,
   type DeliveryInput,
-} from '../segment-delivery';
+} from '../control/segment-delivery';
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
 import { loggableError } from '../../db/loggable-error';
 import { TenantDbService, type Db } from '../../db/tenant-db.service';
 import { runs, type Message, type Run } from '../../db/schema';
-import type { SupersededModelOutput } from '../superseded-output';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import {
   ChatsRepository,
   MessagesRepository,

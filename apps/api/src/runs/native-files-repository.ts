@@ -1,7 +1,7 @@
 import { ChatsRepository } from '../chats/chats-repository';
 import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
 import { and, desc, eq, gt, isNull, max, or, sql } from 'drizzle-orm';
 import {
   isRecord,

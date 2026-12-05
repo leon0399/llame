@@ -1,8 +1,11 @@
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import {
+  ChatsRepository,
+  MessagesRepository,
+} from '../../chats/chats-repository';
 
 import {
   runs,
@@ -10,12 +13,12 @@ import {
   type ChatDelivery,
   type Message,
   type Run,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { asDouble } from '../testing/support';
-import { runningReplyUsage } from './run-reply-finalizer';
-import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { asDouble } from '../../testing/support';
+import { runningReplyUsage } from '../run-reply-finalizer';
+import { RunEventsRepository, RunsRepository } from '../runs-repository';
+import { RunRowFenceRepository } from '../persistence/run-row-fence.repository';
 import {
   abortedByInterrupt,
   closedTelemetry,
@@ -25,8 +28,8 @@ import {
   type DeliveredBoundary,
   type DeliveryCause,
 } from './segment-delivery';
-import { deliveryCause } from './compaction/boundary-compaction-delivery';
-import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
+import { deliveryCause } from '../compaction/boundary-compaction-delivery';
+import { SystemPromptReceiptsRepository } from '../system-prompt-receipts.repository';
 
 const runId = '11111111-1111-4111-8111-111111111111';
 const chatId = '22222222-2222-4222-8222-222222222222';

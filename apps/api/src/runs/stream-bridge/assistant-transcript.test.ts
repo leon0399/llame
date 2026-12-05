@@ -4,12 +4,12 @@ import {
   toolActivityPart,
   type ToolActivityPart,
 } from './assistant-transcript';
-import { placeStoredContextItems } from './run-reply-finalizer';
-import { asDouble } from '../testing/support';
-import { createContextItemPart } from '../chats/context-item';
-import { createProviderFailureItem } from '../chats/provider-failure-notice';
-import { type MessagePart } from '../chats/context-builder';
-import { projectStoredToolPart } from '../chats/tool-observation-part';
+import { placeStoredContextItems } from '../run-reply-finalizer';
+import { asDouble } from '../../testing/support';
+import { createContextItemPart } from '../../chats/context-item';
+import { createProviderFailureItem } from '../../chats/provider-failure-notice';
+import { type MessagePart } from '../../chats/context-builder';
+import { projectStoredToolPart } from '../../chats/tool-observation-part';
 
 /** The later-turn projection of one assistant row's tool parts. */
 const project = (parts: ReadonlyArray<MessagePart>) =>
@@ -23,10 +23,10 @@ import {
   REJECTED_HOP_MESSAGE,
   REJECTED_URL_BOUND,
   rejectedHopUrl,
-} from '../tools/permissions';
-import type { RunEvent } from '../db/schema';
-import type { ToolResult } from '../tools/types';
-import type { DerivedDecisionRecord } from '../tools/permissions';
+} from '../../tools/permissions';
+import type { RunEvent } from '../../db/schema';
+import type { ToolResult } from '../../tools/types';
+import type { DerivedDecisionRecord } from '../../tools/permissions';
 
 const RUN_ID = '11111111-1111-4111-8111-111111111111';
 const timestamp = new Date('2026-09-02T12:00:00.000Z');

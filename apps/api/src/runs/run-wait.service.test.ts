@@ -25,7 +25,7 @@ import {
   type SuspendRunQuotaInput,
   type SuspendRunWaitInput,
 } from './run-wait.service';
-import { type FirstEpochBaselines } from './segment-delivery';
+import { type FirstEpochBaselines } from './control/segment-delivery';
 
 const now = new Date('2026-11-14T00:00:00.000Z');
 

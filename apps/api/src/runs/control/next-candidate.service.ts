@@ -49,7 +49,7 @@ import { RunDispatchService } from '../run-dispatch.service';
 import { retryRunTransaction } from '../run-transaction';
 import { RunsRepository } from '../runs-repository';
 import { enqueueSuspendedRun } from '../suspension/run-suspension';
-import { moveWaitingRunToDelivery } from '../segment-delivery';
+import { moveWaitingRunToDelivery } from './segment-delivery';
 import { storeDeliveredMessage } from '../segment-delivery-close';
 import { finalizeRunReply } from '../run-reply-finalizer';
 

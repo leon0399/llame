@@ -17,7 +17,7 @@
 
 import { EventType, type AGUIEvent } from '@ag-ui/core';
 
-import type { UiChunk } from '../run-event-chunks';
+import type { UiChunk } from './run-event-chunks';
 
 /** `CUSTOM` event names this stream emits. */
 export const STEAD_CUSTOM_EVENT = {

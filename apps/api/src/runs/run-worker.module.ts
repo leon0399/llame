@@ -48,7 +48,7 @@ import { RunsModule } from './runs.module';
 import { RunQueueModule } from './run-queue.module';
 import { RUN_CONTROL_CHANNEL, RUN_CONTROL_LISTENER } from './run-control';
 import { RunControlListenerService } from './control/run-control-listener.service';
-import { RunsWorkerService } from './runs-worker.service';
+import { RunsWorkerService } from './execution/runs-worker.service';
 import { DYNAMIC_TOOL_EXECUTOR_RESOLVER } from './snapshot-tool-execution';
 import { IN_RUN_CONTEXT_PRODUCER } from './in-run-context-items';
 import { createInstructionsProducer } from '../instructions/instructions-producer';
@@ -57,7 +57,7 @@ import { BashJobRegistry } from '../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../jobs/bash-job-registry-run-stage.service';
 import { WorkerShutdownService } from '../jobs/worker-shutdown.service';
 import { JobNoticeRunService } from './job-notice-run.service';
-import { CompactionRunService } from './compaction-run.service';
+import { CompactionRunService } from './compaction/compaction-run.service';
 
 /**
  * RunWorkerModule (#48/#50) — the run EXECUTION side: queue consumers

@@ -10,7 +10,7 @@ import {
   type Message,
   type Run,
 } from '../db/schema';
-import { RunRowFenceRepository } from '../runs/run-row-fence.repository';
+import { RunRowFenceRepository } from '../runs/persistence/run-row-fence.repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
 

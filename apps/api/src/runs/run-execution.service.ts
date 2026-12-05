@@ -1,11 +1,11 @@
 import {
   RunAbortRegistry,
   type RunSegmentRegistrar,
-} from './run-abort-registry';
+} from './control/run-abort-registry';
 
-import { type DeliveredBoundary } from './segment-delivery';
+import { type DeliveredBoundary } from './control/segment-delivery';
 
-import { type MachineWorkspaceState } from './machine-workspace';
+import { type MachineWorkspaceState } from './context/machine-workspace';
 
 import { workspacePinAvailable } from './execution/workspace-pin';
 
@@ -55,7 +55,7 @@ import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
 
 import { ProviderFailure } from '../models/provider-failure';
 
-import type { SupersededModelOutput } from './superseded-output';
+import type { SupersededModelOutput } from './stream-bridge/superseded-output';
 
 import { MessagesRepository } from '../chats/chats-repository';
 
@@ -91,7 +91,7 @@ import {
   type ContinueState,
 } from '../chats/continue-projection';
 
-import { createAssistantPartCollector } from './assistant-transcript';
+import { createAssistantPartCollector } from './stream-bridge/assistant-transcript';
 
 import { ReplyAlreadyCompletedError } from './execution/reset-running-reply';
 
@@ -144,7 +144,7 @@ import { GIT_CONTEXT_PRODUCER } from '../git-state/git-context-producer';
 
 import { type GitToldState } from '../git-state/git-item';
 
-import { type TurnGit } from './turn-git';
+import { type TurnGit } from './context/turn-git';
 
 import { aggregateTurnTelemetry } from '../chats/turn-telemetry';
 
@@ -153,7 +153,7 @@ import { type BoundExecutableTool } from './snapshot-tool-execution';
 import {
   type AttemptToolCatalog,
   type SystemPromptReceiptInput,
-} from './effective-context-resolver';
+} from './context/effective-context-resolver';
 
 import {
   ModelsService,
@@ -247,7 +247,7 @@ import {
   type QuotaFirstStepInput,
 } from './execution/first-step-preparation';
 
-import { resolveRunProjectSelection } from './project-selection.repository';
+import { resolveRunProjectSelection } from './persistence/project-selection.repository';
 
 import { type QuotaRequestState } from './quota-wake-projection';
 

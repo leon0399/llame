@@ -25,8 +25,8 @@ import { RunEventsRepository } from './runs-repository';
 import { retryRunTransaction } from './run-transaction';
 import { type AssistantTurnTelemetry } from './run-reply-finalizer';
 import type { StoppedCall } from '../chats/interrupted-notice';
-import type { FirstEpochBaselines } from './segment-delivery';
-import type { SupersededModelOutput } from './superseded-output';
+import type { FirstEpochBaselines } from './control/segment-delivery';
+import type { SupersededModelOutput } from './stream-bridge/superseded-output';
 import type { CompactionSet } from '../compaction/boundary-compaction';
 
 export type RunWaitCause = 'settled' | 'interrupted' | 'timeout' | 'cancelled';

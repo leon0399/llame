@@ -12,34 +12,37 @@
 
 import { type FsStatResult } from '@workspace/machine-protocol';
 
-import { createWorkspaceMachineAvailabilityItem } from '../chats/machine-context-item-producers';
-import { type AuthoredContextItemPart } from '../chats/context-item';
-import { type WorkspaceDetachReason } from '../chats/workspace-binding';
-import { type Chat } from '../db/schema';
-import { createMachineInstructionProbe } from '../instructions/machine-instruction-scope';
-import { type ReadPage } from '../instructions/instruction-files';
-import { type MachineConnector } from '../machines/machine-connector.service';
-import { MachineUnavailableError } from '../machines/machine-session-errors';
+import { createWorkspaceMachineAvailabilityItem } from '../../chats/machine-context-item-producers';
+import { type AuthoredContextItemPart } from '../../chats/context-item';
+import { type WorkspaceDetachReason } from '../../chats/workspace-binding';
+import { type Chat } from '../../db/schema';
+import { createMachineInstructionProbe } from '../../instructions/machine-instruction-scope';
+import { type ReadPage } from '../../instructions/instruction-files';
+import { type MachineConnector } from '../../machines/machine-connector.service';
+import { MachineUnavailableError } from '../../machines/machine-session-errors';
 import {
   formatMachineLocator,
   parseMachineLocator,
-} from '../locators/machine-locator';
-import { readFsStatResult } from '../machines/machine-results';
-import { SkillCatalog, type SkillCatalogPort } from '../skills/skill-catalog';
+} from '../../locators/machine-locator';
+import { readFsStatResult } from '../../machines/machine-results';
+import {
+  SkillCatalog,
+  type SkillCatalogPort,
+} from '../../skills/skill-catalog';
 import {
   snapshotMachineSkillSources,
   type MachineSkillRequest,
-} from '../skills/machine-skill-sources';
+} from '../../skills/machine-skill-sources';
 import {
   decidePermission,
   evaluateCanonicalWithRejectTexts,
-} from '../tools/permissions';
-import { type CompiledPolicy } from '../tools/permissions';
-import { machineWorkspaceRoot } from '../machines/workspace-path';
+} from '../../tools/permissions';
+import { type CompiledPolicy } from '../../tools/permissions';
+import { machineWorkspaceRoot } from '../../machines/workspace-path';
 
-import { type InRunAttempt } from './in-run-context-items';
-import { machineAttemptKey, machineEnvelope } from './machine-attempt';
-import type { PermissionMode } from '../db/schema/permission-mode';
+import { type InRunAttempt } from '../in-run-context-items';
+import { machineAttemptKey, machineEnvelope } from '../machine-attempt';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 /**
  * One root's Machine skill snapshot and the attempt that took it. A snapshot

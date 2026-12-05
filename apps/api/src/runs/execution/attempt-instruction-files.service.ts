@@ -22,11 +22,11 @@ import { partsToText, type MessagePart } from '../../chats/context-builder';
 import {
   machineInstructionAvailability,
   machineInstructionWorld,
-} from '../machine-workspace';
+} from '../context/machine-workspace';
 import { previewCall } from '../../tools/permissions';
 import { runTool } from '../../tools/runner';
 import { systemReadTool } from '../../tools/registry';
-import { probeMachinePromptTarget } from '../machine-prompt-probe';
+import { probeMachinePromptTarget } from '../context/machine-prompt-probe';
 import { mediaLocator, parseMediaLocator } from '../../media/media-locator';
 import {
   ORIGIN_INSTRUCTIONS,
@@ -56,7 +56,7 @@ import {
 } from '../in-run-context-items';
 import { createKnowledgeInstructionProbe } from '../../knowledge/knowledge-instruction-probe';
 import { instructionsSeenPaths } from '../../chats/instructions-item';
-import { placeRailPart } from '../turn-git';
+import { placeRailPart } from '../context/turn-git';
 import { type PermissionDecision } from '../../db/schema';
 import { type DerivedDecisionRecord } from '../../tools/permissions';
 import { appendDerivedDecision } from './append-derived-decision';

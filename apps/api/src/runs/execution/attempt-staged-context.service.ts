@@ -42,12 +42,12 @@ import {
   type MemorySettingsBindingResolver,
 } from '../../memory/memory.service';
 import { currentMachine } from '../../machines/workspace-path';
-import type { AttemptToolCatalog } from '../effective-context-resolver';
+import type { AttemptToolCatalog } from '../context/effective-context-resolver';
 import { createJobNoticeContext } from '../job-notices/job-notice-context';
 import {
   machineAvailabilityNarration,
   type MachineWorkspaceState,
-} from '../machine-workspace';
+} from '../context/machine-workspace';
 import { readCreatedFlags } from '../persistence/run-created-flags';
 import {
   currentSegmentState,

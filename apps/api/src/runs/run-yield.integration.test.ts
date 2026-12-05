@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { RunAbortRegistry } from './run-abort-registry';
+import { RunAbortRegistry } from './control/run-abort-registry';
 import { nativeReadTool } from '../tools/native-files';
 import { nativeGrepTool } from '../tools/grep';
 import { type Tool } from '../tools/types';

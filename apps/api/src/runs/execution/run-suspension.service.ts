@@ -14,8 +14,8 @@ import {
 } from '../run-reply-finalizer';
 import { type StoppedCall } from '../../chats/interrupted-notice';
 import { type CompactionSet } from '../../compaction/boundary-compaction';
-import { type FirstEpochBaselines } from '../segment-delivery';
-import { type SupersededModelOutput } from '../superseded-output';
+import { type FirstEpochBaselines } from '../control/segment-delivery';
+import { type SupersededModelOutput } from '../stream-bridge/superseded-output';
 import { RunsRepository } from '../runs-repository';
 import { compactionSummaryPrefixFingerprint } from './compaction-summary-prefix';
 import { quotaWaitForFailure } from '../quota-wait';

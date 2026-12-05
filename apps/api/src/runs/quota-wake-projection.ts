@@ -12,7 +12,7 @@ import {
 import { toMessageParts } from '../chats/chat-message-parts';
 import { type QuotaResumeAt, type RunEvent } from '../db/schema';
 import { stoppedCallsOf, type StoppedCall } from '../chats/interrupted-notice';
-import type { FirstEpochBaselines } from './segment-delivery';
+import type { FirstEpochBaselines } from './control/segment-delivery';
 import type { CompactionSet } from '../compaction/boundary-compaction';
 
 /** The boundary mode a boundary summary was requested in, frozen across waits. */

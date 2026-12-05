@@ -5,7 +5,7 @@ import type { TenantRunner } from '../../db/tenant-db.service';
 import type { ToolResult } from '../../tools/types';
 import type { ExecuteRunInput } from '../run-execution.service';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
-import type { SupersededModelOutput } from '../superseded-output';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import { RunNotRunnableError } from './run-not-runnable.error';
 
 /**

@@ -19,8 +19,8 @@ import {
   toTokenPrice,
 } from '../models/model-catalog';
 import { type BillingMode } from '../models/model-client';
-import { reconstructDurableAssistant } from './assistant-transcript';
-import { hasSupersededOutput } from './superseded-output';
+import { reconstructDurableAssistant } from './stream-bridge/assistant-transcript';
+import { hasSupersededOutput } from './stream-bridge/superseded-output';
 import {
   continueStateFromEvents,
   continueStepOffset,

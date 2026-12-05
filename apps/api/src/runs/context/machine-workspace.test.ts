@@ -4,16 +4,16 @@ import { join } from 'node:path';
 
 import { type JsonValue } from '@workspace/machine-protocol';
 
-import { MachineConnector } from '../machines/machine-connector.service';
-import { MachineUnavailableError } from '../machines/machine-session-errors';
-import { type Chat } from '../db/schema';
-import { type ReadPage } from '../instructions/instruction-files';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { MachineUnavailableError } from '../../machines/machine-session-errors';
+import { type Chat } from '../../db/schema';
+import { type ReadPage } from '../../instructions/instruction-files';
 import {
   createProtocolPeer,
   type ProtocolPeer,
-} from '../testing/machine-protocol-peer';
-import { compileToolPermissionMap } from '../tools/permissions';
-import { MACHINE_PREPARATION_BUDGET_MS } from './machine-attempt';
+} from '../../testing/machine-protocol-peer';
+import { compileToolPermissionMap } from '../../tools/permissions';
+import { MACHINE_PREPARATION_BUDGET_MS } from '../machine-attempt';
 import {
   decideMachineWorkspace,
   decideUnboundMachine,

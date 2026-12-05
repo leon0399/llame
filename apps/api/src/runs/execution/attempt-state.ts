@@ -1,5 +1,5 @@
 import type { ProviderFailure } from '../../models/provider-failure';
-import { createAssistantPartCollector } from '../assistant-transcript';
+import { createAssistantPartCollector } from '../stream-bridge/assistant-transcript';
 import { createInRunContextItems } from '../in-run-context-items';
 import type { QuotaRequestState } from '../quota-wake-projection';
 import type {

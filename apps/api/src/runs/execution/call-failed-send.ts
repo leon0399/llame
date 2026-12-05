@@ -7,7 +7,7 @@ import type { MessagePart } from '../../chats/context-builder';
 import type { TurnTelemetry } from '../../chats/turn-telemetry';
 import type { ProviderFailure } from '../../models/provider-failure';
 import { MAX_SENDS, retryable } from '../../models/request-retry-policy';
-import type { SupersededModelOutput } from '../superseded-output';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import type { ToolResult } from '../../tools/types';
 import { modelRequestFailure } from '../errors/model-request-failure';
 import type { FailedSendCut, FailedStepCause } from '../run-execution.service';

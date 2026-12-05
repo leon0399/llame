@@ -16,7 +16,7 @@
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 
-import { RunAbortRegistry } from './run-abort-registry';
+import { RunAbortRegistry } from './control/run-abort-registry';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { type RunStreamResponder } from './run-stream-bridge';
 import { ChatLoopService } from '../chats/admission/chat-loop.service';

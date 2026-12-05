@@ -11,7 +11,7 @@ import {
   rejectRedirects,
 } from './openai-codex-model-client';
 import type { ChatIdentity } from './model-client';
-import { createAssistantPartCollector } from '../runs/assistant-transcript';
+import { createAssistantPartCollector } from '../runs/stream-bridge/assistant-transcript';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 
 const messages = [

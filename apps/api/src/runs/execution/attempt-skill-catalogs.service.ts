@@ -18,7 +18,7 @@ import { machineWorkspaceRoot } from '../../machines/workspace-path';
 import {
   prepareMachineSkills,
   type AttemptSkillCatalog,
-} from '../machine-workspace';
+} from '../context/machine-workspace';
 import type {
   ExecuteRunInput,
   InstanceConfigWithIdentity,

@@ -4,7 +4,7 @@ import {
   neutralizeReservedDelimiters,
   type ToolResult,
 } from '@workspace/runtime-safety';
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
 import {
   chatJobs,
   runEvents,
@@ -13,15 +13,15 @@ import {
   type ChatJob,
   type Run,
   type RunEvent,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type RunWaitCause } from './run-wait.service';
-import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { isTerminalRunStatus } from './run-status';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { formatJobLocator, jobArtifactLocatorOf } from '../jobs/job-locator';
-import { ArtifactsRepository } from '../tools/artifacts';
-import { readJobNoticeOutputs } from './job-notices/job-notice-context';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type RunWaitCause } from '../run-wait.service';
+import { RunEventsRepository, RunsRepository } from '../runs-repository';
+import { isTerminalRunStatus } from '../run-status';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { formatJobLocator, jobArtifactLocatorOf } from '../../jobs/job-locator';
+import { ArtifactsRepository } from '../../tools/artifacts';
+import { readJobNoticeOutputs } from '../job-notices/job-notice-context';
 
 const RUNNING_PROMISE =
   'The jobs continue in the background. You get a notice when one of them settles.';

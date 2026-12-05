@@ -8,20 +8,28 @@ import { randomUUID } from 'node:crypto';
 
 import { and, eq } from 'drizzle-orm';
 
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { createCompactionContinueItem } from '../chats/compaction-continue-item';
-import { partsToText, type MessagePart } from '../chats/context-builder';
+import {
+  ChatsRepository,
+  MessagesRepository,
+} from '../../chats/chats-repository';
+import { createCompactionContinueItem } from '../../chats/compaction-continue-item';
+import { partsToText, type MessagePart } from '../../chats/context-builder';
 import { isRecord } from '@workspace/runtime-safety';
-import type { StoppedCall } from '../chats/interrupted-notice';
+import type { StoppedCall } from '../../chats/interrupted-notice';
 
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { runs, type ChatDelivery, type Message, type Run } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
-import { markCompactItemsDelivered } from './compaction/mark-compact-items-delivered';
-import { deliveryCause } from './compaction/boundary-compaction-delivery';
-import { isCompactCommand } from '../chats/commands';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import {
+  runs,
+  type ChatDelivery,
+  type Message,
+  type Run,
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { RunEventsRepository, RunsRepository } from '../runs-repository';
+import { RunRowFenceRepository } from '../persistence/run-row-fence.repository';
+import { markCompactItemsDelivered } from '../compaction/mark-compact-items-delivered';
+import { deliveryCause } from '../compaction/boundary-compaction-delivery';
+import { isCompactCommand } from '../../chats/commands';
 
 import {
   deliveredEventPayload,
@@ -32,14 +40,14 @@ import {
   type DeliveryCause,
   type DeliveryInput,
   persistFirstEpochBaselines,
-} from './segment-delivery-close';
+} from '../segment-delivery-close';
 
 export {
   abortedByInterrupt,
   closedTelemetry,
   failedByFailover,
   persistFirstEpochBaselines,
-} from './segment-delivery-close';
+} from '../segment-delivery-close';
 
 export type {
   BoundaryDelivery,
@@ -47,7 +55,7 @@ export type {
   DeliveryInput,
   DeliveredBoundary,
   FirstEpochBaselines,
-} from './segment-delivery-close';
+} from '../segment-delivery-close';
 
 async function markDeliveryItems(
   tx: Db,

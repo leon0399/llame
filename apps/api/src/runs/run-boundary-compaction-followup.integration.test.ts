@@ -12,7 +12,7 @@ import {
   type SeededRun,
 } from '../testing/run-segments.test-fixture';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { deliverPendingSteering } from './segment-delivery';
+import { deliverPendingSteering } from './control/segment-delivery';
 
 import { newChatJob } from '../testing/chat-job-rows';
 

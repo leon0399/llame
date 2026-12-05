@@ -37,7 +37,7 @@ import {
   findEarlierSegmentBaseline,
 } from './run-segment-queries';
 import { type ScriptedStep } from '../testing/scripted-model-step';
-import { deliverPendingSteering } from './segment-delivery';
+import { deliverPendingSteering } from './control/segment-delivery';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';
 import {
   bootWorkerHarness,

@@ -1,8 +1,8 @@
 import { and, eq, isNull } from 'drizzle-orm';
 
-import { runs, type Run } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { nonTerminalRun } from './run-status';
+import { runs, type Run } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { nonTerminalRun } from '../run-status';
 
 /** Owner-scoped row locks shared by delivery, host promotion, and recovery. */
 export class RunRowFenceRepository {

@@ -20,23 +20,23 @@ import { supersededWindows, type SupersededWindow } from './superseded-output';
  */
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { type ProviderMetadata } from 'ai';
-import { type RunEvent, type PermissionDecision } from '../db/schema';
-import { type MessagePart } from '../chats/context-builder';
-import { type SdkRefusal } from '../models/model-client';
-import { type AuthoredContextItemPart } from '../chats/context-item';
+import { type RunEvent, type PermissionDecision } from '../../db/schema';
+import { type MessagePart } from '../../chats/context-builder';
+import { type SdkRefusal } from '../../models/model-client';
+import { type AuthoredContextItemPart } from '../../chats/context-item';
 import {
   isHopRejection,
   normalizeToolObservationOutcome,
-} from '../chats/tool-observation-part';
+} from '../../chats/tool-observation-part';
 import {
   isToolClassification,
   type ToolClassification,
   type ToolResult,
-} from '../tools/types';
-import { isArtifactLocator } from '../tools/artifact-locator';
-import { type DerivedDecisionRecord } from '../tools/permissions';
-import { isSystemOriginPayload } from './run-events/tool-activity-origin';
-import { TextPartTrack } from './stream-bridge/transcript-text-parts';
+} from '../../tools/types';
+import { isArtifactLocator } from '../../tools/artifact-locator';
+import { type DerivedDecisionRecord } from '../../tools/permissions';
+import { isSystemOriginPayload } from '../run-events/tool-activity-origin';
+import { TextPartTrack } from './transcript-text-parts';
 import {
   derivedDecisionsFromPayload,
   eventPayloadField,
@@ -46,12 +46,12 @@ import {
   permissionFromPayload,
   sdkRefusalFromPayload,
   toolResultFromPayload,
-} from './run-events/run-event-payload';
+} from '../run-events/run-event-payload';
 import {
   parseRetainedMedia,
   RETAINED_MEDIA_KEY,
   type RetainedMediaJson,
-} from '../media/retained-media';
+} from '../../media/retained-media';
 
 /**
  * A persisted tool-activity part (design D5, AI SDK tool-part vocabulary):

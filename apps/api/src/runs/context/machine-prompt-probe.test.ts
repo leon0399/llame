@@ -3,7 +3,7 @@ import {
   probeMachinePromptTarget,
 } from './machine-prompt-probe';
 import { type JsonValue } from '@workspace/machine-protocol';
-import { MACHINE_PREPARATION_BUDGET_MS } from './machine-attempt';
+import { MACHINE_PREPARATION_BUDGET_MS } from '../machine-attempt';
 
 type RecordedRequest = {
   readonly name: string;

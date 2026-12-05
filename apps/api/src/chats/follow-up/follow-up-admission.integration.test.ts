@@ -52,7 +52,7 @@ import type { FollowUpRequestInput } from './follow-up-admission.service';
 import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
 import { createCompactionCheckpointPart } from '../context-item-producers';
 import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
-import { deliverPendingSteering } from '../../runs/segment-delivery';
+import { deliverPendingSteering } from '../../runs/control/segment-delivery';
 import { newChatJob } from '../../testing/chat-job-rows';
 import type { PermissionMode } from '../../db/schema/permission-mode';
 

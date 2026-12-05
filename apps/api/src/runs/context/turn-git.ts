@@ -2,15 +2,15 @@ import {
   producerRank,
   isContextItemPart,
   type AuthoredContextItemPart,
-} from '../chats/context-item';
-import { type MessagePart } from '../chats/context-builder';
-import { railInsertionIndex } from '../chats/activation-parts.repository';
+} from '../../chats/context-item';
+import { type MessagePart } from '../../chats/context-builder';
+import { railInsertionIndex } from '../../chats/activation-parts.repository';
 import {
   advanceGitTold,
   createGitItem,
   type GitToldState,
-} from '../git-state/git-item';
-import { type GitObservation } from '../git-state/git-state-view';
+} from '../../git-state/git-item';
+import { type GitObservation } from '../../git-state/git-state-view';
 
 /**
  * The accepted turn's git state: the attempt's one observation (absent for an

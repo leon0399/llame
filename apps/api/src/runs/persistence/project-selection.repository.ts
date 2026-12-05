@@ -15,16 +15,19 @@
  */
 import { and, eq, sql } from 'drizzle-orm';
 
-import { canonicalJson } from '../canonical-json';
-import { chats, messages, projects, runs } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { ModelContextExecutionError } from './model-context-errors';
+import { canonicalJson } from '../../canonical-json';
+import { chats, messages, projects, runs } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { ModelContextExecutionError } from '../model-context-errors';
 import {
   parseProjectBoundPayload,
   type ProjectBoundPayload,
   type ProjectSelection,
-} from './project-selection';
-import { dispatchedRunPredicate, RunEventsRepository } from './runs-repository';
+} from '../project-selection';
+import {
+  dispatchedRunPredicate,
+  RunEventsRepository,
+} from '../runs-repository';
 
 /** Fixed, value-free diagnostics: authored Project text never reaches them. */
 const INVALID_SELECTION =

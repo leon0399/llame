@@ -112,7 +112,7 @@ import { buildRunExecutionService } from '../testing/run-execution-service-build
 import { type DynamicToolExecutorResolver } from '../runs/snapshot-tool-execution';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
-import { composeAttemptToolCatalog } from '../runs/effective-context-resolver';
+import { composeAttemptToolCatalog } from '../runs/context/effective-context-resolver';
 import { McpRuntimeService } from '../mcp/mcp-runtime.service';
 import { WorkspaceMcpClients } from '../mcp/workspace-mcp-clients';
 import {

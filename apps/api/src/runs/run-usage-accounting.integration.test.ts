@@ -28,7 +28,7 @@ import {
 } from '../tools/registry';
 import { type Tool, type ToolContext } from '../tools/types';
 import { scriptedStreamHandlers } from '../testing/scripted-model-stream-options';
-import { RunAbortRegistry } from './run-abort-registry';
+import { RunAbortRegistry } from './control/run-abort-registry';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { RunStreamBridgeService } from './run-stream-bridge';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';

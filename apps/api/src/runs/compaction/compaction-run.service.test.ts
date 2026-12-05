@@ -2,22 +2,22 @@ import {
   RUN_TIMEOUT_ABORT_REASON,
   RunNotRunnableError,
   type RunExecutionService,
-} from './run-execution.service';
-import type { Db, TenantDbService } from '../db/tenant-db.service';
+} from '../run-execution.service';
+import type { Db, TenantDbService } from '../../db/tenant-db.service';
 import type {
   CompactionService,
   CompactionSummary,
-} from '../compaction/compaction.service';
-import { MessagesRepository } from '../chats/messages-repository';
-import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import { asDouble } from '../testing/support';
-import type { ModelClient, ModelRequestRetry } from '../models/model-client';
-import { RunEventsRepository } from './runs-repository';
+} from '../../compaction/compaction.service';
+import { MessagesRepository } from '../../chats/messages-repository';
+import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { asDouble } from '../../testing/support';
+import type { ModelClient, ModelRequestRetry } from '../../models/model-client';
+import { RunEventsRepository } from '../runs-repository';
 import { CompactionRunService } from './compaction-run.service';
-import type { RunJob } from './run-queues';
-import { ProviderFailure } from '../models/provider-failure';
+import type { RunJob } from '../run-queues';
+import { ProviderFailure } from '../../models/provider-failure';
 
-import type { Message } from '../db/schema/chats';
+import type { Message } from '../../db/schema/chats';
 
 const chatId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const userId = 'owner-1';

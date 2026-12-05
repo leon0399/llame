@@ -1,41 +1,41 @@
 import { Inject, Injectable } from '@nestjs/common';
 
-import { MessagesRepository } from '../chats/messages-repository';
+import { MessagesRepository } from '../../chats/messages-repository';
 import {
   planOwnerCompaction,
   type OwnerCompactionPlan,
-} from '../compaction/owner-compaction-plan';
-import { errorMessageWithoutParams } from '../db/loggable-error';
+} from '../../compaction/owner-compaction-plan';
+import { errorMessageWithoutParams } from '../../db/loggable-error';
 import {
   classifyAbortedRun,
   expiredRunMessage,
   RunExecutionService,
   RunNotRunnableError,
   type RunClaimResult,
-} from './run-execution.service';
-import { ProviderFailure } from '../models/provider-failure';
-import type { QuotaRequestState } from './quota-wake-projection';
-import { type RunJob } from './run-queues';
+} from '../run-execution.service';
+import { ProviderFailure } from '../../models/provider-failure';
+import type { QuotaRequestState } from '../quota-wake-projection';
+import { type RunJob } from '../run-queues';
 import {
   renderCompactionInstruction,
   type CompactionPlan,
-} from '../compaction/compaction';
+} from '../../compaction/compaction';
 import {
   CompactionService,
   type CompactionSummary,
-} from '../compaction/compaction.service';
-import { createRunMediaResolver } from '../media/media-descriptors';
+} from '../../compaction/compaction.service';
+import { createRunMediaResolver } from '../../media/media-descriptors';
 import {
   type ModelClient,
   type ModelStreamInput,
-} from '../models/model-client';
-import { TenantDbService } from '../db/tenant-db.service';
-import { modelRequestFailure } from './errors/model-request-failure';
-import { readCreatedFlags } from './persistence/run-created-flags';
+} from '../../models/model-client';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { modelRequestFailure } from '../errors/model-request-failure';
+import { readCreatedFlags } from '../persistence/run-created-flags';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
+} from '../../instance-config/instance-config.service';
 
 type CompactionRunAttempt = {
   job: RunJob;

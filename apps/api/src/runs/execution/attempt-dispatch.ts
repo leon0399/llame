@@ -10,12 +10,12 @@ import { type Run, type TurnToolAvailabilityEntry } from '../../db/schema';
 import { type PermissionMode } from '../../db/schema/permission-mode';
 import { type Db } from '../../db/tenant-db.service';
 import { type MemorySettingsBindingResolver } from '../../memory/memory.service';
-import { type AttemptToolCatalog } from '../effective-context-resolver';
+import { type AttemptToolCatalog } from '../context/effective-context-resolver';
 import {
   discardedJobNoticeIds,
   sourceSegmentJobNoticeIds,
 } from '../job-notices/job-notice-recovery';
-import { recordRunProjectSelection } from '../project-selection.repository';
+import { recordRunProjectSelection } from '../persistence/project-selection.repository';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
 import type {
   ExecuteRunInput,

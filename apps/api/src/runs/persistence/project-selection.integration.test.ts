@@ -13,19 +13,19 @@ import { and, eq, sql as drizzleSql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 
-import { ChatsRepository } from '../chats/chats-repository';
-import { MessagesRepository } from '../chats/messages-repository';
-import { type Project, messages, runEvents, runs } from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { ModelContextExecutionError } from './model-context-errors';
-import { type ProjectBoundPayload } from './project-selection';
+import { ChatsRepository } from '../../chats/chats-repository';
+import { MessagesRepository } from '../../chats/messages-repository';
+import { type Project, messages, runEvents, runs } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ModelContextExecutionError } from '../model-context-errors';
+import { type ProjectBoundPayload } from '../project-selection';
 import {
   hasProjectContextHistory,
   recordRunProjectSelection,
   resolveRunProjectSelection,
 } from './project-selection.repository';
-import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { ProjectsRepository } from '../projects/projects-repository';
+import { RunEventsRepository, RunsRepository } from '../runs-repository';
+import { ProjectsRepository } from '../../projects/projects-repository';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

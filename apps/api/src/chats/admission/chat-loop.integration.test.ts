@@ -73,8 +73,8 @@ import { toolRegistry } from '../../tools/registry';
 import { noopSkillCatalog } from '../../testing/skill-catalog.stub';
 import { SystemPromptsService } from '../../system-prompts/system-prompts.service';
 import { ChatsRepository, MessagesRepository } from '../chats-repository';
-import { canonicalJson } from '../../runs/effective-context-resolver';
-import * as effectiveContextResolver from '../../runs/effective-context-resolver';
+import { canonicalJson } from '../../runs/context/effective-context-resolver';
+import * as effectiveContextResolver from '../../runs/context/effective-context-resolver';
 import { hashWithDomain } from '../../canonical-json';
 import {
   type ToolAvailabilityManifestV1,

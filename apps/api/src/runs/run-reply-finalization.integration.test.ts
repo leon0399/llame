@@ -57,7 +57,7 @@ import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { waitFor } from '../testing/support';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { type KnowledgeToolResolver } from '../tools/types';
-import { reconstructDurableAssistant } from './assistant-transcript';
+import { reconstructDurableAssistant } from './stream-bridge/assistant-transcript';
 import { type RunDispatcher } from './run-dispatch.service';
 import {
   RunExecutionService,

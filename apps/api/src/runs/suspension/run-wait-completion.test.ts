@@ -2,10 +2,10 @@ import { isRecord, isString } from '@workspace/runtime-safety';
 import { type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type ChatJob, type Run, type RunEvent } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { RunEventsRepository, RunsRepository } from './runs-repository';
+import { type ChatJob, type Run, type RunEvent } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import { RunEventsRepository, RunsRepository } from '../runs-repository';
 import {
   clearQuotaAwaitingInTransaction,
   completeWaitInTransaction,

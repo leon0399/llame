@@ -5,27 +5,30 @@ import {
   type OnApplicationBootstrap,
 } from '@nestjs/common';
 
-import type { Run } from '../db/schema/chats';
+import type { Run } from '../../db/schema/chats';
 
-import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
+import { TenantDbService, type TenantRunner } from '../../db/tenant-db.service';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
+} from '../../instance-config/instance-config.service';
 import {
   WorkerProfileService,
   type WorkerConcurrencyResolver,
-} from '../instance-config/worker-profile.service';
+} from '../../instance-config/worker-profile.service';
 import {
   ModelConfigurationError,
   ModelNotAvailableError,
   ModelsService,
   type ModelClientFactory,
-} from '../models/models.service';
-import { deadLetterQueue, QUEUE, type QueueConsumer } from '../queue/queue';
-import { sweepWhenHostFilesEnabled } from '../tools/artifacts';
-import { RunAbortRegistry, type RunAbortRegistrar } from './run-abort-registry';
-import { ModelContextExecutionError } from './model-context-errors';
+} from '../../models/models.service';
+import { deadLetterQueue, QUEUE, type QueueConsumer } from '../../queue/queue';
+import { sweepWhenHostFilesEnabled } from '../../tools/artifacts';
+import {
+  RunAbortRegistry,
+  type RunAbortRegistrar,
+} from '../control/run-abort-registry';
+import { ModelContextExecutionError } from '../model-context-errors';
 import {
   RUN_CEILING_ABORT_REASON,
   RUN_TIMEOUT_ABORT_REASON,
@@ -34,24 +37,24 @@ import {
   RunExecutionService,
   RunNotRunnableError,
   type RunExecutor,
-} from './run-execution.service';
-import { CompactionRunService } from './compaction-run.service';
+} from '../run-execution.service';
+import { CompactionRunService } from '../compaction/compaction-run.service';
 import {
   RUN_EXECUTION_CEILING_SECONDS,
   runsQueueDefinition,
   runTimeoutSeconds,
   RUNS_QUEUE,
   type RunJob,
-} from './run-queues';
-import { RunsRepository, RunEventsRepository } from './runs-repository';
-import { isTerminalRunStatus, isWaitingRunStatus } from './run-status';
-import { RunWaitService } from './run-wait.service';
-import { retryRunTransaction } from './run-transaction';
-import { quotaWaitElapsedMs } from './run-events/quota-budget';
+} from '../run-queues';
+import { RunsRepository, RunEventsRepository } from '../runs-repository';
+import { isTerminalRunStatus, isWaitingRunStatus } from '../run-status';
+import { RunWaitService } from '../run-wait.service';
+import { retryRunTransaction } from '../run-transaction';
+import { quotaWaitElapsedMs } from '../run-events/quota-budget';
 import {
   CanonicalSearchCoverageService,
   type CanonicalSearchCoverageGate,
-} from '../search/canonical-search-activation.service';
+} from '../../search/canonical-search-activation.service';
 
 type RunPickup =
   | {

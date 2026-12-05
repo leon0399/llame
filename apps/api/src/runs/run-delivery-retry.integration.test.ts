@@ -1,5 +1,5 @@
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
 import {
   answer,
   call,

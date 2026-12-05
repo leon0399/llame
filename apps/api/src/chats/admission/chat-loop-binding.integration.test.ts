@@ -66,7 +66,7 @@ import {
   RunEventsRepository,
   RunsRepository,
 } from '../../runs/runs-repository';
-import * as projectSelectionRepository from '../../runs/project-selection.repository';
+import * as projectSelectionRepository from '../../runs/persistence/project-selection.repository';
 import { type RunJob } from '../../runs/run-queues';
 import { SystemPromptReceiptsRepository } from '../../runs/system-prompt-receipts.repository';
 import { buildRunExecutionService } from '../../testing/run-execution-service-builder.test-fixture';

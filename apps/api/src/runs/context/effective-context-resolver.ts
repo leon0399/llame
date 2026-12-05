@@ -1,17 +1,17 @@
-import { compareCodePoints, hashWithDomain } from '../canonical-json';
-import { type ModelToolDeclaration } from '../db/schema';
-import { type SystemModelCatalogEntry } from '../models/model-catalog';
-import { toolRegistry } from '../tools/registry';
+import { compareCodePoints, hashWithDomain } from '../../canonical-json';
+import { type ModelToolDeclaration } from '../../db/schema';
+import { type SystemModelCatalogEntry } from '../../models/model-catalog';
+import { toolRegistry } from '../../tools/registry';
 import {
   composeTurnToolCatalog,
   type ToolAvailabilityManifestV1,
   type ToolDescriptionRenderer,
   type TurnToolCandidate,
   type TurnToolSource,
-} from '../tools/turn-tool-catalog';
-import { type Tool } from '../tools/types';
+} from '../../tools/turn-tool-catalog';
+import { type Tool } from '../../tools/types';
 
-export { canonicalJson } from '../canonical-json';
+export { canonicalJson } from '../../canonical-json';
 
 /** Code-owned candidates when the caller doesn't supply pre-classified ones. */
 function defaultCodeOwnedCandidates(

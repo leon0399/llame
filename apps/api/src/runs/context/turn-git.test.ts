@@ -1,14 +1,14 @@
 import {
   createContextItemPart,
   type AuthoredContextItemPart,
-} from '../chats/context-item';
+} from '../../chats/context-item';
 import {
   createWorkspaceDetachNoticeItem,
   createWorkspaceSnapshotItem,
-} from '../chats/context-item-producers';
-import type { MessagePart } from '../chats/context-builder';
-import { createGitItem, type GitToldState } from '../git-state/git-item';
-import { type GitObservation } from '../git-state/git-state-view';
+} from '../../chats/context-item-producers';
+import type { MessagePart } from '../../chats/context-builder';
+import { createGitItem, type GitToldState } from '../../git-state/git-item';
+import { type GitObservation } from '../../git-state/git-state-view';
 import { placeRailPart, refreshTurnGit, type TurnGit } from './turn-git';
 
 const RUN_ID = '3b0f5b8e-6d2e-4c0a-9c1d-0f6a7c8d9e10';

@@ -24,7 +24,7 @@ import {
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
-import { RunAbortRegistry } from '../runs/run-abort-registry';
+import { RunAbortRegistry } from '../runs/control/run-abort-registry';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { createMachineSshTransportFactory } from '../machines/transport/machine-ssh-transport';
 import type { MachineTransport } from '../machines/transport/machine-transport';

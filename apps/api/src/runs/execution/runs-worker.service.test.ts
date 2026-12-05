@@ -10,33 +10,36 @@ import { tmpdir } from 'node:os';
 import path, { dirname } from 'node:path';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type ConsumeOptions, type QueueConsumer } from '../queue/queue';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { type WorkerConcurrencyResolver } from '../instance-config/worker-profile.service';
+import { type ConsumeOptions, type QueueConsumer } from '../../queue/queue';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { type WorkerConcurrencyResolver } from '../../instance-config/worker-profile.service';
 import {
   ModelNotAvailableError,
   type ModelClientFactory,
-} from '../models/models.service';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { RunAbortRegistry, type RunAbortRegistrar } from './run-abort-registry';
-import { type RunWaitService } from './run-wait.service';
-import { ModelContextExecutionError } from './model-context-errors';
+} from '../../models/models.service';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import {
+  RunAbortRegistry,
+  type RunAbortRegistrar,
+} from '../control/run-abort-registry';
+import { type RunWaitService } from '../run-wait.service';
+import { ModelContextExecutionError } from '../model-context-errors';
 import {
   RUN_CEILING_ABORT_REASON,
   RUN_TIMEOUT_ABORT_REASON,
   type RunExecutor,
   type RunUserMessage,
-} from './run-execution.service';
-import { type CompactionRunService } from './compaction-run.service';
-import { RUN_EXECUTION_CEILING_SECONDS } from './run-queues';
-import { artifactDirectory, SWEEP_AFTER_MS } from '../tools/artifacts';
-import { RunEventsRepository, RunsRepository } from './runs-repository';
+} from '../run-execution.service';
+import { type CompactionRunService } from '../compaction/compaction-run.service';
+import { RUN_EXECUTION_CEILING_SECONDS } from '../run-queues';
+import { artifactDirectory, SWEEP_AFTER_MS } from '../../tools/artifacts';
+import { RunEventsRepository, RunsRepository } from '../runs-repository';
 import { RunsWorkerService } from './runs-worker.service';
-import { RUNS_QUEUE, type RunJob } from './run-queues';
-import { type CanonicalSearchCoverageGate } from '../search/canonical-search-activation.service';
-import { FakeStreamingModelClient } from '../testing/fake-streaming-model-client';
+import { RUNS_QUEUE, type RunJob } from '../run-queues';
+import { type CanonicalSearchCoverageGate } from '../../search/canonical-search-activation.service';
+import { FakeStreamingModelClient } from '../../testing/fake-streaming-model-client';
 
 import type { Mock } from 'vitest';
 

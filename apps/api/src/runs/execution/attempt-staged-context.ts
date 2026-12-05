@@ -6,7 +6,7 @@ import {
   deriveToolAvailabilityPayloadFromStates,
 } from '../../chats/context-item-producers';
 import type { Chat, Run, TurnToolAvailabilityEntry } from '../../db/schema';
-import type { AttemptToolCatalog } from '../effective-context-resolver';
+import type { AttemptToolCatalog } from '../context/effective-context-resolver';
 import type { WorkspaceWrites } from '../run-execution.service';
 import type { CompletedRunWithTrigger } from '../runs-repository';
 

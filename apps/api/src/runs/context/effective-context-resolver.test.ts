@@ -2,8 +2,8 @@ import { Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { afterEach, vi } from 'vitest';
 
-import { type SystemModelCatalogEntry } from '../models/model-catalog';
-import { type Tool } from '../tools/types';
+import { type SystemModelCatalogEntry } from '../../models/model-catalog';
+import { type Tool } from '../../tools/types';
 import { isRecord } from '@workspace/runtime-safety';
 import {
   canonicalJson,

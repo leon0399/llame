@@ -13,7 +13,7 @@ import {
   type BillingCatalog,
 } from './run-reply-finalizer';
 import { RunEventsRepository } from './runs-repository';
-import { type SupersededModelOutput } from './superseded-output';
+import { type SupersededModelOutput } from './stream-bridge/superseded-output';
 import { finalizeUsageCompleteness } from './persistence/usage-completeness';
 
 /** First-epoch skill-catalog freeze, frozen from a successful target attempt. */

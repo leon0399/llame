@@ -15,7 +15,7 @@ import {
   useSegmentsFixture,
 } from '../testing/run-segments.test-fixture';
 import { parseProjectBoundPayload } from './project-selection';
-import { type UiChunk } from './run-event-chunks';
+import { type UiChunk } from './stream-bridge/run-event-chunks';
 import { createRunEventTranslator } from './run-stream-bridge';
 import { RunEventsRepository } from './runs-repository';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';

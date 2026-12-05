@@ -40,7 +40,7 @@ import { SearchIndexService } from '../search/search-index.service';
 import {
   canonicalJson,
   resolveEffectiveContext,
-} from '../runs/effective-context-resolver';
+} from '../runs/context/effective-context-resolver';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
 import { resolveBoundExecutableTools } from '../runs/snapshot-tool-execution';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
