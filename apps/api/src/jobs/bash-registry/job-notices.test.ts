@@ -2,11 +2,11 @@ import { isSQLWrapper, type SQL } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
-import { type AwaitingJobs, type ChatJob, type Run } from '../db/schema';
+import { type AwaitingJobs, type ChatJob, type Run } from '../../db/schema';
 
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { RunsRepository } from '../runs/runs-repository';
-import { asDouble } from '../testing/support';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import { RunsRepository } from '../../runs/runs-repository';
+import { asDouble } from '../../testing/support';
 import { recordJobSettlementNotice } from './job-notices';
 
 const CHAT_ID = '33333333-3333-4333-8333-333333333333';

@@ -1,4 +1,4 @@
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { type ChatJob } from '../db/schema';
 import { waitFor } from '../testing/support';

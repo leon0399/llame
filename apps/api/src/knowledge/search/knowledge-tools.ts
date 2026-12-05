@@ -1,6 +1,6 @@
 import { formatPassageLocator } from '@workspace/native-file-tools';
 import { z } from 'zod';
-import { loadPackagedToolDescription } from '../prompts/tool-descriptions';
+import { loadPackagedToolDescription } from '../../prompts/tool-descriptions';
 
 import {
   createKnowledgeFilesystemSearchBudget,
@@ -10,7 +10,7 @@ import {
   type KnowledgeFilesystemSearchAfter,
   type KnowledgeFilesystemSearchBudget,
   type KnowledgeFilesystemSearchMatch,
-} from './knowledge-filesystem';
+} from '../knowledge-filesystem';
 import {
   assertKnowledgeSearchCursorBinding,
   decodeKnowledgeSearchCursor,
@@ -18,8 +18,8 @@ import {
   KnowledgeSearchCursorError,
   normalizeKnowledgeSearchQuery,
   type KnowledgeSearchCursor,
-} from './search/knowledge-search.cursor';
-import { KNOWLEDGE_CONTENT_NOTICE } from './knowledge-content-notice';
+} from './knowledge-search.cursor';
+import { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge-content-notice';
 import {
   knowledgeLimitResult as limitResult,
   knowledgeNotConfiguredResult as notConfiguredResult,
@@ -27,19 +27,19 @@ import {
   knowledgeUnavailableResult as unavailableResult,
   mapKnowledgeFailure,
   mapKnowledgeResolverFailure as mapResolverFailure,
-} from './knowledge-results';
-import { KNOWLEDGE_LOCATOR_SCHEME } from './knowledge-locator';
-import { type KnowledgeSpaceCursor } from './knowledge-space.cursor';
+} from '../knowledge-results';
+import { KNOWLEDGE_LOCATOR_SCHEME } from '../knowledge-locator';
+import { type KnowledgeSpaceCursor } from '../knowledge-space.cursor';
 import {
   type KnowledgeToolSpaceReference,
   type Tool,
   type ToolContext,
   type ToolResult,
-} from '../tools/types';
+} from '../../tools/types';
 
 export const KNOWLEDGE_TOOL_RESULT_MAX_CODE_UNITS = 15_000;
 
-export { KNOWLEDGE_CONTENT_NOTICE } from './knowledge-content-notice';
+export { KNOWLEDGE_CONTENT_NOTICE } from '../knowledge-content-notice';
 
 const knowledgeSpaceIdSchema = z.guid();
 

@@ -10,7 +10,7 @@ import path from 'node:path';
 import {
   KNOWLEDGE_MAX_PATH_BYTES,
   KNOWLEDGE_MAX_PATH_COMPONENTS,
-} from './knowledge-filesystem-limits';
+} from './filesystem/knowledge-filesystem-limits';
 import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-errors';
 import type { KnowledgeFilesystemBinding } from './knowledge-filesystem';
 

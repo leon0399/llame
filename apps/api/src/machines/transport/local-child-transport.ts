@@ -10,7 +10,7 @@ import { connectSocket, daemonBinary } from '@workspace/machine-protocol';
 import { execFileSync } from 'node:child_process';
 import { connect as connectNetSocket, type Socket } from 'node:net';
 
-import { processEnvironment } from '../tools/env';
+import { processEnvironment } from '../../tools/env';
 
 import {
   machineSocketPath,
@@ -21,7 +21,7 @@ import {
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
-} from './machine-session-errors';
+} from '../machine-session-errors';
 
 /**
  * The child env's identity and OS variables, copied only when the worker has

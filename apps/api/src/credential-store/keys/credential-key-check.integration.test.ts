@@ -9,9 +9,9 @@ import postgres from 'postgres';
 import { CoreInfraModule } from '../../core-infra.module';
 import { CredentialStoreModule } from '../credential-store.module';
 import { parseCredentialKeys } from '../credential-keys';
-import { StoredCredentialRepository } from '../stored-credential.repository';
-import { sealPayload } from '../credential-cipher';
-import type { PayloadBinding } from '../credential-cipher';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
+import { sealPayload } from '../storage/credential-cipher';
+import type { PayloadBinding } from '../storage/credential-cipher';
 
 const hasDb = !!process.env.POSTGRES_URL;
 const d = hasDb ? describe : describe.skip;

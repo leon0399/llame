@@ -5,11 +5,11 @@ import type {
   StoredCredentialService,
 } from '../../db/schema';
 
-import type { SealedPayload } from '../credential-cipher';
+import type { SealedPayload } from '../storage/credential-cipher';
 import type {
   StoredCredentialRepository,
   StoredCredentialRow,
-} from '../stored-credential.repository';
+} from '../storage/stored-credential.repository';
 
 type Row = StoredCredentialRow;
 

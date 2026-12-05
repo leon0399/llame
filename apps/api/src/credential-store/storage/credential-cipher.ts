@@ -4,8 +4,8 @@ import { z } from 'zod';
 import type {
   StoredCredentialKind,
   StoredCredentialService,
-} from '../db/schema';
-import type { CredentialKeyRing } from './credential-keys';
+} from '../../db/schema';
+import type { CredentialKeyRing } from '../credential-keys';
 
 export const PAYLOAD_FORMAT = 1;
 

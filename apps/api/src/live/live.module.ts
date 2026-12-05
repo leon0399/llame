@@ -13,7 +13,7 @@ import { LIVE_CHANGES_CHANNEL } from './changes/live-messages';
 import {
   LIVE_RECORD_LOADER,
   TenantLiveRecordLoader,
-} from './live-record-loader';
+} from './changes/live-record-loader';
 
 /**
  * Owner-scoped live updates over WebSocket, plus the instance-wide Machine

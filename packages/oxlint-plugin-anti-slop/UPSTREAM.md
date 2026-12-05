@@ -56,7 +56,7 @@ repeated-fix stability has no Stead test.
 
 Upstream's native companion for `no-reduce-accumulator-copy`,
 `oxc/no-accumulating-spread`, **is** enabled in the root `.oxlintrc.json`. It
-found a quadratic accumulator in `apps/api/src/knowledge/knowledge-tools.ts`,
+found a quadratic accumulator in `apps/api/src/knowledge/search/knowledge-tools.ts`,
 now a single-pass push/pop.
 
 ## Local patches retained

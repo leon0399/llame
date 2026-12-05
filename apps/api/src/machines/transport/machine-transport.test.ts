@@ -9,10 +9,10 @@ import { readFileSync, statSync } from 'node:fs';
 import { PassThrough } from 'node:stream';
 import { Socket } from 'node:net';
 
-import { SSH_DIAGNOSTIC_BYTES, type SshProcess } from '../ssh/ssh-process';
+import { SSH_DIAGNOSTIC_BYTES, type SshProcess } from '../../ssh/ssh-process';
 import { createProcessTransport } from './machine-transport';
 import { createMachineSshTransportFactory } from './machine-ssh-transport';
-import { MachineUnavailableError } from './machine-session-errors';
+import { MachineUnavailableError } from '../machine-session-errors';
 
 type FakeLink = {
   readonly process: SshProcess;

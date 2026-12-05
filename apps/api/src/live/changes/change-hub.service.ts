@@ -45,7 +45,7 @@ import {
 import {
   LIVE_RECORD_LOADER,
   type LiveRecordLoader,
-} from '../live-record-loader';
+} from './live-record-loader';
 import {
   InstanceConfigService,
   type InstanceConfigReader,

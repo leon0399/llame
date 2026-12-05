@@ -16,18 +16,18 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
 import postgres from 'postgres';
 
-import * as schema from '../db/schema';
-import { TenantDbService, bindOwnerRunner } from '../db/tenant-db.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { runTool } from '../tools/runner';
-import { type ToolContext, type ToolResult } from '../tools/types';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { KnowledgeToolCandidateResolver } from './knowledge-tool-candidate-resolver';
-import { nativeReadTool } from '../tools/native-files';
+import * as schema from '../../db/schema';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { runTool } from '../../tools/runner';
+import { type ToolContext, type ToolResult } from '../../tools/types';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { KnowledgeToolCandidateResolver } from '../knowledge-tool-candidate-resolver';
+import { nativeReadTool } from '../../tools/native-files';
 import { knowledgeSearchTool } from './knowledge-tools';
-import { KnowledgeSpaceLocalResolver } from './knowledge-space.local-resolver';
-import { KnowledgeSpaceService } from './knowledge-space.service';
-import { KnowledgeToolRuntimeResolver } from './knowledge-tool-runtime-resolver';
+import { KnowledgeSpaceLocalResolver } from '../spaces/knowledge-space.local-resolver';
+import { KnowledgeSpaceService } from '../spaces/knowledge-space.service';
+import { KnowledgeToolRuntimeResolver } from '../knowledge-tool-runtime-resolver';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

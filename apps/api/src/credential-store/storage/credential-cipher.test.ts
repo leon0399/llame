@@ -5,7 +5,7 @@ import {
   openStaticKey,
   sealPayload,
 } from './credential-cipher';
-import { parseCredentialKeys } from './credential-keys';
+import { parseCredentialKeys } from '../credential-keys';
 import type { PayloadBinding } from './credential-cipher';
 
 const materialA = Buffer.alloc(32, 1);

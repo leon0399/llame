@@ -100,7 +100,7 @@
       // Cohesive state and security modules with no stable split boundary.
       "files": [
         "src/instance-config/prompt-loader.ts",
-        "src/knowledge/knowledge-tools.ts",
+        "src/knowledge/search/knowledge-tools.ts",
         "src/mcp/mcp-runtime.service.ts",
         "src/mcp/client/mcp-server-client.ts",
         "src/runs/run-execution.service.ts"

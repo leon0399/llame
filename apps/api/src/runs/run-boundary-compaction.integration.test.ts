@@ -3,7 +3,7 @@ import { writeFile } from 'node:fs/promises';
 
 import { CompactionService } from '../compaction/compaction.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import type { Message } from '../db/schema';

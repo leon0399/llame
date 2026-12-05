@@ -12,11 +12,11 @@
 
 import type { Readable, Writable } from 'node:stream';
 import type { Transport } from '@connectrpc/connect';
-import { collectSshDiagnostic, type SshProcess } from '../ssh/ssh-process';
+import { collectSshDiagnostic, type SshProcess } from '../../ssh/ssh-process';
 import type {
   MachineRequestHandler,
   MachineStreamHandler,
-} from './machine-session';
+} from '../machine-session';
 
 /** How the link ended; `diagnostic` is the link process's own stderr. */
 export type MachineLinkEnd = {

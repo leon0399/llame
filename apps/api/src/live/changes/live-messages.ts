@@ -26,7 +26,7 @@ import type { ProjectResponse } from '../../projects/dto/projects.dto';
 import type { RunResponse } from '../../runs/dto/runs.dto';
 import { TERMINAL_RUN_STATUSES } from '../../runs/run-status';
 import type { RunProgressMessage } from '../generated/live-protocol';
-import type { LiveRecordLoader } from '../live-record-loader';
+import type { LiveRecordLoader } from './live-record-loader';
 
 export type { LiveMessage } from '../generated/live-protocol';
 

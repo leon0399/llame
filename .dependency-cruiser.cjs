@@ -46,7 +46,7 @@ const CORE_FILES = [
 // entry, its helpers, its folder.
 const TOOL_CODE = [
   `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|native-files|stop|wait)(?:[-./]|$)`,
-  `^${SRC}/knowledge/knowledge-tools[-./]`,
+  `^${SRC}/knowledge/search/knowledge-tools[-./]`,
   `^${SRC}/web/`,
 ];
 

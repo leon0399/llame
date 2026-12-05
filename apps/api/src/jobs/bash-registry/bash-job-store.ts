@@ -1,18 +1,21 @@
 import { eq } from 'drizzle-orm';
-import { type ManagedOutput } from './bash-contract';
+import { type ManagedOutput } from '../bash-contract';
 
-import { chatJobs, type ChatJob } from '../db/schema';
-import { ChatsRepository } from '../chats/chats-repository';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { commitArtifactInTransaction } from '../tools/artifacts';
-import { ArtifactsRepository } from '../tools/artifacts';
-import { writeArtifactHostFiles } from '../tools/artifacts';
-import { ChatJobsRepository, type JobSettlement } from './chat-jobs.repository';
+import { chatJobs, type ChatJob } from '../../db/schema';
+import { ChatsRepository } from '../../chats/chats-repository';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { commitArtifactInTransaction } from '../../tools/artifacts';
+import { ArtifactsRepository } from '../../tools/artifacts';
+import { writeArtifactHostFiles } from '../../tools/artifacts';
+import {
+  ChatJobsRepository,
+  type JobSettlement,
+} from '../chat-jobs.repository';
 import { recordJobSettlementNotice } from './job-notices';
-import { type NewArtifactPart } from '../tools/artifacts';
-import { type JobNoticeRunService } from '../runs/job-notice-run.service';
-import { type RunWaitService } from '../runs/run-wait.service';
-import { retryRunTransaction } from '../runs/run-transaction';
+import { type NewArtifactPart } from '../../tools/artifacts';
+import { type JobNoticeRunService } from '../../runs/job-notice-run.service';
+import { type RunWaitService } from '../../runs/run-wait.service';
+import { retryRunTransaction } from '../../runs/run-transaction';
 
 type JobCompletion = {
   readonly output: ManagedOutput | null;

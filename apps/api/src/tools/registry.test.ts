@@ -1,6 +1,6 @@
 import { searchConversationsTool } from './search-conversations';
 import { webSearchTool } from './web-search/tool';
-import { knowledgeSearchTool } from '../knowledge/knowledge-tools';
+import { knowledgeSearchTool } from '../knowledge/search/knowledge-tools';
 import {
   buildRegistry,
   interruptFateOf,

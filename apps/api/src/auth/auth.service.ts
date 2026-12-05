@@ -18,7 +18,10 @@ import {
   SessionsResponse,
 } from './dto/auth.responses';
 import { SessionTokenService } from './sessions/session-token.service';
-import { type SessionRecord, SessionsRepository } from './sessions.repository';
+import {
+  type SessionRecord,
+  SessionsRepository,
+} from './sessions/sessions.repository';
 import { PasswordService } from './passwords/password.service';
 import type { User } from '../db/schema';
 import { PublicUserResponse } from '../users/public-user.response';

@@ -2,7 +2,7 @@ import { HttpException, HttpStatus } from '@nestjs/common';
 
 import { AppModule } from '../app.module';
 import { KnowledgeSpaceController } from './knowledge-space.controller';
-import { KnowledgeSpaceUnavailableError } from './knowledge-space.local-resolver';
+import { KnowledgeSpaceUnavailableError } from './spaces/knowledge-space.local-resolver';
 import { KnowledgeModule } from './knowledge.module';
 import { KnowledgeToolCandidateResolver } from './knowledge-tool-candidate-resolver';
 import { KnowledgeToolRuntimeResolver } from './knowledge-tool-runtime-resolver';

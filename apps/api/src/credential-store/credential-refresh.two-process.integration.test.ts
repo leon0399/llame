@@ -8,9 +8,9 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { sealPayload } from './credential-cipher';
+import { sealPayload } from './storage/credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import { StoredCredentialRepository } from './storage/stored-credential.repository';
 import { fakeExpiringAccessToken } from '../testing/codex-test-tokens';
 
 const root = resolve(__dirname, '../../../../');

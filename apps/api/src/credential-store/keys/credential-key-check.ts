@@ -4,7 +4,7 @@ import { InstanceConfigService } from '../../instance-config/instance-config.ser
 
 import { CREDENTIAL_KEY_RING } from './credential-key-ring';
 import type { CredentialKeyRing } from '../credential-keys';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 
 export class CredentialKeyCheckError extends Error {}
 

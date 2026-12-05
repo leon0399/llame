@@ -1,7 +1,7 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
-import { KnowledgeSpaceRepository } from './spaces/knowledge-space.repository';
+import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { KnowledgeSpaceRepository } from './knowledge-space.repository';
 import { KnowledgeSpaceUnavailableError } from './knowledge-space.local-resolver';
 import { KnowledgeSpaceService } from './knowledge-space.service';
 

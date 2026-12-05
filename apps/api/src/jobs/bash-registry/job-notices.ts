@@ -1,8 +1,8 @@
-import { type ChatJob } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { notifyRunControl } from '../runs/run-control';
-import { RunsRepository } from '../runs/runs-repository';
+import { type ChatJob } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import { notifyRunControl } from '../../runs/run-control';
+import { RunsRepository } from '../../runs/runs-repository';
 
 /** Record a winning settlement's notice and signal a live non-suspended Run. */
 export async function recordJobSettlementNotice(

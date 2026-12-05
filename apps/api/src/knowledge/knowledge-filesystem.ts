@@ -5,7 +5,7 @@ import {
   KNOWLEDGE_MAX_FILES,
   KNOWLEDGE_MAX_SEARCH_BYTES,
   KNOWLEDGE_MAX_SEARCH_FILE_BYTES,
-} from './knowledge-filesystem-limits';
+} from './filesystem/knowledge-filesystem-limits';
 import {
   KnowledgeFilesystemError,
   type KnowledgeFilesystemErrorCode,
@@ -43,7 +43,7 @@ import {
 } from './filesystem/knowledge-filesystem-host-path';
 import { NODE_FILESYSTEM } from './filesystem/knowledge-filesystem-node-port';
 
-export * from './knowledge-filesystem-limits';
+export * from './filesystem/knowledge-filesystem-limits';
 
 export {
   KnowledgeFilesystemError,

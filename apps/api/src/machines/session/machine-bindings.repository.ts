@@ -18,9 +18,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 
-import { machineBindings } from '../db/schema';
+import { machineBindings } from '../../db/schema';
 
-import { SYSTEM_MARKER } from './machines-status.repository';
+import { SYSTEM_MARKER } from '../machines-status.repository';
 
 /** What a handshake's bind decided: a fresh binding, a match, or a refusal. */
 export type BindOutcome = 'bound' | 'match' | 'mismatch';

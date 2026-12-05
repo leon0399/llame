@@ -6,7 +6,7 @@ import { CodexLoginService } from '../codex/codex-login';
 import { CREDENTIAL_KEY_RING } from '../keys/credential-key-ring';
 import { parseCredentialKeys } from '../credential-keys';
 import { CredentialStoreModule } from '../credential-store.module';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 import {
   CREDENTIAL_REFERENCES,
   CredentialOperations,

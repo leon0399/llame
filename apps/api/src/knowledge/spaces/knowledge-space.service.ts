@@ -1,8 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { type KnowledgeSpace } from '../db/schema/knowledge-spaces';
-import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
+import { type KnowledgeSpace } from '../../db/schema/knowledge-spaces';
+import { TenantDbService, type TenantRunner } from '../../db/tenant-db.service';
 import {
   KnowledgeSpaceLocalResolver,
   type KnowledgeSpaceLocalResolverPort,
@@ -11,15 +11,15 @@ import {
   decodeKnowledgeSpaceCursor,
   encodeKnowledgeSpaceCursor,
   type KnowledgeSpaceCursor,
-} from './knowledge-space.cursor';
+} from '../knowledge-space.cursor';
 import {
   KnowledgeSpaceRepository,
   toKnowledgeSpaceApiProjection,
   toKnowledgeSpaceBindingProjection,
   type KnowledgeSpaceApiProjection,
   type KnowledgeSpaceBindingProjection,
-} from './spaces/knowledge-space.repository';
-import { normalizeKnowledgeSpaceName } from './spaces/knowledge-space-name';
+} from './knowledge-space.repository';
+import { normalizeKnowledgeSpaceName } from './knowledge-space-name';
 
 export const KNOWLEDGE_SPACE_DEFAULT_LIMIT = 50;
 export const KNOWLEDGE_SPACE_MAX_LIMIT = 100;

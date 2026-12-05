@@ -34,7 +34,7 @@ import {
 } from './instruction-files';
 import type { InRunToolCall } from '../runs/in-run-context-items';
 import { enterWorkspaceTool, exitWorkspaceTool } from '../tools/workspace';
-import { KNOWLEDGE_MAX_PATH_COMPONENTS } from '../knowledge/knowledge-filesystem-limits';
+import { KNOWLEDGE_MAX_PATH_COMPONENTS } from '../knowledge/filesystem/knowledge-filesystem-limits';
 import {
   createKnowledgeInstructionProbe,
   type KnowledgeInstructionProbe,

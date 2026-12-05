@@ -9,7 +9,7 @@ import { RunWaitService } from './run-wait.service';
 import { eventPayloadString } from './run-events/run-event-payload';
 
 import { JobNoticeRunService } from './job-notice-run.service';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import {
   createUser,
   seedLiveChatJob,

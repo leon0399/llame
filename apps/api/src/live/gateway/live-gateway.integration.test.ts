@@ -43,7 +43,10 @@ import { cookieOf, expectRegisteredUserId } from '../../testing/support';
 import { LIVE_PATH } from './live-gateway.service';
 import { ChangeHubService } from '../changes/change-hub.service';
 import { LIVE_CHANGE_LISTENER, ChangeListener } from '../change-listener';
-import { LIVE_RECORD_LOADER, LiveRecordLoader } from '../live-record-loader';
+import {
+  LIVE_RECORD_LOADER,
+  LiveRecordLoader,
+} from '../changes/live-record-loader';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

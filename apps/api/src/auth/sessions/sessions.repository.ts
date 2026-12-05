@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, desc, eq, gt, lte, ne, or } from 'drizzle-orm';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
-import { type Session, sessions } from '../db/schema';
+import { type Session, sessions } from '../../db/schema';
 
 export type SessionRecord = Session;
 

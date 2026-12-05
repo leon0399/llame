@@ -8,37 +8,37 @@
 
 import { Inject, Injectable } from '@nestjs/common';
 
-import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { ChatsRepository } from '../chats/chats-repository';
+import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
+import { ChatsRepository } from '../../chats/chats-repository';
 import {
   toChatDeliveryResponse,
   type ChatDeliveryResponse,
-} from '../chats/dto/chat-deliveries.dto';
+} from '../../chats/dto/chat-deliveries.dto';
 import {
   toChatListItemResponse,
   type ChatListItemResponse,
-} from '../chats/dto/chats.dto';
-import { MessagesRepository } from '../chats/messages-repository';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
+} from '../../chats/dto/chats.dto';
+import { MessagesRepository } from '../../chats/messages-repository';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { TenantDbService, type TenantRunner } from '../../db/tenant-db.service';
 import {
   toMachineResponse,
   type MachineResponse,
-} from '../machines/dto/machines.dto';
-import { machineStatusView } from '../machines/machines-status';
-import { MachinesStatusRepository } from '../machines/machines-status.repository';
+} from '../../machines/dto/machines.dto';
+import { machineStatusView } from '../../machines/machines-status';
+import { MachinesStatusRepository } from '../../machines/machines-status.repository';
 import {
   toPinnedItemResponse,
   type PinnedItemResponse,
-} from '../pins/dto/pins.dto';
-import { PinsRepository } from '../pins/pins-repository';
+} from '../../pins/dto/pins.dto';
+import { PinsRepository } from '../../pins/pins-repository';
 import {
   toProjectResponse,
   type ProjectResponse,
-} from '../projects/dto/projects.dto';
-import { ProjectsRepository } from '../projects/projects-repository';
-import { toRunResponse, type RunResponse } from '../runs/dto/runs.dto';
-import { RunsRepository } from '../runs/runs-repository';
+} from '../../projects/dto/projects.dto';
+import { ProjectsRepository } from '../../projects/projects-repository';
+import { toRunResponse, type RunResponse } from '../../runs/dto/runs.dto';
+import { RunsRepository } from '../../runs/runs-repository';
 
 /** Record reads the hub needs; an absent record is `undefined`. */
 export type LiveRecordLoader = {

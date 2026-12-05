@@ -5,7 +5,7 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 import { runs, type ChatJob } from '../db/schema';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { RunsRepository } from './runs-repository';
-import { recordJobSettlementNotice } from '../jobs/job-notices';
+import { recordJobSettlementNotice } from '../jobs/bash-registry/job-notices';
 import { RunWaitService } from './run-wait.service';
 import { RunExecutionService } from './run-execution.service';
 import { RunsWorkerService } from './runs-worker.service';

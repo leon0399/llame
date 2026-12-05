@@ -19,8 +19,8 @@ import { type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { machineBindings } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
+import { machineBindings } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
 
 import { MachineBindingsRepository } from './machine-bindings.repository';
 

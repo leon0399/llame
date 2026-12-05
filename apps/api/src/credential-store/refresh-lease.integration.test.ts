@@ -5,9 +5,9 @@ import postgres from 'postgres';
 import { beforeAll, afterAll, afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import { sealPayload } from './credential-cipher';
+import { sealPayload } from './storage/credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import { StoredCredentialRepository } from './storage/stored-credential.repository';
 
 const key = Buffer.alloc(32, 23).toString('base64');
 const ring = parseCredentialKeys([key]);

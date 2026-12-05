@@ -21,14 +21,14 @@ import type { Sql } from 'postgres';
 
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 import { DEFAULT_ATTEMPT_MS, CodexLoginService } from './codex-login';
 import type { CodexLoginIo } from './codex-login';
 import { parseCredentialKeys } from '../credential-keys';
 import { CredentialResolver } from '../credential-resolver';
 import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from '../credential-refresh-options';
 import { createCredentialFetch } from '../credential-request';
-import { openCodexLogin, sealPayload } from '../credential-cipher';
+import { openCodexLogin, sealPayload } from '../storage/credential-cipher';
 import {
   CodexDeviceLoginDisabledError,
   CodexLoginError,

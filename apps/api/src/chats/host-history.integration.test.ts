@@ -17,7 +17,7 @@ import { ModelsService } from '../models/models.service';
 import { RunDispatchService } from '../runs/run-dispatch.service';
 import { RunsRepository } from '../runs/runs-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { JobNoticeRunService } from '../runs/job-notice-run.service';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import {

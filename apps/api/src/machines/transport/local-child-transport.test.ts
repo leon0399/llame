@@ -7,7 +7,7 @@ import {
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
-} from './machine-session-errors';
+} from '../machine-session-errors';
 
 function fixture(commandOutput = '/tmp/stead-machine/daemon.sock\n') {
   const calls: Array<{

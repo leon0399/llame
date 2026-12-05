@@ -16,11 +16,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 
-import { TenantDbService } from '../db/tenant-db.service';
-import { pgErrorCode } from '../db/pg-error';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { pgErrorCode } from '../../db/pg-error';
 
 import { MachineBindingsRepository } from './machine-bindings.repository';
-import { MachinesStatusRepository } from './machines-status.repository';
+import { MachinesStatusRepository } from '../machines-status.repository';
 
 type SqlClient = Sql;
 

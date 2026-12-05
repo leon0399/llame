@@ -19,8 +19,8 @@ import {
   nativeEditTool,
   nativeWriteTool,
 } from './native-files';
-import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-resolver';
-import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
+import { KnowledgeSpaceLocalResolver } from '../knowledge/spaces/knowledge-space.local-resolver';
+import { KnowledgeSpaceService } from '../knowledge/spaces/knowledge-space.service';
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 import { runTool } from './runner';
 import { type ToolContext } from './types';

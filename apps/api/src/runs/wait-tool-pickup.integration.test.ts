@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { ModelNotAvailableError } from '../models/models.service';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { waitFor } from '../testing/support';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { RunEventsRepository, RunsRepository } from './runs-repository';

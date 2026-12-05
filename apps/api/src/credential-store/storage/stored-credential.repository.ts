@@ -6,7 +6,7 @@ import {
   storedCredentials,
   type StoredCredentialKind,
   type StoredCredentialService,
-} from '../db/schema';
+} from '../../db/schema';
 
 import type { SealedPayload } from './credential-cipher';
 

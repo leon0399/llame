@@ -13,8 +13,8 @@ import {
 } from '../testing/worker-harness';
 import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { NativeFilesRepository } from './native-files-repository';
-import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-resolver';
-import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
+import { KnowledgeSpaceLocalResolver } from '../knowledge/spaces/knowledge-space.local-resolver';
+import { KnowledgeSpaceService } from '../knowledge/spaces/knowledge-space.service';
 import { formatMachineLocator } from '../locators/machine-locator';
 import { waitFor } from '../testing/support';
 

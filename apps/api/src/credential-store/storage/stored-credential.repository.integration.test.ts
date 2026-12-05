@@ -10,11 +10,11 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { z } from 'zod';
 
-import { TenantDbService } from '../db/tenant-db.service';
-import { storedCredentials } from '../db/schema';
-import { pgErrorCode } from '../db/pg-error';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { storedCredentials } from '../../db/schema';
+import { pgErrorCode } from '../../db/pg-error';
 
-import { parseCredentialKeys } from './credential-keys';
+import { parseCredentialKeys } from '../credential-keys';
 import { StoredCredentialRepository } from './stored-credential.repository';
 
 type SqlClient = ReturnType<typeof postgres>;

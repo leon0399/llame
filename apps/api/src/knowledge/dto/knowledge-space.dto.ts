@@ -14,7 +14,7 @@ import {
 } from 'class-validator';
 
 import { isString } from '@workspace/runtime-safety';
-import { KNOWLEDGE_SPACE_UNAVAILABLE } from '../knowledge-space.local-resolver';
+import { KNOWLEDGE_SPACE_UNAVAILABLE } from '../spaces/knowledge-space.local-resolver';
 import {
   isValidKnowledgeSpaceName,
   normalizeKnowledgeSpaceName,
@@ -23,7 +23,7 @@ import type { KnowledgeSpaceApiProjection } from '../spaces/knowledge-space.repo
 import {
   KNOWLEDGE_SPACE_DEFAULT_LIMIT,
   KNOWLEDGE_SPACE_MAX_LIMIT,
-} from '../knowledge-space.service';
+} from '../spaces/knowledge-space.service';
 
 // The name rule as a schema pattern: after trimming, 1-100 code points with
 // no control, format, line-separator, or paragraph-separator character. The

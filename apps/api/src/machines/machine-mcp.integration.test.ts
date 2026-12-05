@@ -9,7 +9,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MACHINE_BINARY, stopLocalDaemon } from '../testing/local-daemon';
-import { createLocalChildTransportFactory } from './local-child-transport';
+import { createLocalChildTransportFactory } from './transport/local-child-transport';
 import { MachineConnector } from './machine-connector.service';
 import { MachineTransport } from './machine-mcp-transport';
 

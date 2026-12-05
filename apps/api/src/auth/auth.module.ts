@@ -7,7 +7,7 @@ import { PasswordService } from './passwords/password.service';
 import { SessionAuthGuard } from './session-auth.guard';
 import { SessionCleanupService } from './sessions/session-cleanup.service';
 import { SessionTokenService } from './sessions/session-token.service';
-import { SessionsRepository } from './sessions.repository';
+import { SessionsRepository } from './sessions/sessions.repository';
 
 @Module({
   imports: [UsersModule, QueueModule],

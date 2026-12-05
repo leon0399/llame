@@ -9,7 +9,7 @@ import { MessagesRepository } from '../chats/messages-repository';
 
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { runs, type ChatJob } from '../db/schema';
 import { RunsRepository, RunEventsRepository } from './runs-repository';
 import { RunWaitService } from './run-wait.service';

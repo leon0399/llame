@@ -16,7 +16,7 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 import { QueueModule } from '../queue/queue.module';
 
 import { ExecutorGit } from './executor-git.service';
-import { MachineBindingsRepository } from './machine-bindings.repository';
+import { MachineBindingsRepository } from './session/machine-bindings.repository';
 import { MachineConnector } from './machine-connector.service';
 import { MachinesController } from './machines.controller';
 import { MachinesProbeService } from './probe/machines-probe.service';

@@ -139,8 +139,8 @@ import {
 } from '../tools/types';
 import type { KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
 import { nativeReadTool } from '../tools/native-files';
-import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-resolver';
-import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
+import { KnowledgeSpaceLocalResolver } from '../knowledge/spaces/knowledge-space.local-resolver';
+import { KnowledgeSpaceService } from '../knowledge/spaces/knowledge-space.service';
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 import { SkillCatalog, type SkillCatalogPort } from '../skills/skill-catalog';
 import { noopSkillCatalog } from '../testing/skill-catalog.stub';

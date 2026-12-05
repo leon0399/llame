@@ -10,8 +10,8 @@ import {
   CredentialDecryptError,
   openCodexLogin,
   openStaticKey,
-} from './credential-cipher';
-import type { CodexLoginSecret } from './credential-cipher';
+} from './storage/credential-cipher';
+import type { CodexLoginSecret } from './storage/credential-cipher';
 import { CREDENTIAL_KEY_RING } from './keys/credential-key-ring';
 import type { CredentialKeyRing } from './credential-keys';
 import { CodexRefresher } from './codex/codex-refresher';
@@ -24,7 +24,7 @@ import {
   codexResult,
 } from './credential-refresh-options';
 import type { CredentialRefreshOptions } from './credential-refresh-options';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import { StoredCredentialRepository } from './storage/stored-credential.repository';
 
 export type CredentialKind = 'api-key' | 'openai-codex';
 

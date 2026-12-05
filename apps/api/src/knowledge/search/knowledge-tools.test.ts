@@ -10,19 +10,19 @@ import {
   type KnowledgeFilesystemAdapterPort,
   type KnowledgeFilesystemBinding,
   type KnowledgeFilesystemSearchOptions,
-} from './knowledge-filesystem';
-import { runTool } from '../tools/runner';
-import { isZodSchema } from '../tools/schema-utils';
+} from '../knowledge-filesystem';
+import { runTool } from '../../tools/runner';
+import { isZodSchema } from '../../tools/schema-utils';
 import { isString } from '@workspace/runtime-safety';
-import { type KnowledgeSpaceCursor } from './knowledge-space.cursor';
-import { encodeKnowledgeSearchCursor } from './search/knowledge-search.cursor';
+import { type KnowledgeSpaceCursor } from '../knowledge-space.cursor';
+import { encodeKnowledgeSearchCursor } from './knowledge-search.cursor';
 import {
   type KnowledgeToolSpaceReference,
   type ToolResult,
   type ToolContext,
-} from '../tools/types';
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { bindOwnerRunner } from '../db/tenant-db.service';
+} from '../../tools/types';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const binding: KnowledgeFilesystemBinding = {
   id: '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e',

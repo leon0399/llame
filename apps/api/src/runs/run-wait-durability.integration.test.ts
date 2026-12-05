@@ -5,7 +5,7 @@ import { eq } from 'drizzle-orm';
 import { chatJobs, runs, type ChatJob } from '../db/schema';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { recordJobSettlementNotice } from '../jobs/job-notices';
+import { recordJobSettlementNotice } from '../jobs/bash-registry/job-notices';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import {
   clearActiveRunSlot,

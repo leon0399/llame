@@ -19,8 +19,11 @@ import {
   openCodexLogin,
   openStaticKey,
   sealPayload,
-} from '../credential-cipher';
-import type { PayloadBinding, StoredSecret } from '../credential-cipher';
+} from '../storage/credential-cipher';
+import type {
+  PayloadBinding,
+  StoredSecret,
+} from '../storage/credential-cipher';
 import type { CodexOAuthEndpoint } from '../codex/codex-oauth';
 import { CREDENTIAL_KEY_RING } from '../keys/credential-key-ring';
 import {
@@ -31,7 +34,7 @@ import {
 import type { CredentialKind } from '../credential-resolver';
 import { parseCredentialKeys } from '../credential-keys';
 import type { CredentialKeyRing } from '../credential-keys';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 
 type SqlClient = ReturnType<typeof postgres>;
 

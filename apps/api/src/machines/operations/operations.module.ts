@@ -10,7 +10,7 @@
 import { Module } from '@nestjs/common';
 
 import { CoreInfraModule } from '../../core-infra.module';
-import { MachineBindingsRepository } from '../machine-bindings.repository';
+import { MachineBindingsRepository } from '../session/machine-bindings.repository';
 
 @Module({
   imports: [CoreInfraModule],

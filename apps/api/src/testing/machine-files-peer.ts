@@ -24,7 +24,7 @@ import {
 import { z } from 'zod';
 
 import { MachineConnector } from '../machines/machine-connector.service';
-import type { MachineTransportFactory } from '../machines/machine-transport';
+import type { MachineTransportFactory } from '../machines/transport/machine-transport';
 import { DEFAULT_LOCAL_MACHINE_NAME } from './local-machine';
 import {
   createProtocolPeer,

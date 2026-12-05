@@ -5,21 +5,21 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connectSocket } from '@workspace/machine-protocol';
 import type { Transport } from '@connectrpc/connect';
-import type { ResolvedSshFiles } from '../instance-config/machines-config';
+import type { ResolvedSshFiles } from '../../instance-config/machines-config';
 import {
   createSshConfigFile,
   defaultSshConfigFile,
   type SshConfigFile,
-} from '../ssh/ssh-config';
+} from '../../ssh/ssh-config';
 import {
   spawnSshProcess,
   type SshSpawn,
   classifySshLinkFailure,
-} from '../ssh/ssh-process';
+} from '../../ssh/ssh-process';
 import {
   MachineIdentityMismatchError,
   MachineUnavailableError,
-} from './machine-session-errors';
+} from '../machine-session-errors';
 import {
   createProcessTransport,
   machineSocketPath,

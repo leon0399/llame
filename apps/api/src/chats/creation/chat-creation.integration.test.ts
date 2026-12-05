@@ -38,7 +38,7 @@ import { type SteadConfig } from '../../instance-config/stead-config';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { WorkerProfileService } from '../../instance-config/worker-profile.service';
-import { MachineBindingsRepository } from '../../machines/machine-bindings.repository';
+import { MachineBindingsRepository } from '../../machines/session/machine-bindings.repository';
 import { MachineConnector } from '../../machines/machine-connector.service';
 import { MachinesStatusRepository } from '../../machines/machines-status.repository';
 import { ModelsService } from '../../models/models.service';

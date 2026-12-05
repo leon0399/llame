@@ -3,7 +3,7 @@ import {
   type KnowledgeFilesystemBinding,
 } from './knowledge-filesystem';
 import { KnowledgeToolRuntimeResolver } from './knowledge-tool-runtime-resolver';
-import { type KnowledgeSpaceBindingResolver } from './knowledge-space.service';
+import { type KnowledgeSpaceBindingResolver } from './spaces/knowledge-space.service';
 
 const binding: KnowledgeFilesystemBinding & { name: string } = {
   id: '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e',
