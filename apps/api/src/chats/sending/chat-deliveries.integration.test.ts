@@ -18,33 +18,36 @@ import { eq, sql } from 'drizzle-orm';
 import request from 'supertest';
 import { z } from 'zod';
 
-import { AppModule } from '../app.module';
-import { configureApp } from '../app.setup';
-import { chatDeliveries, chatJobs } from '../db/schema';
-import { pgErrorCode } from '../db/pg-error';
-import { TenantDbService } from '../db/tenant-db.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
+import { AppModule } from '../../app.module';
+import { configureApp } from '../../app.setup';
+import { chatDeliveries, chatJobs } from '../../db/schema';
+import { pgErrorCode } from '../../db/pg-error';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import {
   ModelNotAvailableError,
   ModelsService,
-} from '../models/models.service';
-import { RunDispatchService } from '../runs/run-dispatch.service';
-import { RunExecutionService } from '../runs/run-execution.service';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import { JobNoticeRunService } from '../runs/job-notice-run.service';
-import { type TerminalRunStatus } from '../runs/run-status';
-import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
+} from '../../models/models.service';
+import { RunDispatchService } from '../../runs/run-dispatch.service';
+import { RunExecutionService } from '../../runs/run-execution.service';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import { JobNoticeRunService } from '../../runs/job-notice-run.service';
+import { type TerminalRunStatus } from '../../runs/run-status';
+import { CanonicalSearchCoverageService } from '../../search/canonical-search-activation.service';
 import {
   FakeModelsService,
   cookieOf,
   expectRegisteredUserId,
   waitFor,
-} from '../testing/support';
-import { newChatJob } from '../testing/chat-job-rows';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ChatDeliveriesRepository } from './chat-deliveries.repository';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+} from '../../testing/support';
+import { newChatJob } from '../../testing/chat-job-rows';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
+import { settleBashJob } from '../../jobs/bash-job-store';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

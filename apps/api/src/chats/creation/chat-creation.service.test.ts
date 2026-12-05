@@ -39,7 +39,7 @@ import { ChatCreationWorkspace } from './chat-creation-workspace';
 import {
   type ChatLoopService,
   type ValidatedChatTurn,
-} from '../chat-loop.service';
+} from '../sending/chat-loop.service';
 import { type CreateChatRequest } from '../dto/chat-creation.dto';
 import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 

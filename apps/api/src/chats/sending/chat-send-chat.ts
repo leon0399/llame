@@ -6,13 +6,13 @@
 
 import { NotFoundException } from '@nestjs/common';
 
-import { type Chat } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { ChatsRepository } from './chats-repository';
+import { type Chat } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { ChatsRepository } from '../chats-repository';
 import {
   creationInProgress,
   tryCreationTransactionLock,
-} from './creation/chat-creation-lock';
+} from '../creation/chat-creation-lock';
 
 /**
  * The Chat's creation lock, inside the admission transaction: a create

@@ -21,7 +21,10 @@ import {
 import { type SendableDeliveryMode } from '../dto/chat-deliveries.dto';
 import { planOwnerCompaction } from '../../compaction/owner-compaction-plan';
 import { RunDispatchService } from '../../runs/run-dispatch.service';
-import { notifyLiveRunSteering, claimActiveRunSlot } from '../chat-admission';
+import {
+  notifyLiveRunSteering,
+  claimActiveRunSlot,
+} from '../sending/chat-admission';
 import { RunWaitService } from '../../runs/run-wait.service';
 import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import { createCompactionRun, runSelectionFields } from '../run-creation';

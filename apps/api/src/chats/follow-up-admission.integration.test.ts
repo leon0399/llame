@@ -41,7 +41,7 @@ import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { fakeResolveSelection } from '../testing/fake-model-selection';
-import { ChatLoopService } from './chat-loop.service';
+import { ChatLoopService } from './sending/chat-loop.service';
 import { FollowUpAdmissionService } from './follow-up-admission.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import type { FollowUpRequestInput } from './follow-up-admission.service';

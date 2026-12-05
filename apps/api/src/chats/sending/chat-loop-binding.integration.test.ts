@@ -10,74 +10,77 @@ import { Logger } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql as drizzleSql } from 'drizzle-orm';
 import postgres, { type Sql } from 'postgres';
-import { type Message } from '../db/schema';
+import { type Message } from '../../db/schema';
 
-import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { fakeResolveSelection } from '../testing/fake-model-selection';
-import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { compileTestPermissionPolicy } from '../../testing/tool-permission-policy';
+import { fakeResolveSelection } from '../../testing/fake-model-selection';
+import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
+import { noopSkillCatalog } from '../../skills/skill-catalog.stub';
 
-import { TenantDbService } from '../db/tenant-db.service';
-import { ChatDeliveriesRepository } from './chat-deliveries.repository';
-import { MediaService } from '../media/media.service';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ChatDeliveriesRepository } from '../chat-deliveries.repository';
+import { MediaService } from '../../media/media.service';
 import {
   resolveEffortSelection,
   type ModelClientFactory,
   type ModelSelectionValidator,
-} from '../models/models.service';
+} from '../../models/models.service';
 import {
   type ModelClient,
   type ModelStreamInput,
-} from '../models/model-client';
-import { createFakeModelClient } from '../models/fake-model-client';
+} from '../../models/model-client';
+import { createFakeModelClient } from '../../models/fake-model-client';
 import {
   type MemorySettingsBindingResolver,
   type ResolvedMemorySettings,
-} from '../memory/memory.service';
-import { type SystemModelCatalogEntry } from '../models/model-catalog';
+} from '../../memory/memory.service';
+import { type SystemModelCatalogEntry } from '../../models/model-catalog';
 import {
   type RecencyDigestResolution,
   type RecencyDigestResolver,
-} from './recency-digest.service';
-import { isContextItemPart } from './context-item';
+} from '../recency-digest.service';
+import { isContextItemPart } from '../context-item';
 import {
   createCompactionCheckpointPart,
   isRecencyDigestItem,
-} from './context-item-producers';
-import { createRecencyDigestItem } from './recency-digest-item';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import type { RunWaitService } from '../runs/run-wait.service';
-import { type RunStreamResponder } from '../runs/run-stream-bridge';
+} from '../context-item-producers';
+import { createRecencyDigestItem } from '../recency-digest-item';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import type { RunWaitService } from '../../runs/run-wait.service';
+import { type RunStreamResponder } from '../../runs/run-stream-bridge';
 import { ChatLoopService } from './chat-loop.service';
-import { SystemPromptsService } from '../system-prompts/system-prompts.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { SystemPromptsService } from '../../system-prompts/system-prompts.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import {
   AcceptedTurnPartsRepository,
   placeAcceptedTurnItems,
-} from './accepted-turn-parts.repository';
-import { selectEffectiveDigestMessages } from './recency-digest-replay';
-import { type CheckpointMessage } from './messages-repository';
-import { RunningReplyRepository } from './running-reply-repository';
-import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
-import * as projectSelectionRepository from '../runs/project-selection.repository';
-import { type RunJob } from '../runs/run-queues';
-import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
-import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
-import { type CompactionCapability } from '../compaction/compaction.service';
-import { type TitleCapability } from '../titles/title.service';
-import { type Chat, type Run } from '../db/schema';
-import { type TurnToolCandidate } from '../tools/turn-tool-catalog';
+} from '../accepted-turn-parts.repository';
+import { selectEffectiveDigestMessages } from '../recency-digest-replay';
+import { type CheckpointMessage } from '../messages-repository';
+import { RunningReplyRepository } from '../running-reply-repository';
+import {
+  RunEventsRepository,
+  RunsRepository,
+} from '../../runs/runs-repository';
+import * as projectSelectionRepository from '../../runs/project-selection.repository';
+import { type RunJob } from '../../runs/run-queues';
+import { SystemPromptReceiptsRepository } from '../../runs/system-prompt-receipts.repository';
+import { buildRunExecutionService } from '../../testing/run-execution-service-builder.test-fixture';
+import { type CompactionCapability } from '../../compaction/compaction.service';
+import { type TitleCapability } from '../../titles/title.service';
+import { type Chat, type Run } from '../../db/schema';
+import { type TurnToolCandidate } from '../../tools/turn-tool-catalog';
 import {
   type KnowledgeToolCandidateResolverInput,
   type KnowledgeToolCandidateResolverPort,
-} from '../knowledge/knowledge-tool-candidate-resolver';
-import { type KnowledgeToolResolver } from '../tools/types';
-import { toolRegistry } from '../tools/registry';
-import { type PromptUserResolver } from '../personalization/personalization.service';
+} from '../../knowledge/knowledge-tool-candidate-resolver';
+import { type KnowledgeToolResolver } from '../../tools/types';
+import { toolRegistry } from '../../tools/registry';
+import { type PromptUserResolver } from '../../personalization/personalization.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 

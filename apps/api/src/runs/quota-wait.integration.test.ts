@@ -5,7 +5,7 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { runs, type AwaitingQuota } from '../db/schema';
-import { clearActiveRunSlot } from '../chats/chat-admission';
+import { clearActiveRunSlot } from '../chats/sending/chat-admission';
 import { type MessagePart } from '../chats/context-builder';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { createProviderFailureItem } from '../chats/provider-failure-notice';

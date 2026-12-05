@@ -42,8 +42,8 @@ import {
   type RunDispatcher,
 } from '../runs/run-dispatch.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { clearActiveRunSlot } from './chat-admission';
-import { type AcceptedRun } from './chat-loop.service';
+import { clearActiveRunSlot } from './sending/chat-admission';
+import { type AcceptedRun } from './sending/chat-loop.service';
 import { toRunUserMessage } from './chat-message-parts';
 import { openContinueNextCandidate } from './continue-next-candidate';
 import {

@@ -1,17 +1,17 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { type TenantRunner } from '../db/tenant-db.service';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { MediaService } from '../media/media.service';
+import { type TenantRunner } from '../../db/tenant-db.service';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { MediaService } from '../../media/media.service';
 import {
   PermissionModeNotAvailableError,
   type ModelSelectionValidator,
-} from '../models/models.service';
-import { type RunDispatcher } from '../runs/run-dispatch.service';
-import type { RunWaitService } from '../runs/run-wait.service';
-import { type RunStreamResponder } from '../runs/run-stream-bridge';
-import { type SystemModelCatalogEntry } from '../models/model-catalog';
+} from '../../models/models.service';
+import { type RunDispatcher } from '../../runs/run-dispatch.service';
+import type { RunWaitService } from '../../runs/run-wait.service';
+import { type RunStreamResponder } from '../../runs/run-stream-bridge';
+import { type SystemModelCatalogEntry } from '../../models/model-catalog';
 import { ChatLoopService } from './chat-loop.service';
 
 const model: SystemModelCatalogEntry = {

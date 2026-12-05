@@ -40,7 +40,10 @@ import { ChatCommandsService } from './commands/chat-commands.service';
 import { respondToChatCommand } from './commands/respond-to-chat-command';
 import { CurrentUser } from '../auth/auth-context';
 import { TenantDbService, type TenantRunner } from '../db/tenant-db.service';
-import { ChatLoopService, type ChatMessageStream } from './chat-loop.service';
+import {
+  ChatLoopService,
+  type ChatMessageStream,
+} from './sending/chat-loop.service';
 import { FollowUpAdmissionService } from './follow-up-admission.service';
 import { ChatJobsService } from './chat-jobs.service';
 import { FollowUpRunBodyPipe } from './follow-up-run-body.pipe';
