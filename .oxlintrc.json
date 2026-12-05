@@ -59,17 +59,13 @@
           "apps/api/src/main.ts",
           "apps/api/src/mcp/mcp-stdio-test-fixture.mjs",
           "apps/api/src/queue/queue.module.ts",
-          "apps/api/src/search/operations/cli.ts",
           "apps/api/src/testing/worker-harness.ts",
-          "apps/api/src/worker.ts",
           "apps/api/vitest.integration.global-setup.mts",
           "apps/api/vitest.integration.setup.ts",
           "apps/web/components/sidebar-row-title.tsx",
           "apps/web/instrumentation-client.ts",
           "apps/web/instrumentation.ts",
           "apps/web/lib/api/fetch.ts",
-          "apps/web/sentry.edge.config.ts",
-          "apps/web/sentry.server.config.ts",
           "e2e/support/auth-helpers.ts",
           "e2e/support/db-server.ts",
           "e2e/support/fixtures.ts",
@@ -78,8 +74,7 @@
           "e2e/support/model-server.ts",
           "e2e/support/run-after-ready.ts",
           "e2e/support/seed-sql.ts",
-          "packages/config-interpolation/src/interpolation.ts",
-          "playwright.config.ts"
+          "packages/config-interpolation/src/interpolation.ts"
         ]
       }
     ],
@@ -291,7 +286,6 @@
         "**/e2e/support/**",
         "**/eval/**",
         "**/evals/**",
-        "**/generate-openapi.ts",
         "**/operations/cli-commands.ts",
         "**/operations/cli.ts"
       ],
