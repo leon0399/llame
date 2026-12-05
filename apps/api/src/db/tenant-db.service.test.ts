@@ -16,7 +16,9 @@ import { PgDialect } from 'drizzle-orm/pg-core';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import {
   TenantDbService,
+  bindOwnerRunner,
   type Db,
+  type TenantRunner,
   type TenantTransactionExecutor,
 } from './tenant-db.service';
 
@@ -115,4 +117,58 @@ describe('TenantDbService.runAs', () => {
       expect(transactionSpy).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('bindOwnerRunner', () => {
+  it('opens every transaction as the bound owner, whatever the callback does', async () => {
+    const { db, executeSpy } = makeFakeDb();
+    const owner = bindOwnerRunner(new TenantDbService(db), 'owner-a');
+
+    await owner.run(() => Promise.resolve());
+    await owner.run(() => Promise.resolve());
+
+    const bound = executeSpy.mock.calls.map(([query]) => {
+      if (!is(query, SQL)) throw new Error('Expected a compiled SQL query');
+
+      return new PgDialect().sqlToQuery(query).params;
+    });
+
+    expect(bound).toEqual([['owner-a'], ['owner-a']]);
+  });
+
+  it('forwards the transaction config and the callback result', async () => {
+    const calls: Array<[string, unknown]> = [];
+
+    const tenantDb: TenantRunner = {
+      runAs: (userId, fn, config) => {
+        calls.push([userId, config]);
+
+        return fn(drizzle.mock());
+      },
+    };
+
+    const result = await bindOwnerRunner(tenantDb, 'owner-a').run(
+      () => Promise.resolve('done'),
+      { isolationLevel: 'repeatable read' },
+    );
+
+    expect(result).toBe('done');
+    expect(calls).toEqual([['owner-a', { isolationLevel: 'repeatable read' }]]);
+  });
+
+  it('offers no way to name another owner', () => {
+    const owner = bindOwnerRunner(
+      { runAs: (_userId, fn) => fn(drizzle.mock()) },
+      'owner-a',
+    );
+
+    expect(Object.keys(owner)).toEqual(['run']);
+    // Compile-time only, never called: `run` takes the callback first.
+
+    const rejected = () =>
+      // @ts-expect-error an owner id is not an argument.
+      owner.run('owner-b', () => Promise.resolve());
+
+    expect(rejected).toBeTypeOf('function');
+  });
 });

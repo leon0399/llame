@@ -36,6 +36,25 @@ export type TenantTransactionExecutor = {
 /** The only capability most callers need (#268) — narrower than the whole service. */
 export type TenantRunner = Pick<TenantDbService, 'runAs'>;
 
+/**
+ * A runner bound to one owner when it is built: the owner id is not a
+ * parameter, so a holder cannot open a transaction as anyone else. Tools reach
+ * the database only through this, never through a free-id `TenantRunner`.
+ */
+export type OwnerRunner = {
+  run<T>(fn: (tx: Db) => Promise<T>, config?: PgTransactionConfig): Promise<T>;
+};
+
+/** Bind `tenantDb` to `ownerUserId`; the id is fixed here and nowhere else. */
+export function bindOwnerRunner(
+  tenantDb: TenantRunner,
+  ownerUserId: string,
+): OwnerRunner {
+  return {
+    run: (fn, config) => tenantDb.runAs(ownerUserId, fn, config),
+  };
+}
+
 @Injectable()
 export class TenantDbService {
   constructor(
