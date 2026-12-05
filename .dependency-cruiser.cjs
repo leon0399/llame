@@ -106,6 +106,16 @@ const INFRASTRUCTURE = [
   String.raw`(?:^|/)node_modules/(?:@nestjs/[^/]+|drizzle-orm)(?:/|$)`,
 ];
 
+// Test importers: tests and test support may reach any module's internals.
+// Production imports alone decide which files are a module's interface, so a
+// test never keeps a file at a module root or stops it moving into a subfolder.
+const TEST_IMPORTERS = [
+  String.raw`\.test\.ts$`,
+  String.raw`\.integration\.test\.ts$`,
+  String.raw`\.spec\.ts$`,
+  `^${SRC}/testing/`,
+];
+
 const group = (names) => `(?:${names.join("|")})`;
 const subfolder = `^${SRC}/[^/]+/[^/]+/`;
 const toolsSubfolder = `^${SRC}/tools/[^/]+/`;
@@ -118,25 +128,28 @@ module.exports = {
     {
       name: "subfolders-are-private",
       comment:
-        "Import another module through a file at its root. Its subfolders are private.",
+        "Production code imports another module through a file at its root. Its subfolders are private. Tests and src/testing are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: `^${SRC}/([^/]+)/` },
+      from: { path: `^${SRC}/([^/]+)/`, pathNot: TEST_IMPORTERS },
       to: { path: subfolder, pathNot: [`^${SRC}/$1/`, importable] },
     },
     {
       name: "subfolders-are-private-from-root",
       comment:
-        "Root files import a module through a file at its root. Its subfolders are private.",
+        "Root files import a module through a file at its root. Its subfolders are private. Tests are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: `^${SRC}/[^/]+$` },
+      from: { path: `^${SRC}/[^/]+$`, pathNot: TEST_IMPORTERS },
       to: { path: subfolder, pathNot: importable },
     },
     {
       name: "tools-root-file-enters-only-its-folder",
       comment:
-        "A tools root file tools/X.ts enters only tools/X/. Import another cluster through its root entry tools/<cluster>.ts.",
+        "A tools root file tools/X.ts enters only tools/X/. Import another cluster through its root entry tools/<cluster>.ts. Tests are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: String.raw`^${SRC}/tools/([^/.]+)\.[^/]*$` },
+      from: {
+        path: String.raw`^${SRC}/tools/([^/.]+)\.[^/]*$`,
+        pathNot: TEST_IMPORTERS,
+      },
       to: {
         path: toolsSubfolder,
         pathNot: [`^${SRC}/tools/$1/`, innerImportable],
@@ -145,9 +158,9 @@ module.exports = {
     {
       name: "tools-subfolder-enters-no-other-subfolder",
       comment:
-        "A tools subfolder imports another cluster through its root entry tools/<cluster>.ts, never its folder.",
+        "A tools subfolder imports another cluster through its root entry tools/<cluster>.ts, never its folder. Tests are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: `^${SRC}/tools/([^/]+)/` },
+      from: { path: `^${SRC}/tools/([^/]+)/`, pathNot: TEST_IMPORTERS },
       to: {
         path: toolsSubfolder,
         pathNot: [`^${SRC}/tools/$1/`, innerImportable],
