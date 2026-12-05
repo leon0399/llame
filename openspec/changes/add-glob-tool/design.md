@@ -16,7 +16,7 @@ Declare its schema, admission, execution, and rendering on a `Tool`. Contribute 
 
 ### Put path discovery beside, not inside, content search
 
-Add a read-only, bounded path-match RPC to `FileService`. Reuse the walker and policy decisions in `crates/machine-grep`, beneath the content consumer. Emit regular-file or directory kind and a lossless relative path. The path operation never opens a candidate file for content. It can read ignore files as policy. The API turns each candidate into a canonical Machine locator and admits it via `read`. Relative candidate names are data, not selectors, absolute paths, or instructions. Reject corrupt or out-of-scope wire entries before disclosure.
+Add a read-only, bounded path-match RPC to `FileService`. Reuse the walker and policy decisions in `crates/machine-grep`, beneath the content consumer. Emit regular-file or directory kind and a non-empty list of raw UTF-8 path components relative to the guarded scope. Reject empty, dot, dot-dot, NUL, or separator components. Never URL-decode components from the wire. Encode them once with the canonical Machine locator formatter and check that `read` parses the same Machine and exact path without a selector. Reject the candidate if containment or the round trip fails. The path operation never opens a candidate file for content. It can read ignore files as policy. The API turns each candidate into a canonical Machine locator and admits it via `read`. Relative candidate names are data, not selectors, absolute paths, or instructions. Reject corrupt or out-of-scope wire entries before disclosure.
 
 Do not use a match-all `SearchFiles` call: it opens candidate contents, cannot return directory matches, and inherits content bounds. Do not recurse via repeated `ListDirectory` calls: that moves traversal and its state across RPC boundaries. Keep the existing `SearchFiles` request, terminal semantics, and tests intact.
 
@@ -26,9 +26,9 @@ Use the explicit, normalized scope for admission and the daemon root guard. A pa
 
 ### Separate collection, preview, and rank
 
-Collect and deduplicate admitted locators in canonical order, with the first scope retaining the occurrence. Bound bytes as well as entry work. Use one deadline for all scope walks and propagate cancellation. Check work and time while enumerating siblings, not just between emitted entries. If a directory cannot be sorted within the bound, do not claim that its unsorted remainder was visited.
+Collect and deduplicate admitted locators in canonical order, with the first scope retaining the occurrence. Bound bytes as well as entry work. Use one deadline for all scope walks and propagate cancellation. Check work and time while enumerating siblings, not just between emitted entries. If a directory cannot be sorted within the bound, do not claim that its unsorted remainder was visited. Each scope stream ends with an explicit outcome and entries consumed, including entries examined before filtering. The API deducts that work before it dispatches the next scope. An absent terminal response or any execution failure makes the result incomplete and stops onward dispatch. Keep already admitted entries and use path-free failure categories.
 
-Reuse Chat-owned artifact storage and the shared rank kernel from [#1519](https://github.com/usestead/stead/issues/1519) and [#1521](https://github.com/usestead/stead/issues/1521). Use one candidate card per distinct admitted locator with its file or directory kind. Only a configured rank model and an overflowing preview trigger a rank request. Use the pattern as the query and the supplied objective as the goal. Render the inline head, remainder, and artifact from one ordered collection. Treat ranking unavailability independently from walk completeness. Operator configuration must state that ranking can disclose admitted path names and the query to the configured endpoint.
+Reuse Chat-owned artifact storage and the shared rank kernel from [#1519](https://github.com/usestead/stead/issues/1519) and [#1521](https://github.com/usestead/stead/issues/1521). Use one candidate card per distinct admitted locator with its file or directory kind. Only a configured rank model and an overflowing preview trigger a rank request. Use the pattern as the query and the supplied objective as the goal. Render the inline head, remainder, and artifact from one ordered collection. Treat ranking unavailability independently from walk completeness. A text-only inline overflow also qualifies. Use the shared rank contract for partial verdicts and unresolved ties. Apply the established protected-value scrub to every model-bound input. If protection cannot produce a safe rank request, skip ranking and report it unavailable. Operator configuration must state that ranking can send admitted names, pattern, and objective to the endpoint.
 
 ### Prior art
 
@@ -43,3 +43,8 @@ Reuse Chat-owned artifact storage and the shared rank kernel from [#1519](https:
 ## Migration Plan
 
 Check the last released Machine protocol version and any reserved unreleased number before editing the schema. Regenerate bindings and the fingerprint under the Machine protocol rules. Roll out the matching installation and daemon revisions together wherever the bootstrap fingerprint requires it. Do not fall back to a shell command or an old content scan. Roll back the installation and daemon as a matching pair. Existing read and grep permission groups do not grant the new tool's scope permission.
+
+## Revision history
+
+- **v2:** Defined terminal outcomes, shared work accounting, lossless locator identity, and rank-request protection. Added failure and text-overflow scenarios.
+- **v1:** Initial proposal.

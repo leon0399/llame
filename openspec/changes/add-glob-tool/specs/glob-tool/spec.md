@@ -32,7 +32,13 @@ The tool MUST accept absolute paths, Workspace-relative paths, and `machine://` 
 
 ### Requirement: The pattern matches paths relative to each scope
 
-The tool MUST apply the same case-sensitive `pattern` to paths relative to each scope. It MUST use the `grep` glob grammar for `*`, `?`, `**`, and percent-encoded literal wildcard characters. The pattern MUST NOT be absolute or contain an empty, `.` or `..` segment. The tool MUST refuse an unsupported operator before a filesystem probe.
+The tool MUST apply the same case-sensitive `pattern` to paths relative to each scope. It MUST use the `grep` operators `*`, `?`, and a full segment `**`. The tool MUST split on literal `/` before it decodes escapes. It MUST reject empty, `.` and `..` segments. It MUST reject unsupported operators and escapes as `invalid_input` before a filesystem probe.
+
+#### Scenario: An escape cannot change path structure
+
+- **WHEN** `pattern` contains `%2F` or `%2E%2E`
+- **THEN** the tool returns `invalid_input` before a filesystem probe
+- **AND** `%2A`, `%3F`, `%5B`, `%5D`, `%7B`, `%7D`, and `%25` instead name literal characters
 
 #### Scenario: A segment glob is not recursive
 
@@ -75,6 +81,11 @@ The tool MUST use the scope admission model of `grep` with the `glob` permission
 
 The tool MUST return only matching regular files and directories below a scope. It MUST check the `read` group on the canonical locator before disclosure. It MUST NOT disclose a refused path or its refusal count in a result, artifact, or rank request. It MUST emit each locator at most once. It MUST omit any entry that it cannot represent as a locator for the same entry.
 
+#### Scenario: An encoded name keeps its identity
+
+- **WHEN** a Machine directory contains a file whose literal name is `%2e%2e`
+- **THEN** the result locator names that file, not its parent directory
+
 #### Scenario: A directory match can be listed
 
 - **WHEN** a scope holds `senseshift-firmware/` and `senseshift-notes.md` and `pattern` is `senseshift*`
@@ -101,9 +112,25 @@ The tool MUST use finite time, entry, and result budgets across all scopes. It M
 - **WHEN** the entry budget stops the walk before it finds a match
 - **THEN** the result identifies the entry bound and states that the walk is incomplete
 
+### Requirement: Only an ended walk can be complete
+
+The tool MUST report a complete walk only after it confirms completion of every scope. If an admitted scope fails or a subtree cannot be read, it MUST keep collected results and report an incomplete walk. It MUST NOT expose an unchecked path in diagnostics. After an execution failure, it MUST NOT start another scope. An explicit Run cancellation follows the tool runtime's cancellation contract.
+
+#### Scenario: The second Machine disconnects before its terminal response
+
+- **WHEN** scope one returns matches and scope two disconnects before its terminal response
+- **THEN** the tool retains matches that it admitted before the disconnect
+- **AND** it reports the walk as incomplete
+- **AND** it does not start scope three
+
+#### Scenario: An unreadable subtree prevents a complete empty result
+
+- **WHEN** the Machine cannot list a subtree and finds no matches
+- **THEN** the result reports an incomplete walk and does not name a refused path
+
 ### Requirement: An artifact preserves the collected result
 
-The tool MUST use `limit` as an inline entry bound. If collected entries exceed the inline bound and storage is available, the tool MUST store all collected entries in a Chat-owned artifact. The inline result MUST show where to read the rest. If storage is unavailable, the tool MUST state that it omitted entries and MUST NOT provide a continuation locator.
+The tool MUST use `limit` and a text bound for the inline result. If entries exceed either bound and storage is available, the tool MUST store all collected entries in a Chat-owned artifact. The inline result MUST show where to read the rest. If storage is unavailable, the tool MUST state that it omitted entries and MUST NOT provide a continuation locator.
 
 #### Scenario: The artifact does not run the walk again
 
@@ -111,9 +138,33 @@ The tool MUST use `limit` as an inline entry bound. If collected entries exceed 
 - **THEN** the inline result contains two entries and an artifact continuation
 - **AND** the artifact contains the five entries from that call in the same order
 
+#### Scenario: Long locators can exceed the inline text bound
+
+- **WHEN** the match count is below `limit` and the result exceeds the inline text bound
+- **THEN** the result uses an artifact continuation when storage is available
+- **AND** the inline text bound does not make the walk incomplete
+
 ### Requirement: Ranking changes order only
 
-The tool MUST rank only when the result exceeds the inline bound and the operator configures a rank model. The rank request MUST use admitted names and entry kinds, not file contents. The pattern is the query and `objective` sets the goal when present. Ranking MUST preserve membership and walk status. If ranking fails, the tool MUST keep canonical order and report that ranking is unavailable.
+The tool MUST rank only when the result exceeds the inline bound and the operator configures a rank model. The rank request MUST use admitted names and entry kinds, not file contents. The pattern is the query and `objective` sets the goal when present. Ranking MUST preserve membership and walk status. It MUST use the shared rank order for partial results. If ranking fails, the tool MUST keep canonical order and report that ranking is unavailable.
+
+#### Scenario: An unavailable rank does not change order
+
+- **WHEN** the rank model fails to return an order
+- **THEN** the tool returns canonical order and reports ranking as unavailable
+
+### Requirement: Ranking protects the full request
+
+The tool MUST apply the installation's protected-value rules to names, pattern, and objective before it sends a rank request. If the tool cannot send the request safely, it MUST keep canonical order and report that ranking is unavailable.
+
+#### Scenario: A protected value in the objective does not reach the rank model
+
+- **WHEN** an overflowing result has a configured rank model and the objective contains a protected value
+- **THEN** the tool does not send the protected value
+
+### Requirement: One order applies to both result forms
+
+The tool MUST use the same final order in the inline result and the artifact.
 
 #### Scenario: An objective changes the inline head
 
