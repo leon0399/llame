@@ -6,16 +6,16 @@ import { isNumber, isRecord } from '@workspace/runtime-safety';
 import {
   createOpenAIModelClient,
   type OpenAIModelClientDependencies,
-} from './openai-model-client';
-import type { BillingMode, ModelClient } from './model-client';
-import type { ModelInput, TokenPrice } from './model-catalog';
-import type { ProviderOptionRecord } from './provider-options';
-import type { RequestHeaderTemplates } from './request-headers';
-import { ProviderFailure } from './provider-failure/provider-failure';
+} from '../openai-model-client';
+import type { BillingMode, ModelClient } from '../model-client';
+import type { ModelInput, TokenPrice } from '../model-catalog';
+import type { ProviderOptionRecord } from '../provider-options';
+import type { RequestHeaderTemplates } from '../request-headers';
+import { ProviderFailure } from '../provider-failure/provider-failure';
 import {
   needsLoginMessage,
   type CredentialResolverPort,
-} from '../credential-store/credential-request';
+} from '../../credential-store/credential-request';
 
 export const CODEX_RESPONSES_BASE_URL = 'https://chatgpt.com/backend-api/codex';
 

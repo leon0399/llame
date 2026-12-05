@@ -1,4 +1,4 @@
-import type { ModelFailure } from './model-client';
+import type { ModelFailure } from '../model-client';
 import { createAnthropic, type AnthropicProvider } from '@ai-sdk/anthropic';
 import {
   APICallError,
@@ -16,41 +16,44 @@ import {
   type ModelObjectInput,
   type ModelStreamInput,
   type ModelStreamResult,
-} from './model-client';
-import type { ModelInput, TokenPrice } from './model-catalog';
-import { installStepPreparation } from './step-composer';
+} from '../model-client';
+import type { ModelInput, TokenPrice } from '../model-catalog';
+import { installStepPreparation } from '../step-composer';
 import {
   composeProviderOptions,
   type ProviderOptionRecord,
-} from './provider-options';
+} from '../provider-options';
 import {
   mergeRequestHeaders,
   renderRequestHeaders,
   renderSessionId,
   type RequestHeaderTemplates,
   type RenderedRequestHeaders,
-} from './request-headers';
+} from '../request-headers';
 import {
   createCredentialFetch,
   deferredAuthenticationHeaders,
   type CredentialFetch,
   type CredentialResolverPort,
   type RequestCredential,
-} from '../credential-store/credential-request';
+} from '../../credential-store/credential-request';
 import {
   KEYLESS_PLACEHOLDER_API_KEY,
   productUserAgentHeaders,
-} from './openai-model-client';
-import { applyToolCallingOptions, runStreamChannel } from './stream-channel';
-import { createToolCallGate } from './tool-call-gate';
-import { applyRequestUsageCallback } from './request-usage';
+} from '../openai-model-client';
+import {
+  applyToolCallingOptions,
+  runStreamChannel,
+} from '../streaming/stream-channel';
+import { createToolCallGate } from '../streaming/tool-call-gate';
+import { applyRequestUsageCallback } from '../streaming/request-usage';
 import {
   applyRequestRecovery,
   withRequestRecovery,
-} from './request-recovery/request-recovery';
-import { ProviderFailure } from './provider-failure/provider-failure';
-import { classifyAnthropic } from './provider-failure/classify-anthropic';
-import { classifiedFailure } from './provider-failure/provider-failure-middleware';
+} from '../request-recovery/request-recovery';
+import { ProviderFailure } from '../provider-failure/provider-failure';
+import { classifyAnthropic } from '../provider-failure/classify-anthropic';
+import { classifiedFailure } from '../provider-failure/provider-failure-middleware';
 
 /**
  * The default Messages endpoint, the `baseURL` the adapter falls back to when

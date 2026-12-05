@@ -1,7 +1,7 @@
 import {
   providerBaseUrl,
   resolveModelWire,
-} from '../instance-config/provider-routing';
+} from '../../instance-config/provider-routing';
 import {
   Inject,
   Injectable,
@@ -11,44 +11,44 @@ import {
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 
-import { type Db, TenantDbService } from '../db/tenant-db.service';
-import { searchChatDocuments } from '../db/schema/search';
+import { type Db, TenantDbService } from '../../db/tenant-db.service';
+import { searchChatDocuments } from '../../db/schema/search';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../instance-config/instance-config.service';
+} from '../../instance-config/instance-config.service';
 import {
   type EmbeddingModelCatalogEntry,
   type ProviderConfig,
-} from '../instance-config/stead-config';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { requestCredentialOf } from '../credential-store/credential-request';
+} from '../../instance-config/stead-config';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { requestCredentialOf } from '../../credential-store/credential-request';
 
-import { CredentialResolver } from '../credential-store/credential-resolver';
-import { QUEUE, type Queue } from '../queue/queue';
+import { CredentialResolver } from '../../credential-store/credential-resolver';
+import { QUEUE, type Queue } from '../../queue/queue';
 import {
   type EmbeddingBackend,
   type EmbeddingDocumentInput,
   type EmbeddingResult,
-} from '../retrieval/embedding-backend';
+} from '../../retrieval/embedding-backend';
 import {
   ensureBindingLedgerRow,
   findEmbeddingBinding,
-} from './embedding-bindings/embedding-binding-ledger';
+} from '../embedding-bindings/embedding-binding-ledger';
 import {
   classifyEmbeddingFailure,
   createOpenAIEmbeddingBackend,
   EmbeddingBackendError,
   type OpenAIEmbeddingBackendConfig,
 } from './openai-embedding-backend';
-import { SEARCH_EMBED_QUEUE } from './reindex/reindex-queues';
-import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
+import { SEARCH_EMBED_QUEUE } from '../reindex/reindex-queues';
+import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
 /**
  * Embedding input-shape version — see embed-input-version.ts for the comment.
  * Re-exported so existing importers of this constant from the worker continue
  * to resolve without a path change.
  */
-import { EMBED_INPUT_VERSION } from './embed-input-version';
+import { EMBED_INPUT_VERSION } from '../embed-input-version';
 
 export { EMBED_INPUT_VERSION };
 

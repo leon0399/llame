@@ -4,8 +4,8 @@ import { InstanceConfigService } from '../instance-config/instance-config.servic
 import { CredentialResolver } from '../credential-store/credential-resolver';
 
 import { type EmbeddingBackend } from '../retrieval/embedding-backend';
-import { createOpenAIEmbeddingBackend } from './openai-embedding-backend';
-import { resolveEmbeddingBackendConfig } from './search-embed.worker';
+import { createOpenAIEmbeddingBackend } from './embedding/openai-embedding-backend';
+import { resolveEmbeddingBackendConfig } from './embedding/search-embed.worker';
 
 export type EmbedSurface = 'tool' | 'web';
 

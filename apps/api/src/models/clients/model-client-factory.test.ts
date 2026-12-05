@@ -1,9 +1,9 @@
 import type { ModelMessage } from 'ai';
-import type { ProviderConfig } from '../instance-config/stead-config';
-import type { SystemModelCatalogEntry } from './model-catalog';
+import type { ProviderConfig } from '../../instance-config/stead-config';
+import type { SystemModelCatalogEntry } from '../model-catalog';
 import { createModelClient } from './model-client-factory';
 import { vi } from 'vitest';
-import type { CredentialResolverPort } from '../credential-store/credential-request';
+import type { CredentialResolverPort } from '../../credential-store/credential-request';
 
 const KEY = 'provider-credential-9f8e7d6c5b4a';
 

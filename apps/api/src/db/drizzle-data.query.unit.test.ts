@@ -26,8 +26,8 @@ import {
   getProjectionCoverageReport,
   pruneUndeclaredModelVectors,
   runBackfill,
-} from '../search/operations';
-import { isFunctionOwnedByBypassRlsRole } from '../search/discovery-provisioning';
+} from '../search/operations/index';
+import { isFunctionOwnedByBypassRlsRole } from '../search/reindex/discovery-provisioning';
 import { SearchIndexService } from '../search/search-index.service';
 import {
   countEligiblePerOwnedChat,

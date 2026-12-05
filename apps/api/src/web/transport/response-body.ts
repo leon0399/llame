@@ -13,7 +13,7 @@ import {
   transportFailure,
   type FetchDeadline,
 } from './call-deadline';
-import type { WebFetchFailure } from '../http-client';
+import type { WebFetchFailure } from './http-client';
 
 /** The `Content-Type` charset parameter, quoted or bare. */
 const CHARSET_PARAMETER = /;\s*charset\s*=\s*"?([^";\s]+)"?/iu;

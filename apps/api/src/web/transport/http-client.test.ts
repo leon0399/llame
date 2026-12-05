@@ -22,17 +22,17 @@ import {
   vi,
 } from 'vitest';
 
-import { compileToolPermissionMap } from '../tools/permissions';
+import { compileToolPermissionMap } from '../../tools/permissions';
 import {
   REJECTED_ADDRESS_MESSAGE,
   REJECTED_HOP_MESSAGE,
-} from '../tools/permissions';
+} from '../../tools/permissions';
 import {
   createDerivedAdmission,
   type AdmitAddress,
   type AdmitDerivedLocator,
-} from './admission';
-import { pinnedLookup } from './transport/connection';
+} from '../admission';
+import { pinnedLookup } from './connection';
 import { createWebFetchSession } from './http-client';
 import type {
   ResolveHost,
@@ -42,8 +42,8 @@ import type {
   WebRequestInit,
   WebResponse,
 } from './http-client';
-import type { PermissionDecision } from '../db/schema';
-import { bindOwnerRunner } from '../db/tenant-db.service';
+import type { PermissionDecision } from '../../db/schema';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const URL_ = 'https://docs.example.test/guides/adapter-pipelines.html';
 const USER_AGENT = 'stead/1.2.3';

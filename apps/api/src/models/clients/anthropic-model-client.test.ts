@@ -19,11 +19,11 @@ import {
   messageEnvelope,
   messages,
   textBlock,
-} from '../testing/anthropic-model-client-fixtures';
-import { createAssistantPartCollector } from '../runs/stream-bridge/assistant-transcript';
+} from '../../testing/anthropic-model-client-fixtures';
+import { createAssistantPartCollector } from '../../runs/stream-bridge/assistant-transcript';
 import { ANTHROPIC_DEFAULT_BASE_URL } from './anthropic-model-client';
-import type { ChatIdentity } from './model-client';
-import { KEYLESS_PLACEHOLDER_API_KEY } from './openai-model-client';
+import type { ChatIdentity } from '../model-client';
+import { KEYLESS_PLACEHOLDER_API_KEY } from '../openai-model-client';
 
 const hello = messageEnvelope(textBlock(0, 'hello'));
 

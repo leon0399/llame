@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { WebFetchFailure } from '../../http-client';
+import type { WebFetchFailure } from '../../transport/http-client';
 import type { WebAdapterOutcome } from '../contract';
 import {
   API_ORIGIN,

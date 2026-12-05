@@ -4,20 +4,20 @@ import { type streamText, type ToolSet } from 'ai';
 import {
   captureRequestFailure,
   promiseFailureOverrides,
-} from './provider-failure/provider-failure-middleware';
+} from '../provider-failure/provider-failure-middleware';
 import type {
   ModelFailureSanitizer,
   ModelStreamInput,
   ModelStreamResult,
-} from './model-client';
+} from '../model-client';
 import { consumeStreamParts } from './stream-parts';
 import {
   gateToolExecution,
   refuseUnavailableToolCalls,
   type ToolCallGate,
 } from './tool-call-gate';
-import { wrapStreamTextResult } from './stream-text-result-proxy';
-import { toolLoopStopWhen } from './step-composer';
+import { wrapStreamTextResult } from '../stream-text-result-proxy';
+import { toolLoopStopWhen } from '../step-composer';
 
 /** Tracks abort completion after stream terminal callbacks settle. */
 export interface AbortSettlement {

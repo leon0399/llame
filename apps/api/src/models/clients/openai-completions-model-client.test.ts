@@ -23,13 +23,13 @@ import { MockLanguageModelV3 } from 'ai/test';
 import { z } from 'zod';
 import { isRecord, type UnknownRecord } from '@workspace/runtime-safety';
 
-import { type ChatIdentity, type ModelObjectInput } from './model-client';
+import { type ChatIdentity, type ModelObjectInput } from '../model-client';
 import {
   createOpenAICompletionsModelClient,
   type OpenAICompletionsModelClientConfig,
   type OpenAICompletionsModelClientDependencies,
 } from './openai-completions-model-client';
-import { KEYLESS_PLACEHOLDER_API_KEY } from './openai-model-client';
+import { KEYLESS_PLACEHOLDER_API_KEY } from '../openai-model-client';
 
 // Test seam (anti-slop/no-module-mocking): overrides the AI SDK's
 // provider-factory (`@ai-sdk/openai-compatible`) and streaming entry point

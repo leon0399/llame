@@ -1,6 +1,6 @@
 import type { TextStreamPart, ToolSet } from 'ai';
 
-import type { ModelStreamInput } from './model-client';
+import type { ModelStreamInput } from '../model-client';
 import type { ToolCallGate } from './tool-call-gate';
 
 /** The stream seams driven by one provider invocation. */

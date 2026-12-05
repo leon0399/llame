@@ -44,7 +44,7 @@
         "src/runs/run-execution.service.ts",
         "src/runs/execution/runs-worker.service.ts",
         "src/runs/runs.controller.ts",
-        "src/search/search-embed.worker.ts",
+        "src/search/embedding/search-embed.worker.ts",
         "src/search/reindex/search-reindex.worker.ts",
         "src/tools/runner.ts"
       ],

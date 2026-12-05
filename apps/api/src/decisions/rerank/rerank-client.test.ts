@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { type CohereRerankProviderConfig } from '../../instance-config/rerank-config';
+import { type CohereRerankProviderConfig } from '../../instance-config/tool-config/rerank-config';
 import { DECISION_RESPONSE_MAX_BYTES } from '../client/decision-protocol';
 import {
   createRerankClient,

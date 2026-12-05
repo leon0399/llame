@@ -3,7 +3,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { WebFetchFailure, WebResponse } from '../../http-client';
+import type { WebFetchFailure, WebResponse } from '../../transport/http-client';
 import { scriptedIo, type Reply } from '../../../testing/github-test-io';
 import { createLinkedInAdapter, parseLinkedInUrl } from './adapter';
 

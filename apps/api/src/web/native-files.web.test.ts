@@ -29,8 +29,8 @@ import {
   type WebReadDeps,
   type WebReadExecutor,
 } from './execute';
-import type { ResolveHost } from './http-client';
-import { createWebFetchSession } from './http-client';
+import type { ResolveHost } from './transport/http-client';
+import { createWebFetchSession } from './transport/http-client';
 import { renderWebContent } from './rendering/pipeline';
 import { bindOwnerRunner } from '../db/tenant-db.service';
 

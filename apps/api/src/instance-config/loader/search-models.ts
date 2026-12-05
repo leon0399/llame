@@ -12,7 +12,7 @@ import {
   type DecisionModelLimits,
   type RawDecisionModelLimits,
 } from '../decision-catalog';
-import { type RerankModelConfig } from '../rerank-config';
+import { type RerankModelConfig } from '../tool-config/rerank-config';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { ConfiguredCredentialCollector } from '../configured-credentials';
 import { type SystemModelCatalogEntry } from '../../models/model-catalog';

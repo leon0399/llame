@@ -12,11 +12,11 @@ import type {
   ChatIdentity,
   ModelClient,
   ModelStreamInput,
-} from './model-client';
-import { ProviderFailure } from './provider-failure/provider-failure';
+} from '../model-client';
+import { ProviderFailure } from '../provider-failure/provider-failure';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 
-import type { ProviderOptionRecord } from './provider-options';
+import type { ProviderOptionRecord } from '../provider-options';
 
 vi.mock('node:timers/promises', () => ({
   setTimeout: () => Promise.resolve(),

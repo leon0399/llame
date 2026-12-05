@@ -25,7 +25,7 @@ import {
   installStepPreparation,
   toolLoopStopWhen,
 } from '../models/step-composer';
-import { applyRequestUsageCallback } from '../models/request-usage';
+import { applyRequestUsageCallback } from '../models/streaming/request-usage';
 import {
   type SelectionCatalog,
   type SelectionRequest,
@@ -43,9 +43,9 @@ import {
 import {
   applyToolCallingOptions,
   runStreamChannel,
-} from '../models/stream-channel';
+} from '../models/streaming/stream-channel';
 import type { ModelClient, ModelStreamInput } from '../models/model-client';
-import { createToolCallGate } from '../models/tool-call-gate';
+import { createToolCallGate } from '../models/streaming/tool-call-gate';
 import { scriptedStreamHandlers } from './scripted-model-stream-options';
 import {
   createScriptedStream,

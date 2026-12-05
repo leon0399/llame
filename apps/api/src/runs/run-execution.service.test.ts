@@ -134,7 +134,7 @@ import {
 } from '../testing/fake-model-client';
 import type { ModelClient } from '../models/model-client';
 import { ProviderFailure } from '../models/provider-failure';
-import { createOpenAICompletionsModelClient } from '../models/openai-completions-model-client';
+import { createOpenAICompletionsModelClient } from '../models/clients/openai-completions-model-client';
 import { createOpenAIModelClient } from '../models/openai-model-client';
 import type { OpenAIProvider } from '@ai-sdk/openai';
 import { McpRuntimeService } from '../mcp/mcp-runtime.service';

@@ -9,7 +9,10 @@ import {
   createAddressAdmission,
   createDerivedAdmission,
 } from '../../admission';
-import { createWebFetchSession, type ResolveHost } from '../../http-client';
+import {
+  createWebFetchSession,
+  type ResolveHost,
+} from '../../transport/http-client';
 import type { ToolContext } from '../../../tools/types';
 import type { CompiledPolicy } from '../../../tools/permissions';
 import type { GithubWebAdapterConfig } from '../../../instance-config/stead-config';

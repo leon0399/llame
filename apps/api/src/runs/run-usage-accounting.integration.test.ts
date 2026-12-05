@@ -14,7 +14,7 @@ import { isNumber, isRecord } from '@workspace/runtime-safety';
 
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { SearchIndexService } from '../search/search-index.service';
-import { applyRequestUsageCallback } from '../models/request-usage';
+import { applyRequestUsageCallback } from '../models/streaming/request-usage';
 import {
   type BillingMode,
   type ModelClient,

@@ -7,7 +7,7 @@ import { CanonicalSearchCoverageService } from './canonical-search-activation.se
 import { ChatSearchQueryEmbedder } from './chat-search-query-embedder';
 import { EmbeddingBindingBootCheckService } from './embedding-bindings/embedding-binding-boot-check.service';
 import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
-import { SearchEmbedWorker } from './search-embed.worker';
+import { SearchEmbedWorker } from './embedding/search-embed.worker';
 import { SearchIndexService } from './search-index.service';
 import { SearchReindexDispatchService } from './search-reindex-dispatch.service';
 import { SearchReindexWorker } from './reindex/search-reindex.worker';

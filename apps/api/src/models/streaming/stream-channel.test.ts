@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { ModelStreamInput } from './model-client';
+import type { ModelStreamInput } from '../model-client';
 import { hasStreamChannel, trackAbortSettlement } from './stream-channel';
 
 const input: ModelStreamInput = {

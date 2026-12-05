@@ -15,7 +15,7 @@ import type {
 import { APICallError } from 'ai';
 import { MockEmbeddingModelV3 } from 'ai/test';
 
-import { KEYLESS_PLACEHOLDER_API_KEY } from '../models/openai-model-client';
+import { KEYLESS_PLACEHOLDER_API_KEY } from '../../models/openai-model-client';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 import {
   classifyEmbeddingFailure,

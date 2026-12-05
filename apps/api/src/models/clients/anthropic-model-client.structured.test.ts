@@ -8,7 +8,7 @@ import type * as TimerPromises from 'node:timers/promises';
 import { jsonSchema } from 'ai';
 import { createAnthropic } from '@ai-sdk/anthropic';
 import { InvalidArgumentError } from '@ai-sdk/provider';
-import { ProviderFailure } from './provider-failure/provider-failure';
+import { ProviderFailure } from '../provider-failure/provider-failure';
 
 import {
   buildClient,
@@ -27,13 +27,13 @@ import {
   truncatedEchoStream,
   unreachableEndpointFailure,
   type RecordedRequest,
-} from '../testing/anthropic-model-client-fixtures';
+} from '../../testing/anthropic-model-client-fixtures';
 import {
   createAnthropicModelClient,
   type AnthropicModelClientConfig,
 } from './anthropic-model-client';
-import type { ChatIdentity, ModelObjectInput } from './model-client';
-import type { ClientHarness } from '../testing/anthropic-model-client-fixtures';
+import type { ChatIdentity, ModelObjectInput } from '../model-client';
+import type { ClientHarness } from '../../testing/anthropic-model-client-fixtures';
 
 vi.mock('node:timers/promises', async (importOriginal) => ({
   ...(await importOriginal<typeof TimerPromises>()),

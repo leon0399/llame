@@ -33,22 +33,25 @@ import { MockEmbeddingModelV3 } from 'ai/test';
 import postgres from 'postgres';
 import { z } from 'zod';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { CredentialResolver } from '../credential-store/credential-resolver';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { CredentialResolver } from '../../credential-store/credential-resolver';
 
-import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { ChatsService } from '../chats/management/chats.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { QUEUE } from '../queue/queue';
+import {
+  ChatsRepository,
+  MessagesRepository,
+} from '../../chats/chats-repository';
+import { ChatsService } from '../../chats/management/chats.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { type EmbeddingModelCatalogEntry } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { QUEUE } from '../../queue/queue';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 import {
   type EmbeddingBackend,
   type EmbeddingDocumentInput,
   type EmbeddingResult,
-} from '../retrieval/embedding-backend';
+} from '../../retrieval/embedding-backend';
 import {
   createOpenAIEmbeddingBackend,
   EmbeddingBackendError,
@@ -59,11 +62,11 @@ import {
   EMBED_MAX_BATCHES_PER_JOB,
   SearchEmbedWorker,
 } from './search-embed.worker';
-import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
-import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
-import { SearchIndexService } from './search-index.service';
+import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
+import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
+import { SearchIndexService } from '../search-index.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

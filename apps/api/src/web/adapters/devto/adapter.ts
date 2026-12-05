@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { DevtoWebAdapterConfig } from '../../../instance-config/stead-config';
-import type { WebRequestInit } from '../../http-client';
+import type { WebRequestInit } from '../../transport/http-client';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';
 
 type DevtoTarget = { readonly username: string; readonly slug: string };

@@ -21,28 +21,28 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import type { SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
-import { TenantDbService } from '../db/tenant-db.service';
-import { CredentialResolver } from '../credential-store/credential-resolver';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { CredentialResolver } from '../../credential-store/credential-resolver';
 
 import {
   embeddingModelBindings,
   searchChatDocuments,
-} from '../db/schema/search';
-import { type InstanceConfigReader } from '../instance-config/instance-config.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
+} from '../../db/schema/search';
+import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { type EmbeddingModelCatalogEntry } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
 import {
   QUEUE,
   type ConsumeOptions,
   type QueueDefinition,
-} from '../queue/queue';
+} from '../../queue/queue';
 import {
   type EmbeddingBackend,
   type EmbeddingDocumentInput,
   type EmbeddingResult,
-} from '../retrieval/embedding-backend';
+} from '../../retrieval/embedding-backend';
 import { EmbeddingBackendError } from './openai-embedding-backend';
 import {
   EMBED_MAX_BATCHES_PER_JOB,
@@ -52,12 +52,12 @@ import {
 import {
   SEARCH_EMBED_QUEUE,
   type SearchEmbedJob,
-} from './reindex/reindex-queues';
+} from '../reindex/reindex-queues';
 
 /** The consumer `SearchEmbedWorker` registers on the embed queue. */
 type EmbedJobHandler = (job: SearchEmbedJob) => Promise<void>;
 
-import { SearchEmbedDispatchService } from './search-embed-dispatch.service';
+import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
 
 const openModules: Array<TestingModule> = [];
 

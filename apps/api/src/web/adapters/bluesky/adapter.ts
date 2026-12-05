@@ -1,5 +1,5 @@
 import type { BlueskyWebAdapterConfig } from '../../../instance-config/stead-config';
-import type { WebFetchFailure, WebResponse } from '../../http-client';
+import type { WebFetchFailure, WebResponse } from '../../transport/http-client';
 import {
   isFatalAdapterFailure,
   omissionNote,

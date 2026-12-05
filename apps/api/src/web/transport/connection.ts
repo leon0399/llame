@@ -17,7 +17,7 @@ import type {
   WebFetchFailure,
   WebFetchOptions,
   WebRequestInit,
-} from '../http-client';
+} from './http-client';
 import {
   abortFailure,
   transportFailure,

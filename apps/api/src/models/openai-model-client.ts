@@ -38,7 +38,7 @@ import {
   type CredentialResolverPort,
   type RequestCredential,
 } from '../credential-store/credential-request';
-import { applyRequestUsageCallback } from './request-usage';
+import { applyRequestUsageCallback } from './streaming/request-usage';
 import type { ModelInput, TokenPrice } from './model-catalog';
 import { installStepPreparation } from './step-composer';
 import {
@@ -46,8 +46,14 @@ import {
   type ProviderOptionRecord,
 } from './provider-options';
 
-import { applyToolCallingOptions, runStreamChannel } from './stream-channel';
-import { createToolCallGate, type ToolCallGate } from './tool-call-gate';
+import {
+  applyToolCallingOptions,
+  runStreamChannel,
+} from './streaming/stream-channel';
+import {
+  createToolCallGate,
+  type ToolCallGate,
+} from './streaming/tool-call-gate';
 
 /**
  * Non-empty placeholder credential for a keyless provider (#162): a genuinely

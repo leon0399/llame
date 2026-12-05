@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
-import type { WebFetchFailure } from '../../http-client';
+import type { WebFetchFailure } from '../../transport/http-client';
 import {
   API_ORIGIN,
   config,

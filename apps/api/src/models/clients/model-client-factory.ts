@@ -1,4 +1,4 @@
-import type { CredentialResolverPort } from '../credential-store/credential-request';
+import type { CredentialResolverPort } from '../../credential-store/credential-request';
 import type {
   AnthropicMessagesProviderConfig,
   OpenAICodexProviderConfig,
@@ -6,23 +6,23 @@ import type {
   OpenAICompletionsProviderConfig,
   OpenAIResponsesProviderConfig,
   ProviderConfig,
-} from '../instance-config/stead-config';
-import { requestCredentialOf } from '../credential-store/credential-request';
-import { type SystemModelCatalogEntry, toTokenPrice } from './model-catalog';
-import type { ModelClient } from './model-client';
+} from '../../instance-config/stead-config';
+import { requestCredentialOf } from '../../credential-store/credential-request';
+import { type SystemModelCatalogEntry, toTokenPrice } from '../model-catalog';
+import type { ModelClient } from '../model-client';
 import {
   ANTHROPIC_DEFAULT_BASE_URL,
   createAnthropicModelClient,
 } from './anthropic-model-client';
-import { withRedactedFailures } from './provider-failure/model-client-failures';
+import { withRedactedFailures } from '../provider-failure/model-client-failures';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
 import { createOpenAICodexModelClient } from './openai-codex-model-client';
-import { createOpenAIModelClient } from './openai-model-client';
-import { createOpenCodeGoModelClient } from './opencode-go/opencode-go-model-client';
+import { createOpenAIModelClient } from '../openai-model-client';
+import { createOpenCodeGoModelClient } from '../opencode-go/opencode-go-model-client';
 import {
   providerBaseUrl,
   resolveModelWire,
-} from '../instance-config/provider-routing';
+} from '../../instance-config/provider-routing';
 
 type ModelClientDependencies = {
   createOpenAIModelClient: typeof createOpenAIModelClient;

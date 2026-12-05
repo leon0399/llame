@@ -3,16 +3,16 @@ import { MockLanguageModelV3 } from 'ai/test';
 import type { createOpenAI } from '@ai-sdk/openai';
 
 import { Logger } from '@nestjs/common';
-import { KEYLESS_PLACEHOLDER_API_KEY } from './openai-model-client';
-import { ProviderFailure } from './provider-failure/provider-failure';
+import { KEYLESS_PLACEHOLDER_API_KEY } from '../openai-model-client';
+import { ProviderFailure } from '../provider-failure/provider-failure';
 import {
   CODEX_RESPONSES_BASE_URL,
   createOpenAICodexModelClient,
   rejectRedirects,
 } from './openai-codex-model-client';
-import type { ChatIdentity } from './model-client';
-import { createAssistantPartCollector } from '../runs/stream-bridge/assistant-transcript';
-import { staticCodexResolver } from '../testing/codex-test-resolver';
+import type { ChatIdentity } from '../model-client';
+import { createAssistantPartCollector } from '../../runs/stream-bridge/assistant-transcript';
+import { staticCodexResolver } from '../../testing/codex-test-resolver';
 
 const messages = [
   { role: 'user', content: 'Use the configured transport.' },

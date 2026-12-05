@@ -2,7 +2,7 @@ import { NoSuchToolError, type streamText, type ToolSet } from 'ai';
 import { getErrorMessage, secureJsonParse } from '@ai-sdk/provider-utils';
 import { isString } from '@workspace/runtime-safety';
 
-import type { ModelStreamInput, SdkRefusal } from './model-client';
+import type { ModelStreamInput, SdkRefusal } from '../model-client';
 
 /**
  * Orders a step's tool work behind the reasoning the provider streamed before

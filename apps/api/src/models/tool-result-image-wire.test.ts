@@ -20,11 +20,11 @@ import {
 import {
   ANTHROPIC_DEFAULT_BASE_URL,
   createAnthropicModelClient,
-} from './anthropic-model-client';
+} from './clients/anthropic-model-client';
 import type { ModelInput } from './model-catalog';
 import type { ModelClient } from './model-client';
-import { createOpenAICodexModelClient } from './openai-codex-model-client';
-import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
+import { createOpenAICodexModelClient } from './clients/openai-codex-model-client';
+import { createOpenAICompletionsModelClient } from './clients/openai-completions-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
 import { createOpenCodeGoModelClient } from './opencode-go/opencode-go-model-client';
 import { staticCodexResolver } from '../testing/codex-test-resolver';

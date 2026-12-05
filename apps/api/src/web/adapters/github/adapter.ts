@@ -1,5 +1,5 @@
 import type { GithubWebAdapterConfig } from '../../../instance-config/stead-config';
-import type { WebRequestInit } from '../../http-client';
+import type { WebRequestInit } from '../../transport/http-client';
 import {
   primaryFailure,
   type WebAdapter,

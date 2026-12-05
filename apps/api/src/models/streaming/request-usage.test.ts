@@ -7,7 +7,7 @@ import type {
 import { streamText, type LanguageModelUsage, type ModelMessage } from 'ai';
 import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 
-import type { ChatIdentity, ModelStreamInput } from './model-client';
+import type { ChatIdentity, ModelStreamInput } from '../model-client';
 import { applyRequestUsageCallback } from './request-usage';
 
 const CHAT: ChatIdentity = { id: 'request-window-test', lane: 'main' };

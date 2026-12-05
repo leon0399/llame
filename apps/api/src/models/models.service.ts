@@ -27,7 +27,7 @@ import {
   type ModelClient,
   type ModelCredentialResolver,
 } from './model-client';
-import { createModelClient } from './model-client-factory';
+import { createModelClient } from './clients/model-client-factory';
 import { ROLE_SIGN, parseModelSelector } from './model-selector';
 import {
   chooseEffort,

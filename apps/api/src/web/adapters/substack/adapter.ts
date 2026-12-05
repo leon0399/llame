@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { SubstackWebAdapterConfig } from '../../../instance-config/stead-config';
-import type { WebRequestInit } from '../../http-client';
+import type { WebRequestInit } from '../../transport/http-client';
 import { convertToMarkdown } from '../../rendering/pipeline';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';
 

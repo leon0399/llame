@@ -13,7 +13,7 @@ import type { VendorProviderConfig } from '../provider-routing';
 import {
   COHERE_DEFAULT_BASE_URL,
   type CohereRerankProviderConfig,
-} from '../rerank-config';
+} from '../tool-config/rerank-config';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { isString } from '@workspace/runtime-safety';
 import {

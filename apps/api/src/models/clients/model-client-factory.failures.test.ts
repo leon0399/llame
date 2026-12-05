@@ -13,14 +13,14 @@ import { jsonSchema, type ModelMessage } from 'ai';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 import { z } from 'zod';
 
-import type { ProviderConfig } from '../instance-config/stead-config';
-import { buildHarness } from '../testing/anthropic-model-client-fixtures';
+import type { ProviderConfig } from '../../instance-config/stead-config';
+import { buildHarness } from '../../testing/anthropic-model-client-fixtures';
 import { createAnthropicModelClient } from './anthropic-model-client';
-import type { ChatIdentity, ModelClient } from './model-client';
+import type { ChatIdentity, ModelClient } from '../model-client';
 import { createModelClient } from './model-client-factory';
 import { createOpenAICompletionsModelClient } from './openai-completions-model-client';
-import { createOpenAIModelClient } from './openai-model-client';
-import { staticCodexResolver } from '../testing/codex-test-resolver';
+import { createOpenAIModelClient } from '../openai-model-client';
+import { staticCodexResolver } from '../../testing/codex-test-resolver';
 
 const codexResolver = staticCodexResolver(
   'CONFIGURED-KEY-CANARY-4c1d',

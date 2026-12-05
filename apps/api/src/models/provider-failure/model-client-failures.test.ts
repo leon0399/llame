@@ -28,9 +28,9 @@ import {
   withRedactedFailures,
 } from './model-client-failures';
 import { wrapStreamTextResult } from '../stream-text-result-proxy';
-import { createToolCallGate } from '../tool-call-gate';
+import { createToolCallGate } from '../streaming/tool-call-gate';
 import { ProviderFailure } from './provider-failure';
-import { runStreamChannel } from '../stream-channel';
+import { runStreamChannel } from '../streaming/stream-channel';
 import { classifiedFailure } from './provider-failure-middleware';
 import { classifyResponses } from './classify-responses';
 

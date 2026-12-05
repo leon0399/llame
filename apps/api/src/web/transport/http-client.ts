@@ -9,18 +9,15 @@ import {
   startCallDeadline,
   type CallDeadline,
   type FetchDeadline,
-} from './transport/call-deadline';
-import {
-  createConnectionPlanner,
-  type ConnectionPlanner,
-} from './transport/connection';
+} from './call-deadline';
+import { createConnectionPlanner, type ConnectionPlanner } from './connection';
 import {
   REJECTED_ADDRESS_MESSAGE,
   REJECTED_HOP_MESSAGE,
   rejectedHopUrl,
-} from '../tools/permissions';
-import { type AdmitAddress, type AdmitDerivedLocator } from './admission';
-import { canonicalHref } from './locator';
+} from '../../tools/permissions';
+import { type AdmitAddress, type AdmitDerivedLocator } from '../admission';
+import { canonicalHref } from '../locator';
 import {
   DEFAULT_MAX_BODY_BYTES,
   cancelBody,
@@ -28,7 +25,7 @@ import {
   decodeBody,
   readCappedBody,
   type ContentType,
-} from './transport/response-body';
+} from './response-body';
 
 export type WebResponse = {
   readonly finalUrl: string;

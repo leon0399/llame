@@ -6,21 +6,21 @@ import {
   createCredentialFetch,
   deferredRenderedHeaders,
   type RequestCredential,
-} from '../credential-store/credential-request';
-import type { CredentialResolver } from '../credential-store/credential-resolver';
+} from '../../credential-store/credential-request';
+import type { CredentialResolver } from '../../credential-store/credential-resolver';
 import {
   renderRequestHeaders,
   type RenderedRequestHeaders,
   type RequestHeaderTemplates,
-} from '../models/request-headers';
-import { nonChatHeaders } from '../instance-config/provider-routing';
-import { KEYLESS_PLACEHOLDER_API_KEY } from '../models/openai-model-client';
+} from '../../models/request-headers';
+import { nonChatHeaders } from '../../instance-config/provider-routing';
+import { KEYLESS_PLACEHOLDER_API_KEY } from '../../models/openai-model-client';
 import {
   type EmbeddingBackend,
   type EmbeddingDocumentInput,
   type EmbeddingResult,
-} from '../retrieval/embedding-backend';
-import { DEFAULT_EMBEDDING_BATCH_SIZE } from '../instance-config/stead-config';
+} from '../../retrieval/embedding-backend';
+import { DEFAULT_EMBEDDING_BATCH_SIZE } from '../../instance-config/stead-config';
 import {
   isNumber,
   isRecord,

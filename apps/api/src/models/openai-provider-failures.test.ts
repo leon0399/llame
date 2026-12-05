@@ -4,10 +4,10 @@ import {
   type StreamTextOnErrorCallback,
 } from 'ai';
 
-import { createOpenAICodexModelClient } from './openai-codex-model-client';
+import { createOpenAICodexModelClient } from './clients/openai-codex-model-client';
 import { createOpenAIModelClient } from './openai-model-client';
 import { ProviderFailure } from './provider-failure/provider-failure';
-import { createAnthropicModelClient } from './anthropic-model-client';
+import { createAnthropicModelClient } from './clients/anthropic-model-client';
 import type { CredentialResolverPort } from '../credential-store/credential-request';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 

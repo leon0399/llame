@@ -12,7 +12,7 @@ import { StoredCredentialRepository } from '../credential-store/storage/stored-c
 import { DecisionsService } from './decisions.service';
 import { createDecisionClient } from './client/decision-client';
 import { createRerankClient } from './rerank/rerank-client';
-import { createOpenAIEmbeddingBackend } from '../search/openai-embedding-backend';
+import { createOpenAIEmbeddingBackend } from '../search/embedding/openai-embedding-backend';
 import { z } from 'zod';
 
 const SECRET = 'side-lane-test-secret-value';

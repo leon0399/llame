@@ -1,7 +1,10 @@
 import { z } from 'zod';
 
 import type { CratesWebAdapterConfig } from '../../../instance-config/stead-config';
-import type { WebFetchFailure, WebRequestInit } from '../../http-client';
+import type {
+  WebFetchFailure,
+  WebRequestInit,
+} from '../../transport/http-client';
 import { convertToMarkdown } from '../../rendering/pipeline';
 import {
   loadSection,

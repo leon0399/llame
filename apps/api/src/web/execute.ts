@@ -24,7 +24,7 @@ import {
   type WebMediaResponse,
   type WebResponse,
   createWebFetchSession,
-} from './http-client';
+} from './transport/http-client';
 import { anchorSelector, parseWebLocator, type WebLocator } from './locator';
 import { createWebAdapters } from './adapters/create-adapters';
 import {

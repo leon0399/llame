@@ -5,7 +5,7 @@ import type {
 } from '@ai-sdk/provider';
 import { streamText, wrapLanguageModel, type LanguageModelUsage } from 'ai';
 
-import type { ModelStreamInput } from './model-client';
+import type { ModelStreamInput } from '../model-client';
 
 function toLanguageModelUsage(usage: LanguageModelV3Usage): LanguageModelUsage {
   const {

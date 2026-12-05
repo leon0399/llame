@@ -1,7 +1,7 @@
 import { InvalidToolInputError, NoSuchToolError, tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 
-import { asDouble } from '../testing/support';
+import { asDouble } from '../../testing/support';
 import {
   createToolCallGate,
   gateToolExecution,

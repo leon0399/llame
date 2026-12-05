@@ -24,7 +24,7 @@ import {
   type ModelStreamInput,
 } from './model-client';
 import { createOpenAIModelClient } from './openai-model-client';
-import { hasStreamChannel } from './stream-channel';
+import { hasStreamChannel } from './streaming/stream-channel';
 import { createAssistantPartCollector } from '../runs/stream-bridge/assistant-transcript';
 
 const tools = {

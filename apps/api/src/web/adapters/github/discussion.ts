@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import type { WebRequestInit } from '../../http-client';
+import type { WebRequestInit } from '../../transport/http-client';
 import { primaryFailure, type WebAdapterOutcome } from '../contract';
 import { formatItemBody, formatLabels } from './document';
 import { NULLABLE, USER, parseGithub } from './payload';
