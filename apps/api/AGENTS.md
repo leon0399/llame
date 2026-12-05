@@ -65,10 +65,10 @@ code; type-only imports do not count, so move the shared piece into a file
 both sides import instead.
 
 A root file that no production code outside its module imports is not
-interface, so it belongs in a subfolder. `pnpm lint:module-roots`
-([`scripts/check-module-roots.mjs`](../../scripts/check-module-roots.mjs)) fails
-such a file. Only a test, `src/testing/`, or the module itself importing a file
-does not count. Inside `tools/`, each cluster counts as a module, matching the
+interface, so it belongs in a subfolder. The `module-root-is-interface` rules in
+[`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs), run by
+`pnpm lint:boundaries` over `src` and `evals`, fail such a file. Only a test,
+`src/testing/`, or the module itself importing a file does not count. Inside `tools/`, each cluster counts as a module, matching the
 boundary rules. Exempt by name: `*.module.ts`, `*.controller.ts`,
 `*.feature.ts`, `cli.ts` and `*.cli.ts`, and the process entries and files a
 `package.json` script runs by path. Files directly in `src/` are out of scope.
