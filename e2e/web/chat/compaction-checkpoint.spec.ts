@@ -13,7 +13,7 @@
  * boundary-keyed marker lands where the assertions expect.
  */
 
-import type { Locator } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { readyComposer } from "../../support/composer";
 import { expect, test } from "../../support/fixtures";
@@ -33,6 +33,52 @@ const SEEDED_USAGE = {
 const apiUrl =
   process.env.NEXT_PUBLIC_API_URL ??
   `http://localhost:${process.env.E2E_API_PORT ?? "4301"}`;
+
+/**
+ * The chat's owner history once `replies` assistant rows are durable. A reply
+ * streams into the page before its Run finalizes the row, and the history
+ * endpoint omits a reply that is still running, so poll for the persisted
+ * state instead of trusting what the DOM already shows.
+ */
+async function settledMessages(
+  page: Page,
+  chatId: string,
+  token: string,
+  replies: number,
+): Promise<Array<{ seq: number; role: string }>> {
+  let settled: Array<{ seq: number; role: string }> = [];
+
+  await expect
+    .poll(
+      async () => {
+        const response = await page.request.get(
+          `${apiUrl}/api/v1/chats/${chatId}/messages`,
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        // Status in the message: a bare `.ok()` hides whether it was 401,
+        // 429, ...
+        if (!response.ok()) {
+          throw new Error(`GET messages failed with ${response.status()}`);
+        }
+
+        // SAFETY: this is the api's own chat-messages endpoint (under test
+        // here), whose { messages: [...] } envelope is fixed by its own
+        // OpenAPI contract.
+        const body = (await response.json()) as {
+          messages: Array<{ seq: number; role: string }>;
+        };
+
+        settled = body.messages;
+
+        return settled.filter((m) => m.role === "assistant").length;
+      },
+      { message: "assistant rows persisted", timeout: 15_000 },
+    )
+    .toBe(replies);
+
+  return settled;
+}
 
 /** Whether `first` precedes `second` in document order. */
 async function precedes(first: Locator, second: Locator): Promise<boolean> {
@@ -78,29 +124,11 @@ test.describe("compaction checkpoint (worker execution mode)", () => {
       throw new Error(`Could not extract chat id from URL: ${page.url()}`);
     }
 
-    // Fetch the real seq values the same way the app itself would, so the
-    // checkpoint boundary matches the last committed row before the
-    // triggering user turn.
-    const messagesResponse = await page.request.get(
-      `${apiUrl}/api/v1/chats/${chatId}/messages`,
-      { headers: { Authorization: `Bearer ${account.token}` } },
-    );
-
-    // Status in the message: a bare `.ok()` boolean turns any failure into
-    // "expected true, received false" with no clue whether it was 401, 429, …
-    expect(
-      messagesResponse.ok(),
-      `GET messages failed with ${messagesResponse.status()}`,
-    ).toBe(true);
-
-    // SAFETY: this is the api's own chat-messages endpoint (under test
-    // here), whose { messages: [...] } envelope is fixed by its own OpenAPI
-    // contract.
-    const { messages } = (await messagesResponse.json()) as {
-      messages: Array<{ seq: number }>;
-    };
-
-    expect(messages.length).toBeGreaterThan(0);
+    // The streamed answer is visible before its row is committed, and the
+    // owner history omits a reply that is still running. Reading the boundary
+    // at that instant would name only the user row, so wait until the reply
+    // is durable, then take the real seq values the same way the app would.
+    const messages = await settledMessages(page, chatId, account.token, 1);
     const boundarySeq = Math.max(...messages.map((m) => m.seq));
 
     // The triggering turn runs to completion BEFORE the checkpoint exists, so
@@ -114,6 +142,7 @@ test.describe("compaction checkpoint (worker execution mode)", () => {
     await expect(page.getByRole("log").getByText(ANSWER).nth(1)).toBeVisible({
       timeout: 20_000,
     });
+    await settledMessages(page, chatId, account.token, 2);
     seedCheckpoint(chatId, boundarySeq, SEEDED_SUMMARY, {
       usage: SEEDED_USAGE,
       ownerUserId: account.id,
