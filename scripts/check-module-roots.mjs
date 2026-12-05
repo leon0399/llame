@@ -8,27 +8,22 @@
  * dependent-count rules cannot say "outside this module", so this script reads
  * its JSON graph instead.
  *
- * A tools cluster entry is exempt: `tools/X.ts` with a folder `tools/X/` is the
- * interface the tools cluster rules route every other tools file through
- * (`tools-root-file-enters-only-its-folder`), so it is designed, not private.
+ * Inside `tools/`, each cluster counts as a module, matching the boundary
+ * rules: `tools/X.ts` and `tools/X/**` form cluster `X`, so a tools root file
+ * that only its own cluster imports is private, and one that another cluster
+ * imports is interface.
  *
- * The files that fail today are listed in `known-private-root-files.json`.
- * That list only shrinks: the check fails a new offender, and fails an entry
- * that is no longer an offender or no longer exists.
+ * A private root file fails the check.
  */
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const repositoryRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "..",
-);
-const baselineFile = path.join(
-  repositoryRoot,
-  "scripts/known-private-root-files.json",
 );
 const SRC = "apps/api/src";
 
@@ -58,28 +53,31 @@ export function scriptEntries(scripts) {
   return entries;
 }
 
-/** `tools/X.ts` is a cluster entry when the folder `tools/X/` exists. */
-const toolsEntry = new RegExp(`^${SRC}/tools/([^/.]+)\\.ts$`);
+/**
+ * The module of a file under src. Inside `tools/` it is the cluster, named as
+ * the dependency-cruiser tools rules name it: the part of `tools/X.ts` before
+ * the first dot, or the folder of `tools/X/**`, prefixed `tools:` so a cluster
+ * never collides with a module of the same name.
+ */
+function ownerOf(source) {
+  if (!source.startsWith(`${SRC}/`)) return undefined;
+  const [module, entry, ...rest] = source.slice(SRC.length + 1).split("/");
+  if (module !== "tools") return module;
+  return `tools:${rest.length > 0 ? entry : entry.split(".")[0]}`;
+}
 
 /** Root files of a module that no production file outside it imports. */
 export function findPrivateRootFiles(modules, exemptEntries) {
-  const clusterFolders = new Set(
-    modules.flatMap(({ source }) => {
-      const folder = new RegExp(`^${SRC}/tools/([^/]+)/`).exec(source);
-      return folder ? [folder[1]] : [];
-    }),
-  );
   const outsideImported = new Set();
   for (const { source, dependencies } of modules) {
     if (!isProduction(source)) continue;
     // Only a file under src belongs to a module; an eval script whose path
     // repeats a module's name (evals/ranking) still imports from outside.
-    const owner = source.startsWith(`${SRC}/`)
-      ? source.split("/")[3]
-      : undefined;
+    const owner = ownerOf(source);
     for (const { resolved } of dependencies) {
-      const target = rootFile.exec(resolved);
-      if (target && target[1] !== owner) outsideImported.add(resolved);
+      if (rootFile.test(resolved) && ownerOf(resolved) !== owner) {
+        outsideImported.add(resolved);
+      }
     }
   }
   return modules
@@ -90,32 +88,9 @@ export function findPrivateRootFiles(modules, exemptEntries) {
         isProduction(source) &&
         !EXEMPT_NAME.test(source) &&
         !exemptEntries.has(source) &&
-        !clusterFolders.has(toolsEntry.exec(source)?.[1]) &&
         !outsideImported.has(source),
     )
     .sort();
-}
-
-/** Messages for each way the offender list departs from the baseline. */
-export function compareToBaseline(offenders, baseline, exists) {
-  const known = new Set(baseline);
-  const current = new Set(offenders);
-  const messages = [];
-  for (const file of offenders) {
-    if (known.has(file)) continue;
-    messages.push(
-      `${file}: no production code outside its module imports this root file. Move it into a subfolder of its module, or import it from outside. Never add it to known-private-root-files.json.`,
-    );
-  }
-  for (const file of baseline) {
-    if (current.has(file)) continue;
-    messages.push(
-      exists(file)
-        ? `${file}: listed in known-private-root-files.json but no longer private. Remove the entry.`
-        : `${file}: listed in known-private-root-files.json but the file is gone. Remove the entry.`,
-    );
-  }
-  return messages;
 }
 
 function cruise() {
@@ -145,12 +120,12 @@ function main() {
     readFileSync(path.join(repositoryRoot, "apps/api/package.json"), "utf8"),
   );
   const offenders = findPrivateRootFiles(cruise(), scriptEntries(scripts));
-  const baseline = JSON.parse(readFileSync(baselineFile, "utf8"));
-  const messages = compareToBaseline(offenders, baseline, (file) =>
-    existsSync(path.join(repositoryRoot, file)),
-  );
-  for (const message of messages) console.error(message);
-  if (messages.length > 0) process.exitCode = 1;
+  for (const file of offenders) {
+    console.error(
+      `${file}: no production code outside its module imports this root file. Move it into a subfolder of its module, or import it from outside.`,
+    );
+  }
+  if (offenders.length > 0) process.exitCode = 1;
 }
 
 if (

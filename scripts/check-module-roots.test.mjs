@@ -1,11 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
-  compareToBaseline,
-  findPrivateRootFiles,
-  scriptEntries,
-} from "./check-module-roots.mjs";
+import { findPrivateRootFiles, scriptEntries } from "./check-module-roots.mjs";
 
 const SRC = "apps/api/src";
 const module = (source, ...imports) => ({
@@ -61,18 +57,33 @@ test("exempts wiring, entries, and files a script runs", () => {
   ]);
 });
 
-test("exempts a tools cluster entry that has its folder, not a lone tool file", () => {
+test("inside tools, a root file another cluster imports is interface", () => {
   const graph = [
+    module("tools/wait.ts"),
+    module("tools/tools.feature.ts", "tools/wait.ts", "tools/bash.ts"),
+    module("tools/bash-result.ts"),
+    module("tools/bash.ts", "tools/bash-result.ts"),
+    module("tools/ssh/ssh-bash.ts", "tools/bash-result.ts"),
     module("tools/grep.ts", "tools/grep/page.ts"),
     module("tools/grep/page.ts"),
-    module("tools/wait.ts"),
-    module("a/wait.ts"),
-    module("a/wait/x.ts"),
+    module("tools/search.ts"),
+    module("tools/search.test.ts", "tools/search.ts"),
+    module("tools/native-files.ts"),
+    module("tools/native-files/walk.ts", "tools/native-files.ts"),
   ];
   assert.deepEqual(findPrivateRootFiles(graph, new Set()), [
-    `${SRC}/a/wait.ts`,
-    `${SRC}/tools/wait.ts`,
+    `${SRC}/tools/grep.ts`,
+    `${SRC}/tools/native-files.ts`,
+    `${SRC}/tools/search.ts`,
   ]);
+});
+
+test("a tools cluster never collides with a module of the same name", () => {
+  const graph = [
+    module("ssh/ssh-script.ts"),
+    module("tools/ssh/ssh-bash.ts", "ssh/ssh-script.ts"),
+  ];
+  assert.deepEqual(findPrivateRootFiles(graph, new Set()), []);
 });
 
 test("reads src and dist paths from scripts", () => {
@@ -86,16 +97,4 @@ test("reads src and dist paths from scripts", () => {
     ],
     [`${SRC}/chats/job.cli.ts`, `${SRC}/instance-config/check.contract.ts`],
   );
-});
-
-test("fails a new offender, a fixed entry, and a deleted entry", () => {
-  const messages = compareToBaseline(
-    ["new.ts", "kept.ts"],
-    ["kept.ts", "fixed.ts", "gone.ts"],
-    (file) => file !== "gone.ts",
-  );
-  assert.equal(messages.length, 3);
-  assert.match(messages[0], /^new\.ts: .*subfolder.*Never add it/);
-  assert.match(messages[1], /^fixed\.ts: .*no longer private/);
-  assert.match(messages[2], /^gone\.ts: .*file is gone/);
 });
