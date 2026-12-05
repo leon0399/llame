@@ -30,7 +30,7 @@ import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { ChatLoopService } from './chat-loop.service';
-import { isInflightUniqueViolation } from './inflight-unique-violation';
+import { isInflightUniqueViolation } from './errors/inflight-unique-violation';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import type { MediaDescriptor } from '../media/media-descriptors';
 import { descriptor } from '../media/media-fixtures';

@@ -58,7 +58,7 @@ import {
 import { RunsRepository } from '../runs/runs-repository';
 import { latestDeliverySequence } from '../runs/run-segment-queries';
 import { ModelDomainErrorResponse } from '../models/dto/models.dto';
-import { throwModelDomainError } from './model-domain-error';
+import { throwModelDomainError } from './errors/model-domain-error';
 import {
   ChatListItemResponse,
   ChatMessagesResponse,

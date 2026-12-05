@@ -25,7 +25,7 @@ import {
 import { CurrentUser } from '../auth/auth-context';
 import { ModelDomainErrorResponse } from '../models/dto/models.dto';
 import { ChatDeliveriesService } from './chat-deliveries.service';
-import { throwModelDomainError } from './model-domain-error';
+import { throwModelDomainError } from './errors/model-domain-error';
 import {
   ChangeChatDeliveryDto,
   ChatDeliveriesResponse,

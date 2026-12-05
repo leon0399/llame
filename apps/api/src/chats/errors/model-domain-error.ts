@@ -5,7 +5,7 @@ import {
   EffortNotAvailableError,
   ModelNotAvailableError,
   PermissionModeNotAvailableError,
-} from '../models/models.service';
+} from '../../models/models.service';
 
 /**
  * Same 422 envelope for `ModelNotAvailableError`, `EffortNotAvailableError`,
