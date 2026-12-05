@@ -11,18 +11,6 @@
   ],
   "overrides": [
     {
-      // Eval config parser reads raw JSONC from disk with no schema;
-      // anti-slop's I/O-boundary and typeof rules don't apply here.
-      "files": ["src/search/chat/eval/resolve-eval-backend.ts"],
-      "rules": {
-        "max-lines-per-function": "off",
-        "anti-slop/no-runtime-typeof": "off",
-        "anti-slop/no-unknown-parameters": "off",
-        "anti-slop/forbid-process-env-outside-env-ts": "off",
-        "typescript/no-unsafe-assignment": "off"
-      }
-    },
-    {
       // The opt-in model eval must forward the provider key while forcing its
       // own config path through the production config loader. It is a
       // CommonJS tsx entrypoint, so top-level await is unavailable.
@@ -39,7 +27,6 @@
         "src/chats/chat-deliveries.service.ts",
         "src/chats/chat-loop.service.ts",
         "src/chats/commands/chat-commands.service.ts",
-        "src/chats/chats-repository.ts",
         "src/chats/chats.controller.ts",
         "src/chats/chats.service.ts",
         "src/runs/execution/attempt-context-preparation.service.ts",
@@ -81,11 +68,9 @@
       // Cohesive execution, transaction, SQL, RLS, and fixture flows whose
       // state cannot cross a helper boundary safely.
       "files": [
-        "src/chats/messages-repository.ts",
         "src/compaction/compaction.service.ts",
         "src/db/schema/identity.ts",
         "src/runs/execution/attempt-context-preparation.service.ts",
-        "src/runs/execution/attempt-git-observation.service.ts",
         "src/runs/execution/attempt-instruction-files.service.ts",
         "src/runs/execution/attempt-skill-activation.service.ts",
         "src/runs/execution/attempt-staged-context.service.ts",
