@@ -5,17 +5,17 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { type ChatJob } from '../db/schema';
+import { type ChatJob } from '../../db/schema';
 import {
   TenantDbService,
   type Db,
   type TenantRunner,
-} from '../db/tenant-db.service';
-import { retryRunTransaction } from '../runs/run-transaction';
-import { notifyRunControl } from '../runs/run-control';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ArtifactsRepository } from '../tools/artifacts';
-import { ChatsRepository } from './chats-repository';
+} from '../../db/tenant-db.service';
+import { retryRunTransaction } from '../../runs/run-transaction';
+import { notifyRunControl } from '../../runs/run-control';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { ArtifactsRepository } from '../../tools/artifacts';
+import { ChatsRepository } from '../chats-repository';
 
 /** The most of one output a response carries: its last 64 KiB. */
 export const JOB_OUTPUT_RESPONSE_BYTES = 64 * 1024;

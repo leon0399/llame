@@ -1,17 +1,17 @@
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Chat, type ChatJob } from '../db/schema';
-import { type TenantRunner } from '../db/tenant-db.service';
-import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { ArtifactsRepository } from '../tools/artifacts';
+import { type Chat, type ChatJob } from '../../db/schema';
+import { type TenantRunner } from '../../db/tenant-db.service';
+import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
+import { ArtifactsRepository } from '../../tools/artifacts';
 import {
   ChatJobsService,
   JOB_OUTPUT_RESPONSE_BYTES,
   type ChatJobOutput,
   type ChatJobOutputPart,
 } from './chat-jobs.service';
-import { ChatsRepository } from './chats-repository';
+import { ChatsRepository } from '../chats-repository';
 
 const CHAT = 'chat-1';
 const USER = 'owner-1';

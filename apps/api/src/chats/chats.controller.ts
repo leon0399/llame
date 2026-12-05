@@ -45,7 +45,7 @@ import {
   type ChatMessageStream,
 } from './sending/chat-loop.service';
 import { FollowUpAdmissionService } from './follow-up/follow-up-admission.service';
-import { ChatJobsService } from './chat-jobs.service';
+import { ChatJobsService } from './inspection/chat-jobs.service';
 import { FollowUpRunBodyPipe } from './follow-up/follow-up-run-body.pipe';
 import {
   ContinueFollowUpRunDto,

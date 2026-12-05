@@ -11,15 +11,15 @@ import { join } from 'node:path';
 
 import { NotFoundException } from '@nestjs/common';
 
-import { type Chat } from '../db/schema';
-import { GitSnapshotService } from '../git-state/git-snapshot.service';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
+import { type Chat } from '../../db/schema';
+import { GitSnapshotService } from '../../git-state/git-snapshot.service';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
 import {
   createProtocolPeer,
   type ProtocolPeerOptions,
-} from '../testing/machine-protocol-peer';
-import { machineFilesConnector } from '../testing/machine-files-peer';
+} from '../../testing/machine-protocol-peer';
+import { machineFilesConnector } from '../../testing/machine-files-peer';
 import { ChatGitStateService } from './chat-git-state.service';
 
 for (const name of execFileSync('git', ['rev-parse', '--local-env-vars'])

@@ -3,7 +3,7 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 import { z } from 'zod';
 
 import { ChatJobsController } from './chat-jobs.controller';
-import { ChatJobsService } from './chat-jobs.service';
+import { ChatJobsService } from './inspection/chat-jobs.service';
 
 const OUTPUT_PATH = '/api/v1/chats/{chatId}/jobs/{jobId}/output';
 

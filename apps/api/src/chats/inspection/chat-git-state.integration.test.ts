@@ -20,22 +20,22 @@ import { Test } from '@nestjs/testing';
 import postgres, { type Sql } from 'postgres';
 import request from 'supertest';
 
-import { AppModule } from '../app.module';
-import { configureApp } from '../app.setup';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { startLocalDaemon, type LocalDaemon } from '../testing/local-daemon';
-import { DEFAULT_LOCAL_MACHINE_NAME } from '../testing/local-machine';
-import { ModelsService } from '../models/models.service';
-import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
+import { AppModule } from '../../app.module';
+import { configureApp } from '../../app.setup';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { startLocalDaemon, type LocalDaemon } from '../../testing/local-daemon';
+import { DEFAULT_LOCAL_MACHINE_NAME } from '../../testing/local-machine';
+import { ModelsService } from '../../models/models.service';
+import { CanonicalSearchCoverageService } from '../../search/canonical-search-activation.service';
 import {
   FakeModelsService,
   cookieOf,
   expectRegisteredUserId,
-} from '../testing/support';
+} from '../../testing/support';
 
 for (const name of execFileSync('git', ['rev-parse', '--local-env-vars'])
   .toString()

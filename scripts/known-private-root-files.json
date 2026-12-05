@@ -1,7 +1,5 @@
 [
   "apps/api/src/auth/sessions.repository.ts",
-  "apps/api/src/chats/chat-git-state.service.ts",
-  "apps/api/src/chats/chat-jobs.service.ts",
   "apps/api/src/credential-store/credential-cipher.ts",
   "apps/api/src/credential-store/stored-credential.repository.ts",
   "apps/api/src/db/columns.ts",

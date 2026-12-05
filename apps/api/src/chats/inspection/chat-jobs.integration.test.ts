@@ -13,34 +13,34 @@ import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { z } from 'zod';
 
-import { AppModule } from '../app.module';
-import { configureApp } from '../app.setup';
+import { AppModule } from '../../app.module';
+import { configureApp } from '../../app.setup';
 
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService } from '../../db/tenant-db.service';
 import {
   ChatJobsRepository,
   type NewChatJob,
-} from '../jobs/chat-jobs.repository';
+} from '../../jobs/chat-jobs.repository';
 import {
   LIVE_RECORD_LOADER,
   type LiveRecordLoader,
-} from '../live/live-record-loader';
-import { ModelsService } from '../models/models.service';
-import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
-import { newChatJob } from '../testing/chat-job-rows';
+} from '../../live/live-record-loader';
+import { ModelsService } from '../../models/models.service';
+import { CanonicalSearchCoverageService } from '../../search/canonical-search-activation.service';
+import { newChatJob } from '../../testing/chat-job-rows';
 import {
   FakeModelsService,
   cookieOf,
   expectRegisteredUserId,
-} from '../testing/support';
-import { ChatsRepository } from './chats-repository';
-import { settleBashJob } from '../jobs/bash-job-store';
-import { jobArtifactLocatorOf } from '../jobs/job-locator';
-import { ArtifactsRepository } from '../tools/artifacts';
+} from '../../testing/support';
+import { ChatsRepository } from '../chats-repository';
+import { settleBashJob } from '../../jobs/bash-job-store';
+import { jobArtifactLocatorOf } from '../../jobs/job-locator';
+import { ArtifactsRepository } from '../../tools/artifacts';
 import {
   commitArtifactInTransaction,
   reserveArtifactSeq,
-} from '../tools/artifacts';
+} from '../../tools/artifacts';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

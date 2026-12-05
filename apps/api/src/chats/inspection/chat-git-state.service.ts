@@ -1,11 +1,14 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 
-import { observeWorkspaceRoot } from '../git-state/git-observe-root';
-import { GitSnapshotService } from '../git-state/git-snapshot.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
-import { ExecutorGit } from '../machines/executor-git.service';
-import { ChatsService } from './management/chats.service';
-import { toGitStateResponse, type GitStateResponse } from './dto/git-state.dto';
+import { observeWorkspaceRoot } from '../../git-state/git-observe-root';
+import { GitSnapshotService } from '../../git-state/git-snapshot.service';
+import { ExecutorGitError } from '../../machines/executor-git-error';
+import { ExecutorGit } from '../../machines/executor-git.service';
+import { ChatsService } from '../management/chats.service';
+import {
+  toGitStateResponse,
+  type GitStateResponse,
+} from '../dto/git-state.dto';
 
 /**
  * The owner's live git state of a Chat's Workspace root (design D10). The
