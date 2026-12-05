@@ -246,6 +246,11 @@ to answer for the name gets `machine_identity_mismatch`. Set
 
 ## Upgrading
 
+Deploy the installation and Machine daemon from the same release when the
+Machine protocol changes. Replace any separately installed remote daemon as
+part of that rollout. If you roll back, restore the matching installation and
+daemon together.
+
 The Machine daemon must report the protocol version in
 `packages/machine-protocol/proto/protocol.json` for the hub release you run.
 A daemon with another version shows as "update required" until you replace

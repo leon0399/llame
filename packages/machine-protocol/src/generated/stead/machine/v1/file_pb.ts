@@ -12,7 +12,117 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file stead/machine/v1/file.proto.
  */
 export const file_stead_machine_v1_file: GenFile = /*@__PURE__*/
-  fileDesc("ChtzdGVhZC9tYWNoaW5lL3YxL2ZpbGUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiwwIKBUVudHJ5EgwKBG5hbWUYASABKAkSKQoEa2luZBgCIAEoDjIbLnN0ZWFkLm1hY2hpbmUudjEuRW50cnlLaW5kEhEKBHNpemUYAyABKARIAIgBARI0Cgttb2RpZmllZF9hdBgEIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBIAYgBARIYCgtsaW5rX3RhcmdldBgFIAEoCUgCiAEBEjUKC3RhcmdldF9raW5kGAYgASgOMhsuc3RlYWQubWFjaGluZS52MS5FbnRyeUtpbmRIA4gBARIbCg5jYW5vbmljYWxfcGF0aBgHIAEoCUgEiAEBQgcKBV9zaXplQg4KDF9tb2RpZmllZF9hdEIOCgxfbGlua190YXJnZXRCDgoMX3RhcmdldF9raW5kQhEKD19jYW5vbmljYWxfcGF0aCKZAQoLRmlsZUZhaWx1cmUSMwoGcmVhc29uGAEgASgOMiMuc3RlYWQubWFjaGluZS52MS5GaWxlRmFpbHVyZVJlYXNvbhIPCgdtZXNzYWdlGAIgASgJEjkKDmFtYmlndW91c190ZXh0GAMgASgLMh8uc3RlYWQubWFjaGluZS52MS5BbWJpZ3VvdXNUZXh0SABCCQoHZGV0YWlscyJRCg1BbWJpZ3VvdXNUZXh0Eg0KBWNvdW50GAEgASgNEjEKC29jY3VycmVuY2VzGAIgAygLMhwuc3RlYWQubWFjaGluZS52MS5PY2N1cnJlbmNlIisKCk9jY3VycmVuY2USDAoEbGluZRgBIAEoDRIPCgdleGNlcnB0GAIgAygJIh8KD0dldEVudHJ5UmVxdWVzdBIMCgRwYXRoGAEgASgJIqgBChBHZXRFbnRyeVJlc3BvbnNlEigKBWVudHJ5GAEgASgLMhcuc3RlYWQubWFjaGluZS52MS5FbnRyeUgAEjAKB2ZhaWx1cmUYAiABKAsyHS5zdGVhZC5tYWNoaW5lLnYxLkZpbGVGYWlsdXJlSAASGwoOY2Fub25pY2FsX3BhdGgYAyABKAlIAYgBAUIICgZyZXN1bHRCEQoPX2Nhbm9uaWNhbF9wYXRoIkMKFExpc3REaXJlY3RvcnlSZXF1ZXN0EgwKBHBhdGgYASABKAkSDgoGb2Zmc2V0GAIgASgNEg0KBWxpbWl0GAMgASgNIoUBChVMaXN0RGlyZWN0b3J5UmVzcG9uc2USMAoJZGlyZWN0b3J5GAEgASgLMhsuc3RlYWQubWFjaGluZS52MS5EaXJlY3RvcnlIABIwCgdmYWlsdXJlGAIgASgLMh0uc3RlYWQubWFjaGluZS52MS5GaWxlRmFpbHVyZUgAQggKBnJlc3VsdCJECglEaXJlY3RvcnkSKAoHZW50cmllcxgBIAMoCzIXLnN0ZWFkLm1hY2hpbmUudjEuRW50cnkSDQoFdG90YWwYAiABKA0iPwoQUmVhZEJ5dGVzUmVxdWVzdBIMCgRwYXRoGAEgASgJEg4KBm9mZnNldBgCIAEoBBINCgVsaW1pdBgDIAEoBCJwChFSZWFkQnl0ZXNSZXNwb25zZRIOCgRzaXplGAEgASgESAASDwoFY2h1bmsYAiABKAxIABIwCgdmYWlsdXJlGAMgASgLMh0uc3RlYWQubWFjaGluZS52MS5GaWxlRmFpbHVyZUgAQggKBnJlc3VsdCJWChBSZWFkTGluZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSEgoKc3RhcnRfbGluZRgCIAEoDRINCgVsaW1pdBgDIAEoDRIRCgltYXhfYnl0ZXMYBCABKAQieQoRUmVhZExpbmVzUmVzcG9uc2USKAoFbGluZXMYASABKAsyFy5zdGVhZC5tYWNoaW5lLnYxLkxpbmVzSAASMAoHZmFpbHVyZRgCIAEoCzIdLnN0ZWFkLm1hY2hpbmUudjEuRmlsZUZhaWx1cmVIAEIICgZyZXN1bHQiZgoFTGluZXMSDQoFbGluZXMYASADKAkSEgoKc3RhcnRfbGluZRgCIAEoDRISCgpsaW5lX2NvdW50GAMgASgNEhEKCXRydW5jYXRlZBgEIAEoCBITCgtsaW5lX2VuZGluZxgFIAEoCSKIAQoQV3JpdGVGaWxlUmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSDwoHY29udGVudBgDIAEoDBIpCgRtb2RlGAQgASgOMhsuc3RlYWQubWFjaGluZS52MS5Xcml0ZU1vZGUSFgoOY3JlYXRlX3BhcmVudHMYBSABKAgifQoRV3JpdGVGaWxlUmVzcG9uc2USLAoHd3JpdHRlbhgBIAEoCzIZLnN0ZWFkLm1hY2hpbmUudjEuV3JpdHRlbkgAEjAKB2ZhaWx1cmUYAiABKAsyHS5zdGVhZC5tYWNoaW5lLnYxLkZpbGVGYWlsdXJlSABCCAoGcmVzdWx0IigKB1dyaXR0ZW4SDwoHY3JlYXRlZBgBIAEoCBIMCgRzaXplGAIgASgEIloKElJlcGxhY2VUZXh0UmVxdWVzdBISCgpyZXF1ZXN0X2lkGAEgASgJEgwKBHBhdGgYAiABKAkSEAoIb2xkX3RleHQYAyABKAkSEAoIbmV3X3RleHQYBCABKAkigQEKE1JlcGxhY2VUZXh0UmVzcG9uc2USLgoIcmVwbGFjZWQYASABKAsyGi5zdGVhZC5tYWNoaW5lLnYxLlJlcGxhY2VkSAASMAoHZmFpbHVyZRgCIAEoCzIdLnN0ZWFkLm1hY2hpbmUudjEuRmlsZUZhaWx1cmVIAEIICgZyZXN1bHQiMgoIUmVwbGFjZWQSEgoKc3RhcnRfbGluZRgBIAEoDRISCgpsaW5lX2NvdW50GAIgASgNIo0CChJTZWFyY2hGaWxlc1JlcXVlc3QSDAoEcGF0aBgBIAEoCRIMCgRnbG9iGAIgASgJEhAKCHBhdHRlcm5zGAMgAygJEg8KB2xpdGVyYWwYBCABKAgSEwoLaWdub3JlX2Nhc2UYBSABKAgSFQoNY29udGV4dF9saW5lcxgGIAEoDRIcChRyZXNwZWN0X2lnbm9yZV9maWxlcxgHIAEoCBI0CgVhZnRlchgIIAEoCzIgLnN0ZWFkLm1hY2hpbmUudjEuU2VhcmNoUG9zaXRpb25IAIgBARIuCgZib3VuZHMYCSABKAsyHi5zdGVhZC5tYWNoaW5lLnYxLlNlYXJjaEJvdW5kc0IICgZfYWZ0ZXIiVgoOU2VhcmNoUG9zaXRpb24SDAoEcGF0aBgBIAEoCRIMCgRsaW5lGAIgASgNEhgKC2J5dGVfb2Zmc2V0GAMgASgESACIAQFCDgoMX2J5dGVfb2Zmc2V0IpQBCgxTZWFyY2hCb3VuZHMSEgoFZmlsZXMYASABKA1IAIgBARISCgVieXRlcxgCIAEoBEgBiAEBEhcKCmZpbGVfYnl0ZXMYAyABKARIAogBARIUCgdtYXRjaGVzGAQgASgNSAOIAQFCCAoGX2ZpbGVzQggKBl9ieXRlc0INCgtfZmlsZV9ieXRlc0IKCghfbWF0Y2hlcyLUAQoTU2VhcmNoRmlsZXNSZXNwb25zZRIoCgVtYXRjaBgBIAEoCzIXLnN0ZWFkLm1hY2hpbmUudjEuTWF0Y2hIABIsCgdza2lwcGVkGAIgASgLMhkuc3RlYWQubWFjaGluZS52MS5Ta2lwcGVkSAASKgoDZW5kGAMgASgLMhsuc3RlYWQubWFjaGluZS52MS5TZWFyY2hFbmRIABIwCgdmYWlsdXJlGAQgASgLMh0uc3RlYWQubWFjaGluZS52MS5GaWxlRmFpbHVyZUgAQgcKBWV2ZW50IkoKBU1hdGNoEgwKBHBhdGgYASABKAkSDAoEbGluZRgCIAEoDRIlCgVsaW5lcxgDIAMoCzIWLnN0ZWFkLm1hY2hpbmUudjEuTGluZSJLCgRMaW5lEg4KBm51bWJlchgBIAEoDRIMCgR0ZXh0GAIgASgJEiUKBXNwYW5zGAMgAygLMhYuc3RlYWQubWFjaGluZS52MS5TcGFuIiIKBFNwYW4SDQoFc3RhcnQYASABKA0SCwoDZW5kGAIgASgNIkUKB1NraXBwZWQSDAoEcGF0aBgBIAEoCRIsCgZyZWFzb24YAiABKA4yHC5zdGVhZC5tYWNoaW5lLnYxLlNraXBSZWFzb24irAEKCVNlYXJjaEVuZBIqCgRzdG9wGAEgASgOMhwuc3RlYWQubWFjaGluZS52MS5TZWFyY2hTdG9wEjcKCHBvc2l0aW9uGAIgASgLMiAuc3RlYWQubWFjaGluZS52MS5TZWFyY2hQb3NpdGlvbkgAiAEBEg0KBWZpbGVzGAMgASgNEg0KBWJ5dGVzGAQgASgEEg8KB21hdGNoZXMYBSABKA1CCwoJX3Bvc2l0aW9uKoUBCglFbnRyeUtpbmQSGgoWRU5UUllfS0lORF9VTlNQRUNJRklFRBAAEhMKD0VOVFJZX0tJTkRfRklMRRABEhgKFEVOVFJZX0tJTkRfRElSRUNUT1JZEAISFgoSRU5UUllfS0lORF9TWU1MSU5LEAMSFQoQRU5UUllfS0lORF9PVEhFUhD/ASq0AwoRRmlsZUZhaWx1cmVSZWFzb24SIwofRklMRV9GQUlMVVJFX1JFQVNPTl9VTlNQRUNJRklFRBAAEiEKHUZJTEVfRkFJTFVSRV9SRUFTT05fTk9UX0ZPVU5EEAESIgoeRklMRV9GQUlMVVJFX1JFQVNPTl9XUk9OR19LSU5EEAISIAocRklMRV9GQUlMVVJFX1JFQVNPTl9OT1RfVVRGOBADEiYKIkZJTEVfRkFJTFVSRV9SRUFTT05fQUxSRUFEWV9FWElTVFMQBBImCiJGSUxFX0ZBSUxVUkVfUkVBU09OX1RFWFRfTk9UX0ZPVU5EEAUSJgoiRklMRV9GQUlMVVJFX1JFQVNPTl9URVhUX0FNQklHVU9VUxAGEicKI0ZJTEVfRkFJTFVSRV9SRUFTT05fT1VUQ09NRV9VTktOT1dOEAcSKwonRklMRV9GQUlMVVJFX1JFQVNPTl9ESVJFQ1RPUllfVE9PX0xBUkdFEAgSJgoiRklMRV9GQUlMVVJFX1JFQVNPTl9GSUxFX1RPT19MQVJHRRAJEhsKFkZJTEVfRkFJTFVSRV9SRUFTT05fSU8Q/wEqeAoJV3JpdGVNb2RlEhoKFldSSVRFX01PREVfVU5TUEVDSUZJRUQQABIVChFXUklURV9NT0RFX0NSRUFURRABEhYKEldSSVRFX01PREVfUkVQTEFDRRACEiAKHFdSSVRFX01PREVfQ1JFQVRFX09SX1JFUExBQ0UQAyrEAQoKU2tpcFJlYXNvbhIbChdTS0lQX1JFQVNPTl9VTlNQRUNJRklFRBAAEhYKElNLSVBfUkVBU09OX0JJTkFSWRABEhgKFFNLSVBfUkVBU09OX05PVF9VVEY4EAISGQoVU0tJUF9SRUFTT05fVE9PX0xBUkdFEAMSGgoWU0tJUF9SRUFTT05fVU5SRUFEQUJMRRAEEhcKE1NLSVBfUkVBU09OX1NZTUxJTksQBRIXChNTS0lQX1JFQVNPTl9JR05PUkVEEAYqpAEKClNlYXJjaFN0b3ASGwoXU0VBUkNIX1NUT1BfVU5TUEVDSUZJRUQQABIYChRTRUFSQ0hfU1RPUF9DT01QTEVURRABEhUKEVNFQVJDSF9TVE9QX0ZJTEVTEAISFQoRU0VBUkNIX1NUT1BfQllURVMQAxIXChNTRUFSQ0hfU1RPUF9NQVRDSEVTEAQSGAoUU0VBUkNIX1NUT1BfREVBRExJTkUQBTKdBQoLRmlsZVNlcnZpY2USVgoIR2V0RW50cnkSIS5zdGVhZC5tYWNoaW5lLnYxLkdldEVudHJ5UmVxdWVzdBoiLnN0ZWFkLm1hY2hpbmUudjEuR2V0RW50cnlSZXNwb25zZSIDkAIBEmUKDUxpc3REaXJlY3RvcnkSJi5zdGVhZC5tYWNoaW5lLnYxLkxpc3REaXJlY3RvcnlSZXF1ZXN0Gicuc3RlYWQubWFjaGluZS52MS5MaXN0RGlyZWN0b3J5UmVzcG9uc2UiA5ACARJbCglSZWFkQnl0ZXMSIi5zdGVhZC5tYWNoaW5lLnYxLlJlYWRCeXRlc1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLlJlYWRCeXRlc1Jlc3BvbnNlIgOQAgEwARJZCglSZWFkTGluZXMSIi5zdGVhZC5tYWNoaW5lLnYxLlJlYWRMaW5lc1JlcXVlc3QaIy5zdGVhZC5tYWNoaW5lLnYxLlJlYWRMaW5lc1Jlc3BvbnNlIgOQAgESVgoJV3JpdGVGaWxlEiIuc3RlYWQubWFjaGluZS52MS5Xcml0ZUZpbGVSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5Xcml0ZUZpbGVSZXNwb25zZSIAElwKC1JlcGxhY2VUZXh0EiQuc3RlYWQubWFjaGluZS52MS5SZXBsYWNlVGV4dFJlcXVlc3QaJS5zdGVhZC5tYWNoaW5lLnYxLlJlcGxhY2VUZXh0UmVzcG9uc2UiABJhCgtTZWFyY2hGaWxlcxIkLnN0ZWFkLm1hY2hpbmUudjEuU2VhcmNoRmlsZXNSZXF1ZXN0GiUuc3RlYWQubWFjaGluZS52MS5TZWFyY2hGaWxlc1Jlc3BvbnNlIgOQAgEwAWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("ChtzdGVhZC9tYWNoaW5lL3YxL2ZpbGUucHJvdG8SEHN0ZWFkLm1hY2hpbmUudjEiRwoQRmluZFBhdGhzUmVxdWVzdBIMCgRwYXRoGAEgASgJEg8KB3BhdHRlcm4YAiABKAkSFAoMZW50cnlfYnVkZ2V0GAMgASgNIkoKCVBhdGhNYXRjaBISCgpjb21wb25lbnRzGAEgAygJEikKBGtpbmQYAiABKA4yGy5zdGVhZC5tYWNoaW5lLnYxLkVudHJ5S2luZCJVCgtQYXRoV2Fsa0VuZBIsCgRzdG9wGAEgASgOMh4uc3RlYWQubWFjaGluZS52MS5QYXRoV2Fsa1N0b3ASGAoQZW50cmllc19leGFtaW5lZBgCIAEoDSJ4ChFGaW5kUGF0aHNSZXNwb25zZRIsCgVtYXRjaBgBIAEoCzIbLnN0ZWFkLm1hY2hpbmUudjEuUGF0aE1hdGNoSAASLAoDZW5kGAIgASgLMh0uc3RlYWQubWFjaGluZS52MS5QYXRoV2Fsa0VuZEgAQgcKBWV2ZW50IsMCCgVFbnRyeRIMCgRuYW1lGAEgASgJEikKBGtpbmQYAiABKA4yGy5zdGVhZC5tYWNoaW5lLnYxLkVudHJ5S2luZBIRCgRzaXplGAMgASgESACIAQESNAoLbW9kaWZpZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSAGIAQESGAoLbGlua190YXJnZXQYBSABKAlIAogBARI1Cgt0YXJnZXRfa2luZBgGIAEoDjIbLnN0ZWFkLm1hY2hpbmUudjEuRW50cnlLaW5kSAOIAQESGwoOY2Fub25pY2FsX3BhdGgYByABKAlIBIgBAUIHCgVfc2l6ZUIOCgxfbW9kaWZpZWRfYXRCDgoMX2xpbmtfdGFyZ2V0Qg4KDF90YXJnZXRfa2luZEIRCg9fY2Fub25pY2FsX3BhdGgimQEKC0ZpbGVGYWlsdXJlEjMKBnJlYXNvbhgBIAEoDjIjLnN0ZWFkLm1hY2hpbmUudjEuRmlsZUZhaWx1cmVSZWFzb24SDwoHbWVzc2FnZRgCIAEoCRI5Cg5hbWJpZ3VvdXNfdGV4dBgDIAEoCzIfLnN0ZWFkLm1hY2hpbmUudjEuQW1iaWd1b3VzVGV4dEgAQgkKB2RldGFpbHMiUQoNQW1iaWd1b3VzVGV4dBINCgVjb3VudBgBIAEoDRIxCgtvY2N1cnJlbmNlcxgCIAMoCzIcLnN0ZWFkLm1hY2hpbmUudjEuT2NjdXJyZW5jZSIrCgpPY2N1cnJlbmNlEgwKBGxpbmUYASABKA0SDwoHZXhjZXJwdBgCIAMoCSIfCg9HZXRFbnRyeVJlcXVlc3QSDAoEcGF0aBgBIAEoCSKoAQoQR2V0RW50cnlSZXNwb25zZRIoCgVlbnRyeRgBIAEoCzIXLnN0ZWFkLm1hY2hpbmUudjEuRW50cnlIABIwCgdmYWlsdXJlGAIgASgLMh0uc3RlYWQubWFjaGluZS52MS5GaWxlRmFpbHVyZUgAEhsKDmNhbm9uaWNhbF9wYXRoGAMgASgJSAGIAQFCCAoGcmVzdWx0QhEKD19jYW5vbmljYWxfcGF0aCJDChRMaXN0RGlyZWN0b3J5UmVxdWVzdBIMCgRwYXRoGAEgASgJEg4KBm9mZnNldBgCIAEoDRINCgVsaW1pdBgDIAEoDSKFAQoVTGlzdERpcmVjdG9yeVJlc3BvbnNlEjAKCWRpcmVjdG9yeRgBIAEoCzIbLnN0ZWFkLm1hY2hpbmUudjEuRGlyZWN0b3J5SAASMAoHZmFpbHVyZRgCIAEoCzIdLnN0ZWFkLm1hY2hpbmUudjEuRmlsZUZhaWx1cmVIAEIICgZyZXN1bHQiRAoJRGlyZWN0b3J5EigKB2VudHJpZXMYASADKAsyFy5zdGVhZC5tYWNoaW5lLnYxLkVudHJ5Eg0KBXRvdGFsGAIgASgNIj8KEFJlYWRCeXRlc1JlcXVlc3QSDAoEcGF0aBgBIAEoCRIOCgZvZmZzZXQYAiABKAQSDQoFbGltaXQYAyABKAQicAoRUmVhZEJ5dGVzUmVzcG9uc2USDgoEc2l6ZRgBIAEoBEgAEg8KBWNodW5rGAIgASgMSAASMAoHZmFpbHVyZRgDIAEoCzIdLnN0ZWFkLm1hY2hpbmUudjEuRmlsZUZhaWx1cmVIAEIICgZyZXN1bHQiVgoQUmVhZExpbmVzUmVxdWVzdBIMCgRwYXRoGAEgASgJEhIKCnN0YXJ0X2xpbmUYAiABKA0SDQoFbGltaXQYAyABKA0SEQoJbWF4X2J5dGVzGAQgASgEInkKEVJlYWRMaW5lc1Jlc3BvbnNlEigKBWxpbmVzGAEgASgLMhcuc3RlYWQubWFjaGluZS52MS5MaW5lc0gAEjAKB2ZhaWx1cmUYAiABKAsyHS5zdGVhZC5tYWNoaW5lLnYxLkZpbGVGYWlsdXJlSABCCAoGcmVzdWx0ImYKBUxpbmVzEg0KBWxpbmVzGAEgAygJEhIKCnN0YXJ0X2xpbmUYAiABKA0SEgoKbGluZV9jb3VudBgDIAEoDRIRCgl0cnVuY2F0ZWQYBCABKAgSEwoLbGluZV9lbmRpbmcYBSABKAkiiAEKEFdyaXRlRmlsZVJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEg8KB2NvbnRlbnQYAyABKAwSKQoEbW9kZRgEIAEoDjIbLnN0ZWFkLm1hY2hpbmUudjEuV3JpdGVNb2RlEhYKDmNyZWF0ZV9wYXJlbnRzGAUgASgIIn0KEVdyaXRlRmlsZVJlc3BvbnNlEiwKB3dyaXR0ZW4YASABKAsyGS5zdGVhZC5tYWNoaW5lLnYxLldyaXR0ZW5IABIwCgdmYWlsdXJlGAIgASgLMh0uc3RlYWQubWFjaGluZS52MS5GaWxlRmFpbHVyZUgAQggKBnJlc3VsdCIoCgdXcml0dGVuEg8KB2NyZWF0ZWQYASABKAgSDAoEc2l6ZRgCIAEoBCJaChJSZXBsYWNlVGV4dFJlcXVlc3QSEgoKcmVxdWVzdF9pZBgBIAEoCRIMCgRwYXRoGAIgASgJEhAKCG9sZF90ZXh0GAMgASgJEhAKCG5ld190ZXh0GAQgASgJIoEBChNSZXBsYWNlVGV4dFJlc3BvbnNlEi4KCHJlcGxhY2VkGAEgASgLMhouc3RlYWQubWFjaGluZS52MS5SZXBsYWNlZEgAEjAKB2ZhaWx1cmUYAiABKAsyHS5zdGVhZC5tYWNoaW5lLnYxLkZpbGVGYWlsdXJlSABCCAoGcmVzdWx0IjIKCFJlcGxhY2VkEhIKCnN0YXJ0X2xpbmUYASABKA0SEgoKbGluZV9jb3VudBgCIAEoDSKNAgoSU2VhcmNoRmlsZXNSZXF1ZXN0EgwKBHBhdGgYASABKAkSDAoEZ2xvYhgCIAEoCRIQCghwYXR0ZXJucxgDIAMoCRIPCgdsaXRlcmFsGAQgASgIEhMKC2lnbm9yZV9jYXNlGAUgASgIEhUKDWNvbnRleHRfbGluZXMYBiABKA0SHAoUcmVzcGVjdF9pZ25vcmVfZmlsZXMYByABKAgSNAoFYWZ0ZXIYCCABKAsyIC5zdGVhZC5tYWNoaW5lLnYxLlNlYXJjaFBvc2l0aW9uSACIAQESLgoGYm91bmRzGAkgASgLMh4uc3RlYWQubWFjaGluZS52MS5TZWFyY2hCb3VuZHNCCAoGX2FmdGVyIlYKDlNlYXJjaFBvc2l0aW9uEgwKBHBhdGgYASABKAkSDAoEbGluZRgCIAEoDRIYCgtieXRlX29mZnNldBgDIAEoBEgAiAEBQg4KDF9ieXRlX29mZnNldCKUAQoMU2VhcmNoQm91bmRzEhIKBWZpbGVzGAEgASgNSACIAQESEgoFYnl0ZXMYAiABKARIAYgBARIXCgpmaWxlX2J5dGVzGAMgASgESAKIAQESFAoHbWF0Y2hlcxgEIAEoDUgDiAEBQggKBl9maWxlc0IICgZfYnl0ZXNCDQoLX2ZpbGVfYnl0ZXNCCgoIX21hdGNoZXMi1AEKE1NlYXJjaEZpbGVzUmVzcG9uc2USKAoFbWF0Y2gYASABKAsyFy5zdGVhZC5tYWNoaW5lLnYxLk1hdGNoSAASLAoHc2tpcHBlZBgCIAEoCzIZLnN0ZWFkLm1hY2hpbmUudjEuU2tpcHBlZEgAEioKA2VuZBgDIAEoCzIbLnN0ZWFkLm1hY2hpbmUudjEuU2VhcmNoRW5kSAASMAoHZmFpbHVyZRgEIAEoCzIdLnN0ZWFkLm1hY2hpbmUudjEuRmlsZUZhaWx1cmVIAEIHCgVldmVudCJKCgVNYXRjaBIMCgRwYXRoGAEgASgJEgwKBGxpbmUYAiABKA0SJQoFbGluZXMYAyADKAsyFi5zdGVhZC5tYWNoaW5lLnYxLkxpbmUiSwoETGluZRIOCgZudW1iZXIYASABKA0SDAoEdGV4dBgCIAEoCRIlCgVzcGFucxgDIAMoCzIWLnN0ZWFkLm1hY2hpbmUudjEuU3BhbiIiCgRTcGFuEg0KBXN0YXJ0GAEgASgNEgsKA2VuZBgCIAEoDSJFCgdTa2lwcGVkEgwKBHBhdGgYASABKAkSLAoGcmVhc29uGAIgASgOMhwuc3RlYWQubWFjaGluZS52MS5Ta2lwUmVhc29uIqwBCglTZWFyY2hFbmQSKgoEc3RvcBgBIAEoDjIcLnN0ZWFkLm1hY2hpbmUudjEuU2VhcmNoU3RvcBI3Cghwb3NpdGlvbhgCIAEoCzIgLnN0ZWFkLm1hY2hpbmUudjEuU2VhcmNoUG9zaXRpb25IAIgBARINCgVmaWxlcxgDIAEoDRINCgVieXRlcxgEIAEoBBIPCgdtYXRjaGVzGAUgASgNQgsKCV9wb3NpdGlvbiqfAQoMUGF0aFdhbGtTdG9wEh4KGlBBVEhfV0FMS19TVE9QX1VOU1BFQ0lGSUVEEAASGwoXUEFUSF9XQUxLX1NUT1BfQ09NUExFVEUQARIeChpQQVRIX1dBTEtfU1RPUF9FTlRSWV9CT1VORBACEhsKF1BBVEhfV0FMS19TVE9QX0RFQURMSU5FEAMSFQoRUEFUSF9XQUxLX1NUT1BfSU8QBCqFAQoJRW50cnlLaW5kEhoKFkVOVFJZX0tJTkRfVU5TUEVDSUZJRUQQABITCg9FTlRSWV9LSU5EX0ZJTEUQARIYChRFTlRSWV9LSU5EX0RJUkVDVE9SWRACEhYKEkVOVFJZX0tJTkRfU1lNTElOSxADEhUKEEVOVFJZX0tJTkRfT1RIRVIQ/wEqtAMKEUZpbGVGYWlsdXJlUmVhc29uEiMKH0ZJTEVfRkFJTFVSRV9SRUFTT05fVU5TUEVDSUZJRUQQABIhCh1GSUxFX0ZBSUxVUkVfUkVBU09OX05PVF9GT1VORBABEiIKHkZJTEVfRkFJTFVSRV9SRUFTT05fV1JPTkdfS0lORBACEiAKHEZJTEVfRkFJTFVSRV9SRUFTT05fTk9UX1VURjgQAxImCiJGSUxFX0ZBSUxVUkVfUkVBU09OX0FMUkVBRFlfRVhJU1RTEAQSJgoiRklMRV9GQUlMVVJFX1JFQVNPTl9URVhUX05PVF9GT1VORBAFEiYKIkZJTEVfRkFJTFVSRV9SRUFTT05fVEVYVF9BTUJJR1VPVVMQBhInCiNGSUxFX0ZBSUxVUkVfUkVBU09OX09VVENPTUVfVU5LTk9XThAHEisKJ0ZJTEVfRkFJTFVSRV9SRUFTT05fRElSRUNUT1JZX1RPT19MQVJHRRAIEiYKIkZJTEVfRkFJTFVSRV9SRUFTT05fRklMRV9UT09fTEFSR0UQCRIbChZGSUxFX0ZBSUxVUkVfUkVBU09OX0lPEP8BKngKCVdyaXRlTW9kZRIaChZXUklURV9NT0RFX1VOU1BFQ0lGSUVEEAASFQoRV1JJVEVfTU9ERV9DUkVBVEUQARIWChJXUklURV9NT0RFX1JFUExBQ0UQAhIgChxXUklURV9NT0RFX0NSRUFURV9PUl9SRVBMQUNFEAMqxAEKClNraXBSZWFzb24SGwoXU0tJUF9SRUFTT05fVU5TUEVDSUZJRUQQABIWChJTS0lQX1JFQVNPTl9CSU5BUlkQARIYChRTS0lQX1JFQVNPTl9OT1RfVVRGOBACEhkKFVNLSVBfUkVBU09OX1RPT19MQVJHRRADEhoKFlNLSVBfUkVBU09OX1VOUkVBREFCTEUQBBIXChNTS0lQX1JFQVNPTl9TWU1MSU5LEAUSFwoTU0tJUF9SRUFTT05fSUdOT1JFRBAGKqQBCgpTZWFyY2hTdG9wEhsKF1NFQVJDSF9TVE9QX1VOU1BFQ0lGSUVEEAASGAoUU0VBUkNIX1NUT1BfQ09NUExFVEUQARIVChFTRUFSQ0hfU1RPUF9GSUxFUxACEhUKEVNFQVJDSF9TVE9QX0JZVEVTEAMSFwoTU0VBUkNIX1NUT1BfTUFUQ0hFUxAEEhgKFFNFQVJDSF9TVE9QX0RFQURMSU5FEAUy+gUKC0ZpbGVTZXJ2aWNlElYKCEdldEVudHJ5EiEuc3RlYWQubWFjaGluZS52MS5HZXRFbnRyeVJlcXVlc3QaIi5zdGVhZC5tYWNoaW5lLnYxLkdldEVudHJ5UmVzcG9uc2UiA5ACARJlCg1MaXN0RGlyZWN0b3J5EiYuc3RlYWQubWFjaGluZS52MS5MaXN0RGlyZWN0b3J5UmVxdWVzdBonLnN0ZWFkLm1hY2hpbmUudjEuTGlzdERpcmVjdG9yeVJlc3BvbnNlIgOQAgESWwoJUmVhZEJ5dGVzEiIuc3RlYWQubWFjaGluZS52MS5SZWFkQnl0ZXNSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5SZWFkQnl0ZXNSZXNwb25zZSIDkAIBMAESWQoJUmVhZExpbmVzEiIuc3RlYWQubWFjaGluZS52MS5SZWFkTGluZXNSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5SZWFkTGluZXNSZXNwb25zZSIDkAIBElYKCVdyaXRlRmlsZRIiLnN0ZWFkLm1hY2hpbmUudjEuV3JpdGVGaWxlUmVxdWVzdBojLnN0ZWFkLm1hY2hpbmUudjEuV3JpdGVGaWxlUmVzcG9uc2UiABJcCgtSZXBsYWNlVGV4dBIkLnN0ZWFkLm1hY2hpbmUudjEuUmVwbGFjZVRleHRSZXF1ZXN0GiUuc3RlYWQubWFjaGluZS52MS5SZXBsYWNlVGV4dFJlc3BvbnNlIgASYQoLU2VhcmNoRmlsZXMSJC5zdGVhZC5tYWNoaW5lLnYxLlNlYXJjaEZpbGVzUmVxdWVzdBolLnN0ZWFkLm1hY2hpbmUudjEuU2VhcmNoRmlsZXNSZXNwb25zZSIDkAIBMAESWwoJRmluZFBhdGhzEiIuc3RlYWQubWFjaGluZS52MS5GaW5kUGF0aHNSZXF1ZXN0GiMuc3RlYWQubWFjaGluZS52MS5GaW5kUGF0aHNSZXNwb25zZSIDkAIBMAFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+
+/**
+ * @generated from message stead.machine.v1.FindPathsRequest
+ */
+export type FindPathsRequest = Message<"stead.machine.v1.FindPathsRequest"> & {
+  /**
+   * An absolute directory path within a registered directory root.
+   *
+   * @generated from field: string path = 1;
+   */
+  path: string;
+
+  /**
+   * A relative, case-sensitive glob. The daemon applies the Machine walk policy.
+   *
+   * @generated from field: string pattern = 2;
+   */
+  pattern: string;
+
+  /**
+   * Work left for this scope. Zero grants no entry work.
+   *
+   * @generated from field: uint32 entry_budget = 3;
+   */
+  entryBudget: number;
+};
+
+/**
+ * Describes the message stead.machine.v1.FindPathsRequest.
+ * Use `create(FindPathsRequestSchema)` to create a new message.
+ */
+export const FindPathsRequestSchema: GenMessage<FindPathsRequest> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_file, 0);
+
+/**
+ * @generated from message stead.machine.v1.PathMatch
+ */
+export type PathMatch = Message<"stead.machine.v1.PathMatch"> & {
+  /**
+   * Raw UTF-8 components relative to the scope. Not URI-encoded.
+   *
+   * @generated from field: repeated string components = 1;
+   */
+  components: string[];
+
+  /**
+   * @generated from field: stead.machine.v1.EntryKind kind = 2;
+   */
+  kind: EntryKind;
+};
+
+/**
+ * Describes the message stead.machine.v1.PathMatch.
+ * Use `create(PathMatchSchema)` to create a new message.
+ */
+export const PathMatchSchema: GenMessage<PathMatch> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_file, 1);
+
+/**
+ * @generated from message stead.machine.v1.PathWalkEnd
+ */
+export type PathWalkEnd = Message<"stead.machine.v1.PathWalkEnd"> & {
+  /**
+   * @generated from field: stead.machine.v1.PathWalkStop stop = 1;
+   */
+  stop: PathWalkStop;
+
+  /**
+   * Includes entries collected for sorting and entries excluded by policy.
+   *
+   * @generated from field: uint32 entries_examined = 2;
+   */
+  entriesExamined: number;
+};
+
+/**
+ * Describes the message stead.machine.v1.PathWalkEnd.
+ * Use `create(PathWalkEndSchema)` to create a new message.
+ */
+export const PathWalkEndSchema: GenMessage<PathWalkEnd> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_file, 2);
+
+/**
+ * @generated from message stead.machine.v1.FindPathsResponse
+ */
+export type FindPathsResponse = Message<"stead.machine.v1.FindPathsResponse"> & {
+  /**
+   * @generated from oneof stead.machine.v1.FindPathsResponse.event
+   */
+  event: {
+    /**
+     * @generated from field: stead.machine.v1.PathMatch match = 1;
+     */
+    value: PathMatch;
+    case: "match";
+  } | {
+    /**
+     * @generated from field: stead.machine.v1.PathWalkEnd end = 2;
+     */
+    value: PathWalkEnd;
+    case: "end";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message stead.machine.v1.FindPathsResponse.
+ * Use `create(FindPathsResponseSchema)` to create a new message.
+ */
+export const FindPathsResponseSchema: GenMessage<FindPathsResponse> = /*@__PURE__*/
+  messageDesc(file_stead_machine_v1_file, 3);
 
 /**
  * A directory entry, or what a path names.
@@ -71,7 +181,7 @@ export type Entry = Message<"stead.machine.v1.Entry"> & {
  * Use `create(EntrySchema)` to create a new message.
  */
 export const EntrySchema: GenMessage<Entry> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 0);
+  messageDesc(file_stead_machine_v1_file, 4);
 
 /**
  * @generated from message stead.machine.v1.FileFailure
@@ -110,7 +220,7 @@ export type FileFailure = Message<"stead.machine.v1.FileFailure"> & {
  * Use `create(FileFailureSchema)` to create a new message.
  */
 export const FileFailureSchema: GenMessage<FileFailure> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 1);
+  messageDesc(file_stead_machine_v1_file, 5);
 
 /**
  * Where `old_text` occurs, so the caller can widen it and try again.
@@ -138,7 +248,7 @@ export type AmbiguousText = Message<"stead.machine.v1.AmbiguousText"> & {
  * Use `create(AmbiguousTextSchema)` to create a new message.
  */
 export const AmbiguousTextSchema: GenMessage<AmbiguousText> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 2);
+  messageDesc(file_stead_machine_v1_file, 6);
 
 /**
  * @generated from message stead.machine.v1.Occurrence
@@ -165,7 +275,7 @@ export type Occurrence = Message<"stead.machine.v1.Occurrence"> & {
  * Use `create(OccurrenceSchema)` to create a new message.
  */
 export const OccurrenceSchema: GenMessage<Occurrence> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 3);
+  messageDesc(file_stead_machine_v1_file, 7);
 
 /**
  * @generated from message stead.machine.v1.GetEntryRequest
@@ -182,7 +292,7 @@ export type GetEntryRequest = Message<"stead.machine.v1.GetEntryRequest"> & {
  * Use `create(GetEntryRequestSchema)` to create a new message.
  */
 export const GetEntryRequestSchema: GenMessage<GetEntryRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 4);
+  messageDesc(file_stead_machine_v1_file, 8);
 
 /**
  * @generated from message stead.machine.v1.GetEntryResponse
@@ -218,7 +328,7 @@ export type GetEntryResponse = Message<"stead.machine.v1.GetEntryResponse"> & {
  * Use `create(GetEntryResponseSchema)` to create a new message.
  */
 export const GetEntryResponseSchema: GenMessage<GetEntryResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 5);
+  messageDesc(file_stead_machine_v1_file, 9);
 
 /**
  * @generated from message stead.machine.v1.ListDirectoryRequest
@@ -249,7 +359,7 @@ export type ListDirectoryRequest = Message<"stead.machine.v1.ListDirectoryReques
  * Use `create(ListDirectoryRequestSchema)` to create a new message.
  */
 export const ListDirectoryRequestSchema: GenMessage<ListDirectoryRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 6);
+  messageDesc(file_stead_machine_v1_file, 10);
 
 /**
  * @generated from message stead.machine.v1.ListDirectoryResponse
@@ -278,7 +388,7 @@ export type ListDirectoryResponse = Message<"stead.machine.v1.ListDirectoryRespo
  * Use `create(ListDirectoryResponseSchema)` to create a new message.
  */
 export const ListDirectoryResponseSchema: GenMessage<ListDirectoryResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 7);
+  messageDesc(file_stead_machine_v1_file, 11);
 
 /**
  * @generated from message stead.machine.v1.Directory
@@ -302,7 +412,7 @@ export type Directory = Message<"stead.machine.v1.Directory"> & {
  * Use `create(DirectorySchema)` to create a new message.
  */
 export const DirectorySchema: GenMessage<Directory> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 8);
+  messageDesc(file_stead_machine_v1_file, 12);
 
 /**
  * @generated from message stead.machine.v1.ReadBytesRequest
@@ -331,7 +441,7 @@ export type ReadBytesRequest = Message<"stead.machine.v1.ReadBytesRequest"> & {
  * Use `create(ReadBytesRequestSchema)` to create a new message.
  */
 export const ReadBytesRequestSchema: GenMessage<ReadBytesRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 9);
+  messageDesc(file_stead_machine_v1_file, 13);
 
 /**
  * @generated from message stead.machine.v1.ReadBytesResponse
@@ -370,7 +480,7 @@ export type ReadBytesResponse = Message<"stead.machine.v1.ReadBytesResponse"> & 
  * Use `create(ReadBytesResponseSchema)` to create a new message.
  */
 export const ReadBytesResponseSchema: GenMessage<ReadBytesResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 10);
+  messageDesc(file_stead_machine_v1_file, 14);
 
 /**
  * @generated from message stead.machine.v1.ReadLinesRequest
@@ -409,7 +519,7 @@ export type ReadLinesRequest = Message<"stead.machine.v1.ReadLinesRequest"> & {
  * Use `create(ReadLinesRequestSchema)` to create a new message.
  */
 export const ReadLinesRequestSchema: GenMessage<ReadLinesRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 11);
+  messageDesc(file_stead_machine_v1_file, 15);
 
 /**
  * @generated from message stead.machine.v1.ReadLinesResponse
@@ -438,7 +548,7 @@ export type ReadLinesResponse = Message<"stead.machine.v1.ReadLinesResponse"> & 
  * Use `create(ReadLinesResponseSchema)` to create a new message.
  */
 export const ReadLinesResponseSchema: GenMessage<ReadLinesResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 12);
+  messageDesc(file_stead_machine_v1_file, 16);
 
 /**
  * @generated from message stead.machine.v1.Lines
@@ -485,7 +595,7 @@ export type Lines = Message<"stead.machine.v1.Lines"> & {
  * Use `create(LinesSchema)` to create a new message.
  */
 export const LinesSchema: GenMessage<Lines> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 13);
+  messageDesc(file_stead_machine_v1_file, 17);
 
 /**
  * @generated from message stead.machine.v1.WriteFileRequest
@@ -527,7 +637,7 @@ export type WriteFileRequest = Message<"stead.machine.v1.WriteFileRequest"> & {
  * Use `create(WriteFileRequestSchema)` to create a new message.
  */
 export const WriteFileRequestSchema: GenMessage<WriteFileRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 14);
+  messageDesc(file_stead_machine_v1_file, 18);
 
 /**
  * @generated from message stead.machine.v1.WriteFileResponse
@@ -556,7 +666,7 @@ export type WriteFileResponse = Message<"stead.machine.v1.WriteFileResponse"> & 
  * Use `create(WriteFileResponseSchema)` to create a new message.
  */
 export const WriteFileResponseSchema: GenMessage<WriteFileResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 15);
+  messageDesc(file_stead_machine_v1_file, 19);
 
 /**
  * @generated from message stead.machine.v1.Written
@@ -578,7 +688,7 @@ export type Written = Message<"stead.machine.v1.Written"> & {
  * Use `create(WrittenSchema)` to create a new message.
  */
 export const WrittenSchema: GenMessage<Written> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 16);
+  messageDesc(file_stead_machine_v1_file, 20);
 
 /**
  * @generated from message stead.machine.v1.ReplaceTextRequest
@@ -612,7 +722,7 @@ export type ReplaceTextRequest = Message<"stead.machine.v1.ReplaceTextRequest"> 
  * Use `create(ReplaceTextRequestSchema)` to create a new message.
  */
 export const ReplaceTextRequestSchema: GenMessage<ReplaceTextRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 17);
+  messageDesc(file_stead_machine_v1_file, 21);
 
 /**
  * @generated from message stead.machine.v1.ReplaceTextResponse
@@ -641,7 +751,7 @@ export type ReplaceTextResponse = Message<"stead.machine.v1.ReplaceTextResponse"
  * Use `create(ReplaceTextResponseSchema)` to create a new message.
  */
 export const ReplaceTextResponseSchema: GenMessage<ReplaceTextResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 18);
+  messageDesc(file_stead_machine_v1_file, 22);
 
 /**
  * @generated from message stead.machine.v1.Replaced
@@ -667,7 +777,7 @@ export type Replaced = Message<"stead.machine.v1.Replaced"> & {
  * Use `create(ReplacedSchema)` to create a new message.
  */
 export const ReplacedSchema: GenMessage<Replaced> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 19);
+  messageDesc(file_stead_machine_v1_file, 23);
 
 /**
  * @generated from message stead.machine.v1.SearchFilesRequest
@@ -736,7 +846,7 @@ export type SearchFilesRequest = Message<"stead.machine.v1.SearchFilesRequest"> 
  * Use `create(SearchFilesRequestSchema)` to create a new message.
  */
 export const SearchFilesRequestSchema: GenMessage<SearchFilesRequest> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 20);
+  messageDesc(file_stead_machine_v1_file, 24);
 
 /**
  * Where a search is in its walk. Files are walked in a stable order.
@@ -771,7 +881,7 @@ export type SearchPosition = Message<"stead.machine.v1.SearchPosition"> & {
  * Use `create(SearchPositionSchema)` to create a new message.
  */
 export const SearchPositionSchema: GenMessage<SearchPosition> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 21);
+  messageDesc(file_stead_machine_v1_file, 25);
 
 /**
  * An unset bound is unbounded.
@@ -813,7 +923,7 @@ export type SearchBounds = Message<"stead.machine.v1.SearchBounds"> & {
  * Use `create(SearchBoundsSchema)` to create a new message.
  */
 export const SearchBoundsSchema: GenMessage<SearchBounds> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 22);
+  messageDesc(file_stead_machine_v1_file, 26);
 
 /**
  * @generated from message stead.machine.v1.SearchFilesResponse
@@ -858,7 +968,7 @@ export type SearchFilesResponse = Message<"stead.machine.v1.SearchFilesResponse"
  * Use `create(SearchFilesResponseSchema)` to create a new message.
  */
 export const SearchFilesResponseSchema: GenMessage<SearchFilesResponse> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 23);
+  messageDesc(file_stead_machine_v1_file, 27);
 
 /**
  * @generated from message stead.machine.v1.Match
@@ -891,7 +1001,7 @@ export type Match = Message<"stead.machine.v1.Match"> & {
  * Use `create(MatchSchema)` to create a new message.
  */
 export const MatchSchema: GenMessage<Match> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 24);
+  messageDesc(file_stead_machine_v1_file, 28);
 
 /**
  * @generated from message stead.machine.v1.Line
@@ -920,7 +1030,7 @@ export type Line = Message<"stead.machine.v1.Line"> & {
  * Use `create(LineSchema)` to create a new message.
  */
 export const LineSchema: GenMessage<Line> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 25);
+  messageDesc(file_stead_machine_v1_file, 29);
 
 /**
  * @generated from message stead.machine.v1.Span
@@ -942,7 +1052,7 @@ export type Span = Message<"stead.machine.v1.Span"> & {
  * Use `create(SpanSchema)` to create a new message.
  */
 export const SpanSchema: GenMessage<Span> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 26);
+  messageDesc(file_stead_machine_v1_file, 30);
 
 /**
  * @generated from message stead.machine.v1.Skipped
@@ -964,7 +1074,7 @@ export type Skipped = Message<"stead.machine.v1.Skipped"> & {
  * Use `create(SkippedSchema)` to create a new message.
  */
 export const SkippedSchema: GenMessage<Skipped> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 27);
+  messageDesc(file_stead_machine_v1_file, 31);
 
 /**
  * @generated from message stead.machine.v1.SearchEnd
@@ -1003,7 +1113,43 @@ export type SearchEnd = Message<"stead.machine.v1.SearchEnd"> & {
  * Use `create(SearchEndSchema)` to create a new message.
  */
 export const SearchEndSchema: GenMessage<SearchEnd> = /*@__PURE__*/
-  messageDesc(file_stead_machine_v1_file, 28);
+  messageDesc(file_stead_machine_v1_file, 32);
+
+/**
+ * @generated from enum stead.machine.v1.PathWalkStop
+ */
+export enum PathWalkStop {
+  /**
+   * @generated from enum value: PATH_WALK_STOP_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PATH_WALK_STOP_COMPLETE = 1;
+   */
+  COMPLETE = 1,
+
+  /**
+   * @generated from enum value: PATH_WALK_STOP_ENTRY_BOUND = 2;
+   */
+  ENTRY_BOUND = 2,
+
+  /**
+   * @generated from enum value: PATH_WALK_STOP_DEADLINE = 3;
+   */
+  DEADLINE = 3,
+
+  /**
+   * @generated from enum value: PATH_WALK_STOP_IO = 4;
+   */
+  IO = 4,
+}
+
+/**
+ * Describes the enum stead.machine.v1.PathWalkStop.
+ */
+export const PathWalkStopSchema: GenEnum<PathWalkStop> = /*@__PURE__*/
+  enumDesc(file_stead_machine_v1_file, 0);
 
 /**
  * @generated from enum stead.machine.v1.EntryKind
@@ -1042,7 +1188,7 @@ export enum EntryKind {
  * Describes the enum stead.machine.v1.EntryKind.
  */
 export const EntryKindSchema: GenEnum<EntryKind> = /*@__PURE__*/
-  enumDesc(file_stead_machine_v1_file, 0);
+  enumDesc(file_stead_machine_v1_file, 1);
 
 /**
  * Why a file operation that started did not succeed.
@@ -1120,7 +1266,7 @@ export enum FileFailureReason {
  * Describes the enum stead.machine.v1.FileFailureReason.
  */
 export const FileFailureReasonSchema: GenEnum<FileFailureReason> = /*@__PURE__*/
-  enumDesc(file_stead_machine_v1_file, 1);
+  enumDesc(file_stead_machine_v1_file, 2);
 
 /**
  * @generated from enum stead.machine.v1.WriteMode
@@ -1155,7 +1301,7 @@ export enum WriteMode {
  * Describes the enum stead.machine.v1.WriteMode.
  */
 export const WriteModeSchema: GenEnum<WriteMode> = /*@__PURE__*/
-  enumDesc(file_stead_machine_v1_file, 2);
+  enumDesc(file_stead_machine_v1_file, 3);
 
 /**
  * @generated from enum stead.machine.v1.SkipReason
@@ -1201,7 +1347,7 @@ export enum SkipReason {
  * Describes the enum stead.machine.v1.SkipReason.
  */
 export const SkipReasonSchema: GenEnum<SkipReason> = /*@__PURE__*/
-  enumDesc(file_stead_machine_v1_file, 3);
+  enumDesc(file_stead_machine_v1_file, 4);
 
 /**
  * @generated from enum stead.machine.v1.SearchStop
@@ -1246,7 +1392,7 @@ export enum SearchStop {
  * Describes the enum stead.machine.v1.SearchStop.
  */
 export const SearchStopSchema: GenEnum<SearchStop> = /*@__PURE__*/
-  enumDesc(file_stead_machine_v1_file, 4);
+  enumDesc(file_stead_machine_v1_file, 5);
 
 /**
  * FileService is the daemon's view of the filesystem under the roots: entries, bytes, lines, and
@@ -1332,6 +1478,16 @@ export const FileService: GenService<{
     methodKind: "server_streaming";
     input: typeof SearchFilesRequestSchema;
     output: typeof SearchFilesResponseSchema;
+  },
+  /**
+   * FindPaths streams file and directory names without opening candidate contents.
+   *
+   * @generated from rpc stead.machine.v1.FileService.FindPaths
+   */
+  findPaths: {
+    methodKind: "server_streaming";
+    input: typeof FindPathsRequestSchema;
+    output: typeof FindPathsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_stead_machine_v1_file, 0);

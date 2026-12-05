@@ -39,6 +39,46 @@ service FileService {
   rpc SearchFiles(SearchFilesRequest) returns (stream SearchFilesResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // FindPaths streams file and directory names without opening candidate contents.
+  rpc FindPaths(FindPathsRequest) returns (stream FindPathsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message FindPathsRequest {
+  // An absolute directory path within a registered directory root.
+  string path = 1;
+  // A relative, case-sensitive glob. The daemon applies the Machine walk policy.
+  string pattern = 2;
+  // Work left for this scope. Zero grants no entry work.
+  uint32 entry_budget = 3;
+}
+
+message PathMatch {
+  // Raw UTF-8 components relative to the scope. Not URI-encoded.
+  repeated string components = 1;
+  EntryKind kind = 2;
+}
+
+enum PathWalkStop {
+  PATH_WALK_STOP_UNSPECIFIED = 0;
+  PATH_WALK_STOP_COMPLETE = 1;
+  PATH_WALK_STOP_ENTRY_BOUND = 2;
+  PATH_WALK_STOP_DEADLINE = 3;
+  PATH_WALK_STOP_IO = 4;
+}
+
+message PathWalkEnd {
+  PathWalkStop stop = 1;
+  // Includes entries collected for sorting and entries excluded by policy.
+  uint32 entries_examined = 2;
+}
+
+message FindPathsResponse {
+  oneof event {
+    PathMatch match = 1;
+    PathWalkEnd end = 2;
+  }
 }
 
 enum EntryKind {

@@ -12,9 +12,9 @@ Each layer can merge after its parent. The daemon layer updates both protocol pe
 
 ## 1. Machine path operation
 
-- [ ] 1.1 Reserve or reuse the unreleased protocol version under the Machine protocol rules. Add the read-only path operation, regenerate the bindings and fingerprint, and verify a second generation leaves no diff. Verify the registration and version/fingerprint handshake with protocol tests. Document the paired installation and daemon rollout and start `.changeset/add-glob-tool.md` for the protocol change.
-- [ ] 1.2 Reuse the Machine walk policy and implement name matching without candidate content IO. Prove regular file and directory matches, hidden entries, glob grammar, literal pattern prefixes beneath ignored directories, admitted explicit roots, registered-root enforcement, symlink exclusion at the scope and in discovered paths, and unchanged `SearchFiles` conformance with real-daemon tests.
-- [ ] 1.3 Add per-scope entry and deadline enforcement, consumption reporting, and cancellation. Use a wide-directory daemon fixture to choose finite defaults and record the evidence. Prove that a small entry bound stops on directory enumeration, that unreadable subtrees cannot look complete, and that cancelling a call stops more work. Test a symlink substitution between entry inspection and descent.
+- [x] 1.1 Reserve or reuse the unreleased protocol version under the Machine protocol rules. Add the read-only path operation, regenerate the bindings and fingerprint, and verify a second generation leaves no diff. Verify the registration and version/fingerprint handshake with protocol tests. Document the paired installation and daemon rollout and start `.changeset/add-glob-tool.md` for the protocol change.
+- [x] 1.2 Reuse the Machine walk policy and implement name matching without candidate content IO. Prove regular file and directory matches, hidden entries, glob grammar, literal pattern prefixes beneath ignored directories, admitted explicit roots, registered-root enforcement, symlink exclusion at the scope and in discovered paths, and unchanged `SearchFiles` conformance with real-daemon tests.
+- [x] 1.3 Add per-scope entry and deadline enforcement, consumption reporting, and cancellation. Use a wide-directory daemon fixture to choose finite defaults and record the evidence. Prove that a small entry bound stops on directory enumeration, that unreadable subtrees cannot look complete, and that cancelling a call stops more work. Test a symlink substitution between entry inspection and descent.
 
 ## 2. Base SDK tool
 

@@ -19,6 +19,8 @@ use walk_policy::{
     add_ignore_files, collect_ignores, ignored, is_fixed, is_ignore_file, registered_root,
 };
 
+mod find_paths;
+pub use find_paths::{FindPathsStream, find_paths};
 pub mod walk_policy;
 
 pub type SearchStream = tokio_stream::wrappers::ReceiverStream<Result<SearchFilesResponse, Status>>;
@@ -34,6 +36,7 @@ struct Entry {
     path: PathBuf,
     is_dir: bool,
     is_link: bool,
+    parent: Option<std::sync::Arc<rustix::fd::OwnedFd>>,
 }
 
 #[allow(clippy::too_many_lines, clippy::unused_async)]
@@ -950,6 +953,7 @@ impl Walker {
                 path,
                 is_dir: false,
                 is_link: false,
+                parent: None,
             })],
         }
     }
@@ -1009,13 +1013,18 @@ impl Walker {
                     path,
                     is_dir,
                     is_link,
+                    parent: None,
                 }),
             ));
         }
-        entries.sort_by(|left, right| left.0.as_bytes().cmp(right.0.as_bytes()));
+        self.push_sorted(entries);
+        Ok(())
+    }
+
+    fn push_sorted<K: Ord>(&mut self, mut entries: Vec<(K, Result<Entry, WalkError>)>) {
+        entries.sort_by(|left, right| left.0.cmp(&right.0));
         self.pending
             .extend(entries.into_iter().rev().map(|(_, entry)| entry));
-        Ok(())
     }
 
     fn relative(&self, path: &Path) -> String {

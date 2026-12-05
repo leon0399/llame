@@ -6,10 +6,10 @@ use std::sync::{Arc, LazyLock};
 
 use machine_core::{Context, IdempotencyCache};
 use machine_protocol::v1::{
-    GetEntryRequest, GetEntryResponse, ListDirectoryRequest, ListDirectoryResponse,
-    ReadBytesRequest, ReadBytesResponse, ReadLinesRequest, ReadLinesResponse, ReplaceTextRequest,
-    ReplaceTextResponse, SearchFilesRequest, SearchFilesResponse, WriteFileRequest,
-    WriteFileResponse,
+    FindPathsRequest, FindPathsResponse, GetEntryRequest, GetEntryResponse, ListDirectoryRequest,
+    ListDirectoryResponse, ReadBytesRequest, ReadBytesResponse, ReadLinesRequest,
+    ReadLinesResponse, ReplaceTextRequest, ReplaceTextResponse, SearchFilesRequest,
+    SearchFilesResponse, WriteFileRequest, WriteFileResponse,
     file_service_server::{FileService, FileServiceServer},
 };
 use tokio::sync::Semaphore;
@@ -133,6 +133,13 @@ impl FileService for Files {
             .await
             .map_err(|_| Status::internal("idempotent work panicked"))?
             .map(Response::new)
+    }
+    type FindPathsStream = Stream<FindPathsResponse>;
+    async fn find_paths(
+        &self,
+        request: Request<FindPathsRequest>,
+    ) -> Result<Response<Self::FindPathsStream>, Status> {
+        machine_grep::find_paths(&self.context, request).map(Response::new)
     }
     type SearchFilesStream = Stream<SearchFilesResponse>;
     async fn search_files(
