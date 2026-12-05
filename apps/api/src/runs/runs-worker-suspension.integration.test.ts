@@ -430,8 +430,16 @@ describe('RunsWorkerService suspension lifecycle', () => {
         }),
       ),
     ).toHaveLength(1);
-    expect(await harness.dispatch.jobState(current!.currentJobId!)).toBe(
-      'completed',
+    // The Run row settles inside the handler; pg-boss completes the job only
+    // after the handler returns, so the job is still `active` for a moment.
+    const currentJobId = current!.currentJobId!;
+    await waitFor(
+      async () =>
+        (await harness.dispatch.jobState(currentJobId)) === 'completed'
+          ? true
+          : undefined,
+      15_000,
+      'the queue job to complete after the Run settled',
     );
   });
 
