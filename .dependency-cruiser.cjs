@@ -3,7 +3,7 @@
 // module: the files at its root are its interface, and its subfolders are
 // private. See apps/api/AGENTS.md, "Module boundaries".
 
-const { readFileSync } = require("node:fs");
+const { readdirSync, readFileSync } = require("node:fs");
 
 const SRC = "apps/api/src";
 
@@ -115,6 +115,78 @@ const TEST_IMPORTERS = [
   String.raw`\.integration\.test\.ts$`,
   String.raw`\.spec\.ts$`,
   `^${SRC}/testing/`,
+];
+
+// A root file no other module imports belongs in a subfolder; production
+// imports alone decide interface. dependency-cruiser's dependent count cannot
+// back-reference the subject's own module, so one rule is generated per module
+// and per tools cluster from the directory listing.
+//
+// Exempt by name: wiring, HTTP surface, capability registration, and CLIs.
+// Also exempt: process entries and files a package.json script runs by path,
+// where `node dist/X.js` runs `src/X.ts`.
+const regexEscape = (text) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+const EXEMPT_ROOT_NAMES = [
+  String.raw`\.(?:module|controller|feature)\.ts$`,
+  String.raw`(?:^|[./])cli\.ts$`,
+];
+const TEST_FILES = [String.raw`\.(?:test|spec)\.ts$`, String.raw`\.d\.ts$`];
+const scriptEntries = [
+  ...new Set(
+    Object.values(
+      JSON.parse(readFileSync("apps/api/package.json", "utf8")).scripts,
+    ).flatMap((command) =>
+      [...command.matchAll(/\b(?:src|dist)\/([\w./-]+?)\.(?:m?ts|js)\b/g)].map(
+        ([, file]) => `^${SRC}/${regexEscape(file)}\\.ts$`,
+      ),
+    ),
+  ),
+];
+// A tools cluster is the part of a root file name before the first dot,
+// matching the `[^/.]+` of the tools boundary rules.
+const toolsClusters = [
+  ...new Set(
+    readdirSync(`${SRC}/tools`, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+      .map((entry) => entry.name.split(".")[0]),
+  ),
+];
+const moduleNames = readdirSync(SRC, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() && entry.name !== "testing" && entry.name !== "tools",
+  )
+  .map((entry) => entry.name);
+const moduleRootRule = (name, rootFiles, own) => ({
+  name: "module-root-is-interface",
+  comment: `${name}: a root file no other module imports belongs in a subfolder; production imports alone decide interface. Move it into a subfolder, or import it from another module. Tests and src/testing do not count. Exempt by name: *.module.ts, *.controller.ts, *.feature.ts, cli files, and files a package.json script runs.`,
+  severity: "error",
+  module: {
+    path: rootFiles,
+    pathNot: [...TEST_FILES, ...EXEMPT_ROOT_NAMES, ...scriptEntries],
+    numberOfDependentsLessThan: 1,
+  },
+  from: {
+    path: `^apps/api/(?:src|evals)/`,
+    pathNot: [...TEST_FILES, `^${SRC}/testing/`, own],
+  },
+});
+const moduleRootRules = [
+  ...moduleNames.map((name) =>
+    moduleRootRule(
+      name,
+      `^${SRC}/${regexEscape(name)}/[^/]+\\.ts$`,
+      `^${SRC}/${regexEscape(name)}/`,
+    ),
+  ),
+  ...toolsClusters.map((name) =>
+    moduleRootRule(
+      `tools:${name}`,
+      `^${SRC}/tools/${regexEscape(name)}(?:\\.[^/]*)?\\.ts$`,
+      `^${SRC}/tools/${regexEscape(name)}(?:\\.[^/]*$|/)`,
+    ),
+  ),
 ];
 
 const group = (names) => `(?:${names.join("|")})`;
@@ -302,6 +374,7 @@ module.exports = {
         viaOnly: { dependencyTypesNot: ["type-only"] },
       },
     },
+    ...moduleRootRules,
     {
       name: "production-imports-no-test-support",
       comment:

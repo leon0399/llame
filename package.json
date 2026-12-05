@@ -23,7 +23,7 @@
     "lint:code": "oxlint --deny-warnings --report-unused-disable-directives --threads=1 e2e playwright.config.ts && turbo run lint --filter='!machine'",
     "lint:rust": "pnpm --filter machine lint",
     "lint:complexity": "node scripts/quality-metrics.mjs halstead",
-    "lint:boundaries": "depcruise apps/api/src --config .dependency-cruiser.cjs",
+    "lint:boundaries": "depcruise apps/api/src apps/api/evals --config .dependency-cruiser.cjs",
     "lint:module-roots": "node scripts/check-module-roots.mjs",
     "lint:dead-code": "knip",
     "lint:duplicates": "jscpd --config .jscpd.json",
