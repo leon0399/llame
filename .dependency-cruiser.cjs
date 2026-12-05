@@ -3,6 +3,8 @@
 // module: the files at its root are its interface, and its subfolders are
 // private. See apps/api/AGENTS.md, "Module boundaries".
 
+const { readFileSync } = require("node:fs");
+
 const SRC = "apps/api/src";
 
 // Subfolders that are part of a module's interface by design: the Drizzle
@@ -73,6 +75,36 @@ const knownEdgeRules = edgeOwners.map((file) => ({
     ),
   },
 }));
+
+// The modules `src/sdk.ts` re-exports from, read from its `from '...'`
+// specifiers so the list cannot drift. `sdkValueSources` are those with at least
+// one value re-export; a module re-exported only as types is not one.
+const sdkStatements = [
+  ...readFileSync(`${SRC}/sdk.ts`, "utf8").matchAll(
+    /^export\s+(type\s+)?\{[^}]*\}\s+from\s+'\.\/([^']+)';/gm,
+  ),
+].map(([, typeOnly, specifier]) => ({
+  typeOnly: Boolean(typeOnly),
+  specifier,
+}));
+const sdkPathPattern = (specifier) =>
+  `^${SRC}/${specifier.replaceAll(".", String.raw`\.`)}(?:\\.ts|/index\\.ts)$`;
+const sdkSources = [
+  ...new Set(sdkStatements.map(({ specifier }) => sdkPathPattern(specifier))),
+];
+const sdkValueSources = [
+  ...new Set(
+    sdkStatements
+      .filter(({ typeOnly }) => !typeOnly)
+      .map(({ specifier }) => sdkPathPattern(specifier)),
+  ),
+];
+const SDK_ENTRY = `^${SRC}/sdk\\.ts$`;
+const INFRASTRUCTURE = [
+  `^${SRC}/db/`,
+  // An npm module resolves to its path under node_modules.
+  String.raw`(?:^|/)node_modules/(?:@nestjs/[^/]+|drizzle-orm)(?:/|$)`,
+];
 
 const group = (names) => `(?:${names.join("|")})`;
 const subfolder = `^${SRC}/[^/]+/[^/]+/`;
@@ -195,6 +227,55 @@ module.exports = {
         ],
       },
       to: { path: `^${SRC}/features\\.ts$` },
+    },
+    {
+      name: "sdk-sources-reach-no-infrastructure",
+      comment:
+        "A module src/sdk.ts re-exports from must not import src/db/, @nestjs/* or drizzle-orm: the SDK surface reaches no infrastructure. Only the module's own imports are checked, not their transitive closure. Move the type to a module that does not import them. See the three commented exceptions on tools/types.ts below; no other exception may be added.",
+      severity: "error",
+      from: {
+        path: [...sdkSources, SDK_ENTRY],
+        pathNot: `^${SRC}/tools/types\\.ts$`,
+      },
+      to: { path: INFRASTRUCTURE },
+    },
+    {
+      name: "sdk-sources-reach-no-infrastructure",
+      comment:
+        "tools/types.ts has exactly three commented exceptions; any other db/, Nest or Drizzle import from it fails. No other exception may be added.",
+      severity: "error",
+      from: { path: `^${SRC}/tools/types\\.ts$` },
+      to: {
+        path: INFRASTRUCTURE,
+        pathNot: [
+          // Reason: ChatDeliverySettings, JsonSchemaDocument and
+          // PermissionDecision are persisted shapes that live in leaf
+          // db/schema. Way out: L1 defines the plugin-facing context and
+          // types (.agents/notes sdk-public-surface.md); remove this then.
+          // No other exception may be added.
+          `^${SRC}/db/schema/index\\.ts$`,
+          // Reason: PermissionMode lives in leaf db/schema. Way out: L1
+          // defines the plugin-facing context and types; remove this then.
+          // No other exception may be added.
+          `^${SRC}/db/schema/permission-mode\\.ts$`,
+          // Reason: ToolContext hands built-in tools an owner-bound drizzle
+          // runner. Way out: L1 gives contributed tools a context without
+          // database access; remove this then. No other exception may be
+          // added.
+          `^${SRC}/db/tenant-db\\.service\\.ts$`,
+        ],
+      },
+    },
+    {
+      name: "features-import-through-sdk",
+      comment:
+        "A *.feature.ts imports SDK names through src/sdk.ts, never from the module that defines them.",
+      severity: "error",
+      from: {
+        path: String.raw`\.feature\.ts$`,
+        pathNot: String.raw`\.test\.ts$`,
+      },
+      to: { path: sdkValueSources },
     },
     {
       name: "no-runtime-circular",

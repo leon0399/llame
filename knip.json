@@ -16,6 +16,7 @@
         "src/main.ts",
         "src/worker.ts",
         "src/generate-openapi.ts",
+        "src/sdk.ts",
         "src/**/*.test.ts",
         "src/**/*.integration.test.ts",
         "evals/**/*.test.ts",

@@ -1,7 +1,9 @@
-import { contribute } from '../features/extension-point';
-import { defineFeature } from '../features/feature';
-import { PROMPT_SECTION_POINT } from '../prompts/prompt-section';
-import { TOOL_POINT } from './registry';
+import {
+  contribute,
+  defineFeature,
+  PROMPT_SECTION_POINT,
+  TOOL_POINT,
+} from '../sdk';
 import { webSearchPromptSection } from './web-search/catalog';
 import { webSearchTool } from './web-search/tool';
 

@@ -1,8 +1,11 @@
-import { contribute } from '../features/extension-point';
-import { defineFeature } from '../features/feature';
+import {
+  contribute,
+  defineFeature,
+  LOCATOR_IDENTITY_POINT,
+  LOCATOR_READER_POINT,
+} from '../sdk';
 import { readChatResource } from '../tools/chat-read';
-import { LOCATOR_IDENTITY_POINT } from '../locators/locator-identity';
-import { LOCATOR_READER_POINT } from '../tools/locator-reader';
+
 import { CHAT_LOCATOR_IDENTITY } from './chat-locator';
 
 /** `chat://`: the owner's own Chats, read through `read`. */
