@@ -14,6 +14,16 @@ Keep name traversal a local operation on the Machine. Keep scope permission chec
 
 Declare its schema, admission, execution, and rendering on a `Tool`. Contribute it through `src/sdk.ts` and the built-in feature list. Reuse shared Machine resolution and derived `read` admission. Extract only the scope projection and admission helpers that both search tools use. Do not introduce a generic search-adapter extension point or a core branch on the new tool ID. Verify that core compiles without the `glob` contribution.
 
+### SDK surface
+
+- `glob.feature.ts` uses `defineFeature`, `contribute`, and `TOOL_POINT` from `src/sdk.ts`. `features-import-through-sdk` enforces this registration boundary.
+- Machine scope resolution and connector access stay internal. A narrow Machine file-operation interface could serve future tools without exposing the connector.
+- `admitDerivedCall` stays internal. It is a candidate for an SDK interface that admits derived calls without exposing the permission evaluator.
+- Chat-owned artifact storage stays internal. A scoped spill interface could be SDK material, but the store and owner transaction are not.
+- The rank kernel and protected-value helpers stay internal. A shared rank operation could be SDK material if it owns configuration and disclosure; raw provider access is not.
+- Locator formatting, tool description loading, and result rendering stay internal. Canonical locator formatting has a clearer SDK use case than Stead-specific prompt assets or renderers.
+- These are expected dependencies, not export commitments. The base-tool layer records the actual imports and leaves `src/sdk.ts` unchanged.
+
 ### Put path discovery beside, not inside, content search
 
 Add a read-only, bounded path-match RPC to `FileService`. Reuse the walker and policy decisions in `crates/machine-grep`, beneath the content consumer. Emit regular-file or directory kind and a non-empty list of raw UTF-8 path components relative to the guarded scope. Reject empty, dot, dot-dot, NUL, or separator components. Never URL-decode components from the wire. Encode them once with the canonical Machine locator formatter and check that `read` parses the same Machine and exact path without a selector. Reject the candidate if containment or the round trip fails. The path operation never opens a candidate file for content. It can read ignore files as policy. The API turns each candidate into a canonical Machine locator and admits it via `read`. Relative candidate names are data, not selectors, absolute paths, or instructions. Reject corrupt or out-of-scope wire entries before disclosure.
@@ -45,6 +55,8 @@ Reuse Chat-owned artifact storage and the shared rank kernel from [#1519](https:
 Check the last released Machine protocol version and any reserved unreleased number before editing the schema. Regenerate bindings and the fingerprint under the Machine protocol rules. Roll out the matching installation and daemon revisions together wherever the bootstrap fingerprint requires it. Do not fall back to a shell command or an old content scan. Roll back the installation and daemon as a matching pair. Existing read and grep permission groups do not grant the new tool's scope permission.
 
 ## Revision history
+
+- **v5:** Recorded the SDK imports and kept exports unchanged. Split the implementation into daemon, base tool, and ranking layers.
 
 - **v4:** Specified terminal validation and no-follow descent. Distinguished sibling enumeration from canonical visits after a failure.
 
