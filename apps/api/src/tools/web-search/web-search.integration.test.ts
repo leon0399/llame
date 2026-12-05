@@ -30,7 +30,11 @@ import { z } from 'zod';
 import { isString, type UnknownRecord } from '@workspace/runtime-safety';
 
 import type { RunEvent } from '../../db/schema';
-import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import {
+  TenantDbService,
+  type Db,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
 import {
   ChatsRepository,
   MessagesRepository,
@@ -1080,7 +1084,7 @@ describeIfDb('web search through the real tool loop', () => {
       configuredCredentials: [],
       userId,
       chatId: seeded.chatId,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, userId),
       permissionPolicy: compileToolPermissionMap(
         {
           read: {

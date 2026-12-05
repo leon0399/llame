@@ -12,6 +12,7 @@ import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
 import { canReadArtifacts } from './readable';
 import { type ToolContext } from '../types';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const MACHINE_ROOT = 'machine://devl/srv/app';
 
@@ -27,10 +28,13 @@ function context(overrides: Partial<ToolContext> = {}): ToolContext {
       { read: { allow: true }, bash: { allow: true } },
       'policy',
     ),
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: typeof db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: typeof db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
   };

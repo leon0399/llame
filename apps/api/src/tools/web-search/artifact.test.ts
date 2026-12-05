@@ -16,7 +16,7 @@ import { type MockInstance, vi } from 'vitest';
 import { applySelectorSuffix } from '@workspace/native-file-tools';
 import { isRecord } from '@workspace/runtime-safety';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import { type WebSearchConfig } from '../../instance-config/web-search-config';
 import { ArtifactsRepository } from '../artifacts/artifacts-repository';
 import { artifactLineCount, artifactText } from '../artifacts/lines';
@@ -67,10 +67,13 @@ function testContext(overrides: Partial<ToolContext> = {}): ToolContext {
       'web-search-artifact-test',
     ),
     artifactReadable: true,
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
   };

@@ -37,7 +37,7 @@ import {
 
 import { z } from 'zod';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   KnowledgeFilesystemAdapter,
   type KnowledgeWalkOpen,
@@ -105,10 +105,13 @@ function contextOf(overrides: Partial<ToolContext> = {}): ToolContext {
       { grep: { allow: true }, read: { allow: true } },
       'test',
     ),
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner-a',
+    ),
     artifactReadable: true,
     workspaceRoot: createWorkspaceRootCell(root),
     ...overrides,

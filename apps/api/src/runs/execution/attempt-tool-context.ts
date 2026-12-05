@@ -1,3 +1,4 @@
+import { bindOwnerRunner, type TenantRunner } from '../../db/tenant-db.service';
 import { configuredCredentials } from '../../instance-config/configured-credentials';
 import { workerDeadAfterSeconds } from '../../jobs/worker-liveness';
 import { MediaService } from '../../media/media.service';
@@ -19,7 +20,6 @@ import { NATIVE_MUTATION_ABORT_REASON } from './run-abort-classification';
 export type ToolContextServices = Pick<
   ToolContext,
   | 'workspaceMcp'
-  | 'tenantDb'
   | 'knowledgeResolver'
   | 'queryEmbedder'
   | 'permissionPolicy'
@@ -30,6 +30,7 @@ export type ToolContextServices = Pick<
   | 'sshClient'
   | 'executorGit'
 > & {
+  readonly tenantDb: TenantRunner;
   readonly instanceConfig: InstanceConfigWithIdentity;
   readonly models: ToolContext['modelClients'];
   readonly attemptSkillCatalogs: Pick<
@@ -67,7 +68,7 @@ function runFields(services: ToolContextServices, scope: ToolContextScope) {
     workspaceRoot: execution.workspaceRoot,
     workspaceMcp: services.workspaceMcp,
     workspaceMcpListing: execution.workspaceMcpListing,
-    tenantDb: services.tenantDb,
+    ownerDb: bindOwnerRunner(services.tenantDb, input.userId),
     abortSignal: input.abortSignal,
     knowledgeResolver: services.knowledgeResolver,
   };

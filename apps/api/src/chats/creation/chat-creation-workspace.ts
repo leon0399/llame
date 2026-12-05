@@ -5,7 +5,7 @@ import {
   type Repository,
   type PermissionDecision,
 } from '../../db/schema';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { bindOwnerRunner, TenantDbService } from '../../db/tenant-db.service';
 import { ExecutorGitError } from '../../machines/executor-git-error';
 import {
   ExecutorGit,
@@ -208,7 +208,7 @@ export class ChatCreationWorkspace {
 
     const outcome = await addCreationWorktree(
       {
-        tenantDb: this.tenantDb,
+        ownerDb: bindOwnerRunner(this.tenantDb, log.input.ownerUserId),
         userId: log.input.ownerUserId,
         chatId: log.input.chatId,
       },

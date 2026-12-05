@@ -10,7 +10,7 @@ import * as schema from '../db/schema';
 import { randomPng } from '../testing/media-fixtures';
 import { MediaService } from '../media/media.service';
 import { createToolMediaStore } from '../media/tool-media-store';
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { RunsRepository, RunEventsRepository } from '../runs/runs-repository';
 import { NativeFilesRepository } from '../runs/native-files-repository';
@@ -108,7 +108,7 @@ describe('native file authority and durable effects', () => {
       configuredCredentials: [],
       userId: owner,
       chatId,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, owner),
       runId,
       attemptId: run.activeAttemptId!,
       localMachine: 'host-a',
@@ -799,7 +799,7 @@ describe('native file authority and durable effects', () => {
       configuredCredentials: [],
       userId: otherOwner,
       chatId: randomUUID(),
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, otherOwner),
       permissionPolicy: compileTestPermissionPolicy(),
       media: createToolMediaStore(media, otherOwner, new Map()),
     };
@@ -999,7 +999,7 @@ describe('kb:// mutations under real owner binding', () => {
       configuredCredentials: [],
       userId: owner,
       chatId,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, owner),
       runId,
       nativeDeliverySequence: run.startedSequence,
       toolCallId: randomUUID(),

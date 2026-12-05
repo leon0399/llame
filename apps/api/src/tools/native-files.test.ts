@@ -32,7 +32,7 @@ import { composeTurnToolCatalog } from './turn-tool-catalog';
 import { resolveBoundExecutableTools } from '../runs/snapshot-tool-execution';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
-import { type Db } from '../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../db/tenant-db.service';
 import { runTool } from './runner';
 import {
   RESULT_TRUNCATE_CHARS,
@@ -122,10 +122,13 @@ function trustedContext(root?: string): ToolContext {
     nativeDeliverySequence: 1,
     toolCallId: 'call',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: {
-      runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     ...(root !== undefined && {
       workspaceRoot: createWorkspaceRootCell(root),
     }),
@@ -138,9 +141,12 @@ describe('native tool admission', () => {
     userId: 'owner',
     chatId: 'chat',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('Database unavailable')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('Database unavailable')),
+      },
+      'owner',
+    ),
   };
 
   it('admits only exact native mutation executors, not similarly classified tools', async () => {
@@ -1323,13 +1329,16 @@ describe('knowledge locator resolution', () => {
       runId: 'run',
       toolCallId: 'call',
       permissionPolicy: compileTestPermissionPolicy(),
-      tenantDb: {
-        runAs: () => {
-          runAsCalls += 1;
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => {
+            runAsCalls += 1;
 
-          return Promise.reject(new Error('Database unavailable'));
+            return Promise.reject(new Error('Database unavailable'));
+          },
         },
-      },
+        'owner',
+      ),
     };
 
     return resolver === null ? base : { ...base, knowledgeResolver: resolver };
@@ -1898,9 +1907,12 @@ describe('skill locator resolution', () => {
       permissionPolicy:
         overrides.permissionPolicy ?? compileTestPermissionPolicy(),
       skillCatalog: overrides.catalog ?? new SkillCatalog([source]),
-      tenantDb: {
-        runAs: () => Promise.reject(new Error('Database unavailable')),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: () => Promise.reject(new Error('Database unavailable')),
+        },
+        'owner',
+      ),
       ...(overrides.workspaceRoot !== undefined && {
         workspaceRoot: createWorkspaceRootCell(overrides.workspaceRoot),
       }),
@@ -2886,10 +2898,13 @@ describe('Machine Workspace skill reads', () => {
       permissionPolicy: compileTestPermissionPolicy(),
       skillCatalog: machineSkillCatalog(),
       machines: connector,
-      tenantDb: {
-        runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
-          operation(db),
-      },
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
+            operation(db),
+        },
+        'owner',
+      ),
     };
   }
 

@@ -1,4 +1,4 @@
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
 import { bashTool } from './bash';
 import { executeAdmittedTool } from './admitted-tool-execution';
 import { type Tool, type ToolContext, type ToolResult } from './types';
@@ -25,9 +25,12 @@ describe('executeAdmittedTool', () => {
       userId: 'owner',
       chatId: 'chat',
       configuredCredentials: [],
-      tenantDb: {
-        runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-      } satisfies TenantRunner,
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+        } satisfies TenantRunner,
+        'owner',
+      ),
     };
 
     await expect(executeAdmittedTool(tool, {}, context, 1)).resolves.toBe(
@@ -54,9 +57,12 @@ describe('executeAdmittedTool', () => {
         configuredCredentials: [],
         localMachine: 'host-a',
         defaultMachine: 'host-a',
-        tenantDb: {
-          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-        } satisfies TenantRunner,
+        ownerDb: bindOwnerRunner(
+          {
+            runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+          } satisfies TenantRunner,
+          'owner',
+        ),
       },
       0.001,
     );
@@ -87,9 +93,12 @@ describe('executeAdmittedTool', () => {
         userId: 'owner',
         chatId: 'chat',
         configuredCredentials: [],
-        tenantDb: {
-          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-        } satisfies TenantRunner,
+        ownerDb: bindOwnerRunner(
+          {
+            runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+          } satisfies TenantRunner,
+          'owner',
+        ),
       },
       0.001,
     );
@@ -117,9 +126,12 @@ describe('executeAdmittedTool', () => {
       userId: 'owner',
       chatId: 'chat',
       configuredCredentials: [],
-      tenantDb: {
-        runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-      } satisfies TenantRunner,
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+        } satisfies TenantRunner,
+        'owner',
+      ),
       abortSignal: abort.signal,
       onNativeMutationUnknown,
       localMachine: 'host-a',
@@ -154,9 +166,12 @@ describe('executeAdmittedTool', () => {
       userId: 'owner',
       chatId: 'chat',
       configuredCredentials: [],
-      tenantDb: {
-        runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-      } satisfies TenantRunner,
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+        } satisfies TenantRunner,
+        'owner',
+      ),
       yieldSignal: yielded.signal,
       onHostCommandStarted,
       onHostPromotionStarted,
@@ -194,9 +209,12 @@ describe('executeAdmittedTool', () => {
       userId: 'owner',
       chatId: 'chat',
       configuredCredentials: [],
-      tenantDb: {
-        runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-      } satisfies TenantRunner,
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+        } satisfies TenantRunner,
+        'owner',
+      ),
       yieldSignal: yielded.signal,
     };
 
@@ -231,9 +249,12 @@ describe('executeAdmittedTool', () => {
       userId: 'owner',
       chatId: 'chat',
       configuredCredentials: [],
-      tenantDb: {
-        runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-      } satisfies TenantRunner,
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+        } satisfies TenantRunner,
+        'owner',
+      ),
       onHostCommandStarted: commandStarted,
       onHostPromotionStarted: promotionStarted,
       onNativeMutationUnknown,
@@ -283,9 +304,12 @@ describe('executeAdmittedTool', () => {
       userId: 'owner',
       chatId: 'chat',
       configuredCredentials: [],
-      tenantDb: {
-        runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
-      } satisfies TenantRunner,
+      ownerDb: bindOwnerRunner(
+        {
+          runAs: <T>() => Promise.reject<T>(new Error('unused tenant DB')),
+        } satisfies TenantRunner,
+        'owner',
+      ),
       abortSignal: abort.signal,
       onHostPromotionStarted,
     };

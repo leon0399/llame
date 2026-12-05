@@ -1,6 +1,6 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import { NativeFilesRepository } from '../../runs/native-files-repository';
 import { RunEventsRepository } from '../../runs/runs-repository';
 import {
@@ -101,10 +101,13 @@ function context(
     runId: 'run',
     toolCallId: 'call',
     nativeDeliverySequence: 1,
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     sshClient: remoteClient.client,
     sshBinding: BINDING,
     ...overrides,

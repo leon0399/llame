@@ -3,7 +3,12 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
 import { type ChatWorkspace } from '../../chats/workspace-binding';
-import { type Db } from '../../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
+
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { BashJobRegistry } from '../../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../../jobs/bash-job-registry-run-stage.service';
@@ -38,6 +43,11 @@ import { bashTool } from '../bash';
 import { type SshClient } from '../../ssh/ssh-client';
 import { enterWorkspaceTool, exitWorkspaceTool } from '../workspace';
 import { admitPinnedTarget } from './workspace-pin';
+
+const fakeTenantDb: TenantRunner = {
+  runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
+    operation(drizzle.mock()),
+};
 
 const MACHINE = 'devl';
 const ROOT = '/srv/app';
@@ -76,8 +86,6 @@ function context(
   connector: MachineConnector,
   overrides: Partial<ToolContext> = {},
 ): ToolContext {
-  const db: Db = drizzle.mock();
-
   return {
     userId: 'owner',
     chatId: 'chat',
@@ -86,10 +94,7 @@ function context(
     attemptId: 'attempt-1',
     toolCallId: 'call',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: {
-      runAs: <T>(_userId: string, operation: (tx: Db) => Promise<T>) =>
-        operation(db),
-    },
+    ownerDb: bindOwnerRunner(fakeTenantDb, 'owner'),
     machines: connector,
     workspaceRoot: createWorkspaceRootCell(PIN.root),
     workspace: PIN satisfies ChatWorkspace,
@@ -156,14 +161,14 @@ function writeAnswer(path: string, created = true) {
 
 function bashJobs(context: ToolContext, connector: MachineConnector) {
   const stage = new BashJobRegistryRunStageService(
-    context.tenantDb,
+    fakeTenantDb,
     { config: BUILT_IN_DEFAULTS },
     { startOnSettlement: () => Promise.resolve(undefined) },
     { wakeForChatInTransaction: () => Promise.resolve(false) },
   );
 
   const jobs = new BashJobRegistry(
-    context.tenantDb,
+    fakeTenantDb,
     connector,
     { config: BUILT_IN_DEFAULTS },
     stage,

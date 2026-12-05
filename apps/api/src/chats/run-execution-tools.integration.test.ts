@@ -69,7 +69,11 @@ import { scriptedToolInput } from '../testing/run-execution-integration-fixture'
 
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import {
+  TenantDbService,
+  type Db,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import {
   createRunMediaResolver,
   type RunMediaResolver,
@@ -4283,7 +4287,7 @@ describeIfDb('executeRun tool-loop persistence', () => {
           {
             userId,
             chatId: seeded.chatId,
-            tenantDb,
+            ownerDb: bindOwnerRunner(tenantDb, userId),
             configuredCredentials: [],
           },
           { path: `chat://${source.chatId}/${source.message.seq}` },

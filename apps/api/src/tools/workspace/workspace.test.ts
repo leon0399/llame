@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Db, TenantRunner } from '../../db/tenant-db.service';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 import { Code, ConnectError } from '@connectrpc/connect';
 import { PATH_NOT_REGISTERED_MESSAGE } from '@workspace/machine-protocol';
 import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
@@ -132,7 +133,7 @@ function context(overrides: Partial<ToolContext> = {}): ToolContext {
     toolCallId: 'call-1',
     userId: 'owner-1',
     chatId: 'chat-1',
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner-1'),
     permissionPolicy: permissivePolicy(),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
@@ -562,7 +563,7 @@ describe('Workspace host tools', () => {
 
   it('rejects a relative path before any binding call', async () => {
     const base = context();
-    const runAs = vi.spyOn(base.tenantDb, 'runAs');
+    const runAs = vi.spyOn(base.ownerDb, 'run');
     const result = await enterWorkspaceTool.execute(base, { path: 'relative' });
 
     expect(result).toEqual({
@@ -575,7 +576,7 @@ describe('Workspace host tools', () => {
 
   it('rejects an absolute path containing NUL before any binding call', async () => {
     const base = context();
-    const runAs = vi.spyOn(base.tenantDb, 'runAs');
+    const runAs = vi.spyOn(base.ownerDb, 'run');
 
     const result = await enterWorkspaceTool.execute(base, {
       path: `${root}\0nul`,
@@ -591,7 +592,7 @@ describe('Workspace host tools', () => {
 
   it('rejects an invalid worktree request before any binding call', async () => {
     const base = context();
-    const runAs = vi.spyOn(base.tenantDb, 'runAs');
+    const runAs = vi.spyOn(base.ownerDb, 'run');
 
     const result = await enterWorkspaceTool.execute(base, {
       path: root,
@@ -677,7 +678,7 @@ describe('Workspace host tools', () => {
 
   it('rejects the submitted path before probing it', async () => {
     const base = context();
-    const runAs = vi.spyOn(base.tenantDb, 'runAs');
+    const runAs = vi.spyOn(base.ownerDb, 'run');
 
     const permissionPolicy = compileToolPermissionMap(
       {
@@ -692,7 +693,7 @@ describe('Workspace host tools', () => {
     const result = await runTool(
       enterWorkspaceTool,
       { path: join(root, 'missing') },
-      context({ permissionPolicy, tenantDb: base.tenantDb }),
+      context({ permissionPolicy, ownerDb: base.ownerDb }),
       5,
     );
 
@@ -1343,7 +1344,7 @@ describe('Workspace host tools', () => {
 
     const result = await enterWorkspaceTool.execute(
       context({
-        tenantDb: { runAs },
+        ownerDb: { run: runAs },
         defaultMachine: undefined,
         localMachine: undefined,
         machines: undefined,

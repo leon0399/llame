@@ -44,6 +44,7 @@ import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { toolRegistry } from '../registry';
 import { type DerivedDecision } from '../permissions/derived-decision';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const SPACE_A = '11111111-1111-4111-8111-111111111111';
 const SPACE_B = '22222222-2222-4222-8222-222222222222';
@@ -151,10 +152,13 @@ function contextOf(options: ContextOptions = {}): ToolContext {
       options.map ?? PERMISSIVE,
       'test',
     ),
-    tenantDb: {
-      runAs: () =>
-        Promise.reject(new Error('grep never opens a tenant transaction')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () =>
+          Promise.reject(new Error('grep never opens a tenant transaction')),
+      },
+      'owner-a',
+    ),
     knowledgeResolver: options.resolver,
     skillCatalog: options.catalog,
     skillSelection: options.selection,
@@ -975,7 +979,7 @@ describe('native attempt', () => {
         ...contextOf({
           resolver: knowledgeResolver(new Map([[SPACE_A, a.binding]])),
         }),
-        tenantDb: { runAs },
+        ownerDb: { run: runAs },
       };
 
       const result = await run(context, {

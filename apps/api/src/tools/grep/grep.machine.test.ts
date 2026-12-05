@@ -22,7 +22,7 @@ import {
 import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 import { describe, expect, it, vi } from 'vitest';
 
-import { type Db } from '../../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   KnowledgeFilesystemAdapter,
   type KnowledgeFilesystemBinding,
@@ -126,10 +126,13 @@ function context(
     // walk these request shapes assert. A frozen clock keeps them exact.
     timeoutMs: 35_000,
     permissionPolicy: compileTestPermissionPolicy(['grep']),
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
     machines: connector,
     machineStatus: { list: () => Promise.resolve(STATUS) },
     machineAttemptKey: 'attempt-1',

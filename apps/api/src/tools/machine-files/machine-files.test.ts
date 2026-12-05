@@ -10,7 +10,12 @@ import { isRecord } from '@workspace/runtime-safety';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { BashJobRegistry } from '../../jobs/bash-job-registry';
 import { BashJobRegistryRunStageService } from '../../jobs/bash-job-registry-run-stage.service';
-import { type Db } from '../../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
+
 import { MachineConnector } from '../../machines/machine-connector.service';
 import { parseMachineLocator } from '../../locators/machine-locator';
 import { type MachineStatusView } from '../../machines/machines-status';
@@ -36,6 +41,11 @@ import { compileTestPermissionPolicy } from '../../testing/tool-permission-polic
 import { type ToolContext } from '../types';
 import { type ToolMediaStore } from '../../media/tool-media-store';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
+
+const fakeTenantDb: TenantRunner = {
+  runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+    callback(drizzle.mock()),
+};
 
 const MACHINES = {
   ssh: { knownHostsFile: '/etc/stead/machine_known_hosts' },
@@ -105,8 +115,6 @@ function context(
   connector: MachineConnector,
   overrides: Partial<ToolContext> = {},
 ): ToolContext {
-  const db: Db = drizzle.mock();
-
   return {
     userId: 'owner',
     chatId: 'chat',
@@ -114,10 +122,7 @@ function context(
     nativeDeliverySequence: 1,
     toolCallId: 'call',
     permissionPolicy: compileTestPermissionPolicy(),
-    tenantDb: {
-      runAs: <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(fakeTenantDb, 'owner'),
     machines: connector,
     machineStatus: { list: () => Promise.resolve(STATUS) },
     machineAttemptKey: 'attempt-1',
@@ -1712,11 +1717,11 @@ describe('Machine permission matching', () => {
     const toolContext = context(connector);
 
     const bashJobs = new BashJobRegistry(
-      toolContext.tenantDb,
+      fakeTenantDb,
       connector,
       { config: BUILT_IN_DEFAULTS },
       new BashJobRegistryRunStageService(
-        toolContext.tenantDb,
+        fakeTenantDb,
         { config: BUILT_IN_DEFAULTS },
         { startOnSettlement: () => Promise.resolve(undefined) },
         { wakeForChatInTransaction: () => Promise.resolve(false) },

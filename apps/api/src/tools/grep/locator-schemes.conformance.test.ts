@@ -34,6 +34,7 @@ import {
   createWorkspaceRootCell,
   resolveMachinePath,
 } from '../../machines/workspace-path';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const UUID = '0190f5e2-7c1a-7b3e-9d4f-2a6b8c0d1e2f';
 
@@ -48,7 +49,10 @@ const BARE_CONTEXT: ToolContext = {
   configuredCredentials: [],
   userId: 'owner-a',
   chatId: 'chat-a',
-  tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+  ownerDb: bindOwnerRunner(
+    { runAs: () => Promise.reject(new Error('unused')) },
+    'owner-a',
+  ),
   workspaceRoot: createWorkspaceRootCell('/repo'),
   defaultMachine: 'host-a',
   localMachine: 'host-a',

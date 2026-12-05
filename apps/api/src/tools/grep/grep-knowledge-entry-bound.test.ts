@@ -33,6 +33,7 @@ import {
   type ToolContext,
   type ToolResult,
 } from '../types';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const SPACE_ID = '11111111-1111-4111-8111-111111111111';
 
@@ -55,10 +56,13 @@ function contextOf(binding: KnowledgeFilesystemBinding): ToolContext {
       { grep: { allow: true }, read: { allow: true } },
       'test',
     ),
-    tenantDb: {
-      runAs: () =>
-        Promise.reject(new Error('grep never opens a tenant transaction')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () =>
+          Promise.reject(new Error('grep never opens a tenant transaction')),
+      },
+      'owner-a',
+    ),
     knowledgeResolver: resolver,
     grepBounds: {
       // The bound this fixture proves; every other bound stays unset.

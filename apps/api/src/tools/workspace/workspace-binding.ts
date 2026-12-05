@@ -193,7 +193,7 @@ export async function isCurrentDelivery(
   context: ToolContext,
   runId: string,
 ): Promise<boolean> {
-  return context.tenantDb.runAs(context.userId, (db) =>
+  return context.ownerDb.run((db) =>
     new WorkspaceBindingRepository(db).isCurrentDelivery({
       runId,
       ownerUserId: context.userId,
@@ -278,7 +278,7 @@ export async function bindCanonicalRoot(
   authority: WorkspaceAuthority,
   canonical: string,
 ): Promise<ToolResult> {
-  const result = await context.tenantDb.runAs(context.userId, (db) =>
+  const result = await context.ownerDb.run((db) =>
     new WorkspaceBindingRepository(db).enter({
       chatId: context.chatId,
       ownerUserId: context.userId,

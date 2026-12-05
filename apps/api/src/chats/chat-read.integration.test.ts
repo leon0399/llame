@@ -1,7 +1,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { sql } from 'drizzle-orm';
 import { type Sql } from 'postgres';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import {
+  TenantDbService,
+  type Db,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { ChatReadRepository } from './chat-read-repository';
 import { readChatResource } from '../tools/chat-read';
 import { type ToolContext } from '../tools/types';
@@ -65,7 +69,7 @@ describe('Chat reader owner isolation', () => {
   const context = (userId: string): ToolContext => ({
     userId,
     chatId,
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, userId),
     configuredCredentials: [],
   });
 

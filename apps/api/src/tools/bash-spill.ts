@@ -399,7 +399,7 @@ async function writeStreamParts(
 
   return writeWhileLive(context, async (signal) => {
     const written = await writeToolArtifact(
-      context.tenantDb,
+      context.ownerDb,
       {
         chatId,
         userId,

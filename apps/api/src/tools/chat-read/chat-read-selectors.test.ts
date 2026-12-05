@@ -1,7 +1,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { NativeFileError } from '@workspace/native-file-tools';
 import { describe, expect, it, vi } from 'vitest';
-import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
 import { formatChatLocator, parseChatLocator } from '../../chats/chat-locator';
 import { parseMessageRequest } from './chat-read-utils';
 import { readChatResource } from '../chat-read';
@@ -27,7 +31,7 @@ function context() {
     value: {
       userId: 'owner',
       chatId: 'chat',
-      tenantDb: { runAs: run },
+      ownerDb: bindOwnerRunner({ runAs: run }, 'owner'),
       configuredCredentials: [],
     } satisfies ToolContext,
     runAs,

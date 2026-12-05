@@ -21,7 +21,11 @@ import {
   type Repository,
   type WorktreeLease,
 } from '../../db/schema';
-import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
 import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
 import { ExecutorGit } from '../../machines/executor-git.service';
 import { ExecutorGitError } from '../../machines/executor-git-error';
@@ -266,7 +270,7 @@ function context(overrides: Partial<ToolContext> = {}): ToolContext {
     toolCallId: 'call-1',
     userId: 'owner-1',
     chatId: 'chat-1',
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner-1'),
     permissionPolicy: policy(),
     executorGit: executors(),
     ...overrides,

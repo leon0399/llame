@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import { type Db, type OwnerRunner } from '../../db/tenant-db.service';
 import {
   ArtifactsRepository,
   type NewArtifactPart,
@@ -60,7 +60,7 @@ export type WrittenArtifact = {
  * another call's artifact.
  */
 export async function writeToolArtifact(
-  tenantDb: TenantRunner,
+  ownerDb: OwnerRunner,
   request: ArtifactWriteRequest,
   options: {
     readonly maxBytes: number;
@@ -71,9 +71,9 @@ export async function writeToolArtifact(
   },
 ): Promise<WrittenArtifact> {
   const parts = prepareParts(request, options.maxBytes);
-  const seq = await reserveArtifactSeq(tenantDb, request);
+  const seq = await reserveArtifactSeq(ownerDb, request);
 
-  const written = await tenantDb.runAs(request.userId, (db) =>
+  const written = await ownerDb.run((db) =>
     insertArtifact(db, request, seq, parts),
   );
 
@@ -106,10 +106,10 @@ export async function writeToolArtifact(
  * stays unused when the output fits inline.
  */
 export async function reserveArtifactSeq(
-  tenantDb: TenantRunner,
+  ownerDb: OwnerRunner,
   request: Pick<ArtifactWriteRequest, 'chatId' | 'userId'>,
 ): Promise<number> {
-  const seq = await tenantDb.runAs(request.userId, (db) =>
+  const seq = await ownerDb.run((db) =>
     new ArtifactsRepository(db).nextSeq(request.chatId, request.userId),
   );
 

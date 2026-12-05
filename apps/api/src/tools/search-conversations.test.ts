@@ -4,7 +4,11 @@ import { ZodError, z } from 'zod';
 import { ChatsRepository } from '../chats/chats-repository';
 import * as chatsTimelineRepository from '../chats/chats-timeline-repository';
 
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import {
   type CanonicalHydrationRow,
   buildCanonicalSearchExcerpt,
@@ -134,7 +138,7 @@ function fakeContext(
     userId: 'user-A',
     chatId: 'chat-1',
     configuredCredentials: [],
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'user-A'),
   };
 }
 

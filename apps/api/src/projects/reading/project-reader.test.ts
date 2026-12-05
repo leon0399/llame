@@ -16,7 +16,11 @@ import { isString } from '@workspace/runtime-safety';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type Project } from '../../db/schema';
-import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
 import {
   readAcceptsScheme,
   readLocatorSchemes,
@@ -93,7 +97,7 @@ function fakeContext(options: { readonly abortSignal?: AbortSignal } = {}) {
     context: {
       userId: OWNER,
       chatId: 'chat-1',
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, OWNER),
       configuredCredentials: [],
       abortSignal: options.abortSignal,
     } satisfies ToolContext,

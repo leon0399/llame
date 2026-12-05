@@ -1,6 +1,10 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { type Db, type TenantRunner } from '../../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../../db/tenant-db.service';
 import { readChatResource } from '../chat-read';
 import {
   ChatReadRepository,
@@ -28,7 +32,7 @@ function context(userId = 'owner') {
     value: {
       userId,
       chatId: 'chat',
-      tenantDb: { runAs },
+      ownerDb: bindOwnerRunner({ runAs }, userId),
       configuredCredentials: [],
     } satisfies ToolContext,
     runAs: runAsMock,

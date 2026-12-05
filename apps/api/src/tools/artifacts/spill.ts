@@ -228,7 +228,7 @@ function writePart(
   part: SinglePartArtifact,
 ): Promise<WrittenArtifact> {
   return writeToolArtifact(
-    context.tenantDb,
+    context.ownerDb,
     {
       chatId: context.chatId,
       userId: context.userId,

@@ -16,6 +16,7 @@ import {
   withholdFindings,
 } from './findings';
 import type { PermissionMode } from '../../db/schema/permission-mode';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const GREP_LOCATOR = '/home/u/secrets/a.ts';
 const ANSWER_URL = 'https://example.com/report';
@@ -36,9 +37,12 @@ function contextOf(
     chatId: 'chat',
     permissionPolicy: compiled,
     ...(mode !== undefined && { permissionMode: mode }),
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('no database in this test')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('no database in this test')),
+      },
+      'owner',
+    ),
   };
 }
 

@@ -23,6 +23,7 @@ import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { nativeReadTool } from '../tools/native-files';
 import { SearchIndexService } from '../search/search-index.service';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 
@@ -170,7 +171,12 @@ describe('conversation provenance acceptance — queued lexical search and canon
 
   function readAs(userId: string, chatId: string, path: string) {
     return nativeReadTool.execute(
-      { userId, chatId, tenantDb: harness.tenantDb, configuredCredentials: [] },
+      {
+        userId,
+        chatId,
+        ownerDb: bindOwnerRunner(harness.tenantDb, userId),
+        configuredCredentials: [],
+      },
       { path },
     );
   }

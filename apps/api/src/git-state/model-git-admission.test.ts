@@ -1,4 +1,4 @@
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
 import { nativeReadTool } from '../tools/native-files';
 import { compileToolPermissionMap } from '../tools/permissions';
 import { type ToolPermissionMap } from '../tools/permissions';
@@ -18,7 +18,7 @@ function context(
   return {
     userId: 'owner',
     chatId: 'chat',
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner'),
     configuredCredentials: [],
     permissionPolicy: compileToolPermissionMap(map, 'git-admission-policy'),
     ...overrides,

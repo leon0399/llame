@@ -14,7 +14,7 @@ import { isNumber, isRecord, isString } from '@workspace/runtime-safety';
 
 import * as schema from '../../db/schema';
 import { chats, toolArtifactParts, toolArtifacts } from '../../db/schema';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import { ChatsRepository } from '../../chats/chats-repository';
 import { readArtifact } from './artifact-reader';
 import { ArtifactsRepository } from './artifacts-repository';
@@ -64,7 +64,7 @@ d('artifact store', () => {
     configuredCredentials: [],
     userId: user,
     chatId: chat,
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, user),
   });
 
   const write = (
@@ -83,7 +83,7 @@ d('artifact store', () => {
     } = {},
   ) =>
     writeToolArtifact(
-      tenantDb,
+      bindOwnerRunner(tenantDb, owner),
       {
         chatId: chat,
         userId: owner,
@@ -249,7 +249,7 @@ d('artifact store', () => {
 
       const writeOnce = () =>
         writeToolArtifact(
-          tenantDb,
+          bindOwnerRunner(tenantDb, owner),
           {
             chatId: chat,
             userId: owner,

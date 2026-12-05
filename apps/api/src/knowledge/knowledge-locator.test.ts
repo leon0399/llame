@@ -9,6 +9,7 @@ import {
   resolveKnowledgeLocator,
 } from './knowledge-locator';
 import { type KnowledgeToolResolver, type ToolContext } from '../tools/types';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 const SPACE = '6f5d8a0f-7dd3-4f6b-b6ed-9e0f0b1c2d3e';
 
@@ -293,7 +294,10 @@ describe('knowledge locator resolution', () => {
       configuredCredentials: [],
       userId: 'owner',
       chatId: 'chat',
-      tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+      ownerDb: bindOwnerRunner(
+        { runAs: () => Promise.reject(new Error('unused')) },
+        'owner',
+      ),
       knowledgeResolver: resolver,
     };
   }
@@ -367,7 +371,10 @@ describe('knowledge locator resolution', () => {
       configuredCredentials: [],
       userId: 'owner',
       chatId: 'chat',
-      tenantDb: { runAs: () => Promise.reject(new Error('unused')) },
+      ownerDb: bindOwnerRunner(
+        { runAs: () => Promise.reject(new Error('unused')) },
+        'owner',
+      ),
       knowledgeResolver: resolver,
       abortSignal: options.abortSignal,
     };

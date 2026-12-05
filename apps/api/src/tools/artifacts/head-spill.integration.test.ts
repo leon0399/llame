@@ -13,7 +13,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 import { isString } from '@workspace/runtime-safety';
 
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import { ChatsRepository } from '../../chats/chats-repository';
 import { renderToolResultText } from '../model-text';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
@@ -60,7 +60,7 @@ d('head spill', () => {
     chatId,
     runId: crypto.randomUUID(),
     toolCallId: crypto.randomUUID(),
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, owner),
     artifactReadable: true,
     permissionPolicy: compileToolPermissionMap(
       { read: { allow: [{ field: 'path', regex: '^artifact://' }] } },

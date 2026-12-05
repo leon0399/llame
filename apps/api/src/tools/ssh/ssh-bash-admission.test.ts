@@ -27,6 +27,7 @@ import {
   type Tool,
   type ToolContext,
 } from '../types';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const RESOLVED: SshResolvedDestination = {
   user: 'box',
@@ -42,10 +43,13 @@ function context(
     userId: 'owner',
     chatId: 'chat',
     permissionPolicy: compileToolPermissionMap(map, 'test-policy'),
-    tenantDb: {
-      runAs: <T>() =>
-        Promise.reject<T>(new Error('tenant DB is not used by these tests')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: <T>() =>
+          Promise.reject<T>(new Error('tenant DB is not used by these tests')),
+      },
+      'owner',
+    ),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
   };

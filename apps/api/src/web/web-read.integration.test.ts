@@ -30,6 +30,7 @@ import {
   type WebReadExecutor,
 } from './execute';
 import { type ResolvedAddress, type ResolveHost } from './http-client';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 /** The instance identity a web read sends, asserted on the fixture's side. */
 const USER_AGENT = 'stead/0.0.0-test';
@@ -205,9 +206,12 @@ function webContext(overrides: Partial<ToolContext> = {}): ToolContext {
     userId: 'owner',
     chatId: 'chat',
     productUserAgent: USER_AGENT,
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('Database unavailable')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('Database unavailable')),
+      },
+      'owner',
+    ),
     ...overrides,
     configuredCredentials: overrides.configuredCredentials ?? [],
   };

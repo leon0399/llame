@@ -25,7 +25,7 @@ import postgres, { type Sql } from 'postgres';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ChatsRepository } from '../../chats/chats-repository';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import { startLocalDaemon, type LocalDaemon } from '../../testing/local-daemon';
 import { readArtifact } from '../artifacts/artifact-reader';
 import { ArtifactsRepository } from '../artifacts/artifacts-repository';
@@ -107,7 +107,7 @@ d('grep artifact producer', () => {
       localMachine: 'host-a',
       defaultMachine: 'host-a',
       machines: daemon.connector,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, owner),
       artifactReadable: true,
       artifactHostFiles: true,
       permissionPolicy: compileToolPermissionMap(policy, 'p'),

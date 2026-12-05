@@ -4,7 +4,7 @@ import {
   measureReadRendering,
 } from '@workspace/native-file-tools';
 
-import { type TenantRunner } from '../../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   type SshBinding,
   type SshClient,
@@ -109,7 +109,7 @@ function context(remoteClient: Remote | undefined): ToolContext {
     configuredCredentials: [],
     userId: 'owner',
     chatId: 'chat',
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, 'owner'),
     ...(remoteClient !== undefined && {
       sshClient: remoteClient.client,
       sshBinding: BINDING,

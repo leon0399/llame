@@ -35,6 +35,7 @@ import { readBashJobResult } from './bash-registry/bash-job-registry-result';
 import { BashJobRegistryRunStageService } from './bash-job-registry-run-stage.service';
 import { ChatJobsRepository } from './chat-jobs.repository';
 import type { Db } from '../db/tenant-db.service';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { ArtifactsRepository } from '../tools/artifacts';
@@ -500,7 +501,7 @@ describe('BashJobRegistry result retention', () => {
         attemptId: 'attempt-1',
         toolCallId: row.toolCallId,
         configuredCredentials: [],
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, row.ownerUserId),
       },
       { name: row.machineName, local: false },
       { command: 'true' },
@@ -582,7 +583,7 @@ describe('BashJobRegistry result retention', () => {
           attemptId: 'attempt-1',
           toolCallId: row.toolCallId,
           configuredCredentials: [],
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, row.ownerUserId),
         },
         { name: row.machineName, local: false },
         { command: 'true' },
@@ -650,7 +651,7 @@ describe('BashJobRegistry result retention', () => {
           attemptId: 'attempt-1',
           toolCallId: row.toolCallId,
           configuredCredentials: [],
-          tenantDb,
+          ownerDb: bindOwnerRunner(tenantDb, row.ownerUserId),
         },
         { name: row.machineName, local: false },
         { command: 'true' },

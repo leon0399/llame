@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { statHostPath } from '@workspace/native-file-tools';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Db } from '../db/tenant-db.service';
+import { type Db, bindOwnerRunner } from '../db/tenant-db.service';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { machineFilesConnector } from '../testing/machine-files-peer';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
@@ -77,10 +77,13 @@ function readingContext(permissionPolicy: CompiledPolicy): ToolContext {
     localMachine: 'host',
     defaultMachine: 'host',
     machines: machineFilesConnector({ name: 'host' }),
-    tenantDb: {
-      runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-        callback(db),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+          callback(db),
+      },
+      'owner',
+    ),
   };
 }
 

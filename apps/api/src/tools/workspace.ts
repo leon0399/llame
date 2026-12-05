@@ -401,7 +401,7 @@ export const exitWorkspaceTool: Tool<ExitWorkspaceInput> = hostCapabilityTool({
     // Exit never touches the Machine and never pins the Run: it must clear the
     // binding while the Machine is offline, and a Machine root is reachable
     // from any worker, so the delivery fence alone decides (design D15).
-    const result = await context.tenantDb.runAs(context.userId, (db) =>
+    const result = await context.ownerDb.run((db) =>
       new WorkspaceBindingRepository(db).exit({
         chatId: context.chatId,
         ownerUserId: context.userId,

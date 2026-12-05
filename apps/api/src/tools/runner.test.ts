@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { z } from 'zod';
 
-import { type TenantRunner } from '../db/tenant-db.service';
+import { type TenantRunner, bindOwnerRunner } from '../db/tenant-db.service';
 import {
   RESULT_TRUNCATE_CHARS,
   type UnknownRecord,
@@ -45,7 +45,7 @@ function fakeContext(userId = 'user-A'): ToolContext {
     localMachine: 'host-a',
     defaultMachine: 'host-a',
     configuredCredentials: [],
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, userId),
     permissionPolicy: compileTestPermissionPolicy(['echo']),
   };
 }
@@ -978,9 +978,7 @@ describe('runTool', () => {
         runId: 'run-1',
         toolCallId: 'call-1',
         artifactReadable: true,
-        tenantDb: {
-          runAs: (_userId, write) => Promise.resolve(write(writeDb)),
-        },
+        ownerDb: { run: (write) => Promise.resolve(write(writeDb)) },
       },
       15,
     );
@@ -1181,9 +1179,12 @@ describe('runTool permission gate', () => {
     userId: 'user-A',
     chatId: 'chat-1',
     configuredCredentials: [],
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('tenant DB is not used')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('tenant DB is not used')),
+      },
+      'user-A',
+    ),
   };
 
   const EXPLICIT_REJECT =

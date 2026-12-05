@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { AppModule } from '../../app.module';
 import { configureApp } from '../../app.setup';
 
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import {
   ChatJobsRepository,
   type NewChatJob,
@@ -396,17 +396,23 @@ describe('chat jobs API', () => {
   it('reuses the spill artifact locator when settling the job', async () => {
     const chatId = await createChat();
 
-    const bindingSeq = await reserveArtifactSeq(tenantDb, {
-      chatId,
-      userId: userAId,
-    });
+    const bindingSeq = await reserveArtifactSeq(
+      bindOwnerRunner(tenantDb, userAId),
+      {
+        chatId,
+        userId: userAId,
+      },
+    );
 
     const job = await startJob(chatId, bindingSeq);
 
-    const spillSeq = await reserveArtifactSeq(tenantDb, {
-      chatId,
-      userId: userAId,
-    });
+    const spillSeq = await reserveArtifactSeq(
+      bindOwnerRunner(tenantDb, userAId),
+      {
+        chatId,
+        userId: userAId,
+      },
+    );
 
     const spilled = await tenantDb.runAs(userAId, (tx) =>
       commitArtifactInTransaction(
@@ -484,7 +490,7 @@ describe('chat jobs API', () => {
   it("reads a settled job's stored output for its owner only", async () => {
     const chatId = await createChat();
 
-    const seq = await reserveArtifactSeq(tenantDb, {
+    const seq = await reserveArtifactSeq(bindOwnerRunner(tenantDb, userAId), {
       chatId,
       userId: userAId,
     });
@@ -559,7 +565,7 @@ describe('chat jobs API', () => {
     async ({ stdout, starts }) => {
       const chatId = await createChat();
 
-      const seq = await reserveArtifactSeq(tenantDb, {
+      const seq = await reserveArtifactSeq(bindOwnerRunner(tenantDb, userAId), {
         chatId,
         userId: userAId,
       });

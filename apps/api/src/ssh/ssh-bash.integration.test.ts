@@ -16,7 +16,11 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type StartedTestContainer } from 'testcontainers';
 
 import { type Chat, type ChatJob } from '../db/schema';
-import { type Db, type TenantRunner } from '../db/tenant-db.service';
+import {
+  type Db,
+  type TenantRunner,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunEventsRepository } from '../runs/runs-repository';
@@ -151,7 +155,7 @@ describe('ssh bash over a real sshd', () => {
       runId: 'run',
       toolCallId: 'call',
       nativeDeliverySequence: 1,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, 'owner'),
       permissionPolicy: policy,
       sshClient,
       ...overrides,

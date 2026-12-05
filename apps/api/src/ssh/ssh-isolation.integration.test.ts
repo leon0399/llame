@@ -19,7 +19,7 @@ import { randomUUID } from 'node:crypto';
 import postgres, { type Sql } from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { TenantDbService } from '../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { NativeFilesRepository } from '../runs/native-files-repository';
 import { RunsRepository, RunEventsRepository } from '../runs/runs-repository';
@@ -100,7 +100,7 @@ describe('ssh operations stay in their owner scope', () => {
       runId: run.runId,
       nativeDeliverySequence: run.deliverySequence,
       toolCallId: toolCallA,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, userId),
       permissionPolicy: policy,
       sshClient: client,
     };

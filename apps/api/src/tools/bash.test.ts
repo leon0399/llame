@@ -11,7 +11,11 @@ import {
 } from '@workspace/machine-protocol';
 import { type BashResult } from '../jobs/bash-contract';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
-import { type Db } from '../db/tenant-db.service';
+import {
+  type Db,
+  bindOwnerRunner,
+  type TenantRunner,
+} from '../db/tenant-db.service';
 import type { Chat, ChatJob } from '../db/schema';
 import { ChatsRepository } from '../chats/chats-repository';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
@@ -26,14 +30,12 @@ import { toToolResult } from './bash-result';
 import { runTool } from './runner';
 import { type ToolContext } from './types';
 
+const testTenantDb: TenantRunner = {
+  runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
+    callback(drizzle.mock()),
+};
+
 function testContext(): ToolContext {
-  const db: Db = drizzle.mock();
-
-  const tenantDb = {
-    runAs: async <T>(_userId: string, callback: (tx: Db) => Promise<T>) =>
-      callback(db),
-  };
-
   return {
     configuredCredentials: [],
     userId: 'owner',
@@ -45,7 +47,7 @@ function testContext(): ToolContext {
     defaultMachine: 'host-a',
     permissionPolicy: compileTestPermissionPolicy(),
     jobSettings: { selector: 'test-model', permissionMode: 'default' },
-    tenantDb,
+    ownerDb: bindOwnerRunner(testTenantDb, 'owner'),
   };
 }
 
@@ -75,9 +77,7 @@ function lockedChat(): Chat {
   };
 }
 
-function runStage(
-  tenantDb: ToolContext['tenantDb'],
-): BashJobRegistryRunStageService {
+function runStage(tenantDb: TenantRunner): BashJobRegistryRunStageService {
   return new BashJobRegistryRunStageService(
     tenantDb,
     { config: BUILT_IN_DEFAULTS },
@@ -218,7 +218,7 @@ describe('bash daemon job dispatch', () => {
       'promoteToBackground',
     ).mockResolvedValue({ ...row, delivery: 'background' });
 
-    const tenantDb = testContext().tenantDb;
+    const tenantDb = testTenantDb;
 
     const bashJobs = new BashJobRegistry(
       tenantDb,
@@ -392,10 +392,10 @@ describe('bash daemon job dispatch', () => {
     const context = testContext();
 
     const bashJobs = new BashJobRegistry(
-      context.tenantDb,
+      testTenantDb,
       connector,
       { config: BUILT_IN_DEFAULTS },
-      runStage(context.tenantDb),
+      runStage(testTenantDb),
     );
 
     await expect(
@@ -484,10 +484,10 @@ describe('bash daemon job dispatch', () => {
     );
 
     const bashJobs = new BashJobRegistry(
-      context.tenantDb,
+      testTenantDb,
       connector,
       { config: BUILT_IN_DEFAULTS },
-      runStage(context.tenantDb),
+      runStage(testTenantDb),
     );
 
     await expect(
@@ -518,10 +518,10 @@ describe('bash daemon job dispatch', () => {
     const jobsClient = vi.spyOn(connector, 'jobsClient');
 
     const bashJobs = new BashJobRegistry(
-      context.tenantDb,
+      testTenantDb,
       connector,
       { config: BUILT_IN_DEFAULTS },
-      runStage(context.tenantDb),
+      runStage(testTenantDb),
     );
 
     await expect(

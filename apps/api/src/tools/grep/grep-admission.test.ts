@@ -10,6 +10,7 @@ import { type ToolPermissionMap } from '../permissions/types';
 import { type DerivedDecision } from '../permissions/derived-decision';
 import { type ToolContext } from '../types';
 import { createWorkspaceRootCell } from '../../machines/workspace-path';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const SPACE = '0d1b4f9e-1111-4e9a-8a0f-0123456789ab';
 
@@ -22,9 +23,12 @@ function contextWith(
     configuredCredentials: [],
     userId: 'user-A',
     chatId: 'chat-1',
-    tenantDb: {
-      runAs: () => Promise.reject(new Error('tenant DB is not used')),
-    },
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => Promise.reject(new Error('tenant DB is not used')),
+      },
+      'user-A',
+    ),
     permissionPolicy: compileToolPermissionMap(map, 'test-policy'),
     localMachine: 'host-a',
     defaultMachine: 'host-a',

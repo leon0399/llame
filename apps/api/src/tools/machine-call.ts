@@ -347,7 +347,7 @@ async function fencedMachineMutation(
     unknownOnSent: true,
   });
 
-  await context.tenantDb.runAs(identity.userId, async (db) => {
+  await context.ownerDb.run(async (db) => {
     await new RunEventsRepository(db).append(identity.runId, 'native.result', {
       toolCallId: identity.toolCallId,
       result: settled,
@@ -363,7 +363,7 @@ function beginMachineAttempt(
   target: MachineMutationTarget,
   identity: MachineAttemptIdentity,
 ): Promise<ToolResult | undefined> {
-  return context.tenantDb.runAs(identity.userId, (db) =>
+  return context.ownerDb.run((db) =>
     new NativeFilesRepository(db).begin({
       runId: identity.runId,
       userId: identity.userId,

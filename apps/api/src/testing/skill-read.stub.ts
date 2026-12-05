@@ -69,7 +69,7 @@ export function auditedContext() {
     configuredCredentials: [],
     skillCatalog: new SkillCatalog([]),
     timeoutMs: 5000,
-    tenantDb: { runAs: () => Promise.reject(new Error('no database in test')) },
+    ownerDb: { run: () => Promise.reject(new Error('no database in test')) },
   };
 
   return {

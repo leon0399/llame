@@ -25,6 +25,7 @@ import type {
   InstanceConfigWithIdentity,
 } from '../run-execution.service';
 import { AttemptSkillCatalogs } from './attempt-skill-catalogs.service';
+import { bindOwnerRunner } from '../../db/tenant-db.service';
 
 const ROOT = 'machine://devl/srv/app';
 const ATTEMPT = 'attempt-a';
@@ -125,7 +126,10 @@ function contextWith(
     userId: 'owner',
     chatId: 'chat',
     configuredCredentials: [],
-    tenantDb: { runAs: () => Promise.reject(new Error('no database')) },
+    ownerDb: bindOwnerRunner(
+      { runAs: () => Promise.reject(new Error('no database')) },
+      'owner',
+    ),
     skillCatalog,
     attemptId,
   };

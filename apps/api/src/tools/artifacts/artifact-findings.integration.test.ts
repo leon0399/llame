@@ -16,7 +16,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import * as schema from '../../db/schema';
 import { ChatsRepository } from '../../chats/chats-repository';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import { compileToolPermissionMap } from '../permissions/compile-permissions';
 import { type ToolPermissionMap } from '../permissions/types';
 import { type ToolContext, type ToolResult } from '../types';
@@ -74,7 +74,7 @@ d('artifact finding re-check', () => {
       configuredCredentials: [],
       userId: owner,
       chatId: options.chat ?? chatId,
-      tenantDb,
+      ownerDb: bindOwnerRunner(tenantDb, owner),
       permissionPolicy: compileToolPermissionMap(options.policy ?? {}, 'p'),
       ...(options.mode !== undefined && { permissionMode: options.mode }),
       ...(options.onDerivedDecision !== undefined && {
@@ -89,7 +89,7 @@ d('artifact finding re-check', () => {
     toolName = 'grep',
   ) {
     return writeToolArtifact(
-      tenantDb,
+      bindOwnerRunner(tenantDb, owner),
       {
         chatId,
         userId: owner,
@@ -156,7 +156,7 @@ d('artifact finding re-check', () => {
 
   it('evaluates no finding of a bash part', async () => {
     const artifact = await writeToolArtifact(
-      tenantDb,
+      bindOwnerRunner(tenantDb, owner),
       {
         chatId,
         userId: owner,

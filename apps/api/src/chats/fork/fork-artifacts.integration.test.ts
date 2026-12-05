@@ -11,7 +11,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres, { type Sql } from 'postgres';
 import { isNumber, isString } from '@workspace/runtime-safety';
 
-import { TenantDbService } from '../../db/tenant-db.service';
+import { TenantDbService, bindOwnerRunner } from '../../db/tenant-db.service';
 import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
@@ -237,7 +237,7 @@ d('fork artifact copy', () => {
     },
   ) {
     return writeToolArtifact(
-      tenantDb,
+      bindOwnerRunner(tenantDb, owner),
       {
         chatId,
         userId: owner,
@@ -261,7 +261,7 @@ d('fork artifact copy', () => {
     configuredCredentials: [],
     userId,
     chatId,
-    tenantDb,
+    ownerDb: bindOwnerRunner(tenantDb, userId),
   });
 
   function read(chatId: string, locator: string, userId = owner) {

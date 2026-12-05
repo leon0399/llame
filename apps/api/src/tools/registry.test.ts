@@ -10,6 +10,7 @@ import {
 import { matchesAllowedToolId } from './tool-id';
 import { type Tool, type ToolContext } from './types';
 import { createWorkspaceRootCell } from '../machines/workspace-path';
+import { bindOwnerRunner } from '../db/tenant-db.service';
 
 describe('tool registry', () => {
   it('registers all code-owned read-only tools', () => {
@@ -229,11 +230,14 @@ describe('interrupt fate (run-steering D7)', () => {
     userId: 'owner',
     chatId: 'chat',
     configuredCredentials: [],
-    tenantDb: {
-      runAs: () => {
-        throw new Error('Fate selection must not access the database');
+    ownerDb: bindOwnerRunner(
+      {
+        runAs: () => {
+          throw new Error('Fate selection must not access the database');
+        },
       },
-    },
+      'owner',
+    ),
   };
 
   /** The Machine this process hosts is also `machines.default`. */

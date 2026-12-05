@@ -97,7 +97,7 @@ function resolveWaitJobs(
   context: ToolContext,
   locators: ReadonlyArray<ReturnType<typeof parseJobLocatorText>>,
 ): Promise<Array<ChatJob> | undefined> {
-  return context.tenantDb.runAs(context.userId, async (tx) => {
+  return context.ownerDb.run(async (tx) => {
     if (
       !(await new ChatsRepository(tx).findById(context.chatId, context.userId))
     )

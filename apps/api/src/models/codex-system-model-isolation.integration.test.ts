@@ -9,7 +9,11 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Sql } from 'postgres';
 
-import { TenantDbService, type Db } from '../db/tenant-db.service';
+import {
+  TenantDbService,
+  type Db,
+  bindOwnerRunner,
+} from '../db/tenant-db.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { type InstanceConfigReader } from '../instance-config/instance-config.service';
 import { type ProductIdentityReader } from '../instance-config/product-identity';
@@ -154,7 +158,7 @@ describeIfDb('Codex system-model owner isolation', () => {
         configuredCredentials: [],
         userId: secondOwnerId,
         chatId: crypto.randomUUID(),
-        tenantDb,
+        ownerDb: bindOwnerRunner(tenantDb, secondOwnerId),
       },
       { mode: 'content', query: 'Codex isolation secret' },
     );

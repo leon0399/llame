@@ -17,7 +17,7 @@ import { type ToolActivityOrigin } from '../run-events/tool-activity-origin';
 import { type PermissionDecision } from '../../db/schema';
 import { RunEventsRepository } from '../runs-repository';
 import { type DerivedDecisionRecord } from '../../tools/permissions';
-import { TenantDbService } from '../../db/tenant-db.service';
+import { bindOwnerRunner, TenantDbService } from '../../db/tenant-db.service';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
 import { KnowledgeToolRuntimeResolver } from '../../knowledge/knowledge-tool-runtime-resolver';
 import { TOOL_PERMISSION_POLICY } from '../../tools/permission-policy.module';
@@ -100,7 +100,7 @@ export class AttemptSystemReads {
       userId: input.userId,
       chatId: input.chatId,
       workspaceRoot,
-      tenantDb: this.tenantDb,
+      ownerDb: bindOwnerRunner(this.tenantDb, input.userId),
       abortSignal: input.abortSignal,
       knowledgeResolver: this.knowledgeResolver,
       skillCatalog: this.attemptSkillCatalogs.skillCatalogFor(
