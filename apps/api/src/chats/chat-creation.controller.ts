@@ -28,7 +28,7 @@ import {
 import { CurrentUser } from '../auth/auth-context';
 import { ErrorResponse } from '../common/dto/error-response.dto';
 import { ModelDomainErrorResponse } from '../models/dto/models.dto';
-import { ChatCreationService } from './chat-creation.service';
+import { ChatCreationService } from './creation/chat-creation.service';
 import {
   ChatCreationRecordResponse,
   CreateChatRequest,

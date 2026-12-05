@@ -1,9 +1,9 @@
 import { drizzle } from 'drizzle-orm/postgres-js';
 
-import { type Checkout } from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type MachineStatusView } from '../machines/machines-status';
-import { ProjectLinksRepository } from '../projects/project-links.repository';
+import { type Checkout } from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type MachineStatusView } from '../../machines/machines-status';
+import { ProjectLinksRepository } from '../../projects/project-links.repository';
 import {
   creationLocationSource,
   executorOnline,

@@ -10,24 +10,24 @@ import {
   type ProjectRepositoryDefault,
   type Repository,
   type WorktreeLease,
-} from '../db/schema';
-import { type Db, TenantDbService } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { type MachinesService } from '../machines/machines.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { type MachineStatusView } from '../machines/machines-status';
+} from '../../db/schema';
+import { type Db, TenantDbService } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { type MachinesService } from '../../machines/machines.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { type MachineStatusView } from '../../machines/machines-status';
 import {
   ModelNotAvailableError,
   type ModelSelectionValidator,
   type ResolvedSelection,
-} from '../models/models.service';
-import { ProjectLinksRepository } from '../projects/project-links.repository';
-import { ProjectsRepository } from '../projects/projects-repository';
-import { ProjectsService } from '../projects/projects.service';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { asDouble } from '../testing/support';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+} from '../../models/models.service';
+import { ProjectLinksRepository } from '../../projects/project-links.repository';
+import { ProjectsRepository } from '../../projects/projects-repository';
+import { ProjectsService } from '../../projects/projects.service';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import { asDouble } from '../../testing/support';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import {
   CREATION_IN_PROGRESS,
   ChatCreationLock,
@@ -39,9 +39,9 @@ import { ChatCreationWorkspace } from './chat-creation-workspace';
 import {
   type ChatLoopService,
   type ValidatedChatTurn,
-} from './chat-loop.service';
-import { type CreateChatRequest } from './dto/chat-creation.dto';
-import { WorkspaceBindingRepository } from './workspace-binding.repository';
+} from '../chat-loop.service';
+import { type CreateChatRequest } from '../dto/chat-creation.dto';
+import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 
 /*
  * `POST /api/v1/chats` orchestration (openspec `chat-start-location`, design

@@ -3,10 +3,10 @@ import {
   type Checkout,
   type Project,
   type WorktreeLease,
-} from '../db/schema';
-import { type Db } from '../db/tenant-db.service';
-import { type StartLocation } from '../projects/start-location';
-import { type CreateChatRequest } from './dto/chat-creation.dto';
+} from '../../db/schema';
+import { type Db } from '../../db/tenant-db.service';
+import { type StartLocation } from '../../projects/start-location';
+import { type CreateChatRequest } from '../dto/chat-creation.dto';
 
 /*
  * The admission shapes of one chat creation (openspec `chat-start-location`,

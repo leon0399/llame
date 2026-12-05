@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import { PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import type { Sql } from 'postgres';
 
-import { type Db } from '../db/tenant-db.service';
+import { type Db } from '../../db/tenant-db.service';
 
 /*
  * The per-Chat creation lock (openspec `chat-start-location`, design D9 step 2,

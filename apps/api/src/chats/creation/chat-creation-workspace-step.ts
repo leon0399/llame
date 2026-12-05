@@ -3,11 +3,11 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
-import { type Chat, type Checkout, type Repository } from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { ProjectLinksRepository } from '../projects/project-links.repository';
-import { type StartLocation } from '../projects/start-location';
-import { type WorktreeRequest } from '../tools/workspace';
+import { type Chat, type Checkout, type Repository } from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ProjectLinksRepository } from '../../projects/project-links.repository';
+import { type StartLocation } from '../../projects/start-location';
+import { type WorktreeRequest } from '../../tools/workspace';
 import {
   type AdmittedChat,
   type CreationLease,
@@ -22,8 +22,8 @@ import {
   ChatCreationWorkspace,
   type CreationWorkspaceResult,
 } from './chat-creation-workspace';
-import { type ValidatedChatTurn } from './chat-loop.service';
-import { WorkspaceBindingRepository } from './workspace-binding.repository';
+import { type ValidatedChatTurn } from '../chat-loop.service';
+import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 
 /*
  * The Workspace step of one chat creation (openspec `chat-start-location`,

@@ -17,7 +17,7 @@ import {
   OptionalExecutorId,
   OptionalUuid,
 } from '../../common/dto/optional-field.decorators';
-import { type CreationWorkspaceResult } from '../chat-creation-workspace';
+import { type CreationWorkspaceResult } from '../creation/chat-creation-workspace';
 import { ChatResponse } from './chats.dto';
 import { MessagePartsDto } from './message-parts.dto';
 import type { PermissionClauseReference } from '../../db/schema';

@@ -9,30 +9,30 @@ import {
   type Checkout,
   type Repository,
   type WorktreeLease,
-} from '../db/schema';
-import { type Db, TenantDbService } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { ExecutorGitError } from '../machines/executor-git-error';
+} from '../../db/schema';
+import { type Db, TenantDbService } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { ExecutorGitError } from '../../machines/executor-git-error';
 import {
   type ExecutorGit,
   type ExecutorTarget,
-} from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { asDouble } from '../testing/support';
-import { compileToolPermissionMap } from '../tools/permissions';
-import { WorkspaceEntryAdmission } from '../tools/workspace-entry-admission';
+} from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import { asDouble } from '../../testing/support';
+import { compileToolPermissionMap } from '../../tools/permissions';
+import { WorkspaceEntryAdmission } from '../../tools/workspace-entry-admission';
 import {
   type CompiledPolicy,
   type PermissionGroup,
-} from '../tools/permissions';
+} from '../../tools/permissions';
 import {
   ChatCreationWorkspace,
   type CreationWorkspaceInput,
 } from './chat-creation-workspace';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
-import { WorkspaceBindingRepository } from './workspace-binding.repository';
+import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 
 /*
  * The Workspace step of one chat creation (openspec `chat-start-location`,

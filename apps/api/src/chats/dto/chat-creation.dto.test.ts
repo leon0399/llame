@@ -2,7 +2,7 @@
 import { ArgumentMetadata, ValidationPipe } from '@nestjs/common';
 
 import { readWorktreeRequest } from '../../tools/workspace';
-import { type CreationWorkspaceResult } from '../chat-creation-workspace';
+import { type CreationWorkspaceResult } from '../creation/chat-creation-workspace';
 import {
   type BindFailureCode,
   CreateChatMessageDto,

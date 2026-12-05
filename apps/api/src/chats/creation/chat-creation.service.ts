@@ -7,32 +7,39 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 
-import { assertNotArchived } from '../db/assert-not-archived';
-import { type Chat, type Project, type ChatModelSelection } from '../db/schema';
-import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { MachinesService } from '../machines/machines.service';
+import { assertNotArchived } from '../../db/assert-not-archived';
+import {
+  type Chat,
+  type Project,
+  type ChatModelSelection,
+} from '../../db/schema';
+import { TenantDbService, type Db } from '../../db/tenant-db.service';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { MachinesService } from '../../machines/machines.service';
 import {
   ModelsService,
   type ModelSelectionValidator,
-} from '../models/models.service';
-import { ProjectsRepository } from '../projects/projects-repository';
-import { ProjectsService } from '../projects/projects.service';
+} from '../../models/models.service';
+import { ProjectsRepository } from '../../projects/projects-repository';
+import { ProjectsService } from '../../projects/projects.service';
 import {
   resolveStartLocation,
   type StartLocation,
-} from '../projects/start-location';
-import { RepositoriesRepository } from '../repositories/repositories.repository';
-import { readWorktreeRequest, type WorktreeRequest } from '../tools/workspace';
-import { ChatsRepository, MessagesRepository } from './chats-repository';
+} from '../../projects/start-location';
+import { RepositoriesRepository } from '../../repositories/repositories.repository';
+import {
+  readWorktreeRequest,
+  type WorktreeRequest,
+} from '../../tools/workspace';
+import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import {
   type ChatCreationRecordResponse,
   type CreateChatRequest,
   type CreateChatResponse,
   toWorkspaceResponse,
-} from './dto/chat-creation.dto';
-import { toChatResponse } from './dto/chats.dto';
+} from '../dto/chat-creation.dto';
+import { toChatResponse } from '../dto/chats.dto';
 import {
   creationLocationSource,
   executorOnline,
@@ -46,7 +53,7 @@ import { ChatCreationLock } from './chat-creation-lock';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 import { ChatCreationWorkspace } from './chat-creation-workspace';
 import { enterCreatedWorkspace } from './chat-creation-workspace-step';
-import { ChatLoopService, type ValidatedChatTurn } from './chat-loop.service';
+import { ChatLoopService, type ValidatedChatTurn } from '../chat-loop.service';
 
 /*
  * `POST /api/v1/chats` (openspec `chat-start-location`, design D9): one request

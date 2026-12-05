@@ -4,33 +4,33 @@ import {
   type Checkout,
   type Repository,
   type PermissionDecision,
-} from '../db/schema';
-import { TenantDbService } from '../db/tenant-db.service';
-import { ExecutorGitError } from '../machines/executor-git-error';
+} from '../../db/schema';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { ExecutorGitError } from '../../machines/executor-git-error';
 import {
   ExecutorGit,
   type ExecutorTarget,
-} from '../machines/executor-git.service';
-import { MachineConnector } from '../machines/machine-connector.service';
+} from '../../machines/executor-git.service';
+import { MachineConnector } from '../../machines/machine-connector.service';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
-import { WorkspaceBindingRepository } from './workspace-binding.repository';
+import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 import {
   type BindFailureCode,
   type WorktreeFailureCode,
-} from './dto/chat-creation.dto';
-import { permissionDeniedResult } from '../tools/permissions';
+} from '../dto/chat-creation.dto';
+import { permissionDeniedResult } from '../../tools/permissions';
 import {
   WORKSPACE_TOOL_ID,
   WorkspaceEntryAdmission,
-} from '../tools/workspace-entry-admission';
-import { type ToolErrorResult } from '../tools/types';
+} from '../../tools/workspace-entry-admission';
+import { type ToolErrorResult } from '../../tools/types';
 import {
   addCreationWorktree,
   planCreationWorktree,
   type CreationWorktreeInput,
   type WorktreeRequest,
-} from '../tools/workspace';
-import type { PermissionMode } from '../db/schema/permission-mode';
+} from '../../tools/workspace';
+import type { PermissionMode } from '../../db/schema/permission-mode';
 
 /*
  * The Workspace step of one chat creation (openspec `chat-start-location`,

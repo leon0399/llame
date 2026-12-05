@@ -31,25 +31,25 @@ import postgres, { type Sql } from 'postgres';
 import request from 'supertest';
 import { z } from 'zod';
 
-import { AppModule } from '../app.module';
-import { configureApp } from '../app.setup';
-import { TenantDbService } from '../db/tenant-db.service';
-import { type SteadConfig } from '../instance-config/stead-config';
-import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
-import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { WorkerProfileService } from '../instance-config/worker-profile.service';
-import { MachineBindingsRepository } from '../machines/machine-bindings.repository';
-import { MachineConnector } from '../machines/machine-connector.service';
-import { MachinesStatusRepository } from '../machines/machines-status.repository';
-import { ModelsService } from '../models/models.service';
-import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';
-import { machineFilesTransportFactory } from '../testing/machine-files-peer';
+import { AppModule } from '../../app.module';
+import { configureApp } from '../../app.setup';
+import { TenantDbService } from '../../db/tenant-db.service';
+import { type SteadConfig } from '../../instance-config/stead-config';
+import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
+import { InstanceConfigService } from '../../instance-config/instance-config.service';
+import { WorkerProfileService } from '../../instance-config/worker-profile.service';
+import { MachineBindingsRepository } from '../../machines/machine-bindings.repository';
+import { MachineConnector } from '../../machines/machine-connector.service';
+import { MachinesStatusRepository } from '../../machines/machines-status.repository';
+import { ModelsService } from '../../models/models.service';
+import { CanonicalSearchCoverageService } from '../../search/canonical-search-activation.service';
+import { machineFilesTransportFactory } from '../../testing/machine-files-peer';
 import {
   FakeModelsService,
   cookieOf,
   expectRegisteredUserId,
   openSseStream,
-} from '../testing/support';
+} from '../../testing/support';
 import { ChatCreationRecordRepository } from './chat-creation-record.repository';
 
 // A git hook exports GIT_DIR and friends; clear them so the fixtures' own git

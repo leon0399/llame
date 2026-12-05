@@ -1,8 +1,8 @@
 import { type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
-import { type Db } from '../db/tenant-db.service';
-import { asDouble } from '../testing/support';
+import { type Db } from '../../db/tenant-db.service';
+import { asDouble } from '../../testing/support';
 import {
   CREATION_IN_PROGRESS,
   ChatCreationLock,

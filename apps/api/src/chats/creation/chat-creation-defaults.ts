@@ -1,10 +1,10 @@
 import { type Logger } from '@nestjs/common';
 
-import { type Project } from '../db/schema';
-import { type TenantDbService } from '../db/tenant-db.service';
-import { ProjectLinksRepository } from '../projects/project-links.repository';
-import { type ProjectsService } from '../projects/projects.service';
-import { type StartLocation } from '../projects/start-location';
+import { type Project } from '../../db/schema';
+import { type TenantDbService } from '../../db/tenant-db.service';
+import { ProjectLinksRepository } from '../../projects/project-links.repository';
+import { type ProjectsService } from '../../projects/projects.service';
+import { type StartLocation } from '../../projects/start-location';
 
 /*
  * The defaults write-back of one chat start (openspec `chat-start-location`,
