@@ -2,8 +2,8 @@
 
 Every enforced ceiling is owned by its producing command. Missing reports,
 parse failures, and threshold violations fail closed. CRAP warns when Istanbul cannot
-map a function unambiguously; ten API functions currently report that visible
-`N/A` debt.
+map a function unambiguously. The API run currently prints 41 of these
+warnings, each a visible `N/A` debt.
 
 | Metric                      |                      Target | Owner                           |
 | --------------------------- | --------------------------: | ------------------------------- |
@@ -34,13 +34,21 @@ Storybook gates UI behavior until browser coverage is available.
 | Runtime safety       | `>=90%` |    `>=88%` |
 
 Coverage commands regenerate Istanbul data and run function-level CRAP over the
-same paths. API currently peaks at CRAP 42 with seven functions above 25. Web
+same paths. API currently peaks at CRAP 42 with six functions above 25. Web
 and config interpolation are below 25; the coverage scripts enforce 42 until the
-shared ceiling can move down. Stryker covers API, config interpolation and
+shared ceiling can move down. The API figures were measured on 2026-12-05 from
+the merged shard reports of master CI run 47537747346 (commit `c3c914d0f7`).
+The web and config interpolation claim was not re-measured then. Stryker covers API, config interpolation and
 runtime safety through package-owned tasks. PR and master checks mutate the
 lines the diff changed and require 80% of the mutants on them to be detected;
 a diff with no mutable line runs nothing. A manual full run reports
 global MSI without a level gate; see [testing.md](testing.md).
+
+To reproduce the API figures, download the `api-vitest-blob-*` artifacts of a
+master CI run into `apps/api/.vitest-reports`, run
+`pnpm --filter api test:coverage:merge`, and read the warnings it prints. Add
+`--format json --output coverage/crap.json` to the `test:crap` command for
+per-function values.
 
 ```bash
 pnpm lint
