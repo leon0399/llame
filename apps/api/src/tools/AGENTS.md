@@ -46,8 +46,10 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
   the points through. `src/sdk.test.ts` snapshots its export names, so a change
   to the surface is a reviewed diff. `pnpm lint:sdk-entry`
   (`scripts/check-sdk-entry.mjs`) fails a new import from `src/db/`, Nest, or
-  Drizzle by a module `sdk.ts` re-exports from, and a `*.feature.ts` import of an SDK name from
-  its defining module. Both lists in `scripts/known-sdk-entry.json` only shrink.
+  Drizzle by a module `sdk.ts` re-exports from (its list in
+  `scripts/known-sdk-entry.json` only shrinks), and fails any `*.feature.ts`
+  import of an SDK name from its defining module: features import through
+  `sdk.ts`.
   `src/testing/sdk-fixture.feature.ts` imports only `sdk.ts`; keep it so.
 - The runner admits a call through `admitCall` (`permissions/admit-call.ts`),
   never its own sequence. A call on another tool's authority goes through

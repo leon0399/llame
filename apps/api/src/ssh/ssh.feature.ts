@@ -1,10 +1,11 @@
-import { contribute } from '../features/extension-point';
-import { defineFeature } from '../features/feature';
-import { LOCATOR_IDENTITY_POINT } from '../locators/locator-identity';
+import { unknownSchemeResult } from '../sdk';
 import {
+  contribute,
+  defineFeature,
+  LOCATOR_IDENTITY_POINT,
   LOCATOR_READER_POINT,
-  unknownSchemeResult,
-} from '../tools/locator-reader';
+} from '../sdk';
+
 import { executeSshNative } from '../tools/ssh';
 import { SSH_LOCATOR_IDENTITY } from './ssh-locator';
 

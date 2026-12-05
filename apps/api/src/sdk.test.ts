@@ -31,6 +31,7 @@ const SDK_EXPORTS = [
   'WebAdapterOutcome',
   'contribute',
   'defineFeature',
+  'unknownSchemeResult',
 ];
 
 function sdkSource(): ts.SourceFile {

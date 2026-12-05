@@ -1,5 +1,10 @@
-import { contribute } from '../features/extension-point';
-import { defineFeature } from '../features/feature';
+import {
+  contribute,
+  defineFeature,
+  LOCATOR_IDENTITY_POINT,
+  LOCATOR_READER_POINT,
+  TOOL_POINT,
+} from '../sdk';
 import { MACHINE_LOCATOR_IDENTITY } from '../locators/machine-locator';
 import { ARTIFACT_LOCATOR_IDENTITY } from './artifact-locator';
 import { bashTool } from './bash';
@@ -10,9 +15,7 @@ import {
   nativeReadTool,
   nativeWriteTool,
 } from './native-files';
-import { LOCATOR_IDENTITY_POINT } from '../locators/locator-identity';
-import { LOCATOR_READER_POINT } from './locator-reader';
-import { TOOL_POINT } from './registry';
+
 import { searchConversationsTool } from './search-conversations';
 import { stopTool } from './stop';
 import { waitTool } from './wait';

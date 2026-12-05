@@ -31,6 +31,7 @@ export {
   LOCATOR_READER_POINT,
   type LocatorReader,
   type NativeCall,
+  unknownSchemeResult,
 } from './tools/locator-reader';
 
 export { TOOL_POINT } from './tools/registry';

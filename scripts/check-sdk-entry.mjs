@@ -3,7 +3,7 @@
  *
  * `apps/api/src/sdk.ts` is the one file feature code imports the extension
  * surface through (docs/adr/2026-12-03-tools-register-through-an-internal-sdk.md).
- * Two rules keep it honest, each with a baseline that only shrinks:
+ * Two rules keep it honest:
  *
  * - `leaks`: the modules `sdk.ts` re-exports from must not import `src/db/`,
  *   `@nestjs/*`, or `drizzle-orm`. Only their own imports count; the walk does
@@ -16,12 +16,13 @@
  *   empties it. Way out: remove the import from the module, or move the type to
  *   a module that does not import them. Known blind spot: a leak that sits
  *   behind a module that is not itself listed stays unseen until L1.
- * - `featureImports`: a `*.feature.ts` imports the extension points and
+ * - Feature imports: a `*.feature.ts` imports the extension points and
  *   `defineFeature` through `sdk.ts`, never from the module that defines them.
- *   Way out: import the name from `sdk.ts`.
+ *   This rule has no baseline; every built-in feature already complies. Way
+ *   out: import the name from `sdk.ts`.
  *
- * The violations that exist today are listed in `known-sdk-entry.json`. A
- * list only shrinks: the check fails a new violation, and fails an entry that
+ * The leaks that exist today are listed in `known-sdk-entry.json`. The list
+ * only shrinks: the check fails a new violation, and fails an entry that
  * is no longer a violation. Never add one. dependency-cruiser's `reachable`
  * rule names the endpoints but not the importing file, and cannot fail a
  * stale entry, so this script reads its JSON graph instead.
@@ -158,11 +159,9 @@ function main() {
       "leaks",
       "a module src/sdk.ts re-exports from imports src/db/, Nest or Drizzle. Move the type out of that module.",
     ),
-    ...compareToBaseline(
-      findFeatureImports(modules),
-      baseline.featureImports,
-      "featureImports",
-      "a feature file imports an SDK name from its defining module. Import it from src/sdk.ts.",
+    ...findFeatureImports(modules).map(
+      (entry) =>
+        `${entry}: a feature file imports an SDK name from its defining module. Import it from src/sdk.ts.`,
     ),
   ];
   for (const message of messages) console.error(message);
