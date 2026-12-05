@@ -31,7 +31,7 @@ import {
 } from './execute';
 import type { ResolveHost } from './http-client';
 import { createWebFetchSession } from './http-client';
-import { renderWebContent } from './pipeline';
+import { renderWebContent } from './rendering/pipeline';
 
 const READ_POLICY = compileToolPermissionMap(
   { read: { allow: true } },

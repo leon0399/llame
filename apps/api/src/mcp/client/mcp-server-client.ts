@@ -5,7 +5,7 @@ import {
   type MCPTransport,
 } from '@ai-sdk/mcp';
 
-import { type ToolResult } from '../tools/types';
+import { type ToolResult } from '../../tools/types';
 import {
   containsProtectedValueJson,
   isNumber,
@@ -20,13 +20,13 @@ import {
   type AdmittedMcpToolDefinition,
   type McpDeclarationAdmissionResult,
   type McpDeclarationRefusalReason,
-} from './declarations/declaration-admission';
+} from '../declarations/declaration-admission';
 import {
   classifyMcpFailure,
   type McpFailureDisposition,
   type McpFailureKind,
   type McpFailureStage,
-} from './failures/mcp-failure-policy';
+} from '../failures/mcp-failure-policy';
 
 import {
   DiagnosticBuffer,

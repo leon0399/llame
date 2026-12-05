@@ -26,7 +26,7 @@ import {
   expectRegisteredUserId,
 } from '../testing/support';
 import { executeMediaRead } from './reading/media-read';
-import { randomPng } from './media-fixtures';
+import { randomPng } from '../testing/media-fixtures';
 import { MEDIA_REFUSAL } from './media-ingest';
 import { MediaService } from './media.service';
 import * as preparation from './pdf-preparation';

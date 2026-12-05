@@ -7,7 +7,7 @@ import type {
   WebRequestInit,
   WebResponse,
 } from '../../http-client';
-import { convertToMarkdown } from '../../pipeline';
+import { convertToMarkdown } from '../../rendering/pipeline';
 import {
   loadSection,
   parseJsonBody,

@@ -33,7 +33,7 @@ import { ChatLoopService } from './chat-loop.service';
 import { isInflightUniqueViolation } from './inflight-unique-violation';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import type { MediaDescriptor } from '../media/media-descriptors';
-import { descriptor } from '../media/media-fixtures';
+import { descriptor } from '../testing/media-fixtures';
 import { MediaService } from '../media/media.service';
 
 import type { SystemModelCatalogEntry } from '../models/model-catalog';

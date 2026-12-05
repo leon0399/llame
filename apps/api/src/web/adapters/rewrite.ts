@@ -13,7 +13,7 @@ import {
   parseRewriteTarget,
   type RewriteTarget,
 } from './rewrite-target';
-import { renderWebDocument } from '../pipeline';
+import { renderWebDocument } from '../rendering/pipeline';
 
 /** Creates one validated operator rewrite route. */
 export function createRewriteAdapter(

@@ -128,7 +128,10 @@ import type {
   ModelClientFactory,
   ModelSelectionValidator,
 } from '../models/models.service';
-import { createFakeModelClient, ZERO_USAGE } from '../models/fake-model-client';
+import {
+  createFakeModelClient,
+  ZERO_USAGE,
+} from '../testing/fake-model-client';
 import type { ModelClient } from '../models/model-client';
 import { ProviderFailure } from '../models/provider-failure';
 import { createOpenAICompletionsModelClient } from '../models/openai-completions-model-client';
@@ -243,7 +246,7 @@ import {
   pdfDescriptor,
   randomPng,
   storedPdfRow,
-} from '../media/media-fixtures';
+} from '../testing/media-fixtures';
 import { mergeRetainedMedia } from '../media/attempt-media';
 import { RETAINED_MESSAGE_BOUND } from '../media/retained-media';
 import { composeStepMessages } from '../models/step-composer';
@@ -256,7 +259,7 @@ import type {
 } from './run-execution.service';
 import type { ChatEmbedDispatcher } from '../search/search-embed-dispatch.service';
 import type { ChatReindexDispatcher } from '../search/search-reindex-dispatch.service';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import { localMachineConnector } from '../testing/local-machine';
 import { type MachinesConfig } from '../instance-config/machines-config';
 import {

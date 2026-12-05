@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { AppModule } from '../app.module';
 import { configureApp } from '../app.setup';
 import { TenantDbService } from '../db/tenant-db.service';
-import { randomPng } from '../media/media-fixtures';
+import { randomPng } from '../testing/media-fixtures';
 import { ModelsService } from '../models/models.service';
 import { ScriptedModelsService } from '../testing/scripted-model-client';
 import { CanonicalSearchCoverageService } from '../search/canonical-search-activation.service';

@@ -3,7 +3,7 @@
 import type {
   RawToolRerankConfig,
   ToolRerankConfig,
-} from './tool-rerank-config';
+} from './tool-config/tool-rerank-config';
 
 /** A Parallel search mode; `fast` is the default for agent calls. */
 export type ParallelSearchMode = 'turbo' | 'fast' | 'basic' | 'advanced';

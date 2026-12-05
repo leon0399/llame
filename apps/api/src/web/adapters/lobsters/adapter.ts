@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { LobstersWebAdapterConfig } from '../../../instance-config/stead-config';
-import { convertToMarkdown } from '../../pipeline';
+import { convertToMarkdown } from '../../rendering/pipeline';
 import { parseJsonBody, primaryFailure, type WebAdapter } from '../contract';
 
 /** Lobsters serves a story with its whole comment thread in one keyless JSON

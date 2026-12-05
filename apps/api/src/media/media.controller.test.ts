@@ -6,7 +6,7 @@ import request from 'supertest';
 
 import { AuthContext, type AuthenticatedRequest } from '../auth/auth-context';
 import { type MediaObject } from '../db/schema';
-import { storedPdfRow } from './media-fixtures';
+import { storedPdfRow } from '../testing/media-fixtures';
 import {
   MEDIA_MAX_BYTES,
   MEDIA_REFUSAL,

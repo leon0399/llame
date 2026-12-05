@@ -70,7 +70,7 @@ import {
   RunsRepository,
 } from '../../runs/runs-repository';
 import { SystemPromptsService } from '../../system-prompts/system-prompts.service';
-import { noopSkillCatalog } from '../../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../../testing/skill-catalog.stub';
 import {
   answerStream,
   scriptedModelClient,

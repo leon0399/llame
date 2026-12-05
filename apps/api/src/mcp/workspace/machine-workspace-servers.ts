@@ -26,7 +26,7 @@ import {
   McpServerClient,
   type McpMachineRuntimeDefinition,
   type McpMachineServerClientConfig,
-} from '../mcp-server-client';
+} from '../client/mcp-server-client';
 import { type McpRuntimeClient } from '../mcp-runtime.service';
 
 /**

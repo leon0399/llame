@@ -1,7 +1,7 @@
 import { parseHTML } from 'linkedom';
 
 import type { WikipediaWebAdapterConfig } from '../../../instance-config/stead-config';
-import { convertToMarkdown } from '../../pipeline';
+import { convertToMarkdown } from '../../rendering/pipeline';
 import { primaryFailure, type WebAdapter } from '../contract';
 
 /** `{lang}.wikipedia.org` or its mobile `{lang}.m.wikipedia.org`. */

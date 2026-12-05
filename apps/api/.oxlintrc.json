@@ -117,7 +117,7 @@
         "src/instance-config/prompt-loader.ts",
         "src/knowledge/knowledge-tools.ts",
         "src/mcp/mcp-runtime.service.ts",
-        "src/mcp/mcp-server-client.ts",
+        "src/mcp/client/mcp-server-client.ts",
         "src/runs/run-execution.service.ts"
       ],
       "rules": {

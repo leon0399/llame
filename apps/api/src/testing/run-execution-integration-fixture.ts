@@ -23,7 +23,7 @@ import { resolveSelectionFromCatalog } from '../models/models.service';
 import { noopQueryEmbedder } from './chat-search-query-embedder.stub';
 import { noopEmbedDispatch } from './search-embed-dispatch.stub';
 import { noopReindexDispatch } from './search-reindex-dispatch.stub';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from './skill-catalog.stub';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { compileTestPermissionPolicy } from './tool-permission-policy';
 import { getRegisteredToolIds } from '../tools/registry';

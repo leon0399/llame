@@ -16,7 +16,7 @@ import {
   descriptor,
   fakeResolver,
   pdfDescriptor,
-} from '../media/media-fixtures';
+} from '../testing/media-fixtures';
 import {
   ANTHROPIC_DEFAULT_BASE_URL,
   createAnthropicModelClient,

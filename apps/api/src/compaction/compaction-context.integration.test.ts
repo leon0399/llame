@@ -31,7 +31,7 @@ import {
   formatTemporalAnchor,
   resolveInstanceTimezone,
 } from '../prompts/temporal-anchor';
-import { createFakeModelClient } from '../models/fake-model-client';
+import { createFakeModelClient } from '../testing/fake-model-client';
 import {
   type ModelClient,
   type ModelStreamInput,
@@ -50,7 +50,7 @@ import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { type SkillCatalogPort } from '../skills/skill-catalog';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import {
   RecencyDigestService,

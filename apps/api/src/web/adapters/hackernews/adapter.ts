@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import type { HackernewsWebAdapterConfig } from '../../../instance-config/stead-config';
-import { convertToMarkdown } from '../../pipeline';
+import { convertToMarkdown } from '../../rendering/pipeline';
 import {
   parseJsonBody,
   primaryFailure,

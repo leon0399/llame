@@ -1,4 +1,4 @@
-import { type RawWebAdapters } from './stead-config';
+import { type RawWebAdapters } from '../stead-config';
 import { type RawToolRerankConfig } from './tool-rerank-config';
 
 /** Schema-validated composite fields consumed from the raw tools block. */

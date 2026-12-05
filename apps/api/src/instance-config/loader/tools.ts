@@ -8,7 +8,7 @@ import { BUILT_IN_DEFAULTS } from '../stead-config-defaults';
 import type {
   RawToolRerankConfig,
   ToolRerankConfig,
-} from '../tool-rerank-config';
+} from '../tool-config/tool-rerank-config';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import {

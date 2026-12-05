@@ -15,7 +15,11 @@ import {
   type EpochMediaRef,
   type MediaAdmissionContext,
 } from './epoch-admission';
-import { descriptor, fakeResolver, pdfDescriptor } from './media-fixtures';
+import {
+  descriptor,
+  fakeResolver,
+  pdfDescriptor,
+} from '../testing/media-fixtures';
 import type { MediaDescriptor } from './media-descriptors';
 
 const SHOT = { locator: '/work/shot.png', width: 1600, height: 900 };

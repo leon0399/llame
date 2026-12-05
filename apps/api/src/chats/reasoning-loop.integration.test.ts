@@ -47,7 +47,7 @@ import type { CompactionCapability } from '../compaction/compaction.service';
 import type { TitleCapability } from '../titles/title.service';
 import { RunExecutionService } from '../runs/run-execution.service';
 import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import { type KnowledgeToolResolver } from '../tools/types';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { SearchIndexService } from '../search/search-index.service';

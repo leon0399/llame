@@ -52,7 +52,7 @@ import type { RunModelCapability } from './run-execution.service';
 import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
 import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { waitFor } from '../testing/support';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';

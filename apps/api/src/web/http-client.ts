@@ -9,8 +9,11 @@ import {
   startCallDeadline,
   type CallDeadline,
   type FetchDeadline,
-} from './call-deadline';
-import { createConnectionPlanner, type ConnectionPlanner } from './connection';
+} from './transport/call-deadline';
+import {
+  createConnectionPlanner,
+  type ConnectionPlanner,
+} from './transport/connection';
 import {
   REJECTED_ADDRESS_MESSAGE,
   REJECTED_HOP_MESSAGE,
@@ -25,7 +28,7 @@ import {
   decodeBody,
   readCappedBody,
   type ContentType,
-} from './response-body';
+} from './transport/response-body';
 
 export type WebResponse = {
   readonly finalUrl: string;

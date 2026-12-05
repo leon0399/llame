@@ -10,7 +10,7 @@ import type {
 } from '../db/schema';
 
 import { TenantDbService, type Db } from '../db/tenant-db.service';
-import { createFakeModelClient } from '../models/fake-model-client';
+import { createFakeModelClient } from '../testing/fake-model-client';
 import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
 import type { ModelClient, ModelStreamInput } from '../models/model-client';
 import { createCompactionCheckpointPart } from '../chats/context-item-producers';
@@ -26,7 +26,7 @@ import {
   descriptor,
   fakeResolver,
   pdfDescriptor,
-} from '../media/media-fixtures';
+} from '../testing/media-fixtures';
 import {
   COMPACTION_INSTRUCTION,
   renderCompactionInstruction,

@@ -23,7 +23,7 @@ import {
   type WebDirectory,
   type WebRender,
   type WebRenderMethod,
-} from './pipeline';
+} from './rendering/pipeline';
 
 /** The native read success object, extended with the web envelope. */
 export type WebReadSuccess = (ReadSuccess | DirectorySuccess) & UnknownRecord;

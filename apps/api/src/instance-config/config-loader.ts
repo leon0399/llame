@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { type SteadConfig, type RawInstanceConfig } from './stead-config';
-import { collectCredentialReferences } from './credential-references';
+import { collectCredentialReferences } from './loader/credential-references';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import {
   ConfiguredCredentialCollector,

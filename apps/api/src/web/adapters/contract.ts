@@ -10,7 +10,7 @@ import {
   CANDIDATE_FAILURES,
   type WebDirectory,
   type WebRender,
-} from '../pipeline';
+} from '../rendering/pipeline';
 
 export type WebAdapterRoute = 'native' | 'rewrite';
 

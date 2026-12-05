@@ -13,7 +13,7 @@ import {
   type McpMachineServerClientConfig,
   type McpServerClientConfig,
   type McpStdioServerClientConfig,
-} from './mcp-server-client';
+} from './client/mcp-server-client';
 import { parseMcpToolId } from '@workspace/mcp-workspace';
 import {
   type DynamicToolExecutorResolver,
@@ -35,7 +35,7 @@ import {
 
 export { type McpRuntimeServerDefinition } from '@workspace/mcp-workspace';
 
-export type { McpMachineRuntimeDefinition } from './mcp-server-client';
+export type { McpMachineRuntimeDefinition } from './client/mcp-server-client';
 
 const REFRESH_BASE_MS = 60 * 60 * 1000;
 const REFRESH_JITTER_MS = REFRESH_BASE_MS * 0.2;

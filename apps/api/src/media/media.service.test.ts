@@ -8,7 +8,7 @@ import sharp from 'sharp';
 import * as schema from '../db/schema';
 import { type MediaObject } from '../db/schema';
 import { type TenantRunner } from '../db/tenant-db.service';
-import { storedPdfRow } from './media-fixtures';
+import { storedPdfRow } from '../testing/media-fixtures';
 import { MediaIngestError, prepareMedia } from './media-ingest';
 import { MediaService } from './media.service';
 

@@ -7,7 +7,7 @@ import { type ToolContext } from '../../tools/types';
 import {
   type McpCallOutcome,
   type McpToolExecutor,
-} from '../mcp-server-client';
+} from '../client/mcp-server-client';
 
 /** Records MCP dispatches before invocation for Run recovery. */
 export async function executeMcpDispatch(
