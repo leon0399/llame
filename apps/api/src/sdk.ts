@@ -45,4 +45,4 @@ export {
   type WebAdapterDefinition,
   type WebAdapterIo,
   type WebAdapterOutcome,
-} from './web/web-adapter-settings';
+} from './web/web-adapters';

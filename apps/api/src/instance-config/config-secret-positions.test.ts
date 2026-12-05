@@ -23,7 +23,7 @@ import { z } from 'zod';
 import { loadInstanceConfig } from './config-loader';
 import { configuredCredentials } from './configured-credentials';
 import { SCHEMA_PATH } from './loader/schema';
-import { webAdapterDefinitions } from '../web/web-adapter-settings';
+import { webAdapterDefinitions } from '../web/web-adapters';
 
 /**
  * `whole`: the resolved value is the secret. `substitutions`: only the

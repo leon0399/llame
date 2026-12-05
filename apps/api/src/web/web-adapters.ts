@@ -1,5 +1,6 @@
-// Entry for instance-config and src/sdk.ts: the web adapter point and the
-// settings the loader parses. It imports no adapter implementation, so loading
+// The web adapter extension's interface: the point, the contract an adapter
+// implements, and the settings the instance-config loader parses. src/sdk.ts and
+// instance-config import it. It imports no adapter implementation, so loading
 // the configuration does not load the adapters.
 export {
   WEB_ADAPTER_POINT,

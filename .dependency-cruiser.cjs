@@ -207,7 +207,7 @@ module.exports = {
     {
       name: "instance-config-reaches-no-web-adapter",
       comment:
-        "Loading the configuration must not load the web adapter implementations: the platform does not depend on a capability's code. Read the adapter point and its settings through web/web-adapter-settings.ts. The discourse hosts list is data with no imports.",
+        "Loading the configuration must not load the web adapter implementations: the platform does not depend on a capability's code. Read the adapter point and its settings through web/web-adapters.ts. The discourse hosts list is data with no imports.",
       severity: "error",
       from: {
         path: `^${SRC}/instance-config/`,
