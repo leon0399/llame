@@ -17,6 +17,7 @@ tokio-stream.workspace = true
 regex.workspace = true
 tonic.workspace = true
 ignore.workspace = true
+rustix.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
