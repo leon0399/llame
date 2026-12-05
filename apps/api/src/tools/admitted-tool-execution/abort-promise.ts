@@ -1,4 +1,4 @@
-import { messageMoveWindow } from './bash-limits';
+import { messageMoveWindow } from '../bash-limits';
 
 class ToolAbortError extends Error {}
 

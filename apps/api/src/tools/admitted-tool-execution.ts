@@ -8,7 +8,7 @@ import {
   prepareToolExecution,
   type PreparedToolExecution,
 } from './tool-execution-signals';
-import { withAbort } from './abort-promise';
+import { withAbort } from './admitted-tool-execution/abort-promise';
 
 const logger = new Logger('ToolRunner');
 

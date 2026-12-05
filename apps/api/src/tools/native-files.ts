@@ -1,5 +1,5 @@
 import { hostCapabilityTool } from './host-capability';
-import { NATIVE_MUTATION_TRAITS } from './native-mutation-traits';
+import { NATIVE_MUTATION_TRAITS } from './native-files/native-mutation-traits';
 import { isString } from '@workspace/runtime-safety';
 import { z } from 'zod';
 import { loadPackagedToolDescription } from '../prompts/tool-descriptions';

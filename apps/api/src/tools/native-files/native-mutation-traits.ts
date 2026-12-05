@@ -1,4 +1,4 @@
-import { type Tool } from './types';
+import { type Tool } from '../types';
 
 /**
  * What native `edit` and `write` share: the path is a Workspace locator judged as a mutation, and
