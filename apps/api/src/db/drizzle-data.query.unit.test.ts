@@ -18,7 +18,7 @@ import {
 
 import { CHUNKER_VERSION } from '../search/chat';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { ChatCreationRecordRepository } from '../chats/chat-creation-record.repository';
+import { ChatCreationRecordRepository } from '../chats/creation/chat-creation-record.repository';
 import * as schema from './schema';
 import { TenantDbService, type Db } from './tenant-db.service';
 import { ProjectsRepository } from '../projects/projects-repository';
@@ -26,16 +26,16 @@ import {
   getProjectionCoverageReport,
   pruneUndeclaredModelVectors,
   runBackfill,
-} from '../search/operations';
-import { isFunctionOwnedByBypassRlsRole } from '../search/discovery-provisioning';
+} from '../search/operations/index';
+import { isFunctionOwnedByBypassRlsRole } from '../search/reindex/discovery-provisioning';
 import { SearchIndexService } from '../search/search-index.service';
 import {
   countEligiblePerOwnedChat,
   findEarliestUserMessagePerChat,
   findLatestAssistantPerOwnedChat,
-} from '../chats/recency-digest-message-projections';
+} from '../chats/messages/recency-digest-message-projections';
 import { createRecencyDigestItem } from '../chats/recency-digest-item';
-import { countAbsorbedMessages } from '../chats/absorbed-message-count';
+import { countAbsorbedMessages } from '../chats/messages/absorbed-message-count';
 
 const text = (value: string) => [{ type: 'text', text: value }];
 

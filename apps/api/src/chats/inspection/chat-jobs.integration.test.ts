@@ -24,7 +24,7 @@ import {
 import {
   LIVE_RECORD_LOADER,
   type LiveRecordLoader,
-} from '../../live/live-record-loader';
+} from '../../live/changes/live-record-loader';
 import { ModelsService } from '../../models/models.service';
 import { CanonicalSearchCoverageService } from '../../search/canonical-search-activation.service';
 import { newChatJob } from '../../testing/chat-job-rows';
@@ -34,7 +34,7 @@ import {
   expectRegisteredUserId,
 } from '../../testing/support';
 import { ChatsRepository } from '../chats-repository';
-import { settleBashJob } from '../../jobs/bash-job-store';
+import { settleBashJob } from '../../jobs/bash-registry/bash-job-store';
 import { jobArtifactLocatorOf } from '../../jobs/job-locator';
 import { ArtifactsRepository } from '../../tools/artifacts';
 import {

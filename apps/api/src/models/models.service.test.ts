@@ -7,11 +7,11 @@ import { type DecisionModelConfig } from '../instance-config/decision-catalog';
 import { type ProviderConfig } from '../instance-config/stead-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import type { ModelRoleConfig } from '../instance-config/model-roles-config';
-import type { RerankModelConfig } from '../instance-config/rerank-config';
+import type { RerankModelConfig } from '../instance-config/tool-config/rerank-config';
 import type { ModelReasoning, SystemModelCatalogEntry } from './model-catalog';
 import type { BillingMode } from './model-client';
-import { createModelClient } from './model-client-factory';
-import type { createOpenAICompletionsModelClient } from './openai-completions-model-client';
+import { createModelClient } from './clients/model-client-factory';
+import type { createOpenAICompletionsModelClient } from './clients/openai-completions-model-client';
 import type { createOpenAIModelClient } from './openai-model-client';
 import {
   ModelConfigurationError,

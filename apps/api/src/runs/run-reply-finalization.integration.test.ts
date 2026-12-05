@@ -29,7 +29,7 @@ import {
 } from '../testing/fake-model-selection';
 import { staticCodexResolver } from '../testing/codex-test-resolver';
 import { TenantDbService } from '../db/tenant-db.service';
-import { ChatLoopService } from '../chats/chat-loop.service';
+import { ChatLoopService } from '../chats/admission/chat-loop.service';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import {
   createContextItemPart,
@@ -57,7 +57,7 @@ import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { waitFor } from '../testing/support';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import { type KnowledgeToolResolver } from '../tools/types';
-import { reconstructDurableAssistant } from './assistant-transcript';
+import { reconstructDurableAssistant } from './stream-bridge/assistant-transcript';
 import { type RunDispatcher } from './run-dispatch.service';
 import {
   RunExecutionService,

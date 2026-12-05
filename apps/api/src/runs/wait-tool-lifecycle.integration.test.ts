@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { desc, eq } from 'drizzle-orm';
-import { ChatLoopService } from '../chats/chat-loop.service';
+import { ChatLoopService } from '../chats/admission/chat-loop.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { MediaService } from '../media/media.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
@@ -9,7 +9,7 @@ import { RunWaitService } from './run-wait.service';
 import { eventPayloadString } from './run-events/run-event-payload';
 
 import { JobNoticeRunService } from './job-notice-run.service';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import {
   createUser,
   seedLiveChatJob,

@@ -21,12 +21,12 @@ import type {
   StoredCredentialService,
 } from '../db/schema';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
-import { sealPayload } from './credential-cipher';
+import { sealPayload } from './storage/credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
 import { CredentialRefreshUnavailableError } from './credential-refresh-options';
 import type { CredentialRefreshOptions } from './credential-refresh-options';
 import { CredentialResolver } from './credential-resolver';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import { StoredCredentialRepository } from './storage/stored-credential.repository';
 import { configuredCredentials } from '../instance-config/configured-credentials';
 
 import { fakeCodexJwt } from '../testing/codex-test-tokens';

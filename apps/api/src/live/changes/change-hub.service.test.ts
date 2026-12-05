@@ -3,7 +3,7 @@ import { Logger } from '@nestjs/common';
 import { ChangeHubService, toWireMessage } from './change-hub.service';
 import { liveMessageSchema } from '../generated/live-protocol';
 import type { LiveMessage } from './live-messages';
-import type { LiveRecordLoader } from '../live-record-loader';
+import type { LiveRecordLoader } from './live-record-loader';
 import {
   LIVE_CHAT_ID,
   LIVE_MACHINE_NAME,

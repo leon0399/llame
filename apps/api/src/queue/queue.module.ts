@@ -2,7 +2,7 @@ import { Injectable, Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { PgBossModule } from '@wavezync/nestjs-pgboss';
 
-import { PgBossQueueService } from './pgboss-queue.service';
+import { PgBossQueueService } from './pgboss/pgboss-queue.service';
 import { QUEUE, type Queue } from './queue';
 
 @Injectable()

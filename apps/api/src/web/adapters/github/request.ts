@@ -1,4 +1,7 @@
-import type { WebFetchFailure, WebRequestInit } from '../../http-client';
+import type {
+  WebFetchFailure,
+  WebRequestInit,
+} from '../../transport/http-client';
 import {
   isFatalAdapterFailure,
   omissionNote,

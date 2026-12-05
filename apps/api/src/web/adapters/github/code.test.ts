@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DIRECTORY_TRAVERSAL_BUDGET } from '@workspace/native-file-tools';
 
-import type { WebFetchFailure, WebResponse } from '../../http-client';
+import type { WebFetchFailure, WebResponse } from '../../transport/http-client';
 import { MAX_ADAPTER_DOCUMENT_BYTES } from '../contract';
 import { createGithubAdapter } from './adapter';
 import { readGithubCode } from './code';

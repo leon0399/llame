@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 import { users } from './auth';
 
 // Node flavors (openspec/specs/org-units/spec.md): the tree is behavior-uniform — `type` is

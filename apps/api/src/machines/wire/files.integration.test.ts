@@ -9,7 +9,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { MACHINE_BINARY, stopLocalDaemon } from '../../testing/local-daemon.js';
-import { createLocalChildTransportFactory } from '../local-child-transport.js';
+import { createLocalChildTransportFactory } from '../transport/local-child-transport.js';
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { MachineSession } from '../machine-session.js';

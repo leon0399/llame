@@ -12,7 +12,7 @@ import * as Sentry from '@sentry/nestjs';
 import type { ModelMessage } from 'ai';
 import { isRecord } from '@workspace/runtime-safety';
 
-import { createModelClient } from './model-client-factory';
+import { createModelClient } from './clients/model-client-factory';
 import type { UnknownRecord } from '@workspace/runtime-safety';
 
 import type { ChatIdentity, ModelClient } from './model-client';

@@ -6,7 +6,7 @@ import {
   RunProgressTracker,
   type ChangeNotification,
 } from './live-messages';
-import type { LiveRecordLoader } from '../live-record-loader';
+import type { LiveRecordLoader } from './live-record-loader';
 import {
   LIVE_MACHINE_NAME,
   liveChatRecord,

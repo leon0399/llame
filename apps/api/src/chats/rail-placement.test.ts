@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { placeRailPart } from '../runs/turn-git';
+import { placeRailPart } from '../runs/context/turn-git';
 import { railInsertionIndex } from './activation-parts.repository';
 import {
   CONTEXT_ITEM_PRODUCERS,

@@ -14,7 +14,7 @@ import { type QuotaRequestState } from '../quota-wake-projection';
 import {
   type DeliveryInput,
   type FirstEpochBaselines,
-} from '../segment-delivery';
+} from '../control/segment-delivery';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';
 import { boundaryCompactionPlan } from './compaction-boundary-plan';
 import { continuedMediaKey } from '../../media/retained-media';
@@ -31,12 +31,12 @@ import { type AwaitingQuota, type Message } from '../../db/schema';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { type AssistantTurnWrite } from '../run-reply-finalizer';
 import { type StoppedCall } from '../../chats/interrupted-notice';
-import { type SupersededModelOutput } from '../superseded-output';
+import { type SupersededModelOutput } from '../stream-bridge/superseded-output';
 import { type TerminalRunStatus } from '../run-status';
 import { classifyAbortedRun } from './run-abort-classification';
 import { type ModelRequestRetry } from '../../models/model-client';
 import { retryRunTransaction } from '../run-transaction';
-import { RunRowFenceRepository } from '../run-row-fence.repository';
+import { RunRowFenceRepository } from '../persistence/run-row-fence.repository';
 import { RunNotRunnableError } from './run-not-runnable.error';
 import { ChatsRepository } from '../../chats/chats-repository';
 import { TenantDbService } from '../../db/tenant-db.service';

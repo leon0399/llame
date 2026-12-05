@@ -8,7 +8,7 @@ import { type Chat, type Run, type RunEvent } from '../db/schema';
 import { ChatsRepository } from '../chats/chats-repository';
 import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
 import { NativeFilesRepository } from './native-files-repository';
 import { renderToolResultText } from '../tools/model-text';
 

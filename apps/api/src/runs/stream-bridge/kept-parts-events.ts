@@ -18,7 +18,7 @@ import {
   isCancelledMetadata,
   TOOL_PART_PREFIX,
 } from '../../chats/tool-observation-part';
-import type { RunEventLike } from '../run-event-chunks';
+import type { RunEventLike } from './run-event-chunks';
 
 /** One kept reasoning part's synthetic adapter id, unique inside the turn. */
 function reasoningPartId(index: number): string {

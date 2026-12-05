@@ -2,7 +2,7 @@ import {
   DEFAULT_DISCOURSE_HOSTS,
   type WebAdapterSettings,
   webAdapterDefinitions,
-} from '../web/web-adapter-settings';
+} from '../web/web-adapters';
 import type { SteadConfig, WebAdapterConfig } from './stead-config';
 
 export { DEFAULT_DISCOURSE_HOSTS };

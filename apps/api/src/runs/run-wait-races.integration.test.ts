@@ -11,15 +11,15 @@ import {
   JobState,
 } from '@workspace/machine-protocol';
 
-import { ChatDeliveriesService } from '../chats/chat-deliveries.service';
-import { ChatsService } from '../chats/chats.service';
-import { ChatLoopService } from '../chats/chat-loop.service';
+import { ChatDeliveriesService } from '../chats/deliveries/chat-deliveries.service';
+import { ChatsService } from '../chats/management/chats.service';
+import { ChatLoopService } from '../chats/admission/chat-loop.service';
 import { chatJobs, runs, type ChatJob } from '../db/schema';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { MediaService } from '../media/media.service';
 import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';

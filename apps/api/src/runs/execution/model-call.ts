@@ -12,7 +12,7 @@ import type {
   AttemptRun,
 } from '../run-execution.service';
 import type { AssistantTurnTelemetry } from '../run-reply-finalizer';
-import type { SupersededModelOutput } from '../superseded-output';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import type { AttemptSettlement } from './attempt-settlement.service';
 import type { ToolTermination } from './tool-termination';
 

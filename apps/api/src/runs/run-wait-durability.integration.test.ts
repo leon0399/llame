@@ -5,12 +5,12 @@ import { eq } from 'drizzle-orm';
 import { chatJobs, runs, type ChatJob } from '../db/schema';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { recordJobSettlementNotice } from '../jobs/job-notices';
+import { recordJobSettlementNotice } from '../jobs/bash-registry/job-notices';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import {
   clearActiveRunSlot,
   claimActiveRunSlot,
-} from '../chats/chat-admission';
+} from '../chats/admission/chat-admission';
 import { RunWaitService } from './run-wait.service';
 import { RunEnqueueCollisionError } from './errors/run-enqueue-collision-error';
 import { RUNS_QUEUE } from './run-queues';

@@ -5,7 +5,7 @@ import type {
   WebFetchFailure,
   WebRequestInit,
   WebResponse,
-} from '../http-client';
+} from '../transport/http-client';
 import {
   CANDIDATE_FAILURES,
   type WebDirectory,

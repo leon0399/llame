@@ -48,7 +48,7 @@ import {
 } from '../quota-wake-projection';
 import { NextCandidateService } from './next-candidate.service';
 import { RUNS_QUEUE } from '../run-queues';
-import { RunsWorkerService } from '../runs-worker.service';
+import { RunsWorkerService } from '../execution/runs-worker.service';
 import { runningReplyUsage } from '../run-reply-finalizer';
 import { RunWaitService } from '../run-wait.service';
 import { RunsController } from '../runs.controller';

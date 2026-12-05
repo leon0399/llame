@@ -2,8 +2,8 @@ import type { SteadConfig } from '../../../instance-config/stead-config';
 import type { CredentialResolver } from '../../../credential-store/credential-resolver';
 
 import { loadInstanceConfig } from '../../../instance-config/config-loader';
-import { createOpenAIEmbeddingBackend } from '../../openai-embedding-backend';
-import { resolveEmbeddingBackendConfig } from '../../search-embed.worker';
+import { createOpenAIEmbeddingBackend } from '../../embedding/openai-embedding-backend';
+import { resolveEmbeddingBackendConfig } from '../../embedding/search-embed.worker';
 import type { EmbeddingBackend } from '../../../retrieval/embedding-backend';
 
 export type EvalEmbedBackend = {

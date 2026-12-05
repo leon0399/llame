@@ -5,8 +5,8 @@ import type {
   ProviderFailureSuperseded,
 } from '../../models/provider-failure';
 import type { AwaitingQuota } from '../../db/schema';
-import { RunRowFenceRepository } from '../run-row-fence.repository';
-import { INTERRUPT_ABORT_REASON } from '../run-abort-registry';
+import { RunRowFenceRepository } from '../persistence/run-row-fence.repository';
+import { INTERRUPT_ABORT_REASON } from '../control/run-abort-registry';
 import {
   abortedRunMessage,
   classifyAbortedRun,

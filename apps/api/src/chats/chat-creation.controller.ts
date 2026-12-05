@@ -38,7 +38,7 @@ import {
   CreateFileMessagePartDto,
   CreateTextMessagePartDto,
 } from './dto/message-parts.dto';
-import { throwModelDomainError } from './model-domain-error';
+import { throwModelDomainError } from './admission/model-domain-error';
 
 /** The create request and its record, as the controller uses them. */
 export type ChatCreationControllerService = Pick<

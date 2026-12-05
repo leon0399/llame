@@ -1,7 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { check, pgPolicy, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 
 /**
  * The installation's binding of a Machine name to the instance id its daemon

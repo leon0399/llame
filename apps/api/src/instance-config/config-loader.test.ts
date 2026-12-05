@@ -12,7 +12,7 @@ import path from 'node:path';
 import { InstanceConfigError } from '@workspace/config-interpolation';
 import { renderRequestHeaders } from '../models/request-headers';
 import { toPublicModel } from '../models/model-catalog';
-import { resolveEmbeddingBackendConfig } from '../search/search-embed.worker';
+import { resolveEmbeddingBackendConfig } from '../search/embedding/search-embed.worker';
 import {
   renderSystemPromptTemplate,
   type TemporalAnchor,

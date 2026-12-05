@@ -19,7 +19,7 @@ import type {
 } from '../run-execution.service';
 import type { AssistantTurnTelemetry } from '../run-reply-finalizer';
 import { retryRunTransaction } from '../run-transaction';
-import type { SupersededModelOutput } from '../superseded-output';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import type { AttemptState } from './attempt-state';
 import type { PostTurnWork } from './post-turn-work.service';
 import type { ProgressLog } from './progress-log';

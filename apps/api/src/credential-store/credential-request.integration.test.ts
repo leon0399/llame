@@ -8,12 +8,12 @@ import { ProviderFailure } from '../models/provider-failure';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { createCredentialFetch } from './credential-request';
-import { sealPayload } from './credential-cipher';
-import type { PayloadBinding } from './credential-cipher';
+import { sealPayload } from './storage/credential-cipher';
+import type { PayloadBinding } from './storage/credential-cipher';
 import { parseCredentialKeys } from './credential-keys';
 import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from './credential-refresh-options';
 import { CredentialResolver } from './credential-resolver';
-import { StoredCredentialRepository } from './stored-credential.repository';
+import { StoredCredentialRepository } from './storage/stored-credential.repository';
 
 const keyMaterial = Buffer.alloc(32, 31).toString('base64');
 const keys = parseCredentialKeys([keyMaterial]);

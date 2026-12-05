@@ -36,7 +36,7 @@ invariants are in [SPEC.md §13.10](../../../../SPEC.md#1310-tool-registration).
 
 ## Rules
 
-- Core (`runs/`, `runner.ts`, `registry.ts`, `admitted-tool-execution.ts`,
+- Core (`runs/`, `runner.ts`, `registry.ts`, `runner/admitted-tool-execution.ts`,
   `turn-tool-catalog.ts`, `permissions/`) never imports a specific tool.
   `core-imports-no-tool` fails the import; `KNOWN_CORE_TOOL_EDGES` in
   `.dependency-cruiser.cjs` only shrinks. Move a shared type to the module

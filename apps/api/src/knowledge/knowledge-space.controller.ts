@@ -34,7 +34,7 @@ import { CurrentUser } from '../auth/auth-context';
 import {
   KnowledgeSpaceUnavailableError,
   KNOWLEDGE_SPACE_UNAVAILABLE,
-} from './knowledge-space.local-resolver';
+} from './spaces/knowledge-space.local-resolver';
 import { KnowledgeSpaceCursorError } from './knowledge-space.cursor';
 import {
   CreateKnowledgeSpaceDto,
@@ -49,7 +49,7 @@ import {
 import {
   KnowledgeSpaceService,
   type KnowledgeSpaceManagement,
-} from './knowledge-space.service';
+} from './spaces/knowledge-space.service';
 
 type KnowledgeSpaceResponseWriter = Pick<Response, 'setHeader'>;
 

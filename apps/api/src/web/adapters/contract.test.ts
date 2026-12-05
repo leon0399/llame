@@ -7,7 +7,7 @@ import {
   createWebFetchSession,
   type WebFetchFailure,
   type WebResponse,
-} from '../http-client';
+} from '../transport/http-client';
 import {
   classifyFetchFailure,
   dispatchWebAdapters,

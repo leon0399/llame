@@ -24,7 +24,7 @@ import {
   type WebMediaResponse,
   type WebResponse,
   createWebFetchSession,
-} from './http-client';
+} from './transport/http-client';
 import { anchorSelector, parseWebLocator, type WebLocator } from './locator';
 import { createWebAdapters } from './adapters/create-adapters';
 import {
@@ -34,7 +34,7 @@ import {
   type WebAdapterIo,
 } from './adapters/contract';
 import { renderWebContent } from './rendering/pipeline';
-import { buildWebMediaResult, buildWebReadResult } from './result';
+import { buildWebMediaResult, buildWebReadResult } from './rendering/result';
 
 /** The locator-bearing call the native file tools dispatch by scheme. */
 type WebReadCall = {

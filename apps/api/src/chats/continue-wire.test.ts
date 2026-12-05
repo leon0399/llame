@@ -11,10 +11,10 @@ import type { ModelMessage } from 'ai';
 import {
   ANTHROPIC_DEFAULT_BASE_URL,
   createAnthropicModelClient,
-} from '../models/anthropic-model-client';
+} from '../models/clients/anthropic-model-client';
 import type { ModelInput } from '../models/model-catalog';
 import type { ModelClient } from '../models/model-client';
-import { createOpenAICodexModelClient } from '../models/openai-codex-model-client';
+import { createOpenAICodexModelClient } from '../models/clients/openai-codex-model-client';
 import { createOpenAIModelClient } from '../models/openai-model-client';
 import type { ProviderMetadata } from 'ai';
 import { projectStoredReplyParts, type MessagePart } from './context-builder';

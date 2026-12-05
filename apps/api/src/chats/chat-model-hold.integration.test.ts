@@ -32,7 +32,7 @@ import type {
 } from '../models/model-client';
 import { ModelsService } from '../models/models.service';
 import { TenantDbService } from '../db/tenant-db.service';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { RunDispatchService } from '../runs/run-dispatch.service';
 import { RunExecutionService } from '../runs/run-execution.service';

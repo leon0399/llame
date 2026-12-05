@@ -4,7 +4,7 @@ import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { CodexDeviceLoginDisabledError } from './codex-login-client';
 import { CodexLoginService } from './codex-login';
 import { parseCredentialKeys } from '../credential-keys';
-import type { StoredCredentialRepository } from '../stored-credential.repository';
+import type { StoredCredentialRepository } from '../storage/stored-credential.repository';
 
 describe('CodexLoginService unit behavior', () => {
   it('rejects login before network access when no encryption key exists', async () => {

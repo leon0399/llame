@@ -14,7 +14,7 @@ import {
   clearQuotaAwaitingInTransaction,
   completeWaitInTransaction,
   pendingWakeInTransaction,
-} from '../run-wait-completion';
+} from '../suspension/run-wait-completion';
 import { isTerminalRunStatus } from '../run-status';
 import { retryRunTransaction } from '../run-transaction';
 import { RunEventsRepository, RunsRepository } from '../runs-repository';

@@ -12,7 +12,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { probeMachinePromptTarget } from '../runs/machine-prompt-probe';
+import { probeMachinePromptTarget } from '../runs/context/machine-prompt-probe';
 import {
   daemonReadContext,
   type LocalDaemon,

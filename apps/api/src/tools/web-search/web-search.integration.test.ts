@@ -48,7 +48,7 @@ import { type WebSearchConfig } from '../../instance-config/web-search-config';
 import type { InstanceConfigReader } from '../../instance-config/instance-config.service';
 import { MemoryService } from '../../memory/memory.service';
 import type { ModelClient, ModelStreamInput } from '../../models/model-client';
-import { createModelClient } from '../../models/model-client-factory';
+import { createModelClient } from '../../models/clients/model-client-factory';
 import { ModelsService } from '../../models/models.service';
 import type { RunModelCapability } from '../../runs/run-execution.service';
 import {
@@ -61,7 +61,7 @@ import type {
 } from '../../models/model-catalog';
 import { ProviderFailure } from '../../models/provider-failure';
 import type { OpenAIModelClientConfig } from '../../models/openai-model-client';
-import { applyRequestUsageCallback } from '../../models/request-usage';
+import { applyRequestUsageCallback } from '../../models/streaming/request-usage';
 import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
 import { SearchIndexService } from '../../search/search-index.service';

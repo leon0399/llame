@@ -11,11 +11,11 @@ import {
   type ModelClient,
   type ModelStreamInput,
 } from '../models/model-client';
-import { applyRequestUsageCallback } from '../models/request-usage';
-import { forwardChunk } from '../models/stream-parts';
+import { applyRequestUsageCallback } from '../models/streaming/request-usage';
+import { forwardChunk } from '../models/streaming/stream-parts';
 import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
-import { applyToolCallingOptions } from '../models/stream-channel';
-import { createToolCallGate } from '../models/tool-call-gate';
+import { applyToolCallingOptions } from '../models/streaming/stream-channel';
+import { createToolCallGate } from '../models/streaming/tool-call-gate';
 import { installStepPreparation } from '../models/step-composer';
 
 /** Default for `resolveCompletion`/`rejectCompletion` before the completion Promise executor below replaces them. */

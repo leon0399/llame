@@ -13,7 +13,7 @@ import {
   WorkerProfileService,
   type WorkerConcurrencyResolver,
 } from '../../instance-config/worker-profile.service';
-import { RunAbortRegistry } from '../run-abort-registry';
+import { RunAbortRegistry } from './run-abort-registry';
 import { parseRunControl, RUN_CONTROL_LISTENER } from '../run-control';
 import { RunsRepository } from '../runs-repository';
 import { BashJobRegistry } from '../../jobs/bash-job-registry';

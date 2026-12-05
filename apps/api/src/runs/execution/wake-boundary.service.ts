@@ -4,14 +4,14 @@ import {
   type AssistantTurnTelemetry,
   type AssistantTurnWrite,
 } from '../run-reply-finalizer';
-import { RunRowFenceRepository } from '../run-row-fence.repository';
+import { RunRowFenceRepository } from '../persistence/run-row-fence.repository';
 import { resetRunningReply } from './reset-running-reply';
 import type { PermissionMode } from '../../db/schema/permission-mode';
 import {
   deliverPendingSteering,
   type BoundaryDelivery,
   type DeliveryInput,
-} from '../segment-delivery';
+} from '../control/segment-delivery';
 import { readCompactionSet } from '../../compaction/boundary-compaction';
 import {
   projectStoredReplyParts,

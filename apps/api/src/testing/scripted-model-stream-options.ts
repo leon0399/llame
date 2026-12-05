@@ -4,7 +4,7 @@ import {
   createModelStreamFinishCallback,
   type ModelStreamInput,
 } from '../models/model-client';
-import { forwardChunk } from '../models/stream-parts';
+import { forwardChunk } from '../models/streaming/stream-parts';
 import type { AbortSettlement } from './fake-streaming-model-client';
 
 /**

@@ -2,7 +2,7 @@ import type {
   WebFetchFailure,
   WebRequestInit,
   WebResponse,
-} from '../web/http-client';
+} from '../web/transport/http-client';
 import type { GithubWebAdapterConfig } from '../instance-config/stead-config';
 
 export type Reply = WebResponse | WebFetchFailure;

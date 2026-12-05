@@ -28,8 +28,8 @@ import {
 } from '../testing/machine-protocol-peer';
 
 import type { MachineRequestOptions } from './machine-session';
-import type { MachineTransportFactory } from './machine-transport';
-import { MachineBindingsRepository } from './machine-bindings.repository';
+import type { MachineTransportFactory } from './transport/machine-transport';
+import { MachineBindingsRepository } from './session/machine-bindings.repository';
 import {
   MachineConnector,
   type MachineConnectorDeps,

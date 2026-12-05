@@ -9,10 +9,10 @@ import type { ModelRequestRetry } from '../../models/model-client';
 import { createDeltaBuffer } from '../stream-bridge/delta-buffer';
 import type { QuotaRequestState } from '../quota-wake-projection';
 import type { ExecuteRunInput } from '../run-execution.service';
-import { RunRowFenceRepository } from '../run-row-fence.repository';
+import { RunRowFenceRepository } from '../persistence/run-row-fence.repository';
 import type { TerminalRunStatus } from '../run-status';
 import { retryRunTransaction } from '../run-transaction';
-import type { SupersededModelOutput } from '../superseded-output';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import type { AttemptState } from './attempt-state';
 import { RunNotRunnableError } from './run-not-runnable.error';
 

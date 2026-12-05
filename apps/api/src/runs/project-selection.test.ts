@@ -26,7 +26,7 @@ import {
   hasProjectContextHistory,
   recordRunProjectSelection,
   resolveRunProjectSelection,
-} from './project-selection.repository';
+} from './persistence/project-selection.repository';
 import { RunEventsRepository } from './runs-repository';
 
 const PROJECT_ID = '3f0e6f2a-1c4d-4f6a-9b7e-2f1a0c9d8e7b';

@@ -5,10 +5,10 @@ import { cancelledBeforeExecution } from './cancelled-before-execution';
 import { type Tool, type ToolContext, type ToolResult } from './types';
 import { admitCall } from './permissions';
 import { permissionDeniedResult } from './permissions/messages';
-import { executeAdmittedTool } from './admitted-tool-execution';
+import { executeAdmittedTool } from './runner/admitted-tool-execution';
 import type { PermissionDecision } from '../db/schema';
 
-export { unknownMcpExecution } from './admitted-tool-execution';
+export { unknownMcpExecution } from './runner/admitted-tool-execution';
 
 type SubmittedToolArguments = UnknownRecord;
 

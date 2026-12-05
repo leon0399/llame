@@ -20,7 +20,7 @@
  */
 import { type TenantDbService } from '../../db/tenant-db.service';
 import { type InstanceConfigReader } from '../../instance-config/instance-config.service';
-import { assertDiscoveryFunctionProvisioned } from '../discovery-provisioning';
+import { assertDiscoveryFunctionProvisioned } from '../reindex/discovery-provisioning';
 import { CHUNKER_VERSION } from '../chat/conversation-chunker';
 import { EMBED_INPUT_VERSION } from '../embed-input-version';
 import { runBackfill } from './backfill';

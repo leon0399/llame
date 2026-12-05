@@ -8,7 +8,7 @@ import {
   KnowledgeSpaceService,
   KNOWLEDGE_SPACE_MAX_LIMIT,
   type KnowledgeSpaceBindingResolver,
-} from './knowledge-space.service';
+} from './spaces/knowledge-space.service';
 import {
   type KnowledgeToolResolver,
   type KnowledgeToolSpacePage,

@@ -22,7 +22,7 @@ import {
 } from './model-client';
 import { createOpenAIModelClient } from './openai-model-client';
 import type { RequestHeaderTemplates } from './request-headers';
-import { createAssistantPartCollector } from '../runs/assistant-transcript';
+import { createAssistantPartCollector } from '../runs/stream-bridge/assistant-transcript';
 
 // Test seam (anti-slop/no-module-mocking): these tests verify how
 // createOpenAIModelClient SHAPES its calls into the AI SDK's provider

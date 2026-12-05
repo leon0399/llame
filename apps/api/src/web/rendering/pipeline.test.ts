@@ -1,6 +1,6 @@
 import { REJECTED_HOP_MESSAGE } from '../../tools/permissions';
 import type { DerivedLocatorKind } from '../../tools/permissions';
-import type { WebFetchFailure, WebResponse } from '../http-client';
+import type { WebFetchFailure, WebResponse } from '../transport/http-client';
 import {
   passesQualityGate,
   renderWebContent,

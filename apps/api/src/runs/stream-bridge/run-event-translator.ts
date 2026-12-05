@@ -1,4 +1,4 @@
-import { supersededWindow } from '../superseded-output';
+import { supersededWindow } from './superseded-output';
 import { keptPartEvents } from './kept-parts-events';
 import { toolTerminationMessage } from '../execution/tool-settlement';
 import { isRecord, isString } from '@workspace/runtime-safety';
@@ -8,7 +8,7 @@ import {
   payloadString,
   type RunEventLike,
   type UiChunk,
-} from '../run-event-chunks';
+} from './run-event-chunks';
 import { isSystemOriginPayload } from '../run-events/tool-activity-origin';
 import {
   StreamPartTracker,

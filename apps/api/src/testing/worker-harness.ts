@@ -57,7 +57,7 @@ import { ScriptedModelsService } from './scripted-model-client';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { MachinesService } from '../machines/machines.service';
 import { type MachinesConfig } from '../instance-config/machines-config';
-import { type MachineTransportFactory } from '../machines/machine-transport';
+import { type MachineTransportFactory } from '../machines/transport/machine-transport';
 import { machineFilesConnector } from './machine-files-peer';
 import type { PermissionMode } from '../db/schema/permission-mode';
 // ---- Harness boot ----------------------------------------------------------

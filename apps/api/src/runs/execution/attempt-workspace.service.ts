@@ -14,7 +14,7 @@ import {
   decideMachineWorkspace,
   decideUnboundMachine,
   detachedBinding,
-} from '../machine-workspace';
+} from '../context/machine-workspace';
 import { type WorkspaceDetachReason } from '../../chats/workspace-binding';
 import { WorkspaceBindingRepository } from '../../chats/workspace-binding.repository';
 import { RunNotRunnableError } from './run-not-runnable.error';

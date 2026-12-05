@@ -21,7 +21,7 @@ import {
 
 import { MessagesRepository } from '../chats/chats-repository';
 import { waitFor } from '../testing/support';
-import { reconstructDurableAssistant } from './assistant-transcript';
+import { reconstructDurableAssistant } from './stream-bridge/assistant-transcript';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { isTerminalRunStatus } from './run-status';
 import { type ScriptedBehavior } from '../testing/scripted-model-client';

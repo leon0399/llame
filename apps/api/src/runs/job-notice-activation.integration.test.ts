@@ -5,8 +5,8 @@ import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { ChatsRepository } from '../chats/chats-repository';
 import { type ChatJob } from '../db/schema';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { readJob } from '../jobs/job-reader';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { readJob } from '../jobs/reading/job-reader';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { isRecord } from '@workspace/runtime-safety';
 import { compileTestPermissionPolicy } from '../testing/tool-permission-policy';
 import {

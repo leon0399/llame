@@ -9,7 +9,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 
 type AdapterAccountType =
   | 'oauth'

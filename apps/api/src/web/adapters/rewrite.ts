@@ -1,6 +1,6 @@
 import type { RewriteWebAdapterConfig } from '../../instance-config/stead-config';
 import { compileRegexMatcher } from '../../tools/permissions';
-import type { WebFetchFailure } from '../http-client';
+import type { WebFetchFailure } from '../transport/http-client';
 import {
   classifyFetchFailure,
   isFatalAdapterFailure,

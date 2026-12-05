@@ -50,7 +50,7 @@ import {
   type MachinesConfig,
 } from '../instance-config/machines-config';
 import type { MachineRequestOptions } from '../machines/machine-session';
-import { type MachineTransportFactory } from '../machines/machine-transport';
+import { type MachineTransportFactory } from '../machines/transport/machine-transport';
 import {
   createProtocolPeer,
   wireJson,

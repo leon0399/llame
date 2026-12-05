@@ -17,7 +17,7 @@ import { type SkillCatalogPort } from './skill-catalog';
 import {
   prepareMachineSkills,
   type AttemptSkillCatalog,
-} from '../runs/machine-workspace';
+} from '../runs/context/machine-workspace';
 import { withLocalDaemon } from '../testing/local-daemon';
 import { workspaceSkillSources } from './workspace-skill-sources';
 

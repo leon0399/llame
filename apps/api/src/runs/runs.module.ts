@@ -2,7 +2,7 @@ import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { ModelsModule } from '../models/models.module';
 import { NextCandidateService } from './control/next-candidate.service';
-import { RunAbortRegistry } from './run-abort-registry';
+import { RunAbortRegistry } from './control/run-abort-registry';
 import { RunQueueModule } from './run-queue.module';
 import { RunsController } from './runs.controller';
 

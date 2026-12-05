@@ -3,7 +3,7 @@
 // module: the files at its root are its interface, and its subfolders are
 // private. See apps/api/AGENTS.md, "Module boundaries".
 
-const { readFileSync } = require("node:fs");
+const { readdirSync, readFileSync } = require("node:fs");
 
 const SRC = "apps/api/src";
 
@@ -37,7 +37,8 @@ const LEAF_MODULES = ["common", "db", "import-markers", "retrieval"];
 // registry, never a specific tool: deleting a tool's code and its line in
 // src/features.ts should leave them compiling.
 const CORE_FILES = [
-  `^${SRC}/tools/(?:runner|turn-tool-catalog|attempt-tool-additions|registry|model-text|admitted-tool-execution|tool-intent)\\.ts$`,
+  `^${SRC}/tools/(?:runner|turn-tool-catalog|attempt-tool-additions|registry|model-text|tool-intent)\\.ts$`,
+  `^${SRC}/tools/runner/admitted-tool-execution\\.ts$`,
   `^${SRC}/tools/permissions/`,
   `^${SRC}/runs/`,
 ];
@@ -46,7 +47,7 @@ const CORE_FILES = [
 // entry, its helpers, its folder.
 const TOOL_CODE = [
   `^${SRC}/tools/(?:bash|ssh|grep|workspace|chat-read|search-conversations|machine-files|web-search|native-files|stop|wait)(?:[-./]|$)`,
-  `^${SRC}/knowledge/knowledge-tools[-./]`,
+  `^${SRC}/knowledge/search/knowledge-tools[-./]`,
   `^${SRC}/web/`,
 ];
 
@@ -106,6 +107,88 @@ const INFRASTRUCTURE = [
   String.raw`(?:^|/)node_modules/(?:@nestjs/[^/]+|drizzle-orm)(?:/|$)`,
 ];
 
+// Test importers: tests and test support may reach any module's internals.
+// Production imports alone decide which files are a module's interface, so a
+// test never keeps a file at a module root or stops it moving into a subfolder.
+const TEST_IMPORTERS = [
+  String.raw`\.test\.ts$`,
+  String.raw`\.integration\.test\.ts$`,
+  String.raw`\.spec\.ts$`,
+  `^${SRC}/testing/`,
+];
+
+// A root file no other module imports belongs in a subfolder; production
+// imports alone decide interface. dependency-cruiser's dependent count cannot
+// back-reference the subject's own module, so one rule is generated per module
+// and per tools cluster from the directory listing.
+//
+// Exempt by name: wiring, HTTP surface, capability registration, and CLIs.
+// Also exempt: process entries and files a package.json script runs by path,
+// where `node dist/X.js` runs `src/X.ts`.
+const regexEscape = (text) =>
+  text.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+const EXEMPT_ROOT_NAMES = [
+  String.raw`\.(?:module|controller|feature)\.ts$`,
+  String.raw`(?:^|[./])cli\.ts$`,
+];
+const TEST_FILES = [String.raw`\.(?:test|spec)\.ts$`, String.raw`\.d\.ts$`];
+const scriptEntries = [
+  ...new Set(
+    Object.values(
+      JSON.parse(readFileSync("apps/api/package.json", "utf8")).scripts,
+    ).flatMap((command) =>
+      [...command.matchAll(/\b(?:src|dist)\/([\w./-]+?)\.(?:m?ts|js)\b/g)].map(
+        ([, file]) => `^${SRC}/${regexEscape(file)}\\.ts$`,
+      ),
+    ),
+  ),
+];
+// A tools cluster is the part of a root file name before the first dot,
+// matching the `[^/.]+` of the tools boundary rules.
+const toolsClusters = [
+  ...new Set(
+    readdirSync(`${SRC}/tools`, { withFileTypes: true })
+      .filter((entry) => entry.isFile() && entry.name.endsWith(".ts"))
+      .map((entry) => entry.name.split(".")[0]),
+  ),
+];
+const moduleNames = readdirSync(SRC, { withFileTypes: true })
+  .filter(
+    (entry) =>
+      entry.isDirectory() && entry.name !== "testing" && entry.name !== "tools",
+  )
+  .map((entry) => entry.name);
+const moduleRootRule = (name, rootFiles, own) => ({
+  name: "module-root-is-interface",
+  comment: `${name}: a root file no other module imports belongs in a subfolder; production imports alone decide interface. Move it into a subfolder, or import it from another module. Tests and src/testing do not count. Exempt by name: *.module.ts, *.controller.ts, *.feature.ts, cli files, and files a package.json script runs.`,
+  severity: "error",
+  module: {
+    path: rootFiles,
+    pathNot: [...TEST_FILES, ...EXEMPT_ROOT_NAMES, ...scriptEntries],
+    numberOfDependentsLessThan: 1,
+  },
+  from: {
+    path: `^apps/api/(?:src|evals)/`,
+    pathNot: [...TEST_FILES, `^${SRC}/testing/`, own],
+  },
+});
+const moduleRootRules = [
+  ...moduleNames.map((name) =>
+    moduleRootRule(
+      name,
+      `^${SRC}/${regexEscape(name)}/[^/]+\\.ts$`,
+      `^${SRC}/${regexEscape(name)}/`,
+    ),
+  ),
+  ...toolsClusters.map((name) =>
+    moduleRootRule(
+      `tools:${name}`,
+      `^${SRC}/tools/${regexEscape(name)}(?:\\.[^/]*)?\\.ts$`,
+      `^${SRC}/tools/${regexEscape(name)}(?:\\.[^/]*$|/)`,
+    ),
+  ),
+];
+
 const group = (names) => `(?:${names.join("|")})`;
 const subfolder = `^${SRC}/[^/]+/[^/]+/`;
 const toolsSubfolder = `^${SRC}/tools/[^/]+/`;
@@ -118,25 +201,28 @@ module.exports = {
     {
       name: "subfolders-are-private",
       comment:
-        "Import another module through a file at its root. Its subfolders are private.",
+        "Production code imports another module through a file at its root. Its subfolders are private. Tests and src/testing are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: `^${SRC}/([^/]+)/` },
+      from: { path: `^${SRC}/([^/]+)/`, pathNot: TEST_IMPORTERS },
       to: { path: subfolder, pathNot: [`^${SRC}/$1/`, importable] },
     },
     {
       name: "subfolders-are-private-from-root",
       comment:
-        "Root files import a module through a file at its root. Its subfolders are private.",
+        "Root files import a module through a file at its root. Its subfolders are private. Tests are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: `^${SRC}/[^/]+$` },
+      from: { path: `^${SRC}/[^/]+$`, pathNot: TEST_IMPORTERS },
       to: { path: subfolder, pathNot: importable },
     },
     {
       name: "tools-root-file-enters-only-its-folder",
       comment:
-        "A tools root file tools/X.ts enters only tools/X/. Import another cluster through its root entry tools/<cluster>.ts.",
+        "A tools root file tools/X.ts enters only tools/X/. Import another cluster through its root entry tools/<cluster>.ts. Tests are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: String.raw`^${SRC}/tools/([^/.]+)\.[^/]*$` },
+      from: {
+        path: String.raw`^${SRC}/tools/([^/.]+)\.[^/]*$`,
+        pathNot: TEST_IMPORTERS,
+      },
       to: {
         path: toolsSubfolder,
         pathNot: [`^${SRC}/tools/$1/`, innerImportable],
@@ -145,9 +231,9 @@ module.exports = {
     {
       name: "tools-subfolder-enters-no-other-subfolder",
       comment:
-        "A tools subfolder imports another cluster through its root entry tools/<cluster>.ts, never its folder.",
+        "A tools subfolder imports another cluster through its root entry tools/<cluster>.ts, never its folder. Tests are exempt: production imports alone decide a module's interface.",
       severity: "error",
-      from: { path: `^${SRC}/tools/([^/]+)/` },
+      from: { path: `^${SRC}/tools/([^/]+)/`, pathNot: TEST_IMPORTERS },
       to: {
         path: toolsSubfolder,
         pathNot: [`^${SRC}/tools/$1/`, innerImportable],
@@ -193,7 +279,7 @@ module.exports = {
     {
       name: "instance-config-reaches-no-web-adapter",
       comment:
-        "Loading the configuration must not load the web adapter implementations: the platform does not depend on a capability's code. Read the adapter point and its settings through web/web-adapter-settings.ts. The discourse hosts list is data with no imports.",
+        "Loading the configuration must not load the web adapter implementations: the platform does not depend on a capability's code. Read the adapter point and its settings through web/web-adapters.ts. The discourse hosts list is data with no imports.",
       severity: "error",
       from: {
         path: `^${SRC}/instance-config/`,
@@ -288,6 +374,7 @@ module.exports = {
         viaOnly: { dependencyTypesNot: ["type-only"] },
       },
     },
+    ...moduleRootRules,
     {
       name: "production-imports-no-test-support",
       comment:

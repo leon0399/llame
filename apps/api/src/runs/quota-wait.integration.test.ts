@@ -5,12 +5,12 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { runs, type AwaitingQuota } from '../db/schema';
-import { clearActiveRunSlot } from '../chats/chat-admission';
+import { clearActiveRunSlot } from '../chats/admission/chat-admission';
 import { type MessagePart } from '../chats/context-builder';
 import { ChatDeliveriesRepository } from '../chats/chat-deliveries.repository';
 import { createProviderFailureItem } from '../chats/provider-failure-notice';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
-import { recordJobSettlementNotice } from '../jobs/job-notices';
+import { recordJobSettlementNotice } from '../jobs/bash-registry/job-notices';
 import {
   answer,
   flatten,

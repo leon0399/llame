@@ -9,14 +9,14 @@ import {
   openCodexLogin,
   openStaticKey,
   sealPayload,
-} from '../credential-cipher';
+} from '../storage/credential-cipher';
 import { revokeCodexRefreshToken } from '../codex/codex-login-client';
 import type { CodexOAuthEndpoint } from '../codex/codex-oauth';
 import { CREDENTIAL_KEY_RING } from '../keys/credential-key-ring';
 import type { CredentialKeyRing } from '../credential-keys';
 import { DEFAULT_CREDENTIAL_REFRESH_OPTIONS } from '../credential-refresh-options';
 import type { CredentialKind } from '../credential-resolver';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 import { writeStoredCredential } from './write-stored-credential';
 
 type Row = typeof storedCredentials.$inferSelect;

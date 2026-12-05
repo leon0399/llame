@@ -35,7 +35,7 @@ import type {
 import {
   createOpenAICompletionsModelClient,
   type OpenAICompletionsModelClientDependencies,
-} from './openai-completions-model-client';
+} from './clients/openai-completions-model-client';
 import {
   createOpenAIModelClient,
   type OpenAIModelClientDependencies,

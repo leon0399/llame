@@ -16,7 +16,7 @@ import {
   type KnowledgeFilesystemAdapterPort,
   type KnowledgeFilesystemBinding,
 } from '../../knowledge/knowledge-filesystem';
-import { knowledgeSearchTool } from '../../knowledge/knowledge-tools';
+import { knowledgeSearchTool } from '../../knowledge/search/knowledge-tools';
 import { MachineConnector } from '../../machines/machine-connector.service';
 import { NativeFilesRepository } from '../../runs/native-files-repository';
 import { RunEventsRepository } from '../../runs/runs-repository';

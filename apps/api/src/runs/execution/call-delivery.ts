@@ -21,12 +21,12 @@ import {
   abortedByInterrupt,
   closedTelemetry,
   deliverPendingSteering,
-} from '../segment-delivery';
+} from '../control/segment-delivery';
 import type {
   BoundaryDelivery,
   FirstEpochBaselines,
-} from '../segment-delivery';
-import type { SupersededModelOutput } from '../superseded-output';
+} from '../control/segment-delivery';
+import type { SupersededModelOutput } from '../stream-bridge/superseded-output';
 import {
   abortedRunMessage,
   classifyAbortedRun,

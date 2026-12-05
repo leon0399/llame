@@ -19,8 +19,8 @@ import {
 } from 'ai';
 import { MockLanguageModelV3 } from 'ai/test';
 
-import { applyRequestUsageCallback } from '../models/request-usage';
-import { forwardChunk } from '../models/stream-parts';
+import { applyRequestUsageCallback } from '../models/streaming/request-usage';
+import { forwardChunk } from '../models/streaming/stream-parts';
 import { installStepPreparation } from '../models/step-composer';
 import { TITLE_SYSTEM_PROMPT } from '../titles/title';
 import { PROVIDER_ZERO_USAGE } from './scripted-model-step';

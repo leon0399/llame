@@ -14,7 +14,10 @@ import {
   type MachineMethod,
   type MachineMethodParams,
 } from '@workspace/machine-protocol';
-import type { MachineLinkEnd, MachineTransport } from './machine-transport';
+import type {
+  MachineLinkEnd,
+  MachineTransport,
+} from './transport/machine-transport';
 import {
   MachineSession,
   type MachineRequestHandler,

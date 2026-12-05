@@ -56,7 +56,7 @@ repeated-fix stability has no Stead test.
 
 Upstream's native companion for `no-reduce-accumulator-copy`,
 `oxc/no-accumulating-spread`, **is** enabled in the root `.oxlintrc.json`. It
-found a quadratic accumulator in `apps/api/src/knowledge/knowledge-tools.ts`,
+found a quadratic accumulator in `apps/api/src/knowledge/search/knowledge-tools.ts`,
 now a single-pass push/pop.
 
 ## Local patches retained
@@ -211,12 +211,12 @@ evidence for each, are recorded in
 [`docs/research/lint/2026-08-31-stella-oxlint-plugins.md`](https://github.com/usestead/stead/blob/75735d28/docs/research/lint/2026-08-31-stella-oxlint-plugins.md),
 which was deleted from the tree and survives at that pinned commit only.
 
-| File                                   | Enforces                                                       |
-| -------------------------------------- | -------------------------------------------------------------- |
-| `stella-utils.ts`                      | Shared AST helpers every vendored rule imports (verbatim)      |
-| `require-timestamptz-column.ts`        | Drizzle timestamp columns go through `src/db/columns.ts`       |
-| `forbid-process-env-outside-env-ts.ts` | Settings come from `stead.config.json`, not bare `process.env` |
-| `no-unsafe-inner-html.ts`              | Raw-HTML sinks carry a `safe-html:` provenance comment         |
+| File                                   | Enforces                                                        |
+| -------------------------------------- | --------------------------------------------------------------- |
+| `stella-utils.ts`                      | Shared AST helpers every vendored rule imports (verbatim)       |
+| `require-timestamptz-column.ts`        | Drizzle timestamp columns go through `src/db/schema/columns.ts` |
+| `forbid-process-env-outside-env-ts.ts` | Settings come from `stead.config.json`, not bare `process.env`  |
+| `no-unsafe-inner-html.ts`              | Raw-HTML sinks carry a `safe-html:` provenance comment          |
 
 **Two edits per rule, and no others.** Upstream exports a one-rule plugin per
 file (`eslintCompatPlugin`); Stead registers every rule through a single
@@ -248,5 +248,5 @@ loading the module.
 `forbid-process-env-outside-env-ts` is configured through its own `allowedFiles`
 option in `.oxlintrc.json` rather than upstream's default patterns.
 `require-timestamptz-column`'s message names `@/api/db/columns`, which is
-stella's path alias; Stead's helper is at `apps/api/src/db/columns.ts` and is
+stella's path alias; Stead's helper is at `apps/api/src/db/schema/columns.ts` and is
 imported relatively. The message is upstream's text, left unedited.

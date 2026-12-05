@@ -10,7 +10,7 @@ import {
 
 import type { MachineFacts } from '@workspace/machine-protocol';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 
 /**
  * Machine status (remote-machines D9): one row per configured Machine, written

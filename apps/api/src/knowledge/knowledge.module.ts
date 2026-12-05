@@ -4,8 +4,8 @@ import { AuthModule } from '../auth/auth.module';
 import { InstanceConfigModule } from '../instance-config/instance-config.module';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { KnowledgeSpaceController } from './knowledge-space.controller';
-import { KnowledgeSpaceLocalResolver } from './knowledge-space.local-resolver';
-import { KnowledgeSpaceService } from './knowledge-space.service';
+import { KnowledgeSpaceLocalResolver } from './spaces/knowledge-space.local-resolver';
+import { KnowledgeSpaceService } from './spaces/knowledge-space.service';
 import { KnowledgeToolCandidateResolver } from './knowledge-tool-candidate-resolver';
 import { KnowledgeToolRuntimeResolver } from './knowledge-tool-runtime-resolver';
 

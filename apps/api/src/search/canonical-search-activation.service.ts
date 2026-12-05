@@ -12,7 +12,7 @@ import {
 } from '../instance-config/instance-config.service';
 import { TenantDbService } from '../db/tenant-db.service';
 import { CHUNKER_VERSION } from './chat/conversation-chunker';
-import { assertDiscoveryFunctionProvisioned } from './discovery-provisioning';
+import { assertDiscoveryFunctionProvisioned } from './reindex/discovery-provisioning';
 import { getProjectionCoverageReport } from './operations/projection-coverage';
 import type { ProjectionCoverage } from './operations/projection-coverage';
 import { SEARCH_SWEEP_BATCH } from './reindex/reindex-queues';

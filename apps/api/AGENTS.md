@@ -49,8 +49,9 @@ a call site; lint refuses an `evaluator` import outside `src/tools/permissions/`
 
 Each directory under `src/` is a module. The files at its root are its
 interface; its subfolders are private to it. Import another module through a
-root file, never through a subfolder. `pnpm lint:boundaries`
-(dependency-cruiser, [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs))
+root file, never through a subfolder. Tests and `src/testing/` may import any
+module's internals: production imports alone decide which files are interface.
+`pnpm lint:boundaries` (dependency-cruiser, [`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs))
 enforces this, with two lists in that file:
 
 - `PUBLIC_SUBFOLDERS`: `db/schema`, every `dto/`, and `queue/generated` are
@@ -64,16 +65,13 @@ code; type-only imports do not count, so move the shared piece into a file
 both sides import instead.
 
 A root file that no production code outside its module imports is not
-interface, so it belongs in a subfolder. `pnpm lint:module-roots`
-([`scripts/check-module-roots.mjs`](../../scripts/check-module-roots.mjs)) fails
-such a file unless it is listed in `KNOWN_PRIVATE_ROOT_FILES`
-([`scripts/known-private-root-files.json`](../../scripts/known-private-root-files.json)).
-Only a test, `src/testing/`, or the module itself importing a file does not
-count. The list only shrinks: the check also fails an entry that is no longer
-private or no longer exists, and a new root file is never added to it. Exempt
-by name: `*.module.ts`, `*.controller.ts`, `*.feature.ts`, `cli.ts` and
-`*.cli.ts`, and the process entries and files a `package.json` script runs by
-path. Files directly in `src/` are out of scope.
+interface, so it belongs in a subfolder. The `module-root-is-interface` rules in
+[`.dependency-cruiser.cjs`](../../.dependency-cruiser.cjs), run by
+`pnpm lint:boundaries` over `src` and `evals`, fail such a file. Only a test,
+`src/testing/`, or the module itself importing a file does not count. Inside `tools/`, each cluster counts as a module, matching the
+boundary rules. Exempt by name: `*.module.ts`, `*.controller.ts`,
+`*.feature.ts`, `cli.ts` and `*.cli.ts`, and the process entries and files a
+`package.json` script runs by path. Files directly in `src/` are out of scope.
 
 `LEAF_MODULES` import no other module from production code. Before adding a
 root file to a module, ask whether callers need it: a helper only the module

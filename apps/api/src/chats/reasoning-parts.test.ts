@@ -11,9 +11,9 @@ import {
   createAssistantPartCollector,
   reconstructDurableAssistant,
   toolActivityPart,
-} from '../runs/assistant-transcript';
+} from '../runs/stream-bridge/assistant-transcript';
 import { createRunEventTranslator } from '../runs/run-stream-bridge';
-import { type UiChunk } from '../runs/run-event-chunks';
+import { type UiChunk } from '../runs/stream-bridge/run-event-chunks';
 import type { RunEvent } from '../db/schema';
 
 const RUN_ID = '11111111-1111-4111-8111-111111111111';

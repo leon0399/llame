@@ -73,7 +73,7 @@ export function isPdfSignature(head: Uint8Array): boolean {
  * WebAssembly for some inputs.
  */
 function defaultParseChild(): PdfParseChild {
-  const compiled = path.join(__dirname, 'pdf-parse-entry.js');
+  const compiled = path.join(__dirname, 'pdf', 'pdf-parse-entry.js');
 
   if (existsSync(compiled)) {
     return pdfParseChild(['--disable-wasm-trap-handler', compiled]);
@@ -84,7 +84,7 @@ function defaultParseChild(): PdfParseChild {
     throw new MediaIngestError(MEDIA_REFUSAL.pdfUnavailable);
   }
 
-  const entry = path.join(__dirname, 'pdf-parse-entry.ts');
+  const entry = path.join(__dirname, 'pdf', 'pdf-parse-entry.ts');
   const args = ['--import', 'tsx', entry];
 
   return { command: process.execPath, args, timeoutMs: PARSE_TIMEOUT_MS };

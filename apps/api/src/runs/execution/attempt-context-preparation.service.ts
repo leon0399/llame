@@ -5,7 +5,7 @@ import {
   finalizeEffectiveContext,
   type AttemptToolCatalog,
   type SystemPromptReceiptInput,
-} from '../effective-context-resolver';
+} from '../context/effective-context-resolver';
 import type { Chat, Message, SkillCatalogBaseline } from '../../db/schema';
 import { type ContinueState } from '../../chats/continue-projection';
 import { TenantDbService, type Db } from '../../db/tenant-db.service';
@@ -28,7 +28,7 @@ import {
   KnowledgeToolCandidateResolver,
   type KnowledgeToolCandidateResolverPort,
 } from '../../knowledge/knowledge-tool-candidate-resolver';
-import { type MachineWorkspaceState } from '../machine-workspace';
+import { type MachineWorkspaceState } from '../context/machine-workspace';
 import { McpRuntimeService } from '../../mcp/mcp-runtime.service';
 import {
   MemoryService,
@@ -72,10 +72,10 @@ import {
   WorkspaceMcpClients,
   type WorkspaceMcpKey,
 } from '../../mcp/workspace-mcp-clients';
-import { hasProjectContextHistory } from '../project-selection.repository';
+import { hasProjectContextHistory } from '../persistence/project-selection.repository';
 import { instructionsSeenPaths } from '../../chats/instructions-item';
 import { isToolPromptId } from '../../prompts/tool-descriptions';
-import { placeRailPart } from '../turn-git';
+import { placeRailPart } from '../context/turn-git';
 import { projectDigestEpochParts } from '../../chats/recency-digest-replay';
 import {
   projectSnapshotText,

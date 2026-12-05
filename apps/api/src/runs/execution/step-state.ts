@@ -1,5 +1,5 @@
 import type { MediaSizing } from '../../media/epoch-admission';
-import type { SegmentControl } from '../run-abort-registry';
+import type { SegmentControl } from '../control/run-abort-registry';
 import type {
   AttemptRun,
   PreparedExecutionContext,

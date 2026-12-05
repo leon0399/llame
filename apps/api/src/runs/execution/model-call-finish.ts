@@ -2,7 +2,7 @@ import type { Db, TenantRunner } from '../../db/tenant-db.service';
 import type {
   BoundaryDelivery,
   FirstEpochBaselines,
-} from '../segment-delivery';
+} from '../control/segment-delivery';
 import { normalizeStepToolCallIds } from '../../chats/tool-call-ids';
 import type { TurnTelemetry } from '../../chats/turn-telemetry';
 import { boundaryStepBudgetUsed } from '../compaction/compaction-step-budget';
@@ -19,7 +19,7 @@ import {
   turnStatusForTerminalRun,
 } from '../run-reply-finalizer';
 import { type TerminalRunStatus } from '../run-status';
-import { closedTelemetry } from '../segment-delivery';
+import { closedTelemetry } from '../control/segment-delivery';
 import type { AttemptState } from './attempt-state';
 import { classifyAbortedRun } from './run-abort-classification';
 import {

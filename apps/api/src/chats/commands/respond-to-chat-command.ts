@@ -7,7 +7,7 @@ import type {
   ChatCommandsService,
 } from './chat-commands.service';
 import { type ChatCommand, parseChatCommand } from './parse-chat-command';
-import { throwModelDomainError } from '../model-domain-error';
+import { throwModelDomainError } from '../admission/model-domain-error';
 
 export async function respondToChatCommand(
   commands: ChatCommandsService,

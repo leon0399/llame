@@ -17,7 +17,7 @@ import {
   buildTurnTelemetry,
   type TurnTelemetry,
 } from '../../chats/turn-telemetry';
-import { createModelClient } from '../model-client-factory';
+import { createModelClient } from '../clients/model-client-factory';
 import type {
   ChatIdentity,
   ModelClient,

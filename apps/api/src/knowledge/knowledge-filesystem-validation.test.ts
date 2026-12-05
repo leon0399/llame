@@ -9,7 +9,7 @@ import { KnowledgeFilesystemError } from './filesystem/knowledge-filesystem-erro
 import {
   KNOWLEDGE_MAX_PATH_BYTES,
   KNOWLEDGE_MAX_PATH_COMPONENTS,
-} from './knowledge-filesystem-limits';
+} from './filesystem/knowledge-filesystem-limits';
 
 const MAX_SEARCH_QUERY_CODE_POINTS = 200;
 

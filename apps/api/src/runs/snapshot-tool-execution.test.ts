@@ -54,7 +54,9 @@ function makeJsonSchemaTool(
 
 async function makeDeclaration(tool: Tool): Promise<ModelToolDeclaration> {
   const { resolveJsonSchema } = await import('../tools/schema-utils.js');
-  const { canonicalJson } = await import('./effective-context-resolver.js');
+
+  const { canonicalJson } =
+    await import('./context/effective-context-resolver.js');
 
   const declaration: unknown = JSON.parse(
     canonicalJson({

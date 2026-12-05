@@ -13,7 +13,7 @@ import { PROTOCOL_VERSION } from '@workspace/machine-protocol';
 import { isRecord } from '@workspace/runtime-safety';
 
 import { MACHINE_BINARY, stopLocalDaemon } from '../../testing/local-daemon';
-import { createLocalChildTransportFactory } from '../local-child-transport';
+import { createLocalChildTransportFactory } from '../transport/local-child-transport';
 import { MachineSession } from '../machine-session';
 
 const NAME = 'git-wire-test';

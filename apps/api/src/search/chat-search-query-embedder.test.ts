@@ -8,7 +8,7 @@ import {
 } from '../instance-config/stead-config';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { ChatSearchQueryEmbedder } from './chat-search-query-embedder';
-import * as openaiBackend from './openai-embedding-backend';
+import * as openaiBackend from './embedding/openai-embedding-backend';
 
 function configWith(
   overrides: Partial<SteadConfig> = {},

@@ -31,7 +31,7 @@ import { QUEUE } from '../../queue/queue';
 import { type UnknownRecord } from '@workspace/runtime-safety';
 import { type EmbeddingBackend } from '../../retrieval/embedding-backend';
 import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
-import { SearchEmbedWorker } from '../search-embed.worker';
+import { SearchEmbedWorker } from '../embedding/search-embed.worker';
 import { SearchIndexService } from '../search-index.service';
 import { SearchReindexDispatchService } from '../search-reindex-dispatch.service';
 import { SearchReindexWorker } from './search-reindex.worker';

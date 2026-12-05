@@ -11,7 +11,7 @@ import { parse as parseYaml } from 'yaml';
 import { parse as parseToml } from 'smol-toml';
 import { type RawInstanceConfig } from '../stead-config';
 import { InstanceConfigError } from '@workspace/config-interpolation';
-import { getConfigValidator } from '../schema';
+import { getConfigValidator } from './schema';
 import {
   isNumber,
   isRecord,

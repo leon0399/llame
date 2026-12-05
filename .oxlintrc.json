@@ -299,7 +299,7 @@
       "files": [
         "**/db/migrate.ts",
         "**/generate-openapi.ts",
-        "**/media/pdf-parse-entry.ts",
+        "**/media/pdf/pdf-parse-entry.ts",
         "**/operations/cli.ts",
         "**/recency-digest-upgrade/recency-digest-upgrade.cli.ts",
         "**/src/main.ts",

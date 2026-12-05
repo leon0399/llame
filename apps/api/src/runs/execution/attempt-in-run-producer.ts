@@ -11,7 +11,7 @@ import type {
   ExecuteRunInput,
   TurnInstructions,
 } from '../run-execution.service';
-import type { TurnGit } from '../turn-git';
+import type { TurnGit } from '../context/turn-git';
 import type { AttemptGitObservation } from './attempt-git-observation.service';
 import type { AttemptInstructionFiles } from './attempt-instruction-files.service';
 

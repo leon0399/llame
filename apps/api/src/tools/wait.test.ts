@@ -10,7 +10,7 @@ import { ChatsRepository } from '../chats/chats-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { ArtifactsRepository } from './artifacts/artifacts-repository';
 import { waitTool } from './wait';
-import { buildWaitResult } from '../runs/run-wait-completion';
+import { buildWaitResult } from '../runs/suspension/run-wait-completion';
 import { WAIT_NOT_STARTED } from '../runs/run-wait-suspension';
 import { WAIT_SUSPENSION } from '../runs/run-wait-suspension';
 import { type ToolContext } from './types';

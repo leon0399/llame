@@ -29,7 +29,10 @@ import {
   realWebReadDeps,
   type WebReadExecutor,
 } from './execute';
-import { type ResolvedAddress, type ResolveHost } from './http-client';
+import {
+  type ResolvedAddress,
+  type ResolveHost,
+} from './transport/http-client';
 import { bindOwnerRunner } from '../db/tenant-db.service';
 
 /** The instance identity a web read sends, asserted on the fixture's side. */

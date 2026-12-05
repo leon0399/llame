@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { WebFetchFailure, WebResponse } from '../../http-client';
+import type { WebFetchFailure, WebResponse } from '../../transport/http-client';
 import {
   API_ORIGIN,
   response,

@@ -17,7 +17,7 @@
 // Drizzle's stock `timestamp()` from drizzle-orm/pg-core defaults to
 // `timestamp without time zone`: the stored value has no UTC anchoring, so
 // its meaning silently depends on every writer's session time zone. The
-// project ships `timestamptz` in apps/api/src/db/columns.ts, which always
+// project ships `timestamptz` in apps/api/src/db/schema/columns.ts, which always
 // sets `withTimezone: true`. Schema files must use that helper, never the
 // stock pg-core `timestamp` — even with `{ withTimezone: true }` passed
 // manually, so there is exactly one way to declare a timestamp column.
@@ -33,7 +33,7 @@
 // Allowed:
 //   import { timestamptz } from "@/api/db/columns";   // the safe helper
 //   at: timestamptz("at")
-//   apps/api/src/db/columns.ts                        // defines the helper
+//   apps/api/src/db/schema/columns.ts                // defines the helper
 
 import { defineRule, type Ranged } from "@oxlint/plugins";
 
@@ -54,7 +54,7 @@ const PG_CORE_MODULE = "drizzle-orm/pg-core";
 
 // The file that legitimately defines the timestamptz helper and may call
 // pg-core's timestamp. Matched by suffix so it works from any cwd.
-const ALLOWLISTED_FILE = "apps/api/src/db/columns.ts";
+const ALLOWLISTED_FILE = "apps/api/src/db/schema/columns.ts";
 
 // A naive timestamp SQL type, with or without precision. `timestamptz` and
 // `timestamp with time zone` do not match. Case-insensitive with flexible
@@ -198,7 +198,7 @@ export const requireTimestamptzColumnRule = defineRule({
         "from @/api/db/columns instead.",
       handRolledTimestampType:
         "Do not hand-roll a naive timestamp customType outside " +
-        "apps/api/src/db/columns.ts. Import `timestamptz` from " +
+        "apps/api/src/db/schema/columns.ts. Import `timestamptz` from " +
         "@/api/db/columns instead.",
     },
   },

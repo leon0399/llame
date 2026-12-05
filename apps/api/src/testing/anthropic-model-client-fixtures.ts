@@ -25,7 +25,7 @@ import {
   createAnthropicModelClient,
   type AnthropicModelClientConfig,
   type AnthropicModelClientDependencies,
-} from '../models/anthropic-model-client';
+} from '../models/clients/anthropic-model-client';
 import type { ModelStreamInput } from '../models/model-client';
 import {
   isProviderOptionRecord,

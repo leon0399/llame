@@ -12,7 +12,7 @@ import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import type { SteadConfig } from '../../instance-config/stead-config';
 import { ModelsService } from '../../models/models.service';
 import { CredentialResolver } from '../credential-resolver';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 import { CREDENTIAL_REFERENCES } from './credential-operations';
 import { CredentialCommandModule } from './credential-operations.module';
 import { MessagesRepository } from '../../chats/chats-repository';

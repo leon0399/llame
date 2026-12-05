@@ -7,7 +7,7 @@ import {
   newSegmentControl,
   type RunSegmentRegistrar,
   type SegmentControl,
-} from '../run-abort-registry';
+} from '../control/run-abort-registry';
 import type { AttemptRun } from '../run-execution.service';
 import type { AttemptFailedSend } from './attempt-failed-send';
 import type { AttemptWorkspace } from './attempt-workspace.service';

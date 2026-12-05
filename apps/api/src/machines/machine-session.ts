@@ -25,7 +25,10 @@ import {
   type MachineMethodParams,
 } from '@workspace/machine-protocol';
 import { classifySshLinkFailure } from '../ssh/ssh-process';
-import type { MachineLinkEnd, MachineTransport } from './machine-transport';
+import type {
+  MachineLinkEnd,
+  MachineTransport,
+} from './transport/machine-transport';
 import {
   MachineUnavailableError,
   MachineUpdateRequiredError,

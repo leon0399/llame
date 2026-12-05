@@ -12,7 +12,7 @@ import { NestFactory } from '@nestjs/core';
 import { BUILT_IN_FEATURES } from '../../features';
 import { installFeatures } from '../../features/registry';
 
-import { MachineBindingsRepository } from '../machine-bindings.repository';
+import { MachineBindingsRepository } from '../session/machine-bindings.repository';
 import { runMachinesCommand } from './cli-commands';
 import { OperationsModule } from './operations.module';
 

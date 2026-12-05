@@ -42,7 +42,7 @@ import {
   MessagesRepository,
 } from '../../chats/chats-repository';
 import { type UnknownRecord } from '@workspace/runtime-safety';
-import { assertDiscoveryFunctionProvisioned } from '../discovery-provisioning';
+import { assertDiscoveryFunctionProvisioned } from '../reindex/discovery-provisioning';
 import { EMBED_INPUT_VERSION } from '../embed-input-version';
 import { SearchIndexService } from '../search-index.service';
 import { runBackfill } from './backfill';

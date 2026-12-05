@@ -2,10 +2,7 @@ import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatDeliveriesRepository } from '../../chats/chat-deliveries.repository';
-import {
-  INTERRUPT_ABORT_REASON,
-  RunAbortRegistry,
-} from '../run-abort-registry';
+import { INTERRUPT_ABORT_REASON, RunAbortRegistry } from './run-abort-registry';
 import { RunControlListenerService } from './run-control-listener.service';
 import { RunsRepository } from '../runs-repository';
 

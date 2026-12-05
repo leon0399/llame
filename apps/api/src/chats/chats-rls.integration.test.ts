@@ -43,9 +43,9 @@ import {
 import { TenantDbService } from '../db/tenant-db.service';
 import { RunEventsRepository } from '../runs/runs-repository';
 import { PromptImportPartsRepository } from './prompt-import-parts.repository';
-import { SessionsRepository } from '../auth/sessions.repository';
+import { SessionsRepository } from '../auth/sessions/sessions.repository';
 import { isRecord } from '@workspace/runtime-safety';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import { createCompactionCheckpointPart } from './context-item-producers';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];

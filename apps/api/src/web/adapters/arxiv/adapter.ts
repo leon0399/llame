@@ -1,5 +1,5 @@
 import type { ArxivWebAdapterConfig } from '../../../instance-config/stead-config';
-import type { WebResponse } from '../../http-client';
+import type { WebResponse } from '../../transport/http-client';
 import { renderWebDocument } from '../../rendering/pipeline';
 import {
   isFatalAdapterFailure,

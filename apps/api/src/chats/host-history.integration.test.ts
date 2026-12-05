@@ -17,7 +17,7 @@ import { ModelsService } from '../models/models.service';
 import { RunDispatchService } from '../runs/run-dispatch.service';
 import { RunsRepository } from '../runs/runs-repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { JobNoticeRunService } from '../runs/job-notice-run.service';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import {
@@ -34,8 +34,8 @@ import {
 } from '../testing/support';
 import { toMessageParts, toRunUserMessage } from './chat-message-parts';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { ChatsService } from './chats.service';
-import { findEarliestUserMessagePerChat } from './recency-digest-message-projections';
+import { ChatsService } from './management/chats.service';
+import { findEarliestUserMessagePerChat } from './messages/recency-digest-message-projections';
 
 import { newChatJob } from '../testing/chat-job-rows';
 import { createCompactionContinueItem } from './compaction-continue-item';

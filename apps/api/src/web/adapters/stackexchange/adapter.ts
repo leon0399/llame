@@ -6,7 +6,7 @@ import type {
   WebFetchFailure,
   WebRequestInit,
   WebResponse,
-} from '../../http-client';
+} from '../../transport/http-client';
 import { convertToMarkdown } from '../../rendering/pipeline';
 import {
   loadSection,

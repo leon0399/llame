@@ -356,6 +356,9 @@ importers:
       '@workspace/config-typescript':
         specifier: workspace:*
         version: link:packages/config-typescript
+      '@workspace/machine-protocol':
+        specifier: workspace:*
+        version: link:packages/machine-protocol
       dependency-cruiser:
         specifier: 18.9.0
         version: 18.9.0

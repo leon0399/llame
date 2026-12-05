@@ -3,7 +3,7 @@ import type { ToolSet } from 'ai';
 import { retainedPartsBase64 } from '../../media/retained-media';
 import type { ToolContext } from '../../tools/types';
 import type { AttemptToolBinding } from '../../tools/attempt-tool-additions';
-import type { RunSegmentRegistrar } from '../run-abort-registry';
+import type { RunSegmentRegistrar } from '../control/run-abort-registry';
 import type {
   ExecuteAttemptInput,
   ModelSwitchDecision,

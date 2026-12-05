@@ -6,7 +6,7 @@ import { type Run, type RunEvent } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
 
 type QueryCall = { method: string; args: Array<unknown> };
 

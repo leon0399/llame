@@ -28,8 +28,8 @@ import type {
   MachineHostConfig,
   MachinesConfig,
 } from '../instance-config/machines-config';
-import { createLocalChildTransportFactory } from './local-child-transport';
-import type { BindOutcome } from './machine-bindings.repository';
+import { createLocalChildTransportFactory } from './transport/local-child-transport';
+import type { BindOutcome } from './session/machine-bindings.repository';
 
 import {
   MachineSession,
@@ -45,11 +45,11 @@ import {
   MachineUnavailableError,
   MachineUpdateRequiredError,
 } from './machine-session-errors';
-import type { MachineTransportFactory } from './machine-transport';
+import type { MachineTransportFactory } from './transport/machine-transport';
 import {
   createMachineSshTransportFactory,
   type MachineSshTransportFactory,
-} from './machine-ssh-transport';
+} from './transport/machine-ssh-transport';
 import {
   boundMachinePaths,
   boundMachineVersion,

@@ -30,7 +30,7 @@ import {
 import { isRecord, isString } from '@workspace/runtime-safety';
 
 import { MACHINE_BINARY, stopLocalDaemon } from '../testing/local-daemon';
-import { createLocalChildTransportFactory } from './local-child-transport';
+import { createLocalChildTransportFactory } from './transport/local-child-transport';
 import { MachineConnector } from './machine-connector.service';
 import { readFsReadResult } from './machine-results';
 import { MachineTransport } from './machine-mcp-transport';

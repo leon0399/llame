@@ -44,7 +44,7 @@ import { newChatJob } from '../testing/chat-job-rows';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 
 if (!process.env['TEST_DATABASE_URL']) {
   throw new Error(

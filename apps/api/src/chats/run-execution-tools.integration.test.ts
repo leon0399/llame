@@ -112,7 +112,7 @@ import { buildRunExecutionService } from '../testing/run-execution-service-build
 import { type DynamicToolExecutorResolver } from '../runs/snapshot-tool-execution';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.repository';
-import { composeAttemptToolCatalog } from '../runs/effective-context-resolver';
+import { composeAttemptToolCatalog } from '../runs/context/effective-context-resolver';
 import { McpRuntimeService } from '../mcp/mcp-runtime.service';
 import { WorkspaceMcpClients } from '../mcp/workspace-mcp-clients';
 import {
@@ -139,8 +139,8 @@ import {
 } from '../tools/types';
 import type { KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
 import { nativeReadTool } from '../tools/native-files';
-import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-resolver';
-import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
+import { KnowledgeSpaceLocalResolver } from '../knowledge/spaces/knowledge-space.local-resolver';
+import { KnowledgeSpaceService } from '../knowledge/spaces/knowledge-space.service';
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 import { SkillCatalog, type SkillCatalogPort } from '../skills/skill-catalog';
 import { noopSkillCatalog } from '../testing/skill-catalog.stub';
@@ -166,7 +166,7 @@ import {
 import { type InRunContextProducer } from '../runs/in-run-context-items';
 
 import { createInstructionsProducer } from '../instructions/instructions-producer';
-import { ChatsService } from './chats.service';
+import { ChatsService } from './management/chats.service';
 import { MemoryService } from '../memory/memory.service';
 import { newChatJob } from '../testing/chat-job-rows';
 import { RecencyDigestService } from './recency-digest.service';

@@ -18,7 +18,7 @@ import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { type ToolPermissionMap } from '../tools/permissions';
 import type { MachinesConfig, RawMachinesConfig } from './machines-config';
 import type * as Roles from './model-roles-config';
-import type * as Rerank from './rerank-config';
+import type * as Rerank from './tool-config/rerank-config';
 import type { RawSshConfig, SshConfig } from './ssh-settings';
 import type { ToolRerankConfig } from './tool-config/tool-rerank-config';
 import type { RawToolsConfig } from './tool-config/raw-tools-config';

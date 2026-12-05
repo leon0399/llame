@@ -74,7 +74,7 @@ import {
   resolveBoundExecutableTools,
 } from '../snapshot-tool-execution';
 
-import { type TurnGit, refreshTurnGit } from '../turn-git';
+import { type TurnGit, refreshTurnGit } from '../context/turn-git';
 
 import type {
   ExecuteRunInput,

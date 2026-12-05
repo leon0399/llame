@@ -28,8 +28,8 @@ import {
 } from '../testing/run-segments.test-fixture';
 import { newChatJob } from '../testing/chat-job-rows';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
-import { deliverPendingSteering } from './segment-delivery';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+import { deliverPendingSteering } from './control/segment-delivery';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
 import { createUser } from '../testing/worker-harness';
 import { notifyRunControl } from './run-control';

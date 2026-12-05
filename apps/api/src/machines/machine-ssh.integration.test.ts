@@ -39,8 +39,8 @@ import {
 import { MachineConnector } from './machine-connector.service';
 import { readFsReadResult } from './machine-results';
 import { MachineUnavailableError } from './machine-session-errors';
-import type { MachineTransport } from './machine-transport';
-import { createMachineSshTransportFactory } from './machine-ssh-transport';
+import type { MachineTransport } from './transport/machine-transport';
+import { createMachineSshTransportFactory } from './transport/machine-ssh-transport';
 
 const HUB_VERSION = '0.0.0-machine-ssh-test';
 const ENVELOPE = { budgetMs: 60_000 };

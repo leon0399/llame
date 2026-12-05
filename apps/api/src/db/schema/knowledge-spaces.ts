@@ -1,7 +1,7 @@
 import { InferSelectModel, sql } from 'drizzle-orm';
 import { index, pgPolicy, pgTable, text, uuid } from 'drizzle-orm/pg-core';
 
-import { timestamptz } from '../columns';
+import { timestamptz } from './columns';
 
 import { users } from './auth';
 

@@ -21,7 +21,7 @@ import { CompactionService } from '../compaction/compaction.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { McpRuntimeService } from '../mcp/mcp-runtime.service';
 import { type ChatDelivery, type Message } from '../db/schema';
-import { composeAttemptToolCatalog } from './effective-context-resolver';
+import { composeAttemptToolCatalog } from './context/effective-context-resolver';
 import {
   registerTestOnlyTool,
   unregisterTestOnlyTool,

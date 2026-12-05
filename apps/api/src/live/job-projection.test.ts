@@ -9,7 +9,7 @@ import {
 } from '../testing/live-records';
 import { ChangeHubService } from './changes/change-hub.service';
 import { liveMessageSchema, type LiveMessage } from './generated/live-protocol';
-import { type LiveRecordLoader } from './live-record-loader';
+import { type LiveRecordLoader } from './changes/live-record-loader';
 
 const hubs = new Set<ChangeHubService>();
 const period = 50;

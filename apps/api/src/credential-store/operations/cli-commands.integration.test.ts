@@ -16,7 +16,7 @@ import { z } from 'zod';
 import { CoreInfraModule } from '../../core-infra.module';
 import { BUILT_IN_DEFAULTS } from '../../instance-config/stead-config-defaults';
 import { InstanceConfigService } from '../../instance-config/instance-config.service';
-import { PgBossQueueService } from '../../queue/pgboss-queue.service';
+import { PgBossQueueService } from '../../queue/pgboss/pgboss-queue.service';
 import {
   CredentialCommandModule,
   CredentialMaintenanceModule,
@@ -28,10 +28,10 @@ import {
 } from './credential-operations';
 import { CODEX_ISSUER } from '../codex/codex-oauth';
 import { CodexLoginService } from '../codex/codex-login';
-import type { PayloadBinding } from '../credential-cipher';
+import type { PayloadBinding } from '../storage/credential-cipher';
 import { parseCredentialKeys } from '../credential-keys';
-import { sealPayload } from '../credential-cipher';
-import { StoredCredentialRepository } from '../stored-credential.repository';
+import { sealPayload } from '../storage/credential-cipher';
+import { StoredCredentialRepository } from '../storage/stored-credential.repository';
 import { CredentialKeyCheckError } from '../keys/credential-key-check';
 
 type SqlClient = ReturnType<typeof postgres>;

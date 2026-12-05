@@ -5,7 +5,7 @@ import {
   LOCATOR_READER_POINT,
   TOOL_POINT,
 } from '../sdk';
-import { knowledgeSearchTool } from './knowledge-tools';
+import { knowledgeSearchTool } from './search/knowledge-tools';
 import { KNOWLEDGE_LOCATOR_IDENTITY } from './knowledge-locator';
 import { executeKnowledge } from './reading/knowledge-reader';
 

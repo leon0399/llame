@@ -6,7 +6,7 @@ import { type RunWaitService } from '../../runs/run-wait.service';
 import { type TenantRunner } from '../../db/tenant-db.service';
 import { type ChatJob } from '../../db/schema';
 import { type JobSettlement } from '../chat-jobs.repository';
-import { settleBashJob } from '../bash-job-store';
+import { settleBashJob } from './bash-job-store';
 import { lostCause } from './bash-job-registry-shared';
 
 export async function settleDaemonJob(deps: {

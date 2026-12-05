@@ -32,8 +32,8 @@ import { recordOwnerSwitch } from '../chats/selection-update';
 import { isRecord, isString } from '@workspace/runtime-safety';
 import { type FailureTiming, revertAtFor } from '../models/model-selection';
 import { RunsRepository } from './runs-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
-import { moveRunToDelivery } from './segment-delivery';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
+import { moveRunToDelivery } from './control/segment-delivery';
 import {
   closeReply,
   storeDeliveredMessage,

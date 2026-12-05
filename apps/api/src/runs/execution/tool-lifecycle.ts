@@ -22,14 +22,14 @@ import type {
   ToolClassification,
   ToolResult,
 } from '../../tools/types';
-import { toolActivityPart } from '../assistant-transcript';
+import { toolActivityPart } from '../stream-bridge/assistant-transcript';
 import type {
   ExecuteRunInput,
   ToolCompletedEventPayload,
 } from '../run-execution.service';
 import type { RunEventType } from '../runs-repository';
 import { retryRunTransaction } from '../run-transaction';
-import { completeWaitInTransaction } from '../run-wait-completion';
+import { completeWaitInTransaction } from '../suspension/run-wait-completion';
 import type { WaitRequest } from '../run-wait-suspension';
 import { RunsRepository } from '../runs-repository';
 import type { ToolActivityOrigin } from '../run-events/tool-activity-origin';

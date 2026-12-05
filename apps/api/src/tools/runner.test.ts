@@ -19,7 +19,7 @@ import {
 import { previewCall } from './permissions/admit-call';
 import { runTool } from './runner';
 import { enterWorkspaceTool } from './workspace';
-import { prepareToolExecution } from './tool-execution-signals';
+import { prepareToolExecution } from './runner/tool-execution-signals';
 import {
   type SshClient,
   type SshResolution,

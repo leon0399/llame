@@ -23,7 +23,7 @@ import { join } from 'node:path';
 import { drizzle } from 'drizzle-orm/postgres-js';
 
 import { type Db } from '../db/tenant-db.service';
-import { createLocalChildTransportFactory } from '../machines/local-child-transport';
+import { createLocalChildTransportFactory } from '../machines/transport/local-child-transport';
 import { MachineConnector } from '../machines/machine-connector.service';
 import { formatMachineLocator } from '../locators/machine-locator';
 import { processEnvironment } from '../tools/env';

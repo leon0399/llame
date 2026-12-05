@@ -1,6 +1,6 @@
 import { isString } from '@workspace/runtime-safety';
 
-import type { WebFetchFailure, WebFetchOptions } from '../http-client';
+import type { WebFetchFailure, WebFetchOptions } from './http-client';
 
 const HEADERS_TIMEOUT_MS = 10_000;
 const CALL_TIMEOUT_MS = 30_000;

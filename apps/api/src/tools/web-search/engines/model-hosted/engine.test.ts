@@ -30,8 +30,8 @@ import {
   buildClient,
   buildHarness,
 } from '../../../../testing/anthropic-model-client-fixtures';
-import { createOpenAICodexModelClient } from '../../../../models/openai-codex-model-client';
-import { createModelClient } from '../../../../models/model-client-factory';
+import { createOpenAICodexModelClient } from '../../../../models/clients/openai-codex-model-client';
+import { createModelClient } from '../../../../models/clients/model-client-factory';
 import { createOpenAIModelClient } from '../../../../models/openai-model-client';
 import { HOSTED_SEARCH_INSTRUCTIONS, createModelHostedEngine } from './engine';
 

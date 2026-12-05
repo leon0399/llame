@@ -11,7 +11,7 @@ import {
   ChatJobsRepository,
   type JobSettlement,
 } from '../jobs/chat-jobs.repository';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { RunWaitService } from './run-wait.service';
 import { RunsRepository } from './runs-repository';

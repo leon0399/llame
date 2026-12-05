@@ -10,7 +10,7 @@ import {
   type SteadConfig,
   type SystemOneProviderConfig,
 } from '../instance-config/stead-config';
-import { type CohereRerankProviderConfig } from '../instance-config/rerank-config';
+import { type CohereRerankProviderConfig } from '../instance-config/tool-config/rerank-config';
 import { recordConfiguredCredentials } from '../instance-config/configured-credentials';
 
 import { type InstanceConfigService } from '../instance-config/instance-config.service';

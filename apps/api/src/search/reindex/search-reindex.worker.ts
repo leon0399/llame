@@ -21,7 +21,7 @@ import {
   SEARCH_SWEEP_QUEUE,
   type SearchReindexJob,
 } from './reindex-queues';
-import { isFunctionOwnedByBypassRlsRole } from '../discovery-provisioning';
+import { isFunctionOwnedByBypassRlsRole } from './discovery-provisioning';
 import { findEmbeddingBinding } from '../embedding-bindings/embedding-binding-ledger';
 import { SearchEmbedDispatchService } from '../search-embed-dispatch.service';
 import { SearchReindexDispatchService } from '../search-reindex-dispatch.service';

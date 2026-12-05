@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { visibleMessageText } from '../chats/conversation-evidence';
 import { isContextItemPart } from '../chats/context-item';
-import { ChatsService } from '../chats/chats.service';
+import { ChatsService } from '../chats/management/chats.service';
 import { toSharedChatResponse } from '../chats/dto/chats.dto';
 import { type Message } from '../db/schema';
 import { ProjectsRepository } from '../projects/projects-repository';
@@ -15,7 +15,7 @@ import {
   useSegmentsFixture,
 } from '../testing/run-segments.test-fixture';
 import { parseProjectBoundPayload } from './project-selection';
-import { type UiChunk } from './run-event-chunks';
+import { type UiChunk } from './stream-bridge/run-event-chunks';
 import { createRunEventTranslator } from './run-stream-bridge';
 import { RunEventsRepository } from './runs-repository';
 import { SystemPromptReceiptsRepository } from './system-prompt-receipts.repository';

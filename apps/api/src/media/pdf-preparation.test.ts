@@ -197,7 +197,7 @@ describe('parse child entry', () => {
   const entryArgs = [
     '--import',
     'tsx',
-    path.join(__dirname, 'pdf-parse-entry.ts'),
+    path.join(__dirname, 'pdf', 'pdf-parse-entry.ts'),
   ];
 
   it('reports the permissions of an owner-password PDF', () => {

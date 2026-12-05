@@ -12,12 +12,12 @@ import { sql } from 'drizzle-orm';
 
 import { MessagesRepository } from '../chats/chats-repository';
 import { createRunForMessage } from '../chats/run-creation';
-import { ChatsService } from '../chats/chats.service';
+import { ChatsService } from '../chats/management/chats.service';
 import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { waitFor } from '../testing/support';
-import { RunAbortRegistry } from './run-abort-registry';
+import { RunAbortRegistry } from './control/run-abort-registry';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import {
   bootWorkerHarness,

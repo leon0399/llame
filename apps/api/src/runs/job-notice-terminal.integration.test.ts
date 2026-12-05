@@ -4,7 +4,7 @@ import {
   useSegmentsFixture,
   type SeededRun,
 } from '../testing/run-segments.test-fixture';
-import { deliverPendingSteering } from './segment-delivery';
+import { deliverPendingSteering } from './control/segment-delivery';
 import { RunEventsRepository, RunsRepository } from './runs-repository';
 import { createUser } from '../testing/worker-harness';
 import { newChatJob } from '../testing/chat-job-rows';

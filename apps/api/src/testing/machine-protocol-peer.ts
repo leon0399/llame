@@ -24,7 +24,7 @@ import type {
   MachineLinkEnd,
   MachineTransport,
   MachineTransportFactory,
-} from '../machines/machine-transport';
+} from '../machines/transport/machine-transport';
 
 export type PeerCall = { readonly method: string; readonly params?: JsonValue };
 

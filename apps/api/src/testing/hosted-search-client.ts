@@ -16,7 +16,7 @@ import { streamText } from 'ai';
 import { MockLanguageModelV3, simulateReadableStream } from 'ai/test';
 
 import type { ModelClient, ModelStreamInput } from '../models/model-client';
-import { applyRequestUsageCallback } from '../models/request-usage';
+import { applyRequestUsageCallback } from '../models/streaming/request-usage';
 
 const USAGE = {
   inputTokens: {

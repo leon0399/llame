@@ -1,14 +1,14 @@
 import { eq } from 'drizzle-orm';
 import { newChatJob } from '../testing/chat-job-rows';
-import { FollowUpAdmissionService } from '../chats/follow-up-admission.service';
+import { FollowUpAdmissionService } from '../chats/follow-up/follow-up-admission.service';
 import { JobNoticeRunService } from './job-notice-run.service';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { MediaService } from '../media/media.service';
-import { ChatLoopService } from '../chats/chat-loop.service';
-import { settleBashJob } from '../jobs/bash-job-store';
+import { ChatLoopService } from '../chats/admission/chat-loop.service';
+import { settleBashJob } from '../jobs/bash-registry/bash-job-store';
 import { RunsRepository } from './runs-repository';
 import { randomUUID } from 'node:crypto';
-import { ChatDeliveriesService } from '../chats/chat-deliveries.service';
+import { ChatDeliveriesService } from '../chats/deliveries/chat-deliveries.service';
 import { RunWaitService } from './run-wait.service';
 import { promoteNextQueueItem } from './queue-promotion';
 

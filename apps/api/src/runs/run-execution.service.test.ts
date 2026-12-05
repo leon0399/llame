@@ -42,13 +42,13 @@ import {
   machineFilesTransportFactory,
 } from '../testing/machine-files-peer';
 import { MachineConnector } from '../machines/machine-connector.service';
-import * as machineWorkspace from './machine-workspace';
+import * as machineWorkspace from './context/machine-workspace';
 import { parseMachineLocator } from '../locators/machine-locator';
 import { ExecutorGit } from '../machines/executor-git.service';
 import { createGitProducer } from '../git-state/git-context-producer';
 import { createGitItem } from '../git-state/git-item';
 import { type GitSnapshotService } from '../git-state/git-snapshot.service';
-import { normalizeGitState } from '../git-state/git-state-normalize';
+import { normalizeGitState } from '../git-state/normalize/git-state-normalize';
 import { type GitObservation } from '../git-state/git-state-view';
 import { compileToolPermissionMap } from '../tools/permissions';
 import {
@@ -83,9 +83,9 @@ import {
 import {
   RunAbortRegistry,
   type RunSegmentRegistrar,
-} from './run-abort-registry';
+} from './control/run-abort-registry';
 import { createRunEventTranslator } from './run-stream-bridge';
-import { supersededWindow } from './superseded-output';
+import { supersededWindow } from './stream-bridge/superseded-output';
 import { type TerminalRunStatus } from './run-status';
 
 function interruptCurrent(aborts: RunAbortRegistry, runId: string): boolean {
@@ -134,7 +134,7 @@ import {
 } from '../testing/fake-model-client';
 import type { ModelClient } from '../models/model-client';
 import { ProviderFailure } from '../models/provider-failure';
-import { createOpenAICompletionsModelClient } from '../models/openai-completions-model-client';
+import { createOpenAICompletionsModelClient } from '../models/clients/openai-completions-model-client';
 import { createOpenAIModelClient } from '../models/openai-model-client';
 import type { OpenAIProvider } from '@ai-sdk/openai';
 import { McpRuntimeService } from '../mcp/mcp-runtime.service';
@@ -220,15 +220,15 @@ import {
   type CompletedRunWithTrigger,
   type RunEventType,
 } from './runs-repository';
-import * as projectSelectionRepository from './project-selection.repository';
+import * as projectSelectionRepository from './persistence/project-selection.repository';
 import type { ProjectBoundPayload } from './project-selection';
 import { NativeReceiptsRepository } from './persistence/native-receipts-repository';
-import { RunRowFenceRepository } from './run-row-fence.repository';
+import { RunRowFenceRepository } from './persistence/run-row-fence.repository';
 import {
   createAssistantPartCollector,
   reconstructDurableAssistant,
   toolActivityPart,
-} from './assistant-transcript';
+} from './stream-bridge/assistant-transcript';
 import type {
   CompactionCapability,
   CompactionSummary,
@@ -306,7 +306,7 @@ import {
   unregisterTestOnlyTool,
 } from '../tools/registry';
 import { RunWaitService } from './run-wait.service';
-import * as segmentDelivery from './segment-delivery';
+import * as segmentDelivery from './control/segment-delivery';
 import {
   quotaRequestFromEvents,
   type QuotaRequestState,
