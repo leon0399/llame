@@ -14,7 +14,7 @@ import {
   countEligiblePerOwnedChat,
   findEarliestUserMessagePerChat,
   findLatestAssistantPerOwnedChat,
-} from './messages/recency-digest-message-projections';
+} from './recency-digest-message-projections';
 
 type QueryValue = ReadonlyArray<unknown>;
 

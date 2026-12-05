@@ -10,8 +10,8 @@ import {
 } from './chats.controller';
 import { CHAT_MESSAGES_DEFAULT_LIMIT } from './dto/chats-query.dto';
 import { type ContinueFollowUpRunDto } from './dto/follow-up-run.dto';
-import type { ChatLoopService } from './sending/chat-loop.service';
-import type { FollowUpAdmissionService } from './follow-up/follow-up-admission.service';
+import type { ChatLoopService } from './chat-loop.service';
+import type { FollowUpAdmissionService } from './follow-up-admission.service';
 import type { ChatJobsService } from './inspection/chat-jobs.service';
 import type { Chat, Message } from '../db/schema';
 import type { Db, TenantRunner } from '../db/tenant-db.service';

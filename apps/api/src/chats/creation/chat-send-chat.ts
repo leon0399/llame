@@ -12,7 +12,7 @@ import { ChatsRepository } from '../chats-repository';
 import {
   creationInProgress,
   tryCreationTransactionLock,
-} from '../creation/chat-creation-lock';
+} from './chat-creation-lock';
 
 /**
  * The Chat's creation lock, inside the admission transaction: a create

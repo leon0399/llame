@@ -25,7 +25,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm';
-import { countAbsorbedMessages } from './messages/absorbed-message-count';
+import { countAbsorbedMessages } from './absorbed-message-count';
 import {
   hasVisibleText,
   notRunningReply,

@@ -4,7 +4,7 @@ import { observeWorkspaceRoot } from '../../git-state/git-observe-root';
 import { GitSnapshotService } from '../../git-state/git-snapshot.service';
 import { ExecutorGitError } from '../../machines/executor-git-error';
 import { ExecutorGit } from '../../machines/executor-git.service';
-import { ChatsService } from '../management/chats.service';
+import { ChatsService } from '../chats.service';
 import {
   toGitStateResponse,
   type GitStateResponse,

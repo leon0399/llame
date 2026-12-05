@@ -19,33 +19,33 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
-import { assertNotArchived } from '../../db/assert-not-archived';
-import { type Chat, type Message, type Run } from '../../db/schema';
+import { assertNotArchived } from '../db/assert-not-archived';
+import { type Chat, type Message, type Run } from '../db/schema';
 import {
   TenantDbService,
   type Db,
   type TenantRunner,
-} from '../../db/tenant-db.service';
+} from '../db/tenant-db.service';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../../instance-config/instance-config.service';
+} from '../instance-config/instance-config.service';
 import {
   ModelsService,
   resolvePermissionMode,
   resolveSendSettings,
   type ModelSelectionValidator,
   type ResolvedSendSettings,
-} from '../../models/models.service';
+} from '../models/models.service';
 import {
   RunDispatchService,
   type RunDispatcher,
-} from '../../runs/run-dispatch.service';
-import { ChatsRepository, MessagesRepository } from '../chats-repository';
-import { clearActiveRunSlot } from '../sending/chat-admission';
-import { type AcceptedRun } from '../sending/chat-loop.service';
-import { toRunUserMessage } from '../chat-message-parts';
-import { openContinueNextCandidate } from './continue-next-candidate';
+} from '../runs/run-dispatch.service';
+import { ChatsRepository, MessagesRepository } from './chats-repository';
+import { clearActiveRunSlot } from './chat-admission';
+import { type AcceptedRun } from './chat-loop.service';
+import { toRunUserMessage } from './chat-message-parts';
+import { openContinueNextCandidate } from './follow-up/continue-next-candidate';
 import {
   continueDecision,
   continueFollowUp,
@@ -54,15 +54,15 @@ import {
   regenerateDecision,
   type ContinueDecision,
   type RegenerateDecision,
-} from './follow-up-decisions';
+} from './follow-up/follow-up-decisions';
 import {
   createRunForMessage,
   runSelectionFields,
   type CreateRunForMessageInput,
   type FollowUpRunInput,
-} from '../run-creation';
-import { storeSelectionUpdate } from '../selection-update';
-import type { PermissionMode } from '../../db/schema/permission-mode';
+} from './run-creation';
+import { storeSelectionUpdate } from './selection-update';
+import type { PermissionMode } from '../db/schema/permission-mode';
 
 /**
  * A follow-up request as the caller sent it, before its checks. Continue takes

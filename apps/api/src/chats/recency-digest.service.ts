@@ -16,7 +16,7 @@ import {
   countEligiblePerOwnedChat,
   findEarliestUserMessagePerChat,
   findLatestAssistantPerOwnedChat,
-} from './messages/recency-digest-message-projections';
+} from './recency-digest-message-projections';
 import {
   type DigestAnnouncedEntry,
   renderRecencyDigestBaseline,

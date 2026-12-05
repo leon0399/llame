@@ -1,8 +1,8 @@
 import { and, desc, eq, sql } from 'drizzle-orm';
 
-import { chatDeliveries, runEvents, runs, type Run } from '../../db/schema';
-import { type Db } from '../../db/tenant-db.service';
-import { ChatsRepository } from '../chats-repository';
+import { chatDeliveries, runEvents, runs, type Run } from '../db/schema';
+import { type Db } from '../db/tenant-db.service';
+import { ChatsRepository } from './chats-repository';
 
 /** Return a boundary notice only when its receiving segment never dispatched. */
 export async function returnUndispatchedJobNotices(

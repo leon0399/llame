@@ -162,7 +162,7 @@ import {
 import { type InRunContextProducer } from '../runs/in-run-context-items';
 
 import { createInstructionsProducer } from '../instructions/instructions-producer';
-import { ChatsService } from './management/chats.service';
+import { ChatsService } from './chats.service';
 import { MemoryService } from '../memory/memory.service';
 import { newChatJob } from '../testing/chat-job-rows';
 import { RecencyDigestService } from './recency-digest.service';

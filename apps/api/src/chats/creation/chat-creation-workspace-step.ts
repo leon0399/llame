@@ -22,7 +22,7 @@ import {
   ChatCreationWorkspace,
   type CreationWorkspaceResult,
 } from './chat-creation-workspace';
-import { type ValidatedChatTurn } from '../sending/chat-loop.service';
+import { type ValidatedChatTurn } from '../chat-loop.service';
 import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 
 /*

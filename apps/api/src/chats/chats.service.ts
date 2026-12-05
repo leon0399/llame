@@ -6,40 +6,40 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { type Chat, type Message, type Run } from '../../db/schema';
-import { TenantDbService, type Db } from '../../db/tenant-db.service';
-import { MachineConnector } from '../../machines/machine-connector.service';
+import { type Chat, type Message, type Run } from '../db/schema';
+import { TenantDbService, type Db } from '../db/tenant-db.service';
+import { MachineConnector } from '../machines/machine-connector.service';
 import {
   ChatSearchQueryEmbedder,
   type QueryEmbedderPort,
-} from '../../search/chat-search-query-embedder';
+} from '../search/chat-search-query-embedder';
 import {
   SearchEmbedDispatchService,
   type ChatEmbedDispatcher,
-} from '../../search/search-embed-dispatch.service';
+} from '../search/search-embed-dispatch.service';
 import {
   SearchReindexDispatchService,
   type ChatReindexDispatcher,
-} from '../../search/search-reindex-dispatch.service';
-import { ChatsRepository, MessagesRepository } from '../chats-repository';
+} from '../search/search-reindex-dispatch.service';
+import { ChatsRepository, MessagesRepository } from './chats-repository';
 import {
   copyMessagesIntoNewChat,
   copyOwnedChat,
   sharedForkRows,
-} from '../fork/fork-writer';
+} from './fork/fork-writer';
 import {
   WorkspaceBindingRepository,
   type WorkspacePinChangeResult,
-} from '../workspace-binding.repository';
-import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
-import { RunsRepository } from '../../runs/runs-repository';
-import { pgErrorCode } from '../../db/pg-error';
-import { retryRunTransaction } from '../../runs/run-transaction';
+} from './workspace-binding.repository';
+import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
+import { RunsRepository } from '../runs/runs-repository';
+import { pgErrorCode } from '../db/pg-error';
+import { retryRunTransaction } from '../runs/run-transaction';
 import {
   toSharedChatResponse,
   type ChatMessageResponseRow,
   type UpdateChatDto,
-} from '../dto/chats.dto';
+} from './dto/chats.dto';
 import {
   finishChatDeletion,
   prepareChatDeletion,

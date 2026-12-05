@@ -9,7 +9,7 @@ import { ConflictException } from '@nestjs/common';
 
 import { type Message, type Run } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
-import { isInflightUniqueViolation } from './errors/inflight-unique-violation';
+import { isInflightUniqueViolation } from './inflight-unique-violation';
 import { notifyRunControl } from '../runs/run-control';
 import { RunEventsRepository, RunsRepository } from '../runs/runs-repository';
 import type { PermissionMode } from '../db/schema/permission-mode';

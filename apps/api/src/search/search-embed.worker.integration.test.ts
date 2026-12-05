@@ -37,7 +37,7 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { CredentialResolver } from '../credential-store/credential-resolver';
 
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
-import { ChatsService } from '../chats/management/chats.service';
+import { ChatsService } from '../chats/chats.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { type EmbeddingModelCatalogEntry } from '../instance-config/stead-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';

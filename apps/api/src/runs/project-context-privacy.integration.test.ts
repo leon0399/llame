@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { ChatsRepository, MessagesRepository } from '../chats/chats-repository';
 import { visibleMessageText } from '../chats/conversation-evidence';
 import { isContextItemPart } from '../chats/context-item';
-import { ChatsService } from '../chats/management/chats.service';
+import { ChatsService } from '../chats/chats.service';
 import { toSharedChatResponse } from '../chats/dto/chats.dto';
 import { type Message } from '../db/schema';
 import { ProjectsRepository } from '../projects/projects-repository';

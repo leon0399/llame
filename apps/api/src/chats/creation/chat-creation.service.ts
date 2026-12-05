@@ -50,13 +50,10 @@ import {
 } from './chat-creation-admission';
 import { recordCreationDefault } from './chat-creation-defaults';
 import { ChatCreationLock } from './chat-creation-lock';
-import { ChatCreationRecordRepository } from './chat-creation-record.repository';
+import { ChatCreationRecordRepository } from '../chat-creation-record.repository';
 import { ChatCreationWorkspace } from './chat-creation-workspace';
 import { enterCreatedWorkspace } from './chat-creation-workspace-step';
-import {
-  ChatLoopService,
-  type ValidatedChatTurn,
-} from '../sending/chat-loop.service';
+import { ChatLoopService, type ValidatedChatTurn } from '../chat-loop.service';
 
 /*
  * `POST /api/v1/chats` (openspec `chat-start-location`, design D9): one request

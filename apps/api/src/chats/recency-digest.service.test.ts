@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/postgres-js';
 import { type Chat } from '../db/schema';
 import { type Db, type TenantRunner } from '../db/tenant-db.service';
 import { ChatsRepository } from './chats-repository';
-import * as digestMessageProjections from './messages/recency-digest-message-projections';
+import * as digestMessageProjections from './recency-digest-message-projections';
 import { RecencyDigestService } from './recency-digest.service';
 
 const ids = Array.from(

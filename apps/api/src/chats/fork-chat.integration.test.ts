@@ -31,7 +31,7 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { RunningReplyRepository } from './running-reply-repository';
 import { toSharedChatResponse } from './dto/chats.dto';
-import { ChatsService } from './management/chats.service';
+import { ChatsService } from './chats.service';
 import { toStoredMessages } from '../compaction/compaction';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
 import { isRecord } from '@workspace/runtime-safety';

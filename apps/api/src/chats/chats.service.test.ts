@@ -1,6 +1,6 @@
-import { workspacePinNotice } from '../context-item-producers';
-import { toSharedChatResponse } from '../dto/chats.dto';
-import { workspacePinDenied } from '../../tools/workspace';
+import { workspacePinNotice } from './context-item-producers';
+import { toSharedChatResponse } from './dto/chats.dto';
+import { workspacePinDenied } from '../tools/workspace';
 import {
   BadRequestException,
   NotFoundException,
@@ -14,18 +14,18 @@ import type {
   Message,
   Run,
   ChatModelSelection,
-} from '../../db/schema';
-import { TenantDbService, type Db } from '../../db/tenant-db.service';
-import { noopEmbedDispatch } from '../../testing/search-embed-dispatch.stub';
-import { noopQueryEmbedder } from '../../testing/chat-search-query-embedder.stub';
-import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub';
-import { WorkspaceBindingRepository } from '../workspace-binding.repository';
-import { RunsRepository } from '../../runs/runs-repository';
-import { ChatsRepository, MessagesRepository } from '../chats-repository';
+} from '../db/schema';
+import { TenantDbService, type Db } from '../db/tenant-db.service';
+import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
+import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
+import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
+import { WorkspaceBindingRepository } from './workspace-binding.repository';
+import { RunsRepository } from '../runs/runs-repository';
+import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { ChatsService } from './chats.service';
-import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
-import { type MachineConnector } from '../../machines/machine-connector.service';
-import { localMachineConnector } from '../../testing/local-machine';
+import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
+import { type MachineConnector } from '../machines/machine-connector.service';
+import { localMachineConnector } from '../testing/local-machine';
 
 describe('ChatsService.searchChats', () => {
   it('maps internal ranked candidates to the public web result shape', async () => {

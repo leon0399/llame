@@ -21,7 +21,7 @@ import {
 } from '../db/schema';
 import { type Db } from '../db/tenant-db.service';
 import { ChatsRepository } from './chats-repository';
-import { returnUndispatchedJobNotices } from './sending/job-notice-terminal-recovery';
+import { returnUndispatchedJobNotices } from './job-notice-terminal-recovery';
 
 export type NewChatDelivery = {
   id: string;

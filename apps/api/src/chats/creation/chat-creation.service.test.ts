@@ -33,13 +33,13 @@ import {
   ChatCreationLock,
   creationInProgress,
 } from './chat-creation-lock';
-import { ChatCreationRecordRepository } from './chat-creation-record.repository';
+import { ChatCreationRecordRepository } from '../chat-creation-record.repository';
 import { ChatCreationService } from './chat-creation.service';
 import { ChatCreationWorkspace } from './chat-creation-workspace';
 import {
   type ChatLoopService,
   type ValidatedChatTurn,
-} from '../sending/chat-loop.service';
+} from '../chat-loop.service';
 import { type CreateChatRequest } from '../dto/chat-creation.dto';
 import { WorkspaceBindingRepository } from '../workspace-binding.repository';
 

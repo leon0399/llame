@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { desc, eq } from 'drizzle-orm';
-import { ChatLoopService } from '../chats/sending/chat-loop.service';
+import { ChatLoopService } from '../chats/chat-loop.service';
 import { InstanceConfigService } from '../instance-config/instance-config.service';
 import { MediaService } from '../media/media.service';
 import { ChatJobsRepository } from '../jobs/chat-jobs.repository';

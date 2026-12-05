@@ -6,39 +6,36 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { assertNotArchived } from '../../db/assert-not-archived';
+import { assertNotArchived } from '../db/assert-not-archived';
 import {
   TenantDbService,
   type Db,
   type TenantRunner,
-} from '../../db/tenant-db.service';
+} from '../db/tenant-db.service';
 import {
   InstanceConfigService,
   type InstanceConfigReader,
-} from '../../instance-config/instance-config.service';
+} from '../instance-config/instance-config.service';
 import {
   ModelsService,
   type ModelSelectionValidator,
-} from '../../models/models.service';
-import {
-  resolveItemRunSettings,
-  startItemRun,
-} from '../../runs/queue-promotion';
+} from '../models/models.service';
+import { resolveItemRunSettings, startItemRun } from '../runs/queue-promotion';
 import {
   RunDispatchService,
   type RunDispatcher,
-} from '../../runs/run-dispatch.service';
+} from '../runs/run-dispatch.service';
 import { claimActiveRunSlot, notifyLiveRunSteering } from './chat-admission';
 import {
   ChatDeliveriesRepository,
   type ChatDeliveryView,
-} from '../chat-deliveries.repository';
-import { ChatsRepository } from '../chats-repository';
-import { storeSelectionUpdate } from '../selection-update';
-import { type ChangeableDeliveryMode } from '../dto/chat-deliveries.dto';
-import { RunWaitService } from '../../runs/run-wait.service';
-import { retryRunTransaction } from '../../runs/run-transaction';
-import type { Chat, Run } from '../../db/schema';
+} from './chat-deliveries.repository';
+import { ChatsRepository } from './chats-repository';
+import { storeSelectionUpdate } from './selection-update';
+import { type ChangeableDeliveryMode } from './dto/chat-deliveries.dto';
+import { RunWaitService } from '../runs/run-wait.service';
+import { retryRunTransaction } from '../runs/run-transaction';
+import type { Chat, Run } from '../db/schema';
 
 function assertModeChangeAllowed(slot: {
   state: 'free' | 'blocked';

@@ -20,7 +20,7 @@ import {
 } from '../models/models.service';
 import type { SystemModelCatalogEntry } from '../models/model-catalog';
 import { fakeResolveSelection } from '../testing/fake-model-selection';
-import { ChatLoopService } from '../chats/sending/chat-loop.service';
+import { ChatLoopService } from '../chats/chat-loop.service';
 import { MessagesRepository } from '../chats/chats-repository';
 import { isTextPart } from '../chats/context-builder';
 import { RunsRepository } from '../runs/runs-repository';

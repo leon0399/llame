@@ -46,12 +46,12 @@ import {
   scriptedClient,
   scriptedModel,
 } from '../../testing/run-execution-integration-fixture';
-import { type AcceptedRun } from '../sending/chat-loop.service';
+import { type AcceptedRun } from '../chat-loop.service';
 import { ChatsRepository, MessagesRepository } from '../chats-repository';
 import {
   FollowUpAdmissionService,
   type FollowUpRequestInput,
-} from './follow-up-admission.service';
+} from '../follow-up-admission.service';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];
 const describeIfDb = TEST_DB_URL ? describe : describe.skip;

@@ -18,7 +18,7 @@ import { noopReindexDispatch } from '../../testing/search-reindex-dispatch.stub'
 import { type ToolContext } from '../../tools/types';
 import { readArtifact } from '../../tools/artifacts';
 import { writeToolArtifact } from '../../tools/artifacts';
-import { ChatsService } from '../management/chats.service';
+import { ChatsService } from '../chats.service';
 import { ChatsRepository, MessagesRepository } from '../chats-repository';
 
 const TEST_DB_URL = process.env['TEST_DATABASE_URL'];

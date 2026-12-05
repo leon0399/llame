@@ -7,13 +7,13 @@ import {
   LostCause,
   MachineProtocolError,
 } from '@workspace/machine-protocol';
-import type { ChatJob } from '../../db/schema';
-import type { Db } from '../../db/tenant-db.service';
-import type { MachineSession } from '../../machines/machine-session';
-import { ChatJobsRepository } from '../../jobs/chat-jobs.repository';
-import { notifyRunControl } from '../../runs/run-control';
-import { RunsRepository } from '../../runs/runs-repository';
-import { ChatsRepository } from '../chats-repository';
+import type { ChatJob } from '../db/schema';
+import type { Db } from '../db/tenant-db.service';
+import type { MachineSession } from '../machines/machine-session';
+import { ChatJobsRepository } from '../jobs/chat-jobs.repository';
+import { notifyRunControl } from '../runs/run-control';
+import { RunsRepository } from '../runs/runs-repository';
+import { ChatsRepository } from './chats-repository';
 
 type JobRpcClient = MachineSession['jobsClient'];
 

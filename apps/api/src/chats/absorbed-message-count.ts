@@ -15,9 +15,9 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { chats, messages } from '../../db/schema';
-import { type Db } from '../../db/tenant-db.service';
-import { digestOnlyHostMessagePredicate } from '../message-eligibility';
+import { chats, messages } from '../db/schema';
+import { type Db } from '../db/tenant-db.service';
+import { digestOnlyHostMessagePredicate } from './message-eligibility';
 
 const checkpoint = alias(messages, 'checkpoint');
 const previous = alias(messages, 'previous_checkpoint');
