@@ -4,15 +4,11 @@
     ".": {
       "entry": [
         "e2e/**/*.spec.ts",
-        "e2e/support/db-server.ts",
-        "e2e/support/model-server.ts",
-        "e2e/support/mcp-server.ts",
         "e2e/support/mcp-stdio-server.mjs",
         "e2e/support/run-after-ready.ts",
         "scripts/*.mjs"
       ],
       "project": ["e2e/**/*.ts", "scripts/**/*.mjs"],
-      "ignoreDependencies": ["tsx"],
       "ignoreBinaries": ["psql"]
     },
     "apps/api": {
@@ -71,14 +67,12 @@
         "@hookform/resolvers",
         "@radix-ui/react-use-controllable-state",
         "diff",
-        "motion",
         "next-themes",
         "react-hook-form",
         "sonner",
         "storyproof",
         "streamdown",
-        "use-stick-to-bottom",
-        "zod"
+        "use-stick-to-bottom"
       ]
     },
     "packages/native-file-tools": {
@@ -95,7 +89,6 @@
       "project": ["src/**/*.ts"]
     },
     "apps/machine": {
-      "entry": ["scripts/build-daemon.mjs"],
       "project": ["scripts/**/*.mjs"],
       "ignoreBinaries": ["rustup"]
     }
