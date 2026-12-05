@@ -14,7 +14,7 @@ import {
   type ImageDescriptor,
   type PdfDescriptor,
 } from './media-descriptors';
-import { pdfDescriptor } from './media-fixtures';
+import { pdfDescriptor } from '../testing/media-fixtures';
 
 const ID = '01927c1e-8f3a-7b2c-9d4e-5f6a7b8c9d0e';
 const OTHER = '01927c1e-8f3a-7b2c-9d4e-5f6a7b8c9d0f';

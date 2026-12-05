@@ -67,7 +67,7 @@ import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
 import { type KnowledgeToolCandidateResolverPort } from '../knowledge/knowledge-tool-candidate-resolver';
 import { type KnowledgeToolResolver } from '../tools/types';
 import { toolRegistry } from '../tools/registry';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
 import { ChatsRepository, MessagesRepository } from './chats-repository';
 import { canonicalJson } from '../runs/effective-context-resolver';

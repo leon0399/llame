@@ -20,7 +20,7 @@ import { asc, eq, sql as dsql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { type Sql } from 'postgres';
-import { randomPng } from '../media/media-fixtures';
+import { randomPng } from '../testing/media-fixtures';
 import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';

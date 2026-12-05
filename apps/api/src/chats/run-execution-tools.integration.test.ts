@@ -74,7 +74,7 @@ import {
   createRunMediaResolver,
   type RunMediaResolver,
 } from '../media/media-descriptors';
-import { randomPng } from '../media/media-fixtures';
+import { randomPng } from '../testing/media-fixtures';
 import { composeStepMessages } from '../models/step-composer';
 import {
   type ModelClient,
@@ -139,7 +139,7 @@ import { KnowledgeSpaceLocalResolver } from '../knowledge/knowledge-space.local-
 import { KnowledgeSpaceService } from '../knowledge/knowledge-space.service';
 import { KnowledgeToolRuntimeResolver } from '../knowledge/knowledge-tool-runtime-resolver';
 import { SkillCatalog, type SkillCatalogPort } from '../skills/skill-catalog';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import {
   isRecord,
   isString,

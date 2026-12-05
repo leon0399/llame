@@ -27,7 +27,7 @@ import {
   descriptor,
   fakeResolver,
   pdfDescriptor,
-} from '../media/media-fixtures';
+} from '../testing/media-fixtures';
 import { buildContext, type StoredMessage } from '../chats/context-builder';
 import {
   createPromptImportsItem,

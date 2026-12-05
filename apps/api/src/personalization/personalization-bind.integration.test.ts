@@ -28,13 +28,13 @@ import { SystemPromptReceiptsRepository } from '../runs/system-prompt-receipts.r
 import type { RunWaitService } from '../runs/run-wait.service';
 import { PersonalizationService } from './personalization.service';
 import { SystemPromptsService } from '../system-prompts/system-prompts.service';
-import { createFakeModelClient } from '../models/fake-model-client';
+import { createFakeModelClient } from '../testing/fake-model-client';
 import type { InstanceConfigReader } from '../instance-config/instance-config.service';
 import type { CompactionCapability } from '../compaction/compaction.service';
 import type { TitleCapability } from '../titles/title.service';
 import { RunExecutionService } from '../runs/run-execution.service';
 import { buildRunExecutionService } from '../testing/run-execution-service-builder.test-fixture';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 import { MemoryService } from '../memory/memory.service';
 import { RecencyDigestService } from '../chats/recency-digest.service';
 

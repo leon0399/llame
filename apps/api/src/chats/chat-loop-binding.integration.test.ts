@@ -17,7 +17,7 @@ import { fakeResolveSelection } from '../testing/fake-model-selection';
 import { noopEmbedDispatch } from '../testing/search-embed-dispatch.stub';
 import { noopQueryEmbedder } from '../testing/chat-search-query-embedder.stub';
 import { noopReindexDispatch } from '../testing/search-reindex-dispatch.stub';
-import { noopSkillCatalog } from '../skills/skill-catalog.stub';
+import { noopSkillCatalog } from '../testing/skill-catalog.stub';
 
 import { TenantDbService } from '../db/tenant-db.service';
 import { ChatDeliveriesRepository } from './chat-deliveries.repository';
@@ -31,7 +31,7 @@ import {
   type ModelClient,
   type ModelStreamInput,
 } from '../models/model-client';
-import { createFakeModelClient } from '../models/fake-model-client';
+import { createFakeModelClient } from '../testing/fake-model-client';
 import {
   type MemorySettingsBindingResolver,
   type ResolvedMemorySettings,

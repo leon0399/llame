@@ -12,7 +12,7 @@ import type {
   MediaDescriptor,
   PdfDescriptor,
   RunMediaResolver,
-} from './media-descriptors';
+} from '../media/media-descriptors';
 
 /** A 1600×900 PNG descriptor named after the id's last two characters. */
 export function descriptor(

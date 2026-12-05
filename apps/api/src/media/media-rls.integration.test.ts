@@ -30,7 +30,7 @@ import {
   TenantDbService,
   type TenantRunner,
 } from '../db/tenant-db.service';
-import { randomPng } from './media-fixtures';
+import { randomPng } from '../testing/media-fixtures';
 import { parseMediaLocator } from './media-locator';
 import { MediaService } from './media.service';
 

@@ -1,6 +1,6 @@
 import { ValidationPipe, type ArgumentMetadata } from '@nestjs/common';
 
-import { storedPdfRow } from '../media-fixtures';
+import { storedPdfRow } from '../../testing/media-fixtures';
 import { ListMediaQueryDto, toMediaDescriptor } from './media.dto';
 
 describe('toMediaDescriptor', () => {

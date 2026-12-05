@@ -10,13 +10,13 @@ import {
   createModelStreamFinishCallback,
   type ModelClient,
   type ModelStreamInput,
-} from './model-client';
-import { applyRequestUsageCallback } from './request-usage';
-import { forwardChunk } from './stream-parts';
-import { wrapStreamTextResult } from './stream-text-result-proxy';
-import { applyToolCallingOptions } from './stream-channel';
-import { createToolCallGate } from './tool-call-gate';
-import { installStepPreparation } from './step-composer';
+} from '../models/model-client';
+import { applyRequestUsageCallback } from '../models/request-usage';
+import { forwardChunk } from '../models/stream-parts';
+import { wrapStreamTextResult } from '../models/stream-text-result-proxy';
+import { applyToolCallingOptions } from '../models/stream-channel';
+import { createToolCallGate } from '../models/tool-call-gate';
+import { installStepPreparation } from '../models/step-composer';
 
 /** Default for `resolveCompletion`/`rejectCompletion` before the completion Promise executor below replaces them. */
 function noop(): void {}

@@ -14,7 +14,7 @@ import {
   isString,
   type UnknownRecord,
 } from '@workspace/runtime-safety';
-import { fakeResolver } from '../media/media-fixtures';
+import { fakeResolver } from '../testing/media-fixtures';
 import { composeStepMessages } from '../models/step-composer';
 
 /** Every settled tool part of `parts`, projected in stored order. */

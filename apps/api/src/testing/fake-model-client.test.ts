@@ -6,7 +6,7 @@ import {
 } from 'ai';
 
 import { createFakeModelClient, ZERO_USAGE } from './fake-model-client';
-import type { ChatIdentity } from './model-client';
+import type { ChatIdentity } from '../models/model-client';
 
 /**
  * A tool whose `inputSchema` the AI SDK cannot prepare, so reaching it at all

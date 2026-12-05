@@ -7,7 +7,7 @@ import { TenantDbService, type Db } from '../db/tenant-db.service';
 import { type ProviderConfig } from '../instance-config/stead-config';
 import { BUILT_IN_DEFAULTS } from '../instance-config/stead-config-defaults';
 import { ModelsService } from '../models/models.service';
-import { createFakeModelClient } from '../models/fake-model-client';
+import { createFakeModelClient } from '../testing/fake-model-client';
 import type { ModelClient } from '../models/model-client';
 import { ProviderFailure } from '../models/provider-failure';
 import { createModelClient } from '../models/model-client-factory';

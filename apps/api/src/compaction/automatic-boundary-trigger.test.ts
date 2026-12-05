@@ -4,7 +4,7 @@ import {
 } from './automatic-boundary-trigger';
 import { estimateModelRequestTokens } from './compaction';
 import type { ModelMessage } from '../chats/context-builder';
-import { descriptor } from '../media/media-fixtures';
+import { descriptor } from '../testing/media-fixtures';
 import type { MediaSizing } from '../media/epoch-admission';
 
 describe('compaction attempt progress guard', () => {

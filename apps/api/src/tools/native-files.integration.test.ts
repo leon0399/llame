@@ -7,7 +7,7 @@ import postgres, { type Sql } from 'postgres';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import { eq } from 'drizzle-orm';
 import * as schema from '../db/schema';
-import { randomPng } from '../media/media-fixtures';
+import { randomPng } from '../testing/media-fixtures';
 import { MediaService } from '../media/media.service';
 import { createToolMediaStore } from '../media/tool-media-store';
 import { TenantDbService } from '../db/tenant-db.service';

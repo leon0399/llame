@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { RetainedMedia } from './attempt-media';
 import { MEDIA_MAX_BYTES } from './media-ingest';
 import type { MediaService } from './media.service';
-import { randomPng, storedPdfRow } from './media-fixtures';
+import { randomPng, storedPdfRow } from '../testing/media-fixtures';
 import { createToolMediaStore } from './tool-media-store';
 
 const OWNER = 'owner';

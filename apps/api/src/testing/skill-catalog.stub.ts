@@ -1,4 +1,4 @@
-import { SkillCatalog, type SkillCatalogPort } from './skill-catalog';
+import { SkillCatalog, type SkillCatalogPort } from '../skills/skill-catalog';
 
 /**
  * A catalog for tests that construct services directly. With no directories it
